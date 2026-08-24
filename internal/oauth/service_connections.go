@@ -124,18 +124,43 @@ func (s *oauthConnectionsService) ListConnections(ctx context.Context, clientID 
 	return result, nil
 }
 
-// isSeededSurfaceClient reports whether a client is one of the two seeded
-// first-party surface clients (auth-console, auth-identity). Those are the only
-// system clients that render a hosted login page, so they are the only ones
-// allowed to list their connections; every other system client is internal and
-// must not expose them. Non-system clients are never "seeded surface" clients —
-// callers gate on client.IsSystem separately.
+// isSeededSurfaceClient reports whether a system client is a FIRST-PARTY BROWSER
+// SURFACE — one that renders a hosted login page. Those are the only system
+// clients allowed to list their connections or drive a public authorize request;
+// every other system client is internal machine-to-machine and must not expose
+// either. Non-system clients are never surface clients — callers gate on
+// client.IsSystem separately.
 func isSeededSurfaceClient(client *Client) bool {
 	if client == nil || !client.IsSystem {
 		return false
 	}
-	return client.Name == shared.SystemClientNameAuthConsole ||
-		client.Name == shared.SystemClientNameAuthIdentity
+	// GATED ON CAPABILITY, NOT ON NAME.
+	//
+	// This used to compare against the two seeded names (auth-console,
+	// auth-identity), which silently made "is a login surface" mean "is one of
+	// auth's own two seeds". Every other console provisioned through
+	// SetupService.EnsureConsoleClient — core's `maintainerd-console`, secret's,
+	// any future service's — is created by that same RPC with exactly this shape
+	// and was refused at /authorize with no diagnosis, so an operator could not
+	// sign in to a console the platform had just registered for them.
+	//
+	// The three conditions ARE the definition of a public browser client, and an
+	// internal system client fails all three:
+	//
+	//   - ClientTypeSPA: declared a single-page browser app, not a backend service.
+	//   - TokenAuthMethodNone: holds no credential. This is the security-load-
+	//     bearing one — a client with a secret is confidential by definition, so
+	//     any M2M system client (client_secret or private_key_jwt) is excluded
+	//     here regardless of anything else.
+	//   - authorization_code: can actually run a redirect flow. A
+	//     client_credentials client has no user and no login page to render.
+	//
+	// What this does NOT relax bounds the blast radius: registered redirect_uris
+	// still decide where a code may be delivered, PKCE S256 is still required, and
+	// required_acr still applies.
+	return client.ClientType == shared.ClientTypeSPA &&
+		client.TokenEndpointAuthMethod == TokenAuthMethodNone &&
+		clientHasGrant(client, GrantTypeAuthorizationCode)
 }
 
 // clientTenantID returns the tenant ID for the OAuth client. Uses the client's

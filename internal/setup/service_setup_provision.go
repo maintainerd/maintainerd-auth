@@ -496,6 +496,12 @@ type EnsureConsoleClientRequestDTO struct {
 	Domain                 string
 	RedirectURIs           []string
 	PostLogoutRedirectURIs []string
+	// APIIdentifiers are the registered APIs this console may request a token for
+	// (apis.identifier). Without the client_apis link they produce, the token
+	// endpoint refuses the audience as invalid_target — see
+	// oauth.verifyClientAudience — so the console signs in and still cannot call
+	// anything.
+	APIIdentifiers []string
 }
 
 type EnsureConsoleClientResponseDTO struct {
@@ -596,6 +602,14 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		if err := ensureConsoleIdentityProviderLink(tx, sysTenant.TenantID, record.ClientID); err != nil {
 			return err
 		}
+
+		// Grant the APIs this console may request a token for. Without it the whole
+		// authorization-code flow completes and the EXCHANGE fails: the token
+		// endpoint only stamps an `aud` the client is linked to through client_apis
+		// (oauth.verifyClientAudience), so an unlinked audience is invalid_target.
+		if err := ensureConsoleAPIGrants(tx, sysTenant.TenantID, record.ClientID, req.APIIdentifiers); err != nil {
+			return err
+		}
 		out.ClientUUID = record.ClientUUID.String()
 		out.ClientID = derefStr(record.Identifier)
 
@@ -684,6 +698,64 @@ func newConsoleClientRecord(tenantID int64, name, displayName, domain, identifie
 		CreatedAt:               time.Now(),
 		UpdatedAt:               time.Now(),
 	}
+}
+
+// ensureConsoleAPIGrants links a console client to the registered APIs it may
+// request a token for, idempotently.
+//
+// Each identifier must resolve to an ACTIVE api in the SAME tenant. An unknown or
+// inactive one is a validation error rather than a skip: the caller asked for a
+// grant, and silently returning success would hand back a console that signs in
+// and then fails at the token exchange with `invalid_target` — the failure this
+// grant exists to prevent, now moved somewhere much harder to diagnose.
+//
+// An empty list is a no-op, not an error. A console that only calls endpoints
+// requiring no audience needs no grant.
+//
+// Grants are only ADDED. A link an operator created by hand is left alone, and
+// nothing is revoked here — this call is a convenience for first-run provisioning,
+// not the authority on what a client may reach.
+func ensureConsoleAPIGrants(tx *gorm.DB, tenantID, clientID int64, identifiers []string) error {
+	for _, raw := range identifiers {
+		identifier := strings.TrimSpace(raw)
+		if identifier == "" {
+			continue
+		}
+
+		var api iammodel.API
+		err := tx.
+			Where("tenant_id = ? AND identifier = ? AND status = ? AND deleted_at IS NULL",
+				tenantID, identifier, shared.StatusActive).
+			First(&api).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return apperror.NewValidation(fmt.Sprintf(
+				"cannot grant the console access to %q: no active API is registered with that identifier", identifier))
+		}
+		if err != nil {
+			return err
+		}
+
+		var existing clientmodel.ClientAPI
+		err = tx.
+			Where("client_id = ? AND api_id = ?", clientID, api.APIID).
+			First(&existing).Error
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+
+		if err := tx.Create(&clientmodel.ClientAPI{
+			ClientAPIUUID: uuid.New(),
+			ClientID:      clientID,
+			APIID:         api.APIID,
+			CreatedAt:     time.Now(),
+		}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ensureConsoleIdentityProviderLink connects a registered console client to the

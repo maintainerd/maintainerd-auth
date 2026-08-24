@@ -3,6 +3,7 @@ package setup
 import (
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -52,6 +53,42 @@ func TestNewConsoleClientRecordIsAnOrdinaryPublicClient(t *testing.T) {
 
 	require.NotNil(t, got.Identifier)
 	assert.Equal(t, "abc123", *got.Identifier, "the identifier IS the public client_id the browser sends")
+}
+
+// TestEnsureConsoleAPIGrantsRefusesAnUnknownAPI pins the one behaviour that must
+// not be a silent skip.
+//
+// The grant exists because the token endpoint only stamps an `aud` the client is
+// linked to through client_apis; an unlinked audience is invalid_target. So if a
+// caller names an API that is not registered (a typo, or an audience that was
+// never created) and this quietly moved on, provisioning would report success and
+// the failure would surface much later and much further away: the operator signs
+// in, the whole authorization-code flow completes, and the code exchange fails —
+// or worse, a token is issued that the caller's own verifier then rejects on every
+// request. Failing here names the identifier while someone can still fix it.
+func TestEnsureConsoleAPIGrantsRefusesAnUnknownAPI(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectQuery(`SELECT \* FROM "apis"`).
+		WillReturnRows(sqlmock.NewRows([]string{"api_id"})) // no such API
+
+	err := ensureConsoleAPIGrants(db, 1, 4, []string{"https://core.example.test"})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "https://core.example.test",
+		"the message must name the identifier that could not be granted")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// An empty list is a no-op and must touch the database at all — a console that
+// only calls endpoints needing no audience needs no grant, and turning that into
+// an error would make the audience-less case impossible to provision.
+func TestEnsureConsoleAPIGrantsAcceptsNoGrants(t *testing.T) {
+	db, mock := newMockGormDB(t)
+
+	require.NoError(t, ensureConsoleAPIGrants(db, 1, 4, nil))
+	require.NoError(t, ensureConsoleAPIGrants(db, 1, 4, []string{"", "   "}))
+
+	assert.NoError(t, mock.ExpectationsWereMet(), "no query should have run")
 }
 
 // The display name falls back to the client name rather than being left empty —

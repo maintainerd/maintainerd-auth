@@ -69,6 +69,58 @@ func TestCORSOriginResolver_FailsClosed(t *testing.T) {
 	assert.False(t, empty.IsAllowedCORSOrigin(context.Background(), ""))
 }
 
+func TestCORSOriginResolver_MissRefreshesTheRegistry(t *testing.T) {
+	// THE SETUP RACE: core's setup registers the console's cors_origin_uri at
+	// runtime, seconds before that console's first token exchange. If the cache
+	// was loaded just before the registration, the TTL alone leaves the origin
+	// denied for up to 30s — a CORS failure the server never logs. A miss on a
+	// fresh cache must therefore re-read the registry.
+	t.Run("an origin registered after the cache was loaded is allowed on the next lookup", func(t *testing.T) {
+		gormDB, mock := newMockGormDBRegex(t)
+		// First load: the console's origin is not registered yet.
+		mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows())
+		// The miss triggers a second read, which now sees the registration.
+		mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows("https://console.example"))
+
+		r := NewCORSOriginResolver(gormDB)
+		assert.False(t, r.IsAllowedCORSOrigin(context.Background(), "https://console.example"),
+			"not registered at first load")
+		// Age the miss-refresh slot past the rate limit; the cache itself is
+		// still fresh, so only the miss path can trigger the second query.
+		r.mu.Lock()
+		r.lastMissRefresh = r.lastMissRefresh.Add(-2 * corsOriginMissRefreshInterval)
+		r.mu.Unlock()
+
+		assert.True(t, r.IsAllowedCORSOrigin(context.Background(), "https://console.example"),
+			"a runtime registration must be honored on the first preflight that asks for it")
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// The re-read must not become a per-request DB query for origins that are
+	// simply not registered: repeated misses inside the interval answer from the
+	// fresh cache without touching the DB (sqlmock fails on unexpected queries).
+	t.Run("misses inside the rate-limit interval do not re-query", func(t *testing.T) {
+		gormDB, mock := newMockGormDBRegex(t)
+		mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows())
+		mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows())
+
+		r := NewCORSOriginResolver(gormDB)
+		// Load (query 1), then one miss-refresh (query 2) claims the slot.
+		assert.False(t, r.IsAllowedCORSOrigin(context.Background(), "https://attacker.example"))
+		r.mu.Lock()
+		r.lastMissRefresh = r.lastMissRefresh.Add(-2 * corsOriginMissRefreshInterval)
+		r.mu.Unlock()
+		assert.False(t, r.IsAllowedCORSOrigin(context.Background(), "https://attacker.example"))
+
+		// Further misses inside the interval: cache is fresh, slot is taken — deny
+		// with no DB traffic.
+		for range 5 {
+			assert.False(t, r.IsAllowedCORSOrigin(context.Background(), "https://attacker.example"))
+		}
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
 // ===========================================================================
 // End-to-end: the real resolver behind the real middleware stack
 // ===========================================================================

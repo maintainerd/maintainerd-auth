@@ -17,6 +17,17 @@ import (
 // doing a DB round trip per preflight.
 const corsOriginCacheTTL = 30 * time.Second
 
+// corsOriginMissRefreshInterval rate-limits the reload a cache MISS may trigger.
+// A miss re-reads the registry because origins are registered at runtime — most
+// consequentially by core's setup, which creates the console client and its
+// cors_origin_uri seconds before that console's very first token exchange. With
+// only the TTL, that preflight can land inside a stale window and the browser
+// reports a CORS failure the server never sees. The interval keeps the re-read
+// from becoming a per-request DB query for origins that are simply not
+// registered: an attacker spamming preflights from an unknown origin costs at
+// most one registry query per interval.
+const corsOriginMissRefreshInterval = time.Second
+
 // CORSOriginResolver answers whether an Origin has been registered as a
 // `cors_origin_uri` by an active OAuth client of an active tenant, anywhere in
 // this deployment.
@@ -63,6 +74,9 @@ type CORSOriginResolver struct {
 	// map means "not loaded / expired", distinct from a loaded-but-empty map.
 	cache  map[string]bool
 	loaded time.Time
+	// lastMissRefresh is when a cache miss last triggered a reload; see
+	// corsOriginMissRefreshInterval.
+	lastMissRefresh time.Time
 }
 
 func NewCORSOriginResolver(db *gorm.DB) *CORSOriginResolver {
@@ -83,9 +97,31 @@ func (r *CORSOriginResolver) IsAllowedCORSOrigin(ctx context.Context, origin str
 		return false
 	}
 	if set, fresh := r.cached(); fresh {
-		return set[normalized]
+		if set[normalized] {
+			return true
+		}
+		// A miss on a fresh cache may just mean the origin was registered after
+		// the last load (setup and operators add clients at runtime). Re-read the
+		// registry — rate-limited — so a registration is honored on the first
+		// preflight that asks for it, not up to a TTL later.
+		if !r.allowMissRefresh() {
+			return false
+		}
 	}
 	return r.refresh(ctx)[normalized]
+}
+
+// allowMissRefresh reports whether a cache miss may trigger a registry reload
+// now, and claims the slot when it may. At most one miss-driven reload per
+// corsOriginMissRefreshInterval, deployment-wide per instance.
+func (r *CORSOriginResolver) allowMissRefresh() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if time.Since(r.lastMissRefresh) < corsOriginMissRefreshInterval {
+		return false
+	}
+	r.lastMissRefresh = time.Now()
+	return true
 }
 
 func (r *CORSOriginResolver) cached() (map[string]bool, bool) {

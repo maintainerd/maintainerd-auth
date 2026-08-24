@@ -57,6 +57,8 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 		Prompt:              q.Get("prompt"),
 		CodeChallenge:       q.Get("code_challenge"),
 		CodeChallengeMethod: q.Get("code_challenge_method"),
+		Audience:            q.Get("audience"),
+		Resource:            q.Get("resource"),
 		RequestURI:          q.Get("request_uri"),
 		Request:             q.Get("request"),
 		ACRValues:           q.Get("acr_values"),

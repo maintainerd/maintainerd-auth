@@ -723,8 +723,10 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 			Nonce:               challenge.Nonce,
 			CodeChallenge:       challenge.CodeChallenge,
 			CodeChallengeMethod: challenge.CodeChallengeMethod,
-			ExpiresAt:           time.Now().Add(authorizationCodeTTL),
-			UserSessionUUID:     callerSessionUUID(ctx),
+			// Validated against client_apis when the challenge was created.
+			Audience:        challenge.Audience,
+			ExpiresAt:       time.Now().Add(authorizationCodeTTL),
+			UserSessionUUID: callerSessionUUID(ctx),
 		}
 		if _, err := txAuthCodeRepo.Create(authCode); err != nil {
 			return err
@@ -843,9 +845,32 @@ func (s *oauthAuthorizeService) needsConsent(client *Client, userID int64, reque
 	return false, nil
 }
 
+// resolveAuthorizeAudience validates the authorize request's audience/resource
+// (RFC 8707) against the client's registered APIs and returns the resolved API
+// identifier to bind to the challenge/request/code, or nil when none was asked
+// for. Validating HERE — not at exchange — is deliberate: the user is still on
+// the authorize leg, so an unauthorized audience fails fast as invalid_target
+// instead of after they have logged in and consented. The exchange re-verifies
+// the bound value, so a grant revoked between the two steps still denies.
+func (s *oauthAuthorizeService) resolveAuthorizeAudience(client *Client, req OAuthAuthorizeRequestDTO) (*string, *apperror.OAuthError) {
+	target, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	if oerr != nil {
+		return nil, oerr
+	}
+	if target == "" {
+		return nil, nil
+	}
+	return &target, nil
+}
+
 // createConsentChallenge persists a new consent challenge so the frontend can
 // display the consent screen.
 func (s *oauthAuthorizeService) createConsentChallenge(ctx context.Context, client *Client, userID int64, req OAuthAuthorizeRequestDTO) (*OAuthConsentChallenge, *apperror.OAuthError) {
+	audience, oerr := s.resolveAuthorizeAudience(client, req)
+	if oerr != nil {
+		return nil, oerr
+	}
+
 	challenge := &OAuthConsentChallenge{
 		ClientID:            client.ClientID,
 		UserID:              userID,
@@ -855,6 +880,7 @@ func (s *oauthAuthorizeService) createConsentChallenge(ctx context.Context, clie
 		CodeChallenge:       req.CodeChallenge,
 		CodeChallengeMethod: req.CodeChallengeMethod,
 		ResponseType:        req.ResponseType,
+		Audience:            audience,
 		ExpiresAt:           time.Now().Add(consentChallengeTTL),
 	}
 
@@ -914,6 +940,11 @@ func (s *oauthAuthorizeService) issueAuthorizationCode(ctx context.Context, clie
 	}
 	codeHash := crypto.HashAuthorizationCode(rawCode)
 
+	audience, oerr := s.resolveAuthorizeAudience(client, req)
+	if oerr != nil {
+		return "", oerr
+	}
+
 	authCode := &OAuthAuthorizationCode{
 		CodeHash:            codeHash,
 		ClientID:            client.ClientID,
@@ -923,6 +954,7 @@ func (s *oauthAuthorizeService) issueAuthorizationCode(ctx context.Context, clie
 		Scope:               parseScopeFields(req.Scope),
 		CodeChallenge:       req.CodeChallenge,
 		CodeChallengeMethod: req.CodeChallengeMethod,
+		Audience:            audience,
 		ExpiresAt:           time.Now().Add(authorizationCodeTTL),
 		UserSessionUUID:     sessionUUID,
 	}
@@ -1044,6 +1076,11 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
+	audience, audErr := s.resolveAuthorizeAudience(client, req)
+	if audErr != nil {
+		return "", "", audErr
+	}
+
 	authReq := &OAuthAuthorizeRequest{
 		ClientID:            client.ClientID,
 		TenantID:            client.TenantID,
@@ -1054,6 +1091,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		Nonce:               ptr.PtrOrNil(req.Nonce),
 		CodeChallenge:       ptr.PtrOrNil(req.CodeChallenge),
 		CodeChallengeMethod: ptr.PtrOrNil(req.CodeChallengeMethod),
+		Audience:            audience,
 		BindingHash:         ptr.Ptr(crypto.HashOAuthBindingToken(bindingSecret)),
 		ScreenHint:          ptr.Ptr(req.ScreenHint),
 		RegistrationFlowID:  regFlowID,
@@ -1122,6 +1160,10 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 		Nonce:               ptrOrEmpty(savedReq.Nonce),
 		CodeChallenge:       ptrOrEmpty(savedReq.CodeChallenge),
 		CodeChallengeMethod: ptrOrEmpty(savedReq.CodeChallengeMethod),
+		// The audience the original authorize request named must survive the
+		// broker round-trip, or the code issued from the resumed request mints
+		// a token the requested API rejects.
+		Audience: ptrOrEmpty(savedReq.Audience),
 	}
 
 	var result *OAuthAuthorizeResult

@@ -24,6 +24,13 @@ type OAuthAuthorizationCode struct {
 	Nonce                      *string        `gorm:"column:nonce"`
 	CodeChallenge              string         `gorm:"column:code_challenge;not null"`
 	CodeChallengeMethod        string         `gorm:"column:code_challenge_method;not null;default:'S256'"`
+	// Audience is the registered API identifier the client asked the eventual
+	// access token to be addressed to (RFC 8707), already validated against
+	// client_apis at authorize time. The token exchange honors it when minting
+	// `aud` — the token REQUEST carries no audience in the Auth0-style SPA flow,
+	// so without this binding the exchange fell back to aud = the client's own
+	// identifier and every audience-checking resource server rejected the token.
+	Audience *string `gorm:"column:audience"`
 	// UserSessionUUID is the browser session this code was authorized from. It
 	// rides through token exchange to become the `sid` claim, which is what lets
 	// logout revoke exactly one session instead of all of them.

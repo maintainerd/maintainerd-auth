@@ -22,6 +22,15 @@ type OAuthAuthorizeRequestDTO struct {
 	Prompt              string `json:"prompt"`
 	CodeChallenge       string `json:"code_challenge"`
 	CodeChallengeMethod string `json:"code_challenge_method"`
+	// Audience / Resource name the resource server the eventual access token is
+	// for (RFC 8707), the way Auth0-style SPAs send it: on the AUTHORIZE request,
+	// not the token request. It is validated against client_apis here and bound
+	// to the issued code, so the exchange mints `aud` for the requested API even
+	// though the token request itself carries no audience. Dropping it here is
+	// what handed the consoles tokens with aud = their own client_id, which every
+	// api_permissions-gated resource server then rejected with 401.
+	Audience string `json:"audience"`
+	Resource string `json:"resource"`
 
 	// RequestURI is the RFC 9126 PAR handle. When present every other
 	// authorization parameter is taken from the pushed request instead of the

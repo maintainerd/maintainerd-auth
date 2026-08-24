@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS oauth_authorize_requests (
     code_challenge               TEXT,
     code_challenge_method        VARCHAR(10),
     binding_hash                 VARCHAR(64),
+    audience                     VARCHAR(512),
     screen_hint                  VARCHAR(20),
     status                       VARCHAR(20)  NOT NULL DEFAULT 'pending',
     expires_at                   TIMESTAMPTZ  NOT NULL,

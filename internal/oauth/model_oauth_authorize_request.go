@@ -21,7 +21,11 @@ type OAuthAuthorizeRequest struct {
 	CodeChallenge             *string        `gorm:"column:code_challenge"`
 	CodeChallengeMethod       *string        `gorm:"column:code_challenge_method"`
 	BindingHash               *string        `gorm:"column:binding_hash"`
-	ScreenHint                *string        `gorm:"column:screen_hint"`
+	// Audience is the registered API identifier the authorize request named
+	// (RFC 8707), already validated against client_apis. The broker leg round-
+	// trips through an external IdP, so it must survive here to reach the code.
+	Audience   *string `gorm:"column:audience"`
+	ScreenHint *string `gorm:"column:screen_hint"`
 	RegistrationFlowID        *int64         `gorm:"column:registration_flow_id"`
 	Status                    string         `gorm:"column:status;not null;default:pending"`
 	ExpiresAt                 time.Time      `gorm:"column:expires_at;not null"`

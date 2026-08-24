@@ -280,7 +280,23 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	// RFC 8707 §2.2: the client may name the resource server this token is for.
 	// Validated against client_apis, so a client can only ever be issued a token
 	// for an API an operator granted it.
-	apiAudience, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	//
+	// The AUTHORIZE request's audience wins: SPAs send the audience on
+	// /oauth/authorize (the Auth0 model) and the token request carries none, so
+	// the value bound to the code is the one the user actually authorized. It was
+	// validated when the code was issued and is re-verified here, so a grant
+	// revoked between the two steps still denies. A token request may repeat the
+	// same audience but must not swap in a different one — the code was not
+	// authorized for it.
+	requestedAudience, requestedResource := req.Audience, req.Resource
+	if authCode.Audience != nil && *authCode.Audience != "" {
+		if requestedAudience != "" && requestedAudience != *authCode.Audience {
+			span.SetStatus(codes.Error, "audience mismatch with authorization request")
+			return nil, newOAuthInvalidTarget("audience does not match the authorization request")
+		}
+		requestedAudience, requestedResource = *authCode.Audience, ""
+	}
+	apiAudience, oerr := resolveRequestedAudience(s.db, client, requestedAudience, requestedResource)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr

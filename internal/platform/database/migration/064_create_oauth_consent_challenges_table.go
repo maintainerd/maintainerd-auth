@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS oauth_consent_challenges (
     nonce                        TEXT,
     code_challenge               TEXT          NOT NULL,
     code_challenge_method        VARCHAR(10)   NOT NULL DEFAULT 'S256',
+    audience                     VARCHAR(512),
     response_type                VARCHAR(10)   NOT NULL DEFAULT 'code',
     expires_at                   TIMESTAMPTZ   NOT NULL,
     created_at                   TIMESTAMPTZ   NOT NULL DEFAULT NOW(),

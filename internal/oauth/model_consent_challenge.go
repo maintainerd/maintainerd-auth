@@ -25,7 +25,11 @@ type OAuthConsentChallenge struct {
 	CodeChallenge             string         `gorm:"column:code_challenge;not null"`
 	CodeChallengeMethod       string         `gorm:"column:code_challenge_method;not null;default:'S256'"`
 	ResponseType              string         `gorm:"column:response_type;not null;default:'code'"`
-	ExpiresAt                 time.Time      `gorm:"column:expires_at;not null"`
+	// Audience is the registered API identifier the authorize request named
+	// (RFC 8707), already validated against client_apis. It rides the consent
+	// round-trip onto the issued code so the exchange mints `aud` for that API.
+	Audience  *string   `gorm:"column:audience"`
+	ExpiresAt time.Time `gorm:"column:expires_at;not null"`
 	CreatedAt                 time.Time      `gorm:"column:created_at;autoCreateTime;not null"`
 
 	// Relationships

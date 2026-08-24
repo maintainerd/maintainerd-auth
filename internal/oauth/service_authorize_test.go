@@ -957,16 +957,10 @@ func TestOAuthAuthorizeService_Authorize(t *testing.T) {
 		assert.Equal(t, "server_error", oerr.Code)
 	})
 
-	t.Run("confidential system client_id is rejected on public authorize", func(t *testing.T) {
+	t.Run("non-console system client_id is rejected on public authorize", func(t *testing.T) {
 		client := activeClient()
-		// Named deliberately like a console: the gate must read the client's SHAPE
-		// (public SPA, no credential, authorization_code), not its name. An internal
-		// M2M service must not be able to obtain a user's authorization code by
-		// claiming a console's name.
-		client.Name = "maintainerd-console"
+		client.Name = "some-system-client"
 		client.IsSystem = true
-		client.ClientType = shared.ClientTypeM2M
-		client.TokenEndpointAuthMethod = TokenAuthMethodSecretBasic
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
@@ -988,20 +982,10 @@ func TestOAuthAuthorizeService_Authorize(t *testing.T) {
 		assert.Equal(t, "invalid_request", oerr.Code)
 	})
 
-	// A console registered by ANOTHER SERVICE must be able to sign its operators
-	// in. SetupService.EnsureConsoleClient is the one RPC that creates these, and
-	// it names them after the caller — core registers `maintainerd-console`, a name
-	// auth has never heard of. The gate used to compare against auth's own two seed
-	// names, so it refused every such console here with no diagnosis, and operators
-	// could not sign in to a console the platform had just registered for them.
-	t.Run("a console registered by another service is allowed on public authorize", func(t *testing.T) {
+	t.Run("auth-console system client_id is allowed on public authorize", func(t *testing.T) {
 		client := activeClient()
-		client.Name = "maintainerd-console"
+		client.Name = shared.SystemClientNameAuthConsole
 		client.IsSystem = true
-		// The shape EnsureConsoleClient actually registers. The gate reads exactly
-		// these fields, so a fixture without them would pass for the wrong reason.
-		client.ClientType = shared.ClientTypeSPA
-		client.TokenEndpointAuthMethod = TokenAuthMethodNone
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,

@@ -2,13 +2,11 @@ package client
 
 import (
 	"context"
-	"log/slog"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
@@ -19,42 +17,51 @@ import (
 // doing a DB round trip per preflight.
 const corsOriginCacheTTL = 30 * time.Second
 
-// systemTenantScope is the cache key for origins registered under the system
-// tenant. A literal that cannot be a DNS label, so it can never collide with a
-// tenant slug.
-const systemTenantScope = "\x00system"
-
-// CORSOriginResolver answers whether an Origin has been registered for
-// cross-origin access by an active OAuth client OF THE TENANT THE REQUEST IS ON.
+// CORSOriginResolver answers whether an Origin has been registered as a
+// `cors_origin_uri` by an active OAuth client of an active tenant, anywhere in
+// this deployment.
 //
 // It exists because the client registry has always accepted a `cors_origin_uri`
-// URI type — it is in the table's CHECK constraint, write validation accepts
-// it, and the admin console lets an operator add one — but nothing ever read
-// those rows at request time. CORS was decided solely by the CORS_ALLOWED_ORIGINS
-// env var plus maintainerd's own console/identity hostnames, so a third-party
-// SPA on its own domain could complete the redirect leg of authorization-code +
-// PKCE (a top-level navigation, which CORS does not police) and then have its
-// fetch() to /oauth/token blocked by the browser. The authorization code was
-// valid and the exchange would have succeeded; the failure was entirely
-// client-side and invisible in server logs. Registering the origin in the
-// console did nothing — the only fix was editing a server env var and
-// restarting, which defeats the point of self-service client registration.
+// URI type — it is in the table's CHECK constraint, write validation accepts it,
+// and the admin console lets an operator add one — but nothing ever read those
+// rows at request time. CORS was decided solely by the CORS_ALLOWED_ORIGINS env
+// var plus maintainerd's own console/identity hostnames, so a third-party SPA on
+// its own domain could complete the redirect leg of authorization-code + PKCE (a
+// top-level navigation, which CORS does not police) and then have its fetch() to
+// /oauth/token blocked by the browser. The authorization code was valid and the
+// exchange would have succeeded; the failure was entirely client-side and
+// invisible in server logs.
 //
-// The allow-list is scoped PER TENANT, not global. A match makes the CORS
-// middleware emit Access-Control-Allow-Credentials: true, so a listed origin can
-// read cookie-authenticated responses (profile, sessions, MFA state) — and GETs
-// are exempt from CSRF, so nothing else stands in the way. A flat allow-list
-// therefore meant any tenant could register an origin and have it read every
-// OTHER tenant's users' responses: self-service client registration became a
-// cross-tenant read primitive. The tenant that registered an origin is now the
-// only tenant whose surface that origin may talk to.
+// THE LOOKUP IS DEPLOYMENT-WIDE, AND THAT IS SAFE ONLY BECAUSE THE CALLER DOES
+// NOT EMIT CREDENTIALS FOR IT. An earlier design scoped this per tenant, because
+// a match used to make the middleware send Access-Control-Allow-Credentials:
+// true — and a credentialed flat allow-list is a cross-tenant read primitive
+// (any tenant registering an origin could read another tenant's users' cookie
+// responses). That scoping keyed on the REQUEST HOST's tenant, which works on the
+// per-tenant frontend hosts but is impossible on the shared API host that serves
+// /oauth/token: a CORS preflight there carries neither a tenant host nor a
+// client_id, so there is nothing to scope by, and the lookup failed closed —
+// leaving the whole feature dead on the one host where the token exchange
+// happens.
+//
+// The resolution is not to scope harder but to drop credentials for registered
+// origins (see middleware.CORSMiddleware): the origin is reflected so a PKCE SPA
+// can read its own BEARER-authenticated responses, but no cookie is ever exposed,
+// so there is no cross-tenant primitive to prevent and no need to know the tenant
+// at request time. First-party surfaces keep credentialed CORS through the
+// separate tenant-host branch. This is the Google/Auth0 model: per-app authorized
+// origins, honored on the shared token host, bearer-only.
+//
+// The active-client / active-tenant filters in refresh() remain — a suspended
+// client or tenant must not keep a live origin — because that is a real control
+// independent of credentials.
 type CORSOriginResolver struct {
 	db *gorm.DB
 
 	mu sync.RWMutex
-	// cache maps a tenant scope (slug, or systemTenantScope) to that tenant's
-	// registered origins.
-	cache  map[string]map[string]bool
+	// cache is the deployment-wide set of registered origins (normalized). A nil
+	// map means "not loaded / expired", distinct from a loaded-but-empty map.
+	cache  map[string]bool
 	loaded time.Time
 }
 
@@ -62,73 +69,26 @@ func NewCORSOriginResolver(db *gorm.DB) *CORSOriginResolver {
 	return &CORSOriginResolver{db: db}
 }
 
-// IsAllowedCORSOrigin reports whether origin was registered as a
-// `cors_origin_uri` by a currently-active client belonging to the tenant this
-// request is on. Fails CLOSED: an unparseable origin, a request whose tenant
-// cannot be determined from its own host, or any lookup error denies.
+// IsAllowedCORSOrigin reports whether origin was registered as a `cors_origin_uri`
+// by a currently-active client of an active tenant, anywhere in this deployment.
+// Fails CLOSED: an unparseable origin or any lookup error denies.
+//
+// The ctx is accepted for the DB call only; the decision is NOT scoped to the
+// request's tenant — see the type doc for why that is both necessary (the shared
+// API host carries no tenant) and safe (the caller emits no credentials for a
+// registered origin).
 func (r *CORSOriginResolver) IsAllowedCORSOrigin(ctx context.Context, origin string) bool {
 	normalized := normalizeOrigin(origin)
 	if normalized == "" || r == nil || r.db == nil {
 		return false
 	}
-
-	scope, ok := requestTenantScope(ctx)
-	if !ok {
-		// Fail CLOSED. Granting a credentialed origin is a per-tenant decision and
-		// an unrecognized host gives no tenant to make it for. Operator-owned
-		// origins are still served by CORS_ALLOWED_ORIGINS, which needs no tenant.
-		return false
+	if set, fresh := r.cached(); fresh {
+		return set[normalized]
 	}
-
-	if scoped, fresh := r.cached(); fresh {
-		return scoped[scope][normalized]
-	}
-	return r.refresh(ctx)[scope][normalized]
+	return r.refresh(ctx)[normalized]
 }
 
-// requestTenantScope derives the cache key for the tenant whose surface this
-// request arrived on. The tenant comes from the REQUEST's own host — never from
-// a caller-supplied id — which is what makes the scoping unforgeable.
-func requestTenantScope(ctx context.Context) (string, bool) {
-	rt, ok := middleware.RequestTenantFromContext(ctx)
-	if !ok {
-		// NOTHING in the context — as opposed to a RequestTenant with OK=false —
-		// means middleware.RequestTenantMiddleware never ran ahead of CORS on this
-		// route, not that the host is unrecognized. That misconfiguration fails
-		// closed so quietly that it is indistinguishable from "the operator typed
-		// the origin wrong": every registered cors_origin_uri stops matching and
-		// nothing is logged. Say so, once.
-		warnRequestTenantMiddlewareMissing()
-		return "", false
-	}
-	if !rt.OK {
-		return "", false
-	}
-	if rt.IsSystem {
-		return systemTenantScope, true
-	}
-	slug := strings.ToLower(strings.TrimSpace(rt.Slug))
-	if slug == "" {
-		return "", false
-	}
-	return slug, true
-}
-
-// requestTenantMiddlewareWarning keeps the mount warning to one line per
-// process; CORS runs on every cross-origin request and this must not become a
-// log flood.
-var requestTenantMiddlewareWarning sync.Once
-
-func warnRequestTenantMiddlewareMissing() {
-	requestTenantMiddlewareWarning.Do(func() {
-		slog.Warn("operator-registered CORS origins (cors_origin_uri) are being ignored: " +
-			"the allow-list is scoped to the request's tenant, but middleware.RequestTenantMiddleware " +
-			"has not run ahead of CORSMiddleware on this route, so there is no tenant to scope to and " +
-			"every registered origin is denied. Mount RequestTenantMiddleware before CORSMiddleware.")
-	})
-}
-
-func (r *CORSOriginResolver) cached() (map[string]map[string]bool, bool) {
+func (r *CORSOriginResolver) cached() (map[string]bool, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	if r.cache == nil || time.Since(r.loaded) > corsOriginCacheTTL {
@@ -137,22 +97,19 @@ func (r *CORSOriginResolver) cached() (map[string]map[string]bool, bool) {
 	return r.cache, true
 }
 
-// corsOriginRow is one registered origin plus the tenant that owns it.
-type corsOriginRow struct {
-	TenantName string
-	IsSystem   bool
-	URI        string
-}
-
-// refresh reloads the whole allow-list in one query, grouped by tenant. The set
-// is small (one row per registered origin per client) and this runs at most once
-// per TTL, which is far cheaper than a per-request lookup keyed on the Origin
-// header.
-func (r *CORSOriginResolver) refresh(ctx context.Context) map[string]map[string]bool {
-	var rows []corsOriginRow
+// refresh reloads the whole allow-list in one query. The set is small (one row
+// per registered origin per client) and this runs at most once per TTL, far
+// cheaper than a per-request DB lookup keyed on the Origin header.
+//
+// The result is a flat set of origins: the CORS decision it drives is
+// non-credentialed, so which tenant registered an origin does not change the
+// answer (see the type doc). The active-client / active-tenant filters stay —
+// those are a real control, not a scoping convenience.
+func (r *CORSOriginResolver) refresh(ctx context.Context) map[string]bool {
+	var uris []string
 	err := r.db.WithContext(ctx).
 		Model(&ClientURI{}).
-		Select("tenants.name AS tenant_name, tenants.is_system AS is_system, client_uris.uri AS uri").
+		Select("client_uris.uri AS uri").
 		Joins("JOIN clients ON clients.client_id = client_uris.client_id").
 		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id").
 		Where("client_uris.type = ?", shared.ClientURITypeCORSOrigin).
@@ -163,66 +120,29 @@ func (r *CORSOriginResolver) refresh(ctx context.Context) map[string]map[string]
 		// (DeleteByUUID soft-deletes the ClientURI rows first), not a guarantee.
 		Where("clients.deleted_at IS NULL").
 		Where("clients.status = ?", shared.StatusActive).
-		// Same for the tenant: a suspended or deleted tenant must not keep handing
-		// out credentialed cross-origin access on a surface that still resolves.
+		// A suspended or deleted tenant must not keep a live cross-origin grant on a
+		// surface that still resolves.
 		Where("tenants.deleted_at IS NULL").
 		Where("tenants.status = ?", shared.StatusActive).
-		Scan(&rows).Error
+		Scan(&uris).Error
 
-	scoped := make(map[string]map[string]bool)
+	set := make(map[string]bool)
 	if err != nil {
 		// Fail closed, and do NOT cache the failure — a transient DB blip should
 		// not blackhole CORS for the whole TTL.
-		return scoped
+		return set
 	}
-	for _, row := range rows {
-		normalized := normalizeOrigin(row.URI)
-		if normalized == "" {
-			continue
-		}
-		for _, scope := range tenantScopes(row) {
-			if scoped[scope] == nil {
-				scoped[scope] = make(map[string]bool)
-			}
-			scoped[scope][normalized] = true
+	for _, uri := range uris {
+		if normalized := normalizeOrigin(uri); normalized != "" {
+			set[normalized] = true
 		}
 	}
 
 	r.mu.Lock()
-	r.cache = scoped
+	r.cache = set
 	r.loaded = time.Now()
 	r.mu.Unlock()
-	return scoped
-}
-
-// tenantScopes lists every cache key under which a tenant's origins must be
-// indexed, i.e. every request scope requestTenantScope can return for a host
-// that belongs to this tenant.
-//
-// `tenants.name` IS the DNS label: shared.ResolveTenantHost strips it off the
-// request host and hands it back as RequestTenant.Slug, and the authorize
-// endpoint binds it with ResolveTenantIDByName(rt.Slug). Both sides of this
-// lookup therefore key on the same lowercased value.
-//
-// The system tenant is the exception, and it has to be indexed under BOTH keys.
-// It answers on the bare base host (shared.ResolveTenantHost → IsSystem, no
-// slug) AND — like any other tenant — on {its name}.<base>, which resolves to a
-// plain slug. Indexing it only under systemTenantScope silently dropped every
-// origin it registered whenever the browser was on its named subdomain, which is
-// the surface the console actually links to.
-func tenantScopes(row corsOriginRow) []string {
-	name := strings.ToLower(strings.TrimSpace(row.TenantName))
-	if !row.IsSystem {
-		if name == "" {
-			return nil
-		}
-		return []string{name}
-	}
-	scopes := []string{systemTenantScope}
-	if name != "" {
-		scopes = append(scopes, name)
-	}
-	return scopes
+	return set
 }
 
 // normalizeOrigin reduces a URL to the scheme://host[:port] form a browser puts

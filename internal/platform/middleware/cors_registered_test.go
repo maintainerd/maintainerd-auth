@@ -37,11 +37,19 @@ func TestCORSMiddleware_RegisteredClientOrigins(t *testing.T) {
 		return w
 	}
 
-	t.Run("a registered third-party origin is allowed with credentials", func(t *testing.T) {
+	// A registered third-party origin is reflected but gets NO credentials — the
+	// invariant that lets the registry lookup be deployment-wide safely. With no
+	// Access-Control-Allow-Credentials the browser sends and exposes no cookies
+	// cross-origin, so a registered origin can read its own bearer-authenticated
+	// responses (all a PKCE SPA needs) but can ride no user's session. Emitting
+	// credentials here would reopen the cross-tenant read primitive the per-tenant
+	// scope used to guard.
+	t.Run("a registered third-party origin is reflected WITHOUT credentials", func(t *testing.T) {
 		SetCORSOriginResolver(&stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}})
 		w := call("https://app.thirdparty.example")
 		assert.Equal(t, "https://app.thirdparty.example", w.Header().Get("Access-Control-Allow-Origin"))
-		assert.Equal(t, "true", w.Header().Get("Access-Control-Allow-Credentials"))
+		assert.Empty(t, w.Header().Get("Access-Control-Allow-Credentials"),
+			"registered origins are bearer-only; credentialed CORS on a deployment-wide list is a cross-tenant read primitive")
 		assert.Equal(t, "Origin", w.Header().Get("Vary"), "responses vary by Origin and must not be cached across them")
 	})
 

@@ -44,21 +44,36 @@ func CORSMiddleware(next http.Handler) http.Handler {
 
 		allowed := allowedOrigins()
 
-		if len(allowed) == 1 && allowed[0] == "*" {
+		// TWO TIERS, and the difference between them is `Allow-Credentials`.
+		//
+		// FIRST-PARTY (env-configured origins + our own tenant-surface hosts) get
+		// credentialed CORS: they may read cookie-authenticated responses (profile,
+		// sessions, MFA state). This is required for cross-origin prod, where the
+		// browser is on {tenant}.auth.<domain> and the API is on its own host.
+		//
+		// REGISTERED THIRD-PARTY origins (a `cors_origin_uri` on an active client)
+		// get the origin reflected but NO credentials. That is deliberate and is the
+		// whole reason the registry lookup can be deployment-wide: credentialed CORS
+		// on a shared API host cannot be scoped to a tenant (a preflight carries
+		// neither tenant host nor client_id), and a credentialed flat allow-list is a
+		// cross-tenant read primitive — any tenant registering an origin could read
+		// another tenant's users' cookie responses. Dropping credentials removes the
+		// ambient cookie entirely, so a registered SPA can still read its own
+		// BEARER-authenticated responses (all a PKCE app needs) but can ride no one's
+		// session. This is the Google/Auth0 model: per-app authorized origins,
+		// honored on the shared token host, bearer-only.
+		switch {
+		case len(allowed) == 1 && allowed[0] == "*":
 			// Wildcard is only safe without credentials.
 			w.Header().Set("Access-Control-Allow-Origin", "*")
-		} else if slices.Contains(allowed, origin) || originMatchesTenantHost(origin) || originIsRegisteredClient(r, origin) {
-			// Allow either a statically configured origin or a tenant-surface
-			// origin that shared.ResolveTenantHost recognizes (any {tenant}.<base>
-			// or a bare configured base). This is required for cross-origin prod,
-			// where the browser is on {tenant}.auth.<domain> and the API is on its
-			// own host; it is harmless in dev/same-origin. Third-party origins are
-			// allowed only when an operator has registered them as a
-			// `cors_origin_uri` on an ACTIVE client. Arbitrary origins are never
-			// allowed.
+		case slices.Contains(allowed, origin) || originMatchesTenantHost(origin):
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
+		case originIsRegisteredClient(r, origin):
+			// Reflected, but NOT credentialed — see the block comment above.
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
 		}
 
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")

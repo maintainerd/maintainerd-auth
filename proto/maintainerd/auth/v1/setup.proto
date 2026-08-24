@@ -257,6 +257,20 @@ message EnsureConsoleClientRequest {
   string domain = 3;
   repeated string redirect_uris = 4;
   repeated string post_logout_redirect_uris = 5;
+  // api_identifiers names the registered APIs this console may request a token
+  // for — `apis.identifier` values, which are what an `audience` / `resource`
+  // parameter carries.
+  //
+  // WITHOUT IT A CONSOLE CAN SIGN IN AND STILL HOLD NOTHING USABLE. The token
+  // endpoint only stamps an `aud` the client is linked to through client_apis
+  // (oauth.verifyClientAudience); an unlinked audience is `invalid_target`. So a
+  // console registered with no API grant completes the entire authorization-code
+  // flow and then fails at the exchange. Creating a client in the console asks
+  // which APIs it may call for exactly this reason — this is that same grant.
+  //
+  // Empty is allowed and means no grant: a console that only calls endpoints
+  // needing no audience.
+  repeated string api_identifiers = 6;
 }
 
 message EnsureConsoleClientResponse {

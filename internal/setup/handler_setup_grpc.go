@@ -267,6 +267,7 @@ func (h *SetupGRPCHandler) EnsureConsoleClient(ctx context.Context, req *authv1.
 		Domain:                 req.GetDomain(),
 		RedirectURIs:           req.GetRedirectUris(),
 		PostLogoutRedirectURIs: req.GetPostLogoutRedirectUris(),
+		APIIdentifiers:         req.GetApiIdentifiers(),
 	})
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)

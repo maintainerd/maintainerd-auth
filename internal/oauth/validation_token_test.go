@@ -30,11 +30,12 @@ func TestOAuthTokenRequestDTO_Validate(t *testing.T) {
 		assert.Contains(t, err.Error(), "grant_type")
 	})
 
-	t.Run("invalid grant_type", func(t *testing.T) {
+	t.Run("unknown grant_type passes validation", func(t *testing.T) {
+		// An unknown grant_type is NOT a validation failure: it must reach the
+		// service, which answers `unsupported_grant_type` (RFC 6749 §5.2).
+		// Rejecting it here surfaced the wrong error code (`invalid_request`).
 		r := OAuthTokenRequestDTO{GrantType: "implicit"}
-		err := r.Validate()
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "grant_type")
+		require.NoError(t, r.Validate())
 	})
 }
 

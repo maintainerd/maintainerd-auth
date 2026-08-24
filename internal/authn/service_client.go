@@ -133,19 +133,49 @@ func resolvePublicClient(
 	return nil, nil
 }
 
-// isPublicAuthSystemClientAllowed reports whether a seeded system client may
-// drive the public auth surface. The first-party SPA login clients
-// (auth-console, auth-identity) front the hosted identity UI and must be
-// accepted on public auth routes even though they are system clients; all other
-// system clients stay rejected. This mirrors isPublicOAuthSystemClientAllowed on
-// the OAuth authorize endpoint so /oauth/authorize and /login agree on which
-// client may complete the hosted login flow.
+// isPublicAuthSystemClientAllowed reports whether a system client may drive the
+// public auth surface. First-party SPA login clients front a hosted identity UI
+// and must be accepted on public auth routes even though they are system
+// clients; all other system clients stay rejected.
+//
+// THIS MUST STAY IDENTICAL TO oauth.isSeededSurfaceClient. The two gates cover
+// the two halves of one flow — /oauth/authorize starts it, /login completes it —
+// so any divergence means a client gets past one and is refused by the other,
+// which presents as a login page that accepts the redirect and then rejects the
+// credentials for no stated reason.
+//
+// GATED ON CAPABILITY, NOT ON NAME. Both gates used to compare against auth's own
+// two seed names (auth-console, auth-identity), which refused every console
+// another service registered through SetupService.EnsureConsoleClient — core's
+// `maintainerd-console` among them — even though that RPC creates exactly this
+// shape. The three conditions are the definition of a public browser client;
+// TokenAuthMethodNone is the security-load-bearing one, since a client holding a
+// credential is confidential by definition and every internal M2M system client
+// has one.
 func isPublicAuthSystemClientAllowed(client *Client) bool {
 	if client == nil {
 		return false
 	}
-	return client.Name == shared.SystemClientNameAuthConsole ||
-		client.Name == shared.SystemClientNameAuthIdentity
+	return client.ClientType == shared.ClientTypeSPA &&
+		client.TokenEndpointAuthMethod == tokenAuthMethodNone &&
+		clientHasGrant(client, grantTypeAuthorizationCode)
+}
+
+// Mirrors of oauth's constants of the same value. authn cannot import oauth —
+// oauth imports the identity plumbing authn owns, so the dependency runs the
+// other way.
+const (
+	tokenAuthMethodNone        = "none"
+	grantTypeAuthorizationCode = "authorization_code"
+)
+
+func clientHasGrant(client *Client, grant string) bool {
+	for _, g := range client.GrantTypes {
+		if g == grant {
+			return true
+		}
+	}
+	return false
 }
 
 func resolveClientForContext(

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -77,19 +78,37 @@ func TestResolvePublicClient_ClientIDRejectsNonFirstPartySystemClient(t *testing
 	assert.Nil(t, client)
 }
 
-// The hosted identity UI runs on first-party SPA system clients (auth-console,
-// auth-identity). Public auth (/login, /register, …) must accept them even
-// though they are system clients, mirroring the OAuth authorize endpoint —
-// otherwise the console's hosted-login flow can pass /oauth/authorize but always
-// fails at /login.
+// A hosted identity UI runs on a first-party SPA system client. Public auth
+// (/login, /register, …) must accept those even though they are system clients,
+// mirroring the OAuth authorize endpoint — otherwise a console's hosted-login
+// flow passes /oauth/authorize and then always fails at /login.
+//
+// `maintainerd-console` is in the list on purpose. These clients are provisioned
+// by SetupService.EnsureConsoleClient, which names them after the SERVICE that
+// asked — so the set is open-ended and auth cannot know the names in advance.
+// The gate used to compare against auth's own two seeds, which refused every
+// console any other service registered.
 func TestResolvePublicClient_ClientIDAllowsFirstPartySystemClients(t *testing.T) {
-	for _, name := range []string{shared.SystemClientNameAuthConsole, shared.SystemClientNameAuthIdentity} {
+	for _, name := range []string{
+		shared.SystemClientNameAuthConsole,
+		shared.SystemClientNameAuthIdentity,
+		"maintainerd-console",
+	} {
 		t.Run(name, func(t *testing.T) {
 			clientID := "seeded-" + name
 			repo := &mockClientRepo{
 				findByIdentifierFn: func(got string) (*Client, error) {
 					assert.Equal(t, clientID, got)
-					return &Client{Name: name, IsSystem: true}, nil
+					// The shape EnsureConsoleClient registers. The gate reads exactly
+					// these three fields, so a fixture without them would be refused
+					// here for the wrong reason.
+					return &Client{
+						Name:                    name,
+						IsSystem:                true,
+						ClientType:              shared.ClientTypeSPA,
+						TokenEndpointAuthMethod: tokenAuthMethodNone,
+						GrantTypes:              pq.StringArray{grantTypeAuthorizationCode},
+					}, nil
 				},
 			}
 
@@ -100,6 +119,30 @@ func TestResolvePublicClient_ClientIDAllowsFirstPartySystemClients(t *testing.T)
 			assert.Equal(t, name, client.Name)
 		})
 	}
+}
+
+// The security half: a CONFIDENTIAL system client stays refused however it is
+// named. Named deliberately like a console to prove the gate reads the client's
+// shape, not its name — an internal M2M service must not be able to drive the
+// public login surface by claiming a console's name.
+func TestResolvePublicClient_ClientIDRejectsConfidentialSystemClient(t *testing.T) {
+	clientID := "svc-worker"
+	repo := &mockClientRepo{
+		findByIdentifierFn: func(string) (*Client, error) {
+			return &Client{
+				Name:                    "maintainerd-console",
+				IsSystem:                true,
+				ClientType:              shared.ClientTypeM2M,
+				TokenEndpointAuthMethod: "client_secret_basic",
+				GrantTypes:              pq.StringArray{"client_credentials"},
+			}, nil
+		},
+	}
+
+	client, err := resolvePublicClient(context.Background(), repo, &clientID, nil)
+
+	require.NoError(t, err)
+	assert.Nil(t, client, "a client holding a credential is confidential and must not drive public auth")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

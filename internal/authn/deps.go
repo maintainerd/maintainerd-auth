@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -72,7 +73,16 @@ type Client struct {
 	Status                 string
 	IsDefault              bool
 	IsSystem               bool
-	AccessTokenTTL         *int
+	// TokenEndpointAuthMethod and GrantTypes are read for ONE reason: they are two
+	// of the three fields isPublicAuthSystemClientAllowed gates on, and that gate
+	// must stay identical to oauth.isSeededSurfaceClient — otherwise /login and
+	// /oauth/authorize disagree about which client may complete a hosted login, and
+	// a console gets past authorize only to be refused at the credential POST.
+	// Same `clients` table, so these are the same columns the oauth read model
+	// already maps.
+	TokenEndpointAuthMethod string         `gorm:"column:token_endpoint_auth_method"`
+	GrantTypes              pq.StringArray `gorm:"column:grant_types;type:text[]"`
+	AccessTokenTTL          *int
 	RefreshTokenTTL        *int
 	RequiredACR            *string
 	RequirePKCE            *bool

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -613,6 +614,25 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		out.ClientUUID = record.ClientUUID.String()
 		out.ClientID = derefStr(record.Identifier)
 
+		// The browser origins this console calls the API from, registered as
+		// cors_origin_uri.
+		//
+		// WITHOUT THEM THE TOKEN EXCHANGE IS BLOCKED BY THE BROWSER, and it never
+		// reaches this service at all. A single-page app on its own host does a
+		// CROSS-ORIGIN POST to the token endpoint; CORSMiddleware emits
+		// Access-Control-Allow-Origin only for an allow-listed origin, and one of the
+		// three sources it draws from is exactly this — a cors_origin_uri an operator
+		// registers against the client. Absent it, the response carries no ACAO, the
+		// browser discards it, and the console reports "could not complete sign-in"
+		// with nothing in this service's request log, because no request was ever
+		// sent. That is the least debuggable failure in the whole flow.
+		//
+		// Derived from the redirect URIs rather than taken as a parameter: a redirect
+		// URI is where this service sends the authorization code, so its origin is by
+		// definition the origin the app runs on and will exchange from. Asking the
+		// caller for the same fact twice invites the two to disagree.
+		corsOrigins := originsOf(redirects)
+
 		for _, spec := range []struct {
 			uris    []string
 			uriType string
@@ -620,6 +640,9 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		}{
 			{redirects, shared.ClientURITypeRedirect, &out.RedirectURIs},
 			{logouts, shared.ClientURITypeLogout, &out.PostLogoutRedirectURIs},
+			// into is nil: the response reports the URIs the caller supplied, and
+			// these are derived rather than supplied.
+			{corsOrigins, shared.ClientURITypeCORSOrigin, nil},
 		} {
 			for _, uri := range spec.uris {
 				existing, err := txClientURIRepo.FindByURIAndType(uri, spec.uriType, record.ClientID, sysTenant.TenantID)
@@ -639,7 +662,9 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 						return err
 					}
 				}
-				*spec.into = append(*spec.into, uri)
+				if spec.into != nil {
+					*spec.into = append(*spec.into, uri)
+				}
 			}
 		}
 		return nil
@@ -648,6 +673,28 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		return nil, err
 	}
 	return &out, nil
+}
+
+// originsOf reduces URLs to their distinct scheme://host[:port] origins, which is
+// the form an Origin header takes and therefore the form a cors_origin_uri must be
+// stored in. Order is preserved so the result is stable across runs; anything
+// unparseable is skipped rather than stored as a value no Origin can ever equal.
+func originsOf(uris []string) []string {
+	seen := make(map[string]bool, len(uris))
+	out := make([]string, 0, len(uris))
+	for _, raw := range uris {
+		u, err := url.Parse(strings.TrimSpace(raw))
+		if err != nil || u.Scheme == "" || u.Host == "" {
+			continue
+		}
+		origin := u.Scheme + "://" + u.Host
+		if seen[origin] {
+			continue
+		}
+		seen[origin] = true
+		out = append(out, origin)
+	}
+	return out
 }
 
 // newConsoleClientRecord builds the client row this RPC registers: an ORDINARY

@@ -3,12 +3,10 @@ package middleware
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // CORSOriginResolver reports whether an Origin was registered for cross-origin
@@ -29,11 +27,24 @@ func SetCORSOriginResolver(resolver CORSOriginResolver) {
 	registeredCORSOrigins = resolver
 }
 
-// CORSMiddleware enforces an origin allow-list drawn from three sources: the
-// CORS_ALLOWED_ORIGINS env var, maintainerd's own tenant surface hosts, and the
-// `cors_origin_uri` entries operators register against their OAuth clients.
-// A wildcard "*" is never combined with credentials; if no origins are
+// CORSMiddleware enforces an origin allow-list drawn from two sources: the
+// CORS_ALLOWED_ORIGINS env var (an operator override) and the `cors_origin_uri`
+// entries operators register against their OAuth clients. If no origins are
 // configured the header is simply not set.
+//
+// ONE TIER, NEVER CREDENTIALED. There is no first-party branch: maintainerd's
+// own console and identity apps are ordinary registered clients, and their
+// browser traffic is same-origin behind the fronting proxy (each frontend host
+// proxies /api/ to the backend), so they need no CORS at all — let alone a
+// credentialed carve-out keyed on hostname patterns. Every cross-origin caller,
+// first-party or external, earns access the same way: a client registration
+// with a cors_origin_uri. The reflected origin carries no
+// Access-Control-Allow-Credentials, so a registered SPA can read its own
+// BEARER-authenticated responses (all a PKCE app needs) but can never ride a
+// cookie session — which is also what makes the deployment-wide registry lookup
+// safe on the shared token host (a credentialed flat allow-list would be a
+// cross-tenant read primitive). This is the Google/Auth0 model: per-app
+// authorized origins, honored on the shared token host, bearer-only.
 func CORSMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
@@ -44,34 +55,10 @@ func CORSMiddleware(next http.Handler) http.Handler {
 
 		allowed := allowedOrigins()
 
-		// TWO TIERS, and the difference between them is `Allow-Credentials`.
-		//
-		// FIRST-PARTY (env-configured origins + our own tenant-surface hosts) get
-		// credentialed CORS: they may read cookie-authenticated responses (profile,
-		// sessions, MFA state). This is required for cross-origin prod, where the
-		// browser is on {tenant}.auth.<domain> and the API is on its own host.
-		//
-		// REGISTERED THIRD-PARTY origins (a `cors_origin_uri` on an active client)
-		// get the origin reflected but NO credentials. That is deliberate and is the
-		// whole reason the registry lookup can be deployment-wide: credentialed CORS
-		// on a shared API host cannot be scoped to a tenant (a preflight carries
-		// neither tenant host nor client_id), and a credentialed flat allow-list is a
-		// cross-tenant read primitive — any tenant registering an origin could read
-		// another tenant's users' cookie responses. Dropping credentials removes the
-		// ambient cookie entirely, so a registered SPA can still read its own
-		// BEARER-authenticated responses (all a PKCE app needs) but can ride no one's
-		// session. This is the Google/Auth0 model: per-app authorized origins,
-		// honored on the shared token host, bearer-only.
 		switch {
 		case len(allowed) == 1 && allowed[0] == "*":
-			// Wildcard is only safe without credentials.
 			w.Header().Set("Access-Control-Allow-Origin", "*")
-		case slices.Contains(allowed, origin) || originMatchesTenantHost(origin):
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Credentials", "true")
-		case originIsRegisteredClient(r, origin):
-			// Reflected, but NOT credentialed — see the block comment above.
+		case slices.Contains(allowed, origin) || originIsRegisteredClient(r, origin):
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 		}
@@ -87,22 +74,6 @@ func CORSMiddleware(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
-}
-
-// originMatchesTenantHost reports whether an Origin header value points at a
-// tenant surface that shared.ResolveTenantHost recognizes. Only origins whose
-// host is a configured base or a {tenant}.<base> subdomain are accepted, so this
-// never opens CORS to arbitrary origins.
-func originMatchesTenantHost(origin string) bool {
-	if origin == "" {
-		return false
-	}
-	u, err := url.Parse(origin)
-	if err != nil || u.Host == "" {
-		return false
-	}
-	_, _, _, ok := shared.ResolveTenantHost(u.Host)
-	return ok
 }
 
 // originIsRegisteredClient consults the client registry. Fails closed when no

@@ -58,7 +58,9 @@ func TestCORSMiddleware_ExplicitOriginMatch(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "https://app.example.com", w.Header().Get("Access-Control-Allow-Origin"))
 	assert.Equal(t, "Origin", w.Header().Get("Vary"))
-	assert.Equal(t, "true", w.Header().Get("Access-Control-Allow-Credentials"))
+	// Never credentialed — there is no first-party tier. Cookie-authenticated
+	// responses must never be readable cross-origin, from any allowed origin.
+	assert.Empty(t, w.Header().Get("Access-Control-Allow-Credentials"))
 }
 
 func TestCORSMiddleware_OriginNotAllowed(t *testing.T) {
@@ -110,11 +112,15 @@ func setTenantBases(t *testing.T) {
 	})
 }
 
-// (e) A tenant-surface origin that shared.ResolveTenantHost recognizes is allowed
-// with credentials even when it is NOT in the static CORS_ALLOWED_ORIGINS list.
-func TestCORSMiddleware_TenantSubdomainOriginAllowed(t *testing.T) {
+// (e) maintainerd's OWN tenant-surface hosts get no special treatment: an origin
+// matching the tenant-host pattern is DENIED unless it is env-configured or
+// registered as a cors_origin_uri, exactly like any external app. The first-party
+// apps never need this — their browser traffic is same-origin behind the fronting
+// proxy — and a hostname-pattern carve-out (credentialed, no less) was an
+// unregistered ambient grant.
+func TestCORSMiddleware_TenantSubdomainOriginNotSpecialCased(t *testing.T) {
 	setTenantBases(t)
-	// No static origins configured → only the tenant-host rule can allow it.
+	// No static origins configured and no registry wired → nothing can allow it.
 	t.Setenv("CORS_ALLOWED_ORIGINS", "")
 
 	handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -131,9 +137,8 @@ func TestCORSMiddleware_TenantSubdomainOriginAllowed(t *testing.T) {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 
-		assert.Equal(t, origin, w.Header().Get("Access-Control-Allow-Origin"), origin)
-		assert.Equal(t, "true", w.Header().Get("Access-Control-Allow-Credentials"), origin)
-		assert.Equal(t, "Origin", w.Header().Get("Vary"), origin)
+		assert.Empty(t, w.Header().Get("Access-Control-Allow-Origin"), origin)
+		assert.Empty(t, w.Header().Get("Access-Control-Allow-Credentials"), origin)
 	}
 }
 

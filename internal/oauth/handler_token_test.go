@@ -87,13 +87,26 @@ func TestOAuthTokenHandler_Token_ValidationError(t *testing.T) {
 }
 
 func TestOAuthTokenHandler_Token_InvalidGrantType(t *testing.T) {
-	h := NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil)
+	// An unknown grant_type must pass request validation and reach the service,
+	// which answers `unsupported_grant_type` (RFC 6749 §5.2) — NOT be rejected
+	// up front as `invalid_request`.
+	svc := &mockOAuthTokenService{
+		exchangeFn: func(_ context.Context, req OAuthTokenRequestDTO, _ OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError) {
+			assert.Equal(t, "password", req.GrantType)
+			return nil, apperror.NewOAuthUnsupportedGrantType("unsupported grant_type")
+		},
+	}
+	h := NewOAuthTokenHandler(svc, nil, nil)
 	r := formReq(t, "/oauth/token", url.Values{"grant_type": {"password"}})
 	w := httptest.NewRecorder()
 
 	h.Token(w, r)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	var body map[string]string
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
+	assert.Equal(t, "unsupported_grant_type", body["error"])
 }
 
 func TestOAuthTokenHandler_Token_ServiceOAuthError(t *testing.T) {

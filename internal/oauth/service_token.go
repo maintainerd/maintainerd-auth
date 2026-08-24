@@ -253,9 +253,24 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 			return nil, apperror.NewOAuthInvalidGrant("PKCE validation failed")
 		}
 	}
+	// RFC 9700 §2.1.1 PKCE-downgrade defense: a verifier presented for a code
+	// that was issued WITHOUT a challenge must be rejected, not ignored — an
+	// attacker who stripped code_challenge from the authorization request would
+	// otherwise redeem the code with any verifier of their choosing.
+	if authCode.CodeChallenge == "" && req.CodeVerifier != "" {
+		span.SetStatus(codes.Error, "PKCE downgrade rejected")
+		return nil, apperror.NewOAuthInvalidGrant("code_verifier provided but the authorization request carried no code_challenge")
+	}
 
 	// Mark the code as used — one-time use is enforced at the application level.
+	// A conflict here is a concurrent redemption of the same code: that is the
+	// caller's invalid_grant (RFC 6749 §5.2), not a server fault.
 	if err := s.authCodeRepo.MarkUsed(authCode.OAuthAuthorizationCodeID); err != nil {
+		var conflict *apperror.ConflictError
+		if errors.As(err, &conflict) {
+			span.SetStatus(codes.Error, "authorization code already redeemed")
+			return nil, apperror.NewOAuthInvalidGrant("authorization code has already been used")
+		}
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to mark code as used")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -288,15 +303,22 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	// revoked between the two steps still denies. A token request may repeat the
 	// same audience but must not swap in a different one — the code was not
 	// authorized for it.
-	requestedAudience, requestedResource := req.Audience, req.Resource
+	requestedTarget, targetErr := normalizeRequestedTarget(req.Audience, req.Resource)
+	if targetErr != nil {
+		span.SetStatus(codes.Error, "invalid requested target")
+		return nil, targetErr
+	}
 	if authCode.Audience != nil && *authCode.Audience != "" {
-		if requestedAudience != "" && requestedAudience != *authCode.Audience {
+		// Compare the NORMALIZED token-request target (audience or resource —
+		// RFC 8707 lets either carry it) so a differing `resource` is refused
+		// rather than silently dropped in favor of the code's audience.
+		if requestedTarget != "" && requestedTarget != *authCode.Audience {
 			span.SetStatus(codes.Error, "audience mismatch with authorization request")
 			return nil, newOAuthInvalidTarget("audience does not match the authorization request")
 		}
-		requestedAudience, requestedResource = *authCode.Audience, ""
+		requestedTarget = *authCode.Audience
 	}
-	apiAudience, oerr := resolveRequestedAudience(s.db, client, requestedAudience, requestedResource)
+	apiAudience, oerr := resolveRequestedAudience(s.db, client, requestedTarget, "")
 	if oerr != nil {
 		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr

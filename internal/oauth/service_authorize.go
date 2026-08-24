@@ -338,11 +338,9 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 		return nil, oerr
 	}
 
-	// Enforce state parameter for CSRF protection (RFC 6749 §10.12).
-	if req.State == "" {
-		span.SetStatus(codes.Error, "missing state")
-		return nil, apperror.NewOAuthInvalidRequest("state parameter is required")
-	}
+	// `state` is OPTIONAL (RFC 6749 §4.1.1): PKCE is the CSRF defense here
+	// (RFC 9700 §2.1), and public clients cannot obtain a code without it. A
+	// conformant PKCE-only client that omits state must not be rejected.
 
 	// Nonce is required when response_type includes id_token (OIDC Core §3.1.2.1).
 	if strings.Contains(req.ResponseType, "id_token") && req.Nonce == "" {

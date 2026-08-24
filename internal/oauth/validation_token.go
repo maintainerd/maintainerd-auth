@@ -19,8 +19,9 @@ func (r *OAuthTokenRequestDTO) Validate() error {
 	return validation.ValidateStruct(r,
 		validation.Field(&r.GrantType,
 			validation.Required.Error("grant_type is required"),
-			validation.In("authorization_code", "refresh_token", "client_credentials").
-				Error("grant_type must be one of: authorization_code, refresh_token, client_credentials"),
+			// No In() whitelist: an unknown grant_type must reach the service's
+			// default branch and answer `unsupported_grant_type` (RFC 6749 §5.2),
+			// not `invalid_request`.
 		),
 	)
 }

@@ -1028,10 +1028,14 @@ func TestOAuthAuthorizeService_Authorize(t *testing.T) {
 		req := validAuthorizeRequest()
 		req.State = ""
 		req.Nonce = ""
-		_, oerr := svc.Authorize(ctx, req, 1, 1)
-		require.NotNil(t, oerr)
-		assert.Equal(t, "invalid_request", oerr.Code)
-		assert.Contains(t, oerr.Description, "state")
+		// `state` is OPTIONAL (RFC 6749 §4.1.1) — PKCE is the CSRF defense
+		// (RFC 9700 §2.1), so a conformant PKCE-only client that omits state
+		// must get a code, and the redirect must not carry an empty state.
+		result, oerr := svc.Authorize(ctx, req, 1, 1)
+		require.Nil(t, oerr)
+		require.NotNil(t, result)
+		assert.Contains(t, result.RedirectURI, "code=")
+		assert.NotContains(t, result.RedirectURI, "state=")
 	})
 
 	t.Run("consent challenge with state and nonce", func(t *testing.T) {

@@ -67,10 +67,11 @@ func (h *SetupGRPCHandler) CreateAdmin(ctx context.Context, req *authv1.CreateAd
 
 func (h *SetupGRPCHandler) createAdmin(ctx context.Context, req *authv1.CreateAdminRequest) (*authv1.CreateAdminResponse, error) {
 	resp, err := h.setupService.CreateAdmin(ctx, CreateAdminRequestDTO{
-		Username: req.GetUsername(),
-		Fullname: func() *string { s := req.GetFullname(); return &s }(),
-		Password: req.GetPassword(),
-		Email:    req.GetEmail(),
+		Username:            req.GetUsername(),
+		Fullname:            func() *string { s := req.GetFullname(); return &s }(),
+		Password:            req.GetPassword(),
+		Email:               req.GetEmail(),
+		AdditionalRoleNames: req.GetAdditionalRoleNames(),
 	})
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)

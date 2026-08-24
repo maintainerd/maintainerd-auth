@@ -66,6 +66,21 @@ message CreateAdminRequest {
   string fullname = 2;
   string password = 3;
   string email = 4;
+  // additional_role_names are roles to grant the bootstrap admin ON TOP of the
+  // seeded registered + super-admin roles, assigned in the SAME transaction that
+  // creates the admin.
+  //
+  // This exists because CreateAdmin is the call that activates the system tenant,
+  // and an active system tenant closes the setup window (ensureSetupOpen). So a
+  // caller cannot create the admin and THEN assign a role in a second gated call —
+  // the window is already shut. An orchestrator that defines its own admin role
+  // (e.g. core's `core-admin`, holding its `core:*` permissions) must therefore
+  // hand the role name here, so the grant lands before the lock.
+  //
+  // Each name must already resolve to a role in the system tenant; CreateAdmin
+  // assigns existing roles, it does not create them. An unknown name is an error,
+  // not a silent skip — a bootstrap that half-grants is worse than one that fails.
+  repeated string additional_role_names = 5;
 }
 
 message CreateAdminResponse {

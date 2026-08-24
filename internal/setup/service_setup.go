@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
@@ -422,6 +423,37 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		_, err = txUserRoleRepo.Create(superAdminUserRole)
 		if err != nil {
 			return err
+		}
+
+		// Assign any additional roles the caller named (e.g. core's `core-admin`).
+		//
+		// This MUST happen here, inside the creation transaction, because the tenant
+		// activation below closes the setup window — a later gated call to assign a
+		// role would be refused. Each role must already exist in the system tenant;
+		// the orchestrator created it earlier in the same window. An unknown name
+		// fails the whole transaction rather than half-provisioning an admin who can
+		// sign in but is entitled to nothing on the service that named the role.
+		seen := map[int64]bool{registeredRole.RoleID: true, superAdminRole.RoleID: true}
+		for _, roleName := range req.AdditionalRoleNames {
+			name := strings.TrimSpace(roleName)
+			if name == "" {
+				continue
+			}
+			role, rerr := txRoleRepo.FindByNameAndTenantID(name, defaultTenant.TenantID)
+			if rerr != nil {
+				return rerr
+			}
+			if role == nil {
+				return apperror.NewValidation(fmt.Sprintf(
+					"cannot grant the admin role %q: no such role in the system tenant", name))
+			}
+			if seen[role.RoleID] {
+				continue
+			}
+			seen[role.RoleID] = true
+			if _, err = txUserRoleRepo.Create(&UserRole{UserID: createdUser.UserID, RoleID: role.RoleID}); err != nil {
+				return err
+			}
 		}
 
 		// Add user to tenant_members as owner

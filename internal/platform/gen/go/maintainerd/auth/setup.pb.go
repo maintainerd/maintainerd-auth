@@ -371,13 +371,28 @@ func (x *CreateTenantResponse) GetDefaultProviderId() string {
 }
 
 type CreateAdminRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
-	Fullname      string                 `protobuf:"bytes,2,opt,name=fullname,proto3" json:"fullname,omitempty"`
-	Password      string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
-	Email         string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	Fullname string                 `protobuf:"bytes,2,opt,name=fullname,proto3" json:"fullname,omitempty"`
+	Password string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
+	Email    string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
+	// additional_role_names are roles to grant the bootstrap admin ON TOP of the
+	// seeded registered + super-admin roles, assigned in the SAME transaction that
+	// creates the admin.
+	//
+	// This exists because CreateAdmin is the call that activates the system tenant,
+	// and an active system tenant closes the setup window (ensureSetupOpen). So a
+	// caller cannot create the admin and THEN assign a role in a second gated call —
+	// the window is already shut. An orchestrator that defines its own admin role
+	// (e.g. core's `core-admin`, holding its `core:*` permissions) must therefore
+	// hand the role name here, so the grant lands before the lock.
+	//
+	// Each name must already resolve to a role in the system tenant; CreateAdmin
+	// assigns existing roles, it does not create them. An unknown name is an error,
+	// not a silent skip — a bootstrap that half-grants is worse than one that fails.
+	AdditionalRoleNames []string `protobuf:"bytes,5,rep,name=additional_role_names,json=additionalRoleNames,proto3" json:"additional_role_names,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CreateAdminRequest) Reset() {
@@ -436,6 +451,13 @@ func (x *CreateAdminRequest) GetEmail() string {
 		return x.Email
 	}
 	return ""
+}
+
+func (x *CreateAdminRequest) GetAdditionalRoleNames() []string {
+	if x != nil {
+		return x.AdditionalRoleNames
+	}
+	return nil
 }
 
 type CreateAdminResponse struct {
@@ -1789,12 +1811,13 @@ const file_maintainerd_auth_v1_setup_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12*\n" +
 	"\x11default_client_id\x18\x05 \x01(\tR\x0fdefaultClientId\x12.\n" +
-	"\x13default_provider_id\x18\x06 \x01(\tR\x11defaultProviderId\"~\n" +
+	"\x13default_provider_id\x18\x06 \x01(\tR\x11defaultProviderId\"\xb2\x01\n" +
 	"\x12CreateAdminRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bfullname\x18\x02 \x01(\tR\bfullname\x12\x1a\n" +
 	"\bpassword\x18\x03 \x01(\tR\bpassword\x12\x14\n" +
-	"\x05email\x18\x04 \x01(\tR\x05email\"\x94\x01\n" +
+	"\x05email\x18\x04 \x01(\tR\x05email\x122\n" +
+	"\x15additional_role_names\x18\x05 \x03(\tR\x13additionalRoleNames\"\x94\x01\n" +
 	"\x13CreateAdminResponse\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1a\n" +

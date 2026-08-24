@@ -101,6 +101,10 @@ func TestSetupGRPCHandler_CreateAdmin(t *testing.T) {
 			assert.Equal(t, "Admin User", *req.Fullname)
 			assert.Equal(t, "secret123", req.Password)
 			assert.Equal(t, "admin@example.com", req.Email)
+			// The additional role names must survive the gRPC→DTO hop: this is how
+			// an orchestrator grants its own admin role (core-admin) atomically with
+			// creation, before the setup window closes.
+			assert.Equal(t, []string{"core-admin"}, req.AdditionalRoleNames)
 			return &CreateAdminResponseDTO{
 				User: UserResponseDTO{
 					UserUUID: userUUID,
@@ -114,10 +118,11 @@ func TestSetupGRPCHandler_CreateAdmin(t *testing.T) {
 	})
 
 	resp, err := h.CreateAdmin(context.Background(), &authv1.CreateAdminRequest{
-		Username: "admin",
-		Fullname: "Admin User",
-		Password: "secret123",
-		Email:    "admin@example.com",
+		Username:            "admin",
+		Fullname:            "Admin User",
+		Password:            "secret123",
+		Email:               "admin@example.com",
+		AdditionalRoleNames: []string{"core-admin"},
 	})
 
 	require.NoError(t, err)

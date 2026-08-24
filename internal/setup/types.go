@@ -26,6 +26,10 @@ type CreateAdminRequestDTO struct {
 	Email    string  `json:"email"`
 	Password string  `json:"password"`
 	Fullname *string `json:"fullname,omitempty"`
+	// AdditionalRoleNames are extra roles to grant the admin ATOMICALLY with
+	// creation, before the setup window closes. See the proto for why this cannot
+	// be a separate gated call.
+	AdditionalRoleNames []string `json:"additional_role_names,omitempty"`
 }
 
 // SetupStatusResponseDTO for checking setup status

@@ -3,6 +3,7 @@ package setup
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -554,37 +555,46 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		}
 		if record != nil {
 			out.AlreadyExisted = true
+			// ENSURE MEANS CONVERGE, not "skip if present". A row left over from a
+			// version of this RPC that marked the client is_system is a client the
+			// public auth surface refuses as a client_id — so returning it unchanged
+			// hands the caller a client id that cannot log anyone in, and reports
+			// success. Clearing the flag is safe: is_system is not operator-editable
+			// (the management API refuses updating a system client), so there is no
+			// operator intent here to overwrite.
+			if record.IsSystem {
+				record.IsSystem = false
+				if err := tx.Model(&clientmodel.Client{}).
+					Where("client_id = ?", record.ClientID).
+					Update("is_system", false).Error; err != nil {
+					return err
+				}
+			}
 		} else {
 			identifier, err := crypto.GenerateIdentifier(32)
 			if err != nil {
 				return apperror.NewInternal("generate console client identifier", err)
 			}
-			record, err = txClientRepo.Create(&clientmodel.Client{
-				ClientUUID:  uuid.New(),
-				TenantID:    sysTenant.TenantID,
-				Name:        name,
-				DisplayName: displayNameOr(req.DisplayName, name),
-				ClientType:  shared.ClientTypeSPA,
-				Domain:      ptr.Ptr(strings.TrimSpace(req.Domain)),
-				Identifier:  ptr.Ptr(identifier),
-				SecretHash:  nil,
-				Config: datatypes.JSON([]byte(`{
-					"grant_types": ["authorization_code", "refresh_token"],
-					"response_type": "code",
-					"pkce": true
-				}`)),
-				TokenEndpointAuthMethod: clientmodel.TokenAuthMethodNone,
-				GrantTypes:              pq.StringArray{clientmodel.GrantTypeAuthorizationCode, clientmodel.GrantTypeRefreshToken},
-				ResponseTypes:           pq.StringArray{clientmodel.ResponseTypeCode},
-				Status:                  shared.StatusActive,
-				IsSystem:                true,
-				RequireConsent:          boolPtr(false),
-				CreatedAt:               time.Now(),
-				UpdatedAt:               time.Now(),
-			})
+			record, err = txClientRepo.Create(
+				newConsoleClientRecord(sysTenant.TenantID, name, req.DisplayName, req.Domain, identifier),
+			)
 			if err != nil {
 				return err
 			}
+		}
+
+		// Connect the client to the tenant's identity provider.
+		//
+		// REQUIRED, not decoration. Identities are keyed on the PROVIDER: the login
+		// page reads its options from client_identity_providers (no row → no password
+		// form and no provider buttons, so nothing to sign in WITH), and resolving a
+		// user's `sub` for a client goes through the same link. Every other
+		// registration path does this — the seeder calls seedClientIdentityProvider
+		// and the management API calls ensureClientIdentityProviderConnection — and
+		// this RPC was the one that did not, so a console registered through it
+		// reached a login page with no way to log in.
+		if err := ensureConsoleIdentityProviderLink(tx, sysTenant.TenantID, record.ClientID); err != nil {
+			return err
 		}
 		out.ClientUUID = record.ClientUUID.String()
 		out.ClientID = derefStr(record.Identifier)
@@ -624,6 +634,108 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		return nil, err
 	}
 	return &out, nil
+}
+
+// newConsoleClientRecord builds the client row this RPC registers: an ORDINARY
+// public browser client, indistinguishable from one an operator would create in
+// the console for any third-party app.
+//
+// IT IS DELIBERATELY NOT is_system, and that is the whole point.
+//
+// This service is a UNIVERSAL authorization server. It authenticates whoever
+// presents a registered client_id and does not know or care which application is
+// asking — a caller's console is not special. `is_system` means something much
+// narrower: a client THIS service seeded for its OWN surfaces (auth-console,
+// auth-identity), which the public auth surface deliberately refuses as a
+// client_id because those are internal.
+//
+// Marking a caller's console is_system claimed both meanings at once. The client
+// was then refused at /oauth/authorize and /login ("Invalid or inactive client
+// configuration") despite a perfectly valid row, and the only way to make it work
+// would have been to teach this server to recognise other people's applications —
+// exactly the special-casing it must not have.
+//
+// Extracted from the transaction so the shape is assertable without a database:
+// every field here is one the login and authorize paths read.
+func newConsoleClientRecord(tenantID int64, name, displayName, domain, identifier string) *clientmodel.Client {
+	return &clientmodel.Client{
+		ClientUUID:  uuid.New(),
+		TenantID:    tenantID,
+		Name:        name,
+		DisplayName: displayNameOr(displayName, name),
+		ClientType:  shared.ClientTypeSPA,
+		Domain:      ptr.Ptr(strings.TrimSpace(domain)),
+		Identifier:  ptr.Ptr(identifier),
+		// No secret: a single-page app cannot keep one, so issuing it would ship a
+		// credential in the bundle to every visitor and produce a client that is
+		// confidential in the database and public in reality.
+		SecretHash: nil,
+		Config: datatypes.JSON([]byte(`{
+			"grant_types": ["authorization_code", "refresh_token"],
+			"response_type": "code",
+			"pkce": true
+		}`)),
+		TokenEndpointAuthMethod: clientmodel.TokenAuthMethodNone,
+		GrantTypes:              pq.StringArray{clientmodel.GrantTypeAuthorizationCode, clientmodel.GrantTypeRefreshToken},
+		ResponseTypes:           pq.StringArray{clientmodel.ResponseTypeCode},
+		Status:                  shared.StatusActive,
+		IsSystem:                false,
+		RequireConsent:          boolPtr(false),
+		CreatedAt:               time.Now(),
+		UpdatedAt:               time.Now(),
+	}
+}
+
+// ensureConsoleIdentityProviderLink connects a registered console client to the
+// tenant's identity provider, idempotently.
+//
+// It picks the tenant's DEFAULT provider, falling back to its system provider —
+// the same provider the seeded clients are wired to, which is the one holding the
+// username/password form a console operator signs in with. A tenant with no
+// provider at all is a validation error rather than a silent success: returning OK
+// here would hand back a client that can start an authorization request and then
+// present the operator an empty login page.
+//
+// Not is_default on the connection: that flag marks the provider a client prefers
+// among several, and it is uniquely indexed per client. A console has exactly one
+// provider, so leaving it false keeps this call safe to re-run and safe to run
+// after an operator has connected additional providers by hand.
+func ensureConsoleIdentityProviderLink(tx *gorm.DB, tenantID, clientID int64) error {
+	var provider clientmodel.IdentityProvider
+	err := tx.
+		Where("tenant_id = ? AND status = ? AND deleted_at IS NULL", tenantID, shared.StatusActive).
+		Order("is_default DESC, is_system DESC, identity_provider_id ASC").
+		First(&provider).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return apperror.NewValidation("tenant has no active identity provider to connect the console client to")
+	}
+	if err != nil {
+		return err
+	}
+
+	var existing clientmodel.ClientIdentityProvider
+	err = tx.
+		Where("client_id = ? AND identity_provider_id = ? AND deleted_at IS NULL", clientID, provider.IdentityProviderID).
+		First(&existing).Error
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+
+	enabled := true
+	return tx.Create(&clientmodel.ClientIdentityProvider{
+		ClientIdentityProviderUUID: uuid.New(),
+		TenantID:                   tenantID,
+		ClientID:                   clientID,
+		IdentityProviderID:         provider.IdentityProviderID,
+		Enabled:                    &enabled,
+		IsDefault:                  false,
+		DisplayOrder:               0,
+		CreatedAt:                  time.Now(),
+		UpdatedAt:                  time.Now(),
+	}).Error
 }
 
 // validateHTTPSURIs rejects a redirect target that is not an absolute https URL.

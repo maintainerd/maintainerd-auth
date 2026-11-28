@@ -38,7 +38,12 @@ CREATE TABLE IF NOT EXISTS oauth_refresh_tokens (
     -- devices alone. NULL means the token predates session binding or was issued
     -- outside a browser session.
     user_session_uuid        UUID,
-    created_at               TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    -- The API identifier (registered audience) the family was authorized for at
+    -- /authorize. Refresh reuses it, so the API does not get a token addressed to
+    -- the client after the first refresh. NULL means no API audience was asked
+    -- for (aud = client_id).
+    audience                 TEXT,
+    created_at              TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
     CONSTRAINT chk_oauth_refresh_revoked CHECK (
         (is_revoked = FALSE AND revoked_at IS NULL) OR

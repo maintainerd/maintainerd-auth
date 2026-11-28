@@ -365,7 +365,8 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 		user.UserUUID.String(),
 		strings.Join([]string(record.Scope), " "),
 		issuer,
-		issuer,
+		// aud = the client; see the same call in service_device.go (ARC-022).
+		clientIdentifier,
 		clientIdentifier,
 		providerID,
 		cibaAccessTokenOpts(s.securitySettingRepo, record),

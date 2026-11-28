@@ -700,6 +700,8 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 		assert.NotEmpty(t, result.AccessToken)
+		// ARC-022: aud = the client, not the issuer, so resource servers accept it.
+		assert.Equal(t, "my-client", accessTokenAudience(t, result.AccessToken))
 		assert.Equal(t, "Bearer", result.TokenType)
 		assert.Equal(t, "openid", result.Scope)
 	})

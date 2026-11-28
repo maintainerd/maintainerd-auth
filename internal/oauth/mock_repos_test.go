@@ -65,6 +65,7 @@ func (m *mockClientRepo) FindByClientIDAndIdentityProvider(clientID, providerID 
 func (m *mockOAuthTokenService) SetClientPermissionResolver(ClientPermissionResolver) {}
 
 func (m *mockOAuthTokenService) SetSessionAuthContextResolver(SessionAuthContextResolver) {}
+func (m *mockOAuthTokenService) SetSessionValidator(SessionValidator)                     {}
 
 // ---------------------------------------------------------------------------
 // Mock: ClientURIRepository

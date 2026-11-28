@@ -25,6 +25,7 @@ func (m *testOAuthTokenService) Introspect(ctx context.Context, req OAuthIntrosp
 func (m *testOAuthTokenService) SetClientPermissionResolver(ClientPermissionResolver) {}
 
 func (m *testOAuthTokenService) SetSessionAuthContextResolver(SessionAuthContextResolver) {}
+func (m *testOAuthTokenService) SetSessionValidator(SessionValidator)                     {}
 
 func TestOAuthIntrospectionGRPCHandler_RPCS(t *testing.T) {
 	ctx := context.Background()

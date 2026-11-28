@@ -37,7 +37,11 @@ type OAuthRefreshToken struct {
 	// logging out of one browser revokes its refresh tokens without touching the
 	// user's other browsers or their phone.
 	UserSessionUUID *uuid.UUID `gorm:"column:user_session_uuid;type:uuid"`
-	CreatedAt       time.Time  `gorm:"column:created_at;autoCreateTime;not null"`
+	// Audience is the API identifier the family was authorized for. Refresh
+	// reuses it so the access token stays addressed to that API; nil means
+	// aud = client_id.
+	Audience  *string   `gorm:"column:audience"`
+	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime;not null"`
 
 	// Relationships
 	Client *Client `gorm:"foreignKey:ClientID;references:ClientID"`

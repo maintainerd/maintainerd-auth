@@ -294,7 +294,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			authn.AccountLinkConfirmRoute(cookieAuth, h.accountLink, userProvider, application.Cache, tenantRuntimeMiddleware...)
 		})
 
-		oauth.OAuthPublicRoute(api, h.oauthAuthorize, h.oauthConnections, h.oauthToken, h.oauthTokenExchange, h.oauthConsent, h.oauthUserInfo, h.oauthPAR, h.oauthDevice, h.oauthSession, h.oauthCIBA, h.oauthRegister, userProvider, application.Cache, authRateLimit, tenantRuntimeMiddleware...)
+		oauth.OAuthPublicRoute(api, h.oauthAuthorize, h.oauthConnections, h.oauthToken, h.oauthTokenExchange, h.oauthConsent, h.oauthUserInfo, h.oauthPAR, h.oauthDevice, h.oauthSession, h.oauthCIBA, h.oauthRegister, userProvider, application.Cache, application.ClientService, authRateLimit, tenantRuntimeMiddleware...)
 
 		// Federation HRD (public, no cookie auth)
 		idp.FederationPublicRoute(api, h.federation)

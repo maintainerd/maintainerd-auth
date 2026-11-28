@@ -46,6 +46,7 @@ func OAuthPublicRoute(
 	registerHandler *OAuthRegisterHandler,
 	userService middleware.UserContextProvider,
 	appCache *cache.Cache,
+	firstParty middleware.FirstPartyClientResolver,
 	tokenRateLimit func(http.Handler) http.Handler,
 	rateLimitMiddleware ...middleware.Middleware,
 ) {
@@ -71,7 +72,7 @@ func OAuthPublicRoute(
 		// so the hosted identity app can render the login page and then re-issue
 		// the same /authorize request once the user has a session.
 		r.Group(func(r chi.Router) {
-			r.Use(middleware.OptionalUserContextMiddleware(userService, appCache))
+			r.Use(middleware.OptionalUserContextMiddleware(userService, appCache, firstParty))
 			r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
 
 			r.Get("/authorize", authorizeHandler.Authorize)
@@ -84,21 +85,31 @@ func OAuthPublicRoute(
 			r.Use(middleware.UserContextMiddleware(userService, appCache))
 			r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
 
-			r.Get("/consent/{challenge_id}", authorizeHandler.GetConsentChallenge)
-			r.Post("/consent", authorizeHandler.HandleConsent)
-			r.Post("/authorize/continue", authorizeHandler.ContinueAuthorize)
-			r.Post("/broker/resume", authorizeHandler.BrokerResume)
+			// Interaction endpoints: the user acting in the hosted login UI. Only
+			// their login session may drive these — a token some client or API
+			// received for the user could otherwise approve its own consent,
+			// device or CIBA request (OAU-001).
+			r.Group(func(r chi.Router) {
+				r.Use(middleware.RequireHostedLoginSession(firstParty))
+
+				r.Get("/consent/{challenge_id}", authorizeHandler.GetConsentChallenge)
+				r.Post("/consent", authorizeHandler.HandleConsent)
+				r.Post("/authorize/continue", authorizeHandler.ContinueAuthorize)
+				r.Post("/broker/resume", authorizeHandler.BrokerResume)
+				r.Get("/consent/grants", consentHandler.ListGrants)
+				r.Delete("/consent/grants/{grant_uuid}", consentHandler.RevokeGrant)
+
+				// Device authorization: user approves/denies at verification URI
+				r.Post("/device", deviceHandler.VerifyUserCode)
+				r.Post("/device/deny", deviceHandler.DenyUserCode)
+
+				// CIBA: user approves/denies out-of-band
+				r.Post("/ciba/approve", cibaHandler.ApproveRequest)
+				r.Post("/ciba/deny", cibaHandler.DenyRequest)
+			})
+
+			// UserInfo is a resource endpoint: any client's access token is valid.
 			r.Get("/userinfo", userInfoHandler.UserInfo)
-			r.Get("/consent/grants", consentHandler.ListGrants)
-			r.Delete("/consent/grants/{grant_uuid}", consentHandler.RevokeGrant)
-
-			// Device authorization: user approves/denies at verification URI
-			r.Post("/device", deviceHandler.VerifyUserCode)
-			r.Post("/device/deny", deviceHandler.DenyUserCode)
-
-			// CIBA: user approves/denies out-of-band
-			r.Post("/ciba/approve", cibaHandler.ApproveRequest)
-			r.Post("/ciba/deny", cibaHandler.DenyRequest)
 
 			// RP-Initiated Logout (requires user context for id_token_hint lookup)
 			r.Get("/end_session", sessionHandler.EndSession)

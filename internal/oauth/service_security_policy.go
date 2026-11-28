@@ -8,6 +8,7 @@ import (
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -83,8 +84,11 @@ func isPublicOAuthClient(client *Client) bool {
 		client.TokenEndpointAuthMethod == TokenAuthMethodNone
 }
 
+// oauthAccessTokenOptions is the base for every access token an OAuth token
+// endpoint issues. It marks the token as handed to a client, so the token can
+// never act as the user's hosted login session (OAU-001).
 func oauthAccessTokenOptions(repo secpolicy.SecuritySettingRepository, client *Client) *jwt.AccessTokenOptions {
-	opts := &jwt.AccessTokenOptions{}
+	opts := &jwt.AccessTokenOptions{ExtraClaims: map[string]any{middleware.OAuthIssuedClaim: true}}
 	sessionPolicy := oauthEffectiveSessionPolicy(repo, client)
 	tokenPolicy := oauthEffectiveTokenPolicy(repo, client)
 	if sessionPolicy.AccessTokenTTLSeconds > 0 {

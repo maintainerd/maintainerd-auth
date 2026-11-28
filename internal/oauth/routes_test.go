@@ -34,6 +34,7 @@ func TestOAuthRoutesMountEndpoints(t *testing.T) {
 		nil,
 		nil,
 		nil,
+		nil,
 	)
 
 	tests := []struct {
@@ -256,6 +257,7 @@ func TestOAuthRoutesMountEndpointsWithRateLimit(t *testing.T) {
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
 		nil,
 		nil,
+		nil,
 		func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				next.ServeHTTP(w, r)
@@ -290,7 +292,7 @@ func TestOAuthPublicRoute_TokenGrantTypeDispatch(t *testing.T) {
 			NewOAuthSessionHandler(&mockOAuthSessionService{}),
 			NewOAuthCIBAHandler(&mockOAuthCIBAService{}),
 			NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
-			nil, nil, nil,
+			nil, nil, nil, nil,
 		)
 
 		body := url.Values{
@@ -331,7 +333,7 @@ func TestOAuthPublicRoute_TokenGrantTypeDispatch(t *testing.T) {
 			NewOAuthSessionHandler(&mockOAuthSessionService{}),
 			NewOAuthCIBAHandler(&mockOAuthCIBAService{}),
 			NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
-			nil, nil, nil,
+			nil, nil, nil, nil,
 		)
 
 		body := url.Values{
@@ -371,7 +373,7 @@ func TestOAuthPublicRoute_TokenGrantTypeDispatch(t *testing.T) {
 			NewOAuthSessionHandler(&mockOAuthSessionService{}),
 			NewOAuthCIBAHandler(cibaSvc),
 			NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
-			nil, nil, nil,
+			nil, nil, nil, nil,
 		)
 
 		body := url.Values{
@@ -411,7 +413,7 @@ func TestOAuthPublicRoute_TokenGrantTypeDispatch(t *testing.T) {
 			NewOAuthSessionHandler(&mockOAuthSessionService{}),
 			NewOAuthCIBAHandler(&mockOAuthCIBAService{}),
 			NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
-			nil, nil, nil,
+			nil, nil, nil, nil,
 		)
 
 		body := url.Values{
@@ -460,7 +462,7 @@ func TestOAuthPublicRoute_TokenRateLimitWrapsEndpoint(t *testing.T) {
 		NewOAuthSessionHandler(&mockOAuthSessionService{}),
 		NewOAuthCIBAHandler(&mockOAuthCIBAService{}),
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
-		nil, nil,
+		nil, nil, nil,
 		rateLimitMW,
 	)
 
@@ -495,7 +497,7 @@ func TestOAuthPublicRoute_TokenParseFormError(t *testing.T) {
 		NewOAuthSessionHandler(&mockOAuthSessionService{}),
 		NewOAuthCIBAHandler(&mockOAuthCIBAService{}),
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
-		nil, nil, nil,
+		nil, nil, nil, nil,
 	)
 
 	r := httptest.NewRequest(http.MethodPost, "/oauth/token", errReader{})

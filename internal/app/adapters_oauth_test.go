@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -78,6 +79,79 @@ func TestOAuthClientRepoFindByIdentifierPreloadsClientURIs(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet sql expectations: %v", err)
+	}
+}
+
+func TestMapUserToOAuthUserFiltersInactiveGrants(t *testing.T) {
+	activePermissionUUID := uuid.New()
+	inactivePermissionUUID := uuid.New()
+	mapped := mapUserToOAuthUser(&user.User{
+		UserID:   7,
+		UserUUID: uuid.New(),
+		UserRoles: []user.UserRole{
+			{
+				Role: &user.Role{
+					RoleID:   1,
+					RoleUUID: uuid.New(),
+					TenantID: 1,
+					Name:     "core-admin",
+					Status:   shared.StatusActive,
+					RolePermissions: []user.RolePermission{
+						{
+							Permission: user.Permission{
+								PermissionID:   11,
+								PermissionUUID: activePermissionUUID,
+								Name:           "core:tenant:read",
+								Status:         shared.StatusActive,
+							},
+						},
+						{
+							Permission: user.Permission{
+								PermissionID:   12,
+								PermissionUUID: inactivePermissionUUID,
+								Name:           "core:tenant:delete",
+								Status:         "inactive",
+							},
+						},
+					},
+				},
+			},
+			{
+				Role: &user.Role{
+					RoleID:   2,
+					RoleUUID: uuid.New(),
+					TenantID: 1,
+					Name:     "secret-admin",
+					Status:   "inactive",
+					RolePermissions: []user.RolePermission{
+						{
+							Permission: user.Permission{
+								PermissionID:   13,
+								PermissionUUID: uuid.New(),
+								Name:           "secret:Admin",
+								Status:         shared.StatusActive,
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+
+	if mapped == nil {
+		t.Fatal("mapUserToOAuthUser returned nil")
+	}
+	if len(mapped.Roles) != 1 {
+		t.Fatalf("roles = %#v, want only the active role", mapped.Roles)
+	}
+	if got := mapped.Roles[0].Name; got != "core-admin" {
+		t.Fatalf("role = %q, want core-admin", got)
+	}
+	if len(mapped.Roles[0].Permissions) != 1 {
+		t.Fatalf("permissions = %#v, want only the active permission", mapped.Roles[0].Permissions)
+	}
+	if got := mapped.Roles[0].Permissions[0].Name; got != "core:tenant:read" {
+		t.Fatalf("permission = %q, want core:tenant:read", got)
 	}
 }
 

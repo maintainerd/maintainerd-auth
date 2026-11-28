@@ -871,7 +871,11 @@ func TestSetupService_CreateAdmin(t *testing.T) {
 		Password: "Tr0ubad0ur-Setup-2026",
 	}
 
-	defaultTenant := &Tenant{TenantID: 1, TenantUUID: uuid.New()}
+	defaultTenant := Tenant{TenantID: 1, TenantUUID: uuid.New()}
+	freshDefaultTenant := func() *Tenant {
+		tenant := defaultTenant
+		return &tenant
+	}
 	clientID := "default-client"
 	// The bootstrap client must have an ENABLED connection to the built-in
 	// provider: the admin's identity is created against that provider, never
@@ -964,7 +968,7 @@ func TestSetupService_CreateAdmin(t *testing.T) {
 		svc := buildSetupService(t,
 			&mockTenantRepo{
 				findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{Name: "t"}}, nil },
-				findSystemFn: func() (*Tenant, error) { return defaultTenant, nil },
+				findSystemFn: func() (*Tenant, error) { return freshDefaultTenant(), nil },
 			},
 			&mockUserRepo{}, &mockProfileRepo{},
 			&mockClientRepo{findByNameAndTenantIDFn: func(string, int64) (*Client, error) { return nil, errors.New("db err") }},
@@ -979,7 +983,7 @@ func TestSetupService_CreateAdmin(t *testing.T) {
 		svc := buildSetupService(t,
 			&mockTenantRepo{
 				findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{Name: "t"}}, nil },
-				findSystemFn: func() (*Tenant, error) { return defaultTenant, nil },
+				findSystemFn: func() (*Tenant, error) { return freshDefaultTenant(), nil },
 			},
 			&mockUserRepo{}, &mockProfileRepo{},
 			&mockClientRepo{findByNameAndTenantIDFn: func(string, int64) (*Client, error) { return nil, nil }},
@@ -998,7 +1002,7 @@ func TestSetupService_CreateAdmin(t *testing.T) {
 	) {
 		tr := &mockTenantRepo{
 			findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{Name: "t"}}, nil },
-			findSystemFn: func() (*Tenant, error) { return defaultTenant, nil },
+			findSystemFn: func() (*Tenant, error) { return freshDefaultTenant(), nil },
 		}
 		ur := &mockUserRepo{}
 		cr := &mockClientRepo{findByNameAndTenantIDFn: func(string, int64) (*Client, error) { return defaultClient, nil }}
@@ -1170,6 +1174,60 @@ func TestSetupService_CreateAdmin(t *testing.T) {
 		_, err := svc.CreateAdmin(context.Background(), validReq)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "super role failed")
+	})
+
+	t.Run("TX: additional roles are assigned atomically → commit", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		req := validReq
+		req.AdditionalRoleNames = []string{"core-admin", "secret-admin", "core-admin", " "}
+		assignedRoleIDs := []int64{}
+		tr, ur, cr, rr, uir, urr, tmr := adminRepos(func(u *mockUserRepo, r *mockRoleRepo, _ *mockUserIdentityRepo, ur2 *mockUserRoleRepo, _ *mockTenantMemberRepo) {
+			u.createFn = func(e *User) (*User, error) {
+				e.UserID = 42
+				e.UserUUID = uuid.New()
+				return e, nil
+			}
+			r.findByNameAndTenantIDFn = func(name string, tenantID int64) (*Role, error) {
+				assert.Equal(t, defaultTenant.TenantID, tenantID)
+				switch name {
+				case "core-admin":
+					return &Role{RoleID: 30, Name: name}, nil
+				case "secret-admin":
+					return &Role{RoleID: 40, Name: name}, nil
+				default:
+					return nil, nil
+				}
+			}
+			ur2.createFn = func(link *UserRole) (*UserRole, error) {
+				assert.Equal(t, int64(42), link.UserID)
+				assignedRoleIDs = append(assignedRoleIDs, link.RoleID)
+				return link, nil
+			}
+		})
+		svc := NewSetupService(db, ur, tr, tmr, cr, rr, urr, uir, &mockProfileRepo{})
+		_, err := svc.CreateAdmin(context.Background(), req)
+		require.NoError(t, err)
+		assert.Equal(t, []int64{10, 20, 30, 40}, assignedRoleIDs,
+			"registered, super-admin, and each named setup role must be granted before the tenant activates")
+	})
+
+	t.Run("TX: unknown additional role → rollback", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		req := validReq
+		req.AdditionalRoleNames = []string{"missing-role"}
+		tr, ur, cr, rr, uir, urr, tmr := adminRepos(func(_ *mockUserRepo, r *mockRoleRepo, _ *mockUserIdentityRepo, _ *mockUserRoleRepo, _ *mockTenantMemberRepo) {
+			r.findByNameAndTenantIDFn = func(string, int64) (*Role, error) {
+				return nil, nil
+			}
+		})
+		svc := NewSetupService(db, ur, tr, tmr, cr, rr, urr, uir, &mockProfileRepo{})
+		_, err := svc.CreateAdmin(context.Background(), req)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "cannot grant the admin role")
 	})
 
 	t.Run("TX: Create tenant member error → rollback", func(t *testing.T) {

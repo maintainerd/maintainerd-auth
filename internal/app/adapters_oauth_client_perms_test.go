@@ -40,15 +40,15 @@ func TestClientPermissionResolver_FiltersDeletedAndInactiveRolesAndPermissions(t
 
 	// Direct grants: client_permissions → permissions, scoped to the client's APIs.
 	mock.ExpectQuery("").
-		WithArgs(int64(3), shared.StatusActive).
+		WithArgs(int64(3), shared.StatusActive, "https://secret.maintainerd.local", shared.StatusActive).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("api:read"))
 
 	// Role-inherited grants: client_roles → roles → role_permissions → permissions.
 	mock.ExpectQuery("").
-		WithArgs(int64(3), shared.StatusActive, shared.StatusActive).
+		WithArgs(int64(3), shared.StatusActive, shared.StatusActive, "https://secret.maintainerd.local", shared.StatusActive).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("api:write"))
 
-	names, err := newClientPermissionResolver(db).ResolvePermissions(context.Background(), 3)
+	names, err := newClientPermissionResolver(db).ResolvePermissions(context.Background(), 3, "https://secret.maintainerd.local")
 	if err != nil {
 		t.Fatalf("ResolvePermissions error: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestClientPermissionResolver_FiltersDeletedAndInactiveRolesAndPermissions(t
 	}
 
 	direct := executed[0]
-	for _, want := range []string{"p.deleted_at IS NULL", "p.status ="} {
+	for _, want := range []string{"JOIN apis", "a.identifier =", "a.status =", "p.deleted_at IS NULL", "p.status ="} {
 		if !strings.Contains(direct, want) {
 			t.Errorf("direct-permission query is missing %q:\n%s", want, direct)
 		}
@@ -74,6 +74,9 @@ func TestClientPermissionResolver_FiltersDeletedAndInactiveRolesAndPermissions(t
 	inherited := executed[1]
 	for _, want := range []string{
 		"JOIN roles",
+		"JOIN apis",
+		"a.identifier =",
+		"a.status =",
 		"r.deleted_at IS NULL",
 		"r.status =",
 		"p.deleted_at IS NULL",

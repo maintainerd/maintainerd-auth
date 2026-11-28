@@ -761,8 +761,16 @@ func TestPolicyService_Create_MRNTenantBoundary(t *testing.T) {
 		assert.Contains(t, err.Error(), "platform-scoped")
 	})
 
-	t.Run("system tenant may use wildcard, empty, and other tenants' literals", func(t *testing.T) {
+	t.Run("regular tenant universal resource refused", func(t *testing.T) {
+		svc := newService(t, false, directory)
+		_, err := svc.Create(context.Background(), acmeTenantID, "p", nil, mrnDoc("*"), "v1", shared.StatusActive, false)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "universal")
+	})
+
+	t.Run("system tenant may use universal, wildcard, empty, and other tenants' literals", func(t *testing.T) {
 		for _, resource := range []string{
+			"*",
 			"mrn:storage:*:billing:bucket/*",
 			"mrn:core:::agent/*",
 			"mrn:storage:tenant-b:billing:bucket/*",
@@ -801,7 +809,7 @@ func TestPolicyService_Create_MRNTenantBoundary(t *testing.T) {
 	// un-wired directory must not break the policies that exist today.
 	t.Run("legacy flat resources untouched even without a directory", func(t *testing.T) {
 		svc := newService(t, true, nil)
-		doc := datatypes.JSON(`{"version":"v1","statement":[{"effect":"allow","action":["user:*"],"resource":["auth:*","account:profile","*"]}]}`)
+		doc := datatypes.JSON(`{"version":"v1","statement":[{"effect":"allow","action":["user:*"],"resource":["auth:*","account:profile"]}]}`)
 		_, err := svc.Create(context.Background(), acmeTenantID, "p", nil, doc, "v1", shared.StatusActive, false)
 		require.NoError(t, err)
 	})

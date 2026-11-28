@@ -880,7 +880,10 @@ func (m *mockPermissionRepo) FindByUUIDAndTenantID(uuid.UUID, int64) (*Permissio
 func (m *mockPermissionRepo) FindByUUIDsAndTenantID([]string, int64) ([]Permission, error) {
 	return nil, nil
 }
-func (m *mockPermissionRepo) FindByName(string, int64) (*Permission, error)  { return nil, nil }
+func (m *mockPermissionRepo) FindByName(string, int64) (*Permission, error) { return nil, nil }
+func (m *mockPermissionRepo) FindByNameAndServiceID(string, int64, int64) (*Permission, error) {
+	return nil, nil
+}
 func (m *mockPermissionRepo) DeleteByUUIDAndTenantID(uuid.UUID, int64) error { return nil }
 func (m *mockPermissionRepo) FindPaginated(PermissionRepositoryGetFilter) (*PaginationResult[Permission], error) {
 	return &PaginationResult[Permission]{}, nil

@@ -773,9 +773,30 @@ func (s *policyService) enforceMRNTenantBoundary(ctx context.Context, tenantID i
 	// Resolved lazily, once, and only when an MRN resource actually appears, so
 	// legacy-only policies never touch the tenant directory.
 	ownerIsSystem := (*bool)(nil)
+	resolveOwnerIsSystem := func() (bool, error) {
+		if ownerIsSystem != nil {
+			return *ownerIsSystem, nil
+		}
+		isSystem, err := s.ownerIsSystemTenant(ctx, tenantID)
+		if err != nil {
+			return false, err
+		}
+		ownerIsSystem = &isSystem
+		return isSystem, nil
+	}
 	for _, stmt := range doc.Statement {
 		for _, raw := range stmt.Resource {
 			res := strings.TrimSpace(raw)
+			if res == "*" {
+				isSystem, err := resolveOwnerIsSystem()
+				if err != nil {
+					return err
+				}
+				if !isSystem {
+					return apperror.NewValidation("statement resource " + strconv.Quote(raw) + " is universal; only the system tenant may grant across service and instance boundaries")
+				}
+				continue
+			}
 			if !mrn.IsMRN(res) {
 				continue
 			}
@@ -784,14 +805,11 @@ func (s *policyService) enforceMRNTenantBoundary(ctx context.Context, tenantID i
 				return apperror.NewValidation("statement resource " + strconv.Quote(raw) + " is not a valid MRN pattern: " + err.Error())
 			}
 
-			if ownerIsSystem == nil {
-				isSystem, err := s.ownerIsSystemTenant(ctx, tenantID)
-				if err != nil {
-					return err
-				}
-				ownerIsSystem = &isSystem
+			isSystem, err := resolveOwnerIsSystem()
+			if err != nil {
+				return err
 			}
-			if *ownerIsSystem {
+			if isSystem {
 				// The control plane writes policies about any tenant by design.
 				continue
 			}

@@ -30,6 +30,7 @@ type PermissionRepository interface {
 	FindByUUIDAndTenantID(permissionUUID uuid.UUID, tenantID int64) (*Permission, error)
 	FindByUUIDsAndTenantID(uuids []string, tenantID int64) ([]Permission, error)
 	FindByName(name string, tenantID int64) (*Permission, error)
+	FindByNameAndServiceID(name string, tenantID int64, serviceID int64) (*Permission, error)
 	FindPaginated(filter PermissionRepositoryGetFilter) (*PaginationResult[Permission], error)
 	DeleteByUUIDAndTenantID(permissionUUID uuid.UUID, tenantID int64) error
 }
@@ -97,6 +98,24 @@ func (r *permissionRepository) FindByName(name string, tenantID int64) (*Permiss
 	}
 
 	return &permission, err
+}
+
+func (r *permissionRepository) FindByNameAndServiceID(name string, tenantID int64, serviceID int64) (*Permission, error) {
+	var permission Permission
+	err := r.DB().
+		Joins("JOIN apis ON apis.api_id = permissions.api_id AND apis.deleted_at IS NULL").
+		Where("permissions.name = ? AND permissions.tenant_id = ? AND apis.service_id = ?", name, tenantID, serviceID).
+		Preload("API").
+		First(&permission).Error
+
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	return &permission, nil
 }
 
 func (r *permissionRepository) FindPaginated(filter PermissionRepositoryGetFilter) (*PaginationResult[Permission], error) {

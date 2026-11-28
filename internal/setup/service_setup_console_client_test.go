@@ -55,6 +55,20 @@ func TestNewConsoleClientRecordIsAnOrdinaryPublicClient(t *testing.T) {
 	assert.Equal(t, "abc123", *got.Identifier, "the identifier IS the public client_id the browser sends")
 }
 
+func TestConsoleClientIdentifierIsStableAndPublic(t *testing.T) {
+	assert.Equal(t, "maintainerd-secret-console", consoleClientIdentifier(" maintainerd-secret-console "),
+		"setup-created console client ids must be stable so browser runtime config can point at them")
+}
+
+func TestNewSetupRoleIsActive(t *testing.T) {
+	role := newSetupRole(1, "core-admin", "Full access to Maintainerd Core")
+
+	assert.Equal(t, shared.StatusActive, role.Status,
+		"setup-created roles must grant immediately instead of depending on blank-status projection behavior")
+	assert.True(t, role.IsSystem)
+	assert.Equal(t, int64(1), role.TenantID)
+}
+
 // TestEnsureConsoleAPIGrantsRefusesAnUnknownAPI pins the one behaviour that must
 // not be a silent skip.
 //

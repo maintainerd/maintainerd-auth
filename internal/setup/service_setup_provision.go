@@ -404,15 +404,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 		if role != nil {
 			out.AlreadyExisted = true
 		} else {
-			role, err = txRoleRepo.Create(&iammodel.Role{
-				RoleUUID:    uuid.New(),
-				TenantID:    sysTenant.TenantID,
-				Name:        name,
-				Description: req.Description,
-				IsSystem:    true,
-				CreatedAt:   time.Now(),
-				UpdatedAt:   time.Now(),
-			})
+			role, err = txRoleRepo.Create(newSetupRole(sysTenant.TenantID, name, req.Description))
 			if err != nil {
 				return err
 			}
@@ -489,6 +481,20 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 		return nil, err
 	}
 	return &out, nil
+}
+
+func newSetupRole(tenantID int64, name, description string) *iammodel.Role {
+	now := time.Now()
+	return &iammodel.Role{
+		RoleUUID:    uuid.New(),
+		TenantID:    tenantID,
+		Name:        name,
+		Description: description,
+		Status:      shared.StatusActive,
+		IsSystem:    true,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
 }
 
 type EnsureConsoleClientRequestDTO struct {
@@ -578,10 +584,11 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 				}
 			}
 		} else {
-			identifier, err := crypto.GenerateIdentifier(32)
-			if err != nil {
-				return apperror.NewInternal("generate console client identifier", err)
-			}
+			// A console client id is public. Make setup-created console clients
+			// addressable by a stable id so the service that owns the console can
+			// publish it in runtime config without hand-copying a random value out of
+			// Auth after first boot.
+			identifier := consoleClientIdentifier(name)
 			record, err = txClientRepo.Create(
 				newConsoleClientRecord(sysTenant.TenantID, name, req.DisplayName, req.Domain, identifier),
 			)
@@ -695,6 +702,10 @@ func originsOf(uris []string) []string {
 		out = append(out, origin)
 	}
 	return out
+}
+
+func consoleClientIdentifier(name string) string {
+	return strings.TrimSpace(name)
 }
 
 // newConsoleClientRecord builds the client row this RPC registers: an ORDINARY

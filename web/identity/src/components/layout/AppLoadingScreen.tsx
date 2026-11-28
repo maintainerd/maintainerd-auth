@@ -7,14 +7,18 @@ import { resolveBrandingLogoUrl } from '@/utils/branding'
 
 type Props = {
   branding?: BrandingPublic | null
+  /** What the wait is for — only this line changes between transition screens. */
+  message?: string
 }
 
 /**
- * Full-screen bootstrap splash shown once while the app figures out where the
- * user belongs (auth + tenant initialization). Mirrors the login page brand
- * mark: tenant logo when configured, otherwise the Maintainerd icon.
+ * The single full-screen splash for every transitional state: bootstrap,
+ * authorizing, signing in, signing out. Mirrors the login page brand mark
+ * (tenant logo when configured, otherwise the Maintainerd icon) plus one
+ * spinner and one line of text, so consecutive transition screens never
+ * change design — only the message changes.
  */
-const AppLoadingScreen = ({ branding }: Props) => {
+const AppLoadingScreen = ({ branding, message = 'Loading' }: Props) => {
   const { currentTenant } = useTenant()
   const resolvedBranding = branding === undefined ? currentTenant?.branding : branding
   const companyName = resolvedBranding?.company_name || 'Maintainerd'
@@ -27,6 +31,8 @@ const AppLoadingScreen = ({ branding }: Props) => {
     <div
       data-auth-identity-shell
       className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-4"
+      role="status"
+      aria-live="polite"
     >
       <div className="auth-page-background pointer-events-none absolute inset-0" />
 
@@ -41,7 +47,7 @@ const AppLoadingScreen = ({ branding }: Props) => {
         />
         <div className="text-muted-foreground flex items-center gap-2">
           <Loader2 className="size-4 animate-spin" />
-          <span className="text-sm">Loading…</span>
+          <span className="text-sm">{message}…</span>
         </div>
       </div>
     </div>

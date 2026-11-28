@@ -60,7 +60,7 @@ const OAuthCallbackPage = () => {
     }
   }, [failed, navigate])
 
-  return <AppLoadingScreen branding={currentTenant?.branding} />
+  return <AppLoadingScreen branding={currentTenant?.branding} message="Completing sign-in" />
 }
 
 export default OAuthCallbackPage

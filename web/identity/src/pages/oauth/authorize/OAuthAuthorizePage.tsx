@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import LoginLayout from '@/components/layout/LoginLayout'
+import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@/components/ui/button'
 import { authorizeOAuth } from '@/services/api/oauth'
 import { useTenant } from '@/hooks/useTenant'
@@ -161,35 +162,32 @@ export default function OAuthAuthorizePage() {
     run()
   }, [navigate, searchParams, tenantLoading, defaultClient])
 
-  return (
-    <LoginLayout branding={currentTenant?.branding}>
-      <div className="space-y-6" role={error ? 'alert' : 'status'} aria-live="polite">
-        <div className="space-y-3">
-          <div className="flex justify-center">
-            <div className={`flex size-14 items-center justify-center rounded-full ${error ? 'bg-destructive/10' : 'bg-primary/10'}`}>
-              {error ? (
+  if (error) {
+    return (
+      <LoginLayout branding={currentTenant?.branding}>
+        <div className="space-y-6" role="alert" aria-live="polite">
+          <div className="space-y-3">
+            <div className="flex justify-center">
+              <div className="flex size-14 items-center justify-center rounded-full bg-destructive/10">
                 <AlertCircle className="size-7 text-destructive" />
-              ) : (
-                <Loader2 className="size-7 animate-spin text-primary" />
-              )}
+              </div>
             </div>
+            {/* The server's failure reason is more useful than the branded
+                subtitle, so it takes precedence when present. */}
+            <AuthPageHeading title={errorCopy.title} subtitle={error} />
           </div>
-          {/* The server's failure reason is more useful than the branded
-              subtitle, so it takes precedence when present. */}
-          <AuthPageHeading
-            title={error ? errorCopy.title : loadingCopy.title}
-            subtitle={error || loadingCopy.subtitle}
-          />
-        </div>
 
-        {error && (
           <div className="space-y-4">
             <Button className="w-full" onClick={() => navigate('/login', { replace: true })}>
               Back to sign in
             </Button>
           </div>
-        )}
-      </div>
-    </LoginLayout>
-  )
+        </div>
+      </LoginLayout>
+    )
+  }
+
+  // The same splash every other transition uses — only the message changes —
+  // so moving from the bootstrap splash to authorizing never swaps designs.
+  return <AppLoadingScreen branding={currentTenant?.branding} message={loadingCopy.title} />
 }

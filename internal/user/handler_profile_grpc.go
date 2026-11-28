@@ -15,17 +15,15 @@ type UserProfileGRPCHandler struct {
 	authv1.UnimplementedUserProfileServiceServer
 	tenantResolver TenantResolver
 	profileService ProfileService
+	userService    UserService
 }
 
-func NewUserProfileGRPCHandler(tenantResolver TenantResolver, profileService ProfileService) *UserProfileGRPCHandler {
-	return &UserProfileGRPCHandler{tenantResolver: tenantResolver, profileService: profileService}
+func NewUserProfileGRPCHandler(tenantResolver TenantResolver, profileService ProfileService, userService UserService) *UserProfileGRPCHandler {
+	return &UserProfileGRPCHandler{tenantResolver: tenantResolver, profileService: profileService, userService: userService}
 }
 
 func (h *UserProfileGRPCHandler) ListUserProfiles(ctx context.Context, req *authv1.ListUserProfilesRequest) (*authv1.ListUserProfilesResponse, error) {
-	if _, err := h.resolveTenant(ctx, req.GetTenantId()); err != nil {
-		return nil, err
-	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := h.tenantUserUUID(ctx, req.GetTenantId(), req.GetUserId())
 	if err != nil {
 		return nil, err
 	}
@@ -68,10 +66,7 @@ func (h *UserProfileGRPCHandler) GetUserProfile(ctx context.Context, req *authv1
 // database level stops a retry from creating a second, non-default profile for
 // the same person. The ledger is what makes this RPC safe to retry at all.
 func (h *UserProfileGRPCHandler) CreateUserProfile(ctx context.Context, req *authv1.CreateUserProfileRequest) (*authv1.CreateUserProfileResponse, error) {
-	if _, err := h.resolveTenant(ctx, req.GetTenantId()); err != nil {
-		return nil, err
-	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := h.tenantUserUUID(ctx, req.GetTenantId(), req.GetUserId())
 	if err != nil {
 		return nil, err
 	}
@@ -129,10 +124,7 @@ func (h *UserProfileGRPCHandler) DeleteUserProfile(ctx context.Context, req *aut
 }
 
 func (h *UserProfileGRPCHandler) profileRequestIDs(ctx context.Context, tenantUUID string, userUUID string, profileUUID string) (uuid.UUID, uuid.UUID, error) {
-	if _, err := h.resolveTenant(ctx, tenantUUID); err != nil {
-		return uuid.Nil, uuid.Nil, err
-	}
-	parsedUserUUID, err := grpcUUID(userUUID, "User UUID")
+	parsedUserUUID, err := h.tenantUserUUID(ctx, tenantUUID, userUUID)
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
@@ -141,6 +133,26 @@ func (h *UserProfileGRPCHandler) profileRequestIDs(ctx context.Context, tenantUU
 		return uuid.Nil, uuid.Nil, err
 	}
 	return parsedUserUUID, parsedProfileUUID, nil
+}
+
+// tenantUserUUID resolves the request's tenant, parses the user and refuses a
+// user outside that tenant. The profile service looks the user up by UUID alone
+// (it was written for self-service, where the user is implicit), so without this
+// every profile on the instance was reachable through any tenant. Mirrors
+// ProfileHandler.assertAdminTenantAccess on the REST side.
+func (h *UserProfileGRPCHandler) tenantUserUUID(ctx context.Context, tenantUUID string, userUUID string) (uuid.UUID, error) {
+	tenant, err := h.resolveTenant(ctx, tenantUUID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	parsed, err := grpcUUID(userUUID, "User UUID")
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := h.userService.GetByUUID(ctx, parsed, tenant.TenantID); err != nil {
+		return uuid.Nil, apperror.ToGRPCError(err)
+	}
+	return parsed, nil
 }
 
 func (h *UserProfileGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {

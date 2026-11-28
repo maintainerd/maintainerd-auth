@@ -173,6 +173,7 @@ func (m *mockUserOTPRepo) DeleteExpired(time.Time) (int64, error) { return 0, ni
 
 type mockUserRepo struct {
 	effectivePermissionNamesFn func(int64, int64) ([]string, error)
+	isTenantOwnerFn            func(int64, int64) (bool, error)
 	mockBaseRepo[User]
 	findByUUIDFn             func(any, ...string) (*User, error)
 	findByIDFn               func(any, ...string) (*User, error)
@@ -766,7 +767,7 @@ type mockUserService struct {
 }
 
 // ListMembershipCandidates is exercised via the HTTP handler test, not here.
-func (m *mockUserService) ListMembershipCandidates(_ context.Context, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
+func (m *mockUserService) ListMembershipCandidates(_ context.Context, _ int64, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
 	if m.listMembershipCandidatesFn != nil {
 		return m.listMembershipCandidatesFn(search, page, limit)
 	}
@@ -803,13 +804,13 @@ func (m *mockUserService) SetStatus(_ context.Context, userUUID uuid.UUID, tenan
 	}
 	return &UserServiceDataResult{}, nil
 }
-func (m *mockUserService) VerifyEmail(_ context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (m *mockUserService) VerifyEmail(_ context.Context, userUUID uuid.UUID, tenantID int64, _ uuid.UUID) (*UserServiceDataResult, error) {
 	if m.verifyEmailFn != nil {
 		return m.verifyEmailFn(userUUID, tenantID)
 	}
 	return &UserServiceDataResult{}, nil
 }
-func (m *mockUserService) VerifyPhone(_ context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (m *mockUserService) VerifyPhone(_ context.Context, userUUID uuid.UUID, tenantID int64, _ uuid.UUID) (*UserServiceDataResult, error) {
 	if m.verifyPhoneFn != nil {
 		return m.verifyPhoneFn(userUUID, tenantID)
 	}
@@ -1174,6 +1175,13 @@ func (m *mockUserRepo) EffectivePermissionNames(userID, tenantID int64) ([]strin
 		return m.effectivePermissionNamesFn(userID, tenantID)
 	}
 	return nil, nil
+}
+
+func (m *mockUserRepo) IsTenantOwner(userID, tenantID int64) (bool, error) {
+	if m.isTenantOwnerFn != nil {
+		return m.isTenantOwnerFn(userID, tenantID)
+	}
+	return false, nil
 }
 
 // Avatar handling. Inert defaults so a test that does not exercise pictures

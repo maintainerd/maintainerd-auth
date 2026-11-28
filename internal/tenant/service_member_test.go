@@ -195,6 +195,34 @@ func TestTenantMemberService_CreateByUserUUID(t *testing.T) {
 	})
 }
 
+// TEN-002: a member of the target tenant who is not a system-tenant member must
+// not be able to copy a system-tenant user (an operator) into their tenant.
+func TestTenantMemberService_CreateByUserUUID_NonSystemActorForbidden(t *testing.T) {
+	const actorID int64 = 77 // member of target tenant 1 only
+	db, _ := newMockGormDB(t)
+	svc := newTenantMemberServiceForTest(db, &mockTenantMemberRepo{
+		findByTenantAndUserFn: func(tID, uID int64) (*TenantMember, error) {
+			if tID == 1 && uID == actorID {
+				return &TenantMember{TenantID: 1, UserID: actorID, Role: "member"}, nil
+			}
+			return nil, nil
+		},
+		createFn: func(*TenantMember) (*TenantMember, error) {
+			t.Fatal("a member must not be created for a non-system actor")
+			return nil, nil
+		},
+	}, &mockUserRepo{
+		findByUUIDFn: func(uuid.UUID) (*MemberUser, error) {
+			t.Fatal("the system user must not be resolved for a non-system actor")
+			return nil, nil
+		},
+	}, &mockTenantRepo{})
+
+	_, err := svc.CreateByUserUUID(context.Background(), 1, uuid.New(), "member", actorID)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "only system tenant administrators can add tenant members")
+}
+
 func TestTenantMemberService_DeleteByUUID(t *testing.T) {
 	id := uuid.New()
 

@@ -62,6 +62,8 @@ type UserRepository interface {
 	// in a tenant, through active, non-deleted roles and permissions. It is the
 	// authority for "may this actor grant this?".
 	EffectivePermissionNames(userID, tenantID int64) ([]string, error)
+	// IsTenantOwner reports whether the user is the tenant's owner.
+	IsTenantOwner(userID, tenantID int64) (bool, error)
 	FindRolesPaginated(filter GetUserRolesFilter) (*PaginationResult[Role], error)
 	FindBySubAndClientID(sub string, clientID string) (*User, error)
 	FindPaginated(filter UserRepositoryGetFilter) (*PaginationResult[User], error)
@@ -265,6 +267,14 @@ func (r *userRepository) EffectivePermissionNames(userID, tenantID int64) ([]str
 		Distinct().
 		Pluck("permissions.name", &names).Error
 	return names, err
+}
+
+func (r *userRepository) IsTenantOwner(userID, tenantID int64) (bool, error) {
+	var n int64
+	err := r.DB().Table("tenant_members").
+		Where("tenant_id = ? AND user_id = ? AND role = ? AND deleted_at IS NULL", tenantID, userID, shared.TenantRoleOwner).
+		Count(&n).Error
+	return n > 0, err
 }
 
 func (r *userRepository) SetEmailVerified(userUUID uuid.UUID, verified bool) error {

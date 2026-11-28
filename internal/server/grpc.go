@@ -18,16 +18,19 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 )
 
 const grpcHealthRefreshInterval = 5 * time.Second
@@ -218,7 +221,7 @@ func allGRPCServices(application *Application) []grpcService {
 			authv1.RegisterUserServiceServer(s, user.NewUserGRPCHandler(userTenantResolver{application.TenantService}, application.UserService))
 		}},
 		{authv1.UserProfileService_ServiceDesc.ServiceName, func(s grpc.ServiceRegistrar) {
-			authv1.RegisterUserProfileServiceServer(s, user.NewUserProfileGRPCHandler(userTenantResolver{application.TenantService}, application.ProfileService))
+			authv1.RegisterUserProfileServiceServer(s, user.NewUserProfileGRPCHandler(userTenantResolver{application.TenantService}, application.ProfileService, application.UserService))
 		}},
 		{authv1.OAuthIntrospectionService_ServiceDesc.ServiceName, func(s grpc.ServiceRegistrar) {
 			authv1.RegisterOAuthIntrospectionServiceServer(s, oauth.NewOAuthIntrospectionGRPCHandler(application.OAuthTokenService))
@@ -391,6 +394,9 @@ func (r userTenantResolver) GetByUUID(ctx context.Context, tenantUUID uuid.UUID)
 	if err != nil {
 		return nil, err
 	}
+	if err := assertGRPCCallerMayActOnTenant(ctx, r.svc, t.TenantID); err != nil {
+		return nil, err
+	}
 	return &user.TenantServiceDataResult{
 		TenantID:    t.TenantID,
 		TenantUUID:  t.TenantUUID,
@@ -415,5 +421,35 @@ func (r federationTenantResolver) GetByUUID(ctx context.Context, tenantUUID uuid
 	if err != nil {
 		return 0, err
 	}
+	if err := assertGRPCCallerMayActOnTenant(ctx, r.svc, t.TenantID); err != nil {
+		return 0, err
+	}
 	return t.TenantID, nil
+}
+
+// assertGRPCCallerMayActOnTenant is the gRPC tenant boundary for the handlers
+// whose resolver is wired here (user, user profile, workload identity
+// federation). The interceptor authorizes the ACTION against the token's own
+// tenant and never looks at the tenant named in the request, so without this a
+// principal holding user:read in tenant B could pass tenant A's UUID and read
+// A's users. A token may act on its own tenant; only a token bound to the
+// system tenant (the control plane) may act on another. Mirrors
+// iam.assertCallerMayActOnTenant.
+func assertGRPCCallerMayActOnTenant(ctx context.Context, svc tenant.TenantService, targetTenantID int64) error {
+	claims := middleware.JWTClaimsFromContext(ctx)
+	if claims == nil || claims.TenantID == 0 {
+		return status.Error(codes.PermissionDenied, "this token is not bound to a tenant")
+	}
+	if claims.TenantID == targetTenantID {
+		return nil
+	}
+	systemTenant, err := svc.GetSystem(ctx)
+	if err != nil || systemTenant == nil {
+		// Fail closed: cross-tenant access cannot be justified without the system tenant.
+		return status.Error(codes.PermissionDenied, "cross-tenant access cannot be verified")
+	}
+	if systemTenant.TenantID != claims.TenantID {
+		return status.Error(codes.PermissionDenied, "this token may only act on its own tenant")
+	}
+	return nil
 }

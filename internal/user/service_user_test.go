@@ -1020,12 +1020,14 @@ func TestUserService_SetStatus(t *testing.T) {
 
 func TestUserService_VerifyEmail(t *testing.T) {
 	uid := uuid.New()
+	actorUUID := uuid.New()
+	actor := &User{UserID: 2, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}
 
 	t.Run("user not found", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, nil }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		_, err := svc.VerifyEmail(context.Background(), uid, 1)
+		_, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
@@ -1036,19 +1038,22 @@ func TestUserService_VerifyEmail(t *testing.T) {
 			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 99}}}, nil
 		}
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		_, err := svc.VerifyEmail(context.Background(), uid, 1)
+		_, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "access denied")
 	})
 
 	t.Run("UpdateByUUID error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
-			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
+		ur.findByUUIDFn = func(id any, _ ...string) (*User, error) {
+			if id == actorUUID {
+				return actor, nil
+			}
+			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
 		}
 		ur.updateByUUIDFn = func(_, _ any) (*User, error) { return nil, errors.New("upd err") }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		_, err := svc.VerifyEmail(context.Background(), uid, 1)
+		_, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "upd err")
 	})
@@ -1056,15 +1061,18 @@ func TestUserService_VerifyEmail(t *testing.T) {
 	t.Run("final fetch error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		callCount := 0
-		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+		ur.findByUUIDFn = func(id any, _ ...string) (*User, error) {
+			if id == actorUUID {
+				return actor, nil
+			}
 			callCount++
 			if callCount == 1 {
-				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
+				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
 			}
 			return nil, errors.New("fetch err")
 		}
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		_, err := svc.VerifyEmail(context.Background(), uid, 1)
+		_, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
 	})
@@ -1072,15 +1080,18 @@ func TestUserService_VerifyEmail(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		callCount := 0
-		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+		ur.findByUUIDFn = func(id any, _ ...string) (*User, error) {
+			if id == actorUUID {
+				return actor, nil
+			}
 			callCount++
 			if callCount == 1 {
-				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
+				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
 			}
 			return &User{UserUUID: uid, IsEmailVerified: true}, nil
 		}
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		res, err := svc.VerifyEmail(context.Background(), uid, 1)
+		res, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, res)
 	})
@@ -1092,12 +1103,14 @@ func TestUserService_VerifyEmail(t *testing.T) {
 
 func TestUserService_VerifyPhone(t *testing.T) {
 	uid := uuid.New()
+	actorUUID := uuid.New()
+	actor := &User{UserID: 2, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}
 
 	t.Run("user not found", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, nil }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		_, err := svc.VerifyPhone(context.Background(), uid, 1)
+		_, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
@@ -1108,19 +1121,22 @@ func TestUserService_VerifyPhone(t *testing.T) {
 			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 99}}}, nil
 		}
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		_, err := svc.VerifyPhone(context.Background(), uid, 1)
+		_, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "access denied")
 	})
 
 	t.Run("UpdateByUUID error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
-			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
+		ur.findByUUIDFn = func(id any, _ ...string) (*User, error) {
+			if id == actorUUID {
+				return actor, nil
+			}
+			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
 		}
 		ur.updateByUUIDFn = func(_, _ any) (*User, error) { return nil, errors.New("upd err") }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		_, err := svc.VerifyPhone(context.Background(), uid, 1)
+		_, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "upd err")
 	})
@@ -1128,15 +1144,18 @@ func TestUserService_VerifyPhone(t *testing.T) {
 	t.Run("final fetch error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		callCount := 0
-		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+		ur.findByUUIDFn = func(id any, _ ...string) (*User, error) {
+			if id == actorUUID {
+				return actor, nil
+			}
 			callCount++
 			if callCount == 1 {
-				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
+				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
 			}
 			return nil, errors.New("fetch err")
 		}
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		_, err := svc.VerifyPhone(context.Background(), uid, 1)
+		_, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
 	})
@@ -1144,15 +1163,18 @@ func TestUserService_VerifyPhone(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		callCount := 0
-		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+		ur.findByUUIDFn = func(id any, _ ...string) (*User, error) {
+			if id == actorUUID {
+				return actor, nil
+			}
 			callCount++
 			if callCount == 1 {
-				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
+				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
 			}
 			return &User{UserUUID: uid}, nil
 		}
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		res, err := svc.VerifyPhone(context.Background(), uid, 1)
+		res, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, res)
 	})

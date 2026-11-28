@@ -359,7 +359,11 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 		user.UserUUID.String(),
 		strings.Join([]string(record.Scope), " "),
 		issuer,
-		issuer,
+		// aud = the client, the rule every user grant follows when no API was
+		// requested. It was the issuer, so a resource server checking aud
+		// rejected device tokens (ARC-022). The device request does not carry an
+		// API audience yet, so there is nothing to prefer over the client.
+		clientIdentifier,
 		clientIdentifier,
 		providerID,
 		deviceAccessTokenOpts(s.securitySettingRepo, record),

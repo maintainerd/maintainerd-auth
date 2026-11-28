@@ -63,6 +63,17 @@ type OAuthTokenService interface {
 	// acr/amr/auth_time. Without it, tokens fall back to asserting a
 	// single-factor password login regardless of how the user authenticated.
 	SetSessionAuthContextResolver(r SessionAuthContextResolver)
+
+	// SetSessionValidator injects the check that a refresh token's browser
+	// session is still alive. Each refresh also touches that session, so an
+	// app that keeps refreshing keeps it from idling out (TOK-020).
+	SetSessionValidator(v SessionValidator)
+}
+
+// SessionValidator is the consumer-side view of authn's session service the
+// refresh grant needs. It matches authn.SessionService.ValidateAndTouch.
+type SessionValidator interface {
+	ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error
 }
 
 type oauthTokenService struct {
@@ -77,6 +88,7 @@ type oauthTokenService struct {
 	securitySettingRepo secpolicy.SecuritySettingRepository
 	permResolver        ClientPermissionResolver   // nil → M2M permission resolution disabled
 	sessionAuthResolver SessionAuthContextResolver // nil → fall back to pwd / acr=1
+	sessionValidator    SessionValidator           // nil → refresh does not check the session
 }
 
 // NewOAuthTokenService creates a new OAuthTokenService.
@@ -457,6 +469,19 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 		}
 	}
 
+	// The family's browser session must still be alive, and refreshing counts as
+	// activity on it. Without this, an external app that only calls its own API
+	// let the session idle out while refresh kept minting tokens carrying the
+	// dead `sid`, which every maintainerd route then rejected (TOK-020). Same
+	// rule as the first-party refresh (authn loginService). Tokens issued
+	// outside a browser session (nil) are not session-bound.
+	if storedToken.UserSessionUUID != nil && s.sessionValidator != nil {
+		if err := s.sessionValidator.ValidateAndTouch(ctx, *storedToken.UserSessionUUID, storedToken.UserID); err != nil {
+			span.SetStatus(codes.Error, "session no longer valid")
+			return nil, apperror.NewOAuthInvalidGrant("the session for this refresh token has ended")
+		}
+	}
+
 	// Rotate: revoke the old token and issue a new one in the same family.
 	// When token rotation is disabled, the existing token is reused and no new
 	// refresh token is issued — only access/id tokens are regenerated.
@@ -498,8 +523,23 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			return oerr
 		}
 
-		// Generate new access + ID tokens.
-		apiAudience, audErr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+		// Generate new access + ID tokens. The family's authorized audience wins,
+		// exactly like the code grant: SPA libraries do not resend `audience` on
+		// refresh, and dropping it re-addressed every refreshed token to the
+		// client, so the API rejected it (OAU-011). A refresh may repeat that
+		// audience but not swap in another one. It is re-verified so a revoked
+		// client→API grant stops refreshing.
+		requestedTarget, targetErr := normalizeRequestedTarget(req.Audience, req.Resource)
+		if targetErr != nil {
+			return targetErr
+		}
+		if storedToken.Audience != nil && *storedToken.Audience != "" {
+			if requestedTarget != "" && requestedTarget != *storedToken.Audience {
+				return newOAuthInvalidTarget("audience does not match the authorization request")
+			}
+			requestedTarget = *storedToken.Audience
+		}
+		apiAudience, audErr := resolveRequestedAudience(s.db, client, requestedTarget, "")
 		if audErr != nil {
 			return audErr
 		}
@@ -532,6 +572,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 				// rotated token stays revocable with its session.
 				DPoPJKT:         storedToken.DPoPJKT,
 				UserSessionUUID: storedToken.UserSessionUUID,
+				Audience:        ptr.PtrOrNil(apiAudience),
 			}
 			if _, err := txRefreshRepo.Create(newToken); err != nil {
 				return err
@@ -914,6 +955,10 @@ func (s *oauthTokenService) SetSessionAuthContextResolver(r SessionAuthContextRe
 	s.sessionAuthResolver = r
 }
 
+func (s *oauthTokenService) SetSessionValidator(v SessionValidator) {
+	s.sessionValidator = v
+}
+
 // tokenAuthContext is the acr/amr/auth_time a token should assert.
 type tokenAuthFacts struct {
 	ACR      string
@@ -1080,6 +1125,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 			// token is useless without the private key that minted it.
 			DPoPJKT:         ptr.PtrOrNil(dpopThumbprint),
 			UserSessionUUID: sessionUUID,
+			Audience:        ptr.PtrOrNil(apiAudience),
 		}
 		if _, err := s.refreshTokenRepo.Create(newRT); err != nil {
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")

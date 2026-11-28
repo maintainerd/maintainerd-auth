@@ -506,6 +506,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// token asserting a password login and is re-challenged by every step-up
 	// route immediately after authenticating.
 	s.oauthTokenService.SetSessionAuthContextResolver(oauth.NewUserSessionAuthContextResolver(db))
+	s.oauthTokenService.SetSessionValidator(s.sessionService)
 
 	// OIDC Back-Channel Logout §2.6 requires a logout token's jti to be
 	// single-use. The in-process guard cannot hold that across replicas, so back

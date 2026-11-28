@@ -16,7 +16,25 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 	initTestJWTKeys(t)
 
 	userUUID := uuid.New()
+	// A hosted login session token: aud is the client it was minted for.
 	validToken, err := jwt.GenerateAccessToken(
+		userUUID.String(), "openid", "https://auth.example.com",
+		"my-client", "my-client", "provider-1",
+	)
+	require.NoError(t, err)
+	// OAU-001: tokens that are not the user's hosted login session.
+	oauthIssued := func(clientID string) string {
+		tok, err := jwt.GenerateAccessTokenWithOptions(
+			userUUID.String(), "openid", "https://auth.example.com",
+			clientID, clientID, "provider-1",
+			&jwt.AccessTokenOptions{ExtraClaims: map[string]any{OAuthIssuedClaim: true}},
+		)
+		require.NoError(t, err)
+		return tok
+	}
+	thirdPartyToken := oauthIssued("third-party-app")
+	firstPartyToken := oauthIssued("identity-app")
+	apiAudienceToken, err := jwt.GenerateAccessToken(
 		userUUID.String(), "openid", "https://auth.example.com",
 		"https://api.example.com", "my-client", "provider-1",
 	)
@@ -65,6 +83,35 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 			},
 			findFn: func(_, _ string) (*authctx.UserContext, error) { return nil, nil },
 		},
+		{
+			name: "token a third-party client got from /oauth/token -> unauthenticated (bearer)",
+			setup: func(r *http.Request) {
+				r.Header.Set("Authorization", "Bearer "+thirdPartyToken)
+			},
+			findFn: resolvedUser,
+		},
+		{
+			name: "token a third-party client got from /oauth/token -> unauthenticated (cookie)",
+			setup: func(r *http.Request) {
+				r.AddCookie(&http.Cookie{Name: "access_token", Value: thirdPartyToken})
+			},
+			findFn: resolvedUser,
+		},
+		{
+			name: "API-audience token -> unauthenticated",
+			setup: func(r *http.Request) {
+				r.Header.Set("Authorization", "Bearer "+apiAudienceToken)
+			},
+			findFn: resolvedUser,
+		},
+		{
+			name: "token the first-party identity app got from /oauth/token -> populated",
+			setup: func(r *http.Request) {
+				r.AddCookie(&http.Cookie{Name: "access_token", Value: firstPartyToken})
+			},
+			findFn:   resolvedUser,
+			wantUser: true,
+		},
 	}
 
 	for _, tc := range cases {
@@ -76,7 +123,8 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 			})
 
 			provider := &mockContextProvider{findFn: tc.findFn}
-			mw := OptionalUserContextMiddleware(provider, newFakeCache())
+			resolver := &stubFirstPartyResolver{firstParty: map[string]bool{"identity-app": true}}
+			mw := OptionalUserContextMiddleware(provider, newFakeCache(), resolver)
 
 			req := httptest.NewRequest(http.MethodGet, "/oauth/authorize", nil)
 			tc.setup(req)

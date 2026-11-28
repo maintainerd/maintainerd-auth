@@ -35,6 +35,10 @@ type JWTClaims struct {
 	AMR         []string
 	ACR         string
 	Iat         int64
+	// OAuthIssued is set on tokens the OAuth token endpoint handed to a client
+	// (see OAuthIssuedClaim). Such a token is that client's credential, not the
+	// user's login at this server.
+	OAuthIssued bool
 	// TenantUUID is the tenant this token was issued for, taken verbatim from the
 	// `tenant_id` claim — whose VALUE is the tenant's opaque external UUID, never
 	// the internal PK (least-disclosure, RFC 9068). The issuer stamps it and it is
@@ -151,6 +155,7 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 	acr, _ := rawClaims["acr"].(string)
 	amr := stringSliceClaim(rawClaims["amr"])
 	iat := numericDateClaim(rawClaims["iat"])
+	oauthIssued, _ := rawClaims[OAuthIssuedClaim].(bool)
 
 	// The tenant_id claim VALUE is the tenant's opaque UUID; keep it as TenantUUID
 	// and resolve it back to the internal PK for TenantID (the id every scoping
@@ -173,6 +178,7 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 		AMR:         amr,
 		ACR:         acr,
 		Iat:         iat,
+		OAuthIssued: oauthIssued,
 		TenantUUID:  tenantUUID,
 		TenantID:    shared.TenantIDByUUIDString(ctx, tenantUUIDStr),
 	}
@@ -180,7 +186,8 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 
 // int64Claim reads a numeric claim. JSON numbers decode to float64, but a claim
 // may also arrive as json.Number or an integer depending on the decoder.
-	//lint:ignore U1000 pre-existing; retained for future use
+//
+//lint:ignore U1000 pre-existing; retained for future use
 func int64Claim(raw any) int64 {
 	switch v := raw.(type) {
 	case float64:

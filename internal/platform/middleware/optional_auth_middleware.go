@@ -13,7 +13,8 @@ import (
 // failing that, from the access_token / __Host-access_token cookie. It returns
 // an empty string when no token is present. This is the cookie/bearer session
 // path used by the hosted identity surface.
-	//lint:ignore U1000 pre-existing; retained for future use
+//
+//lint:ignore U1000 pre-existing; retained for future use
 func bearerOrCookieToken(r *http.Request) string {
 	token, _ := bearerOrCookieTokenWithScheme(r)
 	return token
@@ -49,7 +50,11 @@ func bearerOrCookieTokenWithScheme(r *http.Request) (token, scheme string) {
 // Session revocation is not re-checked here: an expired token fails JWT
 // validation and logout clears the auth cookies, so a missing or stale cookie
 // naturally resolves to the unauthenticated branch.
-func OptionalUserContextMiddleware(userProvider UserContextProvider, appCache *cache.Cache) func(http.Handler) http.Handler {
+//
+// A valid token that is not the user's hosted login session (see
+// isHostedLoginSession) is also treated as no session: it gets login_required,
+// never a code or a consent challenge.
+func OptionalUserContextMiddleware(userProvider UserContextProvider, appCache *cache.Cache, resolver FirstPartyClientResolver) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token, scheme := bearerOrCookieTokenWithScheme(r)
@@ -77,6 +82,10 @@ func OptionalUserContextMiddleware(userProvider UserContextProvider, appCache *c
 			}
 
 			claims := buildJWTClaims(r.Context(), rawClaims)
+			if !isHostedLoginSession(r.Context(), claims, resolver) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			ctx := ContextWithJWTClaims(r.Context(), claims)
 			r = r.WithContext(ctx)
 

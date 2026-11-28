@@ -77,7 +77,7 @@ func (s *federationService) resolveFederatedPrincipal(
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, txErr := txUserIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, externalSub)
+		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
@@ -85,6 +85,9 @@ func (s *federationService) resolveFederatedPrincipal(
 			user, txErr = txUserRepo.FindByID(existing.UserID)
 			if txErr != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", txErr)
+			}
+			if txErr = assertUserCanAuthenticate(user); txErr != nil {
+				return txErr
 			}
 			_ = s.refreshMetadata(tx, existing, meta)
 		} else {

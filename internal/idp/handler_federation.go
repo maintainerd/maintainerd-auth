@@ -157,8 +157,9 @@ func (h *FederationHandler) GetIdentities(w http.ResponseWriter, r *http.Request
 //
 // POST /account/identities/link
 func (h *FederationHandler) LinkIdentity(w http.ResponseWriter, r *http.Request) {
-	user := middleware.AuthFromRequest(r).User
-	if user == nil {
+	auth := middleware.AuthFromRequest(r)
+	user := auth.User
+	if user == nil || auth.Tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -173,18 +174,14 @@ func (h *FederationHandler) LinkIdentity(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	identity, err := h.federationSvc.LinkIdentity(r.Context(), user.UserID, req)
+	identity, err := h.federationSvc.LinkIdentity(r.Context(), user.UserID, auth.Tenant.TenantID, req)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to link identity", err)
 		return
 	}
 
 	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"provider_identifier": req.ProviderIdentifier}})
-	var actorUserID *int64
-	if user != nil {
-		actorUserID = &user.UserID
-	}
-	h.logAudit(r, 0, actorUserID, "federated_identity.link", "federated_identity", req.ProviderIdentifier, nil, string(changesJSON), "success")
+	h.logAudit(r, auth.Tenant.TenantID, &user.UserID, "federated_identity.link", "federated_identity", req.ProviderIdentifier, nil, string(changesJSON), "success")
 
 	resp.Success(w, identity, "Identity linked successfully")
 }

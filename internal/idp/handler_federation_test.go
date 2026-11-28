@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -23,7 +25,7 @@ type mockFederationService struct {
 	resolveBrokerProviderFn      func(idpIdentifier string) (*BrokerProviderInfo, error)
 	resolveBrokerUserFn          func(idpID int64, code, verifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error)
 	getUserIdentitiesFn          func(userID int64) ([]IdentityDTO, error)
-	linkIdentityFn               func(userID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error)
+	linkIdentityFn               func(userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error)
 	unlinkIdentityFn             func(userID int64, identityUUID string) error
 	adminUnlinkIdentityFn        func(tenantID int64, actorUserID int64, userUUID uuid.UUID, identityUUID string) error
 	initiateSAMLLogoutFn         func(in SAMLLogoutInitiateInput) (*SAMLLogoutInitiateResult, error)
@@ -86,9 +88,9 @@ func (m *mockFederationService) GetUserIdentities(_ context.Context, userID int6
 	}
 	return nil, nil
 }
-func (m *mockFederationService) LinkIdentity(_ context.Context, userID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
+func (m *mockFederationService) LinkIdentity(_ context.Context, userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
 	if m.linkIdentityFn != nil {
-		return m.linkIdentityFn(userID, req)
+		return m.linkIdentityFn(userID, tenantID, req)
 	}
 	return &IdentityDTO{Provider: "google"}, nil
 }
@@ -322,7 +324,7 @@ func TestFederationHandler_LinkIdentity(t *testing.T) {
 
 	t.Run("service error returns 500", func(t *testing.T) {
 		svc := &mockFederationService{
-			linkIdentityFn: func(int64, LinkIdentityRequestDTO) (*IdentityDTO, error) {
+			linkIdentityFn: func(int64, int64, LinkIdentityRequestDTO) (*IdentityDTO, error) {
 				return nil, errors.New("link failed")
 			},
 		}
@@ -334,13 +336,30 @@ func TestFederationHandler_LinkIdentity(t *testing.T) {
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
-	t.Run("success returns 200", func(t *testing.T) {
+	t.Run("no tenant returns 401", func(t *testing.T) {
+		r := middleware.WithAuthContext(jsonReq(t, http.MethodPost, "/account/identities/link", map[string]string{
+			"provider_identifier": "idp-1", "external_token": "tok",
+		}), &authctx.AuthContext{User: &authctx.AuthUser{UserID: testActorUserID}})
+		w := httptest.NewRecorder()
+		NewFederationHandler(&mockFederationService{}).LinkIdentity(w, r)
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+	})
+
+	t.Run("success passes the caller's tenant and returns 200", func(t *testing.T) {
+		var gotTenant int64
+		svc := &mockFederationService{
+			linkIdentityFn: func(_, tid int64, _ LinkIdentityRequestDTO) (*IdentityDTO, error) {
+				gotTenant = tid
+				return &IdentityDTO{Provider: "google"}, nil
+			},
+		}
 		r := withTenantAndUser(jsonReq(t, http.MethodPost, "/account/identities/link", map[string]string{
 			"provider_identifier": "idp-1", "external_token": "tok",
 		}))
 		w := httptest.NewRecorder()
-		NewFederationHandler(&mockFederationService{}).LinkIdentity(w, r)
+		NewFederationHandler(svc).LinkIdentity(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, tenantID, gotTenant)
 	})
 }
 

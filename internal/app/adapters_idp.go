@@ -62,9 +62,9 @@ func (r *idpUserIdentityRepo) FindByUserID(userID int64) ([]idp.UserIdentity, er
 	return identities, err
 }
 
-func (r *idpUserIdentityRepo) FindByTenantProviderAndSub(tenantID int64, provider, sub string) (*idp.UserIdentity, error) {
+func (r *idpUserIdentityRepo) FindByIdentityProviderAndSub(tenantID, identityProviderID int64, sub string) (*idp.UserIdentity, error) {
 	var identity idp.UserIdentity
-	err := r.DB().Where("tenant_id = ? AND provider = ? AND sub = ?", tenantID, provider, sub).First(&identity).Error
+	err := r.DB().Where("tenant_id = ? AND identity_provider_id = ? AND sub = ?", tenantID, identityProviderID, sub).First(&identity).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -93,7 +93,7 @@ func (r *idpUserIdentityRepo) CreateByTenantProviderSubIfAbsent(identity *idp.Us
 		return identity, true, nil
 	}
 	// Re-read on the SAME key the conflict fired on. Looking it up by
-	// (tenant, provider, sub) would miss a row holding this sub under a
+	// (identity provider, sub) would miss a row holding this sub under a
 	// different provider — the caller would then see no owner, conclude nothing
 	// was wrong, and continue with a user that has no external identity.
 	existing, err := r.FindByTenantAndSub(identity.TenantID, identity.Sub)

@@ -26,10 +26,12 @@ type TenantResolver interface {
 // give it a platform-attested identity, so every workload it creates would need
 // a secret injected — the outcome workload identity exists to avoid.
 //
-// Authorization is not repeated here. The interceptor gates each method on its
-// workload-identity-federation:* permission before the handler runs, and the
-// service scopes every query to the resolved tenant, so a caller cannot name a
-// federation outside its own tenant.
+// The interceptor gates each method on its workload-identity-federation:*
+// permission, evaluated against the token's own tenant. The tenant boundary is
+// enforced by the TenantResolver wired in internal/server: it refuses a tenant
+// other than the token's unless the token belongs to the system tenant (the
+// control plane). The service then scopes every query, and the client lookup on
+// create, to that resolved tenant.
 type WorkloadIdentityFederationGRPCHandler struct {
 	authv1.UnimplementedWorkloadIdentityFederationServiceServer
 	tenantResolver TenantResolver

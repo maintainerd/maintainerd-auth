@@ -182,10 +182,12 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 // that set — so the console's Add Member picker listed the caller's own tenant
 // users, every one of which was rejected with a 403. This is the missing half.
 //
-// The system tenant is resolved server-side, never taken from the request, so
-// this cannot be repurposed into a cross-tenant user enumeration endpoint.
+// The system tenant is resolved server-side, never taken from the request, and
+// the service refuses any caller outside the system tenant (TEN-002), so a
+// customer tenant's admin cannot use it to enumerate the platform operators.
 func (h *UserHandler) ListMembershipCandidates(w http.ResponseWriter, r *http.Request) {
-	if middleware.AuthFromRequest(r).Tenant == nil {
+	tenant := middleware.AuthFromRequest(r).Tenant
+	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
 	}
@@ -193,6 +195,7 @@ func (h *UserHandler) ListMembershipCandidates(w http.ResponseWriter, r *http.Re
 	page := pagination.ParseQuery(r)
 	candidates, total, err := h.userService.ListMembershipCandidates(
 		r.Context(),
+		tenant.TenantID,
 		ptr.PtrOrNil(r.URL.Query().Get("search")),
 		page.Page,
 		page.Limit,
@@ -436,8 +439,16 @@ func (h *UserHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Verify email (service validates tenant ownership)
-	user, err := h.userService.VerifyEmail(r.Context(), userUUID, tenant.TenantID)
+	// The actor is required: the service refuses to verify a contact on an
+	// account more privileged than the actor's (IDP-005).
+	actor := middleware.AuthFromRequest(r).User
+	if actor == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	// Verify email (service validates tenant ownership and target privilege)
+	user, err := h.userService.VerifyEmail(r.Context(), userUUID, tenant.TenantID, actor.UserUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to verify email", err)
 		return
@@ -445,10 +456,7 @@ func (h *UserHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 
 	dtoRes := toUserResponseDTO(*user)
 
-	var actorUserIDVE *int64
-	if authUser := middleware.AuthFromRequest(r).User; authUser != nil {
-		actorUserIDVE = &authUser.UserID
-	}
+	actorUserIDVE := &actor.UserID
 	changesJSONVE, _ := json.Marshal(map[string]any{"update": map[string]any{"is_email_verified": true}})
 	h.logAudit(r, tenant.TenantID, actorUserIDVE, "user.verify_email", "user", userUUID.String(), &userUUID, string(changesJSONVE), "success")
 
@@ -477,8 +485,16 @@ func (h *UserHandler) VerifyPhone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Verify phone (service validates tenant ownership)
-	user, err := h.userService.VerifyPhone(r.Context(), userUUID, tenant.TenantID)
+	// The actor is required: the service refuses to verify a contact on an
+	// account more privileged than the actor's (IDP-005).
+	actor := middleware.AuthFromRequest(r).User
+	if actor == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	// Verify phone (service validates tenant ownership and target privilege)
+	user, err := h.userService.VerifyPhone(r.Context(), userUUID, tenant.TenantID, actor.UserUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to verify phone", err)
 		return
@@ -486,10 +502,7 @@ func (h *UserHandler) VerifyPhone(w http.ResponseWriter, r *http.Request) {
 
 	dtoRes := toUserResponseDTO(*user)
 
-	var actorUserIDVP *int64
-	if authUser := middleware.AuthFromRequest(r).User; authUser != nil {
-		actorUserIDVP = &authUser.UserID
-	}
+	actorUserIDVP := &actor.UserID
 	changesJSONVP, _ := json.Marshal(map[string]any{"update": map[string]any{"is_phone_verified": true}})
 	h.logAudit(r, tenant.TenantID, actorUserIDVP, "user.verify_phone", "user", userUUID.String(), &userUUID, string(changesJSONVP), "success")
 

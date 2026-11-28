@@ -185,11 +185,16 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 	if err != nil {
 		return nil, err
 	}
-	// Assigning the OWNER role is reserved to system-tenant administrators; adding
-	// a regular member only requires target-tenant (or system) membership, which
-	// authorizeManager verified, plus the route-gated permission.
-	if role == shared.TenantRoleOwner && !actorIsSystem {
-		return nil, apperror.NewForbidden("only system tenant administrators can assign a tenant owner")
+	// Adding any member is reserved to system-tenant administrators (TEN-002).
+	// Members are always copied from the system tenant's user pool — the platform
+	// operators — together with their credentials and profile, so letting a
+	// tenant's own admin (who holds tenant:member:create in every tenant) do it
+	// handed them a copy of any operator's account.
+	if !actorIsSystem {
+		if role == shared.TenantRoleOwner {
+			return nil, apperror.NewForbidden("only system tenant administrators can assign a tenant owner")
+		}
+		return nil, apperror.NewForbidden("only system tenant administrators can add tenant members")
 	}
 
 	// First get the user to retrieve the user_id

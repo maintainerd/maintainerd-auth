@@ -97,8 +97,11 @@ type UserService interface {
 	Create(ctx context.Context, username string, email *string, phone *string, password string, status string, metadata datatypes.JSON, tenantUUID string, creatorUserUUID uuid.UUID) (*UserServiceDataResult, error)
 	Update(ctx context.Context, userUUID uuid.UUID, tenantID int64, username string, email *string, phone *string, status string, metadata datatypes.JSON, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error)
 	SetStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error)
-	VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error)
-	VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error)
+	// VerifyEmail / VerifyPhone mark a contact verified on an administrator's
+	// say-so. The actor is held to assertCanManageUser: re-verifying an address an
+	// admin just repointed is the second half of an email takeover.
+	VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error)
+	VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error)
 	CompleteAccount(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64, deleterUserUUID uuid.UUID) (*UserServiceDataResult, error)
 	// AnonymizeUser is the canonical GDPR Article 17 erasure implementation. It
@@ -128,7 +131,11 @@ type UserService interface {
 	// separate from the general user list: that one is pinned to the caller's own
 	// tenant, and widening it with a tenant filter would turn it into a
 	// cross-tenant enumeration surface.
-	ListMembershipCandidates(ctx context.Context, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error)
+	//
+	// Only a caller in the system tenant may list them (TEN-002): the system
+	// tenant holds the platform's operators, and every tenant's admins hold the
+	// route permission.
+	ListMembershipCandidates(ctx context.Context, callerTenantID int64, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error)
 	// FindByUserID loads a user by primary key with roles, permissions,
 	// identities, and identity tenants preloaded. Used by multi-issuer
 	// middleware to build AuthContext for federated principals.
@@ -591,6 +598,9 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		if err := ValidateTenantAccess(updaterUser, user.UserIdentities[0].Tenant); err != nil {
 			return err
 		}
+		if err := assertCanManageUser(txUserRepo, updaterUser, user, tenantID); err != nil {
+			return err
+		}
 		capturedActorID = updaterUser.UserID
 
 		// Check if username is taken by another user in the same tenant
@@ -843,6 +853,9 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 	if err := ValidateTenantAccess(updaterUser, user.UserIdentities[0].Tenant); err != nil {
 		return nil, err
 	}
+	if err := assertCanManageUser(s.userRepo, updaterUser, user, tenantID); err != nil {
+		return nil, err
+	}
 
 	var updatedUser *User
 	err = s.db.Transaction(func(tx *gorm.DB) error {
@@ -895,7 +908,7 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 	return toUserServiceDataResult(updatedUser), nil
 }
 
-func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "user.verifyEmail")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -909,6 +922,10 @@ func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenan
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
 		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+	}
+
+	if err := s.assertActorCanManageUser(actorUserUUID, user, tenantID); err != nil {
+		return nil, err
 	}
 
 	// Update is_email_verified
@@ -932,7 +949,7 @@ func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenan
 	return toUserServiceDataResult(updatedUser), nil
 }
 
-func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "user.verifyPhone")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -946,6 +963,10 @@ func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenan
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
 		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+	}
+
+	if err := s.assertActorCanManageUser(actorUserUUID, user, tenantID); err != nil {
+		return nil, err
 	}
 
 	// Update is_phone_verified
@@ -1269,6 +1290,58 @@ func (s *userService) assertCanGrantRoles(repo UserRepository, actorUserUUID uui
 	if unheld := shared.FirstUnheldElevatedPermission(granting, held); unheld != "" {
 		return apperror.NewForbidden(fmt.Sprintf(
 			"you cannot assign a role granting %q because you do not hold it", unheld))
+	}
+	return nil
+}
+
+// assertCanManageUser refuses an administrative change to an account more
+// privileged than the actor's (IDP-005).
+//
+// assertCanGrantRoles stops "may I edit users?" from meaning "may I make anyone
+// a super-admin?", but taking over an EXISTING privileged account (set its
+// password, repoint and re-verify its email, suspend it, link an identity to it)
+// reached the same place. So: the tenant owner can be managed only by the owner,
+// and any other target holding an elevated permission the actor does not hold
+// is refused. Acting on yourself is not an escalation.
+// assertActorCanManageUser resolves the actor, checks it shares the target's
+// tenant, then applies assertCanManageUser.
+func (s *userService) assertActorCanManageUser(actorUserUUID uuid.UUID, target *User, tenantID int64) error {
+	actor, err := s.userRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+	if err != nil || actor == nil {
+		return apperror.NewNotFoundWithReason("actor user not found")
+	}
+	if err := ValidateTenantAccess(actor, target.UserIdentities[0].Tenant); err != nil {
+		return err
+	}
+	return assertCanManageUser(s.userRepo, actor, target, tenantID)
+}
+
+func assertCanManageUser(repo UserRepository, actor *User, target *User, tenantID int64) error {
+	if actor.UserID == target.UserID {
+		return nil
+	}
+	isOwner, err := repo.IsTenantOwner(target.UserID, tenantID)
+	if err != nil {
+		return apperror.NewInternal("could not resolve tenant ownership", err)
+	}
+	if isOwner {
+		return apperror.NewForbidden("only the tenant owner can manage the tenant owner's account")
+	}
+	targetHeld, err := repo.EffectivePermissionNames(target.UserID, tenantID)
+	if err != nil {
+		return apperror.NewInternal("could not resolve the target user's permissions", err)
+	}
+	if shared.FirstElevatedPermission(targetHeld) == "" {
+		return nil
+	}
+	actorHeld, err := repo.EffectivePermissionNames(actor.UserID, tenantID)
+	if err != nil {
+		// Fail CLOSED, as assertCanGrantRoles does.
+		return apperror.NewInternal("could not resolve the acting user's permissions", err)
+	}
+	if unheld := shared.FirstUnheldElevatedPermission(targetHeld, actorHeld); unheld != "" {
+		return apperror.NewForbidden(fmt.Sprintf(
+			"you cannot manage a user holding %q because you do not hold it", unheld))
 	}
 	return nil
 }
@@ -1813,7 +1886,7 @@ type MembershipCandidateDTO struct {
 //
 // The system tenant is resolved server-side rather than taken as a parameter,
 // so this cannot be pointed at an arbitrary tenant.
-func (s *userService) ListMembershipCandidates(ctx context.Context, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
+func (s *userService) ListMembershipCandidates(ctx context.Context, callerTenantID int64, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
 	_, span := otel.Tracer("service").Start(ctx, "user.listMembershipCandidates")
 	defer span.End()
 
@@ -1823,6 +1896,13 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, search *stri
 	}
 	if systemTenant == nil {
 		return nil, 0, apperror.NewNotFound("system tenant not found")
+	}
+	// tenant:member:create is seeded into every tenant, so the permission alone
+	// let any customer tenant's admin enumerate the platform operators. Only a
+	// system-tenant caller may add members (tenant.CreateByUserUUID), so only it
+	// may list the pool.
+	if callerTenantID != systemTenant.TenantID {
+		return nil, 0, apperror.NewForbidden("only system tenant administrators can list membership candidates")
 	}
 
 	result, err := s.userRepo.FindPaginated(UserRepositoryGetFilter{
@@ -1918,6 +1998,9 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 		return apperror.NewNotFoundWithReason("actor user not found")
 	}
 	if err := ValidateTenantAccess(actor, user.UserIdentities[0].Tenant); err != nil {
+		return err
+	}
+	if err := assertCanManageUser(s.userRepo, actor, user, tenantID); err != nil {
 		return err
 	}
 
@@ -2064,6 +2147,9 @@ func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 		return nil, apperror.NewNotFoundWithReason("actor user not found")
 	}
 	if err := ValidateTenantAccess(actor, user.UserIdentities[0].Tenant); err != nil {
+		return nil, err
+	}
+	if err := assertCanManageUser(s.userRepo, actor, user, tenantID); err != nil {
 		return nil, err
 	}
 

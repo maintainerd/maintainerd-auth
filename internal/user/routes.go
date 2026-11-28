@@ -334,12 +334,14 @@ func UserRoute(
 		r.With(middleware.PermissionMiddleware([]string{"user:update"}), middleware.RequireStepUp).
 			Patch("/{user_uuid}/status", userHandler.SetUserStatus)
 
-		// Verify email (also marks account as completed)
-		r.With(middleware.PermissionMiddleware([]string{"user:update"})).
+		// Verify email (also marks account as completed). Step-up required: after
+		// PUT /{user_uuid} repoints an email, re-verifying it is the second half of
+		// an account takeover (IDP-005).
+		r.With(middleware.PermissionMiddleware([]string{"user:update"}), middleware.RequireStepUp).
 			Patch("/{user_uuid}/verify-email", userHandler.VerifyEmail)
 
-		// Verify phone
-		r.With(middleware.PermissionMiddleware([]string{"user:update"})).
+		// Verify phone (step-up, as above)
+		r.With(middleware.PermissionMiddleware([]string{"user:update"}), middleware.RequireStepUp).
 			Patch("/{user_uuid}/verify-phone", userHandler.VerifyPhone)
 
 		// PATCH /{user_uuid}/complete-account is deliberately absent: no SPA ever

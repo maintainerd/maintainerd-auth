@@ -49,7 +49,7 @@ type testUserService struct {
 }
 
 // ListMembershipCandidates is exercised via the HTTP handler test, not here.
-func (m *testUserService) ListMembershipCandidates(context.Context, *string, int, int) ([]MembershipCandidateDTO, int64, error) {
+func (m *testUserService) ListMembershipCandidates(context.Context, int64, *string, int, int) ([]MembershipCandidateDTO, int64, error) {
 	return nil, 0, nil
 }
 
@@ -68,10 +68,10 @@ func (m *testUserService) Update(ctx context.Context, userUUID uuid.UUID, tenant
 func (m *testUserService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	return m.setStatusFn(ctx, userUUID, tenantID, status, updaterUserUUID)
 }
-func (m *testUserService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (m *testUserService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, _ uuid.UUID) (*UserServiceDataResult, error) {
 	return m.verifyEmailFn(ctx, userUUID, tenantID)
 }
-func (m *testUserService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (m *testUserService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, _ uuid.UUID) (*UserServiceDataResult, error) {
 	return m.verifyPhoneFn(ctx, userUUID, tenantID)
 }
 func (m *testUserService) CompleteAccount(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {

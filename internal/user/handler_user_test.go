@@ -358,11 +358,21 @@ func TestUserHandler_VerifyEmail(t *testing.T) {
 		NewUserHandler(&mockUserService{}).VerifyEmail(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
+	t.Run("no actor returns 401", func(t *testing.T) {
+		svc := &mockUserService{verifyEmailFn: func(uuid.UUID, int64) (*UserServiceDataResult, error) {
+			t.Fatal("service must not be called without an actor")
+			return nil, nil
+		}}
+		r := withTenant(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		NewUserHandler(svc).VerifyEmail(w, r)
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+	})
 	t.Run("service error returns 500", func(t *testing.T) {
 		svc := &mockUserService{verifyEmailFn: func(uuid.UUID, int64) (*UserServiceDataResult, error) {
 			return nil, errors.New("verify error")
 		}}
-		r := withTenant(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		NewUserHandler(svc).VerifyEmail(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
@@ -371,7 +381,7 @@ func TestUserHandler_VerifyEmail(t *testing.T) {
 		svc := &mockUserService{verifyEmailFn: func(uuid.UUID, int64) (*UserServiceDataResult, error) {
 			return &UserServiceDataResult{}, nil
 		}}
-		r := withTenant(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		NewUserHandler(svc).VerifyEmail(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -390,11 +400,21 @@ func TestUserHandler_VerifyPhone(t *testing.T) {
 		NewUserHandler(&mockUserService{}).VerifyPhone(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
+	t.Run("no actor returns 401", func(t *testing.T) {
+		svc := &mockUserService{verifyPhoneFn: func(uuid.UUID, int64) (*UserServiceDataResult, error) {
+			t.Fatal("service must not be called without an actor")
+			return nil, nil
+		}}
+		r := withTenant(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		NewUserHandler(svc).VerifyPhone(w, r)
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+	})
 	t.Run("service error returns 500", func(t *testing.T) {
 		svc := &mockUserService{verifyPhoneFn: func(uuid.UUID, int64) (*UserServiceDataResult, error) {
 			return nil, errors.New("verify error")
 		}}
-		r := withTenant(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		NewUserHandler(svc).VerifyPhone(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
@@ -403,7 +423,7 @@ func TestUserHandler_VerifyPhone(t *testing.T) {
 		svc := &mockUserService{verifyPhoneFn: func(uuid.UUID, int64) (*UserServiceDataResult, error) {
 			return &UserServiceDataResult{}, nil
 		}}
-		r := withTenant(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "user_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		NewUserHandler(svc).VerifyPhone(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)

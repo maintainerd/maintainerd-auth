@@ -145,7 +145,11 @@ func (h *UserGRPCHandler) VerifyUserEmail(ctx context.Context, req *authv1.Verif
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.userService.VerifyEmail(ctx, userUUID, tenant.TenantID)
+	actorUUID, err := userGRPCActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.userService.VerifyEmail(ctx, userUUID, tenant.TenantID, actorUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -161,7 +165,11 @@ func (h *UserGRPCHandler) VerifyUserPhone(ctx context.Context, req *authv1.Verif
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.userService.VerifyPhone(ctx, userUUID, tenant.TenantID)
+	actorUUID, err := userGRPCActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.userService.VerifyPhone(ctx, userUUID, tenant.TenantID, actorUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -333,6 +341,10 @@ func (h *UserGRPCHandler) RemoveUserRole(ctx context.Context, req *authv1.Remove
 	return &authv1.RemoveUserRoleResponse{User: toUserProto(result)}, nil
 }
 
+// resolveTenant resolves the request's tenant. The resolver wired in
+// internal/server also enforces the tenant boundary (a token acts on its own
+// tenant unless it belongs to the system tenant); the interceptor only checks
+// the permission against the token's tenant.
 func (h *UserGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {
 	parsed, err := grpcUUID(tenantUUID, "Tenant UUID")
 	if err != nil {

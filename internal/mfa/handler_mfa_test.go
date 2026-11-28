@@ -1026,8 +1026,9 @@ func TestMFAHandler_RequireStepUpForNewFactor(t *testing.T) {
 			name: "adding a second factor after a fresh step-up passes",
 			request: func() *http.Request {
 				return middleware.WithJWTClaims(enrollRequest(), &middleware.JWTClaims{
-					ACR: jwt.ACRLevel2,
-					Iat: time.Now().Unix(),
+					ACR:      jwt.ACRLevel2,
+					Iat:      time.Now().Unix(),
+					AuthTime: time.Now().Unix(),
 				})
 			},
 			hasMFAFn:   func(context.Context, int64) (bool, error) { return true, nil },
@@ -1039,8 +1040,11 @@ func TestMFAHandler_RequireStepUpForNewFactor(t *testing.T) {
 			request: func() *http.Request {
 				// mockMFAService.StepUpTTLSeconds returns 300.
 				return middleware.WithJWTClaims(enrollRequest(), &middleware.JWTClaims{
-					ACR: jwt.ACRLevel2,
-					Iat: time.Now().Add(-10 * time.Minute).Unix(),
+					// Recent iat, as a refresh would mint, but the factor was
+					// proven 10 minutes ago (AUN-021).
+					ACR:      jwt.ACRLevel2,
+					Iat:      time.Now().Unix(),
+					AuthTime: time.Now().Add(-10 * time.Minute).Unix(),
 				})
 			},
 			hasMFAFn:   func(context.Context, int64) (bool, error) { return true, nil },
@@ -1108,7 +1112,7 @@ func TestMFAHandler_RequireFreshStepUp(t *testing.T) {
 			name: "stepped-up session passes without enrolled MFA",
 			request: func() *http.Request {
 				req := withMFAUser(httptest.NewRequest(http.MethodGet, "/mfa/webauthn/x/download", nil))
-				return middleware.WithJWTClaims(req, &middleware.JWTClaims{ACR: jwt.ACRLevel2, Iat: time.Now().Unix()})
+				return middleware.WithJWTClaims(req, &middleware.JWTClaims{ACR: jwt.ACRLevel2, Iat: time.Now().Unix(), AuthTime: time.Now().Unix()})
 			},
 			statusFn: func(context.Context, int64) (*MFAStatusResponseDTO, error) {
 				return &MFAStatusResponseDTO{}, nil // no factors — must still pass via acr=2
@@ -1150,8 +1154,11 @@ func TestMFAHandler_RequireFreshStepUp(t *testing.T) {
 				req := withMFAUser(httptest.NewRequest(http.MethodGet, "/mfa/webauthn/x/download", nil))
 				// mockMFAService.StepUpTTLSeconds returns 300.
 				return middleware.WithJWTClaims(req, &middleware.JWTClaims{
-					ACR: jwt.ACRLevel2,
-					Iat: time.Now().Add(-10 * time.Minute).Unix(),
+					// Recent iat, as a refresh would mint, but the factor was
+					// proven 10 minutes ago (AUN-021).
+					ACR:      jwt.ACRLevel2,
+					Iat:      time.Now().Unix(),
+					AuthTime: time.Now().Add(-10 * time.Minute).Unix(),
 				})
 			},
 			statusFn: func(context.Context, int64) (*MFAStatusResponseDTO, error) {

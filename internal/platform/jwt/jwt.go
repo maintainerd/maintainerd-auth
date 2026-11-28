@@ -336,6 +336,12 @@ type AccessTokenOptions struct {
 	// SessionID is the opaque session identifier associated with this token.
 	SessionID string
 
+	// AuthTime is when the user last proved a factor (login or step-up), stamped
+	// as auth_time. Step-up freshness is measured from it, never from iat: iat
+	// resets on every refresh, so it would make one old MFA look fresh forever.
+	// Zero omits the claim, and the step-up gates then treat the token as stale.
+	AuthTime time.Time
+
 	// Service identifies a service principal for client_credentials tokens.
 	Service string
 
@@ -387,6 +393,10 @@ type RefreshTokenOptions struct {
 	// ACR is the Authentication Context Class Reference to carry through
 	// refresh, preserving the step-up level across token rotation.
 	ACR string
+
+	// AuthTime is the original authentication time, carried through refresh so
+	// rotation never makes the session look freshly authenticated.
+	AuthTime time.Time
 }
 
 // GenerateAccessToken is the standard (Bearer) entry point for access token
@@ -532,6 +542,9 @@ func GenerateAccessTokenWithOptionsContext(
 		// reached ExtraClaims under the same name.
 		if tenant := strings.TrimSpace(opts.TenantUUID); tenant != "" {
 			claims["tenant_id"] = tenant
+		}
+		if !opts.AuthTime.IsZero() {
+			claims["auth_time"] = jwtlib.NewNumericDate(opts.AuthTime)
 		}
 	}
 
@@ -910,6 +923,9 @@ func GenerateRefreshTokenWithOptionsContext(ctx context.Context, userUUID, issue
 	if opts != nil && strings.TrimSpace(opts.SessionID) != "" {
 		claims["sid"] = strings.TrimSpace(opts.SessionID)
 	}
+	if opts != nil && !opts.AuthTime.IsZero() {
+		claims["auth_time"] = jwtlib.NewNumericDate(opts.AuthTime)
+	}
 
 	alg := ""
 	if opts != nil {
@@ -969,6 +985,16 @@ func generateTokenWithAlgorithm(claims jwtlib.MapClaims, alg string) (string, er
 // Step-up challenge tokens (short-lived, MFA re-auth)
 // ──────────────────────────────────────────────────────────────────────────────
 
+// Challenge token purposes. A login challenge finishes an in-flight login and
+// mints a brand-new session; a step-up challenge only elevates the session the
+// caller already holds. They must never be redeemable at each other's endpoint,
+// or any signed-in user could turn their own step-up challenge into a login for
+// a client (and tenant) they never authenticated to.
+const (
+	ChallengePurposeLoginMFA = "login_mfa"
+	ChallengePurposeStepUp   = "step_up"
+)
+
 // GenerateStepUpChallengeToken issues a short-lived signed JWT used as a
 // step-up challenge handle. The token encodes the user's UUID and optional
 // allowed MFA methods so the verifier can cross-check the completed factor.
@@ -977,19 +1003,24 @@ func GenerateStepUpChallengeToken(userUUID string, ttl time.Duration, allowedMet
 }
 
 // GenerateStepUpChallengeTokenWithContext issues a short-lived step-up
-// challenge token using the caller context for tracing.
+// challenge token (purpose step_up) using the caller context for tracing.
 func GenerateStepUpChallengeTokenWithContext(ctx context.Context, userUUID string, ttl time.Duration, allowedMethods ...[]string) (string, error) {
-	return generateStepUpChallengeTokenWithContext(ctx, userUUID, ttl, "", allowedMethods...)
+	var methods []string
+	if len(allowedMethods) > 0 {
+		methods = allowedMethods[0]
+	}
+	return generateChallengeTokenWithContext(ctx, userUUID, ttl, ChallengePurposeStepUp, "", "", methods)
 }
 
-// GenerateStepUpChallengeTokenForAuthMethodWithContext records the primary
-// authentication method that preceded MFA so the completed session's amr claim
-// accurately reflects passwordless and other non-password login flows.
-func GenerateStepUpChallengeTokenForAuthMethodWithContext(ctx context.Context, userUUID string, ttl time.Duration, primaryAMR string, allowedMethods ...[]string) (string, error) {
-	return generateStepUpChallengeTokenWithContext(ctx, userUUID, ttl, primaryAMR, allowedMethods...)
+// GenerateLoginMFAChallengeTokenWithContext issues the login second-step
+// challenge (purpose login_mfa), bound to the client the first factor was
+// proven against. primaryAMR records the first factor (empty for password) so
+// the completed session's amr reflects passwordless logins accurately.
+func GenerateLoginMFAChallengeTokenWithContext(ctx context.Context, userUUID, clientUUID string, ttl time.Duration, primaryAMR string, allowedMethods []string) (string, error) {
+	return generateChallengeTokenWithContext(ctx, userUUID, ttl, ChallengePurposeLoginMFA, clientUUID, primaryAMR, allowedMethods)
 }
 
-func generateStepUpChallengeTokenWithContext(ctx context.Context, userUUID string, ttl time.Duration, primaryAMR string, allowedMethods ...[]string) (string, error) {
+func generateChallengeTokenWithContext(ctx context.Context, userUUID string, ttl time.Duration, purpose, clientUUID, primaryAMR string, allowedMethods []string) (string, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -1003,16 +1034,20 @@ func generateStepUpChallengeTokenWithContext(ctx context.Context, userUUID strin
 		issuer = "maintainerd-auth"
 	}
 	claims := jwtlib.MapClaims{
-		"sub": userUUID,
-		"aud": issuer,
-		"iss": issuer,
-		"jti": jti,
-		"typ": "step_up_challenge",
-		"iat": jwtlib.NewNumericDate(now),
-		"exp": jwtlib.NewNumericDate(now.Add(ttl)),
+		"sub":     userUUID,
+		"aud":     issuer,
+		"iss":     issuer,
+		"jti":     jti,
+		"typ":     "step_up_challenge",
+		"purpose": purpose,
+		"iat":     jwtlib.NewNumericDate(now),
+		"exp":     jwtlib.NewNumericDate(now.Add(ttl)),
 	}
-	if len(allowedMethods) > 0 && len(allowedMethods[0]) > 0 {
-		claims["allowed_methods"] = allowedMethods[0]
+	if clientUUID != "" {
+		claims["client_id"] = clientUUID
+	}
+	if len(allowedMethods) > 0 {
+		claims["allowed_methods"] = allowedMethods
 	}
 	if primaryAMR != "" {
 		claims["primary_amr"] = primaryAMR
@@ -1027,15 +1062,29 @@ func generateStepUpChallengeTokenWithContext(ctx context.Context, userUUID strin
 	return tok, nil
 }
 
-// ValidateStepUpChallengeToken validates a step-up challenge token and returns
-// its claims. Returns an error when expired, wrong type, or signature invalid.
+// ValidateStepUpChallengeToken validates a step-up (session elevation)
+// challenge token and returns its claims. Returns an error when expired, wrong
+// type or purpose, or signature invalid.
 func ValidateStepUpChallengeToken(tokenString string) (jwtlib.MapClaims, error) {
+	return validateChallengeToken(tokenString, ChallengePurposeStepUp)
+}
+
+// ValidateLoginMFAChallengeToken validates a login second-step challenge token
+// and returns its claims. A step-up challenge is rejected on its purpose.
+func ValidateLoginMFAChallengeToken(tokenString string) (jwtlib.MapClaims, error) {
+	return validateChallengeToken(tokenString, ChallengePurposeLoginMFA)
+}
+
+func validateChallengeToken(tokenString, purpose string) (jwtlib.MapClaims, error) {
 	claims, err := ValidateToken(tokenString)
 	if err != nil {
 		return nil, err
 	}
 	if typ, _ := claims["typ"].(string); typ != "step_up_challenge" {
 		return nil, errors.New("token is not a step-up challenge token")
+	}
+	if got, _ := claims["purpose"].(string); got != purpose {
+		return nil, errors.New("challenge token was issued for a different purpose")
 	}
 	return claims, nil
 }

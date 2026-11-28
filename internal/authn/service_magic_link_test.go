@@ -53,9 +53,9 @@ func (m *mockMagicLinkLoginCoordinator) EnforcePhoneVerification(_ context.Conte
 	return nil
 }
 
-func (m *mockMagicLinkLoginCoordinator) MagicLinkMFAChallenge(_ context.Context, user *User, tenantID int64) (*LoginResponseDTO, error) {
+func (m *mockMagicLinkLoginCoordinator) MagicLinkMFAChallenge(_ context.Context, user *User, client *Client) (*LoginResponseDTO, error) {
 	if m.challengeFn != nil {
-		return m.challengeFn(user, tenantID)
+		return m.challengeFn(user, clientTenantID(client))
 	}
 	return nil, nil
 }

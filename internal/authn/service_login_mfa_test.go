@@ -93,9 +93,9 @@ func TestCompleteMFALogin_Guards(t *testing.T) {
 func TestCompleteMFALogin_PreservesMagicLinkAsPrimaryAMR(t *testing.T) {
 	initTestJWTKeysService(t)
 	userUUID := uuid.New()
-	user := &User{UserID: 42, UserUUID: userUUID, Username: "magic-user", Status: shared.StatusActive}
-	challenge, err := platformjwt.GenerateStepUpChallengeTokenForAuthMethodWithContext(
-		context.Background(), userUUID.String(), time.Minute, platformjwt.AMRMagicLink, []string{"totp"},
+	user := &User{UserID: 42, UserUUID: userUUID, TenantID: 1, Username: "magic-user", Status: shared.StatusActive}
+	challenge, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(
+		context.Background(), userUUID.String(), buildActiveClient().ClientUUID.String(), time.Minute, platformjwt.AMRMagicLink, []string{"totp"},
 	)
 	require.NoError(t, err)
 	clientID := "test-client"
@@ -125,8 +125,8 @@ func TestCompleteMFALogin_PreservesMagicLinkAsPrimaryAMR(t *testing.T) {
 func TestCompleteMFALogin_CreatesMaintainerdIdentityWhenMissing(t *testing.T) {
 	initTestJWTKeysService(t)
 	userUUID := uuid.New()
-	user := &User{UserID: 42, UserUUID: userUUID, Username: "mfa-user", Status: shared.StatusActive}
-	challenge, err := platformjwt.GenerateStepUpChallengeTokenWithContext(context.Background(), userUUID.String(), time.Minute, []string{"webauthn"})
+	user := &User{UserID: 42, UserUUID: userUUID, TenantID: 1, Username: "mfa-user", Status: shared.StatusActive}
+	challenge, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(context.Background(), userUUID.String(), buildActiveClient().ClientUUID.String(), time.Minute, "", []string{"webauthn"})
 	require.NoError(t, err)
 	clientID := "test-client"
 	maintainerdIDP := &IdentityProvider{IdentityProviderID: 7, Provider: shared.IDPProviderMaintainerd, ProviderType: shared.IDPTypeSystem, IsSystem: true}
@@ -176,6 +176,99 @@ func TestCompleteMFALogin_CreatesMaintainerdIdentityWhenMissing(t *testing.T) {
 	assert.Equal(t, platformjwt.ACRLevel2, claims["acr"])
 }
 
+// AUN-001: the login MFA second step must only ever finish the login it was
+// issued for — same purpose, same client, user's own tenant.
+func TestCompleteMFALogin_ChallengeBinding(t *testing.T) {
+	initTestJWTKeysService(t)
+	userUUID := uuid.New()
+	clientID := "test-client"
+
+	newService := func(user *User, client *Client, verified *bool, created *bool) *loginService {
+		return &loginService{
+			userRepo:   &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
+			clientRepo: &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return client, nil }},
+			userIdentityRepo: &mockUserIdentityRepo{
+				findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil },
+				createFn: func(identity *UserIdentity) (*UserIdentity, error) {
+					*created = true
+					return identity, nil
+				},
+			},
+			authEventService: &mockAuthEventService{},
+			mfaAuthenticator: &mockMFAAuthenticator{verifyFactorFn: func(int64, string, string, []byte) ([]string, error) {
+				*verified = true
+				return []string{platformjwt.AMRPassword, platformjwt.AMROTP}, nil
+			}},
+		}
+	}
+	systemIDPClient := func(tenantID int64) *Client {
+		client := buildActiveClient()
+		client.ClientUUID = uuid.New()
+		client.TenantID = tenantID
+		client.IdentityProvider = &IdentityProvider{IdentityProviderID: 7, IsSystem: true, ProviderType: shared.IDPTypeSystem}
+		return client
+	}
+
+	t.Run("user of another tenant is refused and no identity is planted", func(t *testing.T) {
+		user := &User{UserID: 42, UserUUID: userUUID, TenantID: 1, Status: shared.StatusActive}
+		victimClient := systemIDPClient(2)
+		challenge, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(context.Background(), userUUID.String(), victimClient.ClientUUID.String(), time.Minute, "", []string{"totp"})
+		require.NoError(t, err)
+		var verified, created bool
+
+		_, err = newService(user, victimClient, &verified, &created).CompleteMFALogin(context.Background(), challenge, "totp", "123456", nil, &clientID, nil)
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "authentication failed")
+		assert.False(t, created, "no user_identities row may be created in a foreign tenant")
+	})
+
+	t.Run("a step-up challenge cannot finish a login", func(t *testing.T) {
+		user := &User{UserID: 42, UserUUID: userUUID, TenantID: 1, Status: shared.StatusActive}
+		stepUp, err := platformjwt.GenerateStepUpChallengeTokenWithContext(context.Background(), userUUID.String(), time.Minute, []string{"totp"})
+		require.NoError(t, err)
+		var verified, created bool
+
+		_, err = newService(user, systemIDPClient(1), &verified, &created).CompleteMFALogin(context.Background(), stepUp, "totp", "123456", nil, &clientID, nil)
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid or expired MFA challenge")
+		assert.False(t, verified, "the factor must not be checked for a wrong-purpose token")
+		assert.False(t, created)
+	})
+
+	t.Run("a challenge for client A is refused at client B in the same tenant", func(t *testing.T) {
+		user := &User{UserID: 42, UserUUID: userUUID, TenantID: 1, Status: shared.StatusActive}
+		challenge, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(context.Background(), userUUID.String(), uuid.NewString(), time.Minute, "", []string{"totp"})
+		require.NoError(t, err)
+		var verified, created bool
+
+		_, err = newService(user, systemIDPClient(1), &verified, &created).CompleteMFALogin(context.Background(), challenge, "totp", "123456", nil, &clientID, nil)
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "authentication failed")
+		assert.False(t, verified, "the factor must not be checked for another client's challenge")
+		assert.False(t, created)
+	})
+
+	t.Run("bound challenge for the user's own tenant completes at acr=2 with auth_time", func(t *testing.T) {
+		user := &User{UserID: 42, UserUUID: userUUID, TenantID: 1, Status: shared.StatusActive}
+		client := systemIDPClient(1)
+		challenge, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(context.Background(), userUUID.String(), client.ClientUUID.String(), time.Minute, "", []string{"totp"})
+		require.NoError(t, err)
+		var verified, created bool
+
+		resp, err := newService(user, client, &verified, &created).CompleteMFALogin(context.Background(), challenge, "totp", "123456", nil, &clientID, nil)
+
+		require.NoError(t, err)
+		assert.True(t, verified)
+		claims, err := platformjwt.ValidateToken(resp.AccessToken)
+		require.NoError(t, err)
+		assert.Equal(t, platformjwt.ACRLevel2, claims["acr"])
+		assert.InDelta(t, float64(time.Now().Unix()), claims["auth_time"], 5)
+	})
+}
+
 func TestSendMFALoginSMS_Guards(t *testing.T) {
 	t.Run("nil authenticator", func(t *testing.T) {
 		svc := &loginService{}
@@ -195,7 +288,7 @@ func TestSendMFALoginSMS_Guards(t *testing.T) {
 		initTestJWTKeysService(t)
 		userUUID := uuid.New()
 		const userID int64 = 42
-		challenge, err := platformjwt.GenerateStepUpChallengeTokenWithContext(context.Background(), userUUID.String(), time.Minute, []string{"totp"})
+		challenge, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(context.Background(), userUUID.String(), "", time.Minute, "", []string{"totp"})
 		require.NoError(t, err)
 		svc := &loginService{
 			userRepo:         &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return &User{UserID: userID, UserUUID: userUUID}, nil }},
@@ -221,7 +314,7 @@ func TestBeginMFALoginWebAuthn_Guards(t *testing.T) {
 		initTestJWTKeysService(t)
 		userUUID := uuid.New()
 		const userID int64 = 42
-		challenge, err := platformjwt.GenerateStepUpChallengeTokenWithContext(context.Background(), userUUID.String(), time.Minute, []string{"totp"})
+		challenge, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(context.Background(), userUUID.String(), "", time.Minute, "", []string{"totp"})
 		require.NoError(t, err)
 		svc := &loginService{
 			userRepo:         &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return &User{UserID: userID, UserUUID: userUUID}, nil }},

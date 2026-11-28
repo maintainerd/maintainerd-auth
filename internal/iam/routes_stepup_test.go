@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -51,7 +52,8 @@ func iamStepUpToken(t *testing.T, acr string) string {
 	token, err := jwt.GenerateAccessTokenWithOptions(
 		uuid.NewString(), "openid", stepUpTestIssuer,
 		stepUpTestIssuer, "iam-console", "provider-1",
-		&jwt.AccessTokenOptions{ACR: acr},
+		// A fresh factor: step-up freshness is measured from auth_time (AUN-021).
+		&jwt.AccessTokenOptions{ACR: acr, AuthTime: time.Now()},
 	)
 	require.NoError(t, err)
 	return token

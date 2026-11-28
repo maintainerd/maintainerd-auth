@@ -158,7 +158,15 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 		amrValues = []string{platformjwt.AMRPassword}
 	}
 
-	accessToken, idToken, newRefreshToken, err := generateTokenSetWithAuthContext(ctx, sub, user, client, tokenAuthContextWithPolicyAndRefreshFamily(amrValues, acr, resolvedSessionID, policy, tokenPolicy, familyID))
+	authCtx := tokenAuthContextWithPolicyAndRefreshFamily(amrValues, acr, resolvedSessionID, policy, tokenPolicy, familyID)
+	// A refresh is not an authentication: keep the original auth_time so step-up
+	// freshness and the ID token's auth_time are not reset by rotation. A token
+	// minted before auth_time existed carries none, so the gates re-challenge.
+	authCtx.AuthTime = time.Time{}
+	if authTime, ok := claims["auth_time"].(float64); ok && authTime > 0 {
+		authCtx.AuthTime = time.Unix(int64(authTime), 0)
+	}
+	accessToken, idToken, newRefreshToken, err := generateTokenSetWithAuthContext(ctx, sub, user, client, authCtx)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "token generation failed")

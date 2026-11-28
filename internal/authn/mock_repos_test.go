@@ -263,11 +263,11 @@ func (m *mockLoginService) SetUserLockoutRepository(UserLockoutRepository) {}
 
 func (m *mockLoginService) SetTokenRevoker(AccessTokenRevoker) {}
 
-func (m *mockLoginService) MagicLinkMFAChallenge(context.Context, *User, int64) (*LoginResponseDTO, error) {
+func (m *mockLoginService) MagicLinkMFAChallenge(context.Context, *User, *Client) (*LoginResponseDTO, error) {
 	return nil, nil
 }
 
-func (m *mockLoginService) SMSMFAChallenge(context.Context, *User, int64) (*LoginResponseDTO, error) {
+func (m *mockLoginService) SMSMFAChallenge(context.Context, *User, *Client) (*LoginResponseDTO, error) {
 	return nil, nil
 }
 

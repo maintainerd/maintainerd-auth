@@ -17,6 +17,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
@@ -2364,6 +2365,48 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, jwt.ACRLevel1, claims["acr"])
 		assert.ElementsMatch(t, []any{jwt.AMRPassword}, claims["amr"])
+	})
+
+	t.Run("access token omits unscoped user role permissions", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		admin := &User{
+			UserID:   42,
+			UserUUID: uuid.New(),
+		}
+		result, oerr := svc.generateTokens(context.Background(), "user-sub", admin, fullClient, "openid profile", nil, "", false, nil, "")
+		require.Nil(t, oerr)
+		require.NotNil(t, result)
+
+		claims, err := jwt.ValidateToken(result.AccessToken)
+		require.NoError(t, err)
+		assert.NotContains(t, claims, "permissions")
+	})
+
+	t.Run("access token carries only requested API audience permissions", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		db, mock := newMockDB(t)
+		svcWithDB := &oauthTokenService{db: db}
+		admin := &User{
+			UserID:   42,
+			UserUUID: uuid.New(),
+		}
+		coreAudience := "https://core.maintainerd.local"
+		mock.ExpectQuery(`SELECT DISTINCT permissions\.name FROM "permissions"`).
+			WithArgs(int64(42), int64(1), int64(1), int64(1), coreAudience, shared.StatusActive, shared.StatusActive, shared.StatusActive).
+			WillReturnRows(sqlmock.NewRows([]string{"name"}).
+				AddRow("core:project:read").
+				AddRow("core:tenant:read"))
+
+		result, oerr := svcWithDB.generateTokens(context.Background(), "user-sub", admin, fullClient, "openid profile", nil, "", false, nil, coreAudience)
+		require.Nil(t, oerr)
+		require.NotNil(t, result)
+
+		claims, err := jwt.ValidateToken(result.AccessToken)
+		require.NoError(t, err)
+		assert.ElementsMatch(t,
+			[]any{"core:project:read", "core:tenant:read"},
+			claims["permissions"])
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("nil Domain, nil Identifier, nil IdentityProvider", func(t *testing.T) {

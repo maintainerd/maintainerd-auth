@@ -191,6 +191,7 @@ type mockPermissionRepo struct {
 	findByUUIDsFn             func([]string, ...string) ([]Permission, error)
 	findByUUIDAndTenantIDFn   func(uuid.UUID, int64) (*Permission, error)
 	findByNameFn              func(string, int64) (*Permission, error)
+	findByNameAndServiceIDFn  func(string, int64, int64) (*Permission, error)
 	findPaginatedFn           func(PermissionRepositoryGetFilter) (*PaginationResult[Permission], error)
 	deleteByUUIDAndTenantIDFn func(uuid.UUID, int64) error
 	createOrUpdateFn          func(*Permission) (*Permission, error)
@@ -227,6 +228,12 @@ func (m *mockPermissionRepo) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64)
 func (m *mockPermissionRepo) FindByName(name string, tenantID int64) (*Permission, error) {
 	if m.findByNameFn != nil {
 		return m.findByNameFn(name, tenantID)
+	}
+	return nil, nil
+}
+func (m *mockPermissionRepo) FindByNameAndServiceID(name string, tenantID int64, serviceID int64) (*Permission, error) {
+	if m.findByNameAndServiceIDFn != nil {
+		return m.findByNameAndServiceIDFn(name, tenantID, serviceID)
 	}
 	return nil, nil
 }

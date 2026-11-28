@@ -53,19 +53,20 @@ END$$;
 -- No index on permission_uuid (already UNIQUE), deleted_at (stores only NULLs), or
 -- the low-cardinality status/is_system flags.
 
--- Permission names are unique PER TENANT, not per API.
+-- Permission names are unique inside a SERVICE boundary, not platform-wide and
+-- not tenant-wide.
 --
--- The ownership chain is api → permission, so per-API uniqueness looks natural — but
--- authorization resolves permissions by NAME: the token carries names, and roles,
--- clients and policies all match on the name string. Two same-named permissions
--- under different APIs would therefore be indistinguishable at decision time, and
--- granting one would effectively grant the other. The seeded convention
--- (client:secret:read, workload-identity-federation:read) is already
--- resource-namespaced and globally unique by construction.
+-- The ownership chain is service → api → permission. A bare permission name is
+-- deliberately local to the resource API/service whose audience was verified.
+-- That lets core and another product both define 'users:read:all' without one
+-- grant bleeding into the other. Within one service, duplicate names are still
+-- refused by permissionService.Create/Update via a join through apis.service_id,
+-- because a token or policy bundle for that service would otherwise carry an
+-- ambiguous name.
 --
--- This also makes the DB agree with permissionService.Create, which already rejected
--- duplicates tenant-wide — previously the schema permitted something the app forbade.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_permissions_tenant_name ON permissions (tenant_id, name) WHERE deleted_at IS NULL;
+-- PostgreSQL cannot express that service-bound uniqueness directly from only
+-- permissions.api_id without denormalising service_id onto this table, so the DB
+-- keeps lookup indexes and the service layer owns the cross-table invariant.
 
 -- Every listing is "tenant_id = ? ORDER BY created_at DESC".
 CREATE INDEX IF NOT EXISTS idx_permissions_tenant_created_at ON permissions (tenant_id, created_at DESC) WHERE deleted_at IS NULL;

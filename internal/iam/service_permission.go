@@ -2,6 +2,7 @@ package iam
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -199,15 +200,6 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 		txAPIRepo := s.apiRepo.WithTx(tx)
 
-		// Check if permission already exists
-		existingPermission, err := txPermissionRepo.FindByName(name, tenantID)
-		if err != nil {
-			return err
-		}
-		if existingPermission != nil {
-			return apperror.NewConflict(name + " permission already exists")
-		}
-
 		// Parse and validate API UUID
 		apiUUIDParsed, err := uuid.Parse(apiUUID)
 		if err != nil {
@@ -227,6 +219,17 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 		// in every client_apis grant derived from it.
 		if api.IsSystem {
 			return apperror.NewValidation("permissions cannot be added to a system API")
+		}
+
+		// Permission names are unique inside the service boundary, not the whole
+		// tenant. Two services may both define a local name such as
+		// "users:read:all"; a second API under the same service may not.
+		existingPermission, err := txPermissionRepo.FindByNameAndServiceID(name, tenantID, api.ServiceID)
+		if err != nil {
+			return err
+		}
+		if existingPermission != nil {
+			return apperror.NewConflict(name + " permission already exists for this service")
 		}
 
 		// Create permission
@@ -296,12 +299,15 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 
 		// Check if permission already exist
 		if permission.Name != name {
-			existingPermission, err := txPermissionRepo.FindByName(name, tenantID)
+			if permission.API == nil {
+				return apperror.NewInternal("permission API service boundary missing", errors.New("permission API preload is nil"))
+			}
+			existingPermission, err := txPermissionRepo.FindByNameAndServiceID(name, tenantID, permission.API.ServiceID)
 			if err != nil {
 				return err
 			}
 			if existingPermission != nil && existingPermission.PermissionUUID != permissionUUID {
-				return apperror.NewConflict(name + " permission already exists")
+				return apperror.NewConflict(name + " permission already exists for this service")
 			}
 		}
 

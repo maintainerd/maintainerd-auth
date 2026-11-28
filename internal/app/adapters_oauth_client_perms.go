@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -16,11 +17,12 @@ func newClientPermissionResolver(db *gorm.DB) oauth.ClientPermissionResolver {
 	return &clientPermissionResolver{db: db}
 }
 
-func (r *clientPermissionResolver) ResolvePermissions(ctx context.Context, clientID int64) ([]string, error) {
+func (r *clientPermissionResolver) ResolvePermissions(ctx context.Context, clientID int64, audience string) ([]string, error) {
 	var names []string
+	audience = strings.TrimSpace(audience)
 
 	// Direct permissions via client_permissions → permissions
-	rows, err := r.db.WithContext(ctx).
+	direct := r.db.WithContext(ctx).
 		Table("client_permissions").
 		Select("DISTINCT p.name").
 		Joins("JOIN permissions p ON client_permissions.permission_id = p.permission_id").
@@ -31,8 +33,12 @@ func (r *clientPermissionResolver) ResolvePermissions(ctx context.Context, clien
 		// deleting or deactivating a permission did not revoke it. The sibling
 		// resolvers in adapters_idp.go and adapters_authn_invite.go already
 		// filter; this path did not.
-		Where("ca.client_id = ? AND p.deleted_at IS NULL AND p.status = ?", clientID, shared.StatusActive).
-		Rows()
+		Where("ca.client_id = ? AND p.deleted_at IS NULL AND p.status = ?", clientID, shared.StatusActive)
+	if audience != "" {
+		direct = direct.Joins("JOIN apis a ON ca.api_id = a.api_id").
+			Where("a.identifier = ? AND a.deleted_at IS NULL AND a.status = ?", audience, shared.StatusActive)
+	}
+	rows, err := direct.Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +61,7 @@ func (r *clientPermissionResolver) ResolvePermissions(ctx context.Context, clien
 	// which made this the whole revocation path for machine clients. The user
 	// path (iamUserRepo.EffectivePermissionNames) filters exactly these columns;
 	// the machine path must match it or the two disagree about what a role means.
-	roleRows, err := r.db.WithContext(ctx).
+	inherited := r.db.WithContext(ctx).
 		Table("client_roles").
 		Select("DISTINCT p.name").
 		Joins("JOIN roles r ON client_roles.role_id = r.role_id").
@@ -63,8 +69,12 @@ func (r *clientPermissionResolver) ResolvePermissions(ctx context.Context, clien
 		Joins("JOIN permissions p ON rp.permission_id = p.permission_id").
 		Where("client_roles.client_id = ?", clientID).
 		Where("r.deleted_at IS NULL AND r.status = ?", shared.StatusActive).
-		Where("p.deleted_at IS NULL AND p.status = ?", shared.StatusActive).
-		Rows()
+		Where("p.deleted_at IS NULL AND p.status = ?", shared.StatusActive)
+	if audience != "" {
+		inherited = inherited.Joins("JOIN apis a ON p.api_id = a.api_id").
+			Where("a.identifier = ? AND a.deleted_at IS NULL AND a.status = ?", audience, shared.StatusActive)
+	}
+	roleRows, err := inherited.Rows()
 	if err != nil {
 		return nil, err
 	}

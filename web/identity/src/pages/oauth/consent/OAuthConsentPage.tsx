@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, Check, Loader2, X } from 'lucide-react'
+import { AlertCircle, Check, X } from 'lucide-react'
 import LoginLayout from '@/components/layout/LoginLayout'
+import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@/components/ui/button'
 import { fetchOAuthConsentChallenge, submitOAuthConsent } from '@/services/api/oauth'
 import type { OAuthConsentChallenge } from '@/services/api/oauth/types'
@@ -42,18 +43,14 @@ export default function OAuthConsentPage() {
     }
   }
 
+  // The same splash every other transition uses — only the message changes.
+  if (!challenge && !error) {
+    return <AppLoadingScreen branding={currentTenant?.branding} message="Loading request" />
+  }
+
   return (
     <LoginLayout branding={currentTenant?.branding}>
       <div className="flex flex-col gap-8">
-        {!challenge && !error && (
-          <div className="flex flex-col items-center gap-3 text-center" role="status">
-            <div className="flex size-14 items-center justify-center rounded-full bg-primary/10">
-              <Loader2 className="size-7 animate-spin text-primary" />
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight">Loading request</h1>
-          </div>
-        )}
-
         {error && (
           <div className="flex flex-col gap-6 text-center" role="alert">
             <div className="flex flex-col items-center gap-3">

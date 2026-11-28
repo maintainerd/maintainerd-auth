@@ -262,9 +262,10 @@ type UserIdentityRepository interface {
 
 // ClientPermissionResolver resolves the set of permissions for a system client
 // by merging both direct client_permissions and role-inherited client_roles →
-// role_permissions. Returns deduplicated permission names.
+// role_permissions. When audience is non-empty, only permissions belonging to
+// that API audience are returned. Returns deduplicated permission names.
 type ClientPermissionResolver interface {
-	ResolvePermissions(ctx context.Context, clientID int64) ([]string, error)
+	ResolvePermissions(ctx context.Context, clientID int64, audience string) ([]string, error)
 }
 
 // ---------------------------------------------------------------------------

@@ -38,5 +38,5 @@ export function ConsoleOAuthRedirect({ returnTo }: { returnTo: string }) {
       })
   }, [currentTenant?.name, clientId, identityUrl, returnTo])
 
-  return <AppLoadingScreen branding={currentTenant?.branding} />
+  return <AppLoadingScreen branding={currentTenant?.branding} message="Redirecting to sign-in" />
 }

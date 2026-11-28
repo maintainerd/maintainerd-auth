@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, useRef } from "react"
 import { useSearchParams, useNavigate } from "react-router-dom"
-import { Loader2, CheckCircle2, AlertCircle, ArrowRight, ShieldCheck } from "lucide-react"
+import { CheckCircle2, AlertCircle, ArrowRight, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { verifyMagicLink, fetchAccount } from "@/services/api/auth"
 import { useTenant } from "@/hooks/useTenant"
 import LoginLayout from "@/components/layout/LoginLayout"
+import AppLoadingScreen from "@/components/layout/AppLoadingScreen"
 import { LoginMFAStep } from "@/pages/login/components/LoginMFAStep"
 import type { AccountEntity } from "@/services/api/auth/types"
 
@@ -91,22 +92,13 @@ export default function MagicLinkPage() {
     return () => window.clearTimeout(timer)
   }, [successPath, status])
 
+  // The same splash every other transition uses — only the message changes.
+  if (status === "verifying") {
+    return <AppLoadingScreen branding={currentTenant?.branding} message="Signing you in" />
+  }
+
   return (
     <LoginLayout branding={currentTenant?.branding}>
-      {status === "verifying" && (
-        <div className="flex flex-col gap-8 text-center" role="status" aria-live="polite">
-          <div className="flex flex-col items-center gap-3">
-            <div className="flex size-14 items-center justify-center rounded-full bg-primary/10">
-              <Loader2 className="size-7 animate-spin text-primary" />
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight">Signing you in</h1>
-            <p className="max-w-xs text-sm text-muted-foreground">
-              We&apos;re securely verifying your magic link.
-            </p>
-          </div>
-        </div>
-      )}
-
       {status === "success" && (
         <div className="flex flex-col gap-8 text-center" role="status" aria-live="polite">
           <div className="flex flex-col items-center gap-3">

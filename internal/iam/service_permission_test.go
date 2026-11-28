@@ -356,31 +356,43 @@ func TestPermissionService_Create(t *testing.T) {
 	tenantID := int64(1)
 	apiUUID := uuid.New()
 
-	t.Run("findByName error → propagated", func(t *testing.T) {
+	t.Run("service-bound duplicate lookup error → propagated", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
+		apiRepo := &mockAPIRepo{
+			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) {
+				return &API{APIID: 42, ServiceID: 7}, nil
+			},
+		}
 		permRepo := &mockPermissionRepo{
-			findByNameFn: func(_ string, _ int64) (*Permission, error) {
+			findByNameAndServiceIDFn: func(_ string, _ int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, int64(7), serviceID)
 				return nil, errors.New("db err")
 			},
 		}
-		svc := NewPermissionService(db, permRepo, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{}, cache.NopInvalidator{}, nil)
+		svc := NewPermissionService(db, permRepo, apiRepo, &mockRoleRepo{}, &mockClientRepo{}, cache.NopInvalidator{}, nil)
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db err")
 	})
 
-	t.Run("permission already exists → error", func(t *testing.T) {
+	t.Run("permission already exists inside service → error", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
+		apiRepo := &mockAPIRepo{
+			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) {
+				return &API{APIID: 42, ServiceID: 7}, nil
+			},
+		}
 		permRepo := &mockPermissionRepo{
-			findByNameFn: func(_ string, _ int64) (*Permission, error) {
+			findByNameAndServiceIDFn: func(_ string, _ int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, int64(7), serviceID)
 				return newPermission(1, "read:users", tenantID), nil
 			},
 		}
-		svc := NewPermissionService(db, permRepo, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{}, cache.NopInvalidator{}, nil)
+		svc := NewPermissionService(db, permRepo, apiRepo, &mockRoleRepo{}, &mockClientRepo{}, cache.NopInvalidator{}, nil)
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -433,10 +445,14 @@ func TestPermissionService_Create(t *testing.T) {
 		mock.ExpectRollback()
 		apiRepo := &mockAPIRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) {
-				return &API{APIID: 42}, nil
+				return &API{APIID: 42, ServiceID: 7}, nil
 			},
 		}
 		permRepo := &mockPermissionRepo{
+			findByNameAndServiceIDFn: func(_ string, _ int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, int64(7), serviceID)
+				return nil, nil
+			},
 			createOrUpdateFn: func(_ *Permission) (*Permission, error) {
 				return nil, errors.New("create err")
 			},
@@ -453,11 +469,15 @@ func TestPermissionService_Create(t *testing.T) {
 		mock.ExpectRollback()
 		apiRepo := &mockAPIRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) {
-				return &API{APIID: 42}, nil
+				return &API{APIID: 42, ServiceID: 7}, nil
 			},
 		}
 		callCount := 0
 		permRepo := &mockPermissionRepo{
+			findByNameAndServiceIDFn: func(_ string, _ int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, int64(7), serviceID)
+				return nil, nil
+			},
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Permission, error) {
 				callCount++
 				// The second call (after create) fails
@@ -474,13 +494,19 @@ func TestPermissionService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		api := &API{APIID: 42, APIUUID: apiUUID, Name: "Users API"}
+		api := &API{APIID: 42, APIUUID: apiUUID, ServiceID: 7, Name: "Users API"}
 		apiRepo := &mockAPIRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) {
 				return api, nil
 			},
 		}
 		permRepo := &mockPermissionRepo{
+			findByNameAndServiceIDFn: func(name string, gotTenantID int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, "read:users", name)
+				assert.Equal(t, tenantID, gotTenantID)
+				assert.Equal(t, int64(7), serviceID)
+				return nil, nil
+			},
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Permission, error) {
 				p := newPermission(1, "read:users", tenantID)
 				p.API = api
@@ -493,6 +519,34 @@ func TestPermissionService_Create(t *testing.T) {
 		assert.NotNil(t, result)
 		assert.Equal(t, "read:users", result.Name)
 		assert.NotNil(t, result.API)
+	})
+
+	t.Run("same permission name in another service is allowed", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		api := &API{APIID: 43, APIUUID: apiUUID, ServiceID: 8, Name: "Other Service Users API"}
+		apiRepo := &mockAPIRepo{
+			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) {
+				return api, nil
+			},
+		}
+		permRepo := &mockPermissionRepo{
+			findByNameAndServiceIDFn: func(name string, _ int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, "users:read:all", name)
+				assert.Equal(t, int64(8), serviceID)
+				return nil, nil
+			},
+			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Permission, error) {
+				p := newPermission(1, "users:read:all", tenantID)
+				p.API = api
+				return p, nil
+			},
+		}
+		svc := NewPermissionService(db, permRepo, apiRepo, &mockRoleRepo{}, &mockClientRepo{}, cache.NopInvalidator{}, nil)
+		result, err := svc.Create(context.Background(), tenantID, "users:read:all", "desc", shared.StatusActive, false, apiUUID.String())
+		require.NoError(t, err)
+		assert.Equal(t, "users:read:all", result.Name)
 	})
 }
 
@@ -556,11 +610,13 @@ func TestPermissionService_Update(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		perm := newPermission(1, "read:users", tenantID)
+		perm.API = &API{APIID: 42, ServiceID: 7}
 		permRepo := &mockPermissionRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Permission, error) {
 				return perm, nil
 			},
-			findByNameFn: func(_ string, _ int64) (*Permission, error) {
+			findByNameAndServiceIDFn: func(_ string, _ int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, int64(7), serviceID)
 				return nil, errors.New("name lookup err")
 			},
 		}
@@ -576,11 +632,13 @@ func TestPermissionService_Update(t *testing.T) {
 		mock.ExpectRollback()
 		perm := newPermission(1, "read:users", tenantID)
 		otherPerm := newPermission(2, "write:users", tenantID)
+		perm.API = &API{APIID: 42, ServiceID: 7}
 		permRepo := &mockPermissionRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Permission, error) {
 				return perm, nil
 			},
-			findByNameFn: func(_ string, _ int64) (*Permission, error) {
+			findByNameAndServiceIDFn: func(_ string, _ int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, int64(7), serviceID)
 				return otherPerm, nil
 			},
 		}
@@ -633,11 +691,13 @@ func TestPermissionService_Update(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		perm := newPermission(1, "read:users", tenantID)
+		perm.API = &API{APIID: 42, ServiceID: 7}
 		permRepo := &mockPermissionRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Permission, error) {
 				return perm, nil
 			},
-			findByNameFn: func(_ string, _ int64) (*Permission, error) {
+			findByNameAndServiceIDFn: func(_ string, _ int64, serviceID int64) (*Permission, error) {
+				assert.Equal(t, int64(7), serviceID)
 				return nil, nil // no conflict
 			},
 		}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"strings"
 	"time"
 
@@ -627,7 +628,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	// Resolve inherited permissions (client_roles → role_permissions) +
 	// direct client_permissions for M2M tokens.
 	if s.permResolver != nil && client.ClientID > 0 {
-		perms, err := s.permResolver.ResolvePermissions(ctx, client.ClientID)
+		perms, err := s.permResolver.ResolvePermissions(ctx, client.ClientID, apiAudience)
 		if err == nil && len(perms) > 0 {
 			if opts.ExtraClaims == nil {
 				opts.ExtraClaims = map[string]any{}
@@ -1009,6 +1010,16 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	if sessionUUID != nil {
 		accessTokenOpts.SessionID = sessionUUID.String()
 	}
+	perms, permErr := s.permissionNamesForAudience(ctx, user, client, apiAudience)
+	if permErr != nil {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if len(perms) > 0 {
+		if accessTokenOpts.ExtraClaims == nil {
+			accessTokenOpts.ExtraClaims = map[string]any{}
+		}
+		accessTokenOpts.ExtraClaims["permissions"] = perms
+	}
 
 	accessToken, err := oauthTokenGenerateAccessTokenWithOptionsContext(ctx, sub, scope, issuer, audience, identifier, providerID, accessTokenOpts)
 	if err != nil {
@@ -1282,4 +1293,48 @@ func roleNames(user *User) []string {
 		names[i] = r.Name
 	}
 	return names
+}
+
+func (s *oauthTokenService) permissionNamesForAudience(ctx context.Context, user *User, client *Client, apiAudience string) ([]string, error) {
+	apiAudience = strings.TrimSpace(apiAudience)
+	if s == nil || s.db == nil || user == nil || user.UserID == 0 || client == nil || client.TenantID == 0 || apiAudience == "" {
+		return nil, nil
+	}
+
+	var rows []struct {
+		Name string
+	}
+	err := s.db.WithContext(ctx).
+		Table("permissions").
+		Select("DISTINCT permissions.name").
+		Joins("JOIN apis ON apis.api_id = permissions.api_id").
+		Joins("JOIN role_permissions ON role_permissions.permission_id = permissions.permission_id").
+		Joins("JOIN roles ON roles.role_id = role_permissions.role_id").
+		Joins("JOIN user_roles ON user_roles.role_id = roles.role_id").
+		Where("user_roles.user_id = ?", user.UserID).
+		Where("permissions.tenant_id = ? AND roles.tenant_id = ? AND apis.tenant_id = ?", client.TenantID, client.TenantID, client.TenantID).
+		Where("apis.identifier = ?", apiAudience).
+		Where("permissions.deleted_at IS NULL AND apis.deleted_at IS NULL AND roles.deleted_at IS NULL").
+		Where("permissions.status = ? AND roles.status = ? AND apis.status = ?", shared.StatusActive, shared.StatusActive, shared.StatusActive).
+		Order("permissions.name ASC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	seen := make(map[string]struct{}, len(rows))
+	names := make([]string, 0, len(rows))
+	for _, row := range rows {
+		name := strings.TrimSpace(row.Name)
+		if name == "" {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names, nil
 }

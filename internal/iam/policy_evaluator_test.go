@@ -83,6 +83,8 @@ func TestEvaluate_MRNResources(t *testing.T) {
 		// Tenant-segment isolation: a wildcard never spans the colon boundary.
 		{"MRN grant matches its own tenant", allow("storage:read", "mrn:storage:tenant-a:*:*"),
 			AuthzRequest{Action: "storage:read", Resource: "mrn:storage:tenant-a:proj:bucket/x"}, true, decisionMatchedAllow},
+		{"local permission action can match a service-scoped MRN", allow("users:read:all", "mrn:core:tenant-a:*:*"),
+			AuthzRequest{Action: "users:read:all", Resource: "mrn:core:tenant-a:proj:user/u1"}, true, decisionMatchedAllow},
 		{"MRN grant never matches another tenant", allow("storage:read", "mrn:storage:tenant-a:*:*"),
 			AuthzRequest{Action: "storage:read", Resource: "mrn:storage:tenant-b:proj:bucket/x"}, false, decisionNoMatching},
 		{"MRN tenant literal never prefix-bleeds", allow("storage:read", "mrn:storage:acme:*:*"),

@@ -40,7 +40,7 @@ type SMSLoginService interface {
 // established the first factor. It is the login service (see SMSMFAChallenge),
 // injected to avoid a package cycle — the same shape magic-link uses.
 type SMSMFACoordinator interface {
-	SMSMFAChallenge(ctx context.Context, user *User, tenantID int64) (*LoginResponseDTO, error)
+	SMSMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 }
 
 type smsLoginService struct {
@@ -294,7 +294,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	// already runs this check. A nil coordinator or (nil, nil) means MFA is not
 	// required and the acr=1 session proceeds.
 	if s.mfaCoordinator != nil {
-		mfaResponse, mfaErr := s.mfaCoordinator.SMSMFAChallenge(ctx, user, tenantIDVal)
+		mfaResponse, mfaErr := s.mfaCoordinator.SMSMFAChallenge(ctx, user, client)
 		if mfaErr != nil || mfaResponse != nil {
 			return mfaResponse, mfaErr
 		}

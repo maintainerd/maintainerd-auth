@@ -117,7 +117,7 @@ func TestJWTAuthMiddleware_ContextValues(t *testing.T) {
 	token, err := jwt.GenerateAccessTokenWithOptions(
 		userUUID, "read write", "https://auth.example.com",
 		"https://api.example.com", "my-client", "provider-1",
-		&jwt.AccessTokenOptions{AMR: []string{jwt.AMRPassword, jwt.AMROTP}, ACR: jwt.ACRLevel2},
+		&jwt.AccessTokenOptions{AMR: []string{jwt.AMRPassword, jwt.AMROTP}, ACR: jwt.ACRLevel2, AuthTime: time.Unix(1700000000, 0)},
 	)
 	require.NoError(t, err)
 
@@ -141,6 +141,7 @@ func TestJWTAuthMiddleware_ContextValues(t *testing.T) {
 	require.NotNil(t, capturedClaims)
 	assert.Equal(t, jwt.ACRLevel2, capturedClaims.ACR)
 	assert.ElementsMatch(t, []string{jwt.AMRPassword, jwt.AMROTP}, capturedClaims.AMR)
+	assert.Equal(t, int64(1700000000), capturedClaims.AuthTime)
 }
 
 func TestJWTAuthMiddleware_ServiceClaims(t *testing.T) {
@@ -333,13 +334,36 @@ func TestRequireStepUp(t *testing.T) {
 		assert.Contains(t, rr.Body.String(), `"code":"step_up_required"`)
 	})
 
-	t.Run("acr level 2 passes", func(t *testing.T) {
+	t.Run("acr level 2 with a fresh auth_time passes", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/sensitive", nil)
-		req = WithJWTClaims(req, &JWTClaims{ACR: jwt.ACRLevel2})
+		req = WithJWTClaims(req, &JWTClaims{ACR: jwt.ACRLevel2, Iat: time.Now().Unix(), AuthTime: time.Now().Unix()})
 		rr := httptest.NewRecorder()
 
 		RequireStepUp(okHandler()).ServeHTTP(rr, req)
 
 		assert.Equal(t, http.StatusOK, rr.Code)
+	})
+
+	// AUN-021: refresh mints a new token (fresh iat) that carries acr=2 forward,
+	// so freshness must come from auth_time, not iat.
+	t.Run("acr level 2 with a recent iat but stale auth_time returns 403", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/sensitive", nil)
+		req = WithJWTClaims(req, &JWTClaims{ACR: jwt.ACRLevel2, Iat: time.Now().Unix(), AuthTime: time.Now().Add(-time.Hour).Unix()})
+		rr := httptest.NewRecorder()
+
+		RequireStepUp(okHandler()).ServeHTTP(rr, req)
+
+		assert.Equal(t, http.StatusForbidden, rr.Code)
+		assert.Contains(t, rr.Body.String(), `"code":"step_up_required"`)
+	})
+
+	t.Run("acr level 2 without auth_time fails closed", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/sensitive", nil)
+		req = WithJWTClaims(req, &JWTClaims{ACR: jwt.ACRLevel2, Iat: time.Now().Unix()})
+		rr := httptest.NewRecorder()
+
+		RequireStepUp(okHandler()).ServeHTTP(rr, req)
+
+		assert.Equal(t, http.StatusForbidden, rr.Code)
 	})
 }

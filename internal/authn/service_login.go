@@ -45,10 +45,10 @@ type LoginService interface {
 	SetMFAFactorAuthenticator(a MFAFactorAuthenticator)
 	SetUserLockoutRepository(r UserLockoutRepository)
 	SetTokenRevoker(r AccessTokenRevoker)
-	MagicLinkMFAChallenge(ctx context.Context, user *User, tenantID int64) (*LoginResponseDTO, error)
+	MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 	IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error)
 	EnforcePhoneVerification(ctx context.Context, user *User, tenantID int64) error
-	SMSMFAChallenge(ctx context.Context, user *User, tenantID int64) (*LoginResponseDTO, error)
+	SMSMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 }
 
 // MFAFactorAuthenticator verifies a login second factor and drives the SMS /
@@ -407,7 +407,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		return passwordChangeRequiredLoginResponse(), nil
 	}
 
-	if mfaResponse, mfaErr := s.loginMFAChallengeResponse(ctx, user, clientTenantID(client), forceStepUp); mfaErr != nil || mfaResponse != nil {
+	if mfaResponse, mfaErr := s.loginMFAChallengeResponse(ctx, user, client, forceStepUp); mfaErr != nil || mfaResponse != nil {
 		return mfaResponse, mfaErr
 	}
 
@@ -676,7 +676,11 @@ type loginMFAPolicy struct {
 	TOTPDigits int `json:"totp_digits"`
 }
 
-func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User, tenantID int64, forceStepUp bool) (*LoginResponseDTO, error) {
+func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User, client *Client, forceStepUp bool) (*LoginResponseDTO, error) {
+	if client == nil {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	tenantID := clientTenantID(client)
 	if user == nil || s.mfaAuthenticator == nil {
 		return nil, nil
 	}
@@ -799,10 +803,12 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 		return nil, nil
 	}
 
-	challengeToken, err := platformjwt.GenerateStepUpChallengeTokenWithContext(
+	challengeToken, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(
 		ctx,
 		user.UserUUID.String(),
+		client.ClientUUID.String(),
 		time.Duration(mfaStepUpTTLSeconds(mfaPolicy))*time.Second,
+		"",
 		allowedMethods,
 	)
 	if err != nil {
@@ -822,10 +828,10 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 // removed because it would reuse the same mailbox instead of proving a distinct
 // factor. Enforced mode never bypasses MFA through a grace or trusted-device
 // shortcut; users without a usable non-email factor are blocked.
-func (s *loginService) MagicLinkMFAChallenge(ctx context.Context, user *User, tenantID int64) (*LoginResponseDTO, error) {
+func (s *loginService) MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error) {
 	// email_otp is excluded: it reuses the same mailbox the magic link arrived
 	// in, so it proves no distinct second factor.
-	return s.passwordlessMFAChallenge(ctx, user, tenantID, "email_otp", platformjwt.AMRMagicLink)
+	return s.passwordlessMFAChallenge(ctx, user, client, "email_otp", platformjwt.AMRMagicLink)
 }
 
 // SMSMFAChallenge applies the tenant's login MFA policy after an SMS one-time
@@ -834,11 +840,11 @@ func (s *loginService) MagicLinkMFAChallenge(ctx context.Context, user *User, te
 // enforces MFA it must still be challenged for a SECOND factor rather than
 // walking straight in at acr=1 — the gap that let mode=enforced be bypassed on
 // this entry point entirely.
-func (s *loginService) SMSMFAChallenge(ctx context.Context, user *User, tenantID int64) (*LoginResponseDTO, error) {
+func (s *loginService) SMSMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error) {
 	// sms is excluded: it reuses the same phone the OTP arrived on, so offering
 	// it as the "second" factor proves nothing new (same reasoning as email_otp
 	// on the magic-link path).
-	return s.passwordlessMFAChallenge(ctx, user, tenantID, "sms", platformjwt.AMRSMS)
+	return s.passwordlessMFAChallenge(ctx, user, client, "sms", platformjwt.AMRSMS)
 }
 
 // passwordlessMFAChallenge is the shared MFA-policy gate for passwordless
@@ -848,10 +854,11 @@ func (s *loginService) SMSMFAChallenge(ctx context.Context, user *User, tenantID
 //
 // excludedMethod is the channel already used as the first factor, dropped from
 // the allowed methods so it cannot masquerade as a distinct second factor.
-func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User, tenantID int64, excludedMethod, primaryAMR string) (*LoginResponseDTO, error) {
-	if user == nil {
+func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User, client *Client, excludedMethod, primaryAMR string) (*LoginResponseDTO, error) {
+	if user == nil || client == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
+	tenantID := clientTenantID(client)
 
 	policy := secpolicy.LoadMFAPolicy(s.securitySettingRepo, tenantID)
 	if policy == nil || policy.Mode == "disabled" {
@@ -881,9 +888,10 @@ func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User,
 		return nil, apperror.NewUnauthorized("MFA is required but no supported second factor is enrolled")
 	}
 
-	challengeToken, err := platformjwt.GenerateStepUpChallengeTokenForAuthMethodWithContext(
+	challengeToken, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(
 		ctx,
 		user.UserUUID.String(),
+		client.ClientUUID.String(),
 		time.Duration(mfaStepUpTTLSeconds(policy))*time.Second,
 		primaryAMR,
 		allowedMethods,
@@ -989,7 +997,11 @@ func (s *loginService) generateTokenResponse(ctx context.Context, sub string, us
 }
 
 func (s *loginService) ensureUserIdentityForClient(ctx context.Context, user *User, client *Client) (*UserIdentity, error) {
-	if user == nil || client == nil || client.ClientID == 0 || clientTenantID(client) == 0 {
+	// A user is only ever given an identity inside their OWN tenant. Without the
+	// tenant check this provisioned a foothold in any tenant whose client the
+	// caller named (AUN-001).
+	if user == nil || client == nil || client.ClientID == 0 || clientTenantID(client) == 0 ||
+		user.TenantID != clientTenantID(client) {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
 	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(user.UserID, client.ClientID)
@@ -1177,7 +1189,9 @@ func normalizeLoginMFAPolicyMethods(methods []string) []string {
 // resolveMFAChallengeUser validates a login MFA challenge token and returns the
 // referenced user. Shared by the verify / send-sms / webauthn-begin steps.
 func (s *loginService) resolveMFAChallengeUser(challengeToken string) (*User, jwtlib.MapClaims, error) {
-	claims, err := platformjwt.ValidateStepUpChallengeToken(challengeToken)
+	// Login purpose only: a step-up challenge (any signed-in user can get one)
+	// must never finish a login.
+	claims, err := platformjwt.ValidateLoginMFAChallengeToken(challengeToken)
 	if err != nil {
 		return nil, nil, apperror.NewUnauthorized("invalid or expired MFA challenge")
 	}
@@ -1216,6 +1230,11 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 	client, err = resolveClientForContext(ctx, s.clientRepo, clientID, tenantID)
 	if err != nil || client == nil || client.Status != shared.StatusActive ||
 		client.Domain == nil || *client.Domain == "" {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	// The challenge is bound to the client the first factor was proven against;
+	// redeeming it for another client would skip that client's login checks.
+	if boundClient, _ := claims["client_id"].(string); boundClient != client.ClientUUID.String() {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
 

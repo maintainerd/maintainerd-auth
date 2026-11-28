@@ -749,6 +749,7 @@ func buildActiveUser(t *testing.T, password string) *User {
 	return &User{
 		UserID:          1,
 		UserUUID:        uuid.New(),
+		TenantID:        1, // same tenant as buildActiveClient, as tenant-scoped lookup guarantees
 		Username:        "testuser",
 		Email:           "testuser@example.com",
 		Password:        &hashStr,
@@ -899,7 +900,9 @@ func TestLoginPublic(t *testing.T) {
 				r.userRepo.findByEmailAndTenantIDFn = func(email string, tenantID int64) (*User, error) {
 					assert.Equal(t, "pub-success@example.com", email)
 					assert.Equal(t, int64(42), tenantID)
-					return buildActiveUser(t, correctPassword), nil
+					u := buildActiveUser(t, correctPassword)
+					u.TenantID = 42
+					return u, nil
 				}
 				r.userIdentity.findByUserIDAndClientIDFn = func(_, _ int64) (*UserIdentity, error) {
 					return &UserIdentity{Sub: "sub-123"}, nil
@@ -1124,6 +1127,7 @@ func TestLoginPublic_TenantMFAPolicyRequiresChallengeBeforeTokens(t *testing.T) 
 	client.TenantID = 42
 	client.IdentityProvider = idp
 	user := buildActiveUser(t, correctPassword)
+	user.TenantID = 42
 	user.IsTOTPEnabled = true
 	now := time.Now()
 	user.FirstMFAEnrolledAt = &now
@@ -1183,7 +1187,7 @@ func TestLoginPublic_TenantMFAPolicyRequiresChallengeBeforeTokens(t *testing.T) 
 	require.NotNil(t, resp.MFAChallengeToken)
 	assert.ElementsMatch(t, []string{"totp", "backup_code"}, resp.MFAAllowedMethods)
 
-	claims, err := jwt.ValidateStepUpChallengeToken(*resp.MFAChallengeToken)
+	claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
 	require.NoError(t, err)
 	assert.Equal(t, user.UserUUID.String(), claims["sub"])
 	assert.ElementsMatch(t, []any{"totp", "backup_code"}, claims["allowed_methods"])
@@ -1514,7 +1518,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			},
 		}
 		svc := &loginService{securitySettingRepo: settingRepo}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, &Client{TenantID: 1}, false)
 		assert.NoError(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1526,7 +1530,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			},
 		}
 		svc := &loginService{securitySettingRepo: settingRepo}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, &Client{TenantID: 1}, false)
 		assert.NoError(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1538,7 +1542,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			},
 		}
 		svc := &loginService{securitySettingRepo: settingRepo}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, &Client{TenantID: 1}, false)
 		assert.NoError(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1552,7 +1556,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			},
 		}
 		svc := &loginService{securitySettingRepo: settingRepo}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, &Client{TenantID: 1}, false)
 		assert.NoError(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1566,7 +1570,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			},
 		}
 		svc := &loginService{securitySettingRepo: settingRepo}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, &Client{TenantID: 1}, false)
 		assert.NoError(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1584,7 +1588,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
 		}
 
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1, IsTOTPEnabled: true}, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1, IsTOTPEnabled: true}, &Client{TenantID: 1}, false)
 
 		require.NoError(t, err)
 		assert.Nil(t, resp)
@@ -1604,7 +1608,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp", "webauthn"}, nil }},
 		}
 
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true, IsWebAuthnEnabled: true}, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true, IsWebAuthnEnabled: true}, &Client{TenantID: 1}, false)
 
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -1628,7 +1632,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
 		}
 
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), user, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), user, &Client{TenantID: 1}, false)
 
 		require.NoError(t, err)
 		assert.Nil(t, resp)
@@ -1636,7 +1640,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 		svc.userRepo = &mockUserRepo{findRolesFn: func(int64) ([]Role, error) {
 			return []Role{{TenantID: 2, Name: shared.RoleSuperAdmin}}, nil
 		}}
-		resp, err = svc.loginMFAChallengeResponse(context.Background(), user, 1, false)
+		resp, err = svc.loginMFAChallengeResponse(context.Background(), user, &Client{TenantID: 1}, false)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "MFA is required but no supported factors are enrolled")
@@ -1657,7 +1661,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"backup_code"}, nil }},
 		}
 		user := &User{UserID: 1, IsTOTPEnabled: false, IsWebAuthnEnabled: false}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), user, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), user, &Client{TenantID: 1}, false)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "MFA is required but no supported factors are enrolled")
 		assert.Nil(t, resp)
@@ -1695,7 +1699,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			}
 			user := &User{UserID: 1, UserUUID: uuid.New(), CreatedAt: time.Now()}
 
-			resp, err := svc.loginMFAChallengeResponse(context.Background(), user, 1, forceStepUp)
+			resp, err := svc.loginMFAChallengeResponse(context.Background(), user, &Client{TenantID: 1}, forceStepUp)
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "failed to load enrolled MFA factors")
@@ -1720,7 +1724,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp", "backup_code"}, nil }},
 		}
 		user := &User{UserID: 1, IsTOTPEnabled: true, FirstMFAEnrolledAt: &now}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), user, 1, false)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), user, &Client{TenantID: 1}, false)
 		require.Error(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1741,7 +1745,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			securitySettingRepo: settingRepo,
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
 		}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, 1, true)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), &User{UserID: 1}, &Client{TenantID: 1}, true)
 		require.NoError(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1762,7 +1766,7 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
 		}
 		user := &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}
-		resp, err := svc.loginMFAChallengeResponse(context.Background(), user, 1, true)
+		resp, err := svc.loginMFAChallengeResponse(context.Background(), user, &Client{TenantID: 1}, true)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 		assert.True(t, resp.MFARequired)
@@ -1786,7 +1790,7 @@ func TestMagicLinkMFAChallenge(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
 		}
 
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 
 		require.NoError(t, err)
 		assert.Nil(t, resp)
@@ -1798,7 +1802,7 @@ func TestMagicLinkMFAChallenge(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
 		}
 
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 
 		require.NoError(t, err)
 		assert.Nil(t, resp)
@@ -1811,13 +1815,13 @@ func TestMagicLinkMFAChallenge(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"email_otp", "totp"}, nil }},
 		}
 
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 		assert.True(t, resp.MFARequired)
 		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := jwt.ValidateStepUpChallengeToken(*resp.MFAChallengeToken)
+		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
 		require.NoError(t, err)
 		assert.Equal(t, jwt.AMRMagicLink, claims["primary_amr"])
 	})
@@ -1828,7 +1832,7 @@ func TestMagicLinkMFAChallenge(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"email_otp"}, nil }},
 		}
 
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -1841,7 +1845,7 @@ func TestMagicLinkMFAChallenge(t *testing.T) {
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
 		}
 
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -1873,7 +1877,7 @@ func TestSMSMFAChallenge(t *testing.T) {
 			securitySettingRepo: settingRepo(`{"mode":"disabled","allowed_methods":["totp"]}`),
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
 		}
-		resp, err := svc.SMSMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.SMSMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 		require.NoError(t, err)
 		assert.Nil(t, resp, "disabled mode must not challenge")
 	})
@@ -1883,7 +1887,7 @@ func TestSMSMFAChallenge(t *testing.T) {
 			securitySettingRepo: settingRepo(`{"mode":"optional","allowed_methods":["totp"]}`),
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
 		}
-		resp, err := svc.SMSMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.SMSMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 		require.NoError(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1894,14 +1898,14 @@ func TestSMSMFAChallenge(t *testing.T) {
 			securitySettingRepo: settingRepo(`{"mode":"enforced","allowed_methods":["sms","totp"],"allow_sms":true}`),
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"sms", "totp"}, nil }},
 		}
-		resp, err := svc.SMSMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.SMSMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 		assert.True(t, resp.MFARequired)
 		// sms is excluded — it is the same phone the OTP arrived on, not a
 		// distinct factor.
 		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := jwt.ValidateStepUpChallengeToken(*resp.MFAChallengeToken)
+		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
 		require.NoError(t, err)
 		assert.Equal(t, jwt.AMRSMS, claims["primary_amr"])
 	})
@@ -1914,7 +1918,7 @@ func TestSMSMFAChallenge(t *testing.T) {
 			securitySettingRepo: settingRepo(`{"mode":"enforced","allowed_methods":["sms"],"allow_sms":true}`),
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"sms"}, nil }},
 		}
-		resp, err := svc.SMSMFAChallenge(context.Background(), user, 1)
+		resp, err := svc.SMSMFAChallenge(context.Background(), user, &Client{TenantID: 1})
 		require.Error(t, err)
 		assert.Nil(t, resp)
 		assert.Contains(t, err.Error(), "no supported second factor")

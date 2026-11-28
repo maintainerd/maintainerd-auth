@@ -1569,6 +1569,8 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 			AMR:       amr,
 			ACR:       jwt.ACRLevel2,
 			SessionID: sessionID,
+			// The factor was proven just now; this is what step-up gates read.
+			AuthTime: time.Now(),
 		},
 	)
 	if err != nil {

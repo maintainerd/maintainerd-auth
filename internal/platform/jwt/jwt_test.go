@@ -56,7 +56,7 @@ func allowTestIssuers(t *testing.T) {
 		"https://auth.example.com",
 		"https://example.com",
 		"https://tenant-a.example.com",
-		// The fallback generateStepUpChallengeTokenWithContext stamps when
+		// The fallback generateChallengeTokenWithContext stamps when
 		// APP_PUBLIC_HOSTNAME is unset.
 		"maintainerd-auth",
 	})
@@ -674,6 +674,57 @@ func TestValidateStepUpChallengeToken_WrongType(t *testing.T) {
 	_, err = ValidateStepUpChallengeToken(tok)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not a step-up challenge token")
+}
+
+// AUN-001: a login challenge and a step-up challenge must not be redeemable at
+// each other's endpoint, and the login challenge carries its client binding.
+func TestChallengeTokens_PurposeAndClientBinding(t *testing.T) {
+	initTestJWTKeys(t)
+
+	login, err := GenerateLoginMFAChallengeTokenWithContext(context.Background(), "user-uuid", "client-uuid", time.Minute, AMRMagicLink, []string{"totp"})
+	require.NoError(t, err)
+	stepUp, err := GenerateStepUpChallengeTokenWithContext(context.Background(), "user-uuid", time.Minute, []string{"totp"})
+	require.NoError(t, err)
+
+	claims, err := ValidateLoginMFAChallengeToken(login)
+	require.NoError(t, err)
+	assert.Equal(t, ChallengePurposeLoginMFA, claims["purpose"])
+	assert.Equal(t, "client-uuid", claims["client_id"])
+	assert.Equal(t, AMRMagicLink, claims["primary_amr"])
+
+	claims, err = ValidateStepUpChallengeToken(stepUp)
+	require.NoError(t, err)
+	assert.Equal(t, ChallengePurposeStepUp, claims["purpose"])
+	assert.Nil(t, claims["client_id"])
+
+	_, err = ValidateLoginMFAChallengeToken(stepUp)
+	require.Error(t, err, "a step-up challenge must not finish a login")
+	_, err = ValidateStepUpChallengeToken(login)
+	require.Error(t, err, "a login challenge must not elevate a session")
+}
+
+// AUN-021: auth_time is stamped on access and refresh tokens only when given.
+func TestAuthTimeClaim_AccessAndRefresh(t *testing.T) {
+	initTestJWTKeys(t)
+	at := time.Unix(1700000000, 0)
+
+	access, err := GenerateAccessTokenWithOptions("user-uuid", "openid", "https://auth.example.com", "client-1", "client-1", "provider-1", &AccessTokenOptions{AuthTime: at})
+	require.NoError(t, err)
+	claims, err := ValidateToken(access)
+	require.NoError(t, err)
+	assert.Equal(t, float64(at.Unix()), claims["auth_time"])
+
+	refresh, err := GenerateRefreshTokenWithOptionsContext(context.Background(), "user-uuid", "https://auth.example.com", "client-1", "provider-1", &RefreshTokenOptions{AuthTime: at})
+	require.NoError(t, err)
+	claims, err = ValidateToken(refresh)
+	require.NoError(t, err)
+	assert.Equal(t, float64(at.Unix()), claims["auth_time"])
+
+	access, err = GenerateAccessTokenWithOptions("user-uuid", "openid", "https://auth.example.com", "client-1", "client-1", "provider-1", &AccessTokenOptions{})
+	require.NoError(t, err)
+	claims, err = ValidateToken(access)
+	require.NoError(t, err)
+	assert.NotContains(t, claims, "auth_time")
 }
 
 func TestValidateStepUpChallengeToken_InvalidToken(t *testing.T) {

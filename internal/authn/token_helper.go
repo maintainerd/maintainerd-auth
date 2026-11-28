@@ -21,9 +21,12 @@ func hashUserBearerToken(token string) string {
 }
 
 type tokenAuthContext struct {
-	AMR                    []string
-	ACR                    string
-	SessionID              string
+	AMR       []string
+	ACR       string
+	SessionID string
+	// AuthTime is when the user authenticated. Fresh logins set it to now;
+	// refresh carries the original value so rotation never resets it.
+	AuthTime               time.Time
 	AccessTokenTTLSeconds  int
 	RefreshTokenTTLSeconds int
 	RefreshTokenFamilyID   string
@@ -100,6 +103,7 @@ func generateTokenSetWithAuthContext(ctx context.Context, sub string, user *User
 		ACR:              authCtx.ACR,
 		SessionID:        authCtx.SessionID,
 		SigningAlgorithm: authCtx.SigningAlgorithm,
+		AuthTime:         authCtx.AuthTime,
 	}
 	if authCtx.AccessTokenTTLSeconds > 0 {
 		accessOpts.AccessTokenTTL = time.Duration(authCtx.AccessTokenTTLSeconds) * time.Second
@@ -148,6 +152,7 @@ func generateTokenSetWithAuthContext(ctx context.Context, sub string, user *User
 		// Same session the access and refresh tokens are bound to, so a
 		// back-channel logout token's sid resolves to a session the RP holds.
 		SessionID: authCtx.SessionID,
+		AuthTime:  authCtx.AuthTime,
 	}
 
 	// The ID token is the one a relying party actually validates `iss` on (OIDC
@@ -170,6 +175,7 @@ func generateTokenSetWithAuthContext(ctx context.Context, sub string, user *User
 		// revokes the refresh token with it.
 		SessionID:        authCtx.SessionID,
 		SigningAlgorithm: authCtx.SigningAlgorithm,
+		AuthTime:         authCtx.AuthTime,
 	}
 	// Same issuer rule as the access and ID tokens: the refresh token is re-parsed
 	// by this server on every rotation, and validateIssuerClaim matches `iss`

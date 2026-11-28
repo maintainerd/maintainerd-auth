@@ -3,6 +3,7 @@ package authn
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -184,6 +185,54 @@ func TestRefreshToken(t *testing.T) {
 		_, err := svc.RefreshToken(context.Background(), newRefreshToken(t), uuid.New().String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "session is no longer valid")
+	})
+
+	// AUN-021: a refresh is not an authentication. The original auth time must
+	// survive rotation on all three tokens, or one MFA at login keeps passing
+	// every "fresh step-up" gate for the life of the session.
+	t.Run("refresh keeps the original auth time and acr", func(t *testing.T) {
+		authTime := time.Now().Add(-time.Hour).Truncate(time.Second)
+		token, err := jwt.GenerateRefreshTokenWithOptionsContext(context.Background(), sub,
+			"https://auth.example.com", clientID, providerID,
+			&jwt.RefreshTokenOptions{SessionID: uuid.New().String(), ACR: jwt.ACRLevel2, AuthTime: authTime})
+		require.NoError(t, err)
+		svc := &loginService{
+			userRepo:       userFound(t),
+			clientRepo:     clientFound,
+			sessionService: &mockSessionService{},
+			jtiDenylist:    &recordingLogoutJTIDenylister{},
+		}
+
+		resp, err := svc.RefreshToken(context.Background(), token, "")
+		require.NoError(t, err)
+
+		for name, tok := range map[string]string{"access": resp.AccessToken, "id": resp.IDToken, "refresh": resp.RefreshToken} {
+			claims, err := jwt.ValidateToken(tok)
+			require.NoError(t, err, name)
+			assert.Equal(t, float64(authTime.Unix()), claims["auth_time"], name)
+		}
+		access, err := jwt.ValidateToken(resp.AccessToken)
+		require.NoError(t, err)
+		assert.Equal(t, jwt.ACRLevel2, access["acr"], "the session's assurance level still survives refresh")
+	})
+
+	t.Run("refresh of a token without auth_time does not invent a fresh one", func(t *testing.T) {
+		token, err := jwt.GenerateRefreshTokenWithOptionsContext(context.Background(), sub,
+			"https://auth.example.com", clientID, providerID,
+			&jwt.RefreshTokenOptions{SessionID: uuid.New().String(), ACR: jwt.ACRLevel2})
+		require.NoError(t, err)
+		svc := &loginService{
+			userRepo:       userFound(t),
+			clientRepo:     clientFound,
+			sessionService: &mockSessionService{},
+			jtiDenylist:    &recordingLogoutJTIDenylister{},
+		}
+
+		resp, err := svc.RefreshToken(context.Background(), token, "")
+		require.NoError(t, err)
+		access, err := jwt.ValidateToken(resp.AccessToken)
+		require.NoError(t, err)
+		assert.NotContains(t, access, "auth_time", "step-up gates must re-challenge, not see a fresh factor")
 	})
 
 	t.Run("malformed supplied session id is rejected", func(t *testing.T) {

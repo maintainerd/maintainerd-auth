@@ -35,6 +35,9 @@ type JWTClaims struct {
 	AMR         []string
 	ACR         string
 	Iat         int64
+	// AuthTime is the auth_time claim: when the user last proved a factor.
+	// Step-up freshness is measured from it (see StepUpIsFresh); 0 when absent.
+	AuthTime int64
 	// OAuthIssued is set on tokens the OAuth token endpoint handed to a client
 	// (see OAuthIssuedClaim). Such a token is that client's credential, not the
 	// user's login at this server.
@@ -155,6 +158,7 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 	acr, _ := rawClaims["acr"].(string)
 	amr := stringSliceClaim(rawClaims["amr"])
 	iat := numericDateClaim(rawClaims["iat"])
+	authTime := numericDateClaim(rawClaims["auth_time"])
 	oauthIssued, _ := rawClaims[OAuthIssuedClaim].(bool)
 
 	// The tenant_id claim VALUE is the tenant's opaque UUID; keep it as TenantUUID
@@ -178,6 +182,7 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 		AMR:         amr,
 		ACR:         acr,
 		Iat:         iat,
+		AuthTime:    authTime,
 		OAuthIssued: oauthIssued,
 		TenantUUID:  tenantUUID,
 		TenantID:    shared.TenantIDByUUIDString(ctx, tenantUUIDStr),
@@ -261,12 +266,20 @@ func RequireStepUp(next http.Handler) http.Handler {
 				}
 			}
 		}
-		if claims.Iat > 0 && time.Now().Unix()-claims.Iat > ttl {
+		if !StepUpIsFresh(claims, ttl) {
 			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// StepUpIsFresh reports whether the factor behind claims was proven within ttl
+// seconds. It reads auth_time, never iat: refresh mints a new token (new iat)
+// that carries acr=2 forward, so iat says nothing about when MFA happened. A
+// token with no auth_time is not fresh — fail closed and re-challenge.
+func StepUpIsFresh(claims *JWTClaims, ttl int64) bool {
+	return claims != nil && claims.AuthTime > 0 && time.Now().Unix()-claims.AuthTime <= ttl
 }
 
 // GetClientIDFromContext extracts the client_id from the JWT claims stored in

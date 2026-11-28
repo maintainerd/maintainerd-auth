@@ -37,7 +37,7 @@ type MagicLinkLoginCoordinator interface {
 	// verification and the user's phone is unverified. Magic-link proves email,
 	// not phone, so this gate applies here just as it does to password login.
 	EnforcePhoneVerification(ctx context.Context, user *User, tenantID int64) error
-	MagicLinkMFAChallenge(ctx context.Context, user *User, tenantID int64) (*LoginResponseDTO, error)
+	MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 	IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error)
 }
 
@@ -313,7 +313,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		if err := s.loginCoordinator.EnforcePhoneVerification(ctx, user, tenantID); err != nil {
 			return nil, err
 		}
-		mfaResponse, mfaErr := s.loginCoordinator.MagicLinkMFAChallenge(ctx, user, tenantID)
+		mfaResponse, mfaErr := s.loginCoordinator.MagicLinkMFAChallenge(ctx, user, Client)
 		if mfaErr != nil || mfaResponse != nil {
 			return mfaResponse, mfaErr
 		}

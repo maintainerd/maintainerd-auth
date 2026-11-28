@@ -1149,7 +1149,9 @@ func TestMFAService_StepUp(t *testing.T) {
 		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
-		generateStepUpAccessToken = func(context.Context, string, string, string, string, string, string, *authjwt.AccessTokenOptions) (string, error) {
+		var issued *authjwt.AccessTokenOptions
+		generateStepUpAccessToken = func(_ context.Context, _, _, _, _, _, _ string, opts *authjwt.AccessTokenOptions) (string, error) {
+			issued = opts
 			return "access", nil
 		}
 		events := &mockAuthEventService{}
@@ -1162,6 +1164,10 @@ func TestMFAService_StepUp(t *testing.T) {
 		got, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "backup-code"}, mfaTestUserID)
 		require.NoError(t, err)
 		assert.Equal(t, "access", got.AccessToken)
+		// AUN-021: the step-up gates measure freshness from auth_time, so the
+		// elevated token must carry the time the factor was just proven.
+		require.NotNil(t, issued)
+		assert.WithinDuration(t, time.Now(), issued.AuthTime, 5*time.Second)
 		assert.Len(t, events.inputs, 1)
 
 		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) { return nil, errors.New("bad token") }

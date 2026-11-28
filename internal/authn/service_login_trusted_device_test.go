@@ -59,7 +59,7 @@ func TestLoginMFAChallengeResponse_TrustedDeviceIsSubordinateToPolicy(t *testing
 		svc := trustedDeviceLoginService(t, `{"mode":"optional","allowed_methods":["totp"],"trusted_device_period_days":30}`, auth)
 
 		ctx := contextWithTrustedDeviceToken(context.Background(), "trust-me")
-		resp, err := svc.loginMFAChallengeResponse(ctx, &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}, tenantID, false)
+		resp, err := svc.loginMFAChallengeResponse(ctx, &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}, &Client{TenantID: tenantID}, false)
 
 		require.NoError(t, err)
 		assert.Nil(t, resp, "a remembered browser skips MFA when the tenant only makes it optional")
@@ -77,7 +77,7 @@ func TestLoginMFAChallengeResponse_TrustedDeviceIsSubordinateToPolicy(t *testing
 		initTestJWTKeysService(t)
 
 		ctx := contextWithTrustedDeviceToken(context.Background(), "trust-me")
-		resp, err := svc.loginMFAChallengeResponse(ctx, &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}, tenantID, false)
+		resp, err := svc.loginMFAChallengeResponse(ctx, &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}, &Client{TenantID: tenantID}, false)
 
 		require.NoError(t, err)
 		require.NotNil(t, resp, "enforced MFA must still challenge a remembered browser")
@@ -96,7 +96,7 @@ func TestLoginMFAChallengeResponse_TrustedDeviceIsSubordinateToPolicy(t *testing
 		initTestJWTKeysService(t)
 
 		ctx := contextWithTrustedDeviceToken(context.Background(), "trust-me")
-		resp, err := svc.loginMFAChallengeResponse(ctx, &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}, tenantID, true)
+		resp, err := svc.loginMFAChallengeResponse(ctx, &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}, &Client{TenantID: tenantID}, true)
 
 		require.NoError(t, err)
 		require.NotNil(t, resp, "a flagged login must still be challenged")
@@ -115,7 +115,7 @@ func TestLoginMFAChallengeResponse_TrustedDeviceIsSubordinateToPolicy(t *testing
 		initTestJWTKeysService(t)
 
 		ctx := contextWithTrustedDeviceToken(context.Background(), "trust-me")
-		resp, err := svc.loginMFAChallengeResponse(ctx, &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}, tenantID, false)
+		resp, err := svc.loginMFAChallengeResponse(ctx, &User{UserID: 1, UserUUID: uuid.New(), IsTOTPEnabled: true}, &Client{TenantID: tenantID}, false)
 
 		require.NoError(t, err)
 		require.NotNil(t, resp, "a token from another tenant must not skip MFA here")

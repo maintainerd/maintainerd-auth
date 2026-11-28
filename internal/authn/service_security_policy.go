@@ -2,9 +2,10 @@ package authn
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 )
@@ -106,6 +107,7 @@ func tokenAuthContextWithPolicy(amr []string, acr, sessionID string, sessionPoli
 		AMR:                    amr,
 		ACR:                    acr,
 		SessionID:              sessionID,
+		AuthTime:               time.Now(),
 		AccessTokenTTLSeconds:  sessionPolicy.AccessTokenTTLSeconds,
 		RefreshTokenTTLSeconds: sessionPolicy.RefreshTokenTTLSeconds,
 		CookieSecure:           sessionPolicy.CookieSecure,

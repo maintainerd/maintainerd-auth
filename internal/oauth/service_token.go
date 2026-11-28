@@ -1049,6 +1049,9 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	authCtx := s.resolveSessionAuthContext(ctx, sessionUUID)
 	accessTokenOpts.AMR = authCtx.AMR
 	accessTokenOpts.ACR = authCtx.ACR
+	// Step-up gates measure freshness from auth_time (the session's real
+	// authentication time), not iat, which every refresh/re-issue resets.
+	accessTokenOpts.AuthTime = authCtx.AuthTime
 	// Stamp the originating browser session. This is what lets logout revoke a
 	// single session: without a sid the OAuth token is unattributable and logout
 	// can only revoke everything or nothing.

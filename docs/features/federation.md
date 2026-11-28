@@ -38,7 +38,7 @@ For frontends that already hold an upstream `id_token` and want a maintainerd se
 2. Verify the `external_token` via OIDC discovery against the provider's `issuer` + `provider_client_id` (`validateOIDCToken`).
 3. Extract claims → `IdentityMetadata` using the provider's `attribute_mapping`.
 4. Resolve the OAuth client via the `client_identity_providers` connection (must be an **enabled** connection to *this* provider — no fallback to the tenant default).
-5. Find the existing `user_identities` row by `(tenant, provider, sub)`, or JIT-provision (see [Provisioning](#provisioning--jit)).
+5. Find the existing `user_identities` row by the IdP that issued the token and its `sub` (`identity_provider_id`, `sub`) — never by the provider slug, which two IdPs (or an IdP and the built-in identities) can share — or JIT-provision (see [Provisioning](#provisioning--jit)).
 6. Mint first-party access + ID + refresh tokens (`generateTokens`) and open a session.
 
 ### 2. Generic OAuth2 code callback — `POST /federation/oauth2/callback`
@@ -132,7 +132,7 @@ Given an email + `client_id`, resolve the tenant from the client, then return th
 | `identity_provider_email_domains` | 017 | Domain → provider map for HRD (one domain per IdP per tenant). |
 | `identity_provider_allowed_audiences` | 018 | Allowed token audiences for direct token federation. |
 | `client_identity_providers` | 023 | Client ↔ provider connections (`enabled`, `is_default`, `display_order`). |
-| `user_identities` | 030 | Per-user identities (built-in + external); unique `(tenant, provider, sub)`; carries `metadata`, `jit_provisioned_at`, `provisioning_source`. |
+| `user_identities` | 030 | Per-user identities (built-in + external); unique `(tenant_id, sub)`, looked up by `(identity_provider_id, sub)`; carries `metadata`, `jit_provisioned_at`, `provisioning_source`. |
 
 The `config` JSONB holds the polymorphic fields only — `OIDCProviderConfig` (`scopes`, `attribute_mapping`, `userinfo_endpoint`, `authorization_endpoint`, `token_endpoint`) or `SAMLProviderConfig` (`entity_id`, `sso_url`, `slo_url`, `certificate`, `name_id_format`, `attribute_mapping`). Security-critical/queried fields (issuer, client id/secret, the `allow_*` flags) are promoted to dedicated columns.
 

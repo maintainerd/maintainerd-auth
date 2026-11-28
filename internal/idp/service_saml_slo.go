@@ -122,7 +122,7 @@ func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *I
 		return nil, nil, apperror.NewUnauthorized("id_token_hint has no subject")
 	}
 
-	identity, err := s.userIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, sub)
+	identity, err := s.userIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, sub)
 	if err != nil {
 		return nil, nil, apperror.NewInternal("identity lookup failed", err)
 	}
@@ -266,7 +266,7 @@ func (s *federationService) handleIDPInitiatedSAMLLogout(
 		return nil, err
 	}
 
-	identity, err := s.userIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, request.NameID)
+	identity, err := s.userIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, request.NameID)
 	if err != nil {
 		return nil, apperror.NewInternal("identity lookup failed", err)
 	}

@@ -149,7 +149,7 @@ type FederationService interface {
 	// LinkIdentity attaches an external provider identity to an already
 	// authenticated user. If the identity is already linked to a different user,
 	// the call fails.
-	LinkIdentity(ctx context.Context, userID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error)
+	LinkIdentity(ctx context.Context, userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error)
 
 	// UnlinkIdentity removes an external provider identity from a user.
 	// The built-in "default" identity cannot be removed.
@@ -407,7 +407,7 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, err := txUserIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, externalSub)
+		existing, err := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
 		if err != nil {
 			return apperror.NewInternal("identity lookup failed", err)
 		}
@@ -416,6 +416,9 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 			user, err = txUserRepo.FindByID(existing.UserID)
 			if err != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", err)
+			}
+			if err := assertUserCanAuthenticate(user); err != nil {
+				return err
 			}
 			_ = s.refreshMetadata(tx, existing, meta)
 		} else {
@@ -610,7 +613,7 @@ func (s *federationService) ExchangeOAuth2Code(ctx context.Context, req Federati
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, txErr := txUserIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, externalSub)
+		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
@@ -619,6 +622,9 @@ func (s *federationService) ExchangeOAuth2Code(ctx context.Context, req Federati
 			user, txErr = txUserRepo.FindByID(existing.UserID)
 			if txErr != nil || user == nil {
 				return apperror.NewInternal("user lookup failed", txErr)
+			}
+			if txErr = assertUserCanAuthenticate(user); txErr != nil {
+				return txErr
 			}
 			_ = s.refreshMetadata(tx, existing, meta)
 		} else {
@@ -652,7 +658,7 @@ func (s *federationService) ExchangeOAuth2Code(ctx context.Context, req Federati
 
 // Identity linking / unlinking
 
-func (s *federationService) LinkIdentity(ctx context.Context, userID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
+func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
 	_, span := otel.Tracer("service").Start(ctx, "federation.link_identity")
 	defer span.End()
 	span.SetAttributes(
@@ -661,8 +667,14 @@ func (s *federationService) LinkIdentity(ctx context.Context, userID int64, req 
 	)
 
 	idp, err := s.idpRepo.FindByIdentifier(req.ProviderIdentifier)
-	if err != nil || idp == nil {
+	// Identifiers are global: without the tenant check a user could attach an
+	// identity at another tenant's provider and then sign in to that tenant
+	// (same guard as StartIdentityLink).
+	if err != nil || idp == nil || idp.TenantID != tenantID {
 		return nil, apperror.NewNotFound("identity provider not found")
+	}
+	if idp.Status != "active" {
+		return nil, apperror.NewValidation("identity provider is not active")
 	}
 
 	cfg, err := buildOIDCConfig(idp)
@@ -672,7 +684,9 @@ func (s *federationService) LinkIdentity(ctx context.Context, userID int64, req 
 
 	claims, err := idpValidateOIDCToken(s, ctx, idp.IssuerOrEmpty(), idp.ProviderClientIDOrEmpty(), req.ExternalToken)
 	if err != nil {
-		return nil, apperror.NewUnauthorized("external token validation failed: " + err.Error())
+		// Verifier errors carry discovery URLs and resolved IPs; keep them server-side.
+		slog.Warn("identity link token validation failed", "provider", idp.Provider, "err", err.Error())
+		return nil, apperror.NewUnauthorized("external token validation failed")
 	}
 
 	externalSub := stringClaim(claims, "sub")
@@ -696,12 +710,14 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 		return nil, apperror.NewValidation("provider did not return a subject identifier")
 	}
 	// Ensure this external identity isn't already claimed by another user.
-	existing, err := s.userIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, externalSub)
+	// (tenant, sub) is the uniqueness key, so a row held by another user or by
+	// another provider in this tenant can never be this link.
+	existing, err := s.userIdentityRepo.FindByTenantAndSub(idp.TenantID, externalSub)
 	if err != nil {
 		return nil, err
 	}
 	if existing != nil {
-		if existing.UserID != userID {
+		if existing.UserID != userID || existing.IdentityProviderID != idp.IdentityProviderID {
 			return nil, apperror.NewValidation("this external identity is already linked to a different account")
 		}
 		// Already linked to this user — idempotent success.
@@ -1250,7 +1266,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, txErr := txUserIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, externalSub)
+		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
@@ -1259,6 +1275,9 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 			user, lookupErr = txUserRepo.FindByID(existing.UserID)
 			if lookupErr != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", lookupErr)
+			}
+			if lookupErr = assertUserCanAuthenticate(user); lookupErr != nil {
+				return lookupErr
 			}
 		} else {
 			u, _, txErr := s.provisionUser(ctx, tx, idp, externalSub, email, meta, &clientID)
@@ -1477,13 +1496,18 @@ func (s *federationService) getOrDiscoverProvider(ctx context.Context, issuer st
 //     email is trusted only for ENTERPRISE and SAML providers, which are
 //     admin-configured single-organization trust anchors. Social providers are
 //     NOT auto-trusted on omission (anyone can hold such an account).
-// A collision with an existing account never reaches here (it is routed to the
-// account-link flow first), so this only sets the flag for brand-new accounts.
+//   - Microsoft is never trusted on omission: any Entra tenant admin can set a
+//     user's `email` to any address ("nOAuth"), and a common/organizations
+//     authority admits every Entra tenant. Only Entra's own `xms_edov` (email
+//     domain owner verified, read by extractMetadata) proves it.
+//
+// It sets the flag for brand-new accounts, and decides whether an email that
+// collides with an existing account may be offered as an account link.
 func resolveFederatedEmailVerified(idp *IdentityProvider, email string, meta IdentityMetadata) bool {
 	if meta.EmailVerifiedPresent {
 		return meta.EmailVerified
 	}
-	if email == "" {
+	if email == "" || idp.Provider == shared.IDPProviderMicrosoft {
 		return false
 	}
 	switch idp.ProviderType {
@@ -1508,18 +1532,16 @@ func (s *federationService) provisionUser(
 	txUserRepo := s.userRepo.WithTx(tx)
 	txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 
-	// Email-collision detection uses the upstream email as a DISCOVERY HINT to
-	// find a candidate existing account — NOT as proof of ownership. The upstream
-	// email's verified flag is therefore intentionally NOT required here: the
-	// verified flag would only matter for a silent AUTO-MERGE, which this code
-	// never does. Every collision is surfaced (never merged): the broker flow
-	// turns it into an account-link request that the user can only complete by
-	// authenticating AS the existing account (authn.accountLinkRequestService
-	// .Confirm requires req.ExistingUserID == authenticated user), and the
-	// direct-token flows reject it outright. That interactive re-authentication
-	// is the real ownership proof, so requiring a verified upstream email on top
-	// of it added nothing but blocked legitimate linking for providers (Auth0
-	// database users, etc.) that leave email_verified=false.
+	// Email-collision detection uses the upstream email to find a candidate
+	// existing account. Every collision is surfaced (never merged): the broker
+	// flow turns it into an account-link request that only the existing account
+	// can confirm. That re-authentication proves ownership of the LOCAL account
+	// only — not that the confirmer controls the upstream identity — and the
+	// link URL works in any browser. So an upstream account that merely claims
+	// the victim's address (unverified) could be planted on the victim by
+	// sending them the link. A link is therefore offered only for an email the
+	// upstream vouches for; otherwise the user must sign in and link from
+	// account settings, which is bound to the browser that started it.
 	var user *User
 	var isNew bool
 	if email != "" {
@@ -1528,6 +1550,9 @@ func (s *federationService) provisionUser(
 			return nil, false, apperror.NewInternal("email lookup failed", err)
 		}
 		if existing != nil {
+			if !resolveFederatedEmailVerified(idp, email, meta) {
+				return nil, false, apperror.NewConflict("an account with this email already exists; sign in with it and link this provider from your account settings")
+			}
 			return nil, false, &errEmailCollision{
 				tenantID:           idp.TenantID,
 				existingUserID:     existing.UserID,
@@ -1599,7 +1624,7 @@ func (s *federationService) provisionUser(
 			// account-link request / conflict, never a silent merge.
 			if errors.Is(err, gorm.ErrDuplicatedKey) {
 				existing, lookupErr := txUserRepo.FindByEmailAndTenantID(email, idp.TenantID)
-				if lookupErr == nil && existing != nil {
+				if lookupErr == nil && existing != nil && resolveFederatedEmailVerified(idp, email, meta) {
 					return nil, false, &errEmailCollision{
 						tenantID:           idp.TenantID,
 						existingUserID:     existing.UserID,
@@ -1703,14 +1728,14 @@ func (s *federationService) provisionUser(
 }
 
 // resolveExistingUserIdentity is the fallback taken when the external identity
-// was created concurrently. It resolves the user by the external identity's
-// (tenant, provider, sub) triple — which is unambiguous because sub is unique
-// even when two identities share the "maintainerd" provider slug. When
+// was created concurrently. It resolves the user by the IdP that issued the
+// external identity and its sub — never by the provider slug, which an external
+// "maintainerd" IdP shares with every built-in identity. When
 // useSystemIdentity is true the returned sub is that of the user's built-in
 // system identity (resolved via the tenant's system IdP id); otherwise it is the
 // external identity's own sub.
 func (s *federationService) resolveExistingUserIdentity(idp *IdentityProvider, externalSub string, useSystemIdentity bool) (*User, string, error) {
-	existing, err := s.userIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, externalSub)
+	existing, err := s.userIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
 	if err != nil {
 		return nil, "", apperror.NewInternal("identity lookup failed", err)
 	}
@@ -1720,6 +1745,9 @@ func (s *federationService) resolveExistingUserIdentity(idp *IdentityProvider, e
 	user, err := s.userRepo.FindByID(existing.UserID)
 	if err != nil || user == nil {
 		return nil, "", apperror.NewInternal("user lookup failed", err)
+	}
+	if err := assertUserCanAuthenticate(user); err != nil {
+		return nil, "", err
 	}
 	if !useSystemIdentity {
 		return user, existing.Sub, nil
@@ -1733,6 +1761,17 @@ func (s *federationService) resolveExistingUserIdentity(idp *IdentityProvider, e
 		return nil, "", apperror.NewInternal("identity resolution failed", err)
 	}
 	return user, identity.Sub, nil
+}
+
+// assertUserCanAuthenticate is the rule every first-party login path enforces
+// (authn login and refresh): only an active account may sign in. Federation
+// mints its own tokens and sessions, so it must apply the same rule before it
+// touches the account — a suspended user must not get in through their IdP.
+func assertUserCanAuthenticate(user *User) error {
+	if user.Status != shared.StatusActive {
+		return apperror.NewUnauthorized("account is not active")
+	}
+	return nil
 }
 
 // systemIdentityProviderID resolves the identity_provider_id of the tenant's
@@ -1858,6 +1897,10 @@ func (s *federationService) generateTokens(ctx context.Context, sub string, user
 		AMR:       []string{jwtlib.AMRMFA},
 		ACR:       jwtlib.ACRLevel1,
 		SessionID: sessionID,
+		// These tokens are handed to the calling app, so they are its credential,
+		// not a hosted-login session (OAU-001): /authorize and consent must not
+		// accept them unless the app is first-party.
+		ExtraClaims: map[string]any{middleware.OAuthIssuedClaim: true},
 	}
 	if policy.AccessTokenTTLSeconds > 0 {
 		accessOpts.AccessTokenTTL = time.Duration(policy.AccessTokenTTLSeconds) * time.Second
@@ -2059,6 +2102,11 @@ func extractMetadata(claims map[string]interface{}, mapping map[string]string) I
 		return field
 	}
 	emailVerified, emailVerifiedPresent := boolClaimPresent(claims, claimName("email_verified"))
+	if !emailVerifiedPresent {
+		// Microsoft never sends email_verified; its optional xms_edov claim is the
+		// proof that the email's domain is verified by the user's Entra tenant.
+		emailVerified, emailVerifiedPresent = boolClaimPresent(claims, "xms_edov")
+	}
 	return IdentityMetadata{
 		Email:                stringClaim(claims, claimName("email")),
 		EmailVerified:        emailVerified,

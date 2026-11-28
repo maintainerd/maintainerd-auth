@@ -217,7 +217,7 @@ func (s *federationService) CompleteIdentityLink(
 
 	// Reuse the existing link path, which re-validates the token and refuses an
 	// identity already attached to a different account.
-	return s.LinkIdentity(ctx, userID, LinkIdentityRequestDTO{
+	return s.LinkIdentity(ctx, userID, req.TenantID, LinkIdentityRequestDTO{
 		ProviderIdentifier: req.ProviderIdentifier,
 		ExternalToken:      rawIDToken,
 	})

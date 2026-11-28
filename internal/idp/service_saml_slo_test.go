@@ -80,11 +80,12 @@ func newSLOTestFixture(t *testing.T, mutate ...func(*sloTestFixture)) *sloTestFi
 			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 		},
 		userIdentityRepo: &mockFederationUserIdentityRepo{
-			findByTenantProviderAndSubFn: func(_ int64, _, sub string) (*UserIdentity, error) {
-				if sub != sloTestNameID {
+			findByIDPAndSubFn: func(_, idpID int64, sub string) (*UserIdentity, error) {
+				// The subject's identity was issued by IdP 9 (the fixture IdP).
+				if idpID != 9 || sub != sloTestNameID {
 					return nil, nil
 				}
-				return &UserIdentity{UserIdentityID: 3, UserID: 77, Sub: sloTestNameID}, nil
+				return &UserIdentity{UserIdentityID: 3, UserID: 77, IdentityProviderID: 9, Provider: "saml", Sub: sloTestNameID}, nil
 			},
 		},
 		userRepo: &mockUserRepo{
@@ -358,6 +359,18 @@ func TestHandleSAMLSingleLogout_IDPInitiated(t *testing.T) {
 		_, err = f.svc.HandleSAMLSingleLogout(context.Background(), newSignedRequest(t, f, "req-4", sloTestNameID), sloTestProviderID)
 		require.Error(t, err, "a captured LogoutRequest must not be replayable to keep killing sessions")
 		assert.Len(t, f.sessions.revokedAllUserIDs, 1)
+	})
+
+	// IDP-001: NameIDs are unique only per IdP. A second SAML IdP (same "saml"
+	// slug) must not end the sessions of a user of the first one.
+	t.Run("NameID of another SAML IdP's user revokes nothing", func(t *testing.T) {
+		f := newSLOTestFixture(t, func(f *sloTestFixture) {
+			f.idp.IdentityProviderID = 10 // the victim's identity belongs to IdP 9
+		})
+		result, err := f.svc.HandleSAMLSingleLogout(context.Background(), newSignedRequest(t, f, "req-cross", sloTestNameID), sloTestProviderID)
+		require.NoError(t, err)
+		assert.False(t, result.LoggedOut)
+		assert.Empty(t, f.sessions.revokedAllUserIDs)
 	})
 
 	t.Run("unknown subject is answered without leaking that it is unknown", func(t *testing.T) {

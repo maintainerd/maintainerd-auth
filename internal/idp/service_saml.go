@@ -197,7 +197,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, txErr := txUserIdentityRepo.FindByTenantProviderAndSub(idp.TenantID, idp.Provider, externalSub)
+		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
@@ -206,6 +206,9 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 			user, txErr = txUserRepo.FindByID(existing.UserID)
 			if txErr != nil || user == nil {
 				return apperror.NewInternal("user lookup failed", txErr)
+			}
+			if txErr = assertUserCanAuthenticate(user); txErr != nil {
+				return txErr
 			}
 			_ = s.refreshMetadata(tx, existing, meta)
 		} else {

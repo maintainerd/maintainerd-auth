@@ -184,7 +184,12 @@ type UserIdentityRepository interface {
 	DeleteByID(id any) error
 	WithTx(tx *gorm.DB) UserIdentityRepository
 	FindByUserID(userID int64) ([]UserIdentity, error)
-	FindByTenantProviderAndSub(tenantID int64, provider, sub string) (*UserIdentity, error)
+	// FindByIdentityProviderAndSub resolves an external identity by the
+	// configured IdP that issued it. `sub` is unique only per issuer (OIDC Core
+	// §2), so the IdP id — never the vendor slug, which two IdPs (or an IdP and
+	// the built-in identities) can share — is part of the lookup key. tenantID
+	// lets the (tenant_id, sub) unique index serve the query.
+	FindByIdentityProviderAndSub(tenantID, identityProviderID int64, sub string) (*UserIdentity, error)
 	// FindByTenantAndSub resolves the owner of a subject within a tenant. This is
 	// the uniqueness key (migration 030), so it answers "is this sub taken, and
 	// by whom" across every provider — which a provider-scoped lookup cannot.

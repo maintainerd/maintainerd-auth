@@ -26,6 +26,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -48,13 +49,13 @@ func initTestJWTKeysService(t *testing.T) {
 type mockFederationUserIdentityRepo struct {
 	findByTenantAndSubFn func(int64, string) (*UserIdentity, error)
 	mockBaseRepo[UserIdentity]
-	findByUserIDFn               func(int64) ([]UserIdentity, error)
-	findByUserIDAndProviderFn    func(int64, string) (*UserIdentity, error)
-	findByUserIDAndIDPIDFn       func(int64, int64) (*UserIdentity, error)
-	findByTenantProviderAndSubFn func(int64, string, string) (*UserIdentity, error)
-	createFn                     func(*UserIdentity) (*UserIdentity, error)
-	createIfAbsentFn             func(*UserIdentity) (*UserIdentity, bool, error)
-	deleteByIDFn                 func(any) error
+	findByUserIDFn            func(int64) ([]UserIdentity, error)
+	findByUserIDAndProviderFn func(int64, string) (*UserIdentity, error)
+	findByUserIDAndIDPIDFn    func(int64, int64) (*UserIdentity, error)
+	findByIDPAndSubFn         func(int64, int64, string) (*UserIdentity, error)
+	createFn                  func(*UserIdentity) (*UserIdentity, error)
+	createIfAbsentFn          func(*UserIdentity) (*UserIdentity, bool, error)
+	deleteByIDFn              func(any) error
 }
 
 func (m *mockFederationUserIdentityRepo) WithTx(_ *gorm.DB) UserIdentityRepository {
@@ -68,9 +69,9 @@ func (m *mockFederationUserIdentityRepo) FindByUserID(userID int64) ([]UserIdent
 	return nil, nil
 }
 
-func (m *mockFederationUserIdentityRepo) FindByTenantProviderAndSub(tenantID int64, provider, sub string) (*UserIdentity, error) {
-	if m.findByTenantProviderAndSubFn != nil {
-		return m.findByTenantProviderAndSubFn(tenantID, provider, sub)
+func (m *mockFederationUserIdentityRepo) FindByIdentityProviderAndSub(tenantID, idpID int64, sub string) (*UserIdentity, error) {
+	if m.findByIDPAndSubFn != nil {
+		return m.findByIDPAndSubFn(tenantID, idpID, sub)
 	}
 	return nil, nil
 }
@@ -416,12 +417,13 @@ func stubOAuth2Userinfo(t *testing.T, body string) {
 	})
 }
 
-// An UNVERIFIED upstream email that matches an existing account must surface an
-// email collision — routed to the account-link (re-authenticate as the existing
-// account) flow — NOT create a duplicate account and NOT silently merge. The
-// upstream verified flag is only a discovery hint; the ownership proof is the
-// interactive confirmation the caller enforces.
-func TestFederationServiceProvisionUser_UnverifiedEmailSurfacesCollision(t *testing.T) {
+// IDP-003: an UNVERIFIED upstream email that matches an existing account must
+// NOT produce an account-link request. The link URL works in any browser and
+// only proves the confirmer owns the local account, so an attacker could
+// register the victim's address unverified upstream and send the victim the
+// link. The user is told to link from account settings instead; no duplicate
+// account, no merge.
+func TestFederationServiceProvisionUser_UnverifiedEmailCollisionRefusesLink(t *testing.T) {
 	gormDB, _ := newMockGormDB(t)
 
 	userRepo := &mockUserRepo{
@@ -451,17 +453,19 @@ func TestFederationServiceProvisionUser_UnverifiedEmailSurfacesCollision(t *test
 		Provider:             "auth0",
 		AllowJITProvisioning: true,
 	}, "external-sub", "owner@example.com", IdentityMetadata{
-		Email:         "owner@example.com",
-		EmailVerified: false, // Auth0 database users are unverified by default.
+		Email:                "owner@example.com",
+		EmailVerified:        false, // Auth0 database users are unverified by default.
+		EmailVerifiedPresent: true,
 	}, int64Ptr(10))
 
 	require.Error(t, err)
 	assert.Nil(t, user)
 	assert.False(t, isNew)
 	var collision *errEmailCollision
-	require.ErrorAs(t, err, &collision)
-	assert.Equal(t, int64(100), collision.existingUserID)
-	assert.Equal(t, "owner@example.com", collision.providerEmail)
+	assert.False(t, errors.As(err, &collision), "an unverified email must never offer an account link")
+	var conflict *apperror.ConflictError
+	require.ErrorAs(t, err, &conflict)
+	assert.Contains(t, err.Error(), "link this provider from your account settings")
 }
 
 // The per-provider JIT toggle is enforced at the CREATE itself: a provider with
@@ -526,7 +530,7 @@ func TestFederationServiceProvisionUser_JITDisabledStillSurfacesCollision(t *tes
 		Provider:           "auth0",
 		// JIT deliberately OFF — the collision must still win over the JIT refusal.
 		AllowJITProvisioning: false,
-	}, "external-sub", "owner@example.com", IdentityMetadata{Email: "owner@example.com"}, int64Ptr(10))
+	}, "external-sub", "owner@example.com", IdentityMetadata{Email: "owner@example.com", EmailVerified: true, EmailVerifiedPresent: true}, int64Ptr(10))
 
 	require.Error(t, err)
 	var collision *errEmailCollision
@@ -583,8 +587,9 @@ func TestFederationServiceProvisionUser_VerifiedEmailCollisionFailsClosed(t *tes
 		TenantID:           20,
 		Provider:           "google",
 	}, "external-sub", "owner@example.com", IdentityMetadata{
-		Email:         "owner@example.com",
-		EmailVerified: true,
+		Email:                "owner@example.com",
+		EmailVerified:        true,
+		EmailVerifiedPresent: true,
 	}, int64Ptr(10))
 
 	require.Error(t, err)
@@ -891,7 +896,7 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
 					return nil, errors.New("identity lookup error")
 				},
 			},
@@ -915,7 +920,7 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
 					return &UserIdentity{UserID: 10, Provider: "google", Sub: "external-sub"}, nil
 				},
 			},
@@ -942,7 +947,7 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 				findSystemByTenantIDFn: systemIDPStub,
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
 					return nil, nil
 				},
 				findByUserIDAndIDPIDFn: func(int64, int64) (*UserIdentity, error) {
@@ -1015,7 +1020,7 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 				findSystemByTenantIDFn: systemIDPStub,
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
 					return &UserIdentity{UserIdentityID: 1, UserID: 30, Provider: "google", Sub: "external-sub"}, nil
 				},
 				findByUserIDAndIDPIDFn: func(userID int64, idpID int64) (*UserIdentity, error) {
@@ -1024,7 +1029,7 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 			},
 			userRepo: &mockUserRepo{
 				findByIDFn: func(any, ...string) (*User, error) {
-					return &User{UserID: 30, UserUUID: uuid.New(), Email: "user@example.com"}, nil
+					return &User{UserID: 30, UserUUID: uuid.New(), Email: "user@example.com", Status: shared.StatusActive}, nil
 				},
 			},
 			clientRepo: &mockClientRepo{
@@ -1392,7 +1397,7 @@ func TestFederationService_ExchangeOAuth2Code_Branches(t *testing.T) {
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
 					return nil, errors.New("identity lookup error")
 				},
 			},
@@ -1421,7 +1426,7 @@ func TestFederationService_ExchangeOAuth2Code_Branches(t *testing.T) {
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
 					return &UserIdentity{UserID: 10, Provider: "google", Sub: "external-sub"}, nil
 				},
 			},
@@ -1493,7 +1498,7 @@ func TestFederationService_ExchangeOAuth2Code_Branches(t *testing.T) {
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
 					return &UserIdentity{UserIdentityID: 1, UserID: 40, Provider: "google", Sub: "external-sub"}, nil
 				},
 				findByUserIDAndIDPIDFn: func(userID int64, idpID int64) (*UserIdentity, error) {
@@ -1502,7 +1507,7 @@ func TestFederationService_ExchangeOAuth2Code_Branches(t *testing.T) {
 			},
 			userRepo: &mockUserRepo{
 				findByIDFn: func(any, ...string) (*User, error) {
-					return &User{UserID: 40, UserUUID: uuid.New(), Email: "user@example.com"}, nil
+					return &User{UserID: 40, UserUUID: uuid.New(), Email: "user@example.com", Status: shared.StatusActive}, nil
 				},
 			},
 			clientRepo: &mockClientRepo{
@@ -1562,7 +1567,7 @@ func TestFederationService_LinkIdentity_ErrorPaths(t *testing.T) {
 			findByIdentifierFn: func(string) (*IdentityProvider, error) { return nil, nil },
 		}
 		svc := &federationService{idpRepo: idpRepo}
-		_, err := svc.LinkIdentity(context.Background(), 1, req)
+		_, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -1574,7 +1579,7 @@ func TestFederationService_LinkIdentity_ErrorPaths(t *testing.T) {
 			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 		}
 		svc := &federationService{idpRepo: idpRepo}
-		_, err := svc.LinkIdentity(context.Background(), 1, req)
+		_, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not configured for OIDC")
 	})
@@ -1595,7 +1600,7 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 		}}
 
-		_, err := svc.LinkIdentity(context.Background(), 1, req)
+		_, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "external token validation failed")
 	})
@@ -1607,7 +1612,7 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 		}}
 
-		_, err := svc.LinkIdentity(context.Background(), 1, req)
+		_, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "missing 'sub'")
 	})
@@ -1620,13 +1625,13 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByTenantAndSubFn: func(int64, string) (*UserIdentity, error) {
 					return nil, errors.New("lookup error")
 				},
 			},
 		}
 
-		_, err := svc.LinkIdentity(context.Background(), 1, req)
+		_, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "lookup error")
 	})
@@ -1639,13 +1644,13 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
+				findByTenantAndSubFn: func(int64, string) (*UserIdentity, error) {
 					return &UserIdentity{UserID: 99, Provider: "google", Sub: "external-sub"}, nil
 				},
 			},
 		}
 
-		_, err := svc.LinkIdentity(context.Background(), 1, req)
+		_, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "different account")
 	})
@@ -1658,13 +1663,13 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByTenantProviderAndSubFn: func(int64, string, string) (*UserIdentity, error) {
-					return &UserIdentity{UserID: 1, Provider: "google", Sub: "external-sub"}, nil
+				findByTenantAndSubFn: func(int64, string) (*UserIdentity, error) {
+					return &UserIdentity{UserID: 1, IdentityProviderID: 1, Provider: "google", Sub: "external-sub"}, nil
 				},
 			},
 		}
 
-		dto, err := svc.LinkIdentity(context.Background(), 1, req)
+		dto, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.NoError(t, err)
 		require.NotNil(t, dto)
 		assert.Equal(t, "google", dto.Provider)
@@ -1688,7 +1693,7 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 			},
 		}
 
-		_, err := svc.LinkIdentity(context.Background(), 1, req)
+		_, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to link identity")
 	})
@@ -1716,7 +1721,7 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 			},
 		}
 
-		dto, err := svc.LinkIdentity(context.Background(), 1, req)
+		dto, err := svc.LinkIdentity(context.Background(), 1, 1, req)
 		require.NoError(t, err)
 		assert.Equal(t, "google", dto.Provider)
 		assert.True(t, logged)
@@ -2069,14 +2074,14 @@ func TestFederationService_ResolveExistingUserIdentity_DisambiguatesMaintainerd(
 		return &federationService{
 			userRepo: &mockUserRepo{
 				findByIDFn: func(any, ...string) (*User, error) {
-					return &User{UserID: theUserID, UserUUID: uuid.New()}, nil
+					return &User{UserID: theUserID, UserUUID: uuid.New(), Status: shared.StatusActive}, nil
 				},
 			},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
-				// Keyed by sub — unambiguous even though both rows share the
-				// "maintainerd" provider slug.
-				findByTenantProviderAndSubFn: func(_ int64, provider, sub string) (*UserIdentity, error) {
-					if provider == shared.ProviderMaintainerd && sub == "external-sub" {
+				// Keyed by the issuing IdP id — unambiguous even though both rows
+				// share the "maintainerd" provider slug.
+				findByIDPAndSubFn: func(_ int64, idpID int64, sub string) (*UserIdentity, error) {
+					if idpID == externalIDID && sub == "external-sub" {
 						return externalIdentity, nil
 					}
 					return nil, nil
@@ -3088,4 +3093,319 @@ func TestFederationService_HandleEmailCollision(t *testing.T) {
 		svc := &federationService{}
 		assert.NoError(t, svc.handleEmailCollision(context.Background(), nil))
 	})
+}
+
+// ---------------------------------------------------------------------------
+// Identity lookup key (IDP-001) and account status (IDP-006)
+// ---------------------------------------------------------------------------
+
+// identityRows is a tiny user_identities table, so a test exercises the real
+// lookup keys instead of canned answers.
+type identityRows []UserIdentity
+
+func (rows identityRows) find(match func(UserIdentity) bool) *UserIdentity {
+	for _, r := range rows {
+		if match(r) {
+			found := r
+			return &found
+		}
+	}
+	return nil
+}
+
+func (rows identityRows) repo() *mockFederationUserIdentityRepo {
+	return &mockFederationUserIdentityRepo{
+		findByIDPAndSubFn: func(tenantID, idpID int64, sub string) (*UserIdentity, error) {
+			return rows.find(func(r UserIdentity) bool {
+				return r.TenantID == tenantID && r.IdentityProviderID == idpID && r.Sub == sub
+			}), nil
+		},
+		findByTenantAndSubFn: func(tenantID int64, sub string) (*UserIdentity, error) {
+			return rows.find(func(r UserIdentity) bool { return r.TenantID == tenantID && r.Sub == sub }), nil
+		},
+		findByUserIDAndIDPIDFn: func(userID, idpID int64) (*UserIdentity, error) {
+			return rows.find(func(r UserIdentity) bool { return r.UserID == userID && r.IdentityProviderID == idpID }), nil
+		},
+		// (tenant_id, sub) is the unique key (migration 030).
+		createIfAbsentFn: func(identity *UserIdentity) (*UserIdentity, bool, error) {
+			if owner := rows.find(func(r UserIdentity) bool { return r.TenantID == identity.TenantID && r.Sub == identity.Sub }); owner != nil {
+				return owner, false, nil
+			}
+			return identity, true, nil
+		},
+	}
+}
+
+// `sub` is unique only per issuer. A token from IdP P whose sub equals a user's
+// built-in sub (same "maintainerd" slug) or that user's sub at another IdP with
+// the same slug must never resolve to that user.
+func TestFederationService_SubFromAnotherIdPDoesNotResolveThatUser(t *testing.T) {
+	const victimID = int64(77)
+	victim := &User{UserID: victimID, UserUUID: uuid.New(), Status: shared.StatusActive}
+	userRepo := func() *mockUserRepo {
+		return &mockUserRepo{
+			findByIDFn: func(id any, _ ...string) (*User, error) {
+				if id == victimID {
+					return victim, nil
+				}
+				return nil, nil
+			},
+			createFn: func(u *User) (*User, error) {
+				u.UserID = 88
+				return u, nil
+			},
+		}
+	}
+
+	t.Run("token exchange: external maintainerd IdP cannot claim a built-in sub", func(t *testing.T) {
+		// Built-in identity of the victim: system IdP (id 1, see systemIDPStub).
+		rows := identityRows{{TenantID: 1, UserID: victimID, IdentityProviderID: 1, Provider: shared.ProviderMaintainerd, Sub: "victim-sub"}}
+		partner := activeOIDCProvider("partner")
+		setIDPConfigJSON(partner, jitOIDCConfigJSON())
+		partner.IdentityProviderID = 2
+		partner.Provider = shared.ProviderMaintainerd
+		partner.ProviderType = shared.IDPTypeEnterprise
+
+		stubOIDCClaims(t, map[string]interface{}{"sub": "victim-sub"})
+		stubFederationTokenHooks(t)
+		gdb, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		svc := &federationService{
+			db: gdb,
+			idpRepo: &mockIdentityProviderRepo{
+				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return partner, nil },
+				findSystemByTenantIDFn: systemIDPStub,
+			},
+			userIdentityRepo: rows.repo(),
+			userRepo:         userRepo(),
+			roleRepo:         &mockRoleRepo{},
+			clientRepo: &mockClientRepo{
+				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) { return federationClient(), nil },
+			},
+			authEventService: &mockAuthEventService{},
+		}
+
+		resp, err := svc.ExchangeExternalToken(context.Background(), FederationTokenRequestDTO{
+			ProviderIdentifier: "partner", ExternalToken: "tok", ClientID: "app",
+		})
+		require.Error(t, err)
+		assert.Nil(t, resp, "no tokens may be minted for the victim")
+		var conflict *apperror.ConflictError
+		assert.ErrorAs(t, err, &conflict)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("Mode B: second auth0 IdP cannot claim a user of the first", func(t *testing.T) {
+		rows := identityRows{{TenantID: 1, UserID: victimID, IdentityProviderID: 3, Provider: "auth0", Sub: "auth0|alice"}}
+		idpB := activeOIDCProvider("auth0-b")
+		idpB.IdentityProviderID = 4
+		idpB.Provider = "auth0"
+
+		stubOIDCClaims(t, map[string]interface{}{"sub": "auth0|alice"})
+		gdb, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		svc := &federationService{
+			db:               gdb,
+			idpRepo:          &mockIdentityProviderRepo{findSystemByTenantIDFn: systemIDPStub},
+			userIdentityRepo: rows.repo(),
+			userRepo:         userRepo(),
+		}
+
+		principal, err := svc.ResolvePrincipal(context.Background(), "tok", idpB, nil)
+		require.Error(t, err)
+		assert.Nil(t, principal)
+		assert.Contains(t, err.Error(), "JIT provisioning is disabled")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+// A non-active account must not sign in through any federation path, and the
+// refusal must come before any write (metadata refresh, session, tokens).
+func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
+	const userID = int64(30)
+	suspended := func() *mockUserRepo {
+		return &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) {
+			return &User{UserID: userID, UserUUID: uuid.New(), Status: "suspended"}, nil
+		}}
+	}
+	rows := identityRows{{UserIdentityID: 1, TenantID: 1, UserID: userID, IdentityProviderID: 1, Provider: "google", Sub: "external-sub"}}
+	// No UPDATE is expected: sqlmock fails ExpectationsWereMet on order, and the
+	// transaction must roll back without refreshing the victim's metadata.
+	expectRollbackOnly := func(t *testing.T) *gorm.DB {
+		gdb, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		t.Cleanup(func() { assert.NoError(t, mock.ExpectationsWereMet()) })
+		return gdb
+	}
+	assertNotActive := func(t *testing.T, err error) {
+		t.Helper()
+		require.Error(t, err)
+		var unauth *apperror.UnauthorizedError
+		require.ErrorAs(t, err, &unauth)
+		assert.Contains(t, err.Error(), "account is not active")
+	}
+
+	t.Run("token exchange", func(t *testing.T) {
+		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
+		stubFederationTokenHooks(t)
+		idp := activeOIDCProvider("idp-1")
+		svc := &federationService{
+			db:               expectRollbackOnly(t),
+			idpRepo:          &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil }, findSystemByTenantIDFn: systemIDPStub},
+			userIdentityRepo: rows.repo(),
+			userRepo:         suspended(),
+			clientRepo: &mockClientRepo{
+				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) { return federationClient(), nil },
+			},
+			authEventService: &mockAuthEventService{},
+		}
+		resp, err := svc.ExchangeExternalToken(context.Background(), FederationTokenRequestDTO{ProviderIdentifier: "idp-1", ExternalToken: "tok", ClientID: "app"})
+		assertNotActive(t, err)
+		assert.Nil(t, resp)
+	})
+
+	t.Run("OAuth2 callback", func(t *testing.T) {
+		stubOAuth2Userinfo(t, `{"sub":"external-sub"}`)
+		stubFederationTokenHooks(t)
+		idp := activeOIDCProvider("idp-1")
+		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","userinfo_endpoint":"https://auth.example.com/userinfo","token_endpoint":"https://auth.example.com/token"}`)))
+		svc := &federationService{
+			db:               expectRollbackOnly(t),
+			idpRepo:          &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil }},
+			userIdentityRepo: rows.repo(),
+			userRepo:         suspended(),
+			clientRepo: &mockClientRepo{
+				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) { return federationClient(), nil },
+			},
+		}
+		resp, err := svc.ExchangeOAuth2Code(context.Background(), FederationOAuth2CallbackDTO{ProviderIdentifier: "idp-1", Code: "c", RedirectURI: "https://example.com", ClientID: "app"})
+		assertNotActive(t, err)
+		assert.Nil(t, resp)
+	})
+
+	t.Run("broker login gets no session", func(t *testing.T) {
+		stubOAuth2Userinfo(t, `{"id":"external-sub"}`)
+		idp := activeOIDCProvider("idp-1")
+		idp.Provider = shared.IDPProviderFacebook
+		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","userinfo_endpoint":"https://auth.example.com/userinfo","token_endpoint":"https://auth.example.com/token"}`)))
+		sessions := &mockSessionService{}
+		svc := &federationService{
+			db:               expectRollbackOnly(t),
+			idpRepo:          &mockIdentityProviderRepo{findByIDFn: func(any, ...string) (*IdentityProvider, error) { return idp, nil }},
+			userIdentityRepo: rows.repo(),
+			userRepo:         suspended(),
+			sessionService:   sessions,
+		}
+		resolved, err := svc.ResolveBrokerUser(context.Background(), 1, "code", "", "", "https://example.com/cb", 10)
+		assertNotActive(t, err)
+		assert.Nil(t, resolved)
+	})
+
+	t.Run("Mode B principal", func(t *testing.T) {
+		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
+		svc := &federationService{
+			db:               expectRollbackOnly(t),
+			idpRepo:          &mockIdentityProviderRepo{findSystemByTenantIDFn: systemIDPStub},
+			userIdentityRepo: rows.repo(),
+			userRepo:         suspended(),
+		}
+		principal, err := svc.ResolvePrincipal(context.Background(), "tok", activeOIDCProvider("idp-1"), nil)
+		assertNotActive(t, err)
+		assert.Nil(t, principal)
+	})
+
+	t.Run("concurrent-create fallback", func(t *testing.T) {
+		svc := &federationService{userIdentityRepo: rows.repo(), userRepo: suspended()}
+		user, _, err := svc.resolveExistingUserIdentity(activeOIDCProvider("idp-1"), "external-sub", false)
+		assertNotActive(t, err)
+		assert.Nil(t, user)
+	})
+}
+
+// TOK-005 / OAU-001: tokens the federation exchange hands to a calling app are
+// that app's credential. They must carry oauth_issued so the hosted-login
+// session check refuses them unless the app is first-party.
+func TestFederationService_GenerateTokens_MarksAccessTokenOAuthIssued(t *testing.T) {
+	initTestJWTKeysService(t)
+	domain := "example.com"
+	identifier := "app"
+	client := &Client{Domain: &domain, Identifier: &identifier}
+
+	resp, err := (&federationService{}).generateTokens(context.Background(), "sub-1", &User{UserID: 1, UserUUID: uuid.New()}, client)
+	require.NoError(t, err)
+
+	claims := jwtlib.MapClaims{}
+	_, _, err = jwtlib.NewParser().ParseUnverified(resp.AccessToken, claims)
+	require.NoError(t, err)
+	assert.Equal(t, true, claims[middleware.OAuthIssuedClaim])
+}
+
+// IDP-004: the raw-token link must stay inside the caller's tenant, and only an
+// active provider may be linked. Nothing is written when refused.
+func TestFederationService_LinkIdentity_TenantAndStatus(t *testing.T) {
+	req := LinkIdentityRequestDTO{ProviderIdentifier: "idp-1", ExternalToken: "tok"}
+	newSvc := func(idp *IdentityProvider) *federationService {
+		gdb, _ := newMockGormDB(t) // no expectations: any write attempt fails
+		return &federationService{
+			db:      gdb,
+			idpRepo: &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil }},
+			userIdentityRepo: &mockFederationUserIdentityRepo{
+				createFn: func(*UserIdentity) (*UserIdentity, error) {
+					t.Fatal("no identity may be written")
+					return nil, nil
+				},
+			},
+		}
+	}
+
+	t.Run("provider of another tenant is not found", func(t *testing.T) {
+		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
+		idp := activeOIDCProvider("idp-1") // tenant 1
+		_, err := newSvc(idp).LinkIdentity(context.Background(), 5, 2, req)
+		var notFound *apperror.NotFoundError
+		require.ErrorAs(t, err, &notFound)
+	})
+
+	t.Run("inactive provider is refused", func(t *testing.T) {
+		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
+		idp := activeOIDCProvider("idp-1")
+		idp.Status = "inactive"
+		_, err := newSvc(idp).LinkIdentity(context.Background(), 5, 1, req)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "not active")
+	})
+
+	t.Run("token validation detail is not echoed", func(t *testing.T) {
+		orig := idpValidateOIDCToken
+		idpValidateOIDCToken = func(*federationService, context.Context, string, string, string) (map[string]interface{}, error) {
+			return nil, errors.New("OIDC discovery failed for https://10.0.0.1/: blocked")
+		}
+		t.Cleanup(func() { idpValidateOIDCToken = orig })
+		_, err := newSvc(activeOIDCProvider("idp-1")).LinkIdentity(context.Background(), 5, 1, req)
+		require.Error(t, err)
+		assert.NotContains(t, err.Error(), "10.0.0.1")
+	})
+}
+
+// IDP-007: Microsoft never sends email_verified and lets any Entra tenant admin
+// set `email`, so its email is trusted only when xms_edov proves the domain.
+func TestFederationService_MicrosoftEmailTrust(t *testing.T) {
+	microsoft := &IdentityProvider{Provider: shared.IDPProviderMicrosoft, ProviderType: shared.IDPTypeEnterprise}
+
+	meta := extractMetadata(map[string]interface{}{"email": "ceo@victim.com"}, nil)
+	assert.False(t, resolveFederatedEmailVerified(microsoft, "ceo@victim.com", meta),
+		"Entra email without xms_edov must not be verified")
+
+	meta = extractMetadata(map[string]interface{}{"email": "ceo@victim.com", "xms_edov": true}, nil)
+	assert.True(t, resolveFederatedEmailVerified(microsoft, "ceo@victim.com", meta))
+
+	meta = extractMetadata(map[string]interface{}{"email": "ceo@victim.com", "xms_edov": false}, nil)
+	assert.False(t, resolveFederatedEmailVerified(microsoft, "ceo@victim.com", meta))
+
+	// Other enterprise providers that omit the claim keep their trust.
+	okta := &IdentityProvider{Provider: "okta", ProviderType: shared.IDPTypeEnterprise}
+	assert.True(t, resolveFederatedEmailVerified(okta, "u@corp.com", extractMetadata(map[string]interface{}{"email": "u@corp.com"}, nil)))
 }

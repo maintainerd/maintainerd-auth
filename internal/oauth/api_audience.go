@@ -84,7 +84,7 @@ func resolveRequestedAudience(db *gorm.DB, client *Client, audience, resource st
 	if client == nil {
 		return "", newOAuthInvalidTarget("the requested audience could not be verified")
 	}
-	if oerr := verifyClientAudience(db, client.TenantID, client.ClientID, target); oerr != nil {
+	if oerr := VerifyClientAudience(db, client.TenantID, client.ClientID, target); oerr != nil {
 		return "", oerr
 	}
 	return target, nil
@@ -127,24 +127,18 @@ func normalizeRequestedTarget(audience, resource string) (string, *apperror.OAut
 	return target, nil
 }
 
-// verifyClientAudience reports whether `target` is an audience this client may
+// VerifyClientAudience reports whether `target` is an audience this client may
 // be issued a token for: a registered API that is (a) in the client's own
 // tenant, (b) active and not soft-deleted, and (c) linked to the client through
 // client_apis.
 //
-// Deliberately NOT exported, and neither is normalizeRequestedTarget. An earlier
-// pass exported both plus a ResolveWorkloadAudience wrapper so the keyless
-// workload-identity path "would not grow its own copy" of the audience rule; the
-// federation package grew one anyway (federation.resolveWorkloadAudience), the
-// wrapper ended up with no caller, and the two rules drifted apart — the live one
-// admits only the federation's registered audience while the dead one also
-// admitted any client_apis-linked target. Two answers to one security question,
-// with the looser one unreachable and therefore unreviewed, is worse than one
-// answer. The federation rule is the stricter and is the one that runs; this
-// helper now serves only the credentialed RFC 8693 / RFC 8707 path in this
-// package. Export it again only by making federation delegate to it and deleting
-// the local copy in the same change.
-func verifyClientAudience(db *gorm.DB, tenantID, clientID int64, target string) *apperror.OAuthError {
+// It is the ONE audience rule. The keyless workload-identity path delegates to it
+// through federation.ClientAudienceVerifier (wired in internal/app), both when a
+// federation is written and at mint time; federation.resolveWorkloadAudience only
+// checks that a caller-requested target equals the federation's audience.
+// API identifiers are unique per tenant only, so resource servers must check
+// tenant_id as well as aud.
+func VerifyClientAudience(db *gorm.DB, tenantID, clientID int64, target string) *apperror.OAuthError {
 	// A blank target or a missing handle is not "no restriction": it is an
 	// audience nobody checked, and stamping it would tell a resource server the
 	// token was meant for it on no evidence at all.

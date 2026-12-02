@@ -103,24 +103,41 @@ type WorkloadIdentityFederationService interface {
 }
 
 type workloadIdentityFederationService struct {
-	db       *gorm.DB
-	repo     WorkloadIdentityFederationRepository
-	auditor  ExchangeAuditor
-	provider *providerCache
+	db        *gorm.DB
+	repo      WorkloadIdentityFederationRepository
+	auditor   ExchangeAuditor
+	audiences ClientAudienceVerifier
+	provider  *providerCache
 }
 
-// NewWorkloadIdentityFederationService creates a new service. auditor may be nil.
+// NewWorkloadIdentityFederationService creates a new service. auditor may be nil;
+// audiences may not (a nil verifier refuses every federation audience).
 func NewWorkloadIdentityFederationService(
 	db *gorm.DB,
 	repo WorkloadIdentityFederationRepository,
 	auditor ExchangeAuditor,
+	audiences ClientAudienceVerifier,
 ) WorkloadIdentityFederationService {
 	return &workloadIdentityFederationService{
-		db:       db,
-		repo:     repo,
-		auditor:  auditor,
-		provider: newProviderCache(),
+		db:        db,
+		repo:      repo,
+		auditor:   auditor,
+		audiences: audiences,
+		provider:  newProviderCache(),
 	}
+}
+
+const errWIFAudienceNotLinked = "audience must be the identifier of an active API in this tenant that is linked to the federation's client"
+
+// verifyIssuedAudience applies the credentialed grants' audience rule to the
+// audience a federation mints for (IAM-004). federation.audience is free text the
+// tenant admin types; without this a federation could mint platform-signed
+// tokens addressed to another tenant's or a platform API.
+func (s *workloadIdentityFederationService) verifyIssuedAudience(tenantID, clientID int64, audience string) error {
+	if s.audiences == nil {
+		return errors.New("no audience verifier is wired")
+	}
+	return s.audiences.VerifyClientAudience(tenantID, clientID, audience)
 }
 
 func toServiceResult(f *WorkloadIdentityFederation, clientUUID uuid.UUID) WorkloadIdentityFederationServiceDataResult {
@@ -307,6 +324,9 @@ func (s *workloadIdentityFederationService) Create(ctx context.Context, tenantID
 	if client.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("client is not active")
 	}
+	if err := s.verifyIssuedAudience(tenantID, client.ClientID, in.Audience); err != nil {
+		return nil, apperror.NewValidation(errWIFAudienceNotLinked)
+	}
 
 	// Validate the issuer is a reachable OIDC issuer (extracts the JWKS URI).
 	if err := s.probeIssuer(ctx, in.IssuerURL); err != nil {
@@ -370,6 +390,9 @@ func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID
 	}
 	if f == nil {
 		return nil, apperror.NewNotFoundWithReason("workload identity federation not found")
+	}
+	if err := s.verifyIssuedAudience(tenantID, f.ClientID, in.Audience); err != nil {
+		return nil, apperror.NewValidation(errWIFAudienceNotLinked)
 	}
 
 	// Re-probe only when the issuer changed to avoid an unnecessary network call.

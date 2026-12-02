@@ -56,6 +56,13 @@ type ExchangeAuditEntry struct {
 	CreatedAt          time.Time
 }
 
+// ClientAudienceVerifier is the single audience rule every credentialed grant
+// applies (oauth.VerifyClientAudience): target must be an active API in tenantID,
+// linked to clientID through client_apis. nil means allowed.
+type ClientAudienceVerifier interface {
+	VerifyClientAudience(tenantID, clientID int64, target string) error
+}
+
 // ExchangeAuditor records workload token exchange events for audit
 // (oauth_token_exchanges, section 3.20). Best-effort — a recording failure
 // must never block a valid exchange.

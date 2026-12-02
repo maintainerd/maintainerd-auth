@@ -506,7 +506,7 @@ type EnsureConsoleClientRequestDTO struct {
 	// APIIdentifiers are the registered APIs this console may request a token for
 	// (apis.identifier). Without the client_apis link they produce, the token
 	// endpoint refuses the audience as invalid_target — see
-	// oauth.verifyClientAudience — so the console signs in and still cannot call
+	// oauth.VerifyClientAudience — so the console signs in and still cannot call
 	// anything.
 	APIIdentifiers []string
 }
@@ -614,7 +614,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		// Grant the APIs this console may request a token for. Without it the whole
 		// authorization-code flow completes and the EXCHANGE fails: the token
 		// endpoint only stamps an `aud` the client is linked to through client_apis
-		// (oauth.verifyClientAudience), so an unlinked audience is invalid_target.
+		// (oauth.VerifyClientAudience), so an unlinked audience is invalid_target.
 		if err := ensureConsoleAPIGrants(tx, sysTenant.TenantID, record.ClientID, req.APIIdentifiers); err != nil {
 			return err
 		}

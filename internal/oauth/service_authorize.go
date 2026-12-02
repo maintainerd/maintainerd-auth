@@ -230,6 +230,11 @@ func NewOAuthAuthorizeService(
 	}
 }
 
+// clientNotForThisHost is the error description when a client_id exists but
+// belongs to another tenant than the login host the browser is on (OAU-015): it
+// points the integrator at the {tenant}.identity host instead of at a typo.
+const clientNotForThisHost = "client_id is not registered for the tenant of this login host"
+
 // Authorize implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthorizeRequestDTO, userID int64, tenantID int64) (*OAuthAuthorizeResult, *apperror.OAuthError) {
 	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.authorize")
@@ -267,7 +272,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	if requestTenantID, ok := resolveRequestTenantID(ctx); ok {
 		if client.TenantID != requestTenantID {
 			span.SetStatus(codes.Error, "client request-tenant mismatch")
-			return nil, apperror.NewOAuthInvalidRequest("unknown client_id")
+			return nil, apperror.NewOAuthInvalidRequest(clientNotForThisHost)
 		}
 	} else if client.TenantID != tenantID {
 		span.SetStatus(codes.Error, "client tenant mismatch")
@@ -500,7 +505,7 @@ func (s *oauthAuthorizeService) PrepareAuthorize(ctx context.Context, req OAuthA
 	if requestTenantID, ok := resolveRequestTenantID(ctx); ok {
 		if client.TenantID != requestTenantID {
 			span.SetStatus(codes.Error, "client request-tenant mismatch")
-			return apperror.NewOAuthInvalidRequest("unknown client_id")
+			return apperror.NewOAuthInvalidRequest(clientNotForThisHost)
 		}
 	}
 	if oerr := s.validateRedirectURI(client, req.RedirectURI); oerr != nil {

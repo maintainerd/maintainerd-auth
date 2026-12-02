@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
@@ -121,10 +122,11 @@ func OAuthPublicRoute(
 		// Token endpoint — existing grants
 		tokenEndpoint := func(w http.ResponseWriter, req *http.Request) {
 			if err := req.ParseForm(); err != nil {
-				w.WriteHeader(http.StatusBadRequest)
+				apperror.NewOAuthInvalidRequest("invalid form data").WriteJSON(w)
 				return
 			}
-			switch req.FormValue("grant_type") {
+			// Body only (RFC 6749 §3.2): a query grant_type must not pick the handler.
+			switch req.PostFormValue("grant_type") {
 			case "urn:ietf:params:oauth:grant-type:token-exchange":
 				tokenExchangeHandler.Exchange(w, req)
 			case "urn:ietf:params:oauth:grant-type:device_code":

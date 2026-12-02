@@ -83,7 +83,7 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := req.Validate(); err != nil {
-		resp.ValidationError(w, err)
+		writeOAuthValidationError(w, err)
 		return
 	}
 

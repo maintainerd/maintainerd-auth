@@ -79,7 +79,8 @@ func (h *OAuthTokenHandler) Token(w http.ResponseWriter, r *http.Request) {
 			if h.nonceManager != nil {
 				h.nonceManager.SetNonceHeader(w)
 			}
-			oerr := apperror.NewOAuthInvalidRequest("invalid_dpop_proof: " + err.Error())
+			// RFC 9449 §5: invalid_dpop_proof is its own error code.
+			oerr := &apperror.OAuthError{Code: "invalid_dpop_proof", Description: err.Error(), StatusCode: http.StatusBadRequest}
 			oerr.WriteJSON(w)
 			return
 		}

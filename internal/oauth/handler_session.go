@@ -3,6 +3,7 @@ package oauth
 import (
 	"net/http"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
@@ -24,7 +25,7 @@ func (h *OAuthSessionHandler) EndSession(w http.ResponseWriter, r *http.Request)
 
 	if r.Method == http.MethodPost {
 		if err := r.ParseForm(); err != nil {
-			resp.Error(w, http.StatusBadRequest, "invalid form data")
+			apperror.NewOAuthInvalidRequest("invalid form data").WriteJSON(w)
 			return
 		}
 		idTokenHint = r.FormValue("id_token_hint")
@@ -69,7 +70,7 @@ func (h *OAuthSessionHandler) EndSession(w http.ResponseWriter, r *http.Request)
 // (OIDC Back-Channel Logout 1.0 §2.5).
 func (h *OAuthSessionHandler) BackchannelLogout(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		resp.Error(w, http.StatusBadRequest, "invalid form data")
+		apperror.NewOAuthInvalidRequest("invalid form data").WriteJSON(w)
 		return
 	}
 
@@ -78,7 +79,7 @@ func (h *OAuthSessionHandler) BackchannelLogout(w http.ResponseWriter, r *http.R
 	}
 
 	if err := req.Validate(); err != nil {
-		resp.ValidationError(w, err)
+		writeOAuthValidationError(w, err)
 		return
 	}
 

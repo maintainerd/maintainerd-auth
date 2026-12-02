@@ -89,3 +89,31 @@ func TestOAuthDiscoveryHandler_JWKS(t *testing.T) {
 func TestBase64URLEncodeUint(t *testing.T) {
 	assert.Equal(t, base64.RawURLEncoding.EncodeToString([]byte{1, 0, 1}), base64URLEncodeUint(big.NewInt(65537)))
 }
+
+// OAU-002: the browser-facing endpoints (authorization, end-session) must point
+// at the hosted login SPA, which a top-level navigation can use. The API routes
+// under the issuer answer with JSON (authorize) or demand a bearer (end_session).
+func TestOAuthDiscoveryHandler_BrowserEndpointsPointAtHostedLogin(t *testing.T) {
+	origHost, origIdentity := config.AppPublicHostname, config.AppFrontendIdentityHostname
+	config.AppPublicHostname = "https://identity-api.example.com"
+	config.AppFrontendIdentityHostname = "https://identity.example.com"
+	defer func() { config.AppPublicHostname, config.AppFrontendIdentityHostname = origHost, origIdentity }()
+
+	h := NewOAuthDiscoveryHandler(nil)
+
+	w := httptest.NewRecorder()
+	h.Discovery(w, httptest.NewRequest(http.MethodGet, "/.well-known/openid-configuration", nil))
+	var oidc OAuthDiscoveryResponseDTO
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&oidc))
+	assert.Equal(t, "https://identity-api.example.com", oidc.Issuer)
+	assert.Equal(t, "https://identity.example.com/oauth/authorize", oidc.AuthorizationEndpoint)
+	assert.Equal(t, "https://identity.example.com/oauth/end_session", oidc.EndSessionEndpoint)
+	assert.Equal(t, "https://identity-api.example.com/api/v1/oauth/token", oidc.TokenEndpoint)
+
+	w = httptest.NewRecorder()
+	h.AuthorizationServerMetadata(w, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil))
+	var as OAuthAuthorizationServerMetadataDTO
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&as))
+	assert.Equal(t, "https://identity.example.com/oauth/authorize", as.AuthorizationEndpoint)
+	assert.Equal(t, "https://identity.example.com/oauth/end_session", as.EndSessionEndpoint)
+}

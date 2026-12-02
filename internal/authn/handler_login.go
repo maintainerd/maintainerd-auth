@@ -388,23 +388,9 @@ func (h *LoginHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	resp.Success(w, nil, "Logout successful")
 }
 
-func extractAccessToken(r *http.Request) string {
-	for _, name := range []string{"access_token", "__Host-access_token", "__Secure-access_token"} {
-		if cookie, err := r.Cookie(name); err == nil {
-			return cookie.Value
-		}
-	}
-	return ""
-}
+func extractAccessToken(r *http.Request) string { return cookie.AccessTokenFromRequest(r) }
 
-func extractRefreshToken(r *http.Request) string {
-	for _, name := range []string{"refresh_token", "__Secure-refresh_token"} {
-		if cookie, err := r.Cookie(name); err == nil {
-			return cookie.Value
-		}
-	}
-	return ""
-}
+func extractRefreshToken(r *http.Request) string { return cookie.RefreshTokenFromRequest(r) }
 
 // RefreshToken exchanges a refresh token for a fresh access/id/refresh token set.
 //

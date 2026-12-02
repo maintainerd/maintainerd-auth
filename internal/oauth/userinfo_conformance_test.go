@@ -32,7 +32,9 @@ func TestUserInfoRoute_PostAndBearerChallenge(t *testing.T) {
 		w := httptest.NewRecorder()
 		public.ServeHTTP(w, httptest.NewRequest(method, "/oauth/userinfo", nil))
 		assert.Equal(t, http.StatusUnauthorized, w.Code, method)
-		assert.Equal(t, `Bearer error="invalid_token"`, w.Header().Get("WWW-Authenticate"), method)
+		// No credentials: RFC 6750 §3.1 challenge without an error code
+		// (JWTAuthMiddleware sets it, TOK-018).
+		assert.Contains(t, w.Header().Get("WWW-Authenticate"), "Bearer", method)
 	}
 }
 

@@ -244,7 +244,7 @@ func TestLoginHandler_Logout_WithAccessTokenCookie(t *testing.T) {
 	}
 	h := NewLoginHandler(svc)
 	r := withSecurityCtx(httptest.NewRequest(http.MethodPost, "/logout", nil))
-	r.AddCookie(&http.Cookie{Name: "access_token", Value: "cookie-token"})
+	r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: "cookie-token"})
 	w := httptest.NewRecorder()
 
 	h.Logout(w, r)
@@ -261,7 +261,7 @@ func TestLoginHandler_Logout_ServiceError(t *testing.T) {
 	}
 	h := NewLoginHandler(svc)
 	r := withSecurityCtx(httptest.NewRequest(http.MethodPost, "/logout", nil))
-	r.AddCookie(&http.Cookie{Name: "access_token", Value: "cookie-token"})
+	r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: "cookie-token"})
 	w := httptest.NewRecorder()
 
 	h.Logout(w, r)
@@ -272,7 +272,7 @@ func TestLoginHandler_Logout_ServiceError(t *testing.T) {
 
 func TestExtractAccessToken_WithCookie(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r.AddCookie(&http.Cookie{Name: "access_token", Value: "cookie-token"})
+	r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: "cookie-token"})
 
 	assert.Equal(t, "cookie-token", extractAccessToken(r))
 }

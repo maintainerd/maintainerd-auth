@@ -184,7 +184,9 @@ func TestRequireFirstPartyClientChecksCookieBorneTokens(t *testing.T) {
 		return w.Code
 	}
 
-	for _, cookieName := range []string{"access_token", "__Host-access_token", "__Secure-access_token"} {
+	// Only the cookie this deployment issues is read (TOK-014); the others
+	// never reach the token check at all.
+	for _, cookieName := range []string{"__Host-access_token"} {
 		t.Run("third-party refused via "+cookieName, func(t *testing.T) {
 			if code := viaCookie(t, cookieName, mint(t, thirdParty)); code != http.StatusForbidden {
 				t.Fatalf("a third-party token in %s must be refused, got %d", cookieName, code)
@@ -194,7 +196,7 @@ func TestRequireFirstPartyClientChecksCookieBorneTokens(t *testing.T) {
 
 	// The hosted login app authenticates by cookie and must keep working.
 	t.Run("first-party cookie session still passes", func(t *testing.T) {
-		if code := viaCookie(t, "access_token", mint(t, firstParty)); code != http.StatusOK {
+		if code := viaCookie(t, "__Host-access_token", mint(t, firstParty)); code != http.StatusOK {
 			t.Fatalf("expected 200 for a first-party cookie session, got %d", code)
 		}
 	})

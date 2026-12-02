@@ -63,7 +63,7 @@ func RequireManagementClient(resolver ManagementClientResolver) func(http.Handle
 			// management-client allowlist.
 			if clientID == "" || audience == "" || audience != clientID ||
 				!resolver.IsManagementClient(r.Context(), clientID) {
-				resp.Error(w, http.StatusForbidden, "token is not valid for the management API")
+				resp.ErrorWithCode(w, http.StatusForbidden, "insufficient_scope", "token is not valid for the management API")
 				return
 			}
 

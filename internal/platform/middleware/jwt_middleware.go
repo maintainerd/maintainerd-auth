@@ -2,6 +2,9 @@ package middleware
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -99,16 +102,14 @@ func JWTAuthMiddleware(next http.Handler) http.Handler {
 			}
 		}
 		if token == "" {
-			for _, name := range []string{"access_token", "__Host-access_token", "__Secure-access_token"} {
-				if cookie, err := r.Cookie(name); err == nil {
-					token = cookie.Value
-					scheme = "cookie"
-					break
-				}
+			if v := cookie.AccessTokenFromRequest(r); v != "" {
+				token, scheme = v, "cookie"
 			}
 		}
 
 		if token == "" {
+			// RFC 6750 §3.1: no credentials → a challenge without an error code.
+			w.Header().Set("WWW-Authenticate", `Bearer realm="`+config.AppPublicHostname+`"`)
 			resp.Error(w, http.StatusUnauthorized, "No valid authentication found")
 			return
 		}
@@ -118,14 +119,14 @@ func JWTAuthMiddleware(next http.Handler) http.Handler {
 		// see jwt.ValidateAccessTokenWithContext.
 		rawClaims, err := jwt.ValidateAccessTokenWithContext(r.Context(), token)
 		if err != nil {
-			resp.Error(w, http.StatusUnauthorized, "Invalid or expired token", err.Error())
+			writeInvalidToken(w, r, scheme, err)
 			return
 		}
 
 		// A token carrying cnf.jkt is bound to a key and is only valid alongside a
 		// proof of possession of that key.
 		if err := enforceDPoPBinding(r, scheme, token, rawClaims); err != nil {
-			resp.Error(w, http.StatusUnauthorized, "Invalid token", err.Error())
+			writeInvalidToken(w, r, "dpop", err)
 			return
 		}
 
@@ -133,6 +134,20 @@ func JWTAuthMiddleware(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), jwtKey{}, claims)))
 	})
+}
+
+// writeInvalidToken answers a rejected token with an RFC 6750 / RFC 9449
+// challenge and a generic body. The cause stays in the server log: it can name
+// an unknown kid, a rejected issuer or the revocation store's connection error,
+// which is an oracle for an attacker and noise for a client (TOK-018).
+func writeInvalidToken(w http.ResponseWriter, r *http.Request, scheme string, cause error) {
+	challenge := "Bearer"
+	if scheme == "dpop" {
+		challenge = "DPoP"
+	}
+	w.Header().Set("WWW-Authenticate", challenge+` realm="`+config.AppPublicHostname+`", error="invalid_token"`)
+	slog.InfoContext(r.Context(), "access token rejected", "path", r.URL.Path, "error", cause)
+	resp.ErrorWithCode(w, http.StatusUnauthorized, "invalid_token", "Invalid or expired token")
 }
 
 // buildJWTClaims maps validated raw token claims onto the typed JWTClaims used

@@ -46,7 +46,7 @@ func TestLoginHandler_RefreshToken_FromCookie(t *testing.T) {
 	}
 	h := NewLoginHandler(svc)
 	r := withSecurityCtx(newLoginRequest(t, http.MethodPost, "/refresh-token", nil))
-	r.AddCookie(&http.Cookie{Name: "refresh_token", Value: "rt-cookie"})
+	r.AddCookie(&http.Cookie{Name: "__Secure-refresh_token", Value: "rt-cookie"})
 	w := httptest.NewRecorder()
 	h.RefreshToken(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -97,7 +97,7 @@ func TestLoginHandler_RefreshToken_BodyTakesPrecedenceOverCookie(t *testing.T) {
 	}
 	h := NewLoginHandler(svc)
 	r := withSecurityCtx(newLoginRequest(t, http.MethodPost, "/refresh-token", RefreshTokenRequestDTO{RefreshToken: "from-body"}))
-	r.AddCookie(&http.Cookie{Name: "refresh_token", Value: "from-cookie"})
+	r.AddCookie(&http.Cookie{Name: "__Secure-refresh_token", Value: "from-cookie"})
 	w := httptest.NewRecorder()
 	h.RefreshToken(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)

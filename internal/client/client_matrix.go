@@ -1,6 +1,9 @@
 package client
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
@@ -63,6 +66,16 @@ func ValidateClientOAuthMatrix(clientType, authMethod string, grantTypes, allowe
 		return apperror.NewValidation(
 			"token_endpoint_auth_method \"" + authMethod +
 				"\" requires mutual-TLS client authentication, which this server does not implement yet")
+	}
+
+	// A wildcard scope ("*", "*:*") grants nothing at this server, but resource
+	// servers and SDKs that read scope as authority treat it as every
+	// permission, so an operator with client:update could mint an admin
+	// token for every user of the client (ECO-019).
+	for _, scope := range allowedScopes {
+		if t := strings.TrimSpace(scope); strings.Contains(t, "*") && strings.Trim(t, "*:") == "" {
+			return apperror.NewValidation("allowed_scopes may not contain a wildcard scope (" + strconv.Quote(scope) + "); list the scopes the client may request")
+		}
 	}
 
 	// The core rule: no credential means the client must be one that cannot hold

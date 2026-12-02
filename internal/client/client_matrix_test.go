@@ -17,6 +17,17 @@ func TestValidateClientOAuthMatrix(t *testing.T) {
 	clientCreds := []string{GrantTypeClientCredentials}
 	scopes := []string{"api:read"}
 
+	// ECO-019: a wildcard scope reads as every permission to resource servers
+	// and SDKs that treat scope as authority.
+	t.Run("rejects a wildcard allowed scope", func(t *testing.T) {
+		for _, wild := range []string{"*", "*:*", " ** "} {
+			err := ValidateClientOAuthMatrix(shared.ClientTypeM2M, TokenAuthMethodSecretBasic, clientCreds, []string{"api:read", wild}, true, false)
+			require.Error(t, err, wild)
+			assert.Contains(t, err.Error(), "wildcard", wild)
+		}
+		assert.NoError(t, ValidateClientOAuthMatrix(shared.ClientTypeM2M, TokenAuthMethodSecretBasic, clientCreds, []string{"api:*"}, true, false))
+	})
+
 	t.Run("rejects none on a confidential client", func(t *testing.T) {
 		for _, clientType := range []string{shared.ClientTypeTraditional, shared.ClientTypeM2M} {
 			err := ValidateClientOAuthMatrix(clientType, TokenAuthMethodNone, nil, nil, false, false)

@@ -39,7 +39,7 @@ metadata:
   annotations:
     nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
     nginx.ingress.kubernetes.io/proxy-buffers-number: "4"
-    nginx.ingress.kubernetes.io/proxy-body-size: "10m"   # match the app's 10MB request cap
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"   # the app caps JSON bodies at 1 MiB; raise it only on the upload location (profile picture, 10m)
 ```
 
 **Plain nginx edge** (http/server context):

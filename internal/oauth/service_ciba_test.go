@@ -564,7 +564,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 
 		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
-		assert.Equal(t, "server_error", oerr.Code)
+		assert.Equal(t, "invalid_grant", oerr.Code)
 	})
 
 	t.Run("expired", func(t *testing.T) {

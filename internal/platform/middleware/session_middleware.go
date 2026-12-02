@@ -68,8 +68,19 @@ var sessionlessSubjectTypes = map[string]struct{}{
 }
 
 func validateSessionWith(svc SessionValidator, w http.ResponseWriter, r *http.Request) bool {
+	if status, msg := checkSession(svc, r); status != 0 {
+		resp.Error(w, status, msg)
+		return false
+	}
+	return true
+}
+
+// checkSession is validateSessionWith without the response: it returns the
+// HTTP status and message to refuse with, or 0 when the session is live. The
+// optional-auth path uses it to treat a dead session as no session (OAU-005).
+func checkSession(svc SessionValidator, r *http.Request) (int, string) {
 	if svc == nil {
-		return true
+		return 0, ""
 	}
 	claims := JWTClaimsFromRequest(r)
 	sessionID := ""
@@ -88,34 +99,29 @@ func validateSessionWith(svc SessionValidator, w http.ResponseWriter, r *http.Re
 		// lifetime. Fail closed instead, except for the grant types above that
 		// have no session by construction.
 		if claims != nil && !isSessionlessSubject(claims.SubjectType) {
-			resp.Error(w, http.StatusUnauthorized, "Token is not bound to a session")
-			return false
+			return http.StatusUnauthorized, "Token is not bound to a session"
 		}
-		return true
+		return 0, ""
 	}
 
 	sessionUUID, err := uuid.Parse(sessionID)
 	if err != nil {
-		resp.Error(w, http.StatusBadRequest, "Invalid session ID format")
-		return false
+		return http.StatusBadRequest, "Invalid session ID format"
 	}
 
 	auth := AuthFromRequest(r)
 	if auth.User == nil {
-		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return false
+		return http.StatusUnauthorized, "Unauthorized"
 	}
 
 	if err := svc.ValidateAndTouch(r.Context(), sessionUUID, auth.User.UserID); err != nil {
 		var unauth *apperror.UnauthorizedError
 		if errors.As(err, &unauth) {
-			resp.Error(w, http.StatusUnauthorized, err.Error())
-			return false
+			return http.StatusUnauthorized, err.Error()
 		}
-		resp.Error(w, http.StatusInternalServerError, "Session validation failed")
-		return false
+		return http.StatusInternalServerError, "Session validation failed"
 	}
-	return true
+	return 0, ""
 }
 
 // isSessionlessSubject reports whether a token's sub_type marks it as one that

@@ -235,6 +235,7 @@ func mapUserToOAuthUser(u *user.User) *oauth.User {
 	return &authctx.AuthUser{
 		UserID:          u.UserID,
 		UserUUID:        u.UserUUID,
+		Status:          u.Status, // OAU-005: token grants refuse an inactive account
 		Roles:           roles,
 		Email:           u.Email,
 		IsEmailVerified: u.IsEmailVerified,

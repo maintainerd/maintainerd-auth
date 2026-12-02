@@ -302,10 +302,22 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 
 	// Get user for ID token profile claims.
 	user, err := s.userRepo.FindByID(authCode.UserID)
-	if err != nil || user == nil {
+	if err != nil {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "user not found")
+		span.SetStatus(codes.Error, "user lookup failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if !userMayGetTokens(user) {
+		span.SetStatus(codes.Error, "user not active")
+		return nil, apperror.NewOAuthInvalidGrant("the user account is not active")
+	}
+	// The code carries the browser session it was issued from; a logout or
+	// "sign out everywhere" between issuance and redemption ends it (OAU-005).
+	if authCode.UserSessionUUID != nil && s.sessionValidator != nil {
+		if err := s.sessionValidator.ValidateAndTouch(ctx, *authCode.UserSessionUUID, authCode.UserID); err != nil {
+			span.SetStatus(codes.Error, "session no longer valid")
+			return nil, apperror.NewOAuthInvalidGrant("the session for this authorization code has ended")
+		}
 	}
 
 	// RFC 8707 §2.2: the client may name the resource server this token is for.
@@ -510,8 +522,11 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 
 		// Get user for profile claims.
 		user, err := s.userRepo.FindByID(storedToken.UserID)
-		if err != nil || user == nil {
-			return fmt.Errorf("user not found: %w", err)
+		if err != nil {
+			return fmt.Errorf("user lookup: %w", err)
+		}
+		if !userMayGetTokens(user) {
+			return apperror.NewOAuthInvalidGrant("the user account is not active")
 		}
 
 		// Use the same scope unless a narrower scope was requested.
@@ -1199,6 +1214,14 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 // exists, since a user must have an identity to participate in an OAuth flow.
 func (s *oauthTokenService) resolveUserSub(userID, clientID int64) (string, error) {
 	return resolveUserSub(s.userIdentityRepo, userID, clientID)
+}
+
+// userMayGetTokens reports whether tokens may still be minted for u. A code,
+// refresh token, device code or CIBA request saved before the account was
+// disabled or deleted must not outlive it (OAU-005). An empty status counts as
+// active, as in the middleware's userStatusGrantsAccess.
+func userMayGetTokens(u *User) bool {
+	return u != nil && (u.Status == "" || u.Status == shared.StatusActive)
 }
 
 // resolveUserSub is shared by every user grant (code, refresh, device, CIBA),

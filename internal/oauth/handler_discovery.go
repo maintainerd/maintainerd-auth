@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math/big"
 	"net/http"
+	"sort"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -37,6 +38,17 @@ func hostedLoginURL(path string) string {
 	return shared.FrontendURL(shared.FrontendSurfaceIdentity, "", true, path)
 }
 
+// supportedScopes is the baseline every client gets without an allow-list,
+// so discovery lists exactly what the server grants by default (OAU-030).
+func supportedScopes() []string {
+	scopes := make([]string, 0, len(baselineScopes))
+	for s := range baselineScopes {
+		scopes = append(scopes, s)
+	}
+	sort.Strings(scopes)
+	return scopes
+}
+
 // Discovery handles GET /.well-known/openid-configuration (OIDC Discovery 1.0).
 func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request) {
 	issuer := jwt.TokenIssuer("")
@@ -53,7 +65,7 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 		PAREndpoint:                 issuer + "/api/v1/oauth/par",
 		DeviceAuthorizationEndpoint: issuer + "/api/v1/oauth/device_authorization",
 		BCAuthorizeEndpoint:         issuer + "/api/v1/oauth/ciba",
-		ScopesSupported:             []string{"openid", "profile", "email", "offline_access"},
+		ScopesSupported:             supportedScopes(),
 		ResponseTypesSupp:           []string{"code"},
 		ResponseModesSupported:      []string{"query"},
 		GrantTypesSupported: []string{
@@ -77,12 +89,15 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 			"name", "picture", "updated_at",
 		},
 		CodeChallengeMethods: []string{"S256"},
-		// The JAR `request` parameter is not implemented; `request_uri` is, through
-		// PAR (RFC 9126). Advertising both accurately is what stops an RP silently
-		// having its signed request object ignored.
+		// Request objects are not implemented, by value (`request`) or by an
+		// RP-hosted reference (`request_uri`, which is what this OIDC member
+		// means); only PAR's urn request_uri works, advertised by the PAR
+		// endpoint (OAU-030).
 		RequestParameterSupported:    false,
-		RequestURIParameterSupported: true,
+		RequestURIParameterSupported: false,
 		DPoPSigningAlgValues:         []string{"RS256", "RS384", "RS512", "ES256", "ES384", "ES512"},
+		// REQUIRED with backchannel_authentication_endpoint (CIBA Core §4).
+		BackchannelTokenDeliveryModes: []string{"poll"},
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -115,7 +130,7 @@ func (h *OAuthDiscoveryHandler) AuthorizationServerMetadata(w http.ResponseWrite
 		// mounted on the public plane.
 		EndSessionEndpoint:     hostedLoginURL("/oauth/end_session"),
 		BCAuthorizeEndpoint:    issuer + "/api/v1/oauth/ciba",
-		ScopesSupported:        []string{"openid", "profile", "email", "offline_access"},
+		ScopesSupported:        supportedScopes(),
 		ResponseTypesSupported: []string{"code"},
 		GrantTypesSupported: []string{
 			"authorization_code", "refresh_token", "client_credentials",

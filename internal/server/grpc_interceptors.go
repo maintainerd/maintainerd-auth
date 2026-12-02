@@ -530,6 +530,17 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 			"this access token is bound to a DPoP key and cannot be used over gRPC")
 	}
 
+	// Audience (RFC 9068 §4, RFC 8725 §3.9). A token addressed to a downstream
+	// API (RFC 8707 audience=storage-api, say) is that API's credential: the API
+	// receives it and could replay it here as the caller. Auth accepts only a
+	// token the client asked for itself, aud == client_id — the audience a
+	// client_credentials grant mints when no other API is requested, which is what
+	// core's control path uses, and the same rule the REST management surface
+	// applies (RequireManagementClient).
+	if aud, clientID := stringClaim(rawClaims, "aud"), stringClaim(rawClaims, "client_id"); aud == "" || aud != clientID {
+		return nil, status.Error(codes.Unauthenticated, "this access token was issued for another audience")
+	}
+
 	sub, _ := rawClaims["sub"].(string)
 	userUUID, _ := uuid.Parse(sub)
 	tenantUUIDStr := stringClaim(rawClaims, "tenant_id")
@@ -564,7 +575,8 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 }
 
 // int64Claim reads a numeric claim; JSON numbers decode to float64.
-	//lint:ignore U1000 pre-existing; retained for future use
+//
+//lint:ignore U1000 pre-existing; retained for future use
 func int64Claim(raw any) int64 {
 	switch v := raw.(type) {
 	case float64:

@@ -82,7 +82,6 @@ type Permission struct {
 	Name           string    `gorm:"column:name"`
 	Description    string    `gorm:"column:description"`
 	Status         string    `gorm:"column:status"`
-	IsDefault      bool      `gorm:"column:is_default"`
 	IsSystem       bool      `gorm:"column:is_system"`
 	CreatedAt      time.Time `gorm:"column:created_at"`
 	UpdatedAt      time.Time `gorm:"column:updated_at"`
@@ -131,21 +130,22 @@ type RoleRepositoryGetFilter struct {
 }
 
 type Client struct {
-	ClientID           int64
-	ClientUUID         uuid.UUID
-	TenantID           int64
-	IdentityProviderID int64
-	Name               string
-	DisplayName        string
-	ClientType         string
-	Domain             *string
-	Identifier         *string
-	Status             string
-	IsDefault          bool
-	IsSystem           bool
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	IdentityProvider   *IdentityProvider `gorm:"foreignKey:IdentityProviderID;references:IdentityProviderID"`
+	ClientID    int64
+	ClientUUID  uuid.UUID
+	TenantID    int64
+	Name        string
+	DisplayName string
+	ClientType  string
+	Domain      *string
+	Identifier  *string
+	Status      string
+	IsDefault   bool
+	IsSystem    bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	// clients has no identity_provider_id (connections live in
+	// client_identity_providers), so this is never loaded (DAT-019).
+	IdentityProvider *IdentityProvider `gorm:"-"`
 }
 
 func (Client) TableName() string { return "clients" }

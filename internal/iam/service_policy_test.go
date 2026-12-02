@@ -158,10 +158,10 @@ func TestPolicyService_GetServicesByPolicyUUID(t *testing.T) {
 					Data: []Service{svc1}, Total: 1, Page: 1, Limit: 10, TotalPages: 1,
 				}, nil
 			},
-			countPoliciesByServiceIDFn: func(_ int64) (int64, error) { return 3, nil },
+			countPoliciesByServiceIDsFn: func(_ []int64) (map[int64]int64, error) { return map[int64]int64{10: 3}, nil },
 		}
 		apiRepo := &mockAPIRepo{
-			countByServiceIDFn: func(_ int64, _ int64) (int64, error) { return 5, nil },
+			countByServiceIDsFn: func(_ []int64, _ int64) (map[int64]int64, error) { return map[int64]int64{10: 5}, nil },
 		}
 		svc := newPolicyService(policyRepo, serviceRepo, apiRepo)
 		result, err := svc.GetServicesByPolicyUUID(context.Background(), policyUUID, tenantID, PolicyServiceServicesFilter{Page: 1, Limit: 10})

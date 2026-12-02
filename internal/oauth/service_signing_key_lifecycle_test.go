@@ -11,7 +11,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,8 +31,19 @@ type fakeSigningKeyRepo struct {
 	retireErr   error
 }
 
+// FindActiveByTenantID returns only active rows, newest first by position, like
+// the real repository.
 func (r *fakeSigningKeyRepo) FindActiveByTenantID(int64) ([]SigningKey, error) {
-	return r.keys, r.findErr
+	if r.findErr != nil {
+		return nil, r.findErr
+	}
+	var active []SigningKey
+	for _, k := range r.keys {
+		if k.Status == "active" {
+			active = append(active, k)
+		}
+	}
+	return active, nil
 }
 func (r *fakeSigningKeyRepo) FindByKID(kid string) (*SigningKey, error) {
 	for i := range r.keys {
@@ -37,7 +51,14 @@ func (r *fakeSigningKeyRepo) FindByKID(kid string) (*SigningKey, error) {
 			return &r.keys[i], nil
 		}
 	}
-	return nil, errors.New("not found")
+	return nil, gorm.ErrRecordNotFound
+}
+func (r *fakeSigningKeyRepo) setStatus(kid, status string) {
+	for i := range r.keys {
+		if r.keys[i].KID == kid {
+			r.keys[i].Status = status
+		}
+	}
 }
 func (r *fakeSigningKeyRepo) Create(k *SigningKey) error {
 	if r.createErr != nil {
@@ -56,11 +77,76 @@ func (r *fakeSigningKeyRepo) RetireByKID(kid string) error {
 		return r.retireErr
 	}
 	r.retired = append(r.retired, kid)
+	r.setStatus(kid, "retired")
 	return nil
 }
 func (r *fakeSigningKeyRepo) MarkCompromised(kid string) error {
 	r.compromised = append(r.compromised, kid)
+	r.setStatus(kid, "compromised")
 	return nil
+}
+
+// signingKeyRow builds an active row with a real key pair, private key stored
+// in plaintext so the key set can sign with it.
+func signingKeyRow(t *testing.T, kid string, createdAt time.Time) (SigningKey, *rsa.PrivateKey) {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	require.NoError(t, err)
+	return SigningKey{
+		KID: kid, Algorithm: "RS256", Use: "sig", Status: "active",
+		PublicKeyPEM:        string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})),
+		PrivateKeyEncrypted: pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}),
+		KeyEncryptionKeyID:  "plaintext",
+		CreatedAt:           createdAt,
+	}, key
+}
+
+// envKeyRow is the row the JWT_PRIVATE_KEY key gets: public key only. It
+// reinstalls a fresh env key first and restores one when the test ends,
+// because these tests replace the process-global key set.
+func envKeyRow(t *testing.T, createdAt time.Time) SigningKey {
+	t.Helper()
+	initTestJWTKeysService(t)
+	t.Cleanup(func() { initTestJWTKeysService(t) })
+	pub, err := jwtlib.ParseRSAPublicKeyFromPEM(config.JWTPublicKey)
+	require.NoError(t, err)
+	der, err := x509.MarshalPKIXPublicKey(pub)
+	require.NoError(t, err)
+	return SigningKey{
+		KID: "maintainerd-auth-key-1", Algorithm: "RS256", Use: "sig", Status: "active",
+		PublicKeyPEM:        string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})),
+		PrivateKeyEncrypted: []byte{}, KeyEncryptionKeyID: "env", CreatedAt: createdAt,
+	}
+}
+
+func mintTestAccessToken(t *testing.T) string {
+	t.Helper()
+	tok, err := jwt.GenerateAccessToken(testUserUUID.String(), "openid", config.AppPublicHostname, "api", "client-1", "provider-1")
+	require.NoError(t, err)
+	return tok
+}
+
+func tokenKID(t *testing.T, tok string) string {
+	t.Helper()
+	parsed, _, err := jwtlib.NewParser().ParseUnverified(tok, jwtlib.MapClaims{})
+	require.NoError(t, err)
+	kid, _ := parsed.Header["kid"].(string)
+	return kid
+}
+
+func jwksKIDs(t *testing.T, repo SigningKeyRepository) map[string]bool {
+	t.Helper()
+	w := httptest.NewRecorder()
+	NewOAuthDiscoveryHandler(NewKeyRotationService(repo)).JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
+	var doc JWKSResponseDTO
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&doc))
+	kids := map[string]bool{}
+	for _, k := range doc.Keys {
+		kids[k.Kid] = true
+	}
+	return kids
 }
 
 func testPublicKeyPEM(t *testing.T) string {
@@ -76,98 +162,190 @@ func testPublicKeyPEM(t *testing.T) string {
 // the DB-backed path signing_keys kept the boot key while tokens were signed by
 // an unpersisted one — JWKS served a kid that no longer signed anything.
 func TestRotateGlobalSigningKey(t *testing.T) {
-	t.Run("the rotated key is persisted before it is installed", func(t *testing.T) {
-		var installedKID string
-		orig := installSigningKey
-		defer func() { installSigningKey = orig }()
-		installSigningKey = func(privPEM []byte, kid string) error {
-			installedKID = kid
-			assert.NotEmpty(t, privPEM)
-			return nil
-		}
-
-		repo := &fakeSigningKeyRepo{}
+	t.Run("the rotated key is persisted and then signs", func(t *testing.T) {
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{envKeyRow(t, nowForTest().Add(-time.Hour))}}
 		require.NoError(t, rotateGlobalSigningKey(context.Background(), repo))
 
 		require.Len(t, repo.created, 1)
 		assert.Equal(t, "active", repo.created[0].Status)
 		assert.Equal(t, "RS256", repo.created[0].Algorithm)
 		assert.NotEmpty(t, repo.created[0].PublicKeyPEM)
-		assert.Equal(t, repo.created[0].KID, installedKID)
+		assert.Equal(t, repo.created[0].KID, tokenKID(t, mintTestAccessToken(t)))
 	})
 
-	t.Run("a failed persist installs nothing", func(t *testing.T) {
-		installed := false
-		orig := installSigningKey
-		defer func() { installSigningKey = orig }()
-		installSigningKey = func([]byte, string) error { installed = true; return nil }
-
-		repo := &fakeSigningKeyRepo{createErr: errors.New("db down")}
+	t.Run("a failed persist changes nothing", func(t *testing.T) {
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{envKeyRow(t, nowForTest())}, createErr: errors.New("db down")}
+		before := tokenKID(t, mintTestAccessToken(t))
 		require.Error(t, rotateGlobalSigningKey(context.Background(), repo))
-		assert.False(t, installed,
+		assert.Equal(t, before, tokenKID(t, mintTestAccessToken(t)),
 			"installing a key the store does not have would leave the process signing with a kid no restart could load")
 	})
 
-	// Retiring on the spot would pull the previous key out of JWKS while tokens
-	// signed with it are still inside their lifetime.
-	t.Run("a recent superseded key is not retired", func(t *testing.T) {
-		orig := installSigningKey
-		defer func() { installSigningKey = orig }()
-		installSigningKey = func([]byte, string) error { return nil }
+	// TOK-003: rotation installed the new key through an installer that dropped
+	// every previous key, so every token signed a moment earlier got 401.
+	t.Run("a token signed before the rotation still validates (TOK-003)", func(t *testing.T) {
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{envKeyRow(t, nowForTest().Add(-time.Hour))}}
+		before := mintTestAccessToken(t)
 
-		repo := &fakeSigningKeyRepo{keys: []SigningKey{{KID: "old", Status: "active", CreatedAt: nowForTest()}}}
 		require.NoError(t, rotateGlobalSigningKey(context.Background(), repo))
-		assert.Empty(t, repo.retired)
+
+		_, err := jwt.ValidateToken(before)
+		require.NoError(t, err, "the superseded key must keep verifying until its tokens expire")
+		_, err = jwt.ValidateToken(mintTestAccessToken(t))
+		require.NoError(t, err)
+
+		// The env key is a row now, so a manual rotate cannot drop it from JWKS.
+		kids := jwksKIDs(t, repo)
+		assert.True(t, kids[tokenKID(t, before)], "the superseded key must stay published")
+		assert.True(t, kids[repo.created[0].KID], "the new signer must be published")
 	})
 
-	t.Run("a key older than the retention window is retired", func(t *testing.T) {
-		orig := installSigningKey
-		defer func() { installSigningKey = orig }()
-		installSigningKey = func([]byte, string) error { return nil }
+	// TOK-021: retention was measured from a key's creation, so a key that had
+	// signed for longer than the window was unpublished the moment it was replaced.
+	t.Run("retention runs from when a key stopped signing (TOK-021)", func(t *testing.T) {
+		envKeyRow(t, nowForTest()) // restores the global key set afterwards
+		current, _ := signingKeyRow(t, "current", nowForTest().Add(-30*24*time.Hour))
+		older, _ := signingKeyRow(t, "older", nowForTest().Add(-40*24*time.Hour))
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{current, older}}
 
-		stale := nowForTest().Add(-2 * signingKeyRetentionWindow)
-		repo := &fakeSigningKeyRepo{keys: []SigningKey{{KID: "old", Status: "active", CreatedAt: stale}}}
 		require.NoError(t, rotateGlobalSigningKey(context.Background(), repo))
-		assert.Equal(t, []string{"old"}, repo.retired)
+
+		assert.Equal(t, []string{"older"}, repo.retired,
+			"current signed until now and must stay published; older stopped 30 days ago")
+		kids := jwksKIDs(t, repo)
+		assert.True(t, kids["current"], "the key that was signing a moment ago must stay in JWKS")
+		assert.False(t, kids["older"])
 	})
 
-	// The periodic runner rotates through jwt.RotateKeys(), which only swaps the
-	// process's in-memory key: the kid that signs tokens after a tick exists in no
-	// table, so JWKS cannot publish it, a second replica cannot verify it, and a
-	// restart cannot load it. Every token signed since the last restart becomes
-	// unverifiable. A rotation tick must leave the store agreeing with the signer,
-	// which is what routing the tick through Rotate/RotateGlobalSigningKey buys.
-	t.Run("one rotation tick leaves the persisted active key as the signing key", func(t *testing.T) {
-		var installedKID string
-		orig := installSigningKey
-		defer func() { installSigningKey = orig }()
-		installSigningKey = func(_ []byte, kid string) error { installedKID = kid; return nil }
+	t.Run("a key superseded inside the window is not retired", func(t *testing.T) {
+		envKeyRow(t, nowForTest())
+		current, _ := signingKeyRow(t, "current", nowForTest().Add(-time.Hour))
+		older, _ := signingKeyRow(t, "older", nowForTest().Add(-40*24*time.Hour))
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{current, older}}
 
-		repo := &fakeSigningKeyRepo{keys: []SigningKey{{KID: "boot", Status: "active", CreatedAt: nowForTest()}}}
+		require.NoError(t, rotateGlobalSigningKey(context.Background(), repo))
+		assert.Empty(t, repo.retired, "older stopped signing an hour ago")
+	})
+
+	t.Run("one rotation leaves the persisted active key as the signing key", func(t *testing.T) {
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{envKeyRow(t, nowForTest())}}
 		// Rotate only nil-checks the handle before delegating to the repo, so an
-		// empty one is enough to exercise the tick without a database.
+		// empty one is enough to exercise it without a database.
 		svc := NewKeyRotationService(repo, &gorm.DB{})
 
 		require.NoError(t, svc.Rotate(context.Background()))
 
 		require.Len(t, repo.created, 1)
 		rotated := repo.created[0].KID
-		assert.NotEqual(t, "boot", rotated)
-		assert.Equal(t, rotated, installedKID, "the installed signer must be the row that was persisted")
+		assert.Equal(t, rotated, tokenKID(t, mintTestAccessToken(t)), "the signer must be the row that was persisted")
 
 		active, err := svc.GetActiveSigningKey(context.Background(), 0)
 		require.NoError(t, err)
-		assert.Equal(t, rotated, active.KID,
-			"a restart or a second replica resolves the signer through signing_keys, so the rotated kid has to be the active row")
+		assert.Equal(t, rotated, active.KID)
+	})
+}
 
-		jwks, err := svc.ListJWKS(context.Background(), 0)
+// TOK-003: a key rotated on another replica was unknown here until a restart, and
+// a restart loaded only the newest row.
+func TestSigningKeySet_SharedAcrossReplicasAndRestarts(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("a restart loads every active row, and the newest signs", func(t *testing.T) {
+		env := envKeyRow(t, nowForTest().Add(-2*time.Hour))
+		rotated, _ := signingKeyRow(t, "rotated", nowForTest().Add(-time.Hour))
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{rotated, env}}
+		envToken := mintTestAccessToken(t) // signed by the env key before the "restart"
+
+		require.NoError(t, registerEnvSigningKey(repo))
+		require.NoError(t, syncSigningKeys(ctx, repo))
+
+		assert.Empty(t, repo.created, "an already registered env key is not registered twice")
+		assert.Equal(t, "rotated", tokenKID(t, mintTestAccessToken(t)), "the env key must not win back the signer on restart")
+		_, err := jwt.ValidateToken(envToken)
 		require.NoError(t, err)
-		published := make([]string, 0, len(jwks))
-		for _, k := range jwks {
-			published = append(published, k.Kid)
+	})
+
+	t.Run("a key rotated on another replica verifies here without a restart", func(t *testing.T) {
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{envKeyRow(t, nowForTest())}}
+		require.NoError(t, syncSigningKeys(ctx, repo))
+		jwt.SetKeyRefresher(newMissRefresher(repo))
+		t.Cleanup(func() { jwt.SetKeyRefresher(nil) })
+
+		// Replica B rotates: a new row this process has never loaded.
+		row, priv := signingKeyRow(t, "replica-b", nowForTest())
+		repo.keys = append([]SigningKey{row}, repo.keys...)
+		claims := jwtlib.MapClaims{
+			"sub": testUserUUID.String(), "aud": "api", "iss": config.AppPublicHostname, "jti": "j1",
+			"iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(), "token_type": "access_token",
 		}
-		assert.Contains(t, published, rotated,
-			"JWKS is served from signing_keys; a signer missing from it cannot be verified by any relying party")
+		tok := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, claims)
+		tok.Header["kid"] = "replica-b"
+		signed, err := tok.SignedString(priv)
+		require.NoError(t, err)
+
+		_, err = jwt.ValidateToken(signed)
+		require.NoError(t, err)
+		assert.Equal(t, "replica-b", tokenKID(t, mintTestAccessToken(t)), "the reload also moves signing to the newest key")
+	})
+
+	t.Run("JWT_KEY_ID naming a different key fails startup", func(t *testing.T) {
+		envKeyRow(t, nowForTest())
+		other, _ := signingKeyRow(t, "maintainerd-auth-key-1", nowForTest())
+		require.Error(t, registerEnvSigningKey(&fakeSigningKeyRepo{keys: []SigningKey{other}}))
+	})
+
+	t.Run("the env key is registered with its public key only", func(t *testing.T) {
+		envKeyRow(t, nowForTest())
+		repo := &fakeSigningKeyRepo{}
+		require.NoError(t, registerEnvSigningKey(repo))
+		require.Len(t, repo.created, 1)
+		assert.Equal(t, jwt.EnvKeyID(), repo.created[0].KID)
+		assert.Empty(t, repo.created[0].PrivateKeyEncrypted)
+		require.NoError(t, syncSigningKeys(ctx, repo))
+		_, err := jwt.ValidateToken(mintTestAccessToken(t))
+		require.NoError(t, err)
+	})
+}
+
+// TOK-004: compromise and retire only changed the row; this process kept
+// signing with, verifying and publishing the key until it restarted.
+func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("a compromised signer stops signing, verifying and being published", func(t *testing.T) {
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{envKeyRow(t, nowForTest())}}
+		leaked := mintTestAccessToken(t)
+		leakedKID := tokenKID(t, leaked)
+
+		require.NoError(t, NewKeyRotationService(repo).MarkCompromised(ctx, leakedKID))
+
+		assert.NotEqual(t, leakedKID, tokenKID(t, mintTestAccessToken(t)), "a fresh key must replace the compromised signer")
+		_, err := jwt.ValidateToken(leaked)
+		require.Error(t, err, "a token signed with the compromised key must be rejected")
+		assert.False(t, jwksKIDs(t, repo)[leakedKID], "JWKS must not publish the compromised key")
+	})
+
+	t.Run("a retired key stops verifying", func(t *testing.T) {
+		env := envKeyRow(t, nowForTest().Add(-time.Hour))
+		old := mintTestAccessToken(t)
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{env}}
+		require.NoError(t, rotateGlobalSigningKey(ctx, repo))
+
+		require.NoError(t, NewKeyRotationService(repo).Retire(ctx, env.KID))
+
+		_, err := jwt.ValidateToken(old)
+		require.Error(t, err)
+		assert.False(t, jwksKIDs(t, repo)[env.KID])
+	})
+
+	t.Run("the key that is signing cannot be retired", func(t *testing.T) {
+		env := envKeyRow(t, nowForTest())
+		other, _ := signingKeyRow(t, "older", nowForTest().Add(-time.Hour))
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{env, other}}
+		require.NoError(t, syncSigningKeys(ctx, repo))
+
+		require.Error(t, NewKeyRotationService(repo).Retire(ctx, env.KID))
+		assert.Empty(t, repo.retired)
 	})
 }
 
@@ -205,9 +383,11 @@ func TestKeyRotationService_Lifecycle(t *testing.T) {
 	})
 
 	t.Run("a superseded key can be retired", func(t *testing.T) {
-		repo := &fakeSigningKeyRepo{keys: []SigningKey{
-			{KID: "old", Status: "active"}, {KID: "new", Status: "active"},
-		}}
+		envKeyRow(t, nowForTest())
+		newer, _ := signingKeyRow(t, "new", nowForTest())
+		older, _ := signingKeyRow(t, "old", nowForTest().Add(-time.Hour))
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{newer, older}}
+		require.NoError(t, syncSigningKeys(ctx, repo))
 		svc := NewKeyRotationService(repo)
 
 		require.NoError(t, svc.Retire(ctx, "old"))
@@ -217,11 +397,13 @@ func TestKeyRotationService_Lifecycle(t *testing.T) {
 	// No last-key guard on this path: refusing to disown a KNOWN-compromised key
 	// because it is the only one would keep it signing and verifying.
 	t.Run("the last key can still be marked compromised", func(t *testing.T) {
-		repo := &fakeSigningKeyRepo{keys: []SigningKey{{KID: "only", Status: "active"}}}
+		only := envKeyRow(t, nowForTest())
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{only}}
+		require.NoError(t, syncSigningKeys(ctx, repo))
 		svc := NewKeyRotationService(repo)
 
-		require.NoError(t, svc.MarkCompromised(ctx, "only"))
-		assert.Equal(t, []string{"only"}, repo.compromised)
+		require.NoError(t, svc.MarkCompromised(ctx, only.KID))
+		assert.Equal(t, []string{only.KID}, repo.compromised)
 	})
 
 	t.Run("rotation without a database handle fails rather than pretending", func(t *testing.T) {
@@ -252,32 +434,30 @@ func TestOAuthSigningKeyHandler(t *testing.T) {
 	})
 }
 
-// A JWKS must contain every key that can verify a token this server issued. The
-// DB rows used to win outright, so once the rotation runner swapped the
-// in-memory key the published set no longer contained the signing key.
-func TestOAuthDiscoveryHandler_JWKSUnionsMemoryAndDB(t *testing.T) {
-	initTestJWTKeysService(t)
-
-	repo := &fakeSigningKeyRepo{keys: []SigningKey{{
-		KID: "db-key", Algorithm: "RS256", Use: "sig", Status: "active",
-		PublicKeyPEM: testPublicKeyPEM(t), CreatedAt: nowForTest(),
-	}}}
-	h := NewOAuthDiscoveryHandler(NewKeyRotationService(repo))
+// JWKS is the active rows of signing_keys. It used to append every in-memory
+// key as well, which kept publishing a key the table had already disowned.
+func TestOAuthDiscoveryHandler_JWKSPublishesActiveRows(t *testing.T) {
+	db := envKeyRow(t, nowForTest())
+	disowned := db
+	disowned.KID, disowned.Status = "disowned", "compromised"
+	repo := &fakeSigningKeyRepo{keys: []SigningKey{db, disowned}}
 
 	w := httptest.NewRecorder()
-	h.JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
+	NewOAuthDiscoveryHandler(NewKeyRotationService(repo)).JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
 	require.Equal(t, http.StatusOK, w.Code)
+	assert.NotContains(t, w.Body.String(), `"alg"`,
+		"one RSA key signs RS256 or PS256 per tenant, so a single alg label is wrong for one of them")
 
 	var doc JWKSResponseDTO
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&doc))
+	require.Len(t, doc.Keys, 1)
+	assert.Equal(t, db.KID, doc.Keys[0].Kid)
 
-	kids := map[string]bool{}
-	for _, k := range doc.Keys {
-		kids[k.Kid] = true
-	}
-	assert.True(t, kids["db-key"], "the DB-backed key must be published")
-
-	memory := jwt.GetAllPublicKeys()
-	require.NotEmpty(t, memory)
-	assert.True(t, kids[memory[0].KID], "the key actually signing tokens must be published")
+	t.Run("the in-memory set is the fallback when the table cannot be read", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		NewOAuthDiscoveryHandler(NewKeyRotationService(&fakeSigningKeyRepo{findErr: errors.New("db down")})).
+			JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Body.String(), jwt.GetAllPublicKeys()[0].KID)
+	})
 }

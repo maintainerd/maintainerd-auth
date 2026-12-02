@@ -33,8 +33,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_webhook_delivery_history_webhook_endpoint_id'
     ) THEN
         ALTER TABLE webhook_delivery_history
-            ADD CONSTRAINT fk_webhook_delivery_history_webhook_endpoint_id FOREIGN KEY (webhook_endpoint_id)
-            REFERENCES webhook_endpoints(webhook_endpoint_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_webhook_delivery_history_webhook_endpoint_id FOREIGN KEY (tenant_id, webhook_endpoint_id)
+            REFERENCES webhook_endpoints(tenant_id, webhook_endpoint_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (

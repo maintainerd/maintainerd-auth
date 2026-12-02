@@ -12,6 +12,9 @@ import (
 type AuthorizationTokenInvalidator interface {
 	InvalidateRoleChange(ctx context.Context, roleIDs ...int64) error
 	InvalidatePermissionChange(ctx context.Context, permissionID int64) error
+	// InvalidateAPIChange covers every permission of the given APIs, which an
+	// API or service delete removes in one go.
+	InvalidateAPIChange(ctx context.Context, apiIDs ...int64) error
 }
 
 type noopAuthorizationTokenInvalidator struct{}
@@ -21,6 +24,10 @@ func (noopAuthorizationTokenInvalidator) InvalidateRoleChange(context.Context, .
 }
 
 func (noopAuthorizationTokenInvalidator) InvalidatePermissionChange(context.Context, int64) error {
+	return nil
+}
+
+func (noopAuthorizationTokenInvalidator) InvalidateAPIChange(context.Context, ...int64) error {
 	return nil
 }
 
@@ -66,6 +73,25 @@ func (i *dbAuthorizationTokenInvalidator) InvalidatePermissionChange(ctx context
 		Where("permission_id = ?", permissionID).
 		Distinct().
 		Pluck("role_id", &roleIDs).Error; err != nil {
+		return err
+	}
+	return i.InvalidateRoleChange(ctx, roleIDs...)
+}
+
+func (i *dbAuthorizationTokenInvalidator) InvalidateAPIChange(ctx context.Context, apiIDs ...int64) error {
+	if i == nil || i.db == nil || len(apiIDs) == 0 {
+		return nil
+	}
+
+	// Soft-deleted permissions keep their role_permissions rows, so the roles
+	// that held them are still found after the delete.
+	var roleIDs []int64
+	if err := i.db.WithContext(ctx).
+		Model(&RolePermission{}).
+		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
+		Where("permissions.api_id IN ?", apiIDs).
+		Distinct().
+		Pluck("role_permissions.role_id", &roleIDs).Error; err != nil {
 		return err
 	}
 	return i.InvalidateRoleChange(ctx, roleIDs...)

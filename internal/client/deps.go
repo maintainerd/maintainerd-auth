@@ -32,7 +32,6 @@ type Permission struct {
 	Name           string
 	Description    string
 	Status         string
-	IsDefault      bool
 	IsSystem       bool
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
@@ -85,7 +84,6 @@ type IdentityProvider struct {
 	IsDefault            bool
 	IsSystem             bool
 	AllowRegistration    bool
-	AllowMagicLink       bool
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 	Tenant               *Tenant `gorm:"foreignKey:TenantID;references:TenantID"`

@@ -124,6 +124,9 @@ func (m *mockServiceRepo) FindServicesByPolicyUUID(uuid.UUID, ServiceRepositoryG
 }
 func (m *mockServiceRepo) SetStatusByUUID(uuid.UUID, int64, string) error { return nil }
 func (m *mockServiceRepo) CountPoliciesByServiceID(int64) (int64, error)  { return 0, nil }
+func (m *mockServiceRepo) CountPoliciesByServiceIDs([]int64) (map[int64]int64, error) {
+	return map[int64]int64{}, nil
+}
 func (m *mockServiceRepo) CreateOrUpdate(service *Service) (*Service, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(service)
@@ -868,7 +871,10 @@ func (m *mockAPIRepo) FindByName(string, int64) (*API, error)               { re
 func (m *mockAPIRepo) FindByIdentifier(string, int64) (*API, error)         { return nil, nil }
 func (m *mockAPIRepo) SetStatusByUUID(uuid.UUID, int64, string) error       { return nil }
 func (m *mockAPIRepo) CountByServiceID(int64, int64) (int64, error)         { return 0, nil }
-func (m *mockAPIRepo) DeleteByUUIDAndTenantID(uuid.UUID, int64) error       { return nil }
+func (m *mockAPIRepo) CountByServiceIDs([]int64, int64) (map[int64]int64, error) {
+	return map[int64]int64{}, nil
+}
+func (m *mockAPIRepo) DeleteByUUIDAndTenantID(uuid.UUID, int64) error { return nil }
 func (m *mockAPIRepo) FindPaginated(APIRepositoryGetFilter) (*PaginationResult[API], error) {
 	return &PaginationResult[API]{}, nil
 }

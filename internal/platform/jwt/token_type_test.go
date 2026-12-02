@@ -89,69 +89,43 @@ func TestValidateAccessTokenWithContext_EnforcesTokenType(t *testing.T) {
 }
 
 // RFC 7519 §4.1.1: a recipient must reject a token whose issuer it does not
-// recognize. That matters here because all tenants share one signing key, so
-// the signature says nothing about which tenant a token came from.
-func TestValidateToken_IssuerAllowlist(t *testing.T) {
+// recognize. This server has exactly one issuer, TokenIssuer.
+//
+// TOK-013: the accepted set used to be every registered client domain, per
+// process. A client domain was therefore a valid iss, and a seeding failure
+// followed by one client save left a set holding only that domain, so the
+// server rejected every token it minted itself.
+func TestValidateToken_OnlyTheConfiguredIssuer(t *testing.T) {
 	initTestJWTKeys(t)
 	ctx := context.Background()
+
+	mint := func(iss string) string {
+		tok, err := GenerateAccessTokenWithContext(ctx, "user-1", "openid", iss, "client-1", "client-1", "provider-1")
+		require.NoError(t, err)
+		return tok
+	}
+
+	_, err := ValidateTokenWithContext(ctx, mint(testIssuer))
+	require.NoError(t, err, "the configured issuer validates")
+
+	// Whatever the old allowlist was told, a client domain is not our issuer.
+	SetAcceptedIssuers([]string{"https://tenant-a.example.com"})
 	t.Cleanup(ResetAcceptedIssuers)
+	_, err = ValidateTokenWithContext(ctx, mint("https://tenant-a.example.com"))
+	require.Error(t, err, "a former client-domain issuer must fail")
+	assert.Contains(t, err.Error(), "not a recognized issuer")
+	_, err = ValidateTokenWithContext(ctx, mint(testIssuer))
+	require.NoError(t, err, "registering a client domain must never displace the configured issuer")
 
-	token, err := GenerateAccessTokenWithContext(ctx,
-		"user-1", "openid", "https://tenant-a.example.com", "client-1", "client-1", "provider-1")
-	require.NoError(t, err)
+	assert.True(t, IsSelfIssued(testIssuer))
+	assert.False(t, IsSelfIssued("https://tenant-a.example.com"),
+		"a client domain equal to a partner IdP's issuer must not make its tokens look like ours")
 
-	// INVERTED. This used to assert "unconfigured allowlist accepts, so a
-	// deployment is not bricked" — an empty allowlist returned nil for ANY
-	// issuer. That made the tenant boundary vanish on a config failure: a
-	// transient DB error in seedAcceptedIssuers, and every token from every
-	// issuer validated for the life of the process. A security check may not be
-	// switched off by the absence of configuration.
-	t.Run("unconfigured allowlist rejects an issuer that is not the server's own", func(t *testing.T) {
-		ResetAcceptedIssuers()
-		origHostname := config.AppPublicHostname
-		t.Cleanup(func() { config.AppPublicHostname = origHostname })
-		config.AppPublicHostname = ""
-
-		_, err := ValidateTokenWithContext(ctx, token)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not a recognized issuer")
-	})
-
-	// The deployment is still not bricked: the server's own issuer is the one
-	// value the process can vouch for without the database, and it is what every
-	// token this server mints now carries (jwt.TokenIssuer).
-	t.Run("unconfigured allowlist still accepts the server's own issuer", func(t *testing.T) {
-		ResetAcceptedIssuers()
-		origHostname := config.AppPublicHostname
-		t.Cleanup(func() { config.AppPublicHostname = origHostname })
-		config.AppPublicHostname = "https://tenant-a.example.com"
-
-		_, err := ValidateTokenWithContext(ctx, token)
-		assert.NoError(t, err)
-	})
-
-	t.Run("a recognized issuer is accepted", func(t *testing.T) {
-		ResetAcceptedIssuers()
-		SetAcceptedIssuers([]string{"https://tenant-a.example.com"})
-		_, err := ValidateTokenWithContext(ctx, token)
-		assert.NoError(t, err)
-	})
-
-	t.Run("an unrecognized issuer is rejected", func(t *testing.T) {
-		ResetAcceptedIssuers()
-		SetAcceptedIssuers([]string{"https://tenant-b.example.com"})
-		_, err := ValidateTokenWithContext(ctx, token)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not a recognized issuer")
-	})
-
-	t.Run("AddAcceptedIssuer extends the set at runtime", func(t *testing.T) {
-		ResetAcceptedIssuers()
-		SetAcceptedIssuers([]string{"https://tenant-b.example.com"})
-		AddAcceptedIssuer("https://tenant-a.example.com")
-		_, err := ValidateTokenWithContext(ctx, token)
-		assert.NoError(t, err)
-	})
+	origHostname := config.AppPublicHostname
+	t.Cleanup(func() { config.AppPublicHostname = origHostname })
+	config.AppPublicHostname = ""
+	_, err = ValidateTokenWithContext(ctx, mint(testIssuer))
+	require.Error(t, err, "with no configured issuer nothing validates")
 }
 
 // tenant_id is what middleware and the gRPC interceptor scope authorization on,

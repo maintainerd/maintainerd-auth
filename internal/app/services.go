@@ -415,6 +415,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	// Inject event service into ServiceService (uses setter to avoid breaking test constructors)
 	iam.SetServiceEventService(s.serviceService, eventSvc)
+	iam.SetServiceAuthzInvalidator(s.serviceService, authzInvalidator)
+	iam.SetAPIAuthzInvalidator(s.apiService, authzInvalidator)
 	// Inject the policy version history repo (snapshots before-state on every
 	// Update + powers the read endpoints in PolicyHistoryHandler).
 	iam.SetPolicyVersionHistory(s.policyService, r.policyVersionHistoryRepo)
@@ -520,10 +522,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// single-use. The in-process guard cannot hold that across replicas, so back
 	// it with the same shared store used for access-token revocation.
 	oauth.SetLogoutTokenReplayStore(appCache)
-
-	// The `iss` claim is the client's domain, so the allowlist the JWT validator
-	// enforces can only be built from the registered clients.
-	seedAcceptedIssuers(db)
 
 	return s, nil
 }

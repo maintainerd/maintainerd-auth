@@ -8,14 +8,14 @@
 | **Code** | `internal/platform/jwt`, `internal/platform/crypto`, `internal/platform/dpop`, `internal/oauth` (signing-key store, rotation runner, JWKS) |
 | **Endpoints** | `GET /.well-known/jwks.json` (public key set); `GET /.well-known/openid-configuration` (advertises `jwks_uri`) |
 | **Storage** | `signing_keys` table (migration `073_create_signing_keys_table.go`); in-memory process key store when the key comes from env |
-| **Config** | `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY`, `JWT_KEY_ID`, `JWT_KEY_ROTATION_PERIOD_SECONDS`, `APP_PUBLIC_HOSTNAME`, `APP_ENCRYPTION_KEY`, `APP_ENCRYPTION_KEYS_PREVIOUS` |
+| **Config** | `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY`, `JWT_KEY_ID`, `APP_PUBLIC_HOSTNAME`, `APP_ENCRYPTION_KEY`, `APP_ENCRYPTION_KEYS_PREVIOUS` |
 
 ## Overview
 
 This feature covers every cryptographic primitive the auth server relies on:
 
 - **JWT signing & verification** — RS256 over an RSA-2048+ key, with a `kid` on every token and a multi-key JWKS so tokens signed by a just-rotated key still verify.
-- **Signing-key lifecycle** — two mutually exclusive ownership models (operator env key vs. DB-backed auto-generated key), automatic rotation on the DB path, and a graceful retirement window.
+- **Signing-key lifecycle** — one key set in `signing_keys` shared by every replica, seeded by the required `JWT_PRIVATE_KEY`; on-demand rotation, retirement and compromise through the signing-keys API; a retention window measured from when a key stopped signing.
 - **PKCE, hashing, and secure randomness** (`internal/platform/crypto`) — S256 PKCE validation, SHA-256 hashing of codes/tokens before storage, CSPRNG identifiers/OTPs, and AES-256-GCM envelope encryption for secrets at rest.
 - **DPoP** (`internal/platform/dpop`) — RFC 9449 proof-of-possession that binds an access token to a client's ephemeral key via `cnf.jkt`.
 
@@ -25,7 +25,7 @@ The token-*content* settings (clock-skew leeway config, extra-claim lists) are d
 
 ### JWT signing
 
-1. A signing key is loaded at startup (env or DB — see [Signing-key ownership](#signing-key-ownership--rotation)) into a process-global `keyStore` (`internal/platform/jwt/jwt.go:69`). The store holds one **active** private/public key + `kid`, plus a slice of **retiring** public keys.
+1. At startup `InitJWTKeys` loads `JWT_PRIVATE_KEY`, then `oauth.InitSigningKeys` registers it in `signing_keys` and loads the table's active keys (see [Signing-key ownership](#signing-key-ownership--rotation)) into a process-global `keyStore` (`internal/platform/jwt/jwt.go`). The store holds one **signing** key + `kid`, plus every other active key for verification.
 2. Token issuance (`GenerateAccessToken*`, `GenerateIDToken*`, `GenerateRefreshToken*`, `GenerateLogoutToken`, step-up challenge tokens) builds the claim set, then calls `generateTokenWithAlgorithm` (`jwt.go:934`) which signs with the active key and stamps `token.Header["kid"]`.
 3. **Algorithm**: the default and effective algorithm is **RS256** (`jwt.go:950`). `generateTokenWithAlgorithm` additionally accepts `PS256` (RSA-PSS over the same RSA key) as an opt-in per-issuance `SigningAlgorithm`; `ES256` is explicitly rejected (`jwt.go:955`) because the store holds no ECDSA key. In practice all standard paths leave `SigningAlgorithm` empty, so every minted token is RS256.
 
@@ -42,26 +42,25 @@ The token-*content* settings (clock-skew leeway config, extra-claim lists) are d
 
 ### Issuer derivation (drift-corrected)
 
-The `iss` value is **derived from `APP_PUBLIC_HOSTNAME`**, not any legacy `ISSUER_URL`. `TokenIssuer` (`internal/platform/jwt/issuer.go:24`) returns `config.AppPublicHostname` when set, falling back to the client domain only when it is unset. Because all tenants share one signing key, the `iss` match **is** the tenant boundary: `validateIssuerClaim` fails **closed** — an empty allowlist accepts only the server's own issuer (`APP_PUBLIC_HOSTNAME`) and rejects everything else (`token_type.go:197`).
+Access tokens carry the header `typ: at+jwt` (RFC 9068 §2.1); ID, refresh and logout tokens keep `typ: JWT`.
+
+The `iss` value is **`APP_PUBLIC_HOSTNAME`**, validated and normalized once at config load (https only — http just for localhost with `APP_ENV=development` — no query, fragment or credentials, trailing `/` stripped). `jwt.TokenIssuer` returns it, and discovery, every token kind and the step-up/WIF tokens use it. `validateIssuerClaim` accepts exactly that one issuer and nothing when it is unset. Tenant isolation does not come from `iss` (one issuer serves every tenant) but from the `client_id` and `tenant_id` claims.
 
 ### Signing-key ownership & rotation
 
-Two mutually exclusive models, chosen at boot by whether `JWT_PRIVATE_KEY` is set (`cmd/server/bootstrap.go:49`, `:88`):
+`JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY` are required (`config.Init` fails without them). The `signing_keys` table is the one key set all replicas share (`internal/oauth/startup_signing_key.go`):
 
-| | Env-owned key | DB-owned key (self-host default) |
-|---|---|---|
-| **Trigger** | `JWT_PRIVATE_KEY` + `JWT_PUBLIC_KEY` set | `JWT_PRIVATE_KEY` unset |
-| **Load path** | `InitJWTKeys` (`jwt.go:259`) parses PEM, validates the pair, installs under `JWT_KEY_ID` (default `maintainerd-auth-key-1`) | `EnsureGlobalSigningKeyFromDB` (`startup_signing_key.go:24`) loads the active `signing_keys` row, or generates + persists an RSA-2048 key |
-| **Auto-rotation** | **Disabled** — the operator rotates by changing the variable and redeploying (`bootstrap.go:65`) | `StartSigningKeyRotationRunner` (`signing_key_rotation_runner.go:36`), every `JWT_KEY_ROTATION_PERIOD_SECONDS` (default 24h) |
-| **Why the split** | An in-memory rotation would sign with a key no restart/replica can reload | Rotation writes a new row so every replica converges on the published key set |
+- **Boot** (`InitSigningKeys`): the env key is registered as a row holding only its public key (`key_encryption_key_id = 'env'`; the private key stays in the environment). Startup fails if `JWT_KEY_ID` already names a different key. Then every active global row is loaded: the **newest row whose private key is available signs**, every other active row verifies only.
+- **Sync**: every replica reloads the set every minute (`StartSigningKeySync`), right after a local rotate/retire/compromise, and (at most every 5 s) when a token carries a `kid` it does not hold. A key whose row stops being `active` stops signing and verifying on every replica within a minute.
+- **Rotate** (`POST /oauth/signing-keys/rotate`, `RotateGlobalSigningKey`): generate RSA-2048 → persist as a new `active` row (private key AES-256-GCM encrypted with `APP_ENCRYPTION_KEY`) → reload, so it signs **only after commit**. Previous keys keep verifying and stay in JWKS. A key is retired once it has been **superseded** (stopped signing) for longer than `RefreshTokenTTL` (7 days); a key stops signing when the next newer key is created, so this needs no extra column.
+- **Retire** (`…/{kid}/retire`): refused for the last active key and for the key that is signing; otherwise the row is retired and leaves JWKS and the verifier.
+- **Compromise** (`…/{kid}/compromise`): the row is marked compromised (no last-key guard), and if it was signing a fresh key is rotated in. It leaves JWKS at once and stops verifying on every replica within a minute.
 
-**DB rotation** (`RotateGlobalSigningKey`, `startup_signing_key.go:53`): generate a fresh RSA-2048 key → persist it as a new `active` row → install as the active signer **only after commit** → retire superseded rows older than the retention window (`RefreshTokenTTL` = 7 days). Superseded keys stay `active` (and therefore in JWKS) until they age out, so tokens they signed keep verifying.
-
-**In-memory rotation** (`jwt.RotateKeys` / `runner.StartKeyRotationRunner`) promotes the active key to `retiringKeys`, generates a new RSA-2048 key, and prunes retiring keys older than `RefreshTokenTTL` (`jwt.go:106`, `:224`). This runner is wired as a var (`cmd/server/workers.go:21`) but is **not invoked** by the current startup path — only the DB-backed runner runs, and only when `JWT_PRIVATE_KEY` is unset. Neither runner rotates at startup (a boot key is seconds old; rotating it would burn a key per restart).
+Nothing rotates on a timer. To replace the env key, set a new key **and a new `JWT_KEY_ID`** and redeploy; it becomes the newest row and signs.
 
 ### JWKS publication
 
-`GET /.well-known/jwks.json` (`internal/oauth/handler_discovery.go:144`) publishes the **union** of DB-backed keys (`keySvc.ListJWKS`) and the in-memory store's keys (`jwt.GetAllPublicKeys` — active + retiring), de-duplicated by `kid`. Each entry is `{kty:"RSA", use:"sig", alg:"RS256", kid, n, e}`. The union exists because a JWKS must list every key that can verify an outstanding token; anything narrower is a verification outage, and every value here is a public key so the union discloses nothing.
+`GET /.well-known/jwks.json` (`internal/oauth/handler_discovery.go`) publishes the active global rows of `signing_keys` (`keySvc.ListJWKS`), so a retired or compromised key leaves every replica's JWKS at once. The in-memory set is served only when the table cannot be read. Each entry is `{kty:"RSA", use:"sig", kid, n, e}` with **no `alg`**: the same RSA key signs RS256 or PS256 depending on the tenant's token policy, and `alg` is optional (RFC 7517 §4.4). Discovery lists `id_token_signing_alg_values_supported: ["RS256","PS256"]`.
 
 ### PKCE, hashing & randomness (`internal/platform/crypto`)
 
@@ -84,18 +83,17 @@ Two mutually exclusive models, chosen at boot by whether `JWT_PRIVATE_KEY` is se
 
 | Concern | File / symbol |
 |---|---|
-| Process key store (active + retiring, `kid` lookup, rotation, pruning) | `internal/platform/jwt/jwt.go:69` (`keyStore`) |
+| Process key store (signer + verify-only keys, `kid` lookup, reload on unknown `kid`) | `internal/platform/jwt/jwt.go` (`keyStore`, `InstallKeySet`, `SetKeyRefresher`) |
 | Env key load + RSA-2048 min-strength validation | `jwt.go:259` (`InitJWTKeys`), `jwt.go:252` (`validateKeyStrength`, `MinKeySize=2048`) |
 | Token issuance (access/ID/refresh/logout/step-up) | `jwt.go:421`, `:663`, `:847`, `:1238`, `:992` |
 | Sign + algorithm select (RS256 default, PS256 opt-in, ES256 rejected) | `jwt.go:934` (`generateTokenWithAlgorithm`) |
 | Validation + algorithm-confusion guard + JTI denylist | `jwt.go:1063` (`ValidateToken`), `jwt.go:1153` (`validateTokenClaims`) |
-| Token-type gate + issuer allowlist (fail-closed) | `internal/platform/jwt/token_type.go:62`, `:192` |
-| Issuer derivation from `APP_PUBLIC_HOSTNAME` | `internal/platform/jwt/issuer.go:24` |
+| Token-type gate + single-issuer check (fail-closed) | `internal/platform/jwt/token_type.go` (`IsSelfIssued`, `validateIssuerClaim`) |
+| Issuer: `APP_PUBLIC_HOSTNAME` validated/normalized at load | `internal/platform/config/config.go` (`normalizeIssuer`), `internal/platform/jwt/issuer.go` |
 | DB signing-key model / migration | `internal/oauth/model_signing_key.go`, `migration/073_create_signing_keys_table.go` |
-| DB startup load + auto-generate + rotate | `internal/oauth/startup_signing_key.go:24`, `:53` |
-| DB rotation runner (24h default) | `internal/oauth/signing_key_rotation_runner.go:36` |
-| In-memory rotation runner (declared, not wired) | `internal/platform/runner/key_rotation.go:25` |
-| JWKS endpoint (DB ∪ in-memory, dedup by `kid`) | `internal/oauth/handler_discovery.go:144` |
+| Env key registration, key-set sync, rotate | `internal/oauth/startup_signing_key.go` (`InitSigningKeys`, `StartSigningKeySync`, `RotateGlobalSigningKey`) |
+| Retire / compromise | `internal/oauth/service_signing_key.go` |
+| JWKS endpoint (active rows; memory only if the DB fails) | `internal/oauth/handler_discovery.go` |
 | PKCE S256 / hashing / PKCE-gen | `internal/platform/crypto/pkce.go` |
 | CSPRNG identifiers / random strings / OTP | `internal/platform/crypto/rand.go`, `otp.go` |
 | AES-256-GCM envelope encryption + key-id tagging | `internal/platform/crypto/encrypt.go` |
@@ -107,22 +105,21 @@ Two mutually exclusive models, chosen at boot by whether `JWT_PRIVATE_KEY` is se
 
 | Env var | Default | Purpose |
 |---|---|---|
-| `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | unset | PEM RSA key pair. When set, key is operator-managed & process-local; auto-rotation is disabled. When unset, the DB-backed key path is used. |
-| `JWT_KEY_ID` | `maintainerd-auth-key-1` | `kid` for the env-loaded key (`jwt.go:292`). |
-| `JWT_KEY_ROTATION_PERIOD_SECONDS` | `86400` (24h) | DB-backed rotation interval (`config.go:226`; runner clamps ≤0 to 24h). |
-| `APP_PUBLIC_HOSTNAME` | required | Source of the token `iss` and the issuer allowlist fallback. |
+| `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | required | PEM RSA key pair; the boot key, registered in `signing_keys` at startup. |
+| `JWT_KEY_ID` | `maintainerd-auth-key-1` | `kid` of the env key. Must change when the env key changes. |
+| `APP_PUBLIC_HOSTNAME` | required | The issuer: https URL (http only for localhost in development), no query/fragment; trailing `/` stripped. Startup fails otherwise. |
 | `APP_ENCRYPTION_KEY` | required, 32 bytes | AES-256 key for encrypt-at-rest and for encrypting DB-stored signing-key private keys (`config.go:236`). |
 | `APP_ENCRYPTION_KEYS_PREVIOUS` | unset | Comma-separated 32-byte retired keys, decrypt-only, for rotating `APP_ENCRYPTION_KEY` (`config.go:242`). |
 | `SECRET_REFRESH_PERIOD_SECONDS` | `300` | How often the secret-refresh runner reloads env-provided key material (`runner/secret_refresh.go`). |
 
-No per-tenant crypto settings exist — one process-wide signing key serves all tenants (which is why the `iss` allowlist is the tenant boundary).
+No per-tenant signing keys exist — one key set serves all tenants; a tenant's token policy only picks RS256 or PS256.
 
 ## Security considerations
 
 - **Algorithm confusion is blocked** at validation: only RS256/PS256 RSA methods are accepted; `alg:none`, HMAC, and mismatched RSA variants are rejected (`jwt.go:1094`).
 - **Minimum key strength** RSA-2048 is enforced on every loaded/installed key (`validateKeyStrength`); env key pairs are additionally checked for `N`/`E` consistency.
-- **Tenant isolation** rests on the fail-closed issuer check: an unconfigured allowlist accepts only the server's own issuer, never "anything."
-- **Rotation never orphans tokens**: retiring keys stay in JWKS for one `RefreshTokenTTL` (7d) window; the DB runner installs a new signer only after the row commits, and a failed rotation leaves the previous persisted key active.
+- **Issuer check** is exact and fail-closed: only `APP_PUBLIC_HOSTNAME`, and nothing when it is unset. Tenant isolation comes from `client_id`/`tenant_id`.
+- **Rotation never orphans tokens**: a superseded key keeps verifying and stays in JWKS for one `RefreshTokenTTL` (7d) after it stopped signing, on every replica and across restarts; a new signer is installed only after its row commits, and a failed rotation leaves the previous key signing.
 - **Clock-skew leeway is fixed at 30s** and intentionally not tenant-configurable, closing a prior last-writer-wins tenant-isolation hole (`jwt.go:36`).
 - **Secrets at rest** use authenticated AES-256-GCM; the key-id tag makes encryption-key rotation possible and makes a lost key diagnosable instead of silently returning ciphertext. Signing-key private keys stored in the DB are encrypted with `APP_ENCRYPTION_KEY` (`aes256gcm-v1`), falling back to plaintext storage only when no key is configured.
 - **DPoP** turns a stolen bearer token into a non-credential: the `cnf.jkt` binding, constant-time thumbprint compare on refresh, per-thumbprint replay denylist, and fail-closed cache behavior all resist theft and replay.

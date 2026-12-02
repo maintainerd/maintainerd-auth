@@ -41,37 +41,46 @@ func runTenantRetentionLoop(ctx context.Context, db *gorm.DB, retentionPeriod ti
 	}
 }
 
+// purgeGUCs are the transaction-local flags that let a tenant purge cascade
+// through the append-only tables' immutability triggers (migrations 010, 057,
+// 060, 071). Missing one rolls the whole purge back.
+var purgeGUCs = []string{
+	"maintainerd.allow_auth_event_delete",
+	"maintainerd.allow_management_audit_log_delete",
+	"maintainerd.allow_policy_version_history_delete",
+	"maintainerd.allow_oauth_token_exchange_delete",
+}
+
 func runTenantRetention(ctx context.Context, db *gorm.DB, retentionPeriod time.Duration) {
 	cutoff := time.Now().Add(-retentionPeriod)
 
 	// The physical purge hard-deletes the tenant row, which cascades ON DELETE to
-	// every tenant-scoped table — including the append-only audit tables
-	// (auth_events, management_audit_log) whose immutability triggers block
-	// deletes unless a sanctioned-lifecycle GUC is set. Run the purge in one
-	// transaction that sets both GUCs (transaction-local) so the cascade can
-	// complete; without them the cascade raises and NO tenant is ever purged
-	// (soft-deleted tenants + their PII would accumulate forever — a retention /
-	// GDPR-erasure failure).
-	var purged int64
-	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec("SELECT set_config('maintainerd.allow_auth_event_delete', 'tenant_delete', true)").Error; err != nil {
-			return err
-		}
-		if err := tx.Exec("SELECT set_config('maintainerd.allow_management_audit_log_delete', 'tenant_delete', true)").Error; err != nil {
-			return err
-		}
-		result := tx.Unscoped().
-			Where("deleted_at IS NOT NULL AND deleted_at < ? AND is_system = false", cutoff).
-			Delete(&Tenant{})
-		if result.Error != nil {
-			return result.Error
-		}
-		purged = result.RowsAffected
-		return nil
-	})
-	if err != nil {
+	// every tenant-scoped table, including the append-only ones whose triggers
+	// block it unless the purge GUCs are set. Each tenant gets its own
+	// transaction so one that cannot be purged does not keep every other expired
+	// tenant (and its users' PII) forever (DAT-006).
+	var ids []int64
+	if err := db.WithContext(ctx).Unscoped().Model(&Tenant{}).
+		Where("deleted_at IS NOT NULL AND deleted_at < ? AND is_system = false", cutoff).
+		Pluck("tenant_id", &ids).Error; err != nil {
 		slog.Error("tenant retention purge failed", "error", err)
 		return
+	}
+	var purged int
+	for _, id := range ids {
+		err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			for _, guc := range purgeGUCs {
+				if err := tx.Exec("SELECT set_config(?, 'tenant_delete', true)", guc).Error; err != nil {
+					return err
+				}
+			}
+			return tx.Unscoped().Where("tenant_id = ? AND is_system = false", id).Delete(&Tenant{}).Error
+		})
+		if err != nil {
+			slog.Error("tenant retention purge failed", "tenant_id", id, "error", err)
+			continue
+		}
+		purged++
 	}
 	if purged > 0 {
 		slog.Info("tenant retention purged deleted tenants", "count", purged)

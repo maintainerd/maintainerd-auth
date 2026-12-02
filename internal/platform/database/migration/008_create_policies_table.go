@@ -65,6 +65,9 @@ CREATE INDEX IF NOT EXISTS idx_policies_document ON policies USING GIN (document
 
 -- tenant_id alone stays for the ON DELETE CASCADE, which touches soft-deleted rows.
 CREATE INDEX IF NOT EXISTS idx_policies_tenant_id ON policies (tenant_id);
+-- DAT-001: target of the composite (tenant_id, policy_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_policies_tenant_pk ON policies (tenant_id, policy_id);
 `
 
 	return db.Exec(sql).Error

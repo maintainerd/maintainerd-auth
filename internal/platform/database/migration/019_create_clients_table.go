@@ -180,16 +180,16 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_clients_service_id'
     ) THEN
         ALTER TABLE clients
-            ADD CONSTRAINT fk_clients_service_id FOREIGN KEY (service_id)
-            REFERENCES services(service_id) ON DELETE SET NULL;
+            ADD CONSTRAINT fk_clients_service_id FOREIGN KEY (tenant_id, service_id)
+            REFERENCES services(tenant_id, service_id) ON DELETE SET NULL (service_id);
     END IF;
 
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_clients_branding_id'
     ) THEN
         ALTER TABLE clients
-            ADD CONSTRAINT fk_clients_branding_id FOREIGN KEY (branding_id)
-            REFERENCES branding(branding_id) ON DELETE SET NULL;
+            ADD CONSTRAINT fk_clients_branding_id FOREIGN KEY (tenant_id, branding_id)
+            REFERENCES branding(tenant_id, branding_id) ON DELETE SET NULL (branding_id);
     END IF;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_clients_grant_types') THEN
@@ -231,6 +231,9 @@ CREATE INDEX IF NOT EXISTS idx_clients_tenant_created_at ON clients (tenant_id, 
 -- OAuth indexes
 -- No query does array containment on grant_types, so a GIN index here is pure
 -- write cost. Reinstate it alongside the first such query.
+-- DAT-001: target of the composite (tenant_id, client_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_clients_tenant_pk ON clients (tenant_id, client_id);
 `
 	return db.Exec(sql).Error
 }

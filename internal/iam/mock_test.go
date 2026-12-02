@@ -118,6 +118,7 @@ type mockAPIRepo struct {
 	findPaginatedFn           func(APIRepositoryGetFilter) (*PaginationResult[API], error)
 	setStatusByUUIDFn         func(uuid.UUID, int64, string) error
 	countByServiceIDFn        func(int64, int64) (int64, error)
+	countByServiceIDsFn       func([]int64, int64) (map[int64]int64, error)
 	deleteByUUIDAndTenantIDFn func(uuid.UUID, int64) error
 	createOrUpdateFn          func(*API) (*API, error)
 	deleteByUUIDFn            func(any) error
@@ -177,6 +178,12 @@ func (m *mockAPIRepo) CountByServiceID(serviceID int64, tenantID int64) (int64, 
 		return m.countByServiceIDFn(serviceID, tenantID)
 	}
 	return 0, nil
+}
+func (m *mockAPIRepo) CountByServiceIDs(ids []int64, tenantID int64) (map[int64]int64, error) {
+	if m.countByServiceIDsFn != nil {
+		return m.countByServiceIDsFn(ids, tenantID)
+	}
+	return map[int64]int64{}, nil
 }
 func (m *mockAPIRepo) DeleteByUUIDAndTenantID(id uuid.UUID, tenantID int64) error {
 	if m.deleteByUUIDAndTenantIDFn != nil {
@@ -466,16 +473,17 @@ func (m *mockRolePermissionRepo) SetDefaultStatusByUUID(id uuid.UUID, isDefault 
 
 type mockServiceRepo struct {
 	mockBaseRepo[Service]
-	findByUUIDFn               func(any, ...string) (*Service, error)
-	findByNameFn               func(string) (*Service, error)
-	findByNameAndTenantIDFn    func(string, int64) (*Service, error)
-	findByTenantIDFn           func(int64) ([]Service, error)
-	findPaginatedFn            func(ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
-	findServicesByPolicyUUIDFn func(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
-	setStatusByUUIDFn          func(uuid.UUID, int64, string) error
-	countPoliciesByServiceIDFn func(int64) (int64, error)
-	createOrUpdateFn           func(*Service) (*Service, error)
-	deleteByUUIDFn             func(any) error
+	findByUUIDFn                func(any, ...string) (*Service, error)
+	findByNameFn                func(string) (*Service, error)
+	findByNameAndTenantIDFn     func(string, int64) (*Service, error)
+	findByTenantIDFn            func(int64) ([]Service, error)
+	findPaginatedFn             func(ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
+	findServicesByPolicyUUIDFn  func(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
+	setStatusByUUIDFn           func(uuid.UUID, int64, string) error
+	countPoliciesByServiceIDFn  func(int64) (int64, error)
+	countPoliciesByServiceIDsFn func([]int64) (map[int64]int64, error)
+	createOrUpdateFn            func(*Service) (*Service, error)
+	deleteByUUIDFn              func(any) error
 }
 
 func (m *mockServiceRepo) WithTx(_ *gorm.DB) ServiceRepository { return m }
@@ -532,6 +540,12 @@ func (m *mockServiceRepo) SetStatusByUUID(id uuid.UUID, tenantID int64, status s
 		return m.setStatusByUUIDFn(id, tenantID, status)
 	}
 	return nil
+}
+func (m *mockServiceRepo) CountPoliciesByServiceIDs(ids []int64) (map[int64]int64, error) {
+	if m.countPoliciesByServiceIDsFn != nil {
+		return m.countPoliciesByServiceIDsFn(ids)
+	}
+	return map[int64]int64{}, nil
 }
 func (m *mockServiceRepo) CountPoliciesByServiceID(serviceID int64) (int64, error) {
 	if m.countPoliciesByServiceIDFn != nil {
@@ -652,6 +666,10 @@ func (failingAuthorizationTokenInvalidator) InvalidateRoleChange(context.Context
 }
 
 func (failingAuthorizationTokenInvalidator) InvalidatePermissionChange(context.Context, int64) error {
+	return assert.AnError
+}
+
+func (failingAuthorizationTokenInvalidator) InvalidateAPIChange(context.Context, ...int64) error {
 	return assert.AnError
 }
 

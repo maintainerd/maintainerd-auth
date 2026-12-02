@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS oauth_device_codes (
     expires_at             TIMESTAMPTZ  NOT NULL,
     created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
-    CONSTRAINT chk_oauth_device_codes_status CHECK (status IN ('pending', 'approved', 'denied', 'expired'))
+    CONSTRAINT chk_oauth_device_codes_status CHECK (status IN ('pending', 'approved', 'denied', 'expired', 'consumed'))
 );
 
 -- ADD CONSTRAINTS (FOREIGN KEYS)
@@ -36,8 +36,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_oauth_device_codes_client_id'
     ) THEN
         ALTER TABLE oauth_device_codes
-            ADD CONSTRAINT fk_oauth_device_codes_client_id FOREIGN KEY (client_id)
-            REFERENCES clients(client_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_oauth_device_codes_client_id FOREIGN KEY (tenant_id, client_id)
+            REFERENCES clients(tenant_id, client_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
@@ -52,8 +52,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_oauth_device_codes_user_id'
     ) THEN
         ALTER TABLE oauth_device_codes
-            ADD CONSTRAINT fk_oauth_device_codes_user_id FOREIGN KEY (user_id)
-            REFERENCES users(user_id) ON DELETE SET NULL;
+            ADD CONSTRAINT fk_oauth_device_codes_user_id FOREIGN KEY (tenant_id, user_id)
+            REFERENCES users(tenant_id, user_id) ON DELETE SET NULL (user_id);
     END IF;
 END$$;
 

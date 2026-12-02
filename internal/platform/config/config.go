@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
 	"strings"
 	"time"
 
@@ -77,10 +79,9 @@ var (
 	AppFrontendConsoleHostname  string
 
 	// JWT Configuration
-	JWTPrivateKey               []byte
-	JWTPublicKey                []byte
-	JWTKeyRotationPeriodSeconds int
-	SecretRefreshPeriodSeconds  int
+	JWTPrivateKey              []byte
+	JWTPublicKey               []byte
+	SecretRefreshPeriodSeconds int
 
 	// HMAC Secret for signed URLs
 	HMACSecretKey []byte
@@ -161,6 +162,9 @@ func Init() error {
 	if AppPublicHostname, err = GetEnv("APP_PUBLIC_HOSTNAME"); err != nil {
 		return err
 	}
+	if AppPublicHostname, err = normalizeIssuer(AppPublicHostname, AppEnv); err != nil {
+		return err
+	}
 	if AppPrivateHostname, err = GetEnv("APP_PRIVATE_HOSTNAME"); err != nil {
 		return err
 	}
@@ -228,7 +232,6 @@ func Init() error {
 		return fmt.Errorf("failed to load JWT public key: %w", err)
 	}
 	slog.Info("JWT keys loaded successfully")
-	JWTKeyRotationPeriodSeconds = parseIntDefault(GetEnvOrDefault("JWT_KEY_ROTATION_PERIOD_SECONDS", "86400"), 86400)
 	SecretRefreshPeriodSeconds = parseIntDefault(GetEnvOrDefault("SECRET_REFRESH_PERIOD_SECONDS", "300"), 300)
 
 	// Application encryption key — loaded via the configured secret provider.
@@ -328,11 +331,10 @@ type Config struct {
 	AppFrontendIdentityHostname string
 	AppFrontendConsoleHostname  string
 
-	JWTPrivateKey               []byte
-	JWTPublicKey                []byte
-	JWTKeyRotationPeriodSeconds int
-	SecretRefreshPeriodSeconds  int
-	HMACSecretKey               []byte
+	JWTPrivateKey              []byte
+	JWTPublicKey               []byte
+	SecretRefreshPeriodSeconds int
+	HMACSecretKey              []byte
 
 	SecretProvider string
 	SecretPrefix   string
@@ -373,7 +375,6 @@ func GetConfig() Config {
 		AppFrontendConsoleHostname:  AppFrontendConsoleHostname,
 		JWTPrivateKey:               JWTPrivateKey,
 		JWTPublicKey:                JWTPublicKey,
-		JWTKeyRotationPeriodSeconds: JWTKeyRotationPeriodSeconds,
 		SecretRefreshPeriodSeconds:  SecretRefreshPeriodSeconds,
 		HMACSecretKey:               HMACSecretKey,
 		SecretProvider:              SecretProvider,
@@ -391,6 +392,25 @@ func GetConfig() Config {
 		CookieSecure:                CookieSecure,
 		CookieSameSite:              CookieSameSite,
 	}
+}
+
+// normalizeIssuer validates APP_PUBLIC_HOSTNAME and returns its one canonical
+// form. It is the OIDC issuer: discovery, every token's iss and every endpoint
+// URL derive from it, and relying parties compare it byte for byte (OIDC
+// Discovery §3, §4.3), so a stray trailing slash or a missing scheme must fail
+// startup rather than produce an issuer that differs between token kinds.
+func normalizeIssuer(raw, appEnv string) (string, error) {
+	issuer := strings.TrimRight(strings.TrimSpace(raw), "/")
+	u, err := url.Parse(issuer)
+	if err != nil || u.Host == "" || u.User != nil || strings.ContainsAny(issuer, "?#") {
+		return "", fmt.Errorf("APP_PUBLIC_HOSTNAME must be an absolute URL with no query, fragment or credentials (it is the OIDC issuer), got %q", raw)
+	}
+	host := u.Hostname()
+	loopback := host == "localhost" || strings.HasSuffix(host, ".localhost") || net.ParseIP(host).IsLoopback()
+	if u.Scheme != "https" && (u.Scheme != "http" || appEnv != "development" || !loopback) {
+		return "", fmt.Errorf("APP_PUBLIC_HOSTNAME must use https (http only for localhost with APP_ENV=development), got %q", raw)
+	}
+	return issuer, nil
 }
 
 func normalizeListenAddr(port string) string {

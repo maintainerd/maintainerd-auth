@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS user_identities (
     provisioning_source   VARCHAR(50)
         CONSTRAINT chk_user_identities_provisioning_source CHECK (
             provisioning_source IS NULL OR provisioning_source IN (
-                'jit', 'scim', 'manual', 'invite', 'import'
+                'jit', 'scim', 'manual', 'invite', 'import', 'admin_link'
             )
         ),
     created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -38,8 +38,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_user_identities_user'
     ) THEN
         ALTER TABLE user_identities
-            ADD CONSTRAINT fk_user_identities_user FOREIGN KEY (user_id)
-            REFERENCES users(user_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_user_identities_user FOREIGN KEY (tenant_id, user_id)
+            REFERENCES users(tenant_id, user_id) ON DELETE CASCADE;
     END IF;
 
 
@@ -86,8 +86,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_user_identities_idp'
     ) THEN
         ALTER TABLE user_identities
-            ADD CONSTRAINT fk_user_identities_idp FOREIGN KEY (identity_provider_id)
-            REFERENCES identity_providers(identity_provider_id) ON DELETE RESTRICT;
+            ADD CONSTRAINT fk_user_identities_idp FOREIGN KEY (tenant_id, identity_provider_id)
+            REFERENCES identity_providers(tenant_id, identity_provider_id) ON DELETE RESTRICT;
     END IF;
 END$$;
 

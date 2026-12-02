@@ -39,8 +39,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_security_settings_audit_security_setting_id'
     ) THEN
         ALTER TABLE security_settings_audit
-            ADD CONSTRAINT fk_security_settings_audit_security_setting_id FOREIGN KEY (security_setting_id)
-            REFERENCES security_settings(security_setting_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_security_settings_audit_security_setting_id FOREIGN KEY (tenant_id, security_setting_id)
+            REFERENCES security_settings(tenant_id, security_setting_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (

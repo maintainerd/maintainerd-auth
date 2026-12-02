@@ -6,7 +6,6 @@ import (
 	"math/big"
 	"net/http"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -39,7 +38,7 @@ func hostedLoginURL(path string) string {
 
 // Discovery handles GET /.well-known/openid-configuration (OIDC Discovery 1.0).
 func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request) {
-	issuer := config.AppPublicHostname
+	issuer := jwt.TokenIssuer("")
 
 	doc := OAuthDiscoveryResponseDTO{
 		Issuer:                      issuer,
@@ -63,7 +62,7 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 			"urn:openid:params:grant-type:ciba",
 		},
 		SubjectTypesSupported:             []string{"public"},
-		IDTokenSignAlgValues:              []string{"RS256"},
+		IDTokenSignAlgValues:              []string{"RS256", "PS256"}, // per-tenant token policy
 		TokenEndpointAuth:                 []string{"client_secret_basic", "client_secret_post", "none", "private_key_jwt", "client_secret_jwt"},
 		TokenEndpointAuthSigningAlgValues: assertionSigningAlgValues,
 		// acr_values_supported is what tells an RP it may ask for step-up at the
@@ -92,7 +91,7 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 
 // AuthorizationServerMetadata handles GET /.well-known/oauth-authorization-server (RFC 8414).
 func (h *OAuthDiscoveryHandler) AuthorizationServerMetadata(w http.ResponseWriter, r *http.Request) {
-	issuer := config.AppPublicHostname
+	issuer := jwt.TokenIssuer("")
 
 	doc := OAuthAuthorizationServerMetadataDTO{
 		Issuer:                      issuer,
@@ -137,50 +136,32 @@ func (h *OAuthDiscoveryHandler) AuthorizationServerMetadata(w http.ResponseWrite
 
 // JWKS handles GET /.well-known/jwks.json (RFC 7517).
 //
-// It publishes the UNION of the DB-backed global keys and the keys held in the
-// process's in-memory key store, de-duplicated by kid.
+// It publishes the active global rows of signing_keys, the one key set every
+// replica shares (see startup_signing_key.go). Only keys whose row is active
+// are published, so a retired or compromised key leaves every replica's JWKS at
+// once, even before the replicas reload their in-memory copies. The in-memory
+// set is served only when the table cannot be read.
 //
-// The DB rows used to WIN outright, with the in-memory store consulted only when
-// the table was empty. That published a key set that did not contain the key
-// actually signing tokens: the key-rotation runner rotates the in-memory key at
-// boot and every 24h without writing the new key to signing_keys, so from the
-// first rotation onward every token carried a kid that JWKS did not list and
-// every external relying party's verification failed. A JWKS must contain every
-// key that can verify a token this server issued; anything narrower is a
-// verification outage, and anything published here is a public key, so the union
-// discloses nothing.
+// No `alg` member: the same RSA key signs RS256 or PS256 depending on the
+// tenant's token policy, and RFC 7517 §4.4 makes `alg` optional. Labelling it
+// RS256 made verifiers that honour the label reject a PS256 tenant's tokens.
 func (h *OAuthDiscoveryHandler) JWKS(w http.ResponseWriter, r *http.Request) {
-	keys := make([]JWKKeyDTO, 0, 4)
-	seen := map[string]struct{}{}
-
-	// DB-backed keys (tenantID=0 matches global keys with tenant_id IS NULL).
+	var keys []JWKKeyDTO
+	var err error
 	if h.keySvc != nil {
-		if dbKeys, err := h.keySvc.ListJWKS(r.Context(), 0); err == nil {
-			for _, k := range dbKeys {
-				if _, dup := seen[k.Kid]; dup {
-					continue
-				}
-				seen[k.Kid] = struct{}{}
-				keys = append(keys, k)
-			}
-		}
+		keys, err = h.keySvc.ListJWKS(r.Context(), 0)
 	}
-
-	// In-memory keys: the active signing key plus any still inside the refresh
-	// window (jwt.GetAllPublicKeys).
-	for _, e := range jwt.GetAllPublicKeys() {
-		if _, dup := seen[e.KID]; dup {
-			continue
+	if h.keySvc == nil || err != nil {
+		keys = keys[:0]
+		for _, e := range jwt.GetAllPublicKeys() {
+			keys = append(keys, JWKKeyDTO{
+				Kty: "RSA",
+				Use: "sig",
+				Kid: e.KID,
+				N:   base64URLEncodeUint(e.PubKey.N),
+				E:   base64URLEncodeUint(big.NewInt(int64(e.PubKey.E))),
+			})
 		}
-		seen[e.KID] = struct{}{}
-		keys = append(keys, JWKKeyDTO{
-			Kty: "RSA",
-			Use: "sig",
-			Kid: e.KID,
-			Alg: "RS256",
-			N:   base64URLEncodeUint(e.PubKey.N),
-			E:   base64URLEncodeUint(big.NewInt(int64(e.PubKey.E))),
-		})
 	}
 
 	if len(keys) == 0 {

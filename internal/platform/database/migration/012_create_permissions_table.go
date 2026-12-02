@@ -43,8 +43,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_permissions_api_id'
     ) THEN
         ALTER TABLE permissions
-            ADD CONSTRAINT fk_permissions_api_id FOREIGN KEY (api_id)
-            REFERENCES apis(api_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_permissions_api_id FOREIGN KEY (tenant_id, api_id)
+            REFERENCES apis(tenant_id, api_id) ON DELETE CASCADE;
     END IF;
 END$$;
 
@@ -79,6 +79,9 @@ CREATE INDEX IF NOT EXISTS idx_permissions_api_id ON permissions (api_id);
 CREATE INDEX IF NOT EXISTS idx_permissions_tenant_name ON permissions (tenant_id, name) WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_permissions_tenant_id ON permissions (tenant_id);
+-- DAT-001: target of the composite (tenant_id, permission_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_permissions_tenant_pk ON permissions (tenant_id, permission_id);
 `
 	return db.Exec(sql).Error
 }

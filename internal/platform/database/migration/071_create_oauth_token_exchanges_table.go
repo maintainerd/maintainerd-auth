@@ -27,8 +27,13 @@ CREATE INDEX IF NOT EXISTS idx_oauth_token_exchanges_actor_client
 CREATE INDEX IF NOT EXISTS idx_oauth_token_exchanges_subject_user
     ON oauth_token_exchanges (subject_user_id, created_at DESC) WHERE subject_user_id IS NOT NULL;
 
+-- The tenant purge (tenant/retention.go) sets the GUC so the cascade can delete
+-- these rows and null subject_user_id / subject_client_id (DAT-006).
 CREATE OR REPLACE FUNCTION prevent_oauth_token_exchanges_mutation() RETURNS TRIGGER AS $$
 BEGIN
+    IF COALESCE(current_setting('maintainerd.allow_oauth_token_exchange_delete', true), '') = 'tenant_delete' THEN
+        RETURN COALESCE(NEW, OLD);
+    END IF;
     RAISE EXCEPTION 'oauth_token_exchanges rows are immutable';
 END;
 $$ LANGUAGE plpgsql;

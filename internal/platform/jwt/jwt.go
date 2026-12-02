@@ -138,6 +138,23 @@ func (ks *keyStore) install(privKey *rsa.PrivateKey, pubKey *rsa.PublicKey, kid 
 	ks.retiringKeys = nil
 }
 
+// replace swaps in a whole key set: signer signs (nil disables signing) and,
+// with verifyOnly, verifies. Unlike install it is the full truth, not a seed.
+func (ks *keyStore) replace(signer *rsa.PrivateKey, kid string, verifyOnly []PublicKeyEntry) {
+	ks.mu.Lock()
+	defer ks.mu.Unlock()
+	ks.activePrivKey = signer
+	ks.activePubKey = nil
+	if signer != nil {
+		ks.activePubKey = &signer.PublicKey
+	}
+	ks.activeKID = kid
+	ks.retiringKeys = make([]retiredKey, 0, len(verifyOnly))
+	for _, e := range verifyOnly {
+		ks.retiringKeys = append(ks.retiringKeys, retiredKey{kid: e.KID, pubKey: e.PubKey})
+	}
+}
+
 func (ks *keyStore) reset() {
 	ks.mu.Lock()
 	defer ks.mu.Unlock()
@@ -150,7 +167,7 @@ func (ks *keyStore) reset() {
 func (ks *keyStore) hasPublicKey() bool {
 	ks.mu.RLock()
 	defer ks.mu.RUnlock()
-	return ks.activePubKey != nil
+	return ks.activePubKey != nil || len(ks.retiringKeys) > 0
 }
 
 func (ks *keyStore) signingKey() (*rsa.PrivateKey, string) {
@@ -289,7 +306,7 @@ func InitJWTKeys() error {
 		return errors.New("private and public keys do not form a valid key pair")
 	}
 
-	defaultKeyStore.install(privKey, pubKey, config.GetEnvOrDefault("JWT_KEY_ID", "maintainerd-auth-key-1"))
+	defaultKeyStore.install(privKey, pubKey, EnvKeyID())
 
 	return nil
 }
@@ -300,20 +317,64 @@ func ResetJWTKeys() {
 	defaultKeyStore.reset()
 }
 
-// InstallKeyFromPrivatePEM parses a PEM-encoded RSA private key and installs
-// it in the global key store under the given kid. The public key is derived
-// from the private key. Used by the DB-backed startup path when JWT env vars
-// are not configured.
-func InstallKeyFromPrivatePEM(privPEM []byte, kid string) error {
+// EnvKeyID is the kid of the JWT_PRIVATE_KEY key pair.
+func EnvKeyID() string {
+	return config.GetEnvOrDefault("JWT_KEY_ID", "maintainerd-auth-key-1")
+}
+
+// ParseSigningKeyPEM parses a PEM RSA private key and enforces MinKeySize.
+func ParseSigningKeyPEM(privPEM []byte) (*rsa.PrivateKey, error) {
 	privKey, err := jwtlib.ParseRSAPrivateKeyFromPEM(privPEM)
 	if err != nil {
-		return fmt.Errorf("jwt: parse private key from PEM: %w", err)
+		return nil, fmt.Errorf("jwt: parse private key from PEM: %w", err)
 	}
 	if err := validateKeyStrength(privKey); err != nil {
-		return err
+		return nil, err
 	}
-	defaultKeyStore.install(privKey, &privKey.PublicKey, kid)
-	return nil
+	return privKey, nil
+}
+
+// InstallKeySet replaces this process's whole key set with the signing_keys
+// table's active rows: signer (nil when no active row can sign) plus every other
+// active key for verification only. Keys missing from the set stop verifying,
+// which is how a retired or compromised key is disowned.
+func InstallKeySet(signer *rsa.PrivateKey, kid string, verifyOnly []PublicKeyEntry) {
+	defaultKeyStore.replace(signer, kid, verifyOnly)
+}
+
+// ActiveKID returns the kid currently signing tokens in this process.
+func ActiveKID() string {
+	_, kid := defaultKeyStore.signingKey()
+	return kid
+}
+
+var keyRefresher struct {
+	mu sync.RWMutex
+	fn func(ctx context.Context) bool
+}
+
+// SetKeyRefresher registers a reload of the key set, run when a token carries a
+// kid this process does not hold (another replica rotated). It returns whether
+// it reloaded, and must rate-limit itself: any caller can send a random kid.
+func SetKeyRefresher(fn func(ctx context.Context) bool) {
+	keyRefresher.mu.Lock()
+	defer keyRefresher.mu.Unlock()
+	keyRefresher.fn = fn
+}
+
+// verificationKeyWithRefresh looks kid up, reloading the key set once on a miss.
+func verificationKeyWithRefresh(ctx context.Context, kid string) (*rsa.PublicKey, error) {
+	key, err := defaultKeyStore.verificationKey(kid)
+	if err == nil {
+		return key, nil
+	}
+	keyRefresher.mu.RLock()
+	fn := keyRefresher.fn
+	keyRefresher.mu.RUnlock()
+	if fn == nil || !fn(ctx) {
+		return nil, err
+	}
+	return defaultKeyStore.verificationKey(kid)
 }
 
 // AccessTokenOptions carries optional per-issuance parameters for access tokens.
@@ -552,7 +613,9 @@ func GenerateAccessTokenWithOptionsContext(
 	if opts != nil {
 		alg = opts.SigningAlgorithm
 	}
-	tok, err := generateTokenWithAlgorithm(claims, alg)
+	// RFC 9068 §2.1: typ at+jwt keeps an access token from being accepted where
+	// an ID token (typ JWT) is expected, and vice versa.
+	tok, err := generateTokenWithAlgorithm(claims, alg, "at+jwt")
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "generate access token failed")
@@ -827,7 +890,7 @@ func generateIDTokenWithContext(ctx context.Context, userUUID, issuer, clientID,
 	if params != nil {
 		alg = params.SigningAlgorithm
 	}
-	tok, err := generateTokenWithAlgorithm(claims, alg)
+	tok, err := generateTokenWithAlgorithm(claims, alg, "")
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "generate id token failed")
@@ -931,7 +994,7 @@ func GenerateRefreshTokenWithOptionsContext(ctx context.Context, userUUID, issue
 	if opts != nil {
 		alg = opts.SigningAlgorithm
 	}
-	tok, err := generateTokenWithAlgorithm(claims, alg)
+	tok, err := generateTokenWithAlgorithm(claims, alg, "")
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "generate refresh token failed")
@@ -944,10 +1007,11 @@ func GenerateRefreshTokenWithOptionsContext(ctx context.Context, userUUID, issue
 // generateToken creates a JWT with enhanced security validation
 // Complies with SOC2 CC6.1 and ISO27001 A.10.1.1
 func generateToken(claims jwtlib.MapClaims) (string, error) {
-	return generateTokenWithAlgorithm(claims, "RS256")
+	return generateTokenWithAlgorithm(claims, "RS256", "")
 }
 
-func generateTokenWithAlgorithm(claims jwtlib.MapClaims, alg string) (string, error) {
+// generateTokenWithAlgorithm signs claims; typ overrides the default "JWT" header.
+func generateTokenWithAlgorithm(claims jwtlib.MapClaims, alg, typ string) (string, error) {
 	priv, kid := defaultKeyStore.signingKey()
 	if priv == nil {
 		return "", errors.New("private key not initialized - call InitJWTKeys() first")
@@ -975,6 +1039,9 @@ func generateTokenWithAlgorithm(claims jwtlib.MapClaims, alg string) (string, er
 
 	token := jwtlib.NewWithClaims(method, claims)
 	token.Header["kid"] = kid
+	if typ != "" {
+		token.Header["typ"] = typ
+	}
 
 	return token.SignedString(priv)
 }
@@ -1029,10 +1096,7 @@ func generateChallengeTokenWithContext(ctx context.Context, userUUID string, ttl
 
 	jti := generateSecureJTI()
 	now := time.Now()
-	issuer := config.AppPublicHostname
-	if issuer == "" {
-		issuer = "maintainerd-auth"
-	}
+	issuer := TokenIssuer("")
 	claims := jwtlib.MapClaims{
 		"sub":     userUUID,
 		"aud":     issuer,
@@ -1158,7 +1222,7 @@ func ValidateTokenWithContext(ctx context.Context, tokenString string) (jwtlib.M
 		// Tokens without a KID header (pre-rotation or test-crafted) are
 		// verified with the active key for backward compatibility.
 		kidVal, _ := t.Header["kid"].(string)
-		return defaultKeyStore.verificationKey(kidVal)
+		return verificationKeyWithRefresh(ctx, kidVal)
 	})
 
 	if err != nil {
@@ -1218,11 +1282,9 @@ func validateTokenClaims(claims jwtlib.MapClaims) error {
 		return errors.New("audience (aud) claim is invalid or empty")
 	}
 
-	// Validate the issuer is not empty AND is one this deployment recognizes.
-	// Non-emptiness alone is not a check (RFC 7519 §4.1.1): all tenants share one
-	// signing key here, so an unmatched iss lets a token minted for tenant A be
-	// presented as tenant B's. An unconfigured allowlist does not disable the
-	// check: validateIssuerClaim then accepts only this server's own issuer.
+	// Validate the issuer is this server's (RFC 7519 §4.1.1). Tenant isolation
+	// does not come from iss, which is one value for every tenant, but from the
+	// client_id and tenant_id claims callers scope on.
 	iss, ok := claims["iss"].(string)
 	if !ok || strings.TrimSpace(iss) == "" {
 		return errors.New("issuer (iss) claim is invalid or empty")

@@ -70,8 +70,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_oauth_broker_sessions_user_id'
     ) THEN
         ALTER TABLE oauth_broker_sessions
-            ADD CONSTRAINT fk_oauth_broker_sessions_user_id FOREIGN KEY (user_id)
-            REFERENCES users(user_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_oauth_broker_sessions_user_id FOREIGN KEY (tenant_id, user_id)
+            REFERENCES users(tenant_id, user_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
@@ -86,16 +86,16 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_oauth_broker_sessions_client_id'
     ) THEN
         ALTER TABLE oauth_broker_sessions
-            ADD CONSTRAINT fk_oauth_broker_sessions_client_id FOREIGN KEY (client_id)
-            REFERENCES clients(client_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_oauth_broker_sessions_client_id FOREIGN KEY (tenant_id, client_id)
+            REFERENCES clients(tenant_id, client_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_oauth_broker_sessions_idp_id'
     ) THEN
         ALTER TABLE oauth_broker_sessions
-            ADD CONSTRAINT fk_oauth_broker_sessions_idp_id FOREIGN KEY (identity_provider_id)
-            REFERENCES identity_providers(identity_provider_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_oauth_broker_sessions_idp_id FOREIGN KEY (tenant_id, identity_provider_id)
+            REFERENCES identity_providers(tenant_id, identity_provider_id) ON DELETE CASCADE;
     END IF;
 END$$;
 

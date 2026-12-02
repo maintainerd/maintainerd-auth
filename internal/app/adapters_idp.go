@@ -34,6 +34,10 @@ func (r *idpUserRepo) WithTx(tx *gorm.DB) idp.UserRepository {
 }
 
 func (r *idpUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*idp.User, error) {
+	// An empty email means "no email"; it must never match another user (DAT-007).
+	if email == "" {
+		return nil, nil
+	}
 	var u idp.User
 	err := r.DB().Joins("JOIN user_identities ON user_identities.user_id = users.user_id").
 		Where("users.email = ? AND user_identities.tenant_id = ?", email, tenantID).
@@ -268,7 +272,7 @@ func (c *idpRegistrationFlowInviteCounter) CountPendingByRegistrationFlowID(regi
 	var count int64
 	err := c.db.
 		Table("invites").
-		Where("registration_flow_id = ? AND status = ?", registrationFlowID, "pending").
+		Where("registration_flow_id = ? AND status = ? AND deleted_at IS NULL", registrationFlowID, "pending").
 		Count(&count).Error
 	return count, err
 }

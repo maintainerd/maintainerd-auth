@@ -110,8 +110,7 @@ live in env vars or a vault. With the default `env` provider these are plain env
 | Variable | Default | Description |
 |---|---|---|
 | `APP_ENCRYPTION_KEYS_PREVIOUS` | (empty) | Comma-separated **decrypt-only** retired 32-byte keys, kept during a rotation until every row is re-encrypted. |
-| `JWT_KEY_ID` | `maintainerd-auth-key-1` | `kid` advertised in JWKS. |
-| `JWT_KEY_ROTATION_PERIOD_SECONDS` | `86400` | Signing-key rotation period. |
+| `JWT_KEY_ID` | `maintainerd-auth-key-1` | `kid` of the `JWT_PRIVATE_KEY` key. Give a replacement key a new `JWT_KEY_ID`: startup fails if the id already names a different key in `signing_keys`. |
 
 ## Control plane (orchestrated deployments only — OFF by default)
 

@@ -27,6 +27,9 @@ CREATE INDEX IF NOT EXISTS idx_event_types_tenant_id ON event_types (tenant_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_event_types_tenant_key ON event_types (tenant_id, key);
 CREATE INDEX IF NOT EXISTS idx_event_types_category ON event_types (category);
 CREATE INDEX IF NOT EXISTS idx_event_types_is_active ON event_types (is_active);
+-- DAT-001: target of the composite (tenant_id, event_type_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_event_types_tenant_pk ON event_types (tenant_id, event_type_id);
 `
 
 	return db.Exec(sql).Error

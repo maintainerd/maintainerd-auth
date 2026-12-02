@@ -46,8 +46,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_registration_flows_client_id'
     ) THEN
         ALTER TABLE registration_flows
-            ADD CONSTRAINT fk_registration_flows_client_id FOREIGN KEY (client_id)
-            REFERENCES clients(client_id) ON DELETE RESTRICT;
+            ADD CONSTRAINT fk_registration_flows_client_id FOREIGN KEY (tenant_id, client_id)
+            REFERENCES clients(tenant_id, client_id) ON DELETE RESTRICT;
     END IF;
 
     IF NOT EXISTS (
@@ -80,6 +80,9 @@ CREATE INDEX IF NOT EXISTS idx_registration_flows_client_id ON registration_flow
 CREATE INDEX IF NOT EXISTS idx_registration_flows_created_at ON registration_flows (created_at);
 CREATE INDEX IF NOT EXISTS idx_registration_flows_deleted_at ON registration_flows (deleted_at) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_registration_flows_is_system ON registration_flows (is_system) WHERE is_system = TRUE;
+-- DAT-001: target of the composite (tenant_id, registration_flow_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_flows_tenant_pk ON registration_flows (tenant_id, registration_flow_id);
 `
 	return db.Exec(sql).Error
 }

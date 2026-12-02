@@ -61,10 +61,19 @@ type APIService interface {
 }
 
 type apiService struct {
-	db           *gorm.DB
-	apiRepo      APIRepository
-	serviceRepo  ServiceRepository
-	eventService event.EventService
+	db               *gorm.DB
+	apiRepo          APIRepository
+	serviceRepo      ServiceRepository
+	eventService     event.EventService
+	authzInvalidator AuthorizationTokenInvalidator
+}
+
+// SetAPIAuthzInvalidator wires the cache/session invalidation an API delete
+// needs, since it removes every permission of the API (DAT-009).
+func SetAPIAuthzInvalidator(svc APIService, inv AuthorizationTokenInvalidator) {
+	if impl, ok := svc.(*apiService); ok && inv != nil {
+		impl.authzInvalidator = inv
+	}
 }
 
 func NewAPIService(
@@ -78,10 +87,11 @@ func NewAPIService(
 		evtSvc = eventService[0]
 	}
 	return &apiService{
-		db:           db,
-		apiRepo:      apiRepo,
-		serviceRepo:  serviceRepo,
-		eventService: evtSvc,
+		db:               db,
+		apiRepo:          apiRepo,
+		serviceRepo:      serviceRepo,
+		eventService:     evtSvc,
+		authzInvalidator: noopAuthorizationTokenInvalidator{},
 	}
 }
 
@@ -451,6 +461,11 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 		return nil, err
 	}
 
+	if err := s.authzInvalidator.InvalidateAPIChange(ctx, api.APIID); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "invalidate api permission sessions failed")
+		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
+	}
 	span.SetStatus(codes.Ok, "")
 	return toAPIServiceDataResult(api), nil
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/app"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	appserver "github.com/maintainerd/maintainerd-auth/internal/server"
 	"github.com/stretchr/testify/assert"
@@ -17,23 +18,18 @@ import (
 
 func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
 	origRetention := startRetentionRunner
-	origKeyRotation := startKeyRotationRunner
-	origSigningKeyRotation := startSigningKeyRotationRunner
+	origKeySync := startSigningKeySync
 	origSecretRefresh := startSecretRefreshRunner
 	origGRPC := startGRPCServer
-	origKeyRotationPeriod := config.JWTKeyRotationPeriodSeconds
 	origSecretRefreshPeriod := config.SecretRefreshPeriodSeconds
 	t.Cleanup(func() {
 		startRetentionRunner = origRetention
-		startKeyRotationRunner = origKeyRotation
-		startSigningKeyRotationRunner = origSigningKeyRotation
+		startSigningKeySync = origKeySync
 		startSecretRefreshRunner = origSecretRefresh
 		startGRPCServer = origGRPC
-		config.JWTKeyRotationPeriodSeconds = origKeyRotationPeriod
 		config.SecretRefreshPeriodSeconds = origSecretRefreshPeriod
 	})
 
-	config.JWTKeyRotationPeriodSeconds = 42
 	config.SecretRefreshPeriodSeconds = 7
 
 	type workerCall struct {
@@ -47,11 +43,8 @@ func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
 	startRetentionRunner = func(context.Context, authevent.RetentionDeleter, *gorm.DB, time.Duration, time.Duration) {
 		calls <- workerCall{name: "retention"}
 	}
-	startKeyRotationRunner = func(_ context.Context, period time.Duration) {
-		calls <- workerCall{name: "key_rotation", period: period}
-	}
-	startSigningKeyRotationRunner = func(_ context.Context, _ *gorm.DB, period time.Duration) {
-		calls <- workerCall{name: "key_rotation", period: period}
+	startSigningKeySync = func(_ context.Context, _ *gorm.DB, period time.Duration) {
+		calls <- workerCall{name: "key_sync", period: period}
 	}
 	startSecretRefreshRunner = func(_ context.Context, period time.Duration) {
 		calls <- workerCall{name: "secret_refresh", period: period}
@@ -81,43 +74,32 @@ func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
 	grpcWg.Wait()
 	require.Contains(t, seen, "retention")
 	require.Contains(t, seen, "grpc")
-	assert.Equal(t, 42*time.Second, seen["key_rotation"])
+	assert.Equal(t, oauth.SigningKeySyncInterval, seen["key_sync"])
 	assert.Equal(t, 7*time.Second, seen["secret_refresh"])
 }
 
 func TestStartBackgroundWorkers_UsesDefaultSecurityRunnerPeriods(t *testing.T) {
 	origRetention := startRetentionRunner
-	origKeyRotation := startKeyRotationRunner
-	origSigningKeyRotation := startSigningKeyRotationRunner
+	origKeySync := startSigningKeySync
 	origSecretRefresh := startSecretRefreshRunner
 	origGRPC := startGRPCServer
-	origKeyRotationPeriod := config.JWTKeyRotationPeriodSeconds
 	origSecretRefreshPeriod := config.SecretRefreshPeriodSeconds
 	t.Cleanup(func() {
 		startRetentionRunner = origRetention
-		startKeyRotationRunner = origKeyRotation
-		startSigningKeyRotationRunner = origSigningKeyRotation
+		startSigningKeySync = origKeySync
 		startSecretRefreshRunner = origSecretRefresh
 		startGRPCServer = origGRPC
-		config.JWTKeyRotationPeriodSeconds = origKeyRotationPeriod
 		config.SecretRefreshPeriodSeconds = origSecretRefreshPeriod
 	})
 
-	config.JWTKeyRotationPeriodSeconds = 0
 	config.SecretRefreshPeriodSeconds = -1
 
 	var grpcWg sync.WaitGroup
 	grpcWg.Add(1)
-	keyRotationPeriods := make(chan time.Duration, 1)
 	secretRefreshPeriods := make(chan time.Duration, 1)
 
 	startRetentionRunner = func(context.Context, authevent.RetentionDeleter, *gorm.DB, time.Duration, time.Duration) {}
-	startKeyRotationRunner = func(_ context.Context, period time.Duration) {
-		keyRotationPeriods <- period
-	}
-	startSigningKeyRotationRunner = func(_ context.Context, _ *gorm.DB, period time.Duration) {
-		keyRotationPeriods <- period
-	}
+	startSigningKeySync = func(context.Context, *gorm.DB, time.Duration) {}
 	startSecretRefreshRunner = func(_ context.Context, period time.Duration) {
 		secretRefreshPeriods <- period
 	}
@@ -131,13 +113,6 @@ func TestStartBackgroundWorkers_UsesDefaultSecurityRunnerPeriods(t *testing.T) {
 		&app.App{AuthEventService: authevent.NoopService()},
 		&appserver.Application{},
 	)
-
-	select {
-	case period := <-keyRotationPeriods:
-		assert.Equal(t, 24*time.Hour, period)
-	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for key rotation runner")
-	}
 
 	select {
 	case period := <-secretRefreshPeriods:

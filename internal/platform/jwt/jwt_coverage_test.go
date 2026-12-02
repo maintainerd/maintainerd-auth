@@ -108,7 +108,7 @@ func TestGenerateRefreshTokenWithContext_NilContextAndSigningKeyError(t *testing
 func TestGenerateStepUpChallengeTokenWithContext_NilContextAllowedMethodsAndSigningKeyError(t *testing.T) {
 	initTestJWTKeys(t)
 	oldHostname := config.AppPublicHostname
-	config.AppPublicHostname = ""
+	config.AppPublicHostname = testIssuer
 	t.Cleanup(func() { config.AppPublicHostname = oldHostname })
 
 	tok, err := GenerateStepUpChallengeTokenWithContext(nilTestContext, "user-uuid", time.Minute, []string{"totp"})
@@ -116,7 +116,7 @@ func TestGenerateStepUpChallengeTokenWithContext_NilContextAllowedMethodsAndSign
 
 	claims, err := ValidateStepUpChallengeToken(tok)
 	require.NoError(t, err)
-	assert.Equal(t, "maintainerd-auth", claims["iss"])
+	assert.Equal(t, testIssuer, claims["iss"])
 	assert.Equal(t, []any{"totp"}, claims["allowed_methods"])
 
 	ResetJWTKeys()

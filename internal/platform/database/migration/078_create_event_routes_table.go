@@ -35,8 +35,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_event_routes_event_type_id'
     ) THEN
         ALTER TABLE event_routes
-            ADD CONSTRAINT fk_event_routes_event_type_id FOREIGN KEY (event_type_id)
-            REFERENCES event_types(event_type_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_event_routes_event_type_id FOREIGN KEY (tenant_id, event_type_id)
+            REFERENCES event_types(tenant_id, event_type_id) ON DELETE CASCADE;
     END IF;
 END$$;
 

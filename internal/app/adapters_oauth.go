@@ -136,6 +136,10 @@ func (r *oauthUserRepo) FindByID(id any, _ ...string) (*oauth.User, error) {
 }
 
 func (r *oauthUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*oauth.User, error) {
+	// An empty email means "no email"; it must never match another user (DAT-007).
+	if email == "" {
+		return nil, nil
+	}
 	var u user.User
 	err := userWithRolesQuery(r.DB()).Where("email = ? AND tenant_id = ?", email, tenantID).First(&u).Error
 	if err != nil {

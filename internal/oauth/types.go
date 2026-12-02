@@ -252,7 +252,7 @@ type JWKKeyDTO struct {
 	Kty string `json:"kty"`
 	Use string `json:"use"`
 	Kid string `json:"kid"`
-	Alg string `json:"alg"`
+	Alg string `json:"alg,omitempty"`
 	N   string `json:"n"`
 	E   string `json:"e"`
 }

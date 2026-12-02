@@ -879,11 +879,12 @@ func TestClientService_DeleteByUUID(t *testing.T) {
 		// the client and keep resolving. Soft delete where the model has a
 		// DeletedAt (uris, identity-provider connections), hard delete where it
 		// does not (permissions, apis, roles).
+		// client_permissions has no client_id (DAT-003): it is reached through client_apis.
+		mock.ExpectExec(`DELETE FROM "client_permissions" WHERE client_api_id IN \(SELECT "client_api_id" FROM "client_apis" WHERE client_id = \$1\)`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectExec(`UPDATE "client_uris" SET "deleted_at"=`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectExec(`UPDATE "client_identity_providers" SET "deleted_at"=`).WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectExec(`DELETE FROM "client_permissions"`).WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectExec(`DELETE FROM "client_apis"`).WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectExec(`DELETE FROM "client_roles"`).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectExec(`DELETE FROM "client_apis" WHERE client_id = \$1`).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectExec(`DELETE FROM "client_roles" WHERE client_id = \$1`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return clientWithIDP(tenantID), nil },

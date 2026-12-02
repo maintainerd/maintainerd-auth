@@ -73,6 +73,9 @@ CREATE INDEX IF NOT EXISTS idx_webhook_endpoints_tenant_id ON webhook_endpoints 
 CREATE INDEX IF NOT EXISTS idx_webhook_endpoints_tenant_status ON webhook_endpoints (tenant_id, status) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_webhook_endpoints_created_at ON webhook_endpoints (created_at);
 CREATE INDEX IF NOT EXISTS idx_webhook_endpoints_deleted_at ON webhook_endpoints (deleted_at) WHERE deleted_at IS NULL;
+-- DAT-001: target of the composite (tenant_id, webhook_endpoint_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_webhook_endpoints_tenant_pk ON webhook_endpoints (tenant_id, webhook_endpoint_id);
 `
 
 	return db.Exec(sql).Error

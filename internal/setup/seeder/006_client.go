@@ -10,7 +10,6 @@ import (
 	"github.com/lib/pq"
 	model "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -142,7 +141,6 @@ func SeedClients(db *gorm.DB, tenantID int64, identityProviderID int64) error {
 			if err := seedClientIdentityProvider(db, existing.ClientID, tenantID, identityProviderID, client.IsDefault); err != nil {
 				return err
 			}
-			registerSeededIssuer(client.Domain)
 			slog.Info("Auth client updated", "name", client.Name)
 			continue
 		}
@@ -155,7 +153,6 @@ func SeedClients(db *gorm.DB, tenantID int64, identityProviderID int64) error {
 			if err := seedClientIdentityProvider(db, client.ClientID, tenantID, identityProviderID, client.IsDefault); err != nil {
 				return err
 			}
-			registerSeededIssuer(client.Domain)
 			slog.Info("Auth client created", "name", client.Name)
 			continue
 		}
@@ -225,17 +222,3 @@ func loadTenantHostInfo(db *gorm.DB, tenantID int64) (string, bool, error) {
 // boolPtr is needed because the client bool columns are pointers: nil means
 // "use the DB default", while an explicit value must persist verbatim.
 func boolPtr(v bool) *bool { return &v }
-
-// registerSeededIssuer adds a bootstrap client's domain to the JWT issuer
-// allowlist.
-//
-// Tokens carry the client's domain as `iss`, and the allowlist is otherwise
-// seeded from the database at startup — which on a fresh install runs BEFORE
-// setup has created any tenant or client. Without this the installer's own
-// clients would mint tokens whose issuer the validator cannot match, until
-// someone restarted the process.
-func registerSeededIssuer(domain *string) {
-	if domain != nil {
-		jwt.AddAcceptedIssuer(*domain)
-	}
-}

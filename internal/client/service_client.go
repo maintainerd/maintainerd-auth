@@ -14,7 +14,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -712,10 +711,6 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			plaintextSecret = rawSecret
 		}
 
-		// A brand-new client starts minting tokens with this domain as `iss`
-		// immediately, so the allowlist has to know about it before that happens.
-		registerIssuer(&domain)
-
 		newClient := &Client{
 			ServiceID:   boundServiceID,
 			Name:        name,
@@ -1196,7 +1191,6 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		Client.DisplayName = displayName
 		Client.ClientType = clientType
 		Client.Domain = &domain
-		registerIssuer(Client.Domain)
 		// A nil config means "unchanged". config JSONB is NOT NULL, so assigning nil
 		// unconditionally would violate the column on any caller that omits it.
 		if config != nil {
@@ -1452,10 +1446,17 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		//
 		// GORM picks the right semantics per model: soft delete where the model has
 		// a DeletedAt field, hard delete where it does not.
+		//
+		// client_permissions has no client_id: it hangs off client_apis, so it is
+		// cleared through them before they go (DAT-003).
+		if err := tx.Where("client_api_id IN (?)",
+			tx.Model(&ClientAPI{}).Select("client_api_id").Where("client_id = ?", Client.ClientID)).
+			Delete(&ClientPermission{}).Error; err != nil {
+			return err
+		}
 		for _, child := range []any{
 			&ClientURI{},
 			&ClientIdentityProvider{},
-			&ClientPermission{},
 			&ClientAPI{},
 			&ClientRole{},
 		} {
@@ -2890,19 +2891,6 @@ func firstCacheInvalidator(in []cache.Invalidator) cache.Invalidator {
 		return in[0]
 	}
 	return nil
-}
-
-// registerIssuer adds a client's domain to the JWT issuer allowlist.
-//
-// The `iss` claim on every issued token is the client's domain, and the JWT
-// validator checks it against an allowlist seeded from the registered clients
-// at startup. Without this, a client created — or re-domained — after boot
-// would immediately mint tokens the validator rejects, until someone restarted
-// the process.
-func registerIssuer(domain *string) {
-	if domain != nil {
-		jwt.AddAcceptedIssuer(*domain)
-	}
 }
 
 // BoundCertThumbprint returns the base64url SHA-256 thumbprint of the

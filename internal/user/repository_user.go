@@ -94,6 +94,10 @@ func (r *userRepository) WithTx(tx *gorm.DB) UserRepository {
 }
 
 func (r *userRepository) FindByEmailAndTenantID(email string, tenantID int64) (*User, error) {
+	// An empty email means "no email"; it must never match another user (DAT-007).
+	if email == "" {
+		return nil, nil
+	}
 	var user User
 	err := r.DB().
 		Where("email = ? AND tenant_id = ?", email, tenantID).

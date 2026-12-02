@@ -2,6 +2,10 @@ package authn
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"testing"
@@ -9,6 +13,8 @@ import (
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"gorm.io/gorm"
 
 	"github.com/stretchr/testify/assert"
@@ -138,6 +144,71 @@ func (m *mockLogoutSessionService) ValidateAndTouch(ctx context.Context, session
 	return nil
 }
 
+// signLogoutToken signs claims as this server would sign an access token.
+func signLogoutToken(t *testing.T, claims jwtlib.MapClaims) string {
+	t.Helper()
+	if _, ok := claims["token_type"]; !ok {
+		claims["token_type"] = platformjwt.TokenTypeAccess
+	}
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	config.JWTPrivateKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
+	config.JWTPublicKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PUBLIC KEY", Bytes: x509.MarshalPKCS1PublicKey(&priv.PublicKey)})
+	require.NoError(t, platformjwt.InitJWTKeys())
+	tokenStr, err := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, claims).SignedString(priv)
+	require.NoError(t, err)
+	return tokenStr
+}
+
+// AUN-019: logout acts only on a cookie this server signed. A forged one built
+// from a victim's sub/client_id/sid (all visible in their ID token) must not
+// revoke the session or write denylist rows — but an expired genuine cookie
+// still logs out.
+func TestLoginService_Logout_RequiresServerSignature(t *testing.T) {
+	victimClaims := func() jwtlib.MapClaims {
+		return jwtlib.MapClaims{
+			"sub": "victim-sub", "client_id": "acme-spa", "sid": uuid.New().String(),
+			"jti": "forged-jti", "exp": time.Now().Add(100 * 365 * 24 * time.Hour).Unix(),
+			"token_type": platformjwt.TokenTypeAccess,
+		}
+	}
+	repo := &mockLogoutUserRepo{findBySubFn: func(string, string) (*User, error) { return &User{UserID: 7}, nil }}
+
+	t.Run("unsigned or foreign-signed cookie touches nothing", func(t *testing.T) {
+		signLogoutToken(t, jwtlib.MapClaims{}) // a real server key is installed
+		hs, err := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, victimClaims()).SignedString([]byte("attacker"))
+		require.NoError(t, err)
+		none, err := jwtlib.NewWithClaims(jwtlib.SigningMethodNone, victimClaims()).SignedString(jwtlib.UnsafeAllowNoneSignatureType)
+		require.NoError(t, err)
+		otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		require.NoError(t, err)
+		rs, err := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, victimClaims()).SignedString(otherKey)
+		require.NoError(t, err)
+
+		for name, forged := range map[string]string{"hs256": hs, "none": none, "foreign rsa": rs} {
+			denylist := &recordingLogoutJTIDenylister{}
+			sess := &mockLogoutSessionService{revokeSessionFn: func(int64, uuid.UUID) error {
+				t.Fatalf("%s: forged cookie revoked a session", name)
+				return nil
+			}}
+			svc := &loginService{userRepo: repo, sessionService: sess, jtiDenylist: denylist}
+			require.NoError(t, svc.Logout(context.Background(), forged), name)
+			assert.Empty(t, denylist.jti, "%s: forged cookie wrote a denylist entry", name)
+		}
+	})
+
+	t.Run("expired genuine cookie still revokes its session", func(t *testing.T) {
+		claims := victimClaims()
+		claims["exp"] = time.Now().Add(-time.Hour).Unix()
+		tokenStr := signLogoutToken(t, claims)
+		var revoked bool
+		sess := &mockLogoutSessionService{revokeSessionFn: func(int64, uuid.UUID) error { revoked = true; return nil }}
+		svc := &loginService{userRepo: repo, sessionService: sess}
+		require.NoError(t, svc.Logout(context.Background(), tokenStr))
+		assert.True(t, revoked)
+	})
+}
+
 func TestLoginService_Logout(t *testing.T) {
 	userUUID := uuid.New()
 
@@ -160,8 +231,7 @@ func TestLoginService_Logout(t *testing.T) {
 	})
 
 	t.Run("JWT without sub claim returns nil", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{"no": "sub"})
-		tokenStr, _ := token.SignedString([]byte("secret"))
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{"no": "sub"})
 		svc := &loginService{userRepo: &mockLogoutUserRepo{}, sessionService: &mockLogoutSessionService{}}
 		err := svc.Logout(context.Background(), tokenStr)
 		require.NoError(t, err)
@@ -176,24 +246,21 @@ func TestLoginService_Logout(t *testing.T) {
 	})
 
 	t.Run("JWT with empty sub returns nil", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{"sub": ""})
-		tokenStr, _ := token.SignedString([]byte("secret"))
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{"sub": ""})
 		svc := &loginService{userRepo: &mockLogoutUserRepo{}, sessionService: &mockLogoutSessionService{}}
 		err := svc.Logout(context.Background(), tokenStr)
 		require.NoError(t, err)
 	})
 
 	t.Run("unresolvable sub returns nil", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{"sub": "not-a-uuid"})
-		tokenStr, _ := token.SignedString([]byte("secret"))
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{"sub": "not-a-uuid"})
 		svc := &loginService{userRepo: &mockLogoutUserRepo{}, sessionService: &mockLogoutSessionService{}}
 		err := svc.Logout(context.Background(), tokenStr)
 		require.NoError(t, err)
 	})
 
 	t.Run("user not found returns nil", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{"sub": userUUID.String()})
-		tokenStr, _ := token.SignedString([]byte("secret"))
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{"sub": userUUID.String()})
 
 		repo := &mockLogoutUserRepo{
 			findByUUIDFn: func(uuid.UUID) (*User, error) { return nil, nil },
@@ -204,8 +271,7 @@ func TestLoginService_Logout(t *testing.T) {
 	})
 
 	t.Run("user lookup error returns nil", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{"sub": userUUID.String()})
-		tokenStr, _ := token.SignedString([]byte("secret"))
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{"sub": userUUID.String()})
 
 		repo := &mockLogoutUserRepo{
 			findBySubFn: func(string, string) (*User, error) { return nil, errors.New("db error") },
@@ -216,11 +282,10 @@ func TestLoginService_Logout(t *testing.T) {
 	})
 
 	t.Run("session revoke error is returned", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{
 			"sub": userUUID.String(),
 			"sid": uuid.New().String(),
 		})
-		tokenStr, _ := token.SignedString([]byte("secret"))
 
 		repo := &mockLogoutUserRepo{
 			findBySubFn: func(string, string) (*User, error) { return &User{UserID: 1}, nil },
@@ -243,8 +308,7 @@ func TestLoginService_Logout(t *testing.T) {
 	// is genuinely absent the access token is already denylisted, and revoking
 	// nothing beats guessing.
 	t.Run("no sid revokes nothing rather than signing the user out everywhere", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{"sub": userUUID.String()})
-		tokenStr, _ := token.SignedString([]byte("secret"))
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{"sub": userUUID.String()})
 
 		repo := &mockLogoutUserRepo{
 			findBySubFn: func(string, string) (*User, error) { return &User{UserID: 42}, nil },
@@ -269,11 +333,10 @@ func TestLoginService_Logout(t *testing.T) {
 	// signed out too. The second logout then finds it already gone — that is a
 	// successful logout, not an error.
 	t.Run("already-revoked session is a successful logout", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{
 			"sub": userUUID.String(),
 			"sid": uuid.New().String(),
 		})
-		tokenStr, _ := token.SignedString([]byte("secret"))
 
 		repo := &mockLogoutUserRepo{
 			findBySubFn: func(string, string) (*User, error) { return &User{UserID: 42}, nil },
@@ -292,12 +355,11 @@ func TestLoginService_Logout(t *testing.T) {
 	// made logout a silent no-op for every federated user.
 	t.Run("federated non-uuid sub still resolves the user and revokes its session", func(t *testing.T) {
 		sessionUUID := uuid.New()
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{
 			"sub":       "109876543210987654321", // a Google-shaped subject
 			"client_id": "acme-spa",
 			"sid":       sessionUUID.String(),
 		})
-		tokenStr, _ := token.SignedString([]byte("secret"))
 
 		var gotSub, gotClient string
 		repo := &mockLogoutUserRepo{
@@ -330,12 +392,11 @@ func TestLoginService_Logout(t *testing.T) {
 	})
 
 	t.Run("success denylists access token jti", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{
 			"sub": userUUID.String(),
 			"jti": "logout-jti",
 			"exp": time.Now().Add(time.Hour).Unix(),
 		})
-		tokenStr, _ := token.SignedString([]byte("secret"))
 
 		denylist := &recordingLogoutJTIDenylister{}
 		repo := &mockLogoutUserRepo{
@@ -354,12 +415,11 @@ func TestLoginService_Logout(t *testing.T) {
 	})
 
 	t.Run("denylist error is returned before session revoke", func(t *testing.T) {
-		token := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{
+		tokenStr := signLogoutToken(t, jwtlib.MapClaims{
 			"sub": userUUID.String(),
 			"jti": "logout-jti",
 			"exp": time.Now().Add(time.Hour).Unix(),
 		})
-		tokenStr, _ := token.SignedString([]byte("secret"))
 
 		denylist := &recordingLogoutJTIDenylister{err: errors.New("denylist error")}
 		svc := &loginService{userRepo: &mockLogoutUserRepo{}, sessionService: &mockLogoutSessionService{}, jtiDenylist: denylist}

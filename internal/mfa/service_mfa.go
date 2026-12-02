@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -137,6 +138,10 @@ type MFAService interface {
 	// Self-service — reset all of the caller's own MFA factors. Scoped to the
 	// authenticated user (no target param), so a user can only reset their own.
 	SelfResetMFA(ctx context.Context, userID int64) error
+
+	// RevokeAllTrustedDevices withdraws every trusted-device MFA skip for a
+	// user; credential resets (MFA or password) call it.
+	RevokeAllTrustedDevices(ctx context.Context, userID int64) error
 
 	// Step-up
 	IssueStepUpChallenge(ctx context.Context, userUUID string, allowedMethods []string) (*StepUpChallengeResponseDTO, error)
@@ -897,6 +902,10 @@ func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, a
 		span.RecordError(err)
 		return apperror.NewInternal("failed to reset user MFA status", err)
 	}
+	if err := s.RevokeAllTrustedDevices(ctx, targetUserID); err != nil {
+		span.RecordError(err)
+		return err
+	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		ActorUserID: &actorUserID,
@@ -993,6 +1002,10 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 		span.RecordError(err)
 		return err
 	}
+	if err := s.RevokeAllTrustedDevices(ctx, targetUserID); err != nil {
+		span.RecordError(err)
+		return err
+	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		ActorUserID: &actorUserID,
@@ -1048,6 +1061,10 @@ func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
 		}).Error; err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to reset MFA status", err)
+	}
+	if err := s.RevokeAllTrustedDevices(ctx, userID); err != nil {
+		span.RecordError(err)
+		return err
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
@@ -1258,7 +1275,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 		return apperror.NewValidation("no pending SMS enrollment for this phone")
 	}
 
-	otpRecord, lerr := s.smsOtpRepo.FindValid("sms", phone)
+	otpRecord, lerr := s.smsOtpRepo.FindValid(userID, "sms", phone)
 	if lerr != nil || otpRecord == nil {
 		return apperror.NewUnauthorized("invalid or expired SMS code")
 	}
@@ -1268,6 +1285,9 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 		return apperror.NewUnauthorized("invalid SMS code")
 	}
 	if err := s.smsOtpRepo.MarkUsed(otpRecord.UserOTPID); err != nil {
+		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
+			return apperror.NewUnauthorized("invalid or expired SMS code")
+		}
 		return apperror.NewInternal("failed to mark SMS OTP used", err)
 	}
 
@@ -1453,7 +1473,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 		return apperror.NewValidation("no pending email OTP enrollment for this email")
 	}
 
-	otpRecord, lerr := s.smsOtpRepo.FindValid("email", emailAddr)
+	otpRecord, lerr := s.smsOtpRepo.FindValid(userID, "email", emailAddr)
 	if lerr != nil || otpRecord == nil {
 		return apperror.NewUnauthorized("invalid or expired email code")
 	}
@@ -1463,6 +1483,9 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 		return apperror.NewUnauthorized("invalid email code")
 	}
 	if err := s.smsOtpRepo.MarkUsed(otpRecord.UserOTPID); err != nil {
+		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
+			return apperror.NewUnauthorized("invalid or expired email code")
+		}
 		return apperror.NewInternal("failed to mark email OTP used", err)
 	}
 
@@ -1646,7 +1669,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		if perr != nil || phone == nil || !phone.IsVerified || phone.Phone == "" {
 			return nil, apperror.NewUnauthorized("no verified phone on file")
 		}
-		record, lerr := s.smsOtpRepo.FindValid("sms", phone.Phone)
+		record, lerr := s.smsOtpRepo.FindValid(userID, "sms", phone.Phone)
 		if lerr != nil || record == nil {
 			security.RecordFailedAttempt(smsRateLimitKey)
 			return nil, apperror.NewUnauthorized("no valid SMS code found — request a new one")
@@ -1657,6 +1680,9 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 			return nil, apperror.NewUnauthorized("invalid SMS code")
 		}
 		if err := s.smsOtpRepo.MarkUsed(record.UserOTPID); err != nil {
+			if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
+				return nil, apperror.NewUnauthorized("invalid or expired SMS code")
+			}
 			return nil, apperror.NewInternal("failed to mark SMS OTP used", err)
 		}
 		return []string{"pwd", "sms"}, nil
@@ -1670,7 +1696,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		if perr != nil || emailRecord == nil || !emailRecord.IsVerified || emailRecord.Email == "" {
 			return nil, apperror.NewUnauthorized("no verified email OTP on file")
 		}
-		record, lerr := s.smsOtpRepo.FindValid("email", emailRecord.Email)
+		record, lerr := s.smsOtpRepo.FindValid(userID, "email", emailRecord.Email)
 		if lerr != nil || record == nil {
 			security.RecordFailedAttempt(emailRateLimitKey)
 			return nil, apperror.NewUnauthorized("no valid email code found — request a new one")
@@ -1681,6 +1707,9 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 			return nil, apperror.NewUnauthorized("invalid email code")
 		}
 		if err := s.smsOtpRepo.MarkUsed(record.UserOTPID); err != nil {
+			if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
+				return nil, apperror.NewUnauthorized("invalid or expired email code")
+			}
 			return nil, apperror.NewInternal("failed to mark email OTP used", err)
 		}
 		return []string{"pwd", "otp"}, nil
@@ -1864,6 +1893,21 @@ func (s *mfaService) RevokeTrustedDeviceByToken(ctx context.Context, token strin
 		Where("device_token_hash = ? AND deleted_at IS NULL", hash).
 		Delete(&trustedDeviceRecord{}).Error
 	if err != nil {
+		return apperror.NewInternal("trusted device revoke failed", err)
+	}
+	return nil
+}
+
+// RevokeAllTrustedDevices soft-deletes every trusted-device row for userID, so
+// every browser is challenged for MFA again. Called when the credentials the
+// trust was granted under are reset: MFA resets here, password reset in authn.
+func (s *mfaService) RevokeAllTrustedDevices(ctx context.Context, userID int64) error {
+	if s.db == nil {
+		return nil
+	}
+	if err := s.db.WithContext(ctx).
+		Where("user_id = ? AND deleted_at IS NULL", userID).
+		Delete(&trustedDeviceRecord{}).Error; err != nil {
 		return apperror.NewInternal("trusted device revoke failed", err)
 	}
 	return nil

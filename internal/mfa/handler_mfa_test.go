@@ -166,6 +166,8 @@ func (m *mockMFAService) AdminResetMFAMethod(ctx context.Context, targetUserUUID
 	return nil
 }
 
+func (m *mockMFAService) RevokeAllTrustedDevices(context.Context, int64) error { return nil }
+
 func (m *mockMFAService) SelfResetMFA(ctx context.Context, userID int64) error {
 	if m.selfResetMFAFn != nil {
 		return m.selfResetMFAFn(ctx, userID)

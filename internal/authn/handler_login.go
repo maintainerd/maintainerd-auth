@@ -241,6 +241,10 @@ func (h *LoginHandler) mfaLoginVerify(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "MFA verification failed", err)
 		return
 	}
+	if tokenResponse != nil && tokenResponse.RequirePasswordChange && tokenResponse.AccessToken == "" {
+		resp.Success(w, tokenResponse, "Password change required")
+		return
+	}
 
 	// Deliver the trusted-device secret as an httpOnly cookie for cookie-based
 	// clients (browsers): the browser resends it on the next login so the MFA

@@ -44,6 +44,13 @@ export interface LoginThunkResult {
    * totp_digits=8 tenant unable to log in: the input caps below the code length.
    */
   mfaTotpDigits?: number
+  /**
+   * The password must be changed before any session is issued. The params are
+   * a signed /reset-password ticket; the UI sets the new password with it and
+   * signs in again.
+   */
+  passwordChangeRequired?: boolean
+  passwordChangeParams?: ResetPasswordQueryParams
 }
 
 export const loginAsync = createAsyncThunk<LoginThunkResult, LoginRequest>(
@@ -61,6 +68,16 @@ export const loginAsync = createAsyncThunk<LoginThunkResult, LoginRequest>(
 					mfaChallengeToken: response.data.mfa_challenge_token,
 					mfaAllowedMethods: response.data.mfa_allowed_methods ?? [],
 					mfaTotpDigits: response.data.mfa_totp_digits ?? 6,
+				}
+			}
+			// Forced password change: no session exists yet, so fetching the account
+			// would fail. Hand the reset ticket to the UI instead.
+			if (response.data?.require_password_change && !response.data.access_token) {
+				return {
+					data: null,
+					message: response.message,
+					passwordChangeRequired: true,
+					passwordChangeParams: response.data.password_change_params,
 				}
 			}
 			const account = await fetchAccount()
@@ -81,6 +98,15 @@ export const completeMFALoginAsync = createAsyncThunk<LoginThunkResult, MFALogin
     try {
       const { tenantId, clientId, ...request } = data
       const response = await verifyMFALogin(request, tenantId, clientId)
+      // Forced password change is deferred until after MFA; still no session.
+      if (response.data?.require_password_change && !response.data.access_token) {
+        return {
+          data: null,
+          message: response.message,
+          passwordChangeRequired: true,
+          passwordChangeParams: response.data.password_change_params,
+        }
+      }
       const account = await fetchAccount()
       return { data: account, message: response.message }
     } catch (error: unknown) {

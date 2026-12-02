@@ -727,6 +727,31 @@ func TestMFAService_VerifyFactorSMS(t *testing.T) {
 		assert.Contains(t, err.Error(), "no verified phone on file")
 	})
 
+	// AUN-015: the code is looked up for this user under the MFA purpose, so
+	// another account's code for the same number, or an SMS-login code, misses.
+	t.Run("looks the code up by owner and MFA purpose", func(t *testing.T) {
+		otps := &mockSMSOtpRepo{findValid: &notifier.UserOTP{UserOTPID: 1, OTPHash: crypto.HashAuthorizationCode("123456")}}
+		svc := &mfaService{
+			mfaPhoneRepo: &mockMFAPhoneRepo{findByUserID: &UserMFAPhone{Phone: "+15550001111", IsVerified: true}}, emailOTPRepo: &mockMFAEmailRepo{},
+			smsOtpRepo: otps,
+		}
+		_, err := svc.verifyFactor(t.Context(), mfaTestUserID, "sms", "123456", nil)
+		require.NoError(t, err)
+		assert.Equal(t, mfaTestUserID, otps.gotUserID)
+		assert.Equal(t, "sms", otps.gotChannel)
+	})
+
+	// AUN-010: losing the consume race is a failed verification, not a 500.
+	t.Run("already consumed code is unauthorized", func(t *testing.T) {
+		svc := &mfaService{
+			mfaPhoneRepo: &mockMFAPhoneRepo{findByUserID: &UserMFAPhone{Phone: "+15550001111", IsVerified: true}}, emailOTPRepo: &mockMFAEmailRepo{},
+			smsOtpRepo: &mockSMSOtpRepo{findValid: &notifier.UserOTP{UserOTPID: 1, OTPHash: crypto.HashAuthorizationCode("123456")}, markUsedErr: notifier.ErrOTPAlreadyUsed},
+		}
+		_, err := svc.verifyFactor(t.Context(), mfaTestUserID, "sms", "123456", nil)
+		var unauthorized *apperror.UnauthorizedError
+		require.ErrorAs(t, err, &unauthorized)
+	})
+
 	t.Run("invalid code is rejected", func(t *testing.T) {
 		svc := &mfaService{
 			mfaPhoneRepo: &mockMFAPhoneRepo{findByUserID: &UserMFAPhone{Phone: "+15550001111", IsVerified: true}}, emailOTPRepo: &mockMFAEmailRepo{},
@@ -871,6 +896,10 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 		mock.ExpectBegin()
 		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
+		// AUN-018: a reset withdraws every "trusted device" MFA skip.
+		mock.ExpectBegin()
+		expectMFAUpdate(mock, "user_trusted_devices").WillReturnResult(sqlmock.NewResult(0, 2))
+		mock.ExpectCommit()
 		events := &mockAuthEventService{}
 		svc := &mfaService{
 			db:                  db,
@@ -947,6 +976,10 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 		mock.ExpectBegin()
 		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
+		// AUN-018: a reset withdraws every "trusted device" MFA skip.
+		mock.ExpectBegin()
+		expectMFAUpdate(mock, "user_trusted_devices").WillReturnResult(sqlmock.NewResult(0, 2))
+		mock.ExpectCommit()
 		events := &mockAuthEventService{}
 		svc := &mfaService{
 			db:                  db,
@@ -1021,6 +1054,10 @@ func TestMFAService_SelfResetMFA(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+		// AUN-018: a reset withdraws every "trusted device" MFA skip.
+		mock.ExpectBegin()
+		expectMFAUpdate(mock, "user_trusted_devices").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 		events := &mockAuthEventService{}
 		svc := &mfaService{
@@ -1610,10 +1647,14 @@ type mockSMSOtpRepo struct {
 	findValidErr  error
 	recordFailErr error
 	markUsedErr   error
+	// gotUserID / gotChannel record the key of the last FindValid call.
+	gotUserID  int64
+	gotChannel string
 }
 
 func (m *mockSMSOtpRepo) WithTx(*gorm.DB) notifier.UserOTPRepository { return m }
-func (m *mockSMSOtpRepo) FindValid(channel, recipient string) (*notifier.UserOTP, error) {
+func (m *mockSMSOtpRepo) FindValid(userID int64, channel, recipient string) (*notifier.UserOTP, error) {
+	m.gotUserID, m.gotChannel = userID, channel
 	return m.findValid, m.findValidErr
 }
 func (m *mockSMSOtpRepo) FindValidByUserAndChannel(int64, string) (*notifier.UserOTP, error) {

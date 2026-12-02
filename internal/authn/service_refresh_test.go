@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -73,6 +75,30 @@ func TestRefreshToken(t *testing.T) {
 		_, err := svc.RefreshToken(context.Background(), newRefreshToken(t), "")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "client not found")
+	})
+
+	// AUN-020: disabling a client must stop its sessions from rotating refresh
+	// credentials, like every interactive entry point already refuses it.
+	t.Run("inactive client is rejected", func(t *testing.T) {
+		boundSession := uuid.New()
+		token, err := jwt.GenerateRefreshTokenWithOptionsContext(context.Background(), sub,
+			"https://auth.example.com", clientID, providerID,
+			&jwt.RefreshTokenOptions{SessionID: boundSession.String()})
+		require.NoError(t, err)
+		svc := &loginService{
+			userRepo: userFound(t),
+			clientRepo: &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
+				c := buildActiveClient()
+				c.Status = shared.StatusInactive
+				return c, nil
+			}},
+			sessionService: &mockSessionService{},
+			jtiDenylist:    &recordingLogoutJTIDenylister{},
+		}
+		resp, err := svc.RefreshToken(context.Background(), token, "")
+		var unauthorized *apperror.UnauthorizedError
+		require.ErrorAs(t, err, &unauthorized)
+		assert.Nil(t, resp)
 	})
 
 	// A refresh must NEVER establish a session. It used to, which meant a stolen

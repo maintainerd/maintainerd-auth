@@ -68,6 +68,11 @@ export type LoginResponse = ApiResponse<{
   mfa_challenge_token?: string
   mfa_allowed_methods?: string[]
   mfa_totp_digits?: number
+  // Present when the account must change its password first (temporary,
+  // expired, admin-forced or breached). No session was issued; the params are a
+  // short-lived signed ticket for /reset-password.
+  require_password_change?: boolean
+  password_change_params?: ResetPasswordQueryParams
 }>
 
 // MFALoginVerifyRequest completes the login MFA second step. Exactly one proof

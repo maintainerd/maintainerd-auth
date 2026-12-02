@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
@@ -156,8 +158,42 @@ func findLoginUser(repo UserRepository, usernameOrEmail string, tenantID int64) 
 	return user, err
 }
 
-func passwordChangeRequiredLoginResponse() *LoginResponseDTO {
-	return &LoginResponseDTO{RequirePasswordChange: true}
+// passwordChangeTicketTTL bounds the reset ticket a forced-change login hands
+// out; the user is on the change screen right now, so minutes are enough.
+const passwordChangeTicketTTL = 10 * time.Minute
+
+// passwordChangeRequiredLoginResponse still issues no session or credential.
+// It mints a short-lived password-reset ticket, signed exactly as an emailed
+// reset link, so the client can finish the change through the existing public
+// /reset-password endpoint (policy, history, flag clear, session revocation)
+// and then sign in again. Without it the forced change was a dead end.
+func (s *loginService) passwordChangeRequiredLoginResponse(user *User, client *Client) (*LoginResponseDTO, error) {
+	if client == nil || client.Identifier == nil || *client.Identifier == "" {
+		return nil, apperror.NewInternal("cannot issue password change ticket: client has no identifier", nil)
+	}
+	ticket := generateSecureToken(32)
+	expiresAt := time.Now().Add(passwordChangeTicketTTL)
+	if _, err := s.userTokenRepo.Create(&UserToken{
+		UserID:    user.UserID,
+		TokenType: shared.TokenTypePasswordReset,
+		Token:     hashUserBearerToken(ticket),
+		ExpiresAt: &expiresAt,
+	}); err != nil {
+		return nil, apperror.NewInternal("failed to create password change ticket", err)
+	}
+	signed, err := signedurl.GenerateSignedURL("", map[string]string{"token": ticket, "client_id": *client.Identifier}, passwordChangeTicketTTL)
+	if err != nil {
+		return nil, apperror.NewInternal("failed to sign password change ticket", err)
+	}
+	query, err := url.ParseQuery(strings.TrimPrefix(signed, "?"))
+	if err != nil {
+		return nil, apperror.NewInternal("failed to sign password change ticket", err)
+	}
+	params := make(map[string]string, len(query))
+	for k := range query {
+		params[k] = query.Get(k)
+	}
+	return &LoginResponseDTO{RequirePasswordChange: true, PasswordChangeParams: params}, nil
 }
 
 func (s *loginService) enforceLoginEmailVerification(user *User, tenantID int64) error {
@@ -319,12 +355,23 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		return nil, err
 	}
 
+	// The pre-lookup check above meters the identifier as typed (so unknown
+	// accounts are metered too). Once the account resolves, its username and
+	// email must share one budget, so the account key is checked and charged too.
+	var accountLockoutKeys []string
+	if user != nil {
+		accountLockoutKeys = []string{lockoutUserKey(user.UserID)}
+		if err := s.checkLockout(ctx, tenantIDForRL, accountLockoutKeys[0], lockoutPolicy); err != nil {
+			return nil, err
+		}
+	}
+
 	passwordValid := verifyLoginPassword(user, password, userLookupErr == nil)
 
 	// Check if authentication succeeded
 	if !passwordValid || user == nil || user.Password == nil {
 		s.recordFailedLogin(ctx, rateLimitIdentifier, clientIDStr, client, startTime, lockoutPolicy)
-		s.recordLockoutFailure(ctx, tenantIDForRL, usernameOrEmail, lockoutPolicy)
+		s.recordLockoutFailure(ctx, tenantIDForRL, usernameOrEmail, lockoutPolicy, accountLockoutKeys...)
 		return nil, apperror.NewUnauthorized("invalid credentials")
 	}
 
@@ -371,6 +418,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	// Reset failed attempts on successful authentication.
 	security.ResetFailedAttemptsWithConfig(rateLimitIdentifier, lockoutPolicy)
 	s.clearLockout(ctx, tenantIDForRL, usernameOrEmail, lockoutPolicy)
+	s.clearLockout(ctx, tenantIDForRL, lockoutUserKey(user.UserID), lockoutPolicy)
 
 	// Check for compromised credentials at login (post-auth HIBP).
 	s.checkCompromisedPassword(ctx, user, password, clientTenantID(client))
@@ -403,12 +451,16 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		return nil, err
 	}
 
-	if user.ForcePasswordChange {
-		return passwordChangeRequiredLoginResponse(), nil
-	}
-
+	// MFA comes BEFORE a forced password change: a breached-password flag means
+	// someone else may hold this password, so the password alone must not be
+	// enough to replace it. CompleteMFALogin hands out the change ticket after
+	// the second factor.
 	if mfaResponse, mfaErr := s.loginMFAChallengeResponse(ctx, user, client, forceStepUp); mfaErr != nil || mfaResponse != nil {
 		return mfaResponse, mfaErr
+	}
+
+	if user.ForcePasswordChange {
+		return s.passwordChangeRequiredLoginResponse(user, client)
 	}
 
 	// Record threat success after successful authentication.
@@ -437,6 +489,36 @@ func (s *loginService) GetUserByEmail(ctx context.Context, email string, tenantI
 	return user, nil
 }
 
+// logoutTokenClaims returns the claims of an access token signed by one of this
+// server's current or retiring keys, or nil. Expiry and other time claims are
+// deliberately not checked: logout must still work with an expired cookie.
+func logoutTokenClaims(accessToken string) jwtlib.MapClaims {
+	parser := jwtlib.NewParser(
+		jwtlib.WithoutClaimsValidation(),
+		jwtlib.WithValidMethods([]string{jwtlib.SigningMethodRS256.Alg(), jwtlib.SigningMethodPS256.Alg()}),
+	)
+	token, err := parser.Parse(accessToken, func(t *jwtlib.Token) (any, error) {
+		kid, _ := t.Header["kid"].(string)
+		for _, k := range platformjwt.GetAllPublicKeys() { // active key first
+			if kid == "" || k.KID == kid {
+				return k.PubKey, nil
+			}
+		}
+		return nil, fmt.Errorf("unknown key ID: %q", kid)
+	})
+	if err != nil {
+		return nil
+	}
+	claims, ok := token.Claims.(jwtlib.MapClaims)
+	if !ok {
+		return nil
+	}
+	if tokenType, _ := claims["token_type"].(string); !platformjwt.IsAccessTokenType(tokenType) {
+		return nil
+	}
+	return claims
+}
+
 func (s *loginService) Logout(ctx context.Context, accessToken string) error {
 	_, span := otel.Tracer("service").Start(ctx, "login.logout")
 	defer span.End()
@@ -445,13 +527,13 @@ func (s *loginService) Logout(ctx context.Context, accessToken string) error {
 		return nil
 	}
 
-	parser := jwtlib.NewParser()
-	token, _, err := parser.ParseUnverified(accessToken, jwtlib.MapClaims{})
-	if err != nil {
+	// The route is unauthenticated, so the cookie is caller-supplied: act on it
+	// only if this server signed it. Unverified, any ID-token holder could end a
+	// victim's session and write denylist/revocation rows of their choosing.
+	claims := logoutTokenClaims(accessToken)
+	if claims == nil {
 		return nil
 	}
-
-	claims := token.Claims.(jwtlib.MapClaims)
 
 	if err := s.denylistLogoutJTI(ctx, claims); err != nil {
 		span.RecordError(err)
@@ -1253,8 +1335,14 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 		})
 		return nil, err
 	}
-	if primaryAMR, _ := claims["primary_amr"].(string); primaryAMR != "" {
+	primaryAMR, _ := claims["primary_amr"].(string)
+	if primaryAMR != "" {
 		amr = replacePrimaryAMR(amr, primaryAMR)
+	}
+	// Password login deferred a forced change until after this second factor;
+	// still no session, only the change ticket.
+	if primaryAMR == "" && user.ForcePasswordChange {
+		return s.passwordChangeRequiredLoginResponse(user, client)
 	}
 	identity, err := s.ensureUserIdentityForClient(ctx, user, client)
 	if err != nil {
@@ -1475,19 +1563,29 @@ func (s *loginService) checkLockout(ctx context.Context, tenantID int64, identif
 	return nil
 }
 
-// recordLockoutFailure records one failed login and applies the tenant's full
-// lockout policy through the DB path. When the failure tips the account into a
-// fresh lock and the policy asks for it, the user notification fires exactly
-// once via the same OnAccountLockout hook the settings wired for lockout.
-func (s *loginService) recordLockoutFailure(ctx context.Context, tenantID int64, identifier string, policy *security.RateLimitConfig) {
+// lockoutUserKey is the lockout identifier of a resolved account. Keying on it
+// makes the username and the email of one account share one failure budget.
+func lockoutUserKey(userID int64) string {
+	return fmt.Sprintf("uid:%d", userID)
+}
+
+// recordLockoutFailure records one failed login against identifier (and any
+// extraKeys, e.g. the account key) and applies the tenant's full lockout
+// policy through the DB path. When the failure tips any key into a fresh lock
+// and the policy asks for it, the user notification fires exactly once via the
+// same OnAccountLockout hook the settings wired for lockout.
+func (s *loginService) recordLockoutFailure(ctx context.Context, tenantID int64, identifier string, policy *security.RateLimitConfig, extraKeys ...string) {
 	if s.lockoutRepo == nil || policy == nil || !policy.Enabled {
 		return
 	}
-	result, err := s.lockoutRepo.RecordFailure(ctx, tenantID, identifier, middleware.ClientIPFromContext(ctx), lockoutRulesFromPolicy(policy))
-	if err != nil {
-		return
+	justLocked := false
+	for _, key := range append([]string{identifier}, extraKeys...) {
+		result, err := s.lockoutRepo.RecordFailure(ctx, tenantID, key, middleware.ClientIPFromContext(ctx), lockoutRulesFromPolicy(policy))
+		if err == nil && result.JustLocked {
+			justLocked = true
+		}
 	}
-	if result.JustLocked && policy.NotifyUserOnLockout && security.OnAccountLockout != nil {
+	if justLocked && policy.NotifyUserOnLockout && security.OnAccountLockout != nil {
 		security.OnAccountLockout(ctx, identifier)
 	}
 }

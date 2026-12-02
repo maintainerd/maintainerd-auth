@@ -75,17 +75,21 @@ type RefreshTokenRequestDTO struct {
 
 // LoginResponseDTO is the response structure for login operations
 type LoginResponseDTO struct {
-	AccessToken           string   `json:"access_token,omitempty"`
-	IDToken               string   `json:"id_token,omitempty"`
-	RefreshToken          string   `json:"refresh_token,omitempty"`
-	ExpiresIn             int64    `json:"expires_in,omitempty"`
-	TokenType             string   `json:"token_type,omitempty"`
-	IssuedAt              int64    `json:"issued_at,omitempty"`
-	RequirePasswordChange bool     `json:"require_password_change,omitempty"`
-	SessionID             *string  `json:"session_id,omitempty"`
-	MFARequired           bool     `json:"mfa_required,omitempty"`
-	MFAChallengeToken     *string  `json:"mfa_challenge_token,omitempty"`
-	MFAAllowedMethods     []string `json:"mfa_allowed_methods,omitempty"`
+	AccessToken           string `json:"access_token,omitempty"`
+	IDToken               string `json:"id_token,omitempty"`
+	RefreshToken          string `json:"refresh_token,omitempty"`
+	ExpiresIn             int64  `json:"expires_in,omitempty"`
+	TokenType             string `json:"token_type,omitempty"`
+	IssuedAt              int64  `json:"issued_at,omitempty"`
+	RequirePasswordChange bool   `json:"require_password_change,omitempty"`
+	// PasswordChangeParams is the signed query (client_id, token, expires, sig)
+	// for the public /reset-password endpoint, sent with RequirePasswordChange
+	// so the user can set a new password and sign in again. Not a session.
+	PasswordChangeParams map[string]string `json:"password_change_params,omitempty"`
+	SessionID            *string           `json:"session_id,omitempty"`
+	MFARequired          bool              `json:"mfa_required,omitempty"`
+	MFAChallengeToken    *string           `json:"mfa_challenge_token,omitempty"`
+	MFAAllowedMethods    []string          `json:"mfa_allowed_methods,omitempty"`
 	// MFATOTPDigits is the authenticator code length this tenant uses, 6 or 8.
 	//
 	// The second login step has to size its code input, and at that point the

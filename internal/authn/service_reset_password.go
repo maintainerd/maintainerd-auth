@@ -3,6 +3,7 @@ package authn
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -32,6 +33,34 @@ type resetPasswordService struct {
 	// refreshRevoker kills OAuth refresh tokens alongside the sessions; nil
 	// disables it. Sessions alone are not enough — see ResetPassword.
 	refreshRevoker RefreshTokenRevoker
+	// trustedDevices withdraws "trusted device" MFA skips granted under the
+	// old credentials; nil disables it (wired by SetResetTrustedDeviceRevoker).
+	trustedDevices TrustedDeviceRevoker
+	// lockoutRepo is cleared on a successful reset (recovery unlocks the
+	// account); nil disables it (wired by SetResetLockoutRepository).
+	lockoutRepo UserLockoutRepository
+}
+
+// SetResetLockoutRepository injects the login lockout store into a
+// ResetPasswordService so a successful reset unlocks the account.
+func SetResetLockoutRepository(svc ResetPasswordService, r UserLockoutRepository) {
+	if s, ok := svc.(*resetPasswordService); ok {
+		s.lockoutRepo = r
+	}
+}
+
+// TrustedDeviceRevoker withdraws every trusted-device MFA skip for a user.
+type TrustedDeviceRevoker interface {
+	RevokeAllTrustedDevices(ctx context.Context, userID int64) error
+}
+
+// SetResetTrustedDeviceRevoker injects the trusted-device revoker (the MFA
+// service) into a ResetPasswordService. A separate setter keeps the
+// constructor and its many call sites unchanged.
+func SetResetTrustedDeviceRevoker(svc ResetPasswordService, r TrustedDeviceRevoker) {
+	if s, ok := svc.(*resetPasswordService); ok {
+		s.trustedDevices = r
+	}
 }
 
 func NewResetPasswordService(
@@ -204,17 +233,25 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			if txErr = s.sessionRepo.WithTx(tx).RevokeAllByUserID(user.UserID, shared.SessionRevokePasswordReset); txErr != nil {
 				return apperror.NewInternal("failed to revoke sessions on password reset", txErr)
 			}
-			// A password reset is the recovery path for a compromised account, so
-			// it must also kill every OAuth refresh token. Revoking only the
-			// session rows left the attacker's refresh token alive — it would mint
-			// new access tokens straight through the reset.
-			//
-			// Unlike a plain logout, going global here is correct and intended:
-			// the credential itself changed.
-			if s.refreshRevoker != nil {
-				if _, txErr = s.refreshRevoker.RevokeByUserID(user.UserID); txErr != nil {
-					return apperror.NewInternal("failed to revoke refresh tokens on password reset", txErr)
-				}
+		}
+		// A password reset is the recovery path for a compromised account, so
+		// it must also kill every OAuth refresh token — even when the tenant
+		// keeps sessions (password change does the same). A refresh token is a
+		// long-lived credential minted under the OLD password; left alive it
+		// mints new access tokens straight through the reset.
+		//
+		// Unlike a plain logout, going global here is correct and intended:
+		// the credential itself changed.
+		if s.refreshRevoker != nil {
+			if _, txErr = s.refreshRevoker.RevokeByUserID(user.UserID); txErr != nil {
+				return apperror.NewInternal("failed to revoke refresh tokens on password reset", txErr)
+			}
+		}
+		// Likewise a browser trusted to skip MFA under the old credentials must
+		// be challenged again.
+		if s.trustedDevices != nil {
+			if txErr = s.trustedDevices.RevokeAllTrustedDevices(ctx, user.UserID); txErr != nil {
+				return apperror.NewInternal("failed to revoke trusted devices on password reset", txErr)
 			}
 		}
 
@@ -273,8 +310,23 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		Timestamp: time.Now(),
 	})
 
-	// Reset failed login attempts for this user
-	security.ResetFailedAttempts(user.Email)
+	// A completed reset is account recovery, so it unlocks the account —
+	// including a permanent (auto_unlock=false) lock — under every key login
+	// meters: the account key and the username/email as typed. Best-effort: the
+	// password is already changed. (This used to clear an un-prefixed Redis key
+	// no writer uses, so it never unlocked anything.)
+	lockoutPolicy := secpolicy.LoadLockoutPolicy(s.securitySettingRepo, user.TenantID)
+	for _, key := range []string{lockoutUserKey(user.UserID), user.Username, user.Email} {
+		if key == "" {
+			continue
+		}
+		security.ResetFailedAttemptsWithConfig(fmt.Sprintf("%d:%s", user.TenantID, key), lockoutPolicy)
+		if s.lockoutRepo != nil {
+			if err := s.lockoutRepo.ClearLockout(ctx, user.TenantID, key); err != nil {
+				slog.Warn("failed to clear lockout after password reset", "user_id", user.UserID, "err", err)
+			}
+		}
+	}
 
 	span.SetStatus(codes.Ok, "")
 	return &ResetPasswordResponseDTO{

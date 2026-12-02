@@ -118,6 +118,12 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 	if client == nil {
 		return nil, apperror.NewUnauthorized("client not found for refresh token")
 	}
+	// Same rule as every interactive entry point: a disabled client's sessions
+	// must not keep minting tokens.
+	if client.Status != shared.StatusActive {
+		span.SetStatus(codes.Error, "client is not active")
+		return nil, apperror.NewUnauthorized("client is not active")
+	}
 
 	// Resolve session policy before any mutate operations so we can conditionally
 	// skip reuse detection and denylisting when token rotation is disabled.

@@ -111,9 +111,6 @@ var migrations = []migrationEntry{
 	{"078_create_event_routes_table", migration.CreateEventRoutesTable},
 	{"079_create_tenant_event_types_table", migration.CreateTenantEventTypesTable},
 	{"080_create_integration_event_outbox_table", migration.CreateIntegrationEventOutboxTable},
-	// Block 14: Signing keys
-	// Block 15: Webhooks & event-driven integration
-	// Block 16: Control plane — ecosystem provisioning state (core-facing gRPC)
 }
 
 // RunMigrations bootstraps the schema_migrations tracking table, acquires a

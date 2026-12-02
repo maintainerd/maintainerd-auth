@@ -25,7 +25,7 @@ var idpValidateIDTokenHint = jwtlib.ValidateTokenWithContext
 
 // samlLogoutRevokeReason is the reason stamped on sessions ended by SAML Single
 // Logout. It must be one of the values user_sessions.revoked_reason allows
-// (migration 046).
+// (047_create_user_sessions_table.go).
 const samlLogoutRevokeReason = "logout"
 
 // InitiateSAMLLogout starts SP-initiated SAML Single Logout.

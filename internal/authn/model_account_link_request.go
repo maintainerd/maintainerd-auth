@@ -13,7 +13,7 @@ import (
 // confirm (re-authenticate as the existing account) before the external
 // identity is attached, guarding against account takeover via provider email.
 //
-// Backed by migration 081_create_account_link_requests_table.go.
+// Backed by migration 048_create_account_link_requests_table.go.
 type AccountLinkRequest struct {
 	AccountLinkRequestID   int64          `gorm:"column:account_link_request_id;primaryKey;autoIncrement"`
 	AccountLinkRequestUUID uuid.UUID      `gorm:"column:account_link_request_uuid;type:uuid;uniqueIndex;not null"`

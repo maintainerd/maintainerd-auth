@@ -15,7 +15,7 @@ import (
 //
 // The row is immutable at the DB level (BEFORE UPDATE/DELETE trigger) and must
 // only ever be inserted. Backed by migration
-// 082_create_policy_version_history_table.go.
+// 010_create_policy_version_history_table.go.
 //
 // Note: the plan's DDL modelled the snapshot as effect/actions/resources/
 // conditions columns, but the policies table stores a single multi-statement

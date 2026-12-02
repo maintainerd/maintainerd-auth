@@ -51,7 +51,7 @@ BEGIN
     END IF;
 END$$;
 
--- NOTE: FK constraints for created_by/updated_by are added in migration 026
+-- NOTE: FK constraints for created_by/updated_by are added in 029_create_users_table.go
 -- (users table) since this table is created before users.
 
 -- CREATE INDEXES

@@ -60,11 +60,15 @@ var grpcActorPreloads = []string{
 
 type grpcRequestIDContextKey struct{}
 
+// grpcLimiter is a fixed-window limiter, per process (IAM-024: limits are per
+// replica). One instance serves the unary and stream chains. Expired buckets
+// are swept once per window, so memory is bounded by the keys seen in one window.
 type grpcLimiter struct {
-	mu      sync.Mutex
-	limit   int
-	window  time.Duration
-	buckets map[string]grpcLimitBucket
+	mu        sync.Mutex
+	limit     int
+	window    time.Duration
+	buckets   map[string]grpcLimitBucket
+	lastSweep time.Time
 }
 
 type grpcLimitBucket struct {
@@ -80,6 +84,15 @@ func (l *grpcLimiter) Allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	if now.Sub(l.lastSweep) >= l.window {
+		for k, b := range l.buckets {
+			if now.Sub(b.start) >= l.window {
+				delete(l.buckets, k)
+			}
+		}
+		l.lastSweep = now
+	}
+
 	bucket := l.buckets[key]
 	if bucket.start.IsZero() || now.Sub(bucket.start) >= l.window {
 		l.buckets[key] = grpcLimitBucket{start: now, count: 1}
@@ -93,8 +106,16 @@ func (l *grpcLimiter) Allow(key string, now time.Time) bool {
 	return true
 }
 
-func grpcUnaryInterceptors(application *Application) []grpc.UnaryServerInterceptor {
-	limiter := newGRPCLimiter(defaultGRPCRateLimit, defaultGRPCWindow)
+// exhausted reports whether key has used its budget in the current window,
+// without charging it.
+func (l *grpcLimiter) exhausted(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b, ok := l.buckets[key]
+	return ok && now.Sub(b.start) < l.window && b.count >= l.limit
+}
+
+func grpcUnaryInterceptors(application *Application, limiter *grpcLimiter) []grpc.UnaryServerInterceptor {
 	return []grpc.UnaryServerInterceptor{
 		grpcRecoveryUnaryInterceptor(),
 		grpcLoggingUnaryInterceptor(),
@@ -106,8 +127,7 @@ func grpcUnaryInterceptors(application *Application) []grpc.UnaryServerIntercept
 	}
 }
 
-func grpcStreamInterceptors(application *Application) []grpc.StreamServerInterceptor {
-	limiter := newGRPCLimiter(defaultGRPCRateLimit, defaultGRPCWindow)
+func grpcStreamInterceptors(application *Application, limiter *grpcLimiter) []grpc.StreamServerInterceptor {
 	return []grpc.StreamServerInterceptor{
 		grpcRecoveryStreamInterceptor(),
 		grpcLoggingStreamInterceptor(),
@@ -239,8 +259,15 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 		return ctx, nil
 	}
 
+	// Failed authentication is budgeted per peer BEFORE the signature check, so
+	// a flood of forged tokens cannot buy unlimited verifications (IAM-024).
+	failKey := "authfail:" + grpcPeerKey(ctx)
+	if limiter.exhausted(failKey, time.Now()) {
+		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")
+	}
 	caller, err := grpcVerifiedCaller(ctx)
 	if err != nil {
+		limiter.Allow(failKey, time.Now())
 		return ctx, err
 	}
 	claims := caller.claims
@@ -263,12 +290,12 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 		return ctx, err
 	}
 
-	identity := grpcPrincipalKey(claims)
-	if !limiter.Allow(identity, time.Now()) {
-		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")
-	}
 	if claims.Service == "" && claims.SubjectType != "service" {
 		return ctx, status.Error(codes.PermissionDenied, "service account token required")
+	}
+	// After the svc check, so user tokens (refused above) never create buckets.
+	if !limiter.Allow(grpcPrincipalKey(claims), time.Now()) {
+		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")
 	}
 	if _, requiresStepUp := grpcStepUpMethods[method]; requiresStepUp && (claims.ACR != jwt.ACRLevel2 || !middleware.StepUpIsFresh(claims, middleware.DefaultStepUpTTLSeconds)) {
 		return ctx, status.Error(codes.PermissionDenied, "step-up authentication required")
@@ -452,7 +479,8 @@ func authorizeSetupBootstrap(ctx context.Context, application *Application, limi
 	if provided == "" {
 		return ctx, status.Error(codes.Unauthenticated, "invalid setup bootstrap token")
 	}
-	if !limiter.Allow("setup-bootstrap", time.Now()) {
+	// Per peer, so a guesser cannot spend a legitimate caller's budget.
+	if !limiter.Allow("setup-bootstrap:"+grpcPeerKey(ctx), time.Now()) {
 		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")
 	}
 
@@ -475,6 +503,19 @@ func authorizeSetupBootstrap(ctx context.Context, application *Application, limi
 	slog.Info("gRPC bootstrap call authorized", "peer", grpcBootstrapCaller(ctx))
 
 	return ctx, nil
+}
+
+// grpcPeerKey is the caller's network identity for rate limiting: the socket
+// IP without its port (a port changes per connection).
+func grpcPeerKey(ctx context.Context) string {
+	p, ok := peer.FromContext(ctx)
+	if !ok || p == nil || p.Addr == nil {
+		return ""
+	}
+	if tcpAddr, ok := p.Addr.(*net.TCPAddr); ok {
+		return tcpAddr.IP.String()
+	}
+	return p.Addr.String()
 }
 
 // grpcBootstrapCaller names the peer for the audit trail: the verified client

@@ -65,6 +65,41 @@ func TestGRPCLimiter(t *testing.T) {
 	assert.True(t, limiter.Allow("svc", now.Add(2*time.Minute)))
 }
 
+// IAM-024: buckets from a past window are swept, so the map does not grow
+// with every principal that ever called.
+func TestGRPCLimiter_EvictsStaleBuckets(t *testing.T) {
+	limiter := newGRPCLimiter(2, time.Minute)
+	now := time.Now()
+	for _, k := range []string{"a", "b", "c"} {
+		limiter.Allow(k, now)
+	}
+	limiter.Allow("d", now.Add(2*time.Minute))
+	assert.Len(t, limiter.buckets, 1)
+}
+
+// IAM-024: forged tokens are throttled per peer before the signature check,
+// and a different peer keeps its own budget.
+func TestGRPCAuth_InvalidTokensThrottledPerPeer(t *testing.T) {
+	const openMethod = "/test.Service/OpenFail"
+	grpcServicePermissions[openMethod] = ""
+	t.Cleanup(func() { delete(grpcServicePermissions, openMethod) })
+
+	from := func(ip string) context.Context {
+		ctx := peer.NewContext(context.Background(), &peer.Peer{Addr: &net.TCPAddr{IP: net.ParseIP(ip), Port: 40000}})
+		return metadata.NewIncomingContext(ctx, metadata.Pairs("authorization", "Bearer not.a.jwt"))
+	}
+	limiter := newGRPCLimiter(2, time.Minute)
+	for i := 0; i < 2; i++ {
+		_, err := authenticateAndAuthorizeGRPC(from("10.0.0.1"), &Application{}, limiter, openMethod)
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
+	}
+	_, err := authenticateAndAuthorizeGRPC(from("10.0.0.1"), &Application{}, limiter, openMethod)
+	assert.Equal(t, codes.ResourceExhausted, status.Code(err))
+
+	_, err = authenticateAndAuthorizeGRPC(from("10.0.0.2"), &Application{}, limiter, openMethod)
+	assert.Equal(t, codes.Unauthenticated, status.Code(err))
+}
+
 func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 	const openMethod = "/test.Service/Open"
 	grpcServicePermissions[openMethod] = ""

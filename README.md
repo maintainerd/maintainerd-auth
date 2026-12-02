@@ -110,11 +110,20 @@ You only need this for development — the released image is the supported way t
 git clone https://github.com/maintainerd/maintainerd-auth.git
 cd maintainerd-auth
 
-go test ./...                       # run the test suite
-go build -tags embedassets ./cmd/server   # build the all-in-one binary (embeds the SPAs)
+go test ./...                # run the test suite
+go build ./cmd/server        # API-only binary (no console or hosted-login UI)
 ```
 
-The two SPAs live under `web/console` and `web/identity` and are compiled into the binary via `go:embed` under the `embedassets` build tag.
+The two SPAs live under `web/console` and `web/identity`. The all-in-one binary embeds their built output with `go:embed` under the `embedassets` tag, so build them first (this is what the `Dockerfile` does):
+
+```bash
+(cd web/console  && npm ci --ignore-scripts && npm run build)
+(cd web/identity && npm ci --ignore-scripts && npm run build)
+rm -rf internal/webui/console internal/webui/identity
+cp -r web/console/dist  internal/webui/console
+cp -r web/identity/dist internal/webui/identity
+go build -tags embedassets ./cmd/server
+```
 
 ---
 

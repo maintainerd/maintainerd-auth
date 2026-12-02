@@ -173,6 +173,22 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token string, a
 		return nil, apperror.NewConflict("this provider identity is already linked to a different account")
 	}
 
+	// Claim the request before linking, with a compare-and-set on
+	// status='pending': two concurrent confirms both passed the status check
+	// above, and both went on to link (IDP-003). Only the winner links now.
+	now := time.Now()
+	claimed, err := s.repo.MarkConfirmed(req.AccountLinkRequestID, now)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "mark confirmed failed")
+		return nil, err
+	}
+	if claimed == 0 {
+		return nil, apperror.NewConflict("link request is no longer pending")
+	}
+	req.Status = "confirmed"
+	req.ConfirmedAt = &now
+
 	// Attach the external identity (idempotent when it already points at this user).
 	if !found {
 		if err := s.linker.LinkIdentity(req.TenantID, req.ExistingUserID, req.IdentityProviderID, req.ProviderName, req.ProviderSubject, []byte(req.ProviderClaims)); err != nil {
@@ -180,15 +196,6 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token string, a
 			span.SetStatus(codes.Error, "link creation failed")
 			return nil, apperror.NewInternal("failed to link identity", err)
 		}
-	}
-
-	now := time.Now()
-	req.Status = "confirmed"
-	req.ConfirmedAt = &now
-	if err := s.repo.MarkConfirmed(req.AccountLinkRequestID, now); err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "mark confirmed failed")
-		return nil, err
 	}
 
 	span.SetStatus(codes.Ok, "")

@@ -14,7 +14,7 @@ import (
 type mockAccountLinkRepo struct {
 	createFn        func(*AccountLinkRequest) (*AccountLinkRequest, error)
 	findByTokenFn   func(string) (*AccountLinkRequest, error)
-	markConfirmedFn func(int64, time.Time) error
+	markConfirmedFn func(int64, time.Time) (int64, error)
 	markExpiredFn   func(int64, time.Time) error
 	markUsedFn      func(int64, time.Time) (int64, error)
 	expireStaleFn   func(time.Time) (int64, error)
@@ -36,11 +36,11 @@ func (m *mockAccountLinkRepo) FindByToken(token string) (*AccountLinkRequest, er
 	}
 	return nil, nil
 }
-func (m *mockAccountLinkRepo) MarkConfirmed(id int64, at time.Time) error {
+func (m *mockAccountLinkRepo) MarkConfirmed(id int64, at time.Time) (int64, error) {
 	if m.markConfirmedFn != nil {
 		return m.markConfirmedFn(id, at)
 	}
-	return nil
+	return 1, nil
 }
 func (m *mockAccountLinkRepo) MarkExpired(id int64, at time.Time) error {
 	if m.markExpiredFn != nil {
@@ -127,7 +127,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 		confirmed := false
 		repo := &mockAccountLinkRepo{
 			findByTokenFn:   func(string) (*AccountLinkRequest, error) { return pendingLinkRequest(), nil },
-			markConfirmedFn: func(int64, time.Time) error { confirmed = true; return nil },
+			markConfirmedFn: func(int64, time.Time) (int64, error) { confirmed = true; return 1, nil },
 		}
 		linker := &mockIdentityLinker{
 			findFn: func(int64, string, string) (int64, bool, error) { return 0, false, nil },
@@ -139,6 +139,23 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 		assert.Equal(t, int64(7), res.ExistingUserID)
 		assert.True(t, linked)
 		assert.True(t, confirmed)
+	})
+
+	// IDP-003: a confirm that loses the compare-and-set race links nothing.
+	t.Run("a confirm that loses the race links nothing", func(t *testing.T) {
+		repo := &mockAccountLinkRepo{
+			findByTokenFn:   func(string) (*AccountLinkRequest, error) { return pendingLinkRequest(), nil },
+			markConfirmedFn: func(int64, time.Time) (int64, error) { return 0, nil },
+		}
+		linker := &mockIdentityLinker{
+			findFn: func(int64, string, string) (int64, bool, error) { return 0, false, nil },
+			linkFn: func(int64, int64, int64, string, string, []byte) error {
+				t.Fatal("a lost race must not link")
+				return nil
+			},
+		}
+		_, err := NewAccountLinkRequestService(repo, existingUserRepo(), linker).Confirm(context.Background(), "tok", 7, 1)
+		assert.ErrorContains(t, err, "no longer pending")
 	})
 
 	t.Run("not found", func(t *testing.T) {
@@ -199,7 +216,7 @@ func TestAccountLinkService_Confirm(t *testing.T) {
 		confirmed := false
 		repo := &mockAccountLinkRepo{
 			findByTokenFn:   func(string) (*AccountLinkRequest, error) { return pendingLinkRequest(), nil },
-			markConfirmedFn: func(int64, time.Time) error { confirmed = true; return nil },
+			markConfirmedFn: func(int64, time.Time) (int64, error) { confirmed = true; return 1, nil },
 		}
 		linker := &mockIdentityLinker{
 			findFn: func(int64, string, string) (int64, bool, error) { return 7, true, nil },

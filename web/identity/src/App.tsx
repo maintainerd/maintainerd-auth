@@ -91,6 +91,9 @@ function App() {
         <Route path="/oauth/grants" element={<OAuthGrantsPage />} />
         <Route path="/oauth/end_session" element={<OAuthEndSessionPage />} />
         <Route path="/oauth/end-session" element={<OAuthEndSessionPage />} />
+        {/* Unprefixed alias, like /authorize: consoles that build the logout URL
+            by hand use {identity}/end-session (ECO-007). */}
+        <Route path="/end-session" element={<OAuthEndSessionPage />} />
         <Route path="/register/profile" element={<RegisterProfilePage />} />
         <Route path="/login-success" element={<LoginSuccessPage />} />
         <Route path="/account/mfa" element={<MFAPage />} />

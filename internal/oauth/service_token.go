@@ -609,6 +609,13 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 		if oe, ok := txErr.(*apperror.OAuthError); ok {
 			return nil, oe
 		}
+		// A concurrent refresh rotated this token first: one winner, and the
+		// loser's token is now revoked, so presenting it again is reuse (OAU-016).
+		var conflict *apperror.ConflictError
+		if errors.As(txErr, &conflict) {
+			span.SetStatus(codes.Error, "refresh token already rotated")
+			return nil, apperror.NewOAuthInvalidGrant("the refresh token has already been used")
+		}
 		span.RecordError(txErr)
 		span.SetStatus(codes.Error, "refresh token rotation failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")

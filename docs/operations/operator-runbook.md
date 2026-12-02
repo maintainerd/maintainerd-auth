@@ -195,8 +195,8 @@ Key metrics:
 | Endpoint | Purpose | Port |
 |----------|---------|------|
 | `/healthz` | Liveness — process running | 8080, 8081 |
-| `/livez` | Liveness — process + version | 8080, 8081 |
-| `/readyz` | Readiness — DB + Redis + JWKS | 8080, 8081 |
+| `/livez` | Liveness — process + version (8081: status only) | 8080, 8081, 8082 |
+| `/readyz` | Readiness — DB + Redis + JWKS; per-dependency detail on 8080/8082 only, never rate-limited | 8080, 8081, 8082 |
 
 ### Logs
 

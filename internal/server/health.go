@@ -36,7 +36,9 @@ func handleLivez(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-func handleReady(application *Application) http.HandlerFunc {
+// handleReady checks DB, Redis and JWKS. detail adds per-dependency state and
+// the version; the public port passes false so outsiders learn only up/down.
+func handleReady(application *Application, detail bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		deps := &dependencyStatus{Database: "ok", Redis: "ok", JWKS: "ok"}
@@ -72,6 +74,10 @@ func handleReady(application *Application) http.HandlerFunc {
 			httpStatus = http.StatusServiceUnavailable
 		}
 
+		if !detail {
+			writeJSON(w, httpStatus, healthResponse{Status: status})
+			return
+		}
 		writeJSON(w, httpStatus, healthResponse{
 			Status:     status,
 			Version:    config.AppVersion,

@@ -38,9 +38,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/url"
-	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 )
@@ -219,25 +217,12 @@ func computeSignature(values url.Values) (string, error) {
 }
 
 func (s *Signer) computeSignature(values url.Values) (string, error) {
-	// Sort keys for deterministic signing
-	keys := make([]string, 0, len(values))
-	for k := range values {
-		if k == "sig" {
-			continue
-		}
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	// Build canonical string
-	var sb strings.Builder
-	for _, k := range keys {
-		sb.WriteString(k)
-		sb.WriteString("=")
-		sb.WriteString(values.Get(k))
-		sb.WriteString("&")
-	}
-	data := strings.TrimRight(sb.String(), "&")
+	// Canonical form: every parameter except sig, keys sorted, keys and values
+	// percent-encoded (url.Values.Encode). Joining raw values made distinct
+	// parameter sets collide, e.g. {a:"1&b=2"} and {a:"1", b:"2"} (PLT-028).
+	signed := cloneValues(values)
+	signed.Del("sig")
+	data := signed.Encode()
 
 	// Compute HMAC SHA256
 	mac := hmac.New(sha256.New, s.secret)

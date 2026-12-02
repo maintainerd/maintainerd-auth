@@ -21,7 +21,7 @@ func TestInit(t *testing.T) {
 		t.Setenv("JWT_PRIVATE_KEY", "private-key-data")
 		t.Setenv("JWT_PUBLIC_KEY", "public-key-data")
 		t.Setenv("APP_ENCRYPTION_KEY", "12345678901234567890123456789012")
-		t.Setenv("HMAC_SECRET_KEY", "hmac-secret-data")
+		t.Setenv("HMAC_SECRET_KEY", "hmac-secret-data-of-32-bytes-ok!")
 		t.Setenv("DB_HOST", "localhost")
 		t.Setenv("DB_PORT", "5432")
 		t.Setenv("DB_USER", "postgres")
@@ -276,6 +276,17 @@ func TestInit(t *testing.T) {
 		err := Init()
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "HMAC_SECRET_KEY")
+	})
+
+	// PLT-028: a short HMAC key makes signed links brute-forceable.
+	t.Run("short HMAC_SECRET_KEY", func(t *testing.T) {
+		saveGlobals(t)
+		setRequiredEnv(t)
+		t.Setenv("HMAC_SECRET_KEY", "x")
+
+		err := Init()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "at least 32 bytes")
 	})
 
 	// PLT-012: production posture is validated at startup instead of being

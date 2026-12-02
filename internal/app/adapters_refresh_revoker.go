@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
@@ -41,4 +43,29 @@ func (a refreshRevokerAdapter) RevokeBySession(sessionUUID uuid.UUID) (int64, er
 // conversion happens here rather than widening the oauth contract.
 func (a refreshRevokerAdapter) WithTx(tx *gorm.DB) user.RefreshTokenRevoker {
 	return refreshRevokerAdapter{tokens: a.tokens.WithTx(tx)}
+}
+
+// logoutNotifyingRefreshRepo is the refresh-token repository that also sends
+// the back-channel logout (OAU-021). Every session end — authn logout,
+// "sign out everywhere", password change and reset, account disable,
+// RP-initiated logout — revokes the session's refresh tokens through
+// RevokeBySession or RevokeByUserID, so that is where the relying parties of
+// the ended session(s) are told.
+type logoutNotifyingRefreshRepo struct {
+	oauth.OAuthRefreshTokenRepository
+	notifier oauth.BackchannelLogoutNotifier
+}
+
+func (r logoutNotifyingRefreshRepo) RevokeBySession(sessionUUID uuid.UUID) (int64, error) {
+	r.notifier.SessionEnded(context.Background(), sessionUUID)
+	return r.OAuthRefreshTokenRepository.RevokeBySession(sessionUUID)
+}
+
+func (r logoutNotifyingRefreshRepo) RevokeByUserID(userID int64) (int64, error) {
+	r.notifier.UserSessionsEnded(context.Background(), userID)
+	return r.OAuthRefreshTokenRepository.RevokeByUserID(userID)
+}
+
+func (r logoutNotifyingRefreshRepo) WithTx(tx *gorm.DB) oauth.OAuthRefreshTokenRepository {
+	return logoutNotifyingRefreshRepo{OAuthRefreshTokenRepository: r.OAuthRefreshTokenRepository.WithTx(tx), notifier: r.notifier}
 }

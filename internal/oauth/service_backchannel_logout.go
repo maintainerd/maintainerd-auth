@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"go.opentelemetry.io/otel"
@@ -24,64 +26,86 @@ import (
 // and therefore host-only, so no logout response can clear another app's
 // cookie. The authorization server has to tell each RP out-of-band instead.
 //
-// Scope is deliberately per-SESSION, not per-user: other browsers and mobile
-// devices have their own sessions and are untouched. "Sign out everywhere" is a
-// separate, explicit action.
+// Scope is per-SESSION: the relying parties notified are the ones that session
+// actually authenticated to (they hold a code or refresh token minted from it),
+// never every client in the tenant. Other browsers and devices are untouched
+// unless the caller ends all of the user's sessions.
+//
+// Best-effort and non-blocking for the caller: a slow or dead RP must not stall
+// the user's logout.
 type BackchannelLogoutNotifier interface {
-	// Notify fans out a logout token to the given clients.
-	//
-	// clientIdentifiers is REQUIRED and must be the set of relying parties that
-	// THIS session actually authenticated to. It is a parameter rather than a
-	// tenant-wide query on purpose: notifying every client in the tenant would
-	// log a user out of unrelated third-party applications — including ones on
-	// other devices — which is the opposite of the intended scope. An empty set
-	// is a no-op, never "all".
-	//
-	// Best-effort and non-blocking for the caller's response: a slow or dead RP
-	// must not stall the user's logout.
-	Notify(ctx context.Context, tenantID int64, subject, sessionID string, clientIdentifiers []string)
+	// SessionEnded notifies the relying parties of one browser session.
+	SessionEnded(ctx context.Context, sessionUUID uuid.UUID)
+	// UserSessionsEnded notifies the relying parties of every session of the
+	// user ("sign out everywhere", a credential change, an account disable).
+	UserSessionsEnded(ctx context.Context, userID int64)
 }
 
 type backchannelLogoutNotifier struct {
-	db     *gorm.DB
-	client *http.Client
+	db         *gorm.DB
+	identities UserIdentityRepository
+	client     *http.Client
 }
 
 // NewBackchannelLogoutNotifier builds a notifier with a short per-RP timeout.
-func NewBackchannelLogoutNotifier(db *gorm.DB) BackchannelLogoutNotifier {
+// identities resolves the per-client `sub` each RP knows the user by.
+func NewBackchannelLogoutNotifier(db *gorm.DB, identities UserIdentityRepository) BackchannelLogoutNotifier {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	// The same SSRF guard as client jwks_uri fetches: dial only a validated,
+	// non-internal address, and never through an environment proxy.
+	transport.DialContext = clientJWKSResolveAndValidate
+	transport.Proxy = nil
 	return &backchannelLogoutNotifier{
-		db: db,
+		db:         db,
+		identities: identities,
 		client: &http.Client{
-			Timeout: 5 * time.Second,
+			Timeout:   5 * time.Second,
+			Transport: transport,
+			// A redirect could bounce the POST to an internal host; RPs get one hop.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
 }
 
-// backchannelTarget is one relying party to notify.
+// backchannelTarget is one relying party to notify about one session.
 type backchannelTarget struct {
-	Identifier           string
-	BackchannelLogoutURI string
+	ClientID             int64     `gorm:"column:client_id"`
+	UserID               int64     `gorm:"column:user_id"`
+	SessionUUID          uuid.UUID `gorm:"column:user_session_uuid"`
+	Identifier           string    `gorm:"column:identifier"`
+	BackchannelLogoutURI string    `gorm:"column:backchannel_logout_uri"`
 }
 
-func (n *backchannelLogoutNotifier) Notify(ctx context.Context, tenantID int64, subject, sessionID string, clientIdentifiers []string) {
+func (n *backchannelLogoutNotifier) SessionEnded(ctx context.Context, sessionUUID uuid.UUID) {
+	n.notify(ctx, "user_session_uuid = ?", sessionUUID)
+}
+
+func (n *backchannelLogoutNotifier) UserSessionsEnded(ctx context.Context, userID int64) {
+	n.notify(ctx, "user_id = ? AND user_session_uuid IS NOT NULL", userID)
+}
+
+// participantsQuery finds the relying parties a session authenticated to:
+// those holding a code or refresh token minted from it, with a registered
+// back-channel logout URI. %[1]s is the session filter.
+const participantsQuery = `SELECT DISTINCT t.client_id, t.user_id, t.user_session_uuid, c.identifier, c.backchannel_logout_uri
+FROM (
+	SELECT client_id, user_id, user_session_uuid FROM oauth_refresh_tokens WHERE %[1]s
+	UNION
+	SELECT client_id, user_id, user_session_uuid FROM oauth_authorization_codes WHERE %[1]s
+) t
+JOIN clients c ON c.client_id = t.client_id
+WHERE c.backchannel_logout_uri IS NOT NULL AND c.backchannel_logout_uri <> ''
+  AND c.status = 'active' AND c.deleted_at IS NULL`
+
+func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, arg any) {
 	_, span := otel.Tracer("service").Start(ctx, "oauth.backchannel_logout.notify")
 	defer span.End()
 
-	if n.db == nil || (subject == "" && sessionID == "") || len(clientIdentifiers) == 0 {
+	if n == nil || n.db == nil {
 		return
 	}
-
 	var targets []backchannelTarget
-	if err := n.db.
-		Table("clients").
-		Select("identifier, backchannel_logout_uri").
-		Where("tenant_id = ?", tenantID).
-		// Scoped to the session's own relying parties — see the interface doc.
-		Where("identifier IN ?", clientIdentifiers).
-		Where("backchannel_logout_uri IS NOT NULL AND backchannel_logout_uri <> ''").
-		Where("status = ?", "active").
-		Where("deleted_at IS NULL").
-		Scan(&targets).Error; err != nil {
+	if err := n.db.Raw(strings.ReplaceAll(participantsQuery, "%[1]s", filter), arg, arg).Scan(&targets).Error; err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "backchannel target lookup failed")
 		return
@@ -108,9 +132,7 @@ func (n *backchannelLogoutNotifier) Notify(ctx context.Context, tenantID int64, 
 			go func(t backchannelTarget) {
 				defer wg.Done()
 
-				// One token per RP: `aud` must be that client, so tokens are not
-				// interchangeable between relying parties.
-				token, err := jwt.GenerateLogoutToken(issuer, t.Identifier, subject, sessionID)
+				token, err := n.logoutToken(issuer, t)
 				if err != nil {
 					slog.Error("backchannel logout: token minting failed",
 						"client_id", t.Identifier, "error", err)
@@ -121,6 +143,20 @@ func (n *backchannelLogoutNotifier) Notify(ctx context.Context, tenantID int64, 
 		}
 		wg.Wait()
 	}()
+}
+
+// logoutToken mints one token per RP: `aud` is that client and `sub` is the
+// per-client subject it knows the user by, so tokens are not interchangeable
+// between relying parties and match the sub in their ID tokens.
+func (n *backchannelLogoutNotifier) logoutToken(issuer string, t backchannelTarget) (string, error) {
+	if n.identities == nil {
+		return "", errors.New("no identity repository to resolve the subject")
+	}
+	sub, err := resolveUserSub(n.identities, t.UserID, t.ClientID)
+	if err != nil {
+		return "", err
+	}
+	return jwt.GenerateLogoutToken(issuer, t.Identifier, sub, t.SessionUUID.String())
 }
 
 // deliver POSTs the logout token as application/x-www-form-urlencoded, per

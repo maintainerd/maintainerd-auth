@@ -18,7 +18,7 @@ import (
 // the exported vars directly via a test helper.
 var (
 	// APP
-	AppEnv             string // "development" or "production"; defaults "development"
+	AppEnv             string // "production" (default when unset) or "development"; anything else fails Init
 	AppVersion         string
 	AppPublicHostname  string
 	AppPrivateHostname string
@@ -149,7 +149,12 @@ func Init() error {
 	// (no HSTS, DB/gRPC TLS not enforced, plaintext secret stores, gRPC
 	// reflection on). Local work opts into the relaxed posture with
 	// APP_ENV=development, which the dev compose and quickstart .env already set.
-	AppEnv = GetEnvOrDefault("APP_ENV", "production")
+	// Every check compares with "production", so an unknown value such as "prod"
+	// would silently run the development posture: reject it (PLT-012).
+	AppEnv = strings.ToLower(strings.TrimSpace(GetEnvOrDefault("APP_ENV", "production")))
+	if AppEnv != "production" && AppEnv != "development" {
+		return fmt.Errorf("APP_ENV=%q is not supported: use production or development", AppEnv)
+	}
 	var err error
 	// AppVersion may be injected at build time via -ldflags -X ...config.AppVersion.
 	// Precedence: APP_VERSION env (operator override) > build-injected value > "dev".
@@ -300,7 +305,16 @@ func Init() error {
 
 	// Cookie Config
 	CookieSecure = GetEnvOrDefault("COOKIE_SECURE", "true") != "false"
-	CookieSameSite = GetEnvOrDefault("COOKIE_SAMESITE", "lax")
+	if !CookieSecure && AppEnv == "production" {
+		return fmt.Errorf("COOKIE_SECURE=false is not allowed in production")
+	}
+	CookieSameSite = strings.ToLower(strings.TrimSpace(GetEnvOrDefault("COOKIE_SAMESITE", "lax")))
+	switch CookieSameSite {
+	case "strict", "lax", "none":
+	default:
+		// A typo used to become Strict silently and break cross-site OAuth returns.
+		return fmt.Errorf("COOKIE_SAMESITE=%q is not supported: use strict, lax or none", CookieSameSite)
+	}
 	CookieDomain = strings.TrimSpace(GetEnvOrDefault("COOKIE_DOMAIN", ""))
 
 	// Logging

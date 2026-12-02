@@ -53,7 +53,6 @@ func (c *Cache) GetUserContext(ctx context.Context, sub, clientID string) *authc
 	_, span := otel.Tracer("cache").Start(ctx, "cache.get_user_context")
 	defer span.End()
 	span.SetAttributes(
-		attribute.String("sub", sub),
 		attribute.String("client_id", clientID),
 	)
 
@@ -76,7 +75,6 @@ func (c *Cache) SetUserContext(ctx context.Context, sub, clientID string, uc *au
 	_, span := otel.Tracer("cache").Start(ctx, "cache.set_user_context")
 	defer span.End()
 	span.SetAttributes(
-		attribute.String("sub", sub),
 		attribute.String("client_id", clientID),
 	)
 
@@ -104,7 +102,6 @@ func jtiDenylistKey(jti string) string {
 func (c *Cache) DenyJTI(ctx context.Context, jti string, ttl time.Duration) error {
 	_, span := otel.Tracer("cache").Start(ctx, "cache.deny_jti")
 	defer span.End()
-	span.SetAttributes(attribute.String("jti", jti))
 
 	if err := c.rdb.Set(ctx, jtiDenylistKey(jti), "1", ttl).Err(); err != nil {
 		span.RecordError(err)
@@ -120,7 +117,6 @@ func (c *Cache) DenyJTI(ctx context.Context, jti string, ttl time.Duration) erro
 func (c *Cache) IsJTIDenied(ctx context.Context, jti string) (bool, error) {
 	_, span := otel.Tracer("cache").Start(ctx, "cache.is_jti_denied")
 	defer span.End()
-	span.SetAttributes(attribute.String("jti", jti))
 
 	result, err := c.rdb.Exists(ctx, jtiDenylistKey(jti)).Result()
 	if err != nil {
@@ -176,7 +172,6 @@ func (c *Cache) InvalidateUser(ctx context.Context, sub, clientID string) {
 	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_user")
 	defer span.End()
 	span.SetAttributes(
-		attribute.String("sub", sub),
 		attribute.String("client_id", clientID),
 	)
 
@@ -189,7 +184,6 @@ func (c *Cache) InvalidateUser(ctx context.Context, sub, clientID string) {
 func (c *Cache) InvalidateUserAll(ctx context.Context, sub string) {
 	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_user_all")
 	defer span.End()
-	span.SetAttributes(attribute.String("sub", sub))
 
 	c.deleteByPattern(ctx, userContextPrefix+sub+":*")
 	span.SetStatus(codes.Ok, "")

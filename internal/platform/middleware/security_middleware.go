@@ -79,16 +79,10 @@ func SecurityContextMiddleware(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, UserAgentKey, userAgent)
 		ctx = context.WithValue(ctx, RequestIDKey, requestID)
 
-		// Log security event for monitoring
-		security.LogSecurityEvent(security.SecurityEvent{
-			EventType: "request_received",
-			ClientIP:  clientIP,
-			UserAgent: userAgent,
-			RequestID: requestID,
-			Endpoint:  r.URL.Path,
-			Method:    r.Method,
-			Timestamp: time.Now(),
-		})
+		// Debug only: the access log already records every request, and an INFO
+		// security event per request (health probes included) doubled log
+		// volume (PLT-014).
+		slog.DebugContext(ctx, "request_received", "request_id", requestID, "method", r.Method, "path", r.URL.Path)
 
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

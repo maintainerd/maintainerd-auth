@@ -298,6 +298,10 @@ func (h *OAuthAuthorizeHandler) ContinueAuthorize(w http.ResponseWriter, r *http
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	if req.RequestID == "" {
 		resp.Error(w, http.StatusBadRequest, "request_id is required")
 		return

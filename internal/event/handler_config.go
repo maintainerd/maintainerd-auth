@@ -100,9 +100,8 @@ func (h *ConfigHandler) SetTenantEventType(w http.ResponseWriter, r *http.Reques
 		resp.BadRequestBody(w)
 		return
 	}
-
-	if req.EventTypeUUID == "" {
-		resp.ValidationError(w, nil)
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 

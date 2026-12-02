@@ -201,6 +201,10 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 		resp.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	switch req.ConsentType {
 	case "terms_of_service", "privacy_policy", "data_processing":
 	default:

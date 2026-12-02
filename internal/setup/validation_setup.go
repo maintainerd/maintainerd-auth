@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"regexp"
 	"time"
 
@@ -144,7 +145,7 @@ func (dto CreateAdminRequestDTO) Validate() error {
 		),
 		validation.Field(&dto.Email,
 			validation.Required.Error("Email is required"),
-			is.Email.Error("Invalid email format"),
+			valid.Email.Error("Invalid email format"),
 			validation.Length(0, 100).Error("Email must not exceed 100 characters"),
 		),
 	)
@@ -190,7 +191,7 @@ func (dto CreateProfileRequestDTO) Validate() error {
 		),
 		validation.Field(&dto.Email,
 			validation.NilOrNotEmpty,
-			is.Email.Error("Invalid email format"),
+			valid.Email.Error("Invalid email format"),
 			validation.RuneLength(0, 255).Error("Email must be at most 255 characters"),
 		),
 		validation.Field(&dto.Address,

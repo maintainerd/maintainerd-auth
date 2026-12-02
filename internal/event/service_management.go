@@ -331,9 +331,13 @@ func (h *ManagementHandler) CreateEventRoute(w http.ResponseWriter, r *http.Requ
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 
 	if req.EventTypeUUID == "" {
-		resp.Error(w, http.StatusBadRequest, "event_type_uuid is required")
+		resp.Error(w, http.StatusBadRequest, "event_type_id is required")
 		return
 	}
 
@@ -374,6 +378,10 @@ func (h *ManagementHandler) UpdateEventRoute(w http.ResponseWriter, r *http.Requ
 	var req eventRouteRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 

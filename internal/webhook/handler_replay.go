@@ -101,6 +101,10 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 
 	eventID, err := uuid.Parse(req.EventID)
 	if err != nil {

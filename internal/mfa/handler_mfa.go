@@ -266,6 +266,10 @@ func (h *MFAHandler) FinishTOTPEnrollment(w http.ResponseWriter, r *http.Request
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 
 	codes, err := h.mfaSvc.FinishTOTPEnrollment(r.Context(), user.UserID, req.Code)
 	if err != nil {
@@ -599,6 +603,10 @@ func (h *MFAHandler) VerifyStepUp(w http.ResponseWriter, r *http.Request) {
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 
 	result, err := h.mfaSvc.VerifyStepUp(r.Context(), req, user.UserID)
 	if err != nil {
@@ -682,6 +690,10 @@ func (h *MFAHandler) EnrollSMS(w http.ResponseWriter, r *http.Request) {
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	if err := h.mfaSvc.EnrollSMS(r.Context(), user.UserID, req.Phone); err != nil {
 		resp.HandleServiceError(w, r, "SMS enrollment failed", err)
 		return
@@ -698,6 +710,10 @@ func (h *MFAHandler) VerifySMS(w http.ResponseWriter, r *http.Request) {
 	var req SMSVerifyRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 	if err := h.mfaSvc.VerifySMS(r.Context(), user.UserID, req.Phone, req.Code); err != nil {
@@ -744,6 +760,10 @@ func (h *MFAHandler) EnrollEmailOTP(w http.ResponseWriter, r *http.Request) {
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	if err := h.mfaSvc.EnrollEmailOTP(r.Context(), user.UserID, req.Email); err != nil {
 		resp.HandleServiceError(w, r, "Failed to enroll email OTP", err)
 		return
@@ -760,6 +780,10 @@ func (h *MFAHandler) VerifyEmailOTP(w http.ResponseWriter, r *http.Request) {
 	var req EmailOTPVerifyRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 	if err := h.mfaSvc.VerifyEmailOTP(r.Context(), user.UserID, req.Email, req.Code); err != nil {

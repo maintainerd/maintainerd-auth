@@ -44,11 +44,6 @@ type BackupCodesResponseDTO struct {
 	Codes []string `json:"codes"` // Plaintext codes — shown once, never again
 }
 
-// BackupCodeVerifyRequestDTO submits a backup code for verification.
-type BackupCodeVerifyRequestDTO struct {
-	Code string `json:"code"`
-}
-
 // ──────────────────────────────────────────────────────────────────────────────
 // MFA Status
 // ──────────────────────────────────────────────────────────────────────────────
@@ -93,11 +88,6 @@ type WebAuthnCredentialSummaryDTO struct {
 	Transport      string  `json:"transport,omitempty"`
 	LastUsedAt     *string `json:"last_used_at,omitempty"`
 	CreatedAt      string  `json:"created_at"`
-}
-
-// WebAuthnNameRequestDTO allows a user to rename a credential.
-type WebAuthnNameRequestDTO struct {
-	Name string `json:"name"`
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -174,13 +164,4 @@ type WebAuthnCredentialDownloadDTO struct {
 	IsBackupEligible bool   `json:"is_backup_eligible"`
 	IsBackupActive   bool   `json:"is_backup_active"`
 	CreatedAt        string `json:"created_at"`
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Admin
-// ──────────────────────────────────────────────────────────────────────────────
-
-// MFAAdminResetRequestDTO is an optional body for the admin MFA reset endpoint.
-type MFAAdminResetRequestDTO struct {
-	Reason string `json:"reason,omitempty"`
 }

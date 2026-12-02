@@ -2,7 +2,7 @@ package notifier
 
 import (
 	validation "github.com/go-ozzo/ozzo-validation/v4"
-	"github.com/go-ozzo/ozzo-validation/v4/is"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 )
 
 // Validate validates the email config update request.
@@ -16,14 +16,14 @@ func (r EmailConfigUpdateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.FromAddress,
 			validation.Required.Error("From address is required"),
-			is.EmailFormat.Error("From address must be a valid email"),
+			valid.Email.Error("From address must be a valid email"),
 			validation.Length(1, 255).Error("From address must not exceed 255 characters"),
 		),
 		validation.Field(&r.FromName,
 			validation.Length(0, 255).Error("From name must not exceed 255 characters"),
 		),
 		validation.Field(&r.ReplyTo,
-			validation.When(r.ReplyTo != "", is.EmailFormat.Error("Reply-to must be a valid email")),
+			validation.When(r.ReplyTo != "", valid.Email.Error("Reply-to must be a valid email")),
 			validation.Length(0, 255).Error("Reply-to must not exceed 255 characters"),
 		),
 		validation.Field(&r.Encryption,

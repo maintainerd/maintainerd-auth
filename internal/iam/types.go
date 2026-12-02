@@ -295,6 +295,11 @@ type ServiceFilterDTO struct {
 	PaginationRequestDTO
 }
 
+// RoleSetStatusRequestDTO is the body of the role status endpoint.
+type RoleSetStatusRequestDTO struct {
+	Status string `json:"status"`
+}
+
 // Service status update request dto
 type ServiceStatusUpdateRequestDTO struct {
 	Status string `json:"status"`

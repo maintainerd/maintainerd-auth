@@ -1,14 +1,10 @@
 package invite
 
 import (
-	"regexp"
-
 	validation "github.com/go-ozzo/ozzo-validation/v4"
-)
 
-// EmailRegex is a basic regex for validating email format.
-// Note: This is simple and not RFC 5322-complete.
-var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
+)
 
 // Validate validates the invite request fields.
 func (r SendInviteRequestDTO) Validate() error {
@@ -16,7 +12,7 @@ func (r SendInviteRequestDTO) Validate() error {
 		validation.Field(&r.Email,
 			validation.Required.Error("Email is required"),
 			validation.Length(3, 100).Error("Email must be between 3 and 100 characters"),
-			validation.Match(emailRegex).Error("Invalid email format"),
+			valid.Email.Error("Invalid email format"),
 		),
 	)
 }

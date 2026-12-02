@@ -30,8 +30,8 @@ func (r *oauthTokenRevocationRepository) IsRevoked(tenantID int64, jti string) (
 }
 
 func (r *oauthTokenRevocationRepository) DeleteExpired() (int64, error) {
-	result := r.DB().
-		Where("expires_at < ?", time.Now()).
-		Delete(&OAuthTokenRevocation{})
-	return result.RowsAffected, result.Error
+	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
+	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
+	return database.DeleteInBatches(r.DB(), &OAuthTokenRevocation{}, "oauth_token_revocation_id", database.CleanupBatchSize,
+		"expires_at < ?", time.Now())
 }

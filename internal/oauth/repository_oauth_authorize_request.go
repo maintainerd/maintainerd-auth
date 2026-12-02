@@ -65,21 +65,10 @@ func (r *oauthAuthorizeRequestRepository) Consume(id int64, tenantID int64, at t
 }
 
 func (r *oauthAuthorizeRequestRepository) DeleteExpired(before time.Time) (int64, error) {
-	var total int64
-	for {
-		result := r.DB().
-			Where("expires_at < ?", before).
-			Limit(10000).
-			Delete(&OAuthAuthorizeRequest{})
-		if result.Error != nil {
-			return total, result.Error
-		}
-		if result.RowsAffected == 0 {
-			break
-		}
-		total += result.RowsAffected
-	}
-	return total, nil
+	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
+	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
+	return database.DeleteInBatches(r.DB(), &OAuthAuthorizeRequest{}, "oauth_authorize_request_id", database.CleanupBatchSize,
+		"expires_at < ?", before)
 }
 
 var ErrAuthorizeRequestAlreadyConsumed = errors.New("authorize request already consumed")

@@ -90,8 +90,8 @@ var ErrAlreadyConsumed = errors.New("broker session already consumed")
 
 // DeleteExpired removes broker sessions that expired before the given cutoff.
 func (r *oauthBrokerSessionRepository) DeleteExpired(before time.Time) (int64, error) {
-	result := r.DB().
-		Where("expires_at < ?", before).
-		Delete(&OAuthBrokerSession{})
-	return result.RowsAffected, result.Error
+	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
+	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
+	return database.DeleteInBatches(r.DB(), &OAuthBrokerSession{}, "oauth_broker_session_id", database.CleanupBatchSize,
+		"expires_at < ?", before)
 }

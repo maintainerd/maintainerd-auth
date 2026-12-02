@@ -101,7 +101,7 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 			sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
 				AddRow(11, uuid.New(), clientTenant, "ci", "ci-client", "active"))
 
-		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil)
+		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, allowAudience{}, nil)
 		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{SubjectToken: subjectToken})
 		if oerr != nil {
 			return res, oerr.Description
@@ -126,3 +126,9 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 		assert.Zero(t, minted)
 	})
 }
+
+// allowAudience accepts every issued audience; the tenant check under test runs
+// before audience verification (IAM-004), which has its own tests.
+type allowAudience struct{}
+
+func (allowAudience) VerifyClientAudience(int64, int64, string) error { return nil }

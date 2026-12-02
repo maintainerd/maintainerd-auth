@@ -2,8 +2,10 @@ package iam
 
 import (
 	"errors"
+	"strconv"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -85,19 +87,22 @@ func (r *permissionRepository) FindByUUIDsAndTenantID(uuids []string, tenantID i
 	return permissions, err
 }
 
+// FindByName resolves a tenant-wide permission name. Names are unique per
+// service only (IAM-003), so a name two services define is refused as
+// ambiguous rather than resolved to whichever row sorts first.
 func (r *permissionRepository) FindByName(name string, tenantID int64) (*Permission, error) {
-	var permission Permission
-	err := r.DB().Where("name = ? AND tenant_id = ?", name, tenantID).First(&permission).Error
-
-	// If no record is found, return nil record and nil error
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
+	var permissions []Permission
+	if err := r.DB().Where("name = ? AND tenant_id = ?", name, tenantID).Order("permission_id").Limit(2).Find(&permissions).Error; err != nil {
 		return nil, err
 	}
-
-	return &permission, err
+	switch len(permissions) {
+	case 0:
+		return nil, nil
+	case 1:
+		return &permissions[0], nil
+	default:
+		return nil, apperror.NewConflict("permission name " + strconv.Quote(name) + " is defined by more than one service")
+	}
 }
 
 func (r *permissionRepository) FindByNameAndServiceID(name string, tenantID int64, serviceID int64) (*Permission, error) {

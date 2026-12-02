@@ -878,11 +878,18 @@ func (m *mockAPIRepo) CountByServiceIDs([]int64, int64) (map[int64]int64, error)
 	return map[int64]int64{}, nil
 }
 func (m *mockAPIRepo) DeleteByUUIDAndTenantID(uuid.UUID, int64) error { return nil }
+func (m *mockAPIRepo) CountPermissionNameCollisions(int64, int64) (int64, error) {
+	return 0, nil
+}
 func (m *mockAPIRepo) FindPaginated(APIRepositoryGetFilter) (*PaginationResult[API], error) {
 	return &PaginationResult[API]{}, nil
 }
 
-type mockPermissionRepo struct{ mockBaseRepo[Permission] }
+type mockPermissionRepo struct {
+	mockBaseRepo[Permission]
+	findByNameFn             func(string, int64) (*Permission, error)
+	findByNameAndServiceIDFn func(string, int64, int64) (*Permission, error)
+}
 
 func (m *mockPermissionRepo) WithTx(*gorm.DB) PermissionRepository { return m }
 func (m *mockPermissionRepo) FindByUUIDAndTenantID(uuid.UUID, int64) (*Permission, error) {
@@ -891,8 +898,16 @@ func (m *mockPermissionRepo) FindByUUIDAndTenantID(uuid.UUID, int64) (*Permissio
 func (m *mockPermissionRepo) FindByUUIDsAndTenantID([]string, int64) ([]Permission, error) {
 	return nil, nil
 }
-func (m *mockPermissionRepo) FindByName(string, int64) (*Permission, error) { return nil, nil }
-func (m *mockPermissionRepo) FindByNameAndServiceID(string, int64, int64) (*Permission, error) {
+func (m *mockPermissionRepo) FindByName(name string, tenantID int64) (*Permission, error) {
+	if m.findByNameFn != nil {
+		return m.findByNameFn(name, tenantID)
+	}
+	return nil, nil
+}
+func (m *mockPermissionRepo) FindByNameAndServiceID(name string, tenantID, serviceID int64) (*Permission, error) {
+	if m.findByNameAndServiceIDFn != nil {
+		return m.findByNameAndServiceIDFn(name, tenantID, serviceID)
+	}
 	return nil, nil
 }
 func (m *mockPermissionRepo) DeleteByUUIDAndTenantID(uuid.UUID, int64) error { return nil }

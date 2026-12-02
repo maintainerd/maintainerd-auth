@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS user_trusted_devices (
         REFERENCES tenants(tenant_id) ON DELETE CASCADE
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_user_trusted_devices_user_fingerprint
-    ON user_trusted_devices (user_id, device_fingerprint) WHERE deleted_at IS NULL;
+    ON user_trusted_devices (user_id, tenant_id, device_fingerprint) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_token
     ON user_trusted_devices (user_id, device_token_hash) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_user_id

@@ -1858,13 +1858,14 @@ func (s *mfaService) IssueTrustedDevice(ctx context.Context, userID, tenantID in
 
 	// ON CONFLICT targets the partial unique index
 	// uq_user_trusted_devices_user_fingerprint (WHERE deleted_at IS NULL), so the
-	// TargetWhere predicate must match that index exactly.
+	// TargetWhere predicate must match that index exactly. Trust is one row per
+	// tenant: re-trusting in another tenant must not overwrite this tenant's row
+	// (AUN-014), so tenant_id is part of the key and never updated.
 	err = s.db.WithContext(ctx).
 		Clauses(clause.OnConflict{
-			Columns:     []clause.Column{{Name: "user_id"}, {Name: "device_fingerprint"}},
+			Columns:     []clause.Column{{Name: "user_id"}, {Name: "tenant_id"}, {Name: "device_fingerprint"}},
 			TargetWhere: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "deleted_at IS NULL"}}},
 			DoUpdates: clause.Assignments(map[string]any{
-				"tenant_id":         rec.TenantID,
 				"device_token_hash": rec.DeviceTokenHash,
 				"user_agent":        rec.UserAgent,
 				"ip_address":        rec.IPAddress,

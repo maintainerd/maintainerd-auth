@@ -26,9 +26,11 @@ type OAuthPARRequest struct {
 	Nonce               *string        `gorm:"column:nonce"`
 	CodeChallenge       string         `gorm:"column:code_challenge;not null"`
 	CodeChallengeMethod string         `gorm:"column:code_challenge_method;not null;default:'S256'"`
-	Used                bool           `gorm:"column:used;not null;default:false"`
-	ExpiresAt           time.Time      `gorm:"column:expires_at;not null"`
-	CreatedAt           time.Time      `gorm:"column:created_at;autoCreateTime;not null"`
+	// Audience is the API identifier resolved from the pushed audience/resource.
+	Audience  *string   `gorm:"column:audience"`
+	Used      bool      `gorm:"column:used;not null;default:false"`
+	ExpiresAt time.Time `gorm:"column:expires_at;not null"`
+	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime;not null"`
 
 	// Relationships
 	Client *Client `gorm:"foreignKey:ClientID;references:ClientID"`

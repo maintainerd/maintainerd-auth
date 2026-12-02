@@ -31,6 +31,7 @@ func newOAuthCIBASvc(
 		clientRepo:       &mockClientRepo{},
 		cibaRepo:         cibaRepo,
 		userRepo:         userRepo,
+		userIdentityRepo: reachableIdentityRepo(),
 		authEventService: authEventSvc,
 	}
 }
@@ -702,6 +703,9 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 		assert.NotEmpty(t, result.AccessToken)
 		// ARC-022: aud = the client, not the issuer, so resource servers accept it.
 		assert.Equal(t, "my-client", accessTokenAudience(t, result.AccessToken))
+		// OAU-009: the per-client identity sub, as the code grant issues, not the
+		// user UUID that no user lookup resolves.
+		assert.Equal(t, "identity-sub", accessTokenSubject(t, result.AccessToken))
 		assert.Equal(t, "Bearer", result.TokenType)
 		assert.Equal(t, "openid", result.Scope)
 	})

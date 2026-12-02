@@ -42,17 +42,13 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 	issuer := config.AppPublicHostname
 
 	doc := OAuthDiscoveryResponseDTO{
-		Issuer:                issuer,
-		AuthorizationEndpoint: hostedLoginURL("/oauth/authorize"),
-		TokenEndpoint:         issuer + "/api/v1/oauth/token",
-		UserinfoEndpoint:      issuer + "/api/v1/oauth/userinfo",
-		JwksURI:               issuer + "/.well-known/jwks.json",
-		RevocationEndpoint:    issuer + "/api/v1/oauth/revoke",
-		// introspection_endpoint is deliberately omitted: POST /oauth/introspect is
-		// mounted only on the internal control-plane router (see
-		// OAuthInternalRouteWithRegistration), so the URL this document would
-		// advertise on the public host 404s. Restore it together with a publicly
-		// mounted, client-authenticated endpoint.
+		Issuer:                      issuer,
+		AuthorizationEndpoint:       hostedLoginURL("/oauth/authorize"),
+		TokenEndpoint:               issuer + "/api/v1/oauth/token",
+		UserinfoEndpoint:            issuer + "/api/v1/oauth/userinfo",
+		JwksURI:                     issuer + "/.well-known/jwks.json",
+		RevocationEndpoint:          issuer + "/api/v1/oauth/revoke",
+		IntrospectionEndpoint:       issuer + "/api/v1/oauth/introspect",
 		EndSessionEndpoint:          hostedLoginURL("/oauth/end_session"),
 		PAREndpoint:                 issuer + "/api/v1/oauth/par",
 		DeviceAuthorizationEndpoint: issuer + "/api/v1/oauth/device_authorization",
@@ -99,13 +95,12 @@ func (h *OAuthDiscoveryHandler) AuthorizationServerMetadata(w http.ResponseWrite
 	issuer := config.AppPublicHostname
 
 	doc := OAuthAuthorizationServerMetadataDTO{
-		Issuer:                issuer,
-		AuthorizationEndpoint: hostedLoginURL("/oauth/authorize"),
-		TokenEndpoint:         issuer + "/api/v1/oauth/token",
-		JwksURI:               issuer + "/.well-known/jwks.json",
-		RevocationEndpoint:    issuer + "/api/v1/oauth/revoke",
-		// introspection_endpoint is deliberately omitted — see Discovery above; the
-		// route is control-plane only, so advertising it on the public host 404s.
+		Issuer:                      issuer,
+		AuthorizationEndpoint:       hostedLoginURL("/oauth/authorize"),
+		TokenEndpoint:               issuer + "/api/v1/oauth/token",
+		JwksURI:                     issuer + "/.well-known/jwks.json",
+		RevocationEndpoint:          issuer + "/api/v1/oauth/revoke",
+		IntrospectionEndpoint:       issuer + "/api/v1/oauth/introspect",
 		PAREndpoint:                 issuer + "/api/v1/oauth/par",
 		DeviceAuthorizationEndpoint: issuer + "/api/v1/oauth/device_authorization",
 		// registration_endpoint is deliberately omitted: Dynamic Client

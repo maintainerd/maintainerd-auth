@@ -167,7 +167,10 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 	// If an id_token_hint was provided, identify the user from it.
 	if req.IDTokenHint != "" {
 		claims, err := oauthSessionValidateTokenWithContext(ctx, req.IDTokenHint)
-		if err == nil {
+		// Only an ID token names the session to end. An access token is a
+		// credential clients and APIs hold for the user, and must not log them
+		// out (OAU-007).
+		if err == nil && claims["token_type"] == jwt.TokenTypeID {
 			if sub, ok := claims["sub"].(string); ok && sub != "" {
 				user, _ := s.userRepo.FindBySubAndClientID(sub, req.ClientID)
 				if user != nil {

@@ -12,7 +12,7 @@ import (
 )
 
 func newOAuthConsentSvc(repo *mockOAuthConsentGrantRepo) OAuthConsentService {
-	return NewOAuthConsentService(repo, nil)
+	return NewOAuthConsentService(repo, &mockOAuthRefreshTokenRepo{}, nil)
 }
 
 func TestOAuthConsentService_ListGrants(t *testing.T) {
@@ -205,10 +205,25 @@ func TestOAuthConsentService_RevokeGrant(t *testing.T) {
 				logged = true
 				return nil
 			},
-		}, &mockAuthEventService{})
+		}, &mockOAuthRefreshTokenRepo{}, &mockAuthEventService{})
 
 		err := svc.RevokeGrant(ctx, grantUUID, 1)
 		require.NoError(t, err)
 		assert.True(t, logged)
 	})
+}
+
+// OAU-020: withdrawing consent ends the client's refresh tokens for that user,
+// and only that client's.
+func TestOAuthConsentService_RevokeGrant_RevokesClientRefreshTokens(t *testing.T) {
+	grantUUID := uuid.New()
+	tokens := &mockOAuthRefreshTokenRepo{}
+	svc := NewOAuthConsentService(&mockOAuthConsentGrantRepo{
+		findByUserIDFn: func(uid int64) ([]OAuthConsentGrant, error) {
+			return []OAuthConsentGrant{{OAuthConsentGrantUUID: grantUUID, UserID: uid, ClientID: 10}}, nil
+		},
+	}, tokens, nil)
+
+	require.NoError(t, svc.RevokeGrant(context.Background(), grantUUID, 7))
+	assert.Equal(t, [][2]int64{{7, 10}}, tokens.revokedUserClient)
 }

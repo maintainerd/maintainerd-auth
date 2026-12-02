@@ -213,9 +213,6 @@ type OAuthDiscoveryResponseDTO struct {
 	UserinfoEndpoint      string `json:"userinfo_endpoint"`
 	JwksURI               string `json:"jwks_uri"`
 	RevocationEndpoint    string `json:"revocation_endpoint"`
-	// IntrospectionEndpoint is omitempty because POST /oauth/introspect is mounted
-	// only on the internal control plane. Advertising a URL on the public host
-	// that 404s there sends every conformant resource server down a dead end.
 	IntrospectionEndpoint string `json:"introspection_endpoint,omitempty"`
 	// The endpoints below are all reachable on the public host and were simply
 	// missing from the OIDC document even though the RFC 8414 document listed
@@ -328,6 +325,8 @@ type OAuthPARRequestDTO struct {
 	Nonce               string `json:"nonce"`
 	CodeChallenge       string `json:"code_challenge"`
 	CodeChallengeMethod string `json:"code_challenge_method"`
+	Audience            string `json:"audience"`
+	Resource            string `json:"resource"`
 	// Client credentials (from body when token_endpoint_auth_method=client_secret_post)
 	ClientSecret string `json:"client_secret"`
 }

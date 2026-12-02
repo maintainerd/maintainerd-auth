@@ -33,9 +33,17 @@ func newOAuthDeviceSvc(
 		clientRepo:       &mockClientRepo{},
 		deviceCodeRepo:   deviceCodeRepo,
 		userRepo:         userRepo,
-		userIdentityRepo: &mockUserIdentityRepo{},
+		userIdentityRepo: reachableIdentityRepo(),
 		authEventService: authEventSvc,
 	}
+}
+
+// reachableIdentityRepo resolves every user to the per-client identity sub
+// "identity-sub", as the code grant would.
+func reachableIdentityRepo() *mockUserIdentityRepo {
+	return &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) {
+		return &UserIdentity{Sub: "identity-sub"}, nil
+	}}
 }
 
 func TestOAuthDeviceAuthContextHelpers(t *testing.T) {
@@ -813,6 +821,9 @@ func TestOAuthDeviceService_ExchangeToken(t *testing.T) {
 		assert.NotEmpty(t, result.AccessToken)
 		// ARC-022: aud = the client, not the issuer, so resource servers accept it.
 		assert.Equal(t, "my-client", accessTokenAudience(t, result.AccessToken))
+		// OAU-009: the per-client identity sub, as the code grant issues, not the
+		// user UUID that no user lookup resolves.
+		assert.Equal(t, "identity-sub", accessTokenSubject(t, result.AccessToken))
 		assert.Equal(t, "Bearer", result.TokenType)
 		assert.Equal(t, "openid", result.Scope)
 	})

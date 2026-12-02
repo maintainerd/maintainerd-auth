@@ -230,6 +230,9 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 
 	// Tight rate limit for credential / credential-reset endpoints (10 req/min per IP)
 	authRateLimit := securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 10, time.Minute)
+	// The token endpoint is machine-to-machine: it is limited per authenticated
+	// client, and per IP only on failed requests (OAU-008).
+	oauthTokenRateLimit := securityMiddleware.OAuthTokenRateLimitMiddleware(application.RedisClient, 10, 600, time.Minute)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		// Public Tenant Routes (no authentication required - for login page)
@@ -303,7 +306,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			oa.Use(authEndpointIPRestriction)
 			oa.Use(authEndpointMaintenance)
 			oa.Use(authEndpointTenantStatus)
-			oauth.OAuthPublicRoute(oa, h.oauthAuthorize, h.oauthConnections, h.oauthToken, h.oauthTokenExchange, h.oauthConsent, h.oauthUserInfo, h.oauthPAR, h.oauthDevice, h.oauthSession, h.oauthCIBA, h.oauthRegister, userProvider, application.Cache, application.ClientService, authRateLimit, tenantRuntimeMiddleware...)
+			oauth.OAuthPublicRoute(oa, h.oauthAuthorize, h.oauthConnections, h.oauthToken, h.oauthTokenExchange, h.oauthConsent, h.oauthUserInfo, h.oauthPAR, h.oauthDevice, h.oauthSession, h.oauthCIBA, h.oauthRegister, userProvider, application.Cache, application.ClientService, oauthTokenRateLimit, tenantRuntimeMiddleware...)
 		})
 
 		// Federation HRD (public, no cookie auth)

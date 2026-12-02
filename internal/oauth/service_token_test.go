@@ -2025,7 +2025,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 
 	t.Run("invalid token — active false", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientLookup(mock, mockClientRows())
+		expectClientLookup(mock, introspectCallerRows(t))
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
 				findByTokenHashFn: func(_ string) (*OAuthRefreshToken, error) {
@@ -2036,14 +2036,14 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "garbage"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "garbage"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.False(t, result.Active)
 	})
 
 	t.Run("valid refresh token", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientLookup(mock, mockClientRows())
+		expectClientLookup(mock, introspectCallerRows(t))
 		now := time.Now()
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
@@ -2068,7 +2068,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.True(t, result.Active)
 		assert.Equal(t, "refresh_token", result.TokenType)
@@ -2078,7 +2078,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 
 	t.Run("revoked refresh token — active false", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientLookup(mock, mockClientRows())
+		expectClientLookup(mock, introspectCallerRows(t))
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
 				findByTokenHashFn: func(_ string) (*OAuthRefreshToken, error) {
@@ -2092,14 +2092,14 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.False(t, result.Active)
 	})
 
 	t.Run("refresh token sub resolution error — still returns active", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientLookup(mock, mockClientRows())
+		expectClientLookup(mock, introspectCallerRows(t))
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
 				findByTokenHashFn: func(_ string) (*OAuthRefreshToken, error) {
@@ -2121,7 +2121,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.True(t, result.Active)
 		assert.Empty(t, result.Sub) // sub couldn't be resolved
@@ -2133,7 +2133,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 	// token this server ever issued.
 	t.Run("refresh token belonging to another tenant is reported inactive", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientLookup(mock, mockClientRows()) // caller is in tenant 1
+		expectClientLookup(mock, introspectCallerRows(t)) // caller is in tenant 1
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
 				findByTokenHashFn: func(_ string) (*OAuthRefreshToken, error) {
@@ -2155,7 +2155,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.False(t, result.Active)
 		assert.Empty(t, result.Sub, "another tenant's subject must not leak")
@@ -2166,7 +2166,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
 		// 1: the caller authenticating (my-client, tenant 1).
-		expectClientLookup(mock, mockClientRows())
+		expectClientLookup(mock, introspectCallerRows(t))
 		// 2: resolving the tenant of the token's own client — not found, so it
 		// cannot be attributed to the caller's tenant.
 		expectClientNotFound(mock)
@@ -2180,7 +2180,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: token}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: token}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.False(t, result.Active)
 		assert.Empty(t, result.Sub, "another tenant's subject must not leak")
@@ -2191,7 +2191,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 	t.Run("valid JWT access token", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
-		expectClientLookup(mock, mockClientRows())
+		expectClientLookup(mock, introspectCallerRows(t))
 
 		token, err := jwt.GenerateAccessToken("user-sub", "openid profile", "https://auth.example.com", "my-client", "my-client", "default-provider")
 		require.NoError(t, err)
@@ -2202,7 +2202,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: token}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: token}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.True(t, result.Active)
 		assert.Equal(t, "Bearer", result.TokenType)
@@ -2219,7 +2219,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 
 	t.Run("expired refresh token — active false", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientLookup(mock, mockClientRows())
+		expectClientLookup(mock, introspectCallerRows(t))
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
 				findByTokenHashFn: func(_ string) (*OAuthRefreshToken, error) {
@@ -2232,14 +2232,14 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.False(t, result.Active)
 	})
 
 	t.Run("refresh token lookup error — active false", func(t *testing.T) {
 		db, mock := newMockDB(t)
-		expectClientLookup(mock, mockClientRows())
+		expectClientLookup(mock, introspectCallerRows(t))
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{},
 			&mockOAuthRefreshTokenRepo{
 				findByTokenHashFn: func(_ string) (*OAuthRefreshToken, error) {
@@ -2250,7 +2250,7 @@ func TestOAuthTokenService_Introspect(t *testing.T) {
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client"})
+		result, oerr := svc.Introspect(ctx, OAuthIntrospectRequestDTO{Token: "rt-token"}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
 		require.Nil(t, oerr)
 		assert.False(t, result.Active)
 	})

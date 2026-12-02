@@ -53,6 +53,7 @@ type oauthCIBAService struct {
 	clientRepo          ClientRepository
 	cibaRepo            OAuthCIBARequestRepository
 	userRepo            UserRepository
+	userIdentityRepo    UserIdentityRepository
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
 }
@@ -63,6 +64,7 @@ func NewOAuthCIBAService(
 	clientRepo ClientRepository,
 	cibaRepo OAuthCIBARequestRepository,
 	userRepo UserRepository,
+	userIdentityRepo UserIdentityRepository,
 	authEventService authevent.AuthEventService,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthCIBAService {
@@ -75,6 +77,7 @@ func NewOAuthCIBAService(
 		clientRepo:          clientRepo,
 		cibaRepo:            cibaRepo,
 		userRepo:            userRepo,
+		userIdentityRepo:    userIdentityRepo,
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
 	}
@@ -355,6 +358,12 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
+	sub, err := resolveUserSub(s.userIdentityRepo, user.UserID, record.ClientID)
+	if err != nil {
+		span.RecordError(err)
+		return nil, apperror.NewOAuthInvalidGrant("the user has no identity reachable by this client")
+	}
+
 	providerID := tokenRealm(record.Client)
 
 	issuer := config.AppPublicHostname
@@ -362,7 +371,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 
 	accessToken, err := jwt.GenerateAccessTokenWithOptionsContext(
 		ctx,
-		user.UserUUID.String(),
+		sub,
 		strings.Join([]string(record.Scope), " "),
 		issuer,
 		// aud = the client; see the same call in service_device.go (ARC-022).

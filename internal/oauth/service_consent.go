@@ -25,16 +25,19 @@ type OAuthConsentService interface {
 
 type oauthConsentService struct {
 	consentGrantRepo OAuthConsentGrantRepository
+	refreshTokenRepo OAuthRefreshTokenRepository
 	authEventService authevent.AuthEventService
 }
 
 // NewOAuthConsentService creates a new OAuthConsentService.
 func NewOAuthConsentService(
 	consentGrantRepo OAuthConsentGrantRepository,
+	refreshTokenRepo OAuthRefreshTokenRepository,
 	authEventService authevent.AuthEventService,
 ) OAuthConsentService {
 	return &oauthConsentService{
 		consentGrantRepo: consentGrantRepo,
+		refreshTokenRepo: refreshTokenRepo,
 		authEventService: authEventService,
 	}
 }
@@ -103,6 +106,15 @@ func (s *oauthConsentService) RevokeGrant(ctx context.Context, grantUUID uuid.UU
 	if found == nil {
 		span.SetStatus(codes.Error, "consent grant not found or not owned by user")
 		return apperror.NewNotFoundWithReason("consent grant not found")
+	}
+
+	// The consent is the grant the client's refresh tokens rest on, so
+	// withdrawing it ends them (OAU-020). Revoked first: if the delete then
+	// fails, the user retries and nothing was left usable.
+	if _, err := s.refreshTokenRepo.RevokeByUserAndClient(userID, *found); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "refresh token revocation failed")
+		return apperror.NewInternal("failed to revoke consent grant", err)
 	}
 
 	if err := s.consentGrantRepo.DeleteByUserAndClient(userID, *found); err != nil {

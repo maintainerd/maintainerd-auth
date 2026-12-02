@@ -199,8 +199,10 @@ func (h *OAuthTokenHandler) Introspect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	creds := extractClientCredentials(r, OAuthTokenRequestDTO{
-		ClientID:     req.ClientID,
-		ClientSecret: req.ClientSecret,
+		ClientID:            req.ClientID,
+		ClientSecret:        req.ClientSecret,
+		ClientAssertionType: r.PostFormValue("client_assertion_type"),
+		ClientAssertion:     r.PostFormValue("client_assertion"),
 	})
 
 	result, oerr := h.tokenService.Introspect(r.Context(), req, creds)

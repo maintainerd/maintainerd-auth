@@ -1226,6 +1226,11 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 	if idp.Status != "active" {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
+	// Refuse before the upstream exchange, so no account is provisioned for a
+	// sign-in that cannot complete.
+	if err := s.refuseWhenMFAEnforced(idp.TenantID); err != nil {
+		return nil, err
+	}
 
 	cfg, err := buildOIDCConfig(idp)
 	if err != nil {
@@ -1859,11 +1864,26 @@ func (s *federationService) refreshMetadata(tx *gorm.DB, identity *UserIdentity,
 		Update("metadata", datatypes.JSON(metaJSON)).Error
 }
 
+// refuseWhenMFAEnforced blocks federated sign-in for a tenant whose MFA mode is
+// "enforced" (session policy RequiredACR "2"). Every federated path mints an
+// acr=1 session with no second factor, so letting it through bypassed the
+// tenant's MFA requirement that password, magic-link and SMS login all honour
+// (OAU-006). Tenants without enforced MFA are unaffected.
+func (s *federationService) refuseWhenMFAEnforced(tenantID int64) error {
+	if s.resolveFederationSessionPolicy(&Client{TenantID: tenantID}).RequiredACR == "2" {
+		return apperror.NewUnauthorized("this organization requires multi-factor authentication, which external sign-in cannot provide")
+	}
+	return nil
+}
+
 func (s *federationService) generateTokens(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error) {
 	var sessionID string
 	var genClientTenantID int64
 	if client != nil {
 		genClientTenantID = client.TenantID
+	}
+	if err := s.refuseWhenMFAEnforced(genClientTenantID); err != nil {
+		return nil, err
 	}
 	policy := s.resolveFederationSessionPolicy(client)
 	if s.sessionService != nil {

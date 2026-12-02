@@ -80,6 +80,20 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	if oerr := s.validateRedirectURI(client, req.RedirectURI); oerr != nil {
 		return nil, oerr
 	}
+	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(s.securitySettingRepo, client).RequirePKCE); oerr != nil {
+		return nil, oerr
+	}
+	// A federated sign-in creates an acr=1 session with no second factor, so it
+	// cannot satisfy a client or tenant that requires MFA (OAU-006).
+	if oauthEffectiveSessionPolicy(s.securitySettingRepo, client).RequiredACR == "2" {
+		return nil, apperror.NewOAuthAccessDenied("this application requires multi-factor authentication, which external sign-in cannot provide")
+	}
+	// Resolve the requested API now and carry it to the callback, which has
+	// only the broker session to rebuild the request from.
+	audience, oerr := s.resolveAuthorizeAudience(client, req)
+	if oerr != nil {
+		return nil, oerr
+	}
 
 	// idp_hint must be an enabled connection on this client.
 	conn, oerr := s.findEnabledConnection(client, req.IdpHint)
@@ -142,6 +156,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 		AppNonce:                   ptr.PtrOrNil(req.Nonce),
 		AppCodeChallenge:           ptr.PtrOrNil(req.CodeChallenge),
 		AppCodeChallengeMethod:     ptr.PtrOrNil(req.CodeChallengeMethod),
+		AppAudience:                audience,
 		IdpState:                   idpState,
 		IdpPKCEVerifier:            verifier,
 		IdpNonce:                   ptr.Ptr(idpNonce),
@@ -390,6 +405,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		Nonce:               ptrOrEmpty(session.AppNonce),
 		CodeChallenge:       ptrOrEmpty(session.AppCodeChallenge),
 		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
+		Audience:            ptrOrEmpty(session.AppAudience),
 	}
 
 	// Load the downstream app client from the broker session.
@@ -526,6 +542,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 		Nonce:               ptrOrEmpty(session.AppNonce),
 		CodeChallenge:       ptrOrEmpty(session.AppCodeChallenge),
 		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
+		Audience:            ptrOrEmpty(session.AppAudience),
 	}
 
 	// Issue auth code and consume broker session atomically. BrokerResume runs

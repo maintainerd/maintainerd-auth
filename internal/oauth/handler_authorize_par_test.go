@@ -184,13 +184,13 @@ func TestOAuthDiscoveryHandler_OIDCDocumentCompleteness(t *testing.T) {
 		assert.Contains(t, doc, key, key)
 	}
 
-	_, advertised := doc["introspection_endpoint"]
-	assert.False(t, advertised, "introspection is control-plane only; advertising it on the public host 404s")
+	// TOK-007: introspection is mounted on the public plane, so it is advertised.
+	assert.Contains(t, doc["introspection_endpoint"], "/api/v1/oauth/introspect")
 	assert.Equal(t, false, doc["request_parameter_supported"])
 	assert.Equal(t, true, doc["request_uri_parameter_supported"])
 }
 
-func TestOAuthDiscoveryHandler_AuthorizationServerMetadata_NoIntrospection(t *testing.T) {
+func TestOAuthDiscoveryHandler_AuthorizationServerMetadata_AdvertisesIntrospection(t *testing.T) {
 	h := NewOAuthDiscoveryHandler(nil)
 	r := httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil)
 	w := httptest.NewRecorder()
@@ -199,7 +199,6 @@ func TestOAuthDiscoveryHandler_AuthorizationServerMetadata_NoIntrospection(t *te
 	var doc map[string]any
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&doc))
 
-	_, advertised := doc["introspection_endpoint"]
-	assert.False(t, advertised)
+	assert.Contains(t, doc["introspection_endpoint"], "/api/v1/oauth/introspect")
 	assert.Contains(t, doc, "token_endpoint_auth_signing_alg_values_supported")
 }

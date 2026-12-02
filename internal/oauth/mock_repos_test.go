@@ -287,6 +287,7 @@ type mockOAuthRefreshTokenRepo struct {
 	createFn          func(*OAuthRefreshToken) (*OAuthRefreshToken, error)
 	revokedFamilies   []uuid.UUID
 	revokedSessions   []uuid.UUID
+	revokedUserClient [][2]int64
 }
 
 func (m *mockOAuthRefreshTokenRepo) WithTx(_ *gorm.DB) OAuthRefreshTokenRepository { return m }
@@ -310,6 +311,7 @@ func (m *mockOAuthRefreshTokenRepo) RevokeByFamily(familyID uuid.UUID) (int64, e
 	return 0, nil
 }
 func (m *mockOAuthRefreshTokenRepo) RevokeByUserAndClient(userID, clientID int64) (int64, error) {
+	m.revokedUserClient = append(m.revokedUserClient, [2]int64{userID, clientID})
 	return 0, nil
 }
 func (m *mockOAuthRefreshTokenRepo) RevokeByUserID(userID int64) (int64, error) { return 0, nil }
@@ -471,6 +473,10 @@ type mockOAuthTokenService struct {
 	exchangeFn   func(context.Context, OAuthTokenRequestDTO, OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError)
 	revokeFn     func(context.Context, OAuthRevokeRequestDTO, OAuthClientCredentials) *apperror.OAuthError
 	introspectFn func(context.Context, OAuthIntrospectRequestDTO, OAuthClientCredentials) (*OAuthIntrospectResponseDTO, *apperror.OAuthError)
+}
+
+func (m *mockOAuthTokenService) IntrospectAsClient(context.Context, OAuthIntrospectRequestDTO, string) (*OAuthIntrospectResponseDTO, *apperror.OAuthError) {
+	return nil, nil
 }
 
 func (m *mockOAuthTokenService) Exchange(ctx context.Context, req OAuthTokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError) {

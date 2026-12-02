@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS oauth_broker_sessions (
     app_nonce                 TEXT,
     app_code_challenge        TEXT,
     app_code_challenge_method VARCHAR(10),
+    app_audience              TEXT,
     CONSTRAINT chk_oauth_broker_sessions_challenge_method
         CHECK (app_code_challenge_method IS NULL OR app_code_challenge_method IN ('S256')),
     CONSTRAINT chk_oauth_broker_sessions_purpose

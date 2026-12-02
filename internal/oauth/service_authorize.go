@@ -11,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
-	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -802,17 +801,7 @@ func (s *oauthAuthorizeService) clientSupportsResponseType(client *Client, respo
 // validateRedirectURI checks the redirect_uri against the client's registered
 // redirect URIs. Delegates to the shared client.MatchClientRedirectURI.
 func (s *oauthAuthorizeService) validateRedirectURI(client *Client, redirectURI string) *apperror.OAuthError {
-	var uris []clientpkg.RedirectURIMatch
-	if client.ClientURIs != nil {
-		uris = make([]clientpkg.RedirectURIMatch, len(*client.ClientURIs))
-		for i, u := range *client.ClientURIs {
-			uris[i] = clientpkg.RedirectURIMatch{URI: u.URI, Type: u.Type}
-		}
-	}
-	if err := clientpkg.MatchClientRedirectURI(uris, redirectURI); err != nil {
-		return apperror.NewOAuthInvalidRequest(err.Error())
-	}
-	return nil
+	return validateClientRedirectURI(client, redirectURI)
 }
 
 // needsConsent determines whether the user needs to provide consent for the

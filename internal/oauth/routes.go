@@ -111,8 +111,14 @@ func OAuthPublicRoute(
 
 			// UserInfo is a resource endpoint: any client's access token is valid.
 			r.Get("/userinfo", userInfoHandler.UserInfo)
+		})
 
-			// RP-Initiated Logout (requires user context for id_token_hint lookup)
+		// RP-Initiated Logout is a browser navigation keyed on id_token_hint, not
+		// an API call: the access cookie has usually expired by the time the user
+		// logs out of the RP, and behind the JWT gate that answered 401 JSON and
+		// ended nothing (OAU-007). EndSession never reads the caller.
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
 			r.Get("/end_session", sessionHandler.EndSession)
 			r.Post("/end_session", sessionHandler.EndSession)
 		})
@@ -152,6 +158,11 @@ func OAuthPublicRoute(
 		}
 
 		r.Post("/revoke", tokenHandler.Revoke)
+
+		// RFC 7662 introspection for resource servers, authenticated by client
+		// authentication alone (TOK-007). The control-plane mount needs a console
+		// user's token, which no resource server has.
+		r.Post("/introspect", tokenHandler.Introspect)
 
 		// Login-page connections (public, unauthenticated): the enabled login
 		// providers for a client, used by the hosted identity app to render login.

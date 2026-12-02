@@ -77,7 +77,7 @@ func TestOAuthSessionService_EndSession(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectSessionClientURILookup(mock, "https://example.com/logout", "my-client")
 
-		token, err := jwt.GenerateAccessToken("user-sub-123", "openid", "https://auth.example.com", "my-client", "my-client", "default-provider")
+		token, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub-123", "https://auth.example.com", "my-client", "default-provider", &jwt.UserProfile{}, "", nil)
 		require.NoError(t, err)
 
 		svc := newOAuthSessionSvc(db,
@@ -104,7 +104,7 @@ func TestOAuthSessionService_EndSession(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectSessionClientURILookup(mock, "https://example.com/logout", "my-client")
 
-		token, err := jwt.GenerateAccessToken("user-sub-123", "openid", "https://auth.example.com", "my-client", "my-client", "default-provider")
+		token, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub-123", "https://auth.example.com", "my-client", "default-provider", &jwt.UserProfile{}, "", nil)
 		require.NoError(t, err)
 
 		svc := newOAuthSessionSvc(db,
@@ -138,7 +138,7 @@ func TestOAuthSessionService_EndSession(t *testing.T) {
 	t.Run("id_token_hint valid no client match no revoke", func(t *testing.T) {
 		initTestJWTKeysService(t)
 
-		token, err := jwt.GenerateAccessToken("user-sub-456", "openid", "https://auth.example.com", "other-client", "other-client", "default-provider")
+		token, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub-456", "https://auth.example.com", "other-client", "default-provider", &jwt.UserProfile{}, "", nil)
 		require.NoError(t, err)
 
 		svc := newOAuthSessionSvc(nil,

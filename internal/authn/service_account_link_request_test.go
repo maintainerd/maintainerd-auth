@@ -111,7 +111,9 @@ func TestAccountLinkService_Initiate(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, "pending", res.Status)
-	assert.NotEmpty(t, created.ConfirmationToken)
+	// AUN-009: the row holds the digest; only the caller sees the raw value.
+	assert.NotEmpty(t, res.ConfirmationToken)
+	assert.Equal(t, hashUserBearerToken(res.ConfirmationToken), created.ConfirmationToken)
 	// TTL ~15 minutes.
 	ttl := time.Until(created.ExpiresAt)
 	assert.Greater(t, ttl, 14*time.Minute)

@@ -142,6 +142,10 @@ export default function LinkedIdentitiesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, state, providerError])
 
+  // The API refuses to disconnect the last external account of a user who has
+  // no password (it would lock them out), so say so before they try.
+  const externalCount = identities.filter((i: LinkedIdentity) => !isBuiltinIdentity(i)).length
+
   const linkedProviders = new Set(identities.map((i: LinkedIdentity) => i.provider))
   const available = (connections?.connections ?? []).filter(
     (c: OAuthConnection) => !linkedProviders.has(c.provider),
@@ -201,6 +205,13 @@ export default function LinkedIdentitiesPage() {
             >
               <p className="text-sm font-medium">{name}</p>
               <p className="break-all text-xs text-muted-foreground">{detail}</p>
+              {!builtin && externalCount === 1 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  This is your only connected account. If you have no password, set one with
+                  “Forgot password” on the sign-in page before disconnecting it, or you will
+                  not be able to sign in.
+                </p>
+              )}
             </ListingItemCard>
           )
         })}

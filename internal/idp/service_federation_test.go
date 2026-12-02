@@ -1891,6 +1891,11 @@ func TestFederationService_RefreshMetadata(t *testing.T) {
 func TestFederationService_UnlinkIdentity(t *testing.T) {
 	identUUID := uuid.New()
 	userID := int64(1)
+	// The user can still sign in with a password, so unlinking is allowed.
+	withPassword := &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) {
+		pw := "hash"
+		return &User{UserID: userID, Password: &pw}, nil
+	}}
 
 	t.Run("FindByUserID error", func(t *testing.T) {
 		identityRepo := &mockFederationUserIdentityRepo{
@@ -1961,6 +1966,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		mock.ExpectRollback()
 		svc := &federationService{
 			db:               gdb,
+			userRepo:         withPassword,
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
 		}
@@ -1986,6 +1992,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		mock.ExpectCommit()
 		svc := &federationService{
 			db:               gdb,
+			userRepo:         withPassword,
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
 		}
@@ -2021,6 +2028,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		mock.ExpectCommit()
 		svc := &federationService{
 			db:               gdb,
+			userRepo:         withPassword,
 			userIdentityRepo: identityRepo,
 			idpRepo:          idpRepo,
 			authEventService: &mockAuthEventService{},

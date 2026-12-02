@@ -5,7 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -237,17 +239,26 @@ func TestTenantMemberService_DeleteByUUID(t *testing.T) {
 		require.Error(t, err)
 	})
 
+	// TEN-019: removing a member also deactivates their tenant-local account and
+	// revokes its sessions and refresh tokens, in the same transaction.
 	t.Run("success → commit", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		mock.ExpectExec(`UPDATE users SET status = \$1 WHERE tenant_id = \$2 AND user_id = \$3`).
+			WithArgs(shared.StatusInactive, int64(1), int64(42)).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectExec(`UPDATE user_sessions SET revoked_at = now\(\), revoked_reason = \$1 WHERE tenant_id = \$2 AND user_id = \$3`).
+			WithArgs(shared.SessionRevokeAdmin, int64(1), int64(42)).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectExec(`UPDATE oauth_refresh_tokens SET is_revoked = TRUE, revoked_at = now\(\) WHERE tenant_id = \$1 AND user_id = \$2`).
+			WithArgs(int64(1), int64(42)).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 		svc := newTenantMemberServiceForTest(db, &mockTenantMemberRepo{
 			findByTenantMemberUUIDFn: func(i uuid.UUID) (*TenantMember, error) {
-				return &TenantMember{TenantMemberUUID: i, TenantID: 1}, nil
+				return &TenantMember{TenantMemberUUID: i, TenantID: 1, UserID: 42}, nil
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
 		err := svc.DeleteByUUID(context.Background(), 1, id, 99)
 		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
 

@@ -533,7 +533,7 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
-		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
 	})
@@ -545,7 +545,7 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		svc := NewServiceService(db, &mockServiceRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
-		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
 	})
@@ -563,7 +563,7 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		})
-		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
 	})
@@ -579,7 +579,7 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
 		})
-		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "policy not found")
 	})
@@ -601,7 +601,7 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
-		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
 	})
@@ -623,7 +623,7 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
-		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.NoError(t, err)
 	})
 
@@ -644,7 +644,7 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
-		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create failed")
 	})
@@ -662,7 +662,7 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
-		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.NoError(t, err)
 	})
 }
@@ -910,12 +910,71 @@ func TestServiceService_PolicyMutations_AllowSystemPoliciesOnSystemServices(t *t
 	}
 
 	t.Run("assign", func(t *testing.T) {
-		err := buildSvc(t, nil).AssignPolicy(context.Background(), serviceUUID, policyUUID, tid)
+		err := buildSvc(t, nil).AssignPolicy(context.Background(), serviceUUID, policyUUID, tid, nil)
 		require.NoError(t, err)
 	})
 
 	t.Run("remove", func(t *testing.T) {
 		err := buildSvc(t, &ServicePolicy{ServicePolicyUUID: uuid.New(), ServiceID: 1, PolicyID: 2}).RemovePolicy(context.Background(), serviceUUID, policyUUID, tid)
 		require.NoError(t, err)
+	})
+}
+
+// IAM-002: attaching a policy hands its actions to every client bound to the
+// service, so a human may only attach actions they hold themselves. A service
+// principal (nil actor) is gated by the PDP on the RPC and is not contained here.
+func TestServiceService_AssignPolicy_Containment(t *testing.T) {
+	serviceUUID := uuid.New()
+	policyUUID := uuid.New()
+	tid := int64(1)
+	actorID := int64(42)
+	doc := []byte(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete","public:config:read"],"resource":["*"]},{"effect":"deny","action":["user:delete"],"resource":["*"]}]}`)
+
+	build := func(t *testing.T, held []string, commit bool) (ServiceService, *bool) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		if commit {
+			mock.ExpectCommit()
+		} else {
+			mock.ExpectRollback()
+		}
+		created := false
+		svc := NewServiceService(db, &mockServiceRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+				return &Service{ServiceID: 1, ServiceUUID: serviceUUID, TenantID: tid}, nil
+			},
+		}, &mockAPIRepo{}, &mockServicePolicyRepo{
+			createFn: func(sp *ServicePolicy) (*ServicePolicy, error) { created = true; return sp, nil },
+		}, &mockPolicyRepo{
+			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
+				return &Policy{PolicyID: 2, PolicyUUID: policyUUID, TenantID: tid, Document: doc}, nil
+			},
+		})
+		SetServiceUserRepository(svc, &mockUserRepo{effectivePermissionNamesFn: func(uid, tenant int64) ([]string, error) {
+			assert.Equal(t, actorID, uid)
+			assert.Equal(t, tid, tenant)
+			return held, nil
+		}})
+		return svc, &created
+	}
+
+	t.Run("human lacking an allowed action is refused", func(t *testing.T) {
+		svc, created := build(t, []string{"service:policy:assign"}, false)
+		err := svc.AssignPolicy(context.Background(), serviceUUID, policyUUID, tid, &actorID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), `"tenant:delete"`)
+		assert.False(t, *created, "no attachment may be written")
+	})
+
+	t.Run("human holding every allowed action may attach", func(t *testing.T) {
+		svc, created := build(t, []string{"tenant:delete"}, true)
+		require.NoError(t, svc.AssignPolicy(context.Background(), serviceUUID, policyUUID, tid, &actorID))
+		assert.True(t, *created)
+	})
+
+	t.Run("service principal is not contained here", func(t *testing.T) {
+		svc, created := build(t, nil, true)
+		require.NoError(t, svc.AssignPolicy(context.Background(), serviceUUID, policyUUID, tid, nil))
+		assert.True(t, *created)
 	})
 }

@@ -82,7 +82,7 @@ func TestSetupService_CreateProfile(t *testing.T) {
 
 func TestSetupService_RegisterControlService(t *testing.T) {
 	validReq := RegisterControlServiceRequestDTO{Name: "core", DisplayName: "Core"}
-	tenant := &Tenant{TenantID: 1, TenantUUID: uuid.New(), Name: "maintainerd"}
+	tenant := &Tenant{TenantID: 1, TenantUUID: uuid.New(), Name: "maintainerd", Status: "pending"}
 	policyUUID := uuid.New()
 	policy := &Policy{PolicyID: 88, PolicyUUID: policyUUID, TenantID: tenant.TenantID, Name: "auth-control", Version: "v1"}
 
@@ -237,6 +237,8 @@ func TestSetupService_RegisterControlService(t *testing.T) {
 			createOrUpdateFn: func(service *Service) (*Service, error) {
 				assert.Equal(t, desc, service.Description)
 				assert.Equal(t, "v2", service.Version)
+				// IAM-002: the orchestrator's principal is immutable outside setup.
+				assert.True(t, service.IsSystem, "the control service must be a system service")
 				service.ServiceID = 77
 				return service, nil
 			},
@@ -431,7 +433,7 @@ func TestSetupService_GetSetupStatus(t *testing.T) {
 		svc := buildSetupService(t,
 			&mockTenantRepo{
 				findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{Name: "main"}}, nil },
-				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1}, nil },
+				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: "pending"}, nil },
 			},
 			&mockUserRepo{findSuperAdminFn: func() (*User, error) { return nil, errors.New("err") }},
 			&mockProfileRepo{}, &mockClientRepo{},
@@ -447,7 +449,7 @@ func TestSetupService_GetSetupStatus(t *testing.T) {
 		svc := buildSetupService(t,
 			&mockTenantRepo{
 				findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{Name: "main"}}, nil },
-				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1}, nil },
+				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: "pending"}, nil },
 			},
 			&mockUserRepo{findSuperAdminFn: func() (*User, error) { return nil, nil }},
 			&mockProfileRepo{}, &mockClientRepo{},
@@ -463,7 +465,7 @@ func TestSetupService_GetSetupStatus(t *testing.T) {
 		svc := buildSetupService(t,
 			&mockTenantRepo{
 				findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{Name: "main"}}, nil },
-				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1}, nil },
+				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: "pending"}, nil },
 			},
 			&mockUserRepo{findSuperAdminFn: func() (*User, error) { return &User{UserID: 1}, nil }},
 			&mockProfileRepo{findByUserIDFn: func(_ int64) (*Profile, error) { return nil, errors.New("err") }},
@@ -480,7 +482,7 @@ func TestSetupService_GetSetupStatus(t *testing.T) {
 		svc := buildSetupService(t,
 			&mockTenantRepo{
 				findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{Name: "main"}}, nil },
-				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1}, nil },
+				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: "pending"}, nil },
 			},
 			&mockUserRepo{findSuperAdminFn: func() (*User, error) { return &User{UserID: 1}, nil }},
 			&mockProfileRepo{findByUserIDFn: func(_ int64) (*Profile, error) { return nil, nil }},
@@ -497,7 +499,7 @@ func TestSetupService_GetSetupStatus(t *testing.T) {
 		svc := buildSetupService(t,
 			&mockTenantRepo{
 				findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{Name: "main"}}, nil },
-				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1}, nil },
+				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: "pending"}, nil },
 			},
 			&mockUserRepo{findSuperAdminFn: func() (*User, error) { return &User{UserID: 1}, nil }},
 			&mockProfileRepo{findByUserIDFn: func(_ int64) (*Profile, error) { return &Profile{ProfileID: 1}, nil }},
@@ -552,7 +554,7 @@ func TestSetupService_CompleteSetup(t *testing.T) {
 			&mockUserRepo{findSuperAdminFn: func() (*User, error) { return &User{UserID: 1}, nil }},
 			&mockTenantRepo{
 				findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{TenantID: 1}}, nil },
-				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1}, nil },
+				findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: "pending"}, nil },
 				createOrUpdateFn: func(t *Tenant) (*Tenant, error) {
 					saved = t
 					return t, nil
@@ -601,7 +603,7 @@ func TestSetupService_CompleteSetup(t *testing.T) {
 			&mockUserRepo{findSuperAdminFn: func() (*User, error) { return &User{UserID: 1}, nil }},
 			&mockTenantRepo{
 				findAllFn:        func(...string) ([]Tenant, error) { return []Tenant{{TenantID: 1}}, nil },
-				findSystemFn:     func() (*Tenant, error) { return &Tenant{TenantID: 1}, nil },
+				findSystemFn:     func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: "pending"}, nil },
 				createOrUpdateFn: func(*Tenant) (*Tenant, error) { return nil, assert.AnError },
 			},
 			&mockTenantMemberRepo{}, &mockClientRepo{},
@@ -871,7 +873,7 @@ func TestSetupService_CreateAdmin(t *testing.T) {
 		Password: "Tr0ubad0ur-Setup-2026",
 	}
 
-	defaultTenant := Tenant{TenantID: 1, TenantUUID: uuid.New()}
+	defaultTenant := Tenant{TenantID: 1, TenantUUID: uuid.New(), Status: "pending"}
 	freshDefaultTenant := func() *Tenant {
 		tenant := defaultTenant
 		return &tenant

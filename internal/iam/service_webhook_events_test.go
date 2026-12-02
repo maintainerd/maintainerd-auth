@@ -65,7 +65,7 @@ func TestServiceService_AssignAndRemovePolicy_EmitWebhookEvents(t *testing.T) {
 			return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 		},
 	}, events)
-	require.NoError(t, svc.AssignPolicy(context.Background(), svcUUID, polUUID, tenantID))
+	require.NoError(t, svc.AssignPolicy(context.Background(), svcUUID, polUUID, tenantID, nil))
 	require.Len(t, events.events, 1)
 	require.Equal(t, authevent.AuthEventTypeIAMServicePolicyAssigned, events.events[0].EventType)
 

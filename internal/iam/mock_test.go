@@ -935,7 +935,7 @@ func (m *mockServiceService) DeleteByUUID(_ context.Context, id uuid.UUID, tenan
 	}
 	return &ServiceServiceDataResult{}, nil
 }
-func (m *mockServiceService) AssignPolicy(_ context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64) error {
+func (m *mockServiceService) AssignPolicy(_ context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, _ *int64) error {
 	if m.assignPolicyFn != nil {
 		return m.assignPolicyFn(serviceUUID, policyUUID, tenantID)
 	}

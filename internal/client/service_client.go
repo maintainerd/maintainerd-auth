@@ -656,10 +656,14 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		// Binding this client to a service makes its tokens carry the `svc` claim,
 		// which is the principal the policy bundle and the gRPC authorizer resolve.
 		// It is a privilege grant, so it is validated here rather than trusted.
-		boundServiceID, err := resolveServiceBinding(tx, tenantID, clientType, serviceUUID)
+		bound, err := resolveServiceBinding(tx, tenantID, clientType, serviceUUID)
 		if err != nil {
 			return err
 		}
+		if err := s.assertServiceBindingWithinActorAuthority(tx, capturedActorID, tenantID, bound); err != nil {
+			return err
+		}
+		boundServiceID := boundServiceIDOf(bound)
 
 		existingClient, err := txClientRepo.FindByNameAndTenantID(name, tenantID)
 		if err != nil {
@@ -1191,11 +1195,17 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		// used for the check is the one the update is applying, so a client cannot be
 		// converted away from m2m while keeping a service binding.
 		if serviceUUID != nil {
-			boundServiceID, bindErr := resolveServiceBinding(tx, tenantID, clientType, serviceUUID)
+			bound, bindErr := resolveServiceBinding(tx, tenantID, clientType, serviceUUID)
 			if bindErr != nil {
 				return bindErr
 			}
-			Client.ServiceID = boundServiceID
+			// Only a NEW binding is a grant; re-sending the current one is not.
+			if bound != nil && (Client.ServiceID == nil || *Client.ServiceID != bound.ServiceID) {
+				if err := s.assertServiceBindingWithinActorAuthority(tx, capturedActorID, tenantID, bound); err != nil {
+					return err
+				}
+			}
+			Client.ServiceID = boundServiceIDOf(bound)
 		}
 		if allowRegistration != nil {
 			Client.AllowRegistration = allowRegistration
@@ -2719,6 +2729,43 @@ func (s *clientService) assertClientGrantWithinActorAuthority(tx *gorm.DB, actor
 			"you cannot grant %q to a client because you do not hold it", unheld))
 	}
 	return nil
+}
+
+// assertServiceBindingWithinActorAuthority applies the containment rule to the
+// client→service edge (IAM-025). Binding hands the client the service's whole
+// policy bundle, so a human may bind only to a service whose allow actions they
+// already hold, and never to a system service (the orchestrator's control
+// principal and the setup-provisioned catalog services), which setup wires.
+//
+// A service principal (nil actorUserID) is not contained here: its grant is the
+// PDP decision on the RPC, and core's steward binds its catalog clients this way.
+func (s *clientService) assertServiceBindingWithinActorAuthority(tx *gorm.DB, actorUserID *int64, tenantID int64, bound *boundService) error {
+	if bound == nil || actorUserID == nil {
+		return nil
+	}
+	if bound.IsSystem {
+		return apperror.NewValidation("a client cannot be bound to a system service outside setup")
+	}
+	if s.grantAuthorityRepo == nil {
+		return apperror.NewInternal("could not resolve the permissions this service grants", nil)
+	}
+	docs, err := s.grantAuthorityRepo.WithTx(tx).ServicePolicyDocuments(bound.ServiceID)
+	if err != nil {
+		// Fail CLOSED: an unreadable bundle must not be treated as an empty one.
+		return apperror.NewInternal("could not resolve the permissions this service grants", err)
+	}
+	actions, err := shared.PolicyAllowActions(docs...)
+	if err != nil {
+		return apperror.NewInternal("could not read a policy attached to this service", err)
+	}
+	return s.assertClientGrantWithinActorAuthority(tx, *actorUserID, tenantID, actions)
+}
+
+func boundServiceIDOf(bound *boundService) *int64 {
+	if bound == nil {
+		return nil
+	}
+	return &bound.ServiceID
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

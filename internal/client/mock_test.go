@@ -755,6 +755,14 @@ func (m *mockRoleRepo) FindByUUID(id any, p ...string) (*Role, error) {
 type mockGrantAuthorityRepo struct {
 	actorPermissionNamesFn func(userID, tenantID int64) ([]string, error)
 	rolePermissionNamesFn  func(roleID int64) ([]string, error)
+	servicePolicyDocsFn    func(serviceID int64) ([][]byte, error)
+}
+
+func (m *mockGrantAuthorityRepo) ServicePolicyDocuments(serviceID int64) ([][]byte, error) {
+	if m.servicePolicyDocsFn != nil {
+		return m.servicePolicyDocsFn(serviceID)
+	}
+	return nil, nil
 }
 
 func (m *mockGrantAuthorityRepo) WithTx(*gorm.DB) GrantAuthorityRepository { return m }

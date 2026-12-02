@@ -26,7 +26,7 @@ func TestCompleteSetup_LocksOnTenantAndAdminOnly(t *testing.T) {
 			userRepo,
 			&mockTenantRepo{
 				findAllFn:        func(...string) ([]Tenant, error) { return tenants, nil },
-				findSystemFn:     func() (*Tenant, error) { return &Tenant{TenantID: 1}, nil },
+				findSystemFn:     func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: "pending"}, nil },
 				createOrUpdateFn: func(tn *Tenant) (*Tenant, error) { return tn, nil },
 			},
 			&mockTenantMemberRepo{}, &mockClientRepo{},
@@ -52,4 +52,39 @@ func TestCompleteSetup_LocksOnTenantAndAdminOnly(t *testing.T) {
 		_, err := newSvc(true, nil).CompleteSetup(context.Background())
 		require.Error(t, err)
 	})
+}
+
+// TEN-004: setup must stay locked once the system tenant has left `pending`,
+// whatever status it carries afterwards. Before the fix only `active` locked it,
+// so an inactive/suspended system tenant reopened the unauthenticated setup
+// surface — and create_profile handed out the super-admin's profile.
+func TestSetupLock_StaysClosedWhenSystemTenantIsNotActive(t *testing.T) {
+	for _, status := range []string{"inactive", "suspended"} {
+		t.Run(status, func(t *testing.T) {
+			profileRead := false
+			svc := NewSetupService(nil,
+				&mockUserRepo{findSuperAdminFn: func() (*User, error) { return &User{UserID: 1}, nil }},
+				&mockTenantRepo{
+					findAllFn:    func(...string) ([]Tenant, error) { return []Tenant{{TenantID: 1}}, nil },
+					findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: 1, Status: status}, nil },
+				},
+				&mockTenantMemberRepo{}, &mockClientRepo{},
+				&mockRoleRepo{}, &mockUserRoleRepo{}, &mockUserIdentityRepo{},
+				&mockProfileRepo{findByUserIDFn: func(int64) (*Profile, error) { profileRead = true; return &Profile{ProfileID: 1}, nil }},
+			)
+
+			_, err := svc.CreateProfile(context.Background(), CreateProfileRequestDTO{FirstName: "x"})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "setup is complete")
+			assert.False(t, profileRead, "a locked setup must not read the super-admin's profile")
+
+			_, err = svc.RegisterControlService(context.Background(), RegisterControlServiceRequestDTO{Name: "core", DisplayName: "Core"})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "setup is complete")
+
+			st, err := svc.GetSetupStatus(context.Background())
+			require.NoError(t, err)
+			assert.True(t, st.IsSetupComplete)
+		})
+	}
 }

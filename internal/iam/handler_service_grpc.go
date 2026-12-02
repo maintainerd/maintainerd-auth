@@ -225,7 +225,17 @@ func (h *ServiceGRPCHandler) AssignServicePolicy(ctx context.Context, req *authv
 	if err != nil {
 		return nil, err
 	}
-	if err := h.serviceService.AssignPolicy(ctx, serviceUUID, policyUUID, scope.TenantID); err != nil {
+	principal, err := middleware.GRPCActorOrService(ctx, "attaching a policy")
+	if err != nil {
+		return nil, err
+	}
+	// A human is held to containment; a service principal's grant is the PDP
+	// decision on this RPC (core's steward wires catalog policies this way).
+	var actorUserID *int64
+	if principal.User != nil {
+		actorUserID = &principal.User.UserID
+	}
+	if err := h.serviceService.AssignPolicy(ctx, serviceUUID, policyUUID, scope.TenantID, actorUserID); err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
 	return &authv1.AssignServicePolicyResponse{Assigned: true}, nil

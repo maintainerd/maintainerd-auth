@@ -135,7 +135,7 @@ func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponse
 		// Find default tenant
 		defaultTenant, err := s.tenantRepo.FindSystem()
 		if err == nil && defaultTenant != nil {
-			isSetupComplete = defaultTenant.Status == "active"
+			isSetupComplete = setupLocked(defaultTenant)
 
 			// Check if super-admin user exists
 			superAdmin, err := s.userRepo.FindSuperAdmin()
@@ -573,7 +573,9 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 				Description: description,
 				Version:     version,
 				Status:      shared.StatusActive,
-				IsSystem:    false,
+				// System: the orchestrator's principal may not be renamed, deactivated,
+				// deleted, re-policied or bound to a new client outside setup (IAM-002).
+				IsSystem: true,
 			}
 			if _, err := txServiceRepo.CreateOrUpdate(service); err != nil {
 				return err
@@ -761,7 +763,7 @@ func (s *setupService) CompleteSetup(ctx context.Context) (*CompleteSetupRespons
 // ensureSetupOpen is the single gate every setup call passes through. It closes
 // on two independent conditions, and both are one-way.
 //
-//  1. Setup finished. An ACTIVE system tenant is the durable, replica-shared fact
+//  1. Setup finished. A system tenant that has left `pending` is the durable, replica-shared fact
 //     that this instance has been bootstrapped. It survives a crash-loop, and the
 //     single-system-tenant constraint settles the race when two replicas reach a
 //     fresh instance together — which is why there is no separate "setup closed"
@@ -776,13 +778,21 @@ func (s *setupService) ensureSetupOpen() error {
 	if err != nil {
 		return err
 	}
-	if systemTenant != nil && systemTenant.Status == "active" {
+	if setupLocked(systemTenant) {
 		return apperror.NewConflict("setup is complete and locked")
 	}
 	if err := s.ensureSetupWindowOpen(); err != nil {
 		return err
 	}
 	return nil
+}
+
+// setupLocked reports whether bootstrap has run. The system tenant is created
+// `pending` and leaves that state only when setup finishes, so ANY other status
+// (active, or a later inactive/suspended) keeps setup closed: a status change
+// must never reopen the unauthenticated setup surface (TEN-004).
+func setupLocked(systemTenant *Tenant) bool {
+	return systemTenant != nil && systemTenant.Status != shared.StatusPending
 }
 
 // setupProcessStart anchors the setup window. Process start, not first request:

@@ -424,6 +424,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// reserved for the system tenant (the control plane). Without this wiring
 	// MRN-bearing policies are refused outright (fail closed).
 	iam.SetPolicyTenantDirectory(s.policyService, s.tenantService)
+	// Actor permissions for the "cannot grant what you do not hold" check on
+	// service→policy attachment and attached-policy edits (IAM-002).
+	iam.SetServiceUserRepository(s.serviceService, iamUserRepo)
+	iam.SetPolicyUserRepository(s.policyService, iamUserRepo)
 	// Inject the MFA factor verifier so login can run the MFA second step (acr=2).
 	s.loginService.SetMFAFactorAuthenticator(mfaSvc)
 	s.loginService.SetUserLockoutRepository(r.userLockoutRepo)

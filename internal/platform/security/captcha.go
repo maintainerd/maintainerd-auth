@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -49,7 +50,11 @@ func captchaMinScore() float64 {
 // secret is configured. Without CAPTCHA_SECRET it fails open so local dev and
 // tests do not require an external provider.
 func VerifyCaptcha(ctx context.Context, responseToken, remoteIP string) error {
-	secret := strings.TrimSpace(os.Getenv("CAPTCHA_SECRET"))
+	secret := os.Getenv("CAPTCHA_SECRET")
+	if config.SecretsLoaded {
+		secret = config.CaptchaSecret // loaded through SECRET_PROVIDER at startup
+	}
+	secret = strings.TrimSpace(secret)
 	if secret == "" {
 		return nil
 	}

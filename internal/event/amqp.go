@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"fmt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"log/slog"
 	"net/url"
 	"os"
@@ -43,6 +44,9 @@ func redactAMQPURL(raw string) string {
 // Returns nil when RABBITMQ_URL is empty (broker disabled).
 func NewAMQPConfigFromEnv() *AMQPConfig {
 	url := os.Getenv("RABBITMQ_URL")
+	if config.SecretsLoaded {
+		url = config.RabbitMQURL // loaded through SECRET_PROVIDER at startup
+	}
 	if url == "" {
 		return nil
 	}

@@ -92,7 +92,7 @@ live in env vars or a vault. With the default `env` provider these are plain env
 
 | Variable | Default | Description |
 |---|---|---|
-| `SECRET_PROVIDER` | `env` | `env` / `aws_ssm` / `aws_secrets` / `vault` / `azure_kv` / `file`. |
+| `SECRET_PROVIDER` | `env` | `env` / `file` / `aws_ssm` / `aws_secrets` / `vault` / `gcp` / `azure_kv`. Credentials (DB, Redis, JWT, encryption and HMAC keys, `CAPTCHA_SECRET`, `RABBITMQ_URL`, ...) load through it; `VAULT_TOKEN` / `VAULT_SECRET_ID` are the provider's own bootstrap credentials and come from the environment. |
 | `SECRET_PREFIX` | `maintainerd/auth` | Name prefix for secrets in external providers. |
 | `SECRET_FILE_PATH` | `/run/secrets` | Directory for the `file` provider (Docker/K8s secrets). |
 | `SECRET_STRICT` | `false` | `true` fails closed if a secret cannot be loaded from the provider. |

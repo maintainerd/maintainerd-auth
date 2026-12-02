@@ -814,7 +814,7 @@ func (m *mockPolicyService) Update(_ context.Context, id uuid.UUID, tenantID int
 	}
 	return &PolicyServiceDataResult{}, nil
 }
-func (m *mockPolicyService) SetStatusByUUID(_ context.Context, id uuid.UUID, tenantID int64, status string) (*PolicyServiceDataResult, error) {
+func (m *mockPolicyService) SetStatusByUUID(_ context.Context, id uuid.UUID, tenantID int64, status string, _ *int64) (*PolicyServiceDataResult, error) {
 	if m.setStatusByUUIDFn != nil {
 		return m.setStatusByUUIDFn(id, tenantID, status)
 	}

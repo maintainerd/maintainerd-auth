@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -102,7 +103,10 @@ type PolicyService interface {
 	GetServicesByPolicyUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, filter PolicyServiceServicesFilter) (*PolicyServiceServicesResult, error)
 	Create(ctx context.Context, tenantID int64, name string, description *string, document datatypes.JSON, version string, status string, isSystem bool) (*PolicyServiceDataResult, error)
 	Update(ctx context.Context, policyUUID uuid.UUID, tenantID int64, name string, description *string, document datatypes.JSON, version string, status string, change PolicyChangeContext) (*PolicyServiceDataResult, error)
-	SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string) (*PolicyServiceDataResult, error)
+	// SetStatusByUUID sets the policy's status. actorUserID is the human making
+	// the change (nil for a service principal); reactivating an attached policy
+	// holds them to the same containment rule as AssignPolicy (IAM-002).
+	SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string, actorUserID *int64) (*PolicyServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64) (*PolicyServiceDataResult, error)
 	// GetHistory returns a paginated list of version snapshots for a policy.
 	GetHistory(ctx context.Context, policyUUID uuid.UUID, tenantID int64, page, limit int) (*PolicyHistoryListResult, error)
@@ -454,15 +458,11 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 
 		// Editing an attached policy re-grants it to every service holding it, so a
 		// human may only write actions they hold — the same rule as AssignPolicy.
-		if change.ActorUserID != nil && string(policy.Document) != string(document) {
-			attached, err := s.serviceRepo.FindServicesByPolicyUUID(policyUUID, ServiceRepositoryGetFilter{TenantID: &tenantID, Page: 1, Limit: 1})
-			if err != nil {
+		// Reactivating one through Update re-grants it too.
+		reactivated := policy.Status != shared.StatusActive && status == shared.StatusActive
+		if change.ActorUserID != nil && (string(policy.Document) != string(document) || reactivated) {
+			if err := s.assertAttachedPolicyWithinActorAuthority(policyUUID, tenantID, *change.ActorUserID, document); err != nil {
 				return err
-			}
-			if attached != nil && attached.Total > 0 {
-				if err := assertPolicyWithinActorAuthority(s.userRepo, *change.ActorUserID, tenantID, document); err != nil {
-					return err
-				}
 			}
 		}
 
@@ -581,7 +581,21 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 	}, nil
 }
 
-func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string) (*PolicyServiceDataResult, error) {
+// assertAttachedPolicyWithinActorAuthority applies the AssignPolicy
+// containment rule to document when the policy is attached to any service.
+// Unattached drafts are checked when they are attached.
+func (s *policyService) assertAttachedPolicyWithinActorAuthority(policyUUID uuid.UUID, tenantID, actorUserID int64, document datatypes.JSON) error {
+	attached, err := s.serviceRepo.FindServicesByPolicyUUID(policyUUID, ServiceRepositoryGetFilter{TenantID: &tenantID, Page: 1, Limit: 1})
+	if err != nil {
+		return err
+	}
+	if attached == nil || attached.Total == 0 {
+		return nil
+	}
+	return assertPolicyWithinActorAuthority(s.userRepo, actorUserID, tenantID, document)
+}
+
+func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string, actorUserID *int64) (*PolicyServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "policy.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -605,6 +619,13 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		}
 
 		statusChanged := policy.Status != status
+
+		// Reactivating an attached policy re-grants it like an attachment does.
+		if actorUserID != nil && policy.Status != shared.StatusActive && status == shared.StatusActive {
+			if err := s.assertAttachedPolicyWithinActorAuthority(policyUUID, tenantID, *actorUserID, policy.Document); err != nil {
+				return err
+			}
+		}
 
 		// Update status
 		if err := txPolicyRepo.SetStatusByUUID(policyUUID, tenantID, status); err != nil {

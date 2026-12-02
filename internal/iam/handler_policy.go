@@ -309,7 +309,11 @@ func (h *PolicyHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	policy, err := h.policyService.SetStatusByUUID(r.Context(), policyUUID, tenant.TenantID, req.Status)
+	var statusActorUserID *int64
+	if authCtx := middleware.AuthFromRequest(r); authCtx != nil && authCtx.User != nil {
+		statusActorUserID = &authCtx.User.UserID
+	}
+	policy, err := h.policyService.SetStatusByUUID(r.Context(), policyUUID, tenant.TenantID, req.Status, statusActorUserID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update policy status", err)
 		return

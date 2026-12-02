@@ -27,6 +27,9 @@ type SecuritySettingRepository interface {
 	FindByTenantID(tenantID int64) (*SecuritySetting, error)
 	FindPaginated(filter SecuritySettingRepositoryGetFilter) (*PaginationResult[SecuritySetting], error)
 	IncrementVersion(securitySettingID int64) error
+	// LockByTenantID row-locks the tenant's setting (FOR UPDATE) for the rest of
+	// the caller's transaction; a no-op when the row does not exist yet.
+	LockByTenantID(tenantID int64) error
 }
 
 type securitySettingRepository struct {
@@ -80,6 +83,10 @@ func (r *securitySettingRepository) FindPaginated(filter SecuritySettingReposito
 	query = query.Order(database.SanitizeOrder(filter.SortBy, filter.SortOrder, "created_at DESC"))
 
 	return database.PaginateQuery[SecuritySetting](query, filter.Page, filter.Limit)
+}
+
+func (r *securitySettingRepository) LockByTenantID(tenantID int64) error {
+	return r.DB().Exec("SELECT 1 FROM security_settings WHERE tenant_id = ? FOR UPDATE", tenantID).Error
 }
 
 func (r *securitySettingRepository) IncrementVersion(securitySettingID int64) error {

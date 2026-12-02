@@ -584,7 +584,7 @@ func (s *accountService) ChangePassword(
 	reauthRequired := revokeSessions && callerSessionUUID == nil
 
 	now := time.Now()
-	txErr := s.db.Transaction(func(tx *gorm.DB) error {
+	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if _, err := s.userRepo.WithTx(tx).UpdateByID(user.UserID, map[string]any{
 			"password":              string(hashed),
 			"force_password_change": false,
@@ -874,7 +874,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		return nil, apperror.NewTooManyRequests("too many recovery attempts; try again later")
 	}
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txIdpRepo := s.identityProviderRepo.WithTx(tx)

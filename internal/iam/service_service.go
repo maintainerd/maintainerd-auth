@@ -208,7 +208,7 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 
 	var createdService *Service
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
 		// Check if service already exists for this tenant
@@ -267,7 +267,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 
 	var updatedService *Service
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
 		service, err := txServiceRepo.FindByUUID(serviceUUID)
@@ -340,7 +340,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 
 	var updatedService *Service
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
 		service, err := txServiceRepo.FindByUUID(serviceUUID)
@@ -410,7 +410,7 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 
 	// Wrap delete + event emission in one transaction so they commit together.
 	var apiIDs []int64
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Cascade down the ownership chain: service → apis → permissions. Both FKs
 		// carry ON DELETE CASCADE, but every level is SOFT-deleted so the FKs never
 		// fire. Without this the APIs and their permissions survive the service and
@@ -534,7 +534,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 		txServicePolicyRepo := s.servicePolicyRepo.WithTx(tx)
@@ -626,7 +626,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 		txServicePolicyRepo := s.servicePolicyRepo.WithTx(tx)

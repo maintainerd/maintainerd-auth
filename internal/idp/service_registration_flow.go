@@ -373,7 +373,7 @@ func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlo
 
 	var createdRegistrationFlow *RegistrationFlow
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRegistrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
 
@@ -449,7 +449,7 @@ func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlo
 
 	var updatedRegistrationFlow *RegistrationFlow
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRegistrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
 
 		// Find existing registration flow and validate tenant ownership
@@ -530,7 +530,7 @@ func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlo
 
 	var updatedRegistrationFlow *RegistrationFlow
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRegistrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
 
 		registrationFlow, err := txRegistrationFlowRepo.FindByUUIDAndTenantID(registrationFlowUUID, tenantID)
@@ -576,7 +576,7 @@ func (s *registrationFlowService) Delete(ctx context.Context, registrationFlowUU
 
 	var result *RegistrationFlowServiceDataResult
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRegistrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
 		txRegistrationFlowRoleRepo := s.registrationFlowRoleRepo.WithTx(tx)
 
@@ -683,7 +683,7 @@ func (s *registrationFlowService) AssignRoles(ctx context.Context, registrationF
 
 	var assignedRoles []RegistrationFlowRoleServiceDataResult
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRegistrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
 		txRegistrationFlowRoleRepo := s.registrationFlowRoleRepo.WithTx(tx)
 
@@ -810,7 +810,7 @@ func (s *registrationFlowService) RemoveRole(ctx context.Context, registrationFl
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRegistrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
 		txRegistrationFlowRoleRepo := s.registrationFlowRoleRepo.WithTx(tx)
 		txRoleRepo := s.roleRepo.WithTx(tx)

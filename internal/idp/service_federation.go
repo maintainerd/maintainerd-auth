@@ -416,7 +416,7 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 	var user *User
 	var isNew bool
 
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -608,7 +608,7 @@ func (s *federationService) ExchangeOAuth2Code(ctx context.Context, req Federati
 
 	var user *User
 
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -728,7 +728,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 	}
 
 	var created *UserIdentity
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		c, e := s.userIdentityRepo.WithTx(tx).Create(identity)
 		if e != nil {
 			return e
@@ -827,7 +827,7 @@ func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, id
 		return err
 	}
 
-	if err := s.db.Transaction(func(tx *gorm.DB) error {
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(target.UserIdentityID); e != nil {
 			return e
 		}
@@ -939,7 +939,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 		return apperror.NewValidation("the built-in identity cannot be unlinked")
 	}
 
-	if err := s.db.Transaction(func(tx *gorm.DB) error {
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(targetIdentity.UserIdentityID); e != nil {
 			return e
 		}
@@ -1296,7 +1296,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 
 	var user *User
 	var identitySub string
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 

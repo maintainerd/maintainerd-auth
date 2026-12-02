@@ -215,7 +215,7 @@ func (s *profileService) CreateOrUpdateProfile(
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 	var updatedProfile *Profile
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Step 1: Create transaction-aware repositories
 		txProfileRepo := s.profileRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -298,7 +298,7 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 	var updatedProfile *Profile
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Step 1: Create transaction-aware repositories
 		txProfileRepo := s.profileRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)

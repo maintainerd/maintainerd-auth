@@ -97,7 +97,7 @@ func (s *inviteService) SendInvite(
 	// signed link that goes into the invite email.
 	var inviteToken string
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		clientRepo := s.clientRepo.WithTx(tx)
 		registrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
 		inviteRepo := s.inviteRepo.WithTx(tx)

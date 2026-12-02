@@ -363,7 +363,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 	var createdUser *User
 	var capturedTenantID, capturedActorID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txTenantRepo := s.tenantRepo.WithTx(tx)
@@ -573,7 +573,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 	// is the only party who can tell that a takeover just happened.
 	var previousEmail, replacementEmail string
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Check if target user exists. Preload the identity's Tenant so the
@@ -858,7 +858,7 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 	}
 
 	var updatedUser *User
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		if e := txUserRepo.SetStatus(userUUID, status); e != nil {
 			return e
@@ -1076,7 +1076,7 @@ func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tena
 	// Invalidate cache before deletion (identities are removed below).
 	s.invalidateUserCache(ctx, user.UserIdentities)
 
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// The user row is SOFT-deleted (deleted_at) for audit/compliance
 		// retention, but user_identities has no soft-delete and its (tenant, sub)
 		// uniqueness is NOT partial. A lingering identity would therefore (a) still
@@ -1161,7 +1161,7 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 	// The cached user context is keyed by identity sub; read the subs before the
 	// identities are deleted so the cache can be dropped after commit (IDP-019).
 	var identities []UserIdentity
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if e := tx.Where("user_id = ?", userID).Find(&identities).Error; e != nil {
 			return e
 		}
@@ -1362,7 +1362,7 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 
 	var userWithRoles *User
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
@@ -1473,7 +1473,7 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 
 	var userWithRoles *User
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
@@ -2065,7 +2065,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 		updates["temporary_password_expires_at"] = nil
 	}
 
-	txErr := s.db.Transaction(func(tx *gorm.DB) error {
+	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if _, e := s.userRepo.WithTx(tx).UpdateByID(user.UserID, updates); e != nil {
 			return apperror.NewInternal("failed to update password", e)
 		}
@@ -2546,7 +2546,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 	}
 
 	var copiedUser *User
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
@@ -2669,7 +2669,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 	}
 
 	granted := false
-	txErr := s.db.Transaction(func(tx *gorm.DB) error {
+	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 

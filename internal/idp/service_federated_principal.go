@@ -73,7 +73,7 @@ func (s *federationService) resolveFederatedPrincipal(
 	var isNew bool
 	var userSub string
 
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 

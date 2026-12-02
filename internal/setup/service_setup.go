@@ -177,7 +177,7 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 	}
 
 	var createdTenant *Tenant
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txTenantRepo := s.tenantRepo.WithTx(tx)
 
 		// Handle description (optional field)
@@ -304,7 +304,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 	}
 
 	var createdUser *User
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 		txRoleRepo := s.roleRepo.WithTx(tx)
@@ -537,7 +537,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 	var alreadyExisted bool
 	var policyWasAttached bool
 
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 		txServicePolicyRepo := s.servicePolicyRepo.WithTx(tx)

@@ -523,6 +523,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// single-use. The in-process guard cannot hold that across replicas, so back
 	// it with the same shared store used for access-token revocation.
 	oauth.SetLogoutTokenReplayStore(appCache)
+	// Same for client assertions (RFC 7523 §3), or each replica accepts one replay.
+	oauth.SetClientAssertionReplayStore(appCache)
 
 	return s, nil
 }

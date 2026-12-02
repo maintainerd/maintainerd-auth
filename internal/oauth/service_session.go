@@ -99,7 +99,8 @@ func SetLogoutTokenReplayStore(store cache.JTIDenylister) { logoutTokenReplaySto
 // into unlimited-use for a token that ends sessions.
 func rememberLogoutTokenJTI(ctx context.Context, jti string) bool {
 	if logoutTokenReplayStore == nil {
-		return logoutTokenReplayGuard.remember(jti, time.Now())
+		now := time.Now()
+		return jti != "" && logoutTokenReplayGuard.remember(jti, now, now.Add(assertionMaxAge))
 	}
 	key := "logout_token:" + jti
 	seen, err := logoutTokenReplayStore.IsJTIDenied(ctx, key)

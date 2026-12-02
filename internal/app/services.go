@@ -42,6 +42,7 @@ type svcs struct {
 	apiService                   iam.APIService
 	permissionService            iam.PermissionService
 	tenantService                tenant.TenantService
+	publicTenantResolver         authn.TenantResolver
 	tenantMemberService          tenant.TenantMemberService
 	idpService                   idp.IdentityProviderService
 	clientService                client.ClientService
@@ -301,13 +302,17 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	federationSvc.SetIdentityLinkStore(identityLinkStoreAdapter{sessions: oauth.NewOAuthBrokerSessionRepository(db)})
 	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{db: db})
 
+	tenantSvc := tenant.NewTenantService(r.tenantRepo, tenantUOW, eventSvc, tenantSeederAdapter{})
+	tenantResolver := tenantResolverAdapter{svc: tenantSvc}
+
 	s := &svcs{
-		serviceService:      iam.NewServiceService(db, r.serviceRepo, r.apiRepo, r.servicePolicyRepo, r.policyRepo, authEventSvc),
-		apiService:          iam.NewAPIService(db, r.apiRepo, r.serviceRepo, eventSvc),
-		permissionService:   iam.NewPermissionService(db, r.permissionRepo, r.apiRepo, r.roleRepo, iamClientRepo, appCache, eventSvc, authzInvalidator),
-		tenantService:       tenant.NewTenantService(r.tenantRepo, tenantUOW, eventSvc, tenantSeederAdapter{}),
-		tenantMemberService: tenant.NewTenantMemberService(r.tenantMemberRepo, newTenantUserReader(r.userRepo), r.tenantRepo, tenantUOW, eventSvc, newTenantUserProvisioner(userSvc)),
-		idpService:          idp.NewIdentityProviderService(db, r.idpRepo, idpEmailDomainRepo, r.idpAllowedAudienceRepo, idpTenantRepo, idpUserRepo, appCache),
+		publicTenantResolver: tenantResolver,
+		serviceService:       iam.NewServiceService(db, r.serviceRepo, r.apiRepo, r.servicePolicyRepo, r.policyRepo, authEventSvc),
+		apiService:           iam.NewAPIService(db, r.apiRepo, r.serviceRepo, eventSvc),
+		permissionService:    iam.NewPermissionService(db, r.permissionRepo, r.apiRepo, r.roleRepo, iamClientRepo, appCache, eventSvc, authzInvalidator),
+		tenantService:        tenantSvc,
+		tenantMemberService:  tenant.NewTenantMemberService(r.tenantMemberRepo, newTenantUserReader(r.userRepo), r.tenantRepo, tenantUOW, eventSvc, newTenantUserProvisioner(userSvc)),
+		idpService:           idp.NewIdentityProviderService(db, r.idpRepo, idpEmailDomainRepo, r.idpAllowedAudienceRepo, idpTenantRepo, idpUserRepo, appCache),
 		clientService: client.NewClientService(db, r.clientRepo, r.clientURIRepo, clientIDPRepo, clientPermissionRepo, r.clientPermissionRepo, r.clientAPIRepo, r.clientRoleRepo, clientRoleRepoAdapter, clientAPIRepo, clientUserRepo, clientTenantRepo, authEventSvc, eventSvc,
 			// Connection changes are authorization changes: reachability is
 			// resolved through client_identity_providers, so a disabled or
@@ -365,7 +370,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		webhookEndpointService:       webhook.NewWebhookEndpointService(r.webhookEndpointRepo),
 		authEventService:             authEventSvc,
 		authorizationService:         iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo),
-		oauthAuthorizeService:        oauth.NewOAuthAuthorizeService(db, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), r.securitySettingRepo),
+		oauthAuthorizeService:        oauth.NewOAuthAuthorizeService(db, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, r.securitySettingRepo),
 		oauthConnectionsService:      oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
 		oauthTokenService:            oauth.NewOAuthTokenService(db, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, r.securitySettingRepo),
 		oauthConsentService:          oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),

@@ -36,8 +36,8 @@ const (
 // TenantResolver resolves a subdomain tenant slug (the DNS name) to its tenant
 // ID. It lets the authorize endpoint make the REQUEST's own host authoritative
 // for the client_id ↔ tenant binding without importing internal/tenant: the
-// oauth package declares this consumer interface and internal/server wires an
-// app-layer adapter over the tenant service via SetTenantResolver. This mirrors
+// oauth package declares this consumer interface and internal/app injects an
+// adapter over the tenant service into the authorize service. This mirrors
 // authn.TenantResolver so /oauth/authorize and /login agree on tenant binding.
 type TenantResolver interface {
 	ResolveTenantIDByName(ctx context.Context, name string) (tenantID int64, isSystem bool, err error)
@@ -45,19 +45,6 @@ type TenantResolver interface {
 	// bare system host can be bound as strictly as a subdomain tenant.
 	ResolveSystemTenantID(ctx context.Context) (tenantID int64, err error)
 }
-
-// authorizeTenantResolver is the injected resolver that maps a request-host slug
-// to a tenant ID. It is set once at wiring time via SetTenantResolver. When nil
-// (e.g. unit tests that do not exercise the subdomain path) the authorize
-// endpoint preserves the legacy session-tenant binding, so the change is
-// strictly additive.
-var authorizeTenantResolver TenantResolver
-
-// SetTenantResolver injects the subdomain tenant resolver used to make the
-// request host authoritative on the OAuth authorize endpoint. Mirrors
-// authn.SetTenantResolver; an app-layer adapter over the tenant service is wired
-// in internal/server.
-func SetTenantResolver(r TenantResolver) { authorizeTenantResolver = r }
 
 // resolveRequestTenantID reports the tenant the browser is actually on, derived
 // server-side from the request host (Origin → X-Forwarded-Host → Host, resolved
@@ -71,19 +58,19 @@ func SetTenantResolver(r TenantResolver) { authorizeTenantResolver = r }
 // Only a genuinely unrecognized host (not OK), or a missing/failing resolver,
 // yields ok=false so the caller falls back to the existing session-tenant
 // binding.
-func resolveRequestTenantID(ctx context.Context) (int64, bool) {
+func resolveRequestTenantID(ctx context.Context, resolver TenantResolver) (int64, bool) {
 	rt, ok := middleware.RequestTenantFromContext(ctx)
 	if !ok || !rt.OK {
 		return 0, false
 	}
-	if authorizeTenantResolver == nil {
+	if resolver == nil {
 		return 0, false
 	}
 
 	// Bare system host: the client_id must belong to the system tenant, so a
 	// regular tenant's client cannot be driven on the system surface.
 	if rt.IsSystem {
-		tenantID, err := authorizeTenantResolver.ResolveSystemTenantID(ctx)
+		tenantID, err := resolver.ResolveSystemTenantID(ctx)
 		if err != nil || tenantID == 0 {
 			return 0, false
 		}
@@ -93,7 +80,7 @@ func resolveRequestTenantID(ctx context.Context) (int64, bool) {
 	if rt.Slug == "" {
 		return 0, false
 	}
-	tenantID, _, err := authorizeTenantResolver.ResolveTenantIDByName(ctx, rt.Slug)
+	tenantID, _, err := resolver.ResolveTenantIDByName(ctx, rt.Slug)
 	if err != nil || tenantID == 0 {
 		return 0, false
 	}
@@ -199,6 +186,9 @@ type oauthAuthorizeService struct {
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
 	authReqRepo         OAuthAuthorizeRequestRepository
+	// tenantResolver binds the request host to a tenant. nil leaves the
+	// session-tenant binding in force (unit tests that do not set a host).
+	tenantResolver TenantResolver
 }
 
 // NewOAuthAuthorizeService creates a new OAuthAuthorizeService.
@@ -211,6 +201,7 @@ func NewOAuthAuthorizeService(
 	consentChallRepo OAuthConsentChallengeRepository,
 	authEventService authevent.AuthEventService,
 	authReqRepo OAuthAuthorizeRequestRepository,
+	tenantResolver TenantResolver,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthAuthorizeService {
 	var settings secpolicy.SecuritySettingRepository
@@ -227,6 +218,7 @@ func NewOAuthAuthorizeService(
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
 		authReqRepo:         authReqRepo,
+		tenantResolver:      tenantResolver,
 	}
 }
 
@@ -290,7 +282,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	// resolveAuthorizeClient (which rejects seeded system clients as public
 	// client_ids, except the allowed hosted-login client), an external client_id
 	// caller cannot act as another tenant.
-	if requestTenantID, ok := resolveRequestTenantID(ctx); ok {
+	if requestTenantID, ok := resolveRequestTenantID(ctx, s.tenantResolver); ok {
 		if client.TenantID != requestTenantID {
 			span.SetStatus(codes.Error, "client request-tenant mismatch")
 			return nil, wrongTenantHost(client, req.RedirectURI)
@@ -572,7 +564,7 @@ func (s *oauthAuthorizeService) PrepareAuthorize(ctx context.Context, req OAuthA
 	// tenant_id), the client_id MUST belong to that tenant — hard reject with NO
 	// fallback to the system tenant. When the request host is not recognizable we
 	// preserve the existing pre-login behavior (no tenant binding here).
-	if requestTenantID, ok := resolveRequestTenantID(ctx); ok {
+	if requestTenantID, ok := resolveRequestTenantID(ctx, s.tenantResolver); ok {
 		if client.TenantID != requestTenantID {
 			span.SetStatus(codes.Error, "client request-tenant mismatch")
 			return wrongTenantHost(client, req.RedirectURI)

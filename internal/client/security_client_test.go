@@ -7,6 +7,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -386,4 +387,34 @@ func TestCORSOriginResolver_DeniesMalformedOrigins(t *testing.T) {
 	}
 	// None of these may even reach the database.
 	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+// TEN-015: Update, RotateSecret and SetStatus read the client under a row lock,
+// so the updated_at check and the whole-row Save cannot race a concurrent write.
+func TestClientService_MutationsReadTheClientUnderARowLock(t *testing.T) {
+	cUUID, actorUUID, tenantID := uuid.New(), uuid.New(), int64(1)
+	newSvc := func(t *testing.T, repo *mockClientRepo) ClientService {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		return NewClientService(gormDB, repo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
+			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+	}
+	notFound := func(uuid.UUID, int64) (*Client, error) { return nil, nil }
+
+	repo := &mockClientRepo{findByUUIDAndTenantIDFn: notFound}
+	_, err := newSvc(t, repo).RotateSecret(context.Background(), cUUID, tenantID, actorUUID, 0)
+	require.Error(t, err)
+	assert.Equal(t, 1, repo.lockedReads, "RotateSecret")
+
+	repo = &mockClientRepo{findByUUIDAndTenantIDFn: notFound}
+	_, err = newSvc(t, repo).SetStatusByUUID(context.Background(), cUUID, tenantID, "inactive", actorUUID)
+	require.Error(t, err)
+	assert.Equal(t, 1, repo.lockedReads, "SetStatusByUUID")
+
+	repo = &mockClientRepo{findByUUIDAndTenantIDFn: notFound}
+	_, err = newSvc(t, repo).Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeTraditional, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, ServiceActor("core"), nil, nil)
+	require.Error(t, err)
+	assert.Equal(t, 1, repo.lockedReads, "Update")
 }

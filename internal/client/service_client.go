@@ -952,7 +952,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		client, err := txClientRepo.FindByUUIDAndTenantID(clientUUID, tenantID)
+		client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(clientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -1116,7 +1116,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Get auth client
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -1324,7 +1324,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Get auth client
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}

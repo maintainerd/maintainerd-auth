@@ -405,6 +405,7 @@ type mockClientRepo struct {
 	mockBaseRepo[Client]
 	findByUUIDFn                        func(any, ...string) (*Client, error)
 	findByUUIDAndTenantIDFn             func(uuid.UUID, int64) (*Client, error)
+	lockedReads                         int
 	findByNameAndIdentityProviderFn     func(string, int64, int64) (*Client, error)
 	findByNameAndTenantIDFn             func(string, int64) (*Client, error)
 	findByClientIDFn                    func(string, int64) (*Client, error)
@@ -461,6 +462,10 @@ func (m *mockClientRepo) DeleteByUUID(id any) error {
 		return m.deleteByUUIDFn(id)
 	}
 	return nil
+}
+func (m *mockClientRepo) FindByUUIDAndTenantIDForUpdate(id uuid.UUID, tenantID int64) (*Client, error) {
+	m.lockedReads++
+	return m.FindByUUIDAndTenantID(id, tenantID)
 }
 func (m *mockClientRepo) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64) (*Client, error) {
 	if m.findByUUIDAndTenantIDFn != nil {

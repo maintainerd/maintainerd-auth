@@ -187,3 +187,30 @@ func TestEnsureControlClientRequiresAServiceBinding(t *testing.T) {
 		assert.Contains(t, err.Error(), "https")
 	})
 }
+
+// TEN-016: EnsureConsoleClient converges on a same-name row (clearing is_system,
+// adding URIs), so the seeded console and identity names must be refused or the
+// call captures and demotes auth's own management console.
+func TestEnsureConsoleClientRefusesSeededNames(t *testing.T) {
+	db, _ := newMockGormDB(t)
+	svc := NewSetupService(db, &mockUserRepo{},
+		&mockTenantRepo{findSystemFn: func() (*Tenant, error) { return nil, nil }},
+		&mockTenantMemberRepo{}, &mockClientRepo{}, &mockRoleRepo{}, &mockUserRoleRepo{},
+		&mockUserIdentityRepo{}, &mockProfileRepo{},
+		ControlRegistrationDeps{
+			ServiceRepo: &mockServiceRepo{}, PolicyRepo: &mockPolicyRepo{}, ServicePolicyRepo: &mockServicePolicyRepo{},
+			APIRepo: &mockAPIRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{},
+			ClientURIRepo: &mockClientURIRepo{},
+		},
+	)
+	for name, want := range map[string]string{"auth-console": "reserved", "Auth-Identity": "reserved", "ab": "3 to 50"} {
+		_, err := svc.EnsureConsoleClient(context.Background(), EnsureConsoleClientRequestDTO{
+			Name:         name,
+			RedirectURIs: []string{"https://console.example.com/callback"},
+		})
+		require.Error(t, err, name)
+		var validation *apperror.ValidationError
+		assert.ErrorAs(t, err, &validation, name)
+		assert.Contains(t, err.Error(), want, name)
+	}
+}

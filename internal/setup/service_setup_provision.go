@@ -537,6 +537,15 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 	if name == "" {
 		return nil, apperror.NewValidation("console client name is required")
 	}
+	if len(name) < 3 || len(name) > 50 {
+		return nil, apperror.NewValidation("console client name must be 3 to 50 characters")
+	}
+	// The converge path below clears is_system and adds the caller's URIs on a
+	// same-name row; on a seeded name that would capture and demote auth's own
+	// management console (TEN-016).
+	if strings.EqualFold(name, shared.SystemClientNameAuthConsole) || strings.EqualFold(name, shared.SystemClientNameAuthIdentity) {
+		return nil, apperror.NewValidation("console client name '" + name + "' is reserved")
+	}
 	redirects, err := validateHTTPSURIs(req.RedirectURIs, "redirect_uris")
 	if err != nil {
 		return nil, err

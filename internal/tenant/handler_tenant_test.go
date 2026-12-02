@@ -1151,3 +1151,28 @@ func TestTenantHandler_RemoveMember(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
+
+// TEN-025: the public tenant and bootstrap responses never carry the lifecycle
+// status; the pre-auth gate answers every unavailable tenant alike.
+func TestTenantHandler_PublicResponsesOmitStatus(t *testing.T) {
+	svc := &mockTenantService{
+		getByNameFn: func(string) (*TenantServiceDataResult, error) {
+			return &TenantServiceDataResult{Name: "acme", Status: "suspended"}, nil
+		},
+		getSystemFn: func() (*TenantServiceDataResult, error) {
+			return &TenantServiceDataResult{Name: "system", Status: "suspended", IsSystem: true}, nil
+		},
+	}
+	w := httptest.NewRecorder()
+	newTenantHandler(svc, nil).GetByName(w, withChiParam(httptest.NewRequest(http.MethodGet, "/acme", nil), "name", "acme"))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.NotContains(t, w.Body.String(), "suspended")
+
+	origIdentity := config.AppFrontendIdentityHostname
+	config.AppFrontendIdentityHostname = "https://auth.maintainerd.local"
+	t.Cleanup(func() { config.AppFrontendIdentityHostname = origIdentity })
+	w = httptest.NewRecorder()
+	newTenantHandler(svc, nil).GetDefault(w, httptest.NewRequest(http.MethodGet, "/?domain=auth.maintainerd.local", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.NotContains(t, w.Body.String(), "suspended")
+}

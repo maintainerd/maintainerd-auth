@@ -256,7 +256,6 @@ func (h *TenantHandler) getBootstrap(w http.ResponseWriter, r *http.Request, dom
 			Name:        tenant.Name,
 			DisplayName: tenant.DisplayName,
 			Description: tenant.Description,
-			Status:      tenant.Status,
 			IsSystem:    tenant.IsSystem,
 		},
 		Surface:     surface,
@@ -379,7 +378,6 @@ func (h *TenantHandler) toPublicResponse(ctx context.Context, tenant TenantServi
 		Name:        tenant.Name,
 		DisplayName: tenant.DisplayName,
 		Description: tenant.Description,
-		Status:      tenant.Status,
 		IsSystem:    tenant.IsSystem,
 	}
 

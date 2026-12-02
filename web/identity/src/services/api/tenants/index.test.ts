@@ -14,7 +14,6 @@ const bootstrap: TenantBootstrap = {
     name: 'acme',
     display_name: 'Acme',
     description: 'Acme tenant',
-    status: 'active',
     is_system: false,
   },
   surface: 'identity',

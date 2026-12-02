@@ -52,7 +52,6 @@ export function bootstrapToTenantEntity(bootstrap: TenantBootstrap): TenantEntit
     name: bootstrap.tenant.name,
     display_name: bootstrap.tenant.display_name,
     description: bootstrap.tenant.description,
-    status: bootstrap.tenant.status,
     is_default: bootstrap.tenant.is_system,
     is_system: bootstrap.tenant.is_system,
     created_at: '',

@@ -98,7 +98,8 @@ export interface TenantEntity {
   name: string
   display_name: string
   description: string
-  status: TenantStatus
+  /** Not sent by the public endpoints (TEN-025); present only on admin reads. */
+  status?: TenantStatus
   is_default: boolean
   is_system: boolean
   created_at: string
@@ -137,7 +138,6 @@ export interface TenantBootstrapTenant {
   name: string
   display_name: string
   description: string
-  status: TenantStatus
   is_system: boolean
 }
 

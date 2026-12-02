@@ -329,7 +329,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 
 	// ----- RevokeByUUID error -----
 
-	t.Run("RevokeByUUID error → rollback", func(t *testing.T) {
+	t.Run("ConsumeByUUID error → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
@@ -340,8 +340,8 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
 		}, &mockUserTokenRepo{
-			revokeByUUIDFn: func(_ uuid.UUID) error {
-				return errors.New("revoke failed")
+			consumeByUUIDFn: func(_ uuid.UUID) (bool, error) {
+				return false, errors.New("revoke failed")
 			},
 		}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) {
@@ -352,6 +352,32 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, resp)
 		assert.Contains(t, err.Error(), "failed to revoke reset token")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// AUN-010: a reset link spent by a concurrent request is refused, and the
+	// transaction rolls back.
+	t.Run("token already spent by a concurrent reset → unauthorized", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
+			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
+		mock.ExpectRollback()
+		svc := NewResetPasswordService(db, &mockUserRepo{
+			findByIDFn: func(_ any, _ ...string) (*User, error) {
+				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
+			},
+		}, &mockUserTokenRepo{
+			consumeByUUIDFn: func(_ uuid.UUID) (bool, error) { return false, nil },
+		}, &mockClientRepo{
+			findSystemFn: func() (*Client, error) {
+				return &Client{ClientID: 1}, nil
+			},
+		}, nil, nil, &mockUserSessionRepo{})
+		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
+		require.Error(t, err)
+		assert.Nil(t, resp)
+		assert.Contains(t, err.Error(), "already been used")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -387,7 +413,6 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 
 	t.Run("revoke other existing token error → rollback", func(t *testing.T) {
 		otherUUID := uuid.New()
-		revokeCallCount := 0
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
@@ -398,13 +423,9 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
 		}, &mockUserTokenRepo{
+			// The current token is spent via ConsumeByUUID; RevokeByUUID only
+			// sees the other token.
 			revokeByUUIDFn: func(id uuid.UUID) error {
-				revokeCallCount++
-				// First call succeeds (revoking the current token)
-				if revokeCallCount == 1 {
-					return nil
-				}
-				// Second call (revoking the other token) fails
 				return errors.New("revoke other failed")
 			},
 			findByUserIDAndTokenTypeFn: func(_ int64, _ string) ([]UserToken, error) {

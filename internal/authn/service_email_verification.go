@@ -301,6 +301,14 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 			return apperror.NewInternal("failed to update user verification status", txErr)
 		}
 
+		// Spend the matched code with a compare-and-set (AUN-010), then revoke
+		// all other email-verification tokens for the user.
+		if spent, txErr := txUserTokenRepo.ConsumeByUUID(matchedToken.UserTokenUUID); txErr != nil {
+			return apperror.NewInternal("failed to consume verification token", txErr)
+		} else if !spent {
+			return apperror.NewUnauthorized("this link or code has already been used")
+		}
+
 		// Revoke all email-verification tokens for the user (single-use).
 		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(user.UserID, shared.TokenTypeEmailVerification)
 		if txErr != nil {

@@ -166,6 +166,29 @@ func TestUserTokenRepository_RevokeByUUID(t *testing.T) {
 	})
 }
 
+// AUN-010: consuming is a compare-and-set; a token already spent reports false.
+func TestUserTokenRepository_ConsumeByUUID(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		rows int64
+		want bool
+	}{{"first spend", 1, true}, {"already spent", 0, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, mock := newMockGormDB(t)
+			repo := NewUserTokenRepository(db)
+			mock.ExpectBegin()
+			mock.ExpectExec(`UPDATE "user_tokens" SET "is_revoked"=\$1,"updated_at"=\$2 WHERE user_token_uuid = \$3 AND is_revoked = false`).
+				WillReturnResult(sqlmock.NewResult(0, tc.rows))
+			mock.ExpectCommit()
+
+			got, err := repo.ConsumeByUUID(uuid.New())
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+			assert.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
 func TestUserTokenRepository_RevokeAllByUserID(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		db, mock := newMockGormDB(t)

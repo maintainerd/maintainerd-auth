@@ -143,6 +143,9 @@ func (a *authnUserTokenRepoAdapter) FindByUserIDAndTokenType(userID int64, token
 }
 
 func (a *authnUserTokenRepoAdapter) RevokeByUUID(id uuid.UUID) error { return a.repo.RevokeByUUID(id) }
+func (a *authnUserTokenRepoAdapter) ConsumeByUUID(id uuid.UUID) (bool, error) {
+	return a.repo.ConsumeByUUID(id)
+}
 func (a *authnUserTokenRepoAdapter) RevokeAllByUserID(userID int64) error {
 	return a.repo.RevokeAllByUserID(userID)
 }

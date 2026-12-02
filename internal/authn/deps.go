@@ -331,6 +331,9 @@ type UserTokenRepository interface {
 	FindActiveTokensByUserID(userID int64) ([]UserToken, error)
 	FindByUserIDAndTokenType(userID int64, tokenType string) ([]UserToken, error)
 	RevokeByUUID(id uuid.UUID) error
+	// ConsumeByUUID spends a single-use token (compare-and-set) and reports
+	// whether this call spent it.
+	ConsumeByUUID(id uuid.UUID) (bool, error)
 	RevokeAllByUserID(userID int64) error
 	DeleteByUserID(userID int64) error
 	DeleteExpiredTokens(before time.Time) error

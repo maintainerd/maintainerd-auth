@@ -447,6 +447,7 @@ type mockUserTokenRepo struct {
 	createFn                    func(*UserToken) (*UserToken, error)
 	findByUserIDAndTokenTypeFn  func(userID int64, tokenType string) ([]UserToken, error)
 	revokeByUUIDFn              func(id uuid.UUID) error
+	consumeByUUIDFn             func(id uuid.UUID) (bool, error)
 	findActiveSessionsFn        func(int64) ([]UserToken, error)
 	findActiveSessionByUUIDFn   func(int64, uuid.UUID) (*UserToken, error)
 	countActiveSessionsFn       func(int64) (int64, error)
@@ -489,6 +490,12 @@ func (m *mockUserTokenRepo) FindByUserIDAndTokenType(uID int64, tt string) ([]Us
 		return m.findByUserIDAndTokenTypeFn(uID, tt)
 	}
 	return nil, nil
+}
+func (m *mockUserTokenRepo) ConsumeByUUID(id uuid.UUID) (bool, error) {
+	if m.consumeByUUIDFn != nil {
+		return m.consumeByUUIDFn(id)
+	}
+	return true, nil
 }
 func (m *mockUserTokenRepo) RevokeByUUID(id uuid.UUID) error {
 	if m.revokeByUUIDFn != nil {

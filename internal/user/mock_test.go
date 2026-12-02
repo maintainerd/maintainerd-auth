@@ -1075,6 +1075,7 @@ func (m *mockUserTokenRepo) FindByUserIDAndTokenType(userID int64, tokenType str
 	}
 	return nil, nil
 }
+func (m *mockUserTokenRepo) ConsumeByUUID(uuid.UUID) (bool, error) { return true, nil }
 func (m *mockUserTokenRepo) RevokeByUUID(tokenUUID uuid.UUID) error {
 	if m.revokeByUUIDFn != nil {
 		return m.revokeByUUIDFn(tokenUUID)

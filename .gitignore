@@ -19,9 +19,10 @@
 .DS_Store
 Thumbs.db
 
-# Environment files
-.env
-.env.local
+# Environment files: every .env variant (.env.production, .env.staging, ...)
+# except the checked-in examples (PLT-026).
+.env*
+!.env.example
 
 # Go modules and cache
 /go.work

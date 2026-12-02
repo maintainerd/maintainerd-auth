@@ -28,20 +28,22 @@ func IPRestrictionRuleRoute(
 		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:read"})).
 			Get("/{ip_restriction_rule_uuid}", ipRestrictionRuleHandler.Get)
 
+		// Every write is step-up gated like /security-settings (TEN-008): an IP
+		// allow/deny rule can lock admins out or open the tenant up.
 		// Create IP restriction rule
-		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:create"})).
+		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:create"}), middleware.RequireStepUp).
 			Post("/", ipRestrictionRuleHandler.Create)
 
 		// Update IP restriction rule
-		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:update"}), middleware.RequireStepUp).
 			Put("/{ip_restriction_rule_uuid}", ipRestrictionRuleHandler.Update)
 
 		// Delete IP restriction rule
-		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:delete"})).
+		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:delete"}), middleware.RequireStepUp).
 			Delete("/{ip_restriction_rule_uuid}", ipRestrictionRuleHandler.Delete)
 
 		// Update IP restriction rule status
-		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"ip-restriction-rule:update"}), middleware.RequireStepUp).
 			Patch("/{ip_restriction_rule_uuid}/status", ipRestrictionRuleHandler.UpdateStatus)
 	})
 }

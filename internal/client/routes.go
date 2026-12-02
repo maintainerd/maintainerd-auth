@@ -40,7 +40,9 @@ func ClientRoute(
 		r.With(middleware.PermissionMiddleware([]string{"client:config:read"})).
 			Get("/{client_uuid}/config", ClientHandler.GetConfigByUUID)
 
-		r.With(middleware.PermissionMiddleware([]string{"client:create"})).
+		// Create returns a confidential client's plaintext secret, exactly what
+		// rotate-secret is gated for, so it needs step-up too (TEN-008).
+		r.With(middleware.PermissionMiddleware([]string{"client:create"}), middleware.RequireStepUp).
 			Post("/", ClientHandler.Create)
 
 		r.With(middleware.PermissionMiddleware([]string{"client:update"}), middleware.RequireStepUp).

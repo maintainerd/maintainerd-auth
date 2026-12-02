@@ -143,6 +143,8 @@ var grpcStepUpMethods = map[string]struct{}{
 	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "ForceUserPasswordChange"): {},
 	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "AssignUserRoles"):         {},
 	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "RemoveUserRole"):          {},
+	// The audit config can switch off or purge the evidence trail (TEN-008).
+	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateAuditConfig"): {},
 }
 
 // grpcActorRequiredMethods are the RPCs whose handlers change state ON BEHALF OF

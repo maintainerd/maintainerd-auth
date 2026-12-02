@@ -66,7 +66,8 @@ func secpolicyStepUpToken(t *testing.T, acr string) string {
 // UserContextMiddleware short-circuits when the principal is already resolved,
 // which keeps the test off the database.
 func secpolicyStepUpAuthContext() *authctx.AuthContext {
-	names := []string{"security-setting:read", "security-setting:update"}
+	names := []string{"security-setting:read", "security-setting:update",
+		"ip-restriction-rule:read", "ip-restriction-rule:create", "ip-restriction-rule:update", "ip-restriction-rule:delete"}
 	perms := make([]authctx.AuthPermission, 0, len(names))
 	for i, name := range names {
 		perms = append(perms, authctx.AuthPermission{PermissionID: int64(i + 1), PermissionUUID: uuid.New(), Name: name})
@@ -160,4 +161,38 @@ func TestSecuritySettingMutationsRequireStepUp(t *testing.T) {
 				"body=%s", rr.Body.String())
 		})
 	}
+}
+
+// TEN-008: IP restriction rule writes are as disarming as security settings
+// (a rule can lock admins out or open the tenant), so each one needs step-up.
+func TestIPRestrictionRuleMutationsRequireStepUp(t *testing.T) {
+	initSecPolicyStepUpJWT(t)
+
+	router := chi.NewRouter()
+	IPRestrictionRuleRoute(router, NewIPRestrictionRuleHandler(&mockIPRestrictionRuleService{}), nil, nil)
+
+	acr1 := secpolicyStepUpToken(t, jwt.ACRLevel1)
+	acr2 := secpolicyStepUpToken(t, jwt.ACRLevel2)
+	rule := "/ip-restriction-rules/" + uuid.NewString()
+	writes := []struct{ method, path string }{
+		{http.MethodPost, "/ip-restriction-rules/"},
+		{http.MethodPut, rule},
+		{http.MethodDelete, rule},
+		{http.MethodPatch, rule + "/status"},
+	}
+	for _, w := range writes {
+		t.Run("acr=1 rejected: "+w.method+" "+w.path, func(t *testing.T) {
+			rr := serveSecPolicyStepUp(t, router, w.method, w.path, acr1)
+			require.Equal(t, http.StatusForbidden, rr.Code, "body=%s", rr.Body.String())
+			require.Equal(t, "step_up_required", secpolicyStepUpCode(t, rr.Body.Bytes()))
+		})
+		t.Run("acr=2 admitted: "+w.method+" "+w.path, func(t *testing.T) {
+			rr := serveSecPolicyStepUp(t, router, w.method, w.path, acr2)
+			require.NotEqual(t, "step_up_required", secpolicyStepUpCode(t, rr.Body.Bytes()), "body=%s", rr.Body.String())
+		})
+	}
+	t.Run("reads stay ungated", func(t *testing.T) {
+		rr := serveSecPolicyStepUp(t, router, http.MethodGet, "/ip-restriction-rules/", acr1)
+		require.NotEqual(t, "step_up_required", secpolicyStepUpCode(t, rr.Body.Bytes()))
+	})
 }

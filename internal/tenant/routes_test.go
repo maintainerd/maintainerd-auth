@@ -129,6 +129,17 @@ func TestTenantRoute_MemberMutationsRequireStepUp(t *testing.T) {
 	}
 }
 
+// TEN-008: tenant-setting writes (audit trail, maintenance lock-out, rate
+// limit) need step-up like /security-settings; reads do not.
+func TestTenantSettingRoute_WritesRequireStepUp(t *testing.T) {
+	router := chi.NewRouter()
+	TenantSettingRoute(router, NewTenantSettingHandler(&mockTenantSettingService{}), nil, nil, nil)
+	for _, path := range []string{"/tenant-settings/rate-limit", "/tenant-settings/audit", "/tenant-settings/maintenance"} {
+		assert.True(t, routeHasStepUp(t, router, http.MethodPut, path), "expected RequireStepUp on PUT %s", path)
+		assert.False(t, routeHasStepUp(t, router, http.MethodGet, path), "GET %s must not require step-up", path)
+	}
+}
+
 func TestTenantSettingRoute_ProtectedRoutesRequireAuth(t *testing.T) {
 	router := chi.NewRouter()
 	TenantSettingRoute(router, NewTenantSettingHandler(&mockTenantSettingService{}), nil, nil, nil)

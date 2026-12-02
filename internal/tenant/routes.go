@@ -113,22 +113,25 @@ func TenantSettingRoute(
 		r.Use(middleware.UserContextMiddleware(userService, appCache))
 		r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
 
+		// Every write is step-up gated like /security-settings (TEN-008): the
+		// audit config can switch off or purge the evidence trail, maintenance
+		// can lock the tenant out, and the rate limit disarms throttling.
 		// Rate limit config
 		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:read"})).
 			Get("/rate-limit", tenantSettingHandler.GetRateLimitConfig)
-		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:update"}), middleware.RequireStepUp).
 			Put("/rate-limit", tenantSettingHandler.UpdateRateLimitConfig)
 
 		// Audit config
 		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:read"})).
 			Get("/audit", tenantSettingHandler.GetAuditConfig)
-		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:update"}), middleware.RequireStepUp).
 			Put("/audit", tenantSettingHandler.UpdateAuditConfig)
 
 		// Maintenance config
 		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:read"})).
 			Get("/maintenance", tenantSettingHandler.GetMaintenanceConfig)
-		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"tenant-setting:update"}), middleware.RequireStepUp).
 			Put("/maintenance", tenantSettingHandler.UpdateMaintenanceConfig)
 
 	})

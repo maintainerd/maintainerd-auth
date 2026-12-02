@@ -1158,10 +1158,18 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 
 	placeholder := fmt.Sprintf("deleted_%s@erased", uuid.NewString())
 
+	// The cached user context is keyed by identity sub; read the subs before the
+	// identities are deleted so the cache can be dropped after commit (IDP-019).
+	var identities []UserIdentity
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		// users: scrub the sign-in identity + credential, and clear the MFA /
-		// verification flags so nothing implies a usable factor survives.
+		if e := tx.Where("user_id = ?", userID).Find(&identities).Error; e != nil {
+			return e
+		}
+		// users: scrub the sign-in identity + credential, clear the MFA /
+		// verification flags so nothing implies a usable factor survives, and
+		// deactivate the account so it no longer lists as active.
 		if e := tx.Model(&User{}).Where("user_id = ?", userID).Updates(map[string]any{
+			"status":              shared.StatusInactive,
 			"email":               placeholder,
 			"username":            placeholder,
 			"phone":               nil,
@@ -1253,6 +1261,7 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 		span.SetStatus(codes.Error, "anonymize failed")
 		return apperror.NewInternal("failed to anonymize user", err)
 	}
+	s.invalidateUserCache(ctx, identities)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

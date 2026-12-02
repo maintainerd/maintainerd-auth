@@ -913,7 +913,9 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 
 		require.NoError(t, svc.AdminResetMFA(t.Context(), mfaTestUserUUID.String(), 99, 1))
 
-		assert.Len(t, events.inputs, 1)
+		require.Len(t, events.inputs, 1)
+		// PLT-013: labelled as an MFA reset, not "token created".
+		assert.Equal(t, "authn_mfa_reset", events.inputs[0].EventType)
 		assertExpectationsMet(t, mock)
 	})
 

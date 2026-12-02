@@ -105,9 +105,11 @@ func (s *accountLinkRequestService) Initiate(ctx context.Context, in InitiateAcc
 		ProviderEmail:      strPtrOrNil(in.ProviderEmail),
 		ProviderClaims:     claims,
 		Status:             "pending",
-		ConfirmationToken:  token,
-		IPAddress:          strPtrOrNil(in.IPAddress),
-		ExpiresAt:          time.Now().Add(accountLinkTTL),
+		// Stored hashed like every other bearer value (AUN-009); the raw value
+		// only goes back to the caller.
+		ConfirmationToken: hashUserBearerToken(token),
+		IPAddress:         strPtrOrNil(in.IPAddress),
+		ExpiresAt:         time.Now().Add(accountLinkTTL),
 	}
 	created, err := s.repo.Create(req)
 	if err != nil {
@@ -117,7 +119,9 @@ func (s *accountLinkRequestService) Initiate(ctx context.Context, in InitiateAcc
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return created, nil
+	out := *created
+	out.ConfirmationToken = token
+	return &out, nil
 }
 
 // Confirm implements AccountLinkRequestService.

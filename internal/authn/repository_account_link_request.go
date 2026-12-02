@@ -48,7 +48,7 @@ func (r *accountLinkRequestRepository) WithTx(tx *gorm.DB) AccountLinkRequestRep
 
 func (r *accountLinkRequestRepository) FindByToken(token string) (*AccountLinkRequest, error) {
 	var req AccountLinkRequest
-	err := r.DB().Where("confirmation_token = ?", token).First(&req).Error
+	err := r.DB().Where("confirmation_token = ?", hashUserBearerToken(token)).First(&req).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

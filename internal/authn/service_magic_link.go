@@ -258,7 +258,14 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		}
 		userIdentitySub = userIdentity.Sub
 
-		// Single-use: revoke this token (and any other outstanding magic-link tokens).
+		// Single-use: spend this token with a compare-and-set first, so a
+		// concurrent request with the same link loses (AUN-010), then revoke
+		// any other outstanding magic-link tokens.
+		if spent, txErr := txUserTokenRepo.ConsumeByUUID(match.UserTokenUUID); txErr != nil {
+			return apperror.NewInternal("failed to consume magic link token", txErr)
+		} else if !spent {
+			return apperror.NewUnauthorized("this link or code has already been used")
+		}
 		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(user.UserID, shared.TokenTypeMagicLink)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)

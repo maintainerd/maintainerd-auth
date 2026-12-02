@@ -26,6 +26,7 @@ type UserTokenRepository interface {
 	FindActiveTokensByUserID(userID int64) ([]UserToken, error)
 	FindByUserIDAndTokenType(userID int64, tokenType string) ([]UserToken, error)
 	RevokeByUUID(tokenUUID uuid.UUID) error
+	ConsumeByUUID(tokenUUID uuid.UUID) (bool, error)
 	RevokeAllByUserID(userID int64) error
 	DeleteByUserID(userID int64) error
 	DeleteExpiredTokens(before time.Time) error
@@ -81,6 +82,16 @@ func (r *userTokenRepository) RevokeByUUID(tokenUUID uuid.UUID) error {
 	return r.DB().Model(&UserToken{}).
 		Where("user_token_uuid = ?", tokenUUID).
 		Update("is_revoked", true).Error
+}
+
+// ConsumeByUUID spends a single-use token with a compare-and-set and reports
+// whether this call was the one that spent it. Of two requests racing on one
+// magic link, reset link or verification code, only one gets true (AUN-010).
+func (r *userTokenRepository) ConsumeByUUID(tokenUUID uuid.UUID) (bool, error) {
+	res := r.DB().Model(&UserToken{}).
+		Where("user_token_uuid = ? AND is_revoked = false", tokenUUID).
+		Update("is_revoked", true)
+	return res.RowsAffected == 1, res.Error
 }
 
 func (r *userTokenRepository) RevokeAllByUserID(userID int64) error {

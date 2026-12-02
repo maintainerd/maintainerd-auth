@@ -255,10 +255,12 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			}
 		}
 
-		// Revoke the reset token
-		txErr = txUserTokenRepo.RevokeByUUID(userToken.UserTokenUUID)
-		if txErr != nil {
+		// Spend the reset token with a compare-and-set, so a concurrent reset with
+		// the same link loses (AUN-010).
+		if spent, txErr := txUserTokenRepo.ConsumeByUUID(userToken.UserTokenUUID); txErr != nil {
 			return apperror.NewInternal("failed to revoke reset token", txErr)
+		} else if !spent {
+			return apperror.NewUnauthorized("this link or code has already been used")
 		}
 
 		// Revoke all other password reset tokens for this user

@@ -1332,6 +1332,43 @@ func TestLoginWithMagicLink_RevokeByUUIDError(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
+// AUN-010: two requests racing on one link both pass the is_revoked = false
+// lookup; the one whose compare-and-set loses must not get a session.
+func TestLoginWithMagicLink_AlreadySpentByConcurrentRequest(t *testing.T) {
+	token := "valid-magic-link-token-0000000000000000000000000000000000000000000000000000"
+	tokenHash := hashUserBearerToken(token)
+	clientID := "test-client"
+
+	gormDB, mock := newMockGormDBRegex(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT \* FROM "user_tokens" WHERE .+`).
+		WithArgs("user:magic_link", tokenHash).
+		WillReturnRows(sqlmock.NewRows([]string{"user_token_id", "user_token_uuid", "user_id", "token_type", "token", "expires_at", "is_revoked", "ip_address", "user_agent", "last_used_at", "idle_timeout_seconds", "absolute_expires_at", "created_at", "updated_at"}).
+			AddRow(1, uuid.New(), int64(1), "user:magic_link", tokenHash, time.Now().Add(time.Hour), false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
+	mock.ExpectRollback()
+
+	clientRepo := &mockClientRepo{
+		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil },
+	}
+	userRepo := &mockUserRepo{
+		findByIDFn: func(_ any, _ ...string) (*User, error) {
+			return &User{UserID: 1, TenantID: 1, UserUUID: uuid.New(), Email: "test@example.com", Username: "testuser", Status: shared.StatusActive}, nil
+		},
+	}
+	userIdentityRepo := &mockUserIdentityRepo{
+		findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-123"}, nil },
+	}
+	userTokenRepo := &mockUserTokenRepo{consumeByUUIDFn: func(uuid.UUID) (bool, error) { return false, nil }}
+
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, userIdentityRepo, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{})
+	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
+
+	require.Error(t, err)
+	assert.Nil(t, resp)
+	assert.Contains(t, err.Error(), "already been used")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
 // ---------------------------------------------------------------------------
 // TestLoginWithMagicLink_UpdateByIDError
 // ---------------------------------------------------------------------------

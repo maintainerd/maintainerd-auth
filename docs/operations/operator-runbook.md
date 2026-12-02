@@ -122,8 +122,18 @@ Or in Kubernetes: `kubectl scale deployment auth --replicas=3`
 ### Connection pooling with PgBouncer
 
 For production deployments with multiple app instances, front Postgres with
-PgBouncer in transaction mode to reduce connection overhead. Size per-instance
-`DB_MAX_OPEN_CONNS` as:
+PgBouncer in transaction mode to reduce connection overhead.
+
+PgBouncer requirements:
+- Startup migrations hold a **session-level** advisory lock on one pinned
+  connection for the whole run. Transaction pooling does not keep a session, so
+  point the instances at Postgres directly (or a session-mode pool) while they
+  migrate, or run one instance against Postgres directly for the release.
+- The DSN sends `options='-c statement_timeout=…'`. Add
+  `ignore_startup_parameters = options` to PgBouncer and set
+  `statement_timeout` on the database role instead.
+
+Size per-instance `DB_MAX_OPEN_CONNS` as:
 
 ```
 DB_MAX_OPEN_CONNS = (max_connections − reserved) / instance_count

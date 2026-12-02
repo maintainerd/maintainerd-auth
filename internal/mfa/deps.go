@@ -22,6 +22,8 @@ type User struct {
 	FirstMFAEnrolledAt *time.Time `gorm:"column:first_mfa_enrolled_at"`
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (User) TableName() string { return "users" }

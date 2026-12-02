@@ -28,6 +28,8 @@ type Branding struct {
 	Metadata          datatypes.JSON `gorm:"column:metadata;type:jsonb;default:'{}'"`
 	CreatedAt         time.Time      `gorm:"column:created_at;autoCreateTime"`
 	UpdatedAt         time.Time      `gorm:"column:updated_at;autoUpdateTime"`
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Branding) TableName() string { return "branding" }

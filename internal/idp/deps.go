@@ -21,6 +21,8 @@ type Tenant struct {
 	IsSystem    bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Tenant) TableName() string { return "tenants" }
@@ -76,6 +78,8 @@ type User struct {
 	UserIdentities  []UserIdentity `gorm:"foreignKey:UserID;references:UserID"`
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (User) TableName() string { return "users" }
@@ -97,6 +101,8 @@ type Client struct {
 	Tenant             *Tenant `gorm:"foreignKey:TenantID;references:TenantID"`
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Client) TableName() string { return "clients" }
@@ -132,6 +138,8 @@ type ClientURI struct {
 	Type          string    `gorm:"column:type"`
 	CreatedAt     time.Time `gorm:"column:created_at"`
 	UpdatedAt     time.Time `gorm:"column:updated_at"`
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (ClientURI) TableName() string { return "client_uris" }
@@ -143,6 +151,8 @@ type Branding struct {
 	BrandingUUID uuid.UUID `gorm:"column:branding_uuid"`
 	TenantID     int64     `gorm:"column:tenant_id"`
 	Name         string    `gorm:"column:name"`
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Branding) TableName() string { return "branding" }

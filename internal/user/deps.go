@@ -44,6 +44,8 @@ type Tenant struct {
 	Metadata    datatypes.JSON
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Tenant) TableName() string { return "tenants" }
@@ -153,6 +155,8 @@ type Client struct {
 	// clients has no identity_provider_id (connections live in
 	// client_identity_providers), so this is never loaded (DAT-019).
 	IdentityProvider *IdentityProvider `gorm:"-"`
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Client) TableName() string { return "clients" }
@@ -186,6 +190,8 @@ type IdentityProvider struct {
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 	Tenant               *Tenant `gorm:"foreignKey:TenantID;references:TenantID"`
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (IdentityProvider) TableName() string { return "identity_providers" }

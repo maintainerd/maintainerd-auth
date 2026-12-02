@@ -32,6 +32,8 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 		Nonce:               r.FormValue("nonce"),
 		CodeChallenge:       r.FormValue("code_challenge"),
 		CodeChallengeMethod: r.FormValue("code_challenge_method"),
+		Audience:            r.FormValue("audience"),
+		Resource:            r.FormValue("resource"),
 	}
 
 	// Credentials first: a client_secret_basic client sends client_id only in the

@@ -37,6 +37,9 @@ type OAuthBrokerSession struct {
 	AppNonce               *string        `gorm:"column:app_nonce"`
 	AppCodeChallenge       *string        `gorm:"column:app_code_challenge"`
 	AppCodeChallengeMethod *string        `gorm:"column:app_code_challenge_method"`
+	// AppAudience is the API identifier resolved from the authorize request's
+	// audience/resource, so the code issued on the callback is for that API.
+	AppAudience *string `gorm:"column:app_audience"`
 
 	// OAuth #2 (maintainerd → provider) correlation.
 	IdpState        string  `gorm:"column:idp_state;uniqueIndex;not null"`

@@ -54,6 +54,9 @@ type OAuthTokenService interface {
 	// required per RFC 7662 §2.1. Returns active=false for invalid, expired,
 	// or revoked tokens without revealing the reason.
 	Introspect(ctx context.Context, req OAuthIntrospectRequestDTO, creds OAuthClientCredentials) (*OAuthIntrospectResponseDTO, *apperror.OAuthError)
+	// IntrospectAsClient introspects for a caller whose client identity is
+	// already verified (the gRPC bearer), so no client credential is presented.
+	IntrospectAsClient(ctx context.Context, req OAuthIntrospectRequestDTO, clientIdentifier string) (*OAuthIntrospectResponseDTO, *apperror.OAuthError)
 
 	// SetClientPermissionResolver injects the permission resolver for M2M
 	// client_credentials tokens.
@@ -839,10 +842,33 @@ func (s *oauthTokenService) Introspect(ctx context.Context, req OAuthIntrospectR
 	if oerr != nil {
 		return nil, oerr
 	}
+	// RFC 7662 §2.1: the caller is a protected resource. A public client
+	// authenticates with nothing but its public client_id, so it is refused.
+	if client.TokenEndpointAuthMethod == TokenAuthMethodNone {
+		return nil, apperror.NewOAuthInvalidClient("public clients cannot introspect tokens")
+	}
+	return s.introspectFor(ctx, req, client)
+}
 
-	// Try to validate as a JWT (access token or ID token).
+// IntrospectAsClient implements OAuthTokenService.
+func (s *oauthTokenService) IntrospectAsClient(ctx context.Context, req OAuthIntrospectRequestDTO, clientIdentifier string) (*OAuthIntrospectResponseDTO, *apperror.OAuthError) {
+	client, err := findActiveClientByIdentifier(s.db, clientIdentifier)
+	if err != nil || client == nil {
+		return nil, apperror.NewOAuthInvalidClient("client authentication failed")
+	}
+	return s.introspectFor(ctx, req, client)
+}
+
+func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospectRequestDTO, client *Client) (*OAuthIntrospectResponseDTO, *apperror.OAuthError) {
+	_, span := otel.Tracer("service").Start(ctx, "oauth_token.introspect_for")
+	defer span.End()
+
+	// Access tokens only: an ID token is a receipt handed to relying parties,
+	// never an active credential, and a JWT refresh token is answered from its
+	// stored row below.
 	claims, err := oauthTokenValidateTokenWithContext(ctx, req.Token)
-	if err == nil && claims != nil {
+	tokenType, _ := claims["token_type"].(string)
+	if err == nil && claims != nil && jwt.IsAccessTokenType(tokenType) {
 		// The authenticated caller used to be discarded, so this endpoint reported
 		// active=true plus sub, scope and client_id for ANY token this server ever
 		// signed — every tenant's tokens are signed with the same key, so tenant A
@@ -857,6 +883,9 @@ func (s *oauthTokenService) Introspect(ctx context.Context, req OAuthIntrospectR
 		resp := &OAuthIntrospectResponseDTO{
 			Active:    true,
 			TokenType: "Bearer",
+		}
+		if tokenType == jwt.TokenTypeDPoP {
+			resp.TokenType = jwt.TokenTypeDPoP
 		}
 		if sub, ok := claims["sub"].(string); ok {
 			resp.Sub = sub
@@ -1158,7 +1187,14 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 // login — the OAuth layer only reads them. Returns an error if no identity
 // exists, since a user must have an identity to participate in an OAuth flow.
 func (s *oauthTokenService) resolveUserSub(userID, clientID int64) (string, error) {
-	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(userID, clientID)
+	return resolveUserSub(s.userIdentityRepo, userID, clientID)
+}
+
+// resolveUserSub is shared by every user grant (code, refresh, device, CIBA),
+// so one user carries one sub per client and an unreachable provider mints
+// nothing (OAU-009).
+func resolveUserSub(repo UserIdentityRepository, userID, clientID int64) (string, error) {
+	identity, err := repo.FindByUserIDAndClientReachable(userID, clientID)
 	if err != nil {
 		return "", err
 	}

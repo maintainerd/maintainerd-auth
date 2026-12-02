@@ -348,6 +348,12 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
+	sub, err := resolveUserSub(s.userIdentityRepo, user.UserID, record.ClientID)
+	if err != nil {
+		span.RecordError(err)
+		return nil, apperror.NewOAuthInvalidGrant("the user has no identity reachable by this client")
+	}
+
 	// Look up the user identity for this client's identity provider.
 	providerID := tokenRealm(record.Client)
 
@@ -356,7 +362,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 
 	accessToken, err := jwt.GenerateAccessTokenWithOptionsContext(
 		ctx,
-		user.UserUUID.String(),
+		sub,
 		strings.Join([]string(record.Scope), " "),
 		issuer,
 		// aud = the client, the rule every user grant follows when no API was

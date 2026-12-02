@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -113,6 +114,14 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 		return nil, apperror.NewOAuthInvalidRequest("redirect_uri uses a forbidden scheme")
 	}
 
+	// /authorize replaces its query with the pushed request (RFC 9126 §4), so
+	// the API audience must be validated and stored here or it is lost.
+	audience, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	if oerr != nil {
+		span.SetStatus(codes.Error, "invalid audience")
+		return nil, oerr
+	}
+
 	// Generate a unique request_uri token and hash it for storage.
 	rawToken, err := crypto.GenerateRandomString(parRequestLength)
 	if err != nil {
@@ -131,6 +140,7 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 		Scope:               parseScopeFields(req.Scope),
 		CodeChallenge:       req.CodeChallenge,
 		CodeChallengeMethod: req.CodeChallengeMethod,
+		Audience:            ptr.PtrOrNil(audience),
 		ExpiresAt:           time.Now().Add(parRequestTTL),
 	}
 	if req.State != "" {
@@ -220,6 +230,7 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 		Nonce:               nonce,
 		CodeChallenge:       parReq.CodeChallenge,
 		CodeChallengeMethod: parReq.CodeChallengeMethod,
+		Audience:            ptrOrEmpty(parReq.Audience),
 	}, nil
 }
 
@@ -251,16 +262,20 @@ func (s *oauthPARService) resolveAndAuthenticateClient(creds OAuthClientCredenti
 	return &client, nil
 }
 
+// validateClientRedirectURI is the one redirect_uri check for /authorize and
+// PAR, so both honour the RFC 8252 loopback-port rule (OAU-018).
 func validateClientRedirectURI(client *Client, redirectURI string) *apperror.OAuthError {
-	if client.ClientURIs == nil {
-		return apperror.NewOAuthInvalidRequest("no redirect URIs registered for this client")
-	}
-	for _, uri := range *client.ClientURIs {
-		if uri.Type == shared.ClientURITypeRedirect && uri.URI == redirectURI {
-			return nil
+	var uris []clientpkg.RedirectURIMatch
+	if client.ClientURIs != nil {
+		uris = make([]clientpkg.RedirectURIMatch, len(*client.ClientURIs))
+		for i, u := range *client.ClientURIs {
+			uris[i] = clientpkg.RedirectURIMatch{URI: u.URI, Type: u.Type}
 		}
 	}
-	return apperror.NewOAuthInvalidRequest("redirect_uri does not match any registered redirect URIs")
+	if err := clientpkg.MatchClientRedirectURI(uris, redirectURI); err != nil {
+		return apperror.NewOAuthInvalidRequest(err.Error())
+	}
+	return nil
 }
 
 func resolveClientIdentifier(client *Client) string {

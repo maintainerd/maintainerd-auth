@@ -46,6 +46,7 @@ func TestOAuthRoutesMountEndpoints(t *testing.T) {
 		{http.MethodPost, "/oauth/consent"},
 		{http.MethodPost, "/oauth/token"},
 		{http.MethodPost, "/oauth/revoke"},
+		{http.MethodPost, "/oauth/introspect"},
 		{http.MethodGet, "/oauth/connections"},
 		{http.MethodGet, "/oauth/userinfo"},
 		{http.MethodGet, "/oauth/consent/grants"},
@@ -213,13 +214,13 @@ func TestPublicDiscoveryOmitsControlPlaneOnlyEndpoints(t *testing.T) {
 			"openid-configuration",
 			h.Discovery,
 			"/.well-known/openid-configuration",
-			[]string{"registration_endpoint", "introspection_endpoint"},
+			[]string{"registration_endpoint"},
 		},
 		{
 			"oauth-authorization-server",
 			h.AuthorizationServerMetadata,
 			"/.well-known/oauth-authorization-server",
-			[]string{"registration_endpoint", "introspection_endpoint"},
+			[]string{"registration_endpoint"},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

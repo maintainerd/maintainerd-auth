@@ -12,6 +12,12 @@ type testOAuthTokenService struct {
 	introspectFn func(ctx context.Context, req OAuthIntrospectRequestDTO, creds OAuthClientCredentials) (*OAuthIntrospectResponseDTO, *apperror.OAuthError)
 }
 
+// IntrospectAsClient is what the gRPC handler calls; it runs the same fake with
+// the verified client as the credential, so tests can see which client it was.
+func (m *testOAuthTokenService) IntrospectAsClient(ctx context.Context, req OAuthIntrospectRequestDTO, clientID string) (*OAuthIntrospectResponseDTO, *apperror.OAuthError) {
+	return m.introspectFn(ctx, req, OAuthClientCredentials{ClientID: clientID})
+}
+
 func (m *testOAuthTokenService) Exchange(ctx context.Context, req OAuthTokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError) {
 	return nil, nil
 }

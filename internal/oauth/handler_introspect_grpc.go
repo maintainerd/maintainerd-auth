@@ -4,6 +4,7 @@ import (
 	"context"
 
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
 type OAuthIntrospectionGRPCHandler struct {
@@ -16,10 +17,17 @@ func NewOAuthIntrospectionGRPCHandler(svc OAuthTokenService) *OAuthIntrospection
 }
 
 func (h *OAuthIntrospectionGRPCHandler) Introspect(ctx context.Context, req *authv1.IntrospectRequest) (*authv1.IntrospectResponse, error) {
-	result, oerr := h.svc.Introspect(ctx, OAuthIntrospectRequestDTO{
+	// The caller is the client of the bearer the gRPC interceptor verified.
+	// Passing no client at all failed client authentication, so every token
+	// came back inactive (TOK-007).
+	clientID := ""
+	if claims := middleware.JWTClaimsFromContext(ctx); claims != nil {
+		clientID = claims.ClientID
+	}
+	result, oerr := h.svc.IntrospectAsClient(ctx, OAuthIntrospectRequestDTO{
 		Token:         req.GetToken(),
 		TokenTypeHint: req.GetTokenTypeHint(),
-	}, OAuthClientCredentials{})
+	}, clientID)
 	if oerr != nil {
 		return &authv1.IntrospectResponse{Active: false}, nil
 	}

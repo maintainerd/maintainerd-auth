@@ -1,0 +1,66 @@
+package oauth
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// OAU-007: an access token is not an id_token_hint, so presenting one must not
+// identify (and log out) the user.
+func TestOAuthSessionService_EndSession_HintMustBeIDToken(t *testing.T) {
+	initTestJWTKeysService(t)
+	ctx := context.Background()
+	lookups := 0
+	svc := newOAuthSessionSvc(nil,
+		&mockUserRepo{findBySubAndClientIDFn: func(string, string) (*User, error) {
+			lookups++
+			return &User{UserID: 42, UserUUID: uuid.New()}, nil
+		}},
+		&mockOAuthRefreshTokenRepo{}, &mockAuthEventService{})
+
+	accessToken, err := jwt.GenerateAccessToken("user-sub", "openid", "https://auth.example.com", "my-client", "my-client", "default-provider")
+	require.NoError(t, err)
+	_, oerr := svc.EndSession(ctx, OAuthEndSessionRequestDTO{IDTokenHint: accessToken, ClientID: "my-client"})
+	require.Nil(t, oerr)
+	assert.Zero(t, lookups, "an access token must not identify the user to log out")
+
+	idToken, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub", "https://auth.example.com", "my-client", "default-provider", &jwt.UserProfile{}, "", nil)
+	require.NoError(t, err)
+	_, oerr = svc.EndSession(ctx, OAuthEndSessionRequestDTO{IDTokenHint: idToken, ClientID: "my-client"})
+	require.Nil(t, oerr)
+	assert.Equal(t, 1, lookups)
+}
+
+// OAU-007: end_session is reached without an access token; behind the JWT gate
+// an expired cookie answered 401 JSON and nothing was logged out.
+func TestOAuthPublicRoute_EndSessionNeedsNoAccessToken(t *testing.T) {
+	r := chi.NewRouter()
+	OAuthPublicRoute(r,
+		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
+		NewOAuthConnectionsHandler(nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, &dpop.NonceManager{}, nil),
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
+		NewOAuthConsentHandler(&mockOAuthConsentService{}),
+		NewOAuthUserInfoHandler(),
+		NewOAuthPARHandler(&mockOAuthPARService{}),
+		NewOAuthDeviceHandler(&mockOAuthDeviceService{}),
+		NewOAuthSessionHandler(&mockOAuthSessionService{}),
+		NewOAuthCIBAHandler(&mockOAuthCIBAService{}),
+		NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
+		nil, nil, nil, nil,
+	)
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(method, "/oauth/end_session", nil))
+		assert.Equal(t, http.StatusOK, w.Code, method)
+	}
+}

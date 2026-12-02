@@ -25,6 +25,7 @@ const (
 // OWASP Logging Vocabulary event type constants for the AUTHN category.
 const (
 	AuthEventTypeMFAEnrolled           = "authn_mfa_enrolled"
+	AuthEventTypeMFAReset              = "authn_mfa_reset"
 	AuthEventTypeMFATrustedDeviceTrust = "authn_mfa_trusted_device_trust"
 	AuthEventTypeMFATrustedDeviceSkip  = "authn_mfa_trusted_device_skip"
 	AuthEventTypeLoginSuccess          = "authn_login_success"

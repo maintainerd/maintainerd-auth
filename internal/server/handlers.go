@@ -193,6 +193,8 @@ func initHandlers(application *Application) *handlers {
 	// Granting a keyless-auth trust rule is at least as audit-worthy as using one;
 	// this handler was the only write-path handler missing from this block.
 	h.wif.SetAuditLogger(al)
+	// Admin MFA resets of another user (PLT-013).
+	h.mfa.SetAuditLogger(al)
 
 	// Wire resource-side DPoP enforcement (RFC 9449 §7.1). Tokens were already
 	// issued with a cnf.jkt binding, but nothing verified it: a bound token was

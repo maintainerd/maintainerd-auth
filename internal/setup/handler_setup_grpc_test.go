@@ -231,3 +231,26 @@ func TestSetupGRPCHandlerHelpers(t *testing.T) {
 	assert.Nil(t, tenantMetadataDTO(nil))
 	assert.Nil(t, structMap(nil))
 }
+
+// TEN-020: the gRPC setup handlers apply the same DTO validation as REST, and the
+// system tenant name may not be a reserved slug, or every later tenant edit fails.
+func TestSetupGRPCHandler_ValidatesRequests(t *testing.T) {
+	called := false
+	h := NewSetupGRPCHandler(&mockSetupService{
+		createTenantFn: func(CreateTenantRequestDTO) (*CreateTenantResponseDTO, error) { called = true; return nil, nil },
+		createAdminFn:  func(CreateAdminRequestDTO) (*CreateAdminResponseDTO, error) { called = true; return nil, nil },
+		registerControlServiceFn: func(RegisterControlServiceRequestDTO) (*RegisterControlServiceResponseDTO, error) {
+			called = true
+			return nil, nil
+		},
+	})
+	for _, name := range []string{"My Company", "admin", "console"} {
+		_, err := h.CreateTenant(context.Background(), &authv1.CreateTenantRequest{Name: name, DisplayName: "Acme"})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), name)
+	}
+	_, err := h.CreateAdmin(context.Background(), &authv1.CreateAdminRequest{Username: "admin", Password: "secret123", Email: "not-an-email"})
+	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	_, err = h.RegisterControlService(context.Background(), &authv1.RegisterControlServiceRequest{Name: "core:*", DisplayName: "Core"})
+	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	assert.False(t, called, "invalid requests must not reach the service")
+}

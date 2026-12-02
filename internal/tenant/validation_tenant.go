@@ -51,6 +51,14 @@ func validateTenantSlug(name string) error {
 	return nil
 }
 
+// IsReservedSlug reports whether name would shadow a platform host. Setup
+// applies it to the system tenant's name too, or the install could never save a
+// tenant edit (TEN-020).
+func IsReservedSlug(name string) bool {
+	_, reserved := reservedTenantSlugs[name]
+	return reserved
+}
+
 // reservedSlugRule is an ozzo-validation rule that rejects reserved tenant slugs
 // at the DTO layer (before the request reaches the service).
 func reservedSlugRule(value any) error {

@@ -22,6 +22,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/geoip"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -133,6 +134,9 @@ func (c *listenerChecker) HasAnyActiveListener(tenantID int64) (bool, error) {
 }
 
 func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Cache, redisClient *redis.Client) (*svcs, error) {
+	// The one access-token minter every login, grant and exchange flow uses (ARC-022).
+	tokenMinter := jwt.Minter{}
+
 	// Create event infrastructure first — write gate, relay, event service
 	lc := &listenerChecker{
 		webhookEndpointRepo: r.webhookEndpointRepo,
@@ -363,13 +367,13 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		authorizationService:         iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo),
 		oauthAuthorizeService:        oauth.NewOAuthAuthorizeService(db, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), r.securitySettingRepo),
 		oauthConnectionsService:      oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
-		oauthTokenService:            oauth.NewOAuthTokenService(db, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, r.securitySettingRepo),
+		oauthTokenService:            oauth.NewOAuthTokenService(db, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, r.securitySettingRepo),
 		oauthConsentService:          oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
 		oauthPARService:              oauth.NewOAuthPARService(db, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, r.securitySettingRepo),
-		oauthDeviceService:           oauth.NewOAuthDeviceService(db, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, r.securitySettingRepo),
+		oauthDeviceService:           oauth.NewOAuthDeviceService(db, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
 		oauthTokenExchangeService:    oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, oauthUserRepo, authEventSvc, r.tokenExchangeRepo, r.securitySettingRepo),
 		oauthSessionService:          oauth.NewOAuthSessionService(db, oauthClientRepo, oauthUserRepo, logoutRefreshRepo, authEventSvc),
-		oauthCIBAService:             oauth.NewOAuthCIBAService(db, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, r.securitySettingRepo),
+		oauthCIBAService:             oauth.NewOAuthCIBAService(db, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               user.NewAccountService(db, r.userRepo, r.userTokenRepo, r.profileRepo, r.userSettingRepo, userRoleRepo, userClientRepo, userBackupCodeRepo, r.userIdentityRepo, userIDPRepo, authEventSvc, r.securitySettingRepo, r.smsOtpRepo, r.userPasswordHistoryRepo, userSvc, sessionRevokerAdapter{sessions: userSessionRepo}, refreshRevoker),
 		smsLoginService:              authn.NewSMSLoginService(db, newAuthnUserRepoAdapter(r.userRepo), r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, sessionSvc, r.securitySettingRepo),

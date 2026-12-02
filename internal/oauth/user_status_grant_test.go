@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 	"time"
 
@@ -102,7 +103,8 @@ func TestTokenGrants_RefuseInactiveUserOrEndedSession(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectDeviceClientLookup(mock)
 		svc := &oauthDeviceService{
-			db: db, clientRepo: &mockClientRepo{},
+			minter: jwt.Minter{},
+			db:     db, clientRepo: &mockClientRepo{},
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{findByDeviceCodeHashFn: func(string) (*OAuthDeviceCode, error) {
 				return &OAuthDeviceCode{OAuthDeviceCodeID: 1, ClientID: 10, TenantID: 1, UserID: &userID,
 					Scope: parseScopeFields("openid"), Status: DeviceCodeStatusApproved, Interval: 5,
@@ -120,7 +122,8 @@ func TestTokenGrants_RefuseInactiveUserOrEndedSession(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectCIBAClientLookup(mock)
 		svc := &oauthCIBAService{
-			db: db, clientRepo: &mockClientRepo{},
+			minter: jwt.Minter{},
+			db:     db, clientRepo: &mockClientRepo{},
 			cibaRepo: &mockOAuthCIBARepo{findCIBAReqByHashFn: func(string) (*OAuthCIBARequest, error) {
 				return &OAuthCIBARequest{OAuthCIBARRequestID: 1, ClientID: 10, TenantID: 1, UserID: &userID,
 					Scope: parseScopeFields("openid"), Status: CIBAStatusApproved, Interval: 5,

@@ -36,7 +36,7 @@ func newOAuthTokenSvc(
 	userIdentityRepo *mockUserIdentityRepo,
 	authEventSvc *mockAuthEventService,
 ) OAuthTokenService {
-	return NewOAuthTokenService(db, clientRepo, authCodeRepo, refreshTokenRepo, userRepo, userIdentityRepo, authEventSvc, cache.NopJTIDenylister{})
+	return NewOAuthTokenService(db, clientRepo, authCodeRepo, refreshTokenRepo, userRepo, userIdentityRepo, authEventSvc, cache.NopJTIDenylister{}, jwt.Minter{})
 }
 
 type recordingJTIDenylister struct {
@@ -677,11 +677,9 @@ func TestOAuthTokenService_Exchange(t *testing.T) {
 
 	t.Run("authorization_code — token generation error", func(t *testing.T) {
 		initTestJWTKeysService(t)
-		orig := oauthTokenGenerateAccessTokenWithOptionsContext
-		defer func() { oauthTokenGenerateAccessTokenWithOptionsContext = orig }()
-		oauthTokenGenerateAccessTokenWithOptionsContext = func(context.Context, string, string, string, string, string, string, *jwt.AccessTokenOptions) (string, error) {
+		failMint := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
 			return "", errors.New("token error")
-		}
+		}}
 
 		verifier := "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 		challenge := crypto.ComputeS256Challenge(verifier)
@@ -717,6 +715,7 @@ func TestOAuthTokenService_Exchange(t *testing.T) {
 				},
 			},
 			&mockAuthEventService{})
+		svc.(*oauthTokenService).minter = failMint
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
 			GrantType:    "authorization_code",
@@ -1431,11 +1430,9 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 
 	t.Run("generateTokens returns OAuth error in transaction", func(t *testing.T) {
 		initTestJWTKeysService(t)
-		orig := oauthTokenGenerateAccessTokenWithOptionsContext
-		defer func() { oauthTokenGenerateAccessTokenWithOptionsContext = orig }()
-		oauthTokenGenerateAccessTokenWithOptionsContext = func(context.Context, string, string, string, string, string, string, *jwt.AccessTokenOptions) (string, error) {
+		failMint := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
 			return "", errors.New("token error")
-		}
+		}}
 
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows())
@@ -1467,6 +1464,7 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 				},
 			},
 			&mockAuthEventService{})
+		svc.(*oauthTokenService).minter = failMint
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
 			GrantType:    "refresh_token",
@@ -1728,11 +1726,9 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 
 	t.Run("access token generation error", func(t *testing.T) {
 		initTestJWTKeysService(t)
-		orig := oauthTokenGenerateAccessTokenWithOptionsContext
-		defer func() { oauthTokenGenerateAccessTokenWithOptionsContext = orig }()
-		oauthTokenGenerateAccessTokenWithOptionsContext = func(context.Context, string, string, string, string, string, string, *jwt.AccessTokenOptions) (string, error) {
+		failMint := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
 			return "", errors.New("token error")
-		}
+		}}
 
 		db, mock := newMockDB(t)
 		rows := sqlmock.NewRows([]string{
@@ -1753,6 +1749,7 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{})
+		svc.(*oauthTokenService).minter = failMint
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
 			GrantType: "client_credentials",
@@ -1900,6 +1897,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 
 		denylist := &recordingJTIDenylister{}
 		svc := &oauthTokenService{
+			minter:           jwt.Minter{},
 			db:               db,
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
@@ -1926,6 +1924,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 		require.NoError(t, err)
 
 		svc := &oauthTokenService{
+			minter:           jwt.Minter{},
 			db:               db,
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
@@ -1950,6 +1949,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 		require.NoError(t, err)
 
 		svc := &oauthTokenService{
+			minter:           jwt.Minter{},
 			db:               db,
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
@@ -1974,6 +1974,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 		clientID := "my-client"
 		denylist := &recordingJTIDenylister{}
 		svc := &oauthTokenService{
+			minter:           jwt.Minter{},
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			jtiDenylist:      denylist,
 		}
@@ -1999,6 +2000,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 		clientID := "my-client"
 		denylist := &recordingJTIDenylister{}
 		svc := &oauthTokenService{
+			minter:           jwt.Minter{},
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			jtiDenylist:      denylist,
 		}
@@ -2028,6 +2030,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 
 		denylist := &recordingJTIDenylister{}
 		svc := &oauthTokenService{
+			minter:           jwt.Minter{},
 			db:               db,
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
@@ -2065,6 +2068,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 
 		denylist := &recordingJTIDenylister{}
 		svc := &oauthTokenService{
+			minter:           jwt.Minter{},
 			db:               db,
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
@@ -2102,6 +2106,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 
 		denylist := &recordingJTIDenylister{}
 		svc := &oauthTokenService{
+			minter:           jwt.Minter{},
 			db:               db,
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
@@ -2370,6 +2375,7 @@ func TestResolveUserSub(t *testing.T) {
 	t.Run("returns identity sub", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthTokenService{
+			minter:   jwt.Minter{},
 			db:       db,
 			userRepo: &mockUserRepo{},
 			userIdentityRepo: &mockUserIdentityRepo{
@@ -2386,7 +2392,8 @@ func TestResolveUserSub(t *testing.T) {
 	t.Run("error when no identity exists", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthTokenService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			userIdentityRepo: &mockUserIdentityRepo{
 				findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) {
 					return nil, nil // no identity found
@@ -2401,6 +2408,7 @@ func TestResolveUserSub(t *testing.T) {
 	t.Run("identity lookup error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthTokenService{
+			minter:   jwt.Minter{},
 			db:       db,
 			userRepo: &mockUserRepo{},
 			userIdentityRepo: &mockUserIdentityRepo{
@@ -2417,7 +2425,7 @@ func TestResolveUserSub(t *testing.T) {
 // ── TestRefreshTokenTTL ─────────────────────────────────────────────────────
 
 func TestRefreshTokenTTL(t *testing.T) {
-	svc := &oauthTokenService{}
+	svc := &oauthTokenService{minter: jwt.Minter{}}
 
 	t.Run("uses client override", func(t *testing.T) {
 		ttl := 3600
@@ -2449,7 +2457,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 		IsEmailVerified: true,
 		Fullname:        "Test User",
 	}
-	svc := &oauthTokenService{}
+	svc := &oauthTokenService{minter: jwt.Minter{}}
 
 	t.Run("access token auth context", func(t *testing.T) {
 		initTestJWTKeysService(t)
@@ -2481,7 +2489,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 	t.Run("access token carries only requested API audience permissions", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
-		svcWithDB := &oauthTokenService{db: db}
+		svcWithDB := &oauthTokenService{minter: jwt.Minter{}, db: db}
 		admin := &User{
 			UserID:   42,
 			UserUUID: uuid.New(),
@@ -2600,6 +2608,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 	t.Run("refresh token create error", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		svc := &oauthTokenService{
+			minter: jwt.Minter{},
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{
 				createFn: func(_ *OAuthRefreshToken) (*OAuthRefreshToken, error) {
 					return nil, errors.New("create error")
@@ -2832,7 +2841,7 @@ func TestClientHasGrant(t *testing.T) {
 func TestAuthenticateClient(t *testing.T) {
 	t.Run("empty client_id", func(t *testing.T) {
 		db, _ := newMockDB(t)
-		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{minter: jwt.Minter{}, db: db, authEventService: &mockAuthEventService{}}
 		_, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -2841,7 +2850,7 @@ func TestAuthenticateClient(t *testing.T) {
 	t.Run("client not found", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientNotFound(mock)
-		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{minter: jwt.Minter{}, db: db, authEventService: &mockAuthEventService{}}
 		_, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "unknown"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -2850,7 +2859,7 @@ func TestAuthenticateClient(t *testing.T) {
 	t.Run("db error", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnError(errors.New("connection error"))
-		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{minter: jwt.Minter{}, db: db, authEventService: &mockAuthEventService{}}
 		_, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "x"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
@@ -2859,7 +2868,7 @@ func TestAuthenticateClient(t *testing.T) {
 	t.Run("public client — no secret required", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows()) // token_endpoint_auth_method = "none"
-		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{minter: jwt.Minter{}, db: db, authEventService: &mockAuthEventService{}}
 		client, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
 		require.NotNil(t, client)
@@ -2884,7 +2893,7 @@ func TestAuthenticateClient(t *testing.T) {
 			true, time.Now(), time.Now(),
 		)
 		expectClientLookup(mock, rows)
-		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{minter: jwt.Minter{}, db: db, authEventService: &mockAuthEventService{}}
 		client, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "my-client", ClientSecret: secret})
 		require.Nil(t, oerr)
 		require.NotNil(t, client)
@@ -2939,7 +2948,7 @@ func TestAuthenticateClient(t *testing.T) {
 			true, time.Now(), time.Now(),
 		)
 		expectClientLookup(mock, rows)
-		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{minter: jwt.Minter{}, db: db, authEventService: &mockAuthEventService{}}
 		client, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "my-client", ClientSecret: secret})
 		require.Nil(t, oerr)
 		require.NotNil(t, client)
@@ -2961,7 +2970,7 @@ func TestAuthenticateClient(t *testing.T) {
 			true, time.Now(), time.Now(),
 		)
 		expectClientLookup(mock, rows)
-		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{minter: jwt.Minter{}, db: db, authEventService: &mockAuthEventService{}}
 		_, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -2978,4 +2987,13 @@ type staticPermResolver []string
 
 func (s staticPermResolver) ResolvePermissions(context.Context, int64, string) ([]string, error) {
 	return s, nil
+}
+
+// ARC-022: the realm (provider_id) of an OAuth token is the tenant slug, else
+// "tenant:<id>" — the same value token exchange binds a subject token to.
+func TestTokenRealm(t *testing.T) {
+	assert.Equal(t, "acme", tokenRealm(&Client{TenantID: 1, Tenant: &Tenant{Identifier: "acme"}}))
+	assert.Equal(t, "tenant:1", tokenRealm(&Client{TenantID: 1}))
+	assert.Equal(t, "tenant:1", tokenRealm(&Client{TenantID: 1, Tenant: &Tenant{Identifier: " "}}))
+	assert.Equal(t, "", tokenRealm(nil))
 }

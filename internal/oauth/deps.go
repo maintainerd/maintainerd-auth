@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -224,6 +225,12 @@ type AccountLinkVerifier interface {
 // validating the id_token, and provisioning the user identity.
 type BrokerCallbackResolver interface {
 	ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error)
+}
+
+// AccessTokenMinter issues every access token this package hands out. It owns
+// `iss` and `aud`; wired in internal/app (ARC-022).
+type AccessTokenMinter interface {
+	MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error)
 }
 
 type ClientRepository interface {

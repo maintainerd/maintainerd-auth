@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestRefreshFamily_AbsoluteLifetime(t *testing.T) {
 	t.Run("a new family is capped at the absolute timeout", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		var created *OAuthRefreshToken
-		svc := &oauthTokenService{refreshTokenRepo: &mockOAuthRefreshTokenRepo{createFn: func(e *OAuthRefreshToken) (*OAuthRefreshToken, error) {
+		svc := &oauthTokenService{minter: jwt.Minter{}, refreshTokenRepo: &mockOAuthRefreshTokenRepo{createFn: func(e *OAuthRefreshToken) (*OAuthRefreshToken, error) {
 			created = e
 			return e, nil
 		}}}

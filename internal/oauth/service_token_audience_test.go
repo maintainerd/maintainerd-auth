@@ -41,17 +41,12 @@ func TestExchangeRefreshToken_Audience(t *testing.T) {
 		}
 	}
 
-	// captureAud swaps the mint seam for one that records the `aud` argument.
+	// captured records the `aud` of the access token the last newSvc minted.
+	var captured string
 	captureAud := func(t *testing.T) *string {
 		t.Helper()
-		var got string
-		orig := oauthTokenGenerateAccessTokenWithOptionsContext
-		t.Cleanup(func() { oauthTokenGenerateAccessTokenWithOptionsContext = orig })
-		oauthTokenGenerateAccessTokenWithOptionsContext = func(ctx context.Context, sub, scope, iss, aud, clientID, providerID string, opts *jwt.AccessTokenOptions) (string, error) {
-			got = aud
-			return orig(ctx, sub, scope, iss, aud, clientID, providerID, opts)
-		}
-		return &got
+		captured = ""
+		return &captured
 	}
 
 	newSvc := func(t *testing.T, rt *OAuthRefreshToken, created **OAuthRefreshToken) (OAuthTokenService, sqlmock.Sqlmock) {
@@ -74,6 +69,14 @@ func TestExchangeRefreshToken_Audience(t *testing.T) {
 				return &UserIdentity{Sub: "sub-1"}, nil
 			}},
 			&mockAuthEventService{})
+		svc.(*oauthTokenService).minter = &mockAccessTokenMinter{mintFn: func(ctx context.Context, req jwt.AccessTokenRequest) (string, error) {
+			tok, err := jwt.Minter{}.MintAccessToken(ctx, req)
+			if err == nil {
+				claims := mintedAccessClaims(t, tok)
+				captured, _ = claims["aud"].(string)
+			}
+			return tok, err
+		}}
 		return svc, mock
 	}
 

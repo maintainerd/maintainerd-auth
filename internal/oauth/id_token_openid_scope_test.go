@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -16,7 +17,7 @@ func TestGenerateTokens_IDTokenOnlyForOpenID(t *testing.T) {
 	initTestJWTKeysService(t)
 	client := &Client{ClientID: 10, TenantID: 1, Identifier: ptr.Ptr("my-client")}
 	user := &User{UserUUID: uuid.New(), Email: "a@b.com"}
-	svc := &oauthTokenService{}
+	svc := &oauthTokenService{minter: jwt.Minter{}}
 
 	plain, oerr := svc.generateTokens(context.Background(), "sub", user, client, "api:read", nil, "", false, nil, "", nil)
 	require.Nil(t, oerr)

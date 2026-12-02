@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"strings"
 	"testing"
 	"time"
@@ -44,6 +45,7 @@ func TestDeviceAndCIBAExchange_UnreachableIdentity(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectDeviceClientLookup(mock)
 		svc := &oauthDeviceService{
+			minter:     jwt.Minter{},
 			db:         db,
 			clientRepo: &mockClientRepo{},
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{findByDeviceCodeHashFn: func(_ string) (*OAuthDeviceCode, error) {
@@ -65,6 +67,7 @@ func TestDeviceAndCIBAExchange_UnreachableIdentity(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectCIBAClientLookup(mock)
 		svc := &oauthCIBAService{
+			minter:     jwt.Minter{},
 			db:         db,
 			clientRepo: &mockClientRepo{},
 			cibaRepo: &mockOAuthCIBARepo{findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {

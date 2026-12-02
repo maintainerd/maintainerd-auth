@@ -52,7 +52,7 @@ func (r *idpUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*idp
 	}
 	var u idp.User
 	err := r.DB().Joins("JOIN user_identities ON user_identities.user_id = users.user_id").
-		Where("users.email = ? AND user_identities.tenant_id = ?", email, tenantID).
+		Where("lower(users.email) = lower(?) AND user_identities.tenant_id = ?", email, tenantID).
 		First(&u).Error
 	if err != nil {
 		return nil, firstOrNil(err)

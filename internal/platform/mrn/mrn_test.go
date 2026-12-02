@@ -13,7 +13,8 @@ func TestIsMRN(t *testing.T) {
 		{"auth:*", false},
 		{"*", false},
 		{"", false},
-		{"MRN:storage:acme:p:x", false}, // scheme is lowercase only
+		{"MRN:storage:acme:p:x", true}, // claims the scheme in any case, so Parse refuses it (IAM-014)
+		{"Mrn:storage:acme:p:x", true},
 		{" mrn:storage:acme:p:x", false},
 	}
 	for _, tt := range tests {
@@ -195,5 +196,48 @@ func TestMatchPattern(t *testing.T) {
 				t.Fatalf("MatchPattern(%q, %q) = %v, want %v", tt.pattern, tt.resource, got, tt.want)
 			}
 		})
+	}
+}
+
+// IAM-014: grants match paths by prefix, so every path must have exactly one
+// spelling. Alternate spellings and an upper-case scheme are refused.
+func TestParse_NonCanonicalRejected(t *testing.T) {
+	for _, in := range []string{
+		"MRN:storage:acme::bucket/x",
+		"mrn:storage:acme::bucket/public/../private/key",
+		"mrn:storage:acme::bucket/./secret/x",
+		"mrn:storage:acme::bucket//secret/x",
+		"mrn:storage:acme::..",
+		"mrn:storage:acme::bucket/%73ecret/x",
+		"mrn:storage:acme::bucket\\secret",
+		"mrn:storage:acme::bucket/cafe\u0301", // NFD
+	} {
+		if _, err := Parse(in); err == nil {
+			t.Errorf("Parse(%q) accepted a non-canonical spelling", in)
+		}
+	}
+	for _, in := range []string{
+		"MRN:storage:acme::bucket/*",
+		"mrn:storage:acme::bucket/../*",
+		"mrn:storage:acme::bucket//*",
+		"mrn:storage:acme::bucket/%2e*",
+	} {
+		if _, err := ParsePattern(in); err == nil {
+			t.Errorf("ParsePattern(%q) accepted a non-canonical spelling", in)
+		}
+	}
+	for _, in := range []string{
+		"mrn:storage:acme::bucket/caf\u00e9", // NFC
+		"mrn:storage:acme::bucket/dir/",
+		"mrn:storage:acme::bucket/file.tar.gz",
+	} {
+		if _, err := Parse(in); err != nil {
+			t.Errorf("Parse(%q) = %v, want ok", in, err)
+		}
+	}
+	for _, in := range []string{"mrn:storage:acme::bucket/.*", "mrn:storage:acme::bucket/public/*"} {
+		if _, err := ParsePattern(in); err != nil {
+			t.Errorf("ParsePattern(%q) = %v, want ok", in, err)
+		}
 	}
 }

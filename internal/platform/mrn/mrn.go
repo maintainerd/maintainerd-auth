@@ -23,6 +23,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Prefix is the scheme prefix every MRN starts with. Any string carrying it is
@@ -53,8 +55,12 @@ type Pattern struct {
 // IsMRN reports whether s claims the MRN scheme. It is a cheap prefix check
 // only — a true result does NOT mean s is valid, it means s must be held to
 // the MRN grammar (Parse/ParsePattern) instead of legacy flat-string matching.
+//
+// The check ignores case so "MRN:..." cannot step out of the MRN wall into
+// legacy glob matching, where MRN-form denies do not apply (IAM-014); the
+// parser then refuses any scheme spelling but the lowercase one.
 func IsMRN(s string) bool {
-	return strings.HasPrefix(s, Prefix)
+	return len(s) >= len(Prefix) && strings.EqualFold(s[:len(Prefix)], Prefix)
 }
 
 // Parse parses s as a concrete resource MRN.
@@ -203,8 +209,34 @@ func validSegment(s string) bool {
 // rejected rather than matched literally, so a crafted resource string can
 // never masquerade as, or be confused with, a grant.
 func validResourcePath(path string) error {
+	return validResourcePathLiteral(path, false)
+}
+
+// validResourcePathLiteral is validResourcePath; prefix is true for the
+// literal part of a trailing-wildcard pattern, whose last segment is partial.
+//
+// Grants match paths by prefix, so a path must have one spelling (IAM-014):
+// no "." or ".." segments, no empty segments ("a//b"), no "%" escapes or "\",
+// and Unicode in NFC. Each would let an allow on "bucket/public/*" reach
+// "bucket/public/../private", or a deny on "bucket/secret/*" miss
+// "bucket//secret/x" at a resource server that cleans the path afterwards.
+// A trailing "/" is allowed.
+func validResourcePathLiteral(path string, prefix bool) error {
 	if path == "" {
 		return errors.New("resource-path is required")
+	}
+	if strings.ContainsAny(path, "%\\") {
+		return errors.New("resource-path must not contain % escapes or backslashes")
+	}
+	segments := strings.Split(path, "/")
+	for i, seg := range segments {
+		last := i == len(segments)-1
+		if seg == "" && !last && i > 0 {
+			return errors.New("resource-path must not contain empty segments (//)")
+		}
+		if (seg == "." || seg == "..") && !(last && prefix) {
+			return errors.New("resource-path must not contain . or .. segments")
+		}
 	}
 	if strings.ContainsRune(path, '*') {
 		return errors.New("resource-path of a concrete resource must not contain *")
@@ -214,6 +246,9 @@ func validResourcePath(path string) error {
 	}
 	if !utf8.ValidString(path) {
 		return errors.New("resource-path must be valid UTF-8")
+	}
+	if !norm.NFC.IsNormalString(path) {
+		return errors.New("resource-path must be in Unicode NFC form")
 	}
 	for _, r := range path {
 		if !unicode.IsPrint(r) {
@@ -236,6 +271,7 @@ func validPathPattern(path string) error {
 			return errors.New("resource-path may use * only as a bare * or a single trailing wildcard (mid-path wildcards are not supported)")
 		}
 		literal = strings.TrimSuffix(path, "*")
+		return validResourcePathLiteral(literal, true)
 	}
 	return validResourcePath(literal)
 }

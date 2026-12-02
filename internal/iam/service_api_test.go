@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -209,7 +210,7 @@ func TestAPIService_Create(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, &mockServiceRepo{})
-		_, err := svc.Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID)
+		_, err := svc.Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID, "")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
 	})
@@ -222,7 +223,7 @@ func TestAPIService_Create(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
 		}
 		svc := NewAPIService(db, &mockAPIRepo{}, svcRepo)
-		_, err := svc.Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID)
+		_, err := svc.Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID, "")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
 	})
@@ -241,7 +242,7 @@ func TestAPIService_Create(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, &mockAPIRepo{}, svcRepo)
-		_, err := svc.Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID)
+		_, err := svc.Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID, "")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "rand failure")
 	})
@@ -260,10 +261,56 @@ func TestAPIService_Create(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*API, error) { return createdAPI, nil },
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		result, err := svc.Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID)
+		result, err := svc.Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID, "")
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 	})
+
+	// ECO-017: the identifier is the audience; a chosen URI is stored as given,
+	// a generated one is a URN so RFC 8707 `resource` can name it, and a
+	// duplicate within the tenant is a conflict.
+	t.Run("identifier: chosen, generated and duplicate", func(t *testing.T) {
+		run := func(t *testing.T, identifier string, existing *API) (string, error) {
+			db, mock := newMockGormDB(t)
+			mock.ExpectBegin()
+			if existing != nil {
+				mock.ExpectRollback()
+			} else {
+				mock.ExpectCommit()
+			}
+			var stored string
+			apiRepo := &mockAPIRepo{
+				findByIdentifierFn: func(string, int64) (*API, error) { return existing, nil },
+				createOrUpdateFn:   func(a *API) (*API, error) { stored = a.Identifier; return a, nil },
+				findByUUIDFn:       func(_ any, _ ...string) (*API, error) { return newAPI(1, "users-api", tenantID), nil },
+			}
+			svcRepo := &mockServiceRepo{findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+				return &Service{ServiceID: 1, TenantID: tenantID}, nil
+			}}
+			_, err := NewAPIService(db, apiRepo, svcRepo).Create(context.Background(), tenantID, "users-api", "", "", shared.StatusActive, false, serviceUUID, identifier)
+			return stored, err
+		}
+		got, err := run(t, "https://api.example.com", nil)
+		require.NoError(t, err)
+		assert.Equal(t, "https://api.example.com", got)
+
+		got, err = run(t, "", nil)
+		require.NoError(t, err)
+		assert.True(t, strings.HasPrefix(got, "urn:maintainerd:api:"), got)
+
+		_, err = run(t, "https://api.example.com", &API{APIID: 2})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "identifier already exists")
+	})
+}
+
+func TestValidateAPIIdentifier(t *testing.T) {
+	for _, ok := range []string{"", "https://api.example.com", "https://api.example.com/v1", "urn:example:orders"} {
+		assert.NoError(t, validateAPIIdentifier(ok), ok)
+	}
+	for _, bad := range []string{"api-abc", "http://api.example.com", "https://api.example.com#x", "https://", "urn:", " https://a.example"} {
+		assert.Error(t, validateAPIIdentifier(bad), bad)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -784,7 +831,7 @@ func TestAPIService_Create_FindByNameError(t *testing.T) {
 		findByNameFn: func(_ string, _ int64) (*API, error) { return nil, errors.New("name lookup err") },
 	}
 	svc := NewAPIService(db, apiRepo, &mockServiceRepo{})
-	_, err := svc.Create(context.Background(), 1, "api", "", "", "active", false, uuid.New().String())
+	_, err := svc.Create(context.Background(), 1, "api", "", "", "active", false, uuid.New().String(), "")
 	require.Error(t, err)
 }
 
@@ -799,7 +846,7 @@ func TestAPIService_Create_SaveError(t *testing.T) {
 		findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return &Service{ServiceID: 1, TenantID: tenantID}, nil },
 	}
 	svc := NewAPIService(db, apiRepo, svcRepo)
-	_, err := svc.Create(context.Background(), 1, "api", "", "", "active", false, uuid.New().String())
+	_, err := svc.Create(context.Background(), 1, "api", "", "", "active", false, uuid.New().String(), "")
 	require.Error(t, err)
 }
 
@@ -814,7 +861,7 @@ func TestAPIService_Create_FetchAfterSaveError(t *testing.T) {
 		findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return &Service{ServiceID: 1, TenantID: tenantID}, nil },
 	}
 	svc := NewAPIService(db, apiRepo, svcRepo)
-	_, err := svc.Create(context.Background(), 1, "api", "", "", "active", false, uuid.New().String())
+	_, err := svc.Create(context.Background(), 1, "api", "", "", "active", false, uuid.New().String(), "")
 	require.Error(t, err)
 }
 

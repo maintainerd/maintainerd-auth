@@ -2,7 +2,6 @@ package iam
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -54,7 +53,8 @@ type APIService interface {
 	Get(ctx context.Context, filter APIServiceGetFilter) (*APIServiceGetResult, error)
 	GetByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*APIServiceDataResult, error)
 	GetServiceIDByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (int64, error)
-	Create(ctx context.Context, tenantID int64, name string, displayName string, description string, status string, isSystem bool, serviceUUID string) (*APIServiceDataResult, error)
+	// Create registers an API. identifier is its audience; empty generates a URN.
+	Create(ctx context.Context, tenantID int64, name string, displayName string, description string, status string, isSystem bool, serviceUUID string, identifier string) (*APIServiceDataResult, error)
 	Update(ctx context.Context, apiUUID uuid.UUID, tenantID int64, name string, displayName string, description string, status string, serviceUUID string) (*APIServiceDataResult, error)
 	SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64, status string) (*APIServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*APIServiceDataResult, error)
@@ -171,7 +171,7 @@ func (s *apiService) GetServiceIDByUUID(ctx context.Context, serviceUUID uuid.UU
 	return service.ServiceID, nil
 }
 
-func (s *apiService) Create(ctx context.Context, tenantID int64, name string, displayName string, description string, status string, isSystem bool, serviceUUID string) (*APIServiceDataResult, error) {
+func (s *apiService) Create(ctx context.Context, tenantID int64, name string, displayName string, description string, status string, isSystem bool, serviceUUID string, identifier string) (*APIServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "api.create")
 	defer span.End()
 	span.SetAttributes(
@@ -205,12 +205,23 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 			return apperror.NewNotFoundWithReason("service not found or access denied")
 		}
 
-		// Generate identifier
-		idSuffix, err := crypto.GenerateIdentifier(12)
-		if err != nil {
-			return err
+		// The identifier is the audience tokens are minted for. A generated one is
+		// a URN so RFC 8707 `resource` can name it (ECO-017).
+		if identifier == "" {
+			idSuffix, err := crypto.GenerateIdentifier(12)
+			if err != nil {
+				return err
+			}
+			identifier = "urn:maintainerd:api:" + idSuffix
+		} else {
+			existing, err := txAPIRepo.FindByIdentifier(identifier, tenantID)
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				return apperror.NewConflict("an api with this identifier already exists")
+			}
 		}
-		identifier := fmt.Sprintf("api-%s", idSuffix)
 
 		// Create api
 		newAPI := &API{

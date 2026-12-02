@@ -708,7 +708,7 @@ func (m *mockAPIService) GetServiceIDByUUID(_ context.Context, id uuid.UUID, _ i
 	}
 	return 0, nil
 }
-func (m *mockAPIService) Create(_ context.Context, tenantID int64, name, displayName, description, status string, isSystem bool, serviceUUID string) (*APIServiceDataResult, error) {
+func (m *mockAPIService) Create(_ context.Context, tenantID int64, name, displayName, description, status string, isSystem bool, serviceUUID string, _ string) (*APIServiceDataResult, error) {
 	if m.createFn != nil {
 		return m.createFn(tenantID, name, displayName, description, status, isSystem, serviceUUID)
 	}

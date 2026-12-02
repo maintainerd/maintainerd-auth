@@ -28,6 +28,9 @@ type APICreateRequestDTO struct {
 	Description string `json:"description"`
 	Status      string `json:"status"`
 	ServiceUUID string `json:"service_id"`
+	// Identifier is the API's audience: an absolute https:// URI or a URN, so
+	// RFC 8707 `resource` can name it (ECO-017). Generated when empty.
+	Identifier string `json:"identifier"`
 }
 
 // Update API request DTO

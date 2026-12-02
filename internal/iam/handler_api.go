@@ -195,7 +195,7 @@ func (h *APIHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	api, err := h.apiService.Create(r.Context(), tenant.TenantID, req.Name, req.DisplayName, req.Description, req.Status, false, req.ServiceUUID)
+	api, err := h.apiService.Create(r.Context(), tenant.TenantID, req.Name, req.DisplayName, req.Description, req.Status, false, req.ServiceUUID, req.Identifier)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to create API", err)
 		return

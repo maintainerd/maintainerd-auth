@@ -627,6 +627,7 @@ func rateLimitTierKey(identifier string) string {
 var (
 	smsBudgetMu       sync.Mutex
 	smsBudgetCounters = map[string]int{}
+	smsBudgetDay      string // UTC day the in-memory counters belong to
 )
 
 func smsDailyBudgetKey(scope string, now time.Time) string {
@@ -665,6 +666,12 @@ func CheckAndRecordSMSDailyBudget(ctx context.Context, scope string, limit int) 
 
 	smsBudgetMu.Lock()
 	defer smsBudgetMu.Unlock()
+	// Only today's counters matter; dropping older days keeps the fallback map
+	// bounded by the number of scopes instead of growing a key per day (PLT-003).
+	if day := now.UTC().Format("2006-01-02"); day != smsBudgetDay {
+		smsBudgetCounters = map[string]int{}
+		smsBudgetDay = day
+	}
 	smsBudgetCounters[key]++
 	if smsBudgetCounters[key] > limit {
 		return fmt.Errorf("daily SMS send budget exceeded for %s", scope)

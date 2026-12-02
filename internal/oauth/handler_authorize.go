@@ -73,7 +73,8 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 	// also put in the query string is discarded rather than merged — merging would
 	// let an attacker who intercepts the request_uri append parameters the client
 	// never pushed.
-	if req.RequestURI != "" {
+	isPushed := req.RequestURI != ""
+	if isPushed {
 		pushed, oerr := h.resolvePushedRequest(r, req)
 		if oerr != nil {
 			oerr.WriteJSON(w)
@@ -112,7 +113,13 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 		// No session: validate the client + redirect_uri so we never render a
 		// login page for an unknown client or an unregistered redirect, then ask
 		// the identity app to log the user in.
-		if req.ScreenHint == "signup" {
+		//
+		// The request is persisted, bound to this browser, and its request_id
+		// returned, so the interactive step resumes it via /authorize/continue.
+		// Signup always needs that; a pushed (PAR) request does too, because its
+		// single-use request_uri is already spent and cannot be re-run after
+		// login (OAU-010).
+		if req.ScreenHint == "signup" || (isPushed && req.Prompt != "none") {
 			if oerr := h.authorizeService.PrepareAuthorize(r.Context(), req); oerr != nil {
 				writeAuthorizeError(w, r, req, oerr)
 				return

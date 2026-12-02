@@ -465,6 +465,16 @@ func (m *mockAuthEventService) DeleteOlderThan(_ context.Context, _ time.Time) (
 }
 func (m *mockAuthEventService) Shutdown() {}
 
+// recordingAuthEventService records every logged event.
+type recordingAuthEventService struct {
+	mockAuthEventService
+	events []authevent.AuthEventInput
+}
+
+func (m *recordingAuthEventService) Log(_ context.Context, in authevent.AuthEventInput) {
+	m.events = append(m.events, in)
+}
+
 // ---------------------------------------------------------------------------
 // Mock: OAuthTokenService (handler tests)
 // ---------------------------------------------------------------------------

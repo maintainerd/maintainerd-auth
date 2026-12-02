@@ -19,5 +19,5 @@ func TestAuthEventConstants(t *testing.T) {
 	assert.Equal(t, "failure", AuthEventResultFailure)
 	assert.Equal(t, "authn_login_success", AuthEventTypeLoginSuccess)
 	assert.Equal(t, "privilege_permissions_changed", AuthEventTypePrivilegePermissionsChanged)
-	assert.Equal(t, "sys_crash", AuthEventTypeSystemCrash)
+	assert.Equal(t, "authn_oauth_client_auth_fail", AuthEventTypeOAuthClientAuthFail)
 }

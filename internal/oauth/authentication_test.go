@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
@@ -465,7 +466,7 @@ func TestPtrOrEmpty(t *testing.T) {
 }
 
 func TestAuthenticateOAuthClient_EmptyClientID(t *testing.T) {
-	result, oerr := authenticateOAuthClient(nil, OAuthClientCredentials{})
+	result, oerr := authenticateOAuthClient(context.Background(), nil, nil, OAuthClientCredentials{})
 	assert.Nil(t, result)
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_client", oerr.Code)
@@ -824,7 +825,7 @@ func TestAuthenticateOAuthClient_SecretMismatch(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows(nil))
 
 	creds := OAuthClientCredentials{ClientID: clientID, ClientSecret: "wrong-secret"}
-	result, oerr := authenticateOAuthClient(db, creds)
+	result, oerr := authenticateOAuthClient(context.Background(), db, nil, creds)
 	assert.Nil(t, result)
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_client", oerr.Code)
@@ -869,7 +870,7 @@ func TestAuthenticateOAuthClient_ClientSecretJWT(t *testing.T) {
 		ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 		ClientAssertion:     assertion,
 	}
-	result, oerr := authenticateOAuthClient(db, creds)
+	result, oerr := authenticateOAuthClient(context.Background(), db, nil, creds)
 	require.Nil(t, oerr)
 	require.NotNil(t, result)
 	assert.Equal(t, clientID, *result.Identifier)
@@ -897,7 +898,7 @@ func TestAuthenticateOAuthClient_UnsupportedAuthMethod(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows(nil))
 
 	creds := OAuthClientCredentials{ClientID: clientID}
-	result, oerr := authenticateOAuthClient(db, creds)
+	result, oerr := authenticateOAuthClient(context.Background(), db, nil, creds)
 	assert.Nil(t, result)
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_client", oerr.Code)

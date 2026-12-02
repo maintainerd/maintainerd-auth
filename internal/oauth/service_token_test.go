@@ -13,6 +13,7 @@ import (
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -2812,7 +2813,7 @@ func TestAuthenticateClient(t *testing.T) {
 	t.Run("empty client_id", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
-		_, oerr := authenticateOAuthClient(svc.db, OAuthClientCredentials{})
+		_, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
 	})
@@ -2821,7 +2822,7 @@ func TestAuthenticateClient(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientNotFound(mock)
 		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
-		_, oerr := authenticateOAuthClient(svc.db, OAuthClientCredentials{ClientID: "unknown"})
+		_, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "unknown"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
 	})
@@ -2830,7 +2831,7 @@ func TestAuthenticateClient(t *testing.T) {
 		db, mock := newMockDB(t)
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnError(errors.New("connection error"))
 		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
-		_, oerr := authenticateOAuthClient(svc.db, OAuthClientCredentials{ClientID: "x"})
+		_, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "x"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
 	})
@@ -2839,7 +2840,7 @@ func TestAuthenticateClient(t *testing.T) {
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, mockClientRows()) // token_endpoint_auth_method = "none"
 		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
-		client, oerr := authenticateOAuthClient(svc.db, OAuthClientCredentials{ClientID: "my-client"})
+		client, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
 		require.NotNil(t, client)
 	})
@@ -2864,7 +2865,7 @@ func TestAuthenticateClient(t *testing.T) {
 		)
 		expectClientLookup(mock, rows)
 		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
-		client, oerr := authenticateOAuthClient(svc.db, OAuthClientCredentials{ClientID: "my-client", ClientSecret: secret})
+		client, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "my-client", ClientSecret: secret})
 		require.Nil(t, oerr)
 		require.NotNil(t, client)
 	})
@@ -2888,10 +2889,15 @@ func TestAuthenticateClient(t *testing.T) {
 			true, time.Now(), time.Now(),
 		)
 		expectClientLookup(mock, rows)
-		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
-		_, oerr := authenticateOAuthClient(svc.db, OAuthClientCredentials{ClientID: "my-client", ClientSecret: "wrong"})
+		events := &recordingAuthEventService{}
+		_, oerr := authenticateOAuthClient(context.Background(), db, events, OAuthClientCredentials{ClientID: "my-client", ClientSecret: "wrong"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
+		// A failed client authentication leaves one audit event in the client's tenant.
+		require.Len(t, events.events, 1)
+		assert.Equal(t, authevent.AuthEventTypeOAuthClientAuthFail, events.events[0].EventType)
+		assert.Equal(t, authevent.AuthEventResultFailure, events.events[0].Result)
+		assert.Equal(t, int64(1), events.events[0].TenantID)
 	})
 
 	t.Run("secret_post — valid secret", func(t *testing.T) {
@@ -2914,7 +2920,7 @@ func TestAuthenticateClient(t *testing.T) {
 		)
 		expectClientLookup(mock, rows)
 		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
-		client, oerr := authenticateOAuthClient(svc.db, OAuthClientCredentials{ClientID: "my-client", ClientSecret: secret})
+		client, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "my-client", ClientSecret: secret})
 		require.Nil(t, oerr)
 		require.NotNil(t, client)
 	})
@@ -2936,7 +2942,7 @@ func TestAuthenticateClient(t *testing.T) {
 		)
 		expectClientLookup(mock, rows)
 		svc := &oauthTokenService{db: db, authEventService: &mockAuthEventService{}}
-		_, oerr := authenticateOAuthClient(svc.db, OAuthClientCredentials{ClientID: "my-client"})
+		_, oerr := authenticateOAuthClient(context.Background(), svc.db, nil, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
 	})

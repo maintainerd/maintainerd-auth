@@ -87,7 +87,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	)
 
 	// Authenticate the requesting client.
-	client, oerr := authenticateOAuthClient(s.db, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "client auth failed")
 		return nil, oerr

@@ -1576,12 +1576,53 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 		svc.(interface {
 			SetClientPermissionResolver(ClientPermissionResolver)
 		}).SetClientPermissionResolver(failingPermResolver{})
+		// The requested API is linked to the client (verifyClientAudience).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
 			GrantType: "client_credentials",
+			Audience:  "https://api.example.com",
 		}, OAuthClientCredentials{ClientID: "m2m-client", ClientSecret: testM2MSecret})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
+	})
+
+	// IAM-011: with no audience the token is addressed to the client itself, so
+	// it must not carry the union of the client's grants across every API (the
+	// user path already returns none in that case).
+	t.Run("no audience means no permissions claim", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		db, mock := newMockDB(t)
+		rows := sqlmock.NewRows([]string{
+			"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "display_name",
+			"client_type", "domain", "identifier", "secret_hash", "status",
+			"is_default", "is_system", "token_endpoint_auth_method",
+			"grant_types", "response_types", "access_token_ttl", "refresh_token_ttl",
+			"require_consent", "created_at", "updated_at",
+		}).AddRow(
+			10, uuid.New(), 1, int64(100), "m2m-client", "M2M Client",
+			"m2m", "https://auth.example.com", "m2m-client", testM2MSecretHash(t), "active",
+			false, false, "client_secret_basic",
+			`{client_credentials}`, `{}`, nil, nil,
+			false, time.Now(), time.Now(),
+		)
+		expectClientLookup(mock, rows)
+
+		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
+			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
+			&mockAuthEventService{})
+		svc.(interface {
+			SetClientPermissionResolver(ClientPermissionResolver)
+		}).SetClientPermissionResolver(staticPermResolver{"reports:read", "billing:write"})
+
+		result, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
+			GrantType: "client_credentials",
+		}, OAuthClientCredentials{ClientID: "m2m-client", ClientSecret: testM2MSecret})
+		require.Nil(t, oerr)
+		claims, err := jwt.ValidateTokenWithContext(ctx, result.AccessToken)
+		require.NoError(t, err)
+		assert.NotContains(t, claims, "permissions")
 	})
 
 	t.Run("success with linked service principal", func(t *testing.T) {
@@ -2905,4 +2946,10 @@ type failingPermResolver struct{}
 
 func (failingPermResolver) ResolvePermissions(context.Context, int64, string) ([]string, error) {
 	return nil, errors.New("db down")
+}
+
+type staticPermResolver []string
+
+func (s staticPermResolver) ResolvePermissions(context.Context, int64, string) ([]string, error) {
+	return s, nil
 }

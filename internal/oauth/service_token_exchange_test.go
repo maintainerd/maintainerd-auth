@@ -271,7 +271,7 @@ func TestOAuthTokenExchangeService_Exchange(t *testing.T) {
 			SubjectTokenType: "urn:ietf:params:oauth:token-type:access_token",
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
-		assert.Equal(t, "server_error", oerr.Code)
+		assert.Equal(t, "invalid_grant", oerr.Code) // no identifier: no token can be addressed to it (OAU-019)
 	})
 
 	t.Run("non-nil IdentityProvider", func(t *testing.T) {

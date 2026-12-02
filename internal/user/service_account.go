@@ -43,7 +43,8 @@ const emailChangePendingEmailKey = "pending_email"
 // backupCodeLength matches the mfa package's mfaBackupCodeLength. Both services
 // write into user_mfa_backup_codes, so a code minted here must look and hash
 // exactly like one minted there.
-	//lint:ignore U1000 pre-existing
+//
+//lint:ignore U1000 pre-existing
 const backupCodeLength = 10
 
 // Backup-code recovery is a two-factor exchange (password + code), so wrong
@@ -362,6 +363,9 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 
 	// Single-use.
 	if err := s.smsOtpRepo.MarkUsed(otpRecord.UserOTPID); err != nil {
+		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
+			return apperror.NewUnauthorized("invalid or expired code")
+		}
 		return apperror.NewInternal("failed to mark OTP used", err)
 	}
 
@@ -582,12 +586,17 @@ func (s *accountService) ChangePassword(
 		// OLD password; leaving them usable means changing your password after a
 		// compromise does not actually lock the attacker out. The caller stays
 		// signed in on this device via their session, so the UX cost is nil.
+		//
+		// Trusted-device MFA skips were granted under the old password too, so
+		// every browser is challenged for MFA again.
 		revokeRefreshTokens := func(tx *gorm.DB) error {
-			if s.refreshRevoker == nil {
-				return nil
+			if s.refreshRevoker != nil {
+				if _, err := s.refreshRevoker.WithTx(tx).RevokeByUserID(user.UserID); err != nil {
+					return apperror.NewInternal("failed to revoke refresh tokens on password change", err)
+				}
 			}
-			if _, err := s.refreshRevoker.WithTx(tx).RevokeByUserID(user.UserID); err != nil {
-				return apperror.NewInternal("failed to revoke refresh tokens on password change", err)
+			if err := tx.Where("user_id = ? AND deleted_at IS NULL", user.UserID).Delete(&UserTrustedDevice{}).Error; err != nil {
+				return apperror.NewInternal("failed to revoke trusted devices on password change", err)
 			}
 			return nil
 		}
@@ -806,8 +815,9 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 // so codes issued by one path could never be redeemed by the other, while
 // /mfa/backup-codes/count happily reported them as remaining. Cryptographically:
 // an unsalted digest of a short random string is a rainbow-table lookup, and
-	//lint:ignore U1000 pre-existing
 // these codes are full account-recovery credentials.
+//
+//lint:ignore U1000 pre-existing
 func hashBackupCode(code string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(code), bcrypt.DefaultCost)
 	if err != nil {
@@ -1046,7 +1056,7 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 	_, span := otel.Tracer("service").Start(ctx, "account.verifyPhone")
 	defer span.End()
 
-	otpRecord, lerr := s.smsOtpRepo.FindValid(phoneVerifyChannel, phone)
+	otpRecord, lerr := s.smsOtpRepo.FindValid(userID, phoneVerifyChannel, phone)
 	if lerr != nil || otpRecord == nil {
 		return apperror.NewUnauthorized("invalid or expired verification code")
 	}
@@ -1056,6 +1066,9 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 		return apperror.NewUnauthorized("invalid verification code")
 	}
 	if err := s.smsOtpRepo.MarkUsed(otpRecord.UserOTPID); err != nil {
+		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
+			return apperror.NewUnauthorized("invalid or expired verification code")
+		}
 		return apperror.NewInternal("failed to mark verification code used", err)
 	}
 

@@ -11,12 +11,16 @@ import (
 type UserOTPRepository interface {
 	BaseRepositoryMethods[UserOTP]
 	WithTx(tx *gorm.DB) UserOTPRepository
-	FindValid(channel, recipient string) (*UserOTP, error)
+	FindValid(userID int64, channel, recipient string) (*UserOTP, error)
 	FindValidByUserAndChannel(userID int64, channel string) (*UserOTP, error)
 	RecordFailure(id int64, maxAttempts int) error
 	MarkUsed(id int64) error
 	DeleteExpired(before time.Time) (int64, error)
 }
+
+// ErrOTPAlreadyUsed is returned by MarkUsed when another request consumed the
+// code first. Callers must treat it as a failed verification.
+var ErrOTPAlreadyUsed = errors.New("one-time code already used")
 
 type userOTPRepository struct {
 	*BaseRepository[UserOTP]
@@ -34,10 +38,14 @@ func (r *userOTPRepository) WithTx(tx *gorm.DB) UserOTPRepository {
 	}
 }
 
-func (r *userOTPRepository) FindValid(channel, recipient string) (*UserOTP, error) {
+// FindValid returns the newest unused, unexpired code the given user was sent on
+// channel to recipient. The user binding matters: a phone or address can be
+// listed by several accounts and tenants, and a code is only proof for its
+// owner. Channel doubles as the purpose (e.g. "sms" MFA vs "sms_login").
+func (r *userOTPRepository) FindValid(userID int64, channel, recipient string) (*UserOTP, error) {
 	var otp UserOTP
 	err := r.DB().
-		Where("channel = ? AND recipient = ? AND used = false AND expires_at > ?", channel, recipient, time.Now()).
+		Where("user_id = ? AND channel = ? AND recipient = ? AND used = false AND expires_at > ?", userID, channel, recipient, time.Now()).
 		Order("created_at DESC").
 		First(&otp).Error
 	if err != nil {
@@ -76,10 +84,19 @@ func (r *userOTPRepository) RecordFailure(id int64, maxAttempts int) error {
 		}).Error
 }
 
+// MarkUsed consumes the code with a compare-and-set, so two requests racing on
+// one code cannot both succeed; the loser gets ErrOTPAlreadyUsed.
 func (r *userOTPRepository) MarkUsed(id int64) error {
-	return r.DB().Model(&UserOTP{}).
-		Where("user_otp_id = ?", id).
-		Update("used", true).Error
+	result := r.DB().Model(&UserOTP{}).
+		Where("user_otp_id = ? AND used = false", id).
+		Update("used", true)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrOTPAlreadyUsed
+	}
+	return nil
 }
 
 func (r *userOTPRepository) DeleteExpired(before time.Time) (int64, error) {

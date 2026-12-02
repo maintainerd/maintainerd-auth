@@ -138,3 +138,79 @@ func TestEnforceLoginPhoneVerification(t *testing.T) {
 		assert.NoError(t, svc.enforceLoginPhoneVerification(&User{IsPhoneVerified: false}, 1))
 	})
 }
+
+// countingLockoutRepo is a tiny in-memory lockout store: an identifier locks
+// once it has max failures.
+type countingLockoutRepo struct {
+	max     int
+	fails   map[string]int
+	cleared []string
+}
+
+func (m *countingLockoutRepo) RecordFailure(_ context.Context, _ int64, id, _ string, _ LockoutRules) (LockoutResult, error) {
+	m.fails[id]++
+	return LockoutResult{Locked: m.fails[id] >= m.max, JustLocked: m.fails[id] == m.max}, nil
+}
+func (m *countingLockoutRepo) IsLocked(_ context.Context, _ int64, id string) (bool, error) {
+	return m.fails[id] >= m.max, nil
+}
+func (m *countingLockoutRepo) ClearLockout(_ context.Context, _ int64, id string) error {
+	delete(m.fails, id)
+	m.cleared = append(m.cleared, id)
+	return nil
+}
+func (m *countingLockoutRepo) ResetExpiredLockouts() (int64, error) { return 0, nil }
+
+// AUN-013: failures typed as the username and as the email are one account's
+// failures, so they share one max_failed_attempts budget.
+func TestLoginPublic_LockoutBudgetSharedAcrossUsernameAndEmail(t *testing.T) {
+	const password = "S3cur3P@ss!"
+	const username, email = "lock-alias-user", "lock-alias-user@example.com"
+	initTestJWTKeysService(t)
+	max := secpolicy.LoadLockoutPolicy(nil, 0).MaxFailedAttempts
+	require.Greater(t, max, 1)
+
+	gormDB, mock := newMockGormDB(t)
+	mock.MatchExpectationsInOrder(false)
+	for i := 0; i <= max; i++ {
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+	}
+	user := buildActiveUser(t, password)
+	userRepo := &mockUserRepo{
+		findByUsernameFn: func(u string) (*User, error) {
+			if u == username {
+				return user, nil
+			}
+			return nil, nil
+		},
+		findByEmailAndTenantIDFn: func(e string, _ int64) (*User, error) {
+			if e == email {
+				return user, nil
+			}
+			return nil, nil
+		},
+	}
+	svc := NewLoginService(gormDB,
+		&mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
+		userRepo, &mockUserTokenRepo{},
+		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
+		&mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
+		&mockAuthEventService{}, nil, nil)
+	lockouts := &countingLockoutRepo{max: max, fails: map[string]int{}}
+	svc.(*loginService).SetUserLockoutRepository(lockouts)
+
+	for i := 0; i < max; i++ {
+		alias := username
+		if i%2 == 1 {
+			alias = email
+		}
+		_, err := svc.LoginPublic(context.Background(), alias, "wrong-password", strPtr("client-1"), nil)
+		require.Error(t, err)
+	}
+
+	// Neither alias alone reached max, but the account did.
+	_, err := svc.LoginPublic(context.Background(), username, password, strPtr("client-1"), nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "locked")
+}

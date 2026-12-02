@@ -58,6 +58,14 @@ export function useAuth() {
       }
     }
 
+    if (result.passwordChangeRequired) {
+      return {
+        mfaRequired: false,
+        passwordChangeRequired: true,
+        passwordChangeParams: result.passwordChangeParams,
+      }
+    }
+
     const account = result.data
     return { account, mfaRequired: false }
   }, [dispatch])
@@ -81,7 +89,11 @@ export function useAuth() {
       tenantId,
       clientId,
     })).unwrap()
-    return { account: result.data }
+    return {
+      account: result.data,
+      passwordChangeRequired: result.passwordChangeRequired,
+      passwordChangeParams: result.passwordChangeParams,
+    }
   }, [dispatch])
 
   // An object parameter rather than positional args: fullname and phone are

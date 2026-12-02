@@ -27,8 +27,10 @@ import (
 type mockSMSOtpRepo struct {
 	createFn           func(*notifier.UserOTP) (*notifier.UserOTP, error)
 	findValidByPhoneFn func(string) (*notifier.UserOTP, error)
-	recordFailureFn    func(int64, int) error
-	markUsedFn         func(int64) error
+	// findValidFn, when set, sees the full owner/purpose key.
+	findValidFn     func(userID int64, channel, recipient string) (*notifier.UserOTP, error)
+	recordFailureFn func(int64, int) error
+	markUsedFn      func(int64) error
 }
 
 func (m *mockSMSOtpRepo) WithTx(_ *gorm.DB) notifier.UserOTPRepository { return m }
@@ -58,7 +60,10 @@ func (m *mockSMSOtpRepo) DeleteByID(id any) error                            { r
 func (m *mockSMSOtpRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*notifier.PaginationResult[notifier.UserOTP], error) {
 	return nil, nil
 }
-func (m *mockSMSOtpRepo) FindValid(channel, recipient string) (*notifier.UserOTP, error) {
+func (m *mockSMSOtpRepo) FindValid(userID int64, channel, recipient string) (*notifier.UserOTP, error) {
+	if m.findValidFn != nil {
+		return m.findValidFn(userID, channel, recipient)
+	}
 	if m.findValidByPhoneFn != nil {
 		return m.findValidByPhoneFn(recipient)
 	}

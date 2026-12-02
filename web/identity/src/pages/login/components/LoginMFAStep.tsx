@@ -8,7 +8,7 @@ import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods
 import { useToast } from "@/hooks/useToast"
 import { useAuth } from "@/hooks/useAuth"
 import { sendMFALoginSMS, sendMFALoginEmailOtp, beginMFALoginWebAuthn } from "@/services/api/auth"
-import type { AccountEntity } from "@/services/api/auth/types"
+import type { AccountEntity, ResetPasswordQueryParams } from "@/services/api/auth/types"
 import { useMutation } from "@tanstack/react-query"
 
 interface LoginMFAStepProps {
@@ -17,7 +17,12 @@ interface LoginMFAStepProps {
   tenantId?: string
   clientId?: string
   /** Called after the MFA step succeeds and the session is established. */
-  onVerified: (result: { account: AccountEntity | null }) => void
+  onVerified: (result: {
+    account: AccountEntity | null
+    /** Password must be changed before a session is issued (with the ticket). */
+    passwordChangeRequired?: boolean
+    passwordChangeParams?: ResetPasswordQueryParams
+  }) => void
   /** Return to the username/password form. */
   onCancel: () => void
   /**

@@ -1456,6 +1456,26 @@ func TestAccountService_VerifyPhone(t *testing.T) {
 		assert.Contains(t, err.Error(), "failed to update phone")
 	})
 
+	// AUN-015: the code is looked up for the verifying user only.
+	t.Run("looks the code up for this user", func(t *testing.T) {
+		otps := &mockUserOTPRepo{findValidFn: func(string, string) (*notifier.UserOTP, error) { return nil, nil }}
+		_ = newAccountSvc(otps).VerifyPhone(context.Background(), testUserID, testPhone, testCode)
+		assert.Equal(t, testUserID, otps.gotUserID)
+	})
+
+	// AUN-010: a code consumed by a racing request is a failed verification.
+	t.Run("already consumed code is unauthorized", func(t *testing.T) {
+		svc := newAccountSvc(&mockUserOTPRepo{
+			findValidFn: func(string, string) (*notifier.UserOTP, error) {
+				return &notifier.UserOTP{UserOTPID: 1, OTPHash: crypto.HashAuthorizationCode(testCode)}, nil
+			},
+			markUsedFn: func(int64) error { return notifier.ErrOTPAlreadyUsed },
+		})
+		err := svc.VerifyPhone(context.Background(), testUserID, testPhone, testCode)
+		var unauthorized *apperror.UnauthorizedError
+		require.ErrorAs(t, err, &unauthorized)
+	})
+
 	t.Run("success marks phone verified", func(t *testing.T) {
 		var markedUsed bool
 		var gotID any

@@ -133,6 +133,7 @@ type mockUserOTPRepo struct {
 	findValidByUserFn func(userID int64, channel string) (*notifier.UserOTP, error)
 	recordFailFn      func(id int64, maxAttempts int) error
 	markUsedFn        func(id int64) error
+	gotUserID         int64 // owner passed to the last FindValid call
 }
 
 func (m *mockUserOTPRepo) WithTx(*gorm.DB) notifier.UserOTPRepository { return m }
@@ -145,7 +146,8 @@ func (m *mockUserOTPRepo) Create(e *notifier.UserOTP) (*notifier.UserOTP, error)
 func (m *mockUserOTPRepo) CreateOrUpdate(e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	return e, nil
 }
-func (m *mockUserOTPRepo) FindValid(channel, recipient string) (*notifier.UserOTP, error) {
+func (m *mockUserOTPRepo) FindValid(userID int64, channel, recipient string) (*notifier.UserOTP, error) {
+	m.gotUserID = userID
 	if m.findValidFn != nil {
 		return m.findValidFn(channel, recipient)
 	}

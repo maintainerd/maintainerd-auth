@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -83,6 +84,10 @@ func newChangePasswordSvc(
 	db, mock := newMockGormDB(t)
 	mock.ExpectBegin()
 	if expectCommit {
+		// AUN-018: a committed change withdraws every trusted-device MFA skip.
+		mock.ExpectExec(`UPDATE "user_trusted_devices" SET "deleted_at"=.* WHERE \(user_id = \$2 AND deleted_at IS NULL\)`).
+			WithArgs(sqlmock.AnyArg(), int64(7)).
+			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 	} else {
 		mock.ExpectRollback()

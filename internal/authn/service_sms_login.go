@@ -3,6 +3,7 @@ package authn
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -25,6 +26,10 @@ import (
 const smsOTPLength = 6
 const smsOTPTTL = 10 * time.Minute
 const smsOTPMaxFailedAttempts = 3
+
+// smsLoginOTPChannel keeps passwordless-login codes apart from SMS-MFA codes
+// ("sms"): the two have different assurance and must not verify each other.
+const smsLoginOTPChannel = "sms_login"
 
 var generateSMSOTP = crypto.GenerateOTP
 var newSMSProvider = sms.NewProviderFromDB
@@ -158,7 +163,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 	expiresAt := time.Now().Add(smsOTPTTL)
 	record := &notifier.UserOTP{
 		UserID:    user.UserID,
-		Channel:   "sms",
+		Channel:   smsLoginOTPChannel,
 		Recipient: phone,
 		OTPHash:   otpHash,
 		ExpiresAt: expiresAt,
@@ -229,7 +234,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		}
 
 		// Find a valid (unused, not expired) OTP for this phone.
-		otpRecord, txErr := txSmsOtpRepo.FindValid("sms", phone)
+		otpRecord, txErr := txSmsOtpRepo.FindValid(user.UserID, smsLoginOTPChannel, phone)
 		if txErr != nil {
 			return apperror.NewInternal("failed to look up OTP", txErr)
 		}
@@ -248,6 +253,9 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 
 		// Mark OTP as used (single-use).
 		if txErr := txSmsOtpRepo.MarkUsed(otpRecord.UserOTPID); txErr != nil {
+			if errors.Is(txErr, notifier.ErrOTPAlreadyUsed) {
+				return apperror.NewUnauthorized("invalid or expired OTP")
+			}
 			return apperror.NewInternal("failed to invalidate OTP", txErr)
 		}
 

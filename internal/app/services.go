@@ -432,6 +432,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	s.loginService.SetMFAFactorAuthenticator(mfaSvc)
 	s.loginService.SetUserLockoutRepository(r.userLockoutRepo)
 	s.loginService.SetTokenRevoker(s.tokenRevocationService)
+	// A password reset withdraws trusted-device MFA skips (AUN-018).
+	authn.SetResetTrustedDeviceRevoker(s.resetPasswordService, mfaSvc)
+	// A completed password reset unlocks the account (AUN-013).
+	authn.SetResetLockoutRepository(s.resetPasswordService, r.userLockoutRepo)
 	// Wire client permission resolver for M2M token issuance.
 	s.oauthTokenService.SetClientPermissionResolver(newClientPermissionResolver(db))
 	// Wire the workload identity federation exchanger so the /oauth/token

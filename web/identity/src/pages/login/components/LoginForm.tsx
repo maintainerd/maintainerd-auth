@@ -9,7 +9,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
 import { LoginMFAStep } from "./LoginMFAStep"
-import type { AccountEntity } from '@/services/api/auth/types'
+import { LoginPasswordChangeStep } from "./LoginPasswordChangeStep"
+import type { AccountEntity, ResetPasswordQueryParams } from '@/services/api/auth/types'
 import { sendMagicLink } from '@/services/api/auth'
 import { Button } from '@/components/ui/button'
 import {
@@ -58,6 +59,7 @@ const LoginForm = () => {
   const { showSuccess } = useToast()
   const [loginError, setLoginError] = useState<string | null>(null)
   const [mfaChallenge, setMfaChallenge] = useState<{ token: string; methods: string[]; totpDigits: number } | null>(null)
+  const [passwordChange, setPasswordChange] = useState<{ identifier: string; params: ResetPasswordQueryParams } | null>(null)
   const [isSendingMagicLink, setIsSendingMagicLink] = useState(false)
   const [magicLinkSent, setMagicLinkSent] = useState(false)
   const [connections, setConnections] = useState<OAuthConnections | null>(null)
@@ -201,6 +203,16 @@ const LoginForm = () => {
         setMfaChallenge({ token: response.challengeToken ?? '', methods: response.allowedMethods ?? [], totpDigits: response.totpDigits ?? 6 })
         return
       }
+      // Password must be changed first — no session yet. Set it with the
+      // returned ticket, then sign in again with the new password.
+      if (response.passwordChangeRequired) {
+        if (response.passwordChangeParams) {
+          setPasswordChange({ identifier: data.email, params: response.passwordChangeParams })
+        } else {
+          setLoginError('You must change your password before signing in. Use "Forgot password?" to set a new one.')
+        }
+        return
+      }
       finishLogin(response.account)
     } catch (err: unknown) {
       const errorMessage = (err instanceof Error ? err.message : (err as { message?: string })?.message) || "Invalid email or password"
@@ -292,6 +304,23 @@ const LoginForm = () => {
     }
   }
 
+  if (passwordChange) {
+    return (
+      <div className="space-y-6">
+        <AuthPageHeading title="Set a new password" subtitle="Choose a new password to finish signing in." />
+        <LoginPasswordChangeStep
+          params={passwordChange.params}
+          onChanged={async (newPassword) => {
+            const identifier = passwordChange.identifier
+            setPasswordChange(null)
+            await onSubmit({ email: identifier, password: newPassword })
+          }}
+          onCancel={() => setPasswordChange(null)}
+        />
+      </div>
+    )
+  }
+
   if (mfaChallenge) {
     return (
       <div className="space-y-6">
@@ -302,7 +331,19 @@ const LoginForm = () => {
           totpDigits={mfaChallenge.totpDigits}
           clientId={clientId}
           tenantId={tenantId}
-          onVerified={(result) => finishLogin(result.account)}
+          onVerified={(result) => {
+            // Forced password change comes after MFA: set it, then sign in again.
+            if (result.passwordChangeRequired) {
+              setMfaChallenge(null)
+              if (result.passwordChangeParams) {
+                setPasswordChange({ identifier: getValues('email'), params: result.passwordChangeParams })
+              } else {
+                setLoginError('You must change your password before signing in. Use "Forgot password?" to set a new one.')
+              }
+              return
+            }
+            finishLogin(result.account)
+          }}
           onCancel={() => setMfaChallenge(null)}
         />
       </div>

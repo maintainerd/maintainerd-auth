@@ -176,6 +176,28 @@ func TestLoginHandler_LoginPublic_PasswordChangeRequired(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "Password change required")
 }
 
+// AUN-022: after MFA a flagged user gets the change ticket, not cookies.
+func TestLoginHandler_MFALoginVerifyPublic_PasswordChangeRequired(t *testing.T) {
+	svc := &mockLoginService{
+		completeMFALoginFn: func(string, string, string, []byte, *string, *string) (*LoginResponseDTO, error) {
+			return &LoginResponseDTO{RequirePasswordChange: true, PasswordChangeParams: map[string]string{"token": "t"}}, nil
+		},
+	}
+	h := NewLoginHandler(svc)
+	r := newLoginRequest(t, http.MethodPost, "/login/mfa/verify?client_id=c1", MFALoginVerifyRequestDTO{
+		ChallengeToken: "challenge", Method: "totp", Code: "123456",
+	})
+	r.Header.Set("X-Token-Delivery", "cookie")
+	w := httptest.NewRecorder()
+
+	h.MFALoginVerifyPublic(w, r)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "Password change required")
+	assert.Contains(t, w.Body.String(), "password_change_params")
+	assert.Empty(t, w.Result().Cookies(), "no auth cookies before the change")
+}
+
 func TestLoginHandler_MFALoginVerifyPublic_RejectsTenantID(t *testing.T) {
 	called := false
 	svc := &mockLoginService{

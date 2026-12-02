@@ -19,8 +19,6 @@ CREATE TABLE IF NOT EXISTS client_roles (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_client_roles_client_role
     ON client_roles (client_id, role_id);
-CREATE INDEX IF NOT EXISTS idx_client_roles_client_id
-    ON client_roles (client_id);
 CREATE INDEX IF NOT EXISTS idx_client_roles_role_id
     ON client_roles (role_id);
 -- DAT-001: a link row has no tenant of its own, so it takes its parent's on

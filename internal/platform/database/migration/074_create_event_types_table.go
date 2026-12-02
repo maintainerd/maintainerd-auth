@@ -22,7 +22,6 @@ CREATE TABLE IF NOT EXISTS event_types (
 );
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_event_types_tenant_id ON event_types (tenant_id);
 -- Event types are tenant-scoped: key is unique per tenant, not globally.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_event_types_tenant_key ON event_types (tenant_id, key);
 CREATE INDEX IF NOT EXISTS idx_event_types_category ON event_types (category);

@@ -23,5 +23,9 @@ CREATE INDEX IF NOT EXISTS idx_oauth_dpop_nonces_expires_at
     ON oauth_dpop_nonces (expires_at) WHERE used_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_oauth_dpop_nonces_client
     ON oauth_dpop_nonces (client_id, expires_at);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_dpop_nonces_tenant_id_fk ON oauth_dpop_nonces (tenant_id);
 `).Error
 }

@@ -19,7 +19,6 @@ CREATE TABLE IF NOT EXISTS user_mfa_emails (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_user_mfa_emails_user_id ON user_mfa_emails (user_id);
-CREATE INDEX IF NOT EXISTS idx_user_mfa_emails_uuid ON user_mfa_emails (mfa_email_uuid);
 `
 	return db.Exec(sql).Error
 }

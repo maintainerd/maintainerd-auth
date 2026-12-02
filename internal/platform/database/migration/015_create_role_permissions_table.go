@@ -44,8 +44,6 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_role_permissions_uuid ON role_permissions (role_permission_uuid);
-CREATE INDEX IF NOT EXISTS idx_role_permissions_role_id ON role_permissions (role_id);
 CREATE INDEX IF NOT EXISTS idx_role_permissions_permission_id ON role_permissions (permission_id);
 -- DAT-001: a link row has no tenant of its own, so it takes its parent's on
 -- insert and the composite foreign keys reject a link whose two sides live in

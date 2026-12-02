@@ -70,7 +70,6 @@ END$$;
 -- ADD INDEXES
 -- registration_flow_uuid is declared UNIQUE above, which already creates an
 -- index; a second one on the same column would only cost writes.
-CREATE INDEX IF NOT EXISTS idx_registration_flows_tenant_id ON registration_flows (tenant_id);
 -- Every name lookup is tenant-scoped, so uq_registration_flows_tenant_name below
 -- serves them. A name-only index would be dead weight: the free-text search uses
 -- LOWER(name) LIKE, which a plain btree cannot answer either.
@@ -78,11 +77,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_flows_tenant_name ON registrat
 CREATE INDEX IF NOT EXISTS idx_registration_flows_status ON registration_flows (status);
 CREATE INDEX IF NOT EXISTS idx_registration_flows_client_id ON registration_flows (client_id);
 CREATE INDEX IF NOT EXISTS idx_registration_flows_created_at ON registration_flows (created_at);
-CREATE INDEX IF NOT EXISTS idx_registration_flows_deleted_at ON registration_flows (deleted_at) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_registration_flows_is_system ON registration_flows (is_system) WHERE is_system = TRUE;
 -- DAT-001: target of the composite (tenant_id, registration_flow_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_flows_tenant_pk ON registration_flows (tenant_id, registration_flow_id);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_registration_flows_created_by_fk ON registration_flows (created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_registration_flows_updated_by_fk ON registration_flows (updated_by) WHERE updated_by IS NOT NULL;
 `
 	return db.Exec(sql).Error
 }

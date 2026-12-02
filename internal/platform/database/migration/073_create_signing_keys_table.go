@@ -28,5 +28,10 @@ CREATE INDEX IF NOT EXISTS idx_signing_keys_tenant_status
     ON signing_keys (tenant_id, status) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS idx_signing_keys_expires_at
     ON signing_keys (expires_at) WHERE expires_at IS NOT NULL AND status = 'active';
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_signing_keys_created_by_fk ON signing_keys (created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_signing_keys_tenant_id_fk ON signing_keys (tenant_id) WHERE tenant_id IS NOT NULL;
 `).Error
 }

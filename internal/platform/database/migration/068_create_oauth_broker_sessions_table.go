@@ -100,11 +100,14 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_uuid          ON oauth_broker_sessions (oauth_broker_session_uuid);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_oauth_broker_sessions_idp_state ON oauth_broker_sessions (idp_state);
 CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_expires_at    ON oauth_broker_sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_client_id     ON oauth_broker_sessions (client_id);
-CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_app_scope ON oauth_broker_sessions USING GIN (app_scope) WHERE app_scope IS NOT NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_identity_provider_id_fk ON oauth_broker_sessions (identity_provider_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_tenant_id_fk ON oauth_broker_sessions (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_user_id_fk ON oauth_broker_sessions (user_id) WHERE user_id IS NOT NULL;
 `
 	return db.Exec(sql).Error
 }

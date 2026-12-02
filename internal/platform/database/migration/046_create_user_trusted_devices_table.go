@@ -35,5 +35,10 @@ CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_trusted_until
     ON user_trusted_devices (trusted_until) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_active
     ON user_trusted_devices (tenant_id, user_id) WHERE deleted_at IS NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_tenant_id_fk ON user_trusted_devices (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_user_id_fk ON user_trusted_devices (user_id);
 `).Error
 }

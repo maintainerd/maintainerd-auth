@@ -53,7 +53,6 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_security_settings_audit_uuid ON security_settings_audit (security_settings_audit_uuid);
 CREATE INDEX IF NOT EXISTS idx_security_settings_audit_tenant_id ON security_settings_audit (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_security_settings_audit_security_setting_id ON security_settings_audit (security_setting_id);
 CREATE INDEX IF NOT EXISTS idx_security_settings_audit_change_type ON security_settings_audit (change_type);

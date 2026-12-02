@@ -40,8 +40,6 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_webhook_endpoint_events_uuid ON webhook_endpoint_events (webhook_endpoint_event_uuid);
-CREATE INDEX IF NOT EXISTS idx_webhook_endpoint_events_webhook_endpoint_id ON webhook_endpoint_events (webhook_endpoint_id);
 CREATE INDEX IF NOT EXISTS idx_webhook_endpoint_events_event_type_id ON webhook_endpoint_events (event_type_id);
 -- DAT-001: a link row has no tenant of its own, so it takes its parent's on
 -- insert and the composite foreign keys reject a link whose two sides live in

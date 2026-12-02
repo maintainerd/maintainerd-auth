@@ -37,7 +37,6 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_service_policies_uuid ON service_policies (service_policy_uuid);
 CREATE INDEX IF NOT EXISTS idx_service_policies_service_id ON service_policies (service_id);
 CREATE INDEX IF NOT EXISTS idx_service_policies_policy_id ON service_policies (policy_id);
 -- DAT-001: fills a link table's tenant_id from one parent row:

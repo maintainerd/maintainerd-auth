@@ -61,7 +61,6 @@ CREATE INDEX IF NOT EXISTS idx_client_uris_client_id ON client_uris (client_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_client_uris_client_type_uri ON client_uris (client_id, type, uri) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_client_uris_type ON client_uris (type);
 CREATE INDEX IF NOT EXISTS idx_client_uris_client_id_type ON client_uris (client_id, type);
-CREATE INDEX IF NOT EXISTS idx_client_uris_deleted_at ON client_uris (deleted_at) WHERE deleted_at IS NULL;
 `
 	return db.Exec(sql).Error
 }

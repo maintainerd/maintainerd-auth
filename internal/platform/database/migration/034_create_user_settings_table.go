@@ -34,8 +34,6 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_user_settings_uuid ON user_settings (user_setting_uuid);
-CREATE INDEX IF NOT EXISTS idx_user_settings_user_id ON user_settings (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_settings_locale ON user_settings (locale);
 CREATE INDEX IF NOT EXISTS idx_user_settings_created_at ON user_settings (created_at);
 

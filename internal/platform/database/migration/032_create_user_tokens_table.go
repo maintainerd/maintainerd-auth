@@ -60,7 +60,6 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_user_tokens_uuid ON user_tokens (user_token_uuid);
 CREATE INDEX IF NOT EXISTS idx_user_tokens_user_id ON user_tokens (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_tokens_token_type ON user_tokens (token_type);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_tokens_token_unique ON user_tokens (token);

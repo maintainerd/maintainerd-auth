@@ -64,7 +64,6 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_identity_providers_uuid ON identity_providers (identity_provider_uuid);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_identity_providers_tenant_name ON identity_providers (tenant_id, name) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_identity_providers_display_name ON identity_providers (display_name);
 CREATE INDEX IF NOT EXISTS idx_identity_providers_provider ON identity_providers (provider);
@@ -78,9 +77,7 @@ CREATE INDEX IF NOT EXISTS idx_identity_providers_issuer ON identity_providers (
 -- excluded by the partial predicate, so it is unaffected.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_identity_providers_issuer ON identity_providers (tenant_id, issuer) WHERE issuer IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_identity_providers_status ON identity_providers (status);
-CREATE INDEX IF NOT EXISTS idx_identity_providers_tenant_id ON identity_providers (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_identity_providers_created_at ON identity_providers (created_at);
-CREATE INDEX IF NOT EXISTS idx_identity_providers_deleted_at ON identity_providers (deleted_at) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_identity_providers_tenant_provider ON identity_providers (tenant_id, provider, provider_type) WHERE deleted_at IS NULL;
 -- Exactly one built-in (system) provider per tenant: the seeded, undeletable
 -- local identity store. Additional maintainerd providers are external (is_system

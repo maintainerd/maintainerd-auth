@@ -36,13 +36,15 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_idp_email_domains_uuid
-    ON identity_provider_email_domains (identity_provider_email_domain_uuid);
 -- one domain maps to exactly one IdP per tenant (home-realm discovery integrity)
 CREATE UNIQUE INDEX IF NOT EXISTS uq_idp_email_domain
     ON identity_provider_email_domains (tenant_id, domain) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_idp_email_domain_provider
     ON identity_provider_email_domains (identity_provider_id);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_identity_provider_email_domains_tenant_id_fk ON identity_provider_email_domains (tenant_id);
 `
 	return db.Exec(sql).Error
 }

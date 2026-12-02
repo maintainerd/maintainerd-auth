@@ -30,7 +30,6 @@ CREATE TABLE IF NOT EXISTS user_mfa_webauthn_credentials (
     updated_at         TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_user_mfa_webauthn_credentials_user_id ON user_mfa_webauthn_credentials(user_id);
-CREATE INDEX IF NOT EXISTS idx_user_webauthn_credential_key_id  ON user_mfa_webauthn_credentials(credential_key_id);
 
 -- Keep users.is_webauthn_enabled / first_mfa_enrolled_at in sync. WebAuthn
 -- credentials have no pending state (row exists only once registered, deleted

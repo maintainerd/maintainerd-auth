@@ -46,7 +46,6 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_webhook_delivery_history_uuid ON webhook_delivery_history (delivery_history_uuid);
 CREATE INDEX IF NOT EXISTS idx_webhook_delivery_history_webhook_endpoint_id ON webhook_delivery_history (webhook_endpoint_id);
 CREATE INDEX IF NOT EXISTS idx_webhook_delivery_history_event_id ON webhook_delivery_history (event_id);
 CREATE INDEX IF NOT EXISTS idx_webhook_delivery_history_tenant_id ON webhook_delivery_history (tenant_id);

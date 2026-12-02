@@ -55,10 +55,7 @@ END$$;
 -- (users table) since this table is created before users.
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_branding_uuid ON branding (branding_uuid);
-CREATE INDEX IF NOT EXISTS idx_branding_tenant_id ON branding (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_branding_created_at ON branding (created_at);
-CREATE INDEX IF NOT EXISTS idx_branding_deleted_at ON branding (deleted_at) WHERE deleted_at IS NULL;
 
 -- At most one active branding per tenant (ignoring soft-deleted rows).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_branding_active_per_tenant

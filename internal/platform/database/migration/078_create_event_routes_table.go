@@ -41,8 +41,6 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_event_routes_uuid ON event_routes (event_route_uuid);
-CREATE INDEX IF NOT EXISTS idx_event_routes_tenant_id ON event_routes (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_event_routes_event_type_id ON event_routes (event_type_id);
 CREATE INDEX IF NOT EXISTS idx_event_routes_enabled ON event_routes (enabled);
 `

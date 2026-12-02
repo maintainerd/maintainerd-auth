@@ -57,7 +57,6 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_outbox_uuid ON integration_event_outbox (outbox_uuid);
 CREATE INDEX IF NOT EXISTS idx_outbox_tenant_id ON integration_event_outbox (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_outbox_event_type ON integration_event_outbox (event_type);
 CREATE INDEX IF NOT EXISTS idx_outbox_is_published ON integration_event_outbox (is_published);

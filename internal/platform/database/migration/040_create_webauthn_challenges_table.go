@@ -25,5 +25,9 @@ CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_expires_at
     ON webauthn_challenges (expires_at) WHERE used_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_user_id
     ON webauthn_challenges (user_id) WHERE user_id IS NOT NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_tenant_id_fk ON webauthn_challenges (tenant_id);
 `).Error
 }

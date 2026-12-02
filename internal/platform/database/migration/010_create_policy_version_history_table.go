@@ -44,8 +44,6 @@ CREATE TRIGGER trg_policy_version_history_immutable
     BEFORE UPDATE OR DELETE ON policy_version_history
     FOR EACH ROW EXECUTE FUNCTION prevent_policy_version_history_mutation();
 
-CREATE INDEX IF NOT EXISTS idx_policy_version_history_policy_id
-    ON policy_version_history (policy_id, version_number DESC);
 CREATE INDEX IF NOT EXISTS idx_policy_version_history_tenant_created
     ON policy_version_history (tenant_id, snapshot_at DESC);
 CREATE INDEX IF NOT EXISTS idx_policy_version_history_changed_by

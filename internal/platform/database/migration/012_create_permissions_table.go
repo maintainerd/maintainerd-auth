@@ -82,7 +82,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_permissions_api_name ON permissions (api_id
 -- Permission names are resolved by name during token issuance.
 CREATE INDEX IF NOT EXISTS idx_permissions_tenant_name ON permissions (tenant_id, name) WHERE deleted_at IS NULL;
 
-CREATE INDEX IF NOT EXISTS idx_permissions_tenant_id ON permissions (tenant_id);
 -- DAT-001: target of the composite (tenant_id, permission_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_permissions_tenant_pk ON permissions (tenant_id, permission_id);

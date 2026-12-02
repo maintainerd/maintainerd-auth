@@ -48,9 +48,8 @@ CREATE TABLE IF NOT EXISTS services (
 -- No index on service_uuid: the column is already UNIQUE, which creates
 -- services_service_uuid_key. A second one would only cost writes.
 --
--- Not partial on deleted_at: tenant_id carries ON DELETE CASCADE, and the cascade
--- touches soft-deleted rows too, which a WHERE deleted_at IS NULL index cannot serve.
-CREATE INDEX IF NOT EXISTS idx_services_tenant_id ON services (tenant_id);
+-- No separate tenant_id index: the ON DELETE CASCADE (which touches soft-deleted
+-- rows too) is served by the non-partial (tenant_id, service_id) unique below.
 
 -- Services are tenant-scoped: name is unique per tenant, not globally.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_services_tenant_name ON services (tenant_id, name) WHERE deleted_at IS NULL;

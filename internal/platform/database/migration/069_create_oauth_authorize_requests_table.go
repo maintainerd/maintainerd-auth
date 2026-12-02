@@ -69,13 +69,14 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_uuid       ON oauth_authorize_requests (oauth_authorize_request_uuid);
 CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_client_id    ON oauth_authorize_requests (client_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_expires_at   ON oauth_authorize_requests (expires_at);
-CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_deleted_at   ON oauth_authorize_requests (deleted_at) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_registration_flow_id
     ON oauth_authorize_requests (registration_flow_id) WHERE registration_flow_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_scope ON oauth_authorize_requests USING GIN (scope) WHERE scope IS NOT NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_tenant_id_fk ON oauth_authorize_requests (tenant_id);
 `
 	return db.Exec(sql).Error
 }

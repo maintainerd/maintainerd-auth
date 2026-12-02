@@ -1524,10 +1524,13 @@ func (s *federationService) getOrDiscoverProvider(ctx context.Context, issuer st
 // Auth0's email_verified passthrough:
 //   - The upstream explicitly sent email_verified → honor it verbatim (an
 //     explicit false is respected, e.g. an unverified Auth0 database user).
-//   - The upstream OMITTED email_verified (Entra, Okta, most SAML IdPs do) → the
-//     email is trusted only for ENTERPRISE and SAML providers, which are
-//     admin-configured single-organization trust anchors. Social providers are
-//     NOT auto-trusted on omission (anyone can hold such an account).
+//   - The upstream OMITTED email_verified (Entra, Okta do) → the email is
+//     trusted only for ENTERPRISE providers, which are admin-configured
+//     single-organization trust anchors. Social providers are NOT auto-trusted
+//     on omission (anyone can hold such an account).
+//   - SAML has no verification claim: HandleSAMLResponse sets the flag from the
+//     provider's email_domains allow-list, and a SAML email that reaches here
+//     without that answer is not trusted (IDP-010).
 //   - Microsoft is never trusted on omission: any Entra tenant admin can set a
 //     user's `email` to any address ("nOAuth"), and a common/organizations
 //     authority admits every Entra tenant. Only Entra's own `xms_edov` (email
@@ -1542,12 +1545,7 @@ func resolveFederatedEmailVerified(idp *IdentityProvider, email string, meta Ide
 	if email == "" || idp.Provider == shared.IDPProviderMicrosoft {
 		return false
 	}
-	switch idp.ProviderType {
-	case shared.IDPTypeEnterprise, shared.IDPTypeSAML:
-		return true
-	default:
-		return false
-	}
+	return idp.ProviderType == shared.IDPTypeEnterprise
 }
 
 // provisionUser creates a new User + default identity + external identity for

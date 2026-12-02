@@ -516,7 +516,7 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 					UserSessionUUID:    sessionUUID,
 					UserSessionID:      42,
 					ExpiresAt:          now.Add(time.Hour),
-					LastActiveAt:       now,
+					LastActiveAt:       now.Add(-2 * time.Minute),
 					IdleTimeoutSeconds: 3600,
 				}, nil
 			},
@@ -529,5 +529,29 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 		err := svc.ValidateAndTouch(context.Background(), sessionUUID, 1)
 		require.NoError(t, err)
 		assert.Equal(t, int64(42), touched)
+	})
+	t.Run("recently active session is not rewritten", func(t *testing.T) {
+		touches := 0
+		now := time.Now()
+		repo := &mockUserSessionRepo{
+			findActiveByUUIDFn: func(int64, uuid.UUID) (*UserSession, error) {
+				return &UserSession{
+					UserSessionUUID:    sessionUUID,
+					UserSessionID:      42,
+					ExpiresAt:          now.Add(time.Hour),
+					LastActiveAt:       now.Add(-10 * time.Second),
+					IdleTimeoutSeconds: 3600,
+				}, nil
+			},
+			touchFn: func(int64, time.Time) error { touches++; return nil },
+		}
+		svc := NewSessionService(repo)
+		require.NoError(t, svc.ValidateAndTouch(context.Background(), sessionUUID, 1))
+		assert.Equal(t, 0, touches, "a session touched 10 s ago must not be written again (DAT-011)")
+	})
+
+	t.Run("touch interval is capped by half the idle timeout", func(t *testing.T) {
+		assert.Equal(t, time.Minute, sessionTouchInterval(3600))
+		assert.Equal(t, 15*time.Second, sessionTouchInterval(30))
 	})
 }

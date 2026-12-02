@@ -57,7 +57,7 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 		WithArgs(tenantID, actorID, targetID, category, eventType+"%", severity, resultValue, from, to).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
-	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 AND actor_user_id = \$2 AND target_user_id = \$3 AND category = \$4 AND event_type ILIKE \$5 AND severity = \$6 AND result = \$7 AND created_at >= \$8 AND created_at <= \$9 ORDER BY event_type ASC,auth_event_id DESC LIMIT \$10`).
+	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 AND actor_user_id = \$2 AND target_user_id = \$3 AND category = \$4 AND event_type ILIKE \$5 AND severity = \$6 AND result = \$7 AND created_at >= \$8 AND created_at <= \$9 ORDER BY auth_event_id DESC LIMIT \$10`).
 		WithArgs(tenantID, actorID, targetID, category, eventType+"%", severity, resultValue, from, to, 11).
 		WillReturnRows(authEventRows().AddRow(1, eventUUID, tenantID, "10.0.0.1", category, eventType, severity, resultValue, []byte(`{}`), to))
 
@@ -176,8 +176,8 @@ func TestAuthEventRepository_DeleteExpiredByAuditConfig(t *testing.T) {
 	mock.ExpectExec(`SELECT set_config\('maintainerd\.allow_auth_event_delete', \$1, true\)`).
 		WithArgs("retention").
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`DELETE FROM auth_events\s+WHERE auth_events\.created_at < \$1 - \(`).
-		WithArgs(now, 90).
+	mock.ExpectExec(`(?s)DELETE FROM auth_events\s+WHERE \(auth_event_id, created_at\) IN \(\s*SELECT .* LIMIT \$4\)`).
+		WithArgs(now, now, 90, 10000).
 		WillReturnResult(sqlmock.NewResult(0, 4))
 	mock.ExpectCommit()
 

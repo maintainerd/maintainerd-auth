@@ -659,6 +659,17 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 		return nil, apperror.NewOAuthUnauthorizedClient("client is not authorized for client_credentials grant")
 	}
 
+	// RFC 6749 §3.3, §4.4.2: the requested scope, within the client's
+	// allow-list; omitted, the whole allow-list (OAU-023).
+	scope := strings.TrimSpace(req.Scope)
+	if oerr := validateClientAllowedScopes(client, scope); oerr != nil {
+		span.SetStatus(codes.Error, "scope not allowed")
+		return nil, oerr
+	}
+	if scope == "" {
+		scope = strings.Join(client.AllowedScopes, " ")
+	}
+
 	// Client credentials grant only produces an access token — no refresh or
 	// ID token.
 	issuer := ""
@@ -722,7 +733,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	accessToken, err := oauthTokenGenerateAccessTokenWithOptionsContext(
 		ctx,
 		subject,
-		"", // no user scope for m2m
+		scope,
 		issuer,
 		audience,
 		identifier,
@@ -754,6 +765,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 		AccessToken: accessToken,
 		TokenType:   "Bearer",
 		ExpiresIn:   expiresIn,
+		Scope:       scope,
 	}, nil
 }
 

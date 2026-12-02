@@ -18,7 +18,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/mfa"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -205,7 +204,7 @@ func initHandlers(application *Application) *handlers {
 		},
 		// htu is compared against the public URL of the endpoint, not the internal
 		// one the request happened to arrive on.
-		func(r *http.Request) string { return config.AppPublicHostname + r.URL.Path },
+		func(r *http.Request) string { return middleware.DPoPPublicURL(r, r.URL.Path) },
 	)
 
 	// Wire the DPoP server-nonce gate (RFC 9449 §8) onto the token endpoint.

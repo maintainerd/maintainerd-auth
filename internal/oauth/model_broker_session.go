@@ -31,7 +31,7 @@ type OAuthBrokerSession struct {
 	UserID *int64 `gorm:"column:user_id"`
 
 	// Original OAuth #1 (app → maintainerd) request, resumed after OAuth #2.
-	AppRedirectURI         string         `gorm:"column:app_redirect_uri"`
+	AppRedirectURI         *string        `gorm:"column:app_redirect_uri"` // NULL on link rows (chk_oauth_broker_sessions_purpose_shape)
 	AppState               *string        `gorm:"column:app_state"`
 	AppScope               pq.StringArray `gorm:"column:app_scope;type:text[]"`
 	AppNonce               *string        `gorm:"column:app_nonce"`

@@ -312,6 +312,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 		}
 
 		// Update tenant
+		oldName := tenant.Name
 		tenant.Name = name
 		tenant.DisplayName = displayName
 		tenant.Description = description
@@ -320,6 +321,11 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 		updatedTenant, err = txTenantRepo.CreateOrUpdate(tenant)
 		if err != nil {
 			return err
+		}
+		if db := tx.Tx(); db != nil && oldName != name {
+			if err := retargetSystemClientHosts(db, tenant.TenantID, oldName, name); err != nil {
+				return err
+			}
 		}
 
 		// Emit tenant.updated inside the transaction

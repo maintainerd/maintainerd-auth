@@ -7,6 +7,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -617,13 +618,30 @@ func TestTenantService_Update(t *testing.T) {
 				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old"}, nil
 			},
 		}
+		// TEN-005: a rename moves the system clients' seeded console/identity
+		// hosts to the new slug in the same transaction.
+		prevConsole, prevIdentity := config.AppFrontendConsoleHostname, config.AppFrontendIdentityHostname
+		config.AppFrontendConsoleHostname, config.AppFrontendIdentityHostname = "console.example.com", "identity.example.com"
+		t.Cleanup(func() {
+			config.AppFrontendConsoleHostname, config.AppFrontendIdentityHostname = prevConsole, prevIdentity
+		})
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
+		for _, surface := range []string{"console", "identity"} {
+			oldHost, newHost := "https://old."+surface+".example.com", "https://new-name."+surface+".example.com"
+			mock.ExpectExec(`UPDATE client_uris SET uri`).
+				WithArgs(newHost, len(oldHost)+1, int64(1), oldHost, oldHost+"/%", int64(1)).
+				WillReturnResult(sqlmock.NewResult(0, 4))
+			mock.ExpectExec(`UPDATE clients SET domain`).
+				WithArgs(newHost, int64(1), oldHost).
+				WillReturnResult(sqlmock.NewResult(0, 1))
+		}
 		mock.ExpectCommit()
 		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
 		res, err := svc.Update(context.Background(), tenantUUID, "new-name", "New Name", "desc", "active")
 		require.NoError(t, err)
 		assert.Equal(t, "new-name", res.Name)
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
 

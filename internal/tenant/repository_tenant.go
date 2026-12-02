@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
 
@@ -121,6 +122,29 @@ func (r *tenantRepository) DeleteCascade(ctx context.Context, tx *gorm.DB, tenan
 	}
 	for _, m := range cascadeModels {
 		if err := tx.WithContext(ctx).Where("tenant_id = ?", tenantID).Delete(m).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// retargetSystemClientHosts moves a renamed tenant's system clients (console,
+// identity) from the old slug's hosted hosts to the new one. The seeder copies
+// those hosts into client_uris and clients.domain at creation, so without this a
+// rename leaves the console and hosted login redirecting to the old subdomain
+// (TEN-005). Only rows equal to, or under, the old derived host are rewritten.
+func retargetSystemClientHosts(db *gorm.DB, tenantID int64, oldName, newName string) error {
+	for _, surface := range []string{shared.FrontendSurfaceConsole, shared.FrontendSurfaceIdentity} {
+		oldHost := shared.FrontendURL(surface, oldName, false, "")
+		newHost := shared.FrontendURL(surface, newName, false, "")
+		if err := db.Exec(`UPDATE client_uris SET uri = ? || substr(uri, ?)
+WHERE tenant_id = ? AND (uri = ? OR uri LIKE ?)
+AND client_id IN (SELECT client_id FROM clients WHERE tenant_id = ? AND is_system = TRUE)`,
+			newHost, len(oldHost)+1, tenantID, oldHost, oldHost+"/%", tenantID).Error; err != nil {
+			return err
+		}
+		if err := db.Exec(`UPDATE clients SET domain = ? WHERE tenant_id = ? AND is_system = TRUE AND domain = ?`,
+			newHost, tenantID, oldHost).Error; err != nil {
 			return err
 		}
 	}

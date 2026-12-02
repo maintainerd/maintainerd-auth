@@ -73,7 +73,7 @@ volumes:
 Key considerations:
 - Use Secrets for `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `APP_ENCRYPTION_KEY`, `HMAC_SECRET_KEY`
 - Set `SECRET_PROVIDER=env` for env-var-based secrets (or use external secret manager)
-- Enable `DB_SSLMODE=require` and `REDIS_TLS=true` in production
+- Enable `DB_SSLMODE=verify-full` and `REDIS_TLS=true` (or a `rediss://` `REDIS_ADDR`) in production; `require` encrypts without verifying the server certificate
 - Use readiness probes: `GET /readyz` (checks DB + Redis + JWKS)
 - Use liveness probes: `GET /livez` (process-level only)
 - Set resource limits: recommend 256Mi memory, 0.5 CPU minimum

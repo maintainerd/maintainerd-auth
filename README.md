@@ -69,7 +69,7 @@ docker compose up -d
 | Hosted login (end users) | https://identity.auth.maintainerd.local |
 | OIDC discovery | https://identity-api.auth.maintainerd.local/.well-known/openid-configuration |
 
-> This is a **local** setup for trying it out. In production, front it with your own TLS + real hostnames, keep `APP_ENV=production` and `DB_SSLMODE=require`, and source secrets from a manager. See [Environment Variables](docs/contributing/environment-variables.md).
+> This is a **local** setup for trying it out. In production, front it with your own TLS + real hostnames, keep `APP_ENV=production` and `DB_SSLMODE=verify-full`, and source secrets from a manager. See [Environment Variables](docs/contributing/environment-variables.md).
 
 ---
 

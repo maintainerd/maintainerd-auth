@@ -34,7 +34,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 
 | Variable | Default | Description |
 |---|---|---|
-| `APP_ENV` | `production` | `production` or `development`. **Defaults to `production` (secure by default)** — an unset value never silently downgrades security. `production` enforces DB SSL, gRPC TLS, and HTTPS secret stores, sends HSTS, and disables gRPC reflection; `DB_SSLMODE=disable` is rejected at startup. Any other value fails startup (case-insensitive). Set `development` for local work (the dev compose and quickstart `.env` already do). |
+| `APP_ENV` | `production` | `production` or `development`. **Defaults to `production` (secure by default)** — an unset value never silently downgrades security. `production` enforces DB SSL, gRPC TLS, and HTTPS secret stores, sends HSTS, and disables gRPC reflection; `DB_SSLMODE` `disable`/`allow`/`prefer` is rejected at startup (`require` only warns). Any other value fails startup (case-insensitive). Set `development` for local work (the dev compose and quickstart `.env` already do). |
 | `APP_VERSION` | build-injected → `dev` | Overrides the version baked in via `-ldflags`. Not usually set by hand. |
 | `MANAGEMENT_PORT` | `8082` | Management listener (health + `/metrics`). Keep INTERNAL. |
 | `APP_CONSOLE_PORT` | `3000` | Console SPA server port. |
@@ -57,7 +57,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 
 | Variable | Default | Description |
 |---|---|---|
-| `DB_SSLMODE` | `disable` | Postgres sslmode. **Rejected when `APP_ENV=production`** — set `require`/`verify-full` in prod. |
+| `DB_SSLMODE` | `disable` | Postgres sslmode. In production `disable`, `allow` and `prefer` are **rejected** (they can fall back to plaintext); `require` is accepted with a warning (no certificate check); use `verify-full`. |
 | `DB_MAX_OPEN_CONNS` | `25` | Max open connections. |
 | `DB_MAX_IDLE_CONNS` | `10` | Max idle connections. |
 | `DB_CONN_MAX_LIFETIME_SEC` | `300` | Connection max lifetime (seconds). |
@@ -67,7 +67,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 
 | Variable | Default | Description |
 |---|---|---|
-| `REDIS_ADDR` | `redis-db:6379` | Redis `host:port`. |
+| `REDIS_ADDR` | `redis-db:6379` | Redis `host:port`, or a `redis://` / `rediss://` URL (rediss enables TLS with host-name verification). In production a non-TLS connection logs a warning. |
 | `REDIS_PASSWORD` | (via secret provider) | Redis password; optional. |
 | `REDIS_TLS` | `false` | `true` to dial Redis over TLS. |
 

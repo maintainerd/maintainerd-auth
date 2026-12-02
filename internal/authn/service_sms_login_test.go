@@ -9,6 +9,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -94,14 +95,10 @@ func TestSendOTP(t *testing.T) {
 	phone := "+1234567890"
 	clientID := "test-client"
 	origFactory := newSMSProvider
-	origLimit := smsDailySendLimit
 	newSMSProvider = func(ctx context.Context, db *gorm.DB, tenantID int64) (sms.Provider, error) { return nil, nil }
-	smsDailySendLimit = func(db *gorm.DB, tenantID int64) int { return 0 }
 	t.Cleanup(func() {
 		newSMSProvider = origFactory
-		smsDailySendLimit = origLimit
 		security.InitRateLimiter(nil)
-		security.ResetSMSDailyBudgetCounters()
 	})
 
 	t.Run("user not found returns nil no error", func(t *testing.T) {
@@ -147,10 +144,12 @@ func TestSendOTP(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("daily SMS budget blocks additional sends", func(t *testing.T) {
-		smsDailySendLimit = func(db *gorm.DB, tenantID int64) int { return 1 }
-		security.InitRateLimiter(nil)
-		security.ResetSMSDailyBudgetCounters()
+	// PLT-003: the per-phone send throttle is driven by real sends, with no
+	// pre-seeded Redis keys (the counter used to be read but never written).
+	t.Run("per-phone send throttle trips after repeated sends", func(t *testing.T) {
+		rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+		t.Cleanup(func() { security.InitRateLimiter(nil); _ = rdb.Close() })
+		security.InitRateLimiter(rdb)
 		userRepo := &mockUserRepo{
 			findByPhoneFn: func(_ string) (*User, error) {
 				return &User{UserID: 1, Phone: phone, Status: shared.StatusActive}, nil
@@ -166,12 +165,15 @@ func TestSendOTP(t *testing.T) {
 		}
 
 		svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
-		require.NoError(t, svc.SendOTP(context.Background(), phone, &clientID, nil))
+		for i := 0; i < security.MaxLoginAttempts; i++ {
+			require.NoError(t, svc.SendOTP(context.Background(), phone, &clientID, nil), "send %d", i+1)
+		}
 		err := svc.SendOTP(context.Background(), phone, &clientID, nil)
 
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "SMS send budget exceeded")
-		assert.Equal(t, 1, createCount)
+		var tooMany *apperror.TooManyRequestsError
+		require.ErrorAs(t, err, &tooMany)
+		assert.Equal(t, security.MaxLoginAttempts, createCount)
 	})
 
 	t.Run("user lookup error returns internal error", func(t *testing.T) {
@@ -535,13 +537,7 @@ func TestSendOTP_RateLimited(t *testing.T) {
 func TestSendOTP_StorageError(t *testing.T) {
 	phone := "+1234567890"
 	clientID := "test-client"
-	origLimit := smsDailySendLimit
-	smsDailySendLimit = func(db *gorm.DB, tenantID int64) int { return 0 }
-	t.Cleanup(func() {
-		smsDailySendLimit = origLimit
-		security.InitRateLimiter(nil)
-		security.ResetSMSDailyBudgetCounters()
-	})
+	t.Cleanup(func() { security.InitRateLimiter(nil) })
 
 	userRepo := &mockUserRepo{
 		findByPhoneFn: func(_ string) (*User, error) {
@@ -569,16 +565,12 @@ func TestSendOTP_SMSProviderPath(t *testing.T) {
 	phone := "+1234567890"
 	clientID := "test-client"
 	origFactory := newSMSProvider
-	origLimit := smsDailySendLimit
 	newSMSProvider = func(ctx context.Context, db *gorm.DB, tenantID int64) (sms.Provider, error) {
 		return &stubSMSProvider{}, nil
 	}
-	smsDailySendLimit = func(db *gorm.DB, tenantID int64) int { return 0 }
 	t.Cleanup(func() {
 		newSMSProvider = origFactory
-		smsDailySendLimit = origLimit
 		security.InitRateLimiter(nil)
-		security.ResetSMSDailyBudgetCounters()
 	})
 
 	userRepo := &mockUserRepo{

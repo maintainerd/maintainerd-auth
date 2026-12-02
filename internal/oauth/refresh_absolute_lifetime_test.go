@@ -28,7 +28,7 @@ func TestRefreshFamily_AbsoluteLifetime(t *testing.T) {
 		}}}
 		client := &Client{ClientID: 10, TenantID: 1, Identifier: ptr.Ptr("my-client")}
 
-		_, oerr := svc.generateTokens(ctx, "sub", &User{UserID: 1, UserUUID: uuid.New()}, client, "openid offline_access", nil, "", true, nil, "")
+		_, oerr := svc.generateTokens(ctx, "sub", &User{UserID: 1, UserUUID: uuid.New()}, client, "openid offline_access", nil, "", true, nil, "", nil)
 		require.Nil(t, oerr)
 		require.NotNil(t, created)
 		require.NotNil(t, created.AbsoluteExpiresAt)

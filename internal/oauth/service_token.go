@@ -353,7 +353,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	}
 
 	// Generate tokens.
-	result, oerr := s.generateTokens(ctx, sub, user, client, strings.Join([]string(authCode.Scope), " "), authCode.Nonce, req.DPoPThumbprint, true, authCode.UserSessionUUID, apiAudience)
+	result, oerr := s.generateTokens(ctx, sub, user, client, strings.Join([]string(authCode.Scope), " "), authCode.Nonce, req.DPoPThumbprint, true, authCode.UserSessionUUID, apiAudience, nil)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "token generation failed")
 		return nil, oerr
@@ -562,7 +562,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			return audErr
 		}
 
-		result, oerr = s.generateTokens(ctx, sub, user, client, scope, nil, req.DPoPThumbprint, false, storedToken.UserSessionUUID, apiAudience)
+		result, oerr = s.generateTokens(ctx, sub, user, client, scope, nil, req.DPoPThumbprint, false, storedToken.UserSessionUUID, apiAudience, sessionlessFamily(storedToken))
 		if oerr != nil {
 			return oerr
 		}
@@ -586,6 +586,9 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 				// Rotation slides the TTL but never past the family's end (OAU-026).
 				ExpiresAt:         refreshExpiry(rtTTL, storedToken.AbsoluteExpiresAt),
 				AbsoluteExpiresAt: storedToken.AbsoluteExpiresAt,
+				SubjectType:       storedToken.SubjectType,
+				ACR:               storedToken.ACR,
+				AMR:               storedToken.AMR,
 				// Both bindings are properties of the family, not of the individual
 				// token — carry them across rotation so a DPoP-bound family can
 				// never silently downgrade to bearer on its next hop, and so a
@@ -1082,7 +1085,10 @@ func (s *oauthTokenService) resolveSessionAuthContext(ctx context.Context, sessi
 // resolveRequestedAudience). It replaces the access token's `aud`; the ID token
 // keeps aud = the client, because an ID token is always for the client (OIDC
 // Core §2).
-func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user *User, client *Client, scope string, nonce *string, dpopThumbprint string, issueRefreshToken bool, sessionUUID *uuid.UUID, apiAudience string) (*OAuthTokenResult, *apperror.OAuthError) {
+// sessionless, when non-nil, marks a user grant with no browser session (device,
+// CIBA, or a refresh of such a family): its sub_type and the authentication
+// facts recorded at approval replace the session's (OAU-009).
+func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user *User, client *Client, scope string, nonce *string, dpopThumbprint string, issueRefreshToken bool, sessionUUID *uuid.UUID, apiAudience string, sessionless *sessionlessGrant) (*OAuthTokenResult, *apperror.OAuthError) {
 	issuer := ""
 	audience := ""
 	identifier := ""
@@ -1111,6 +1117,13 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	// logins in which no password was ever entered — a false claim about how the
 	// subject authenticated (RFC 8176, OIDC Core §2).
 	authCtx := s.resolveSessionAuthContext(ctx, sessionUUID)
+	if sessionless != nil {
+		accessTokenOpts.SubjectType = sessionless.SubjectType
+		authCtx.ACR, authCtx.AMR = persistedAuthContext(sessionless.ACR, nil)
+		if len(sessionless.AMR) > 0 {
+			authCtx.AMR = sessionless.AMR
+		}
+	}
 	accessTokenOpts.AMR = authCtx.AMR
 	accessTokenOpts.ACR = authCtx.ACR
 	// Step-up gates measure freshness from auth_time (the session's real
@@ -1207,6 +1220,11 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 			UserSessionUUID: sessionUUID,
 			Audience:        ptr.PtrOrNil(apiAudience),
 		}
+		if sessionless != nil {
+			newRT.SubjectType = ptr.PtrOrNil(sessionless.SubjectType)
+			newRT.ACR = authCtx.ACR
+			newRT.AMR = authCtx.AMR
+		}
 		if _, err := s.refreshTokenRepo.Create(newRT); err != nil {
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 		}
@@ -1258,6 +1276,42 @@ func resolveUserSub(repo UserIdentityRepository, userID, clientID int64) (string
 		return identity.Sub, nil
 	}
 	return "", fmt.Errorf("no identity found for user %d and client %d", userID, clientID)
+}
+
+// sessionlessGrant is a user grant with no browser session behind it.
+type sessionlessGrant struct {
+	SubjectType string
+	ACR         string
+	AMR         []string
+}
+
+// issueSessionlessUserTokens mints the device or CIBA token response through the
+// same path as the code grant: an ID token for openid, a refresh token for
+// offline_access, carrying the grant's sub_type and approval-time auth facts
+// (OAU-009). With no refresh repository wired no refresh token is issued.
+func issueSessionlessUserTokens(ctx context.Context, db *gorm.DB, refreshRepo OAuthRefreshTokenRepository, settings secpolicy.SecuritySettingRepository, sub string, user *User, client *Client, scope string, grant *sessionlessGrant) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
+	minter := &oauthTokenService{db: db, refreshTokenRepo: refreshRepo, securitySettingRepo: settings}
+	res, oerr := minter.generateTokens(ctx, sub, user, client, scope, nil, "", refreshRepo != nil, nil, "", grant)
+	if oerr != nil {
+		return nil, oerr
+	}
+	return &OAuthTokenResponseDTO{
+		AccessToken:  res.AccessToken,
+		TokenType:    res.TokenType,
+		ExpiresIn:    res.ExpiresIn,
+		RefreshToken: res.RefreshToken,
+		IDToken:      res.IDToken,
+		Scope:        res.Scope,
+	}, nil
+}
+
+// sessionlessFamily returns the sessionless grant a refresh family was minted
+// for, or nil for a family bound to a login session.
+func sessionlessFamily(rt *OAuthRefreshToken) *sessionlessGrant {
+	if rt.SubjectType == nil || *rt.SubjectType == "" {
+		return nil
+	}
+	return &sessionlessGrant{SubjectType: *rt.SubjectType, ACR: rt.ACR, AMR: rt.AMR}
 }
 
 // refreshExpiry is now + ttl, but never later than the family's end.

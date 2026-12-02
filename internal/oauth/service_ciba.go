@@ -8,10 +8,8 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -54,6 +52,7 @@ type oauthCIBAService struct {
 	cibaRepo            OAuthCIBARequestRepository
 	userRepo            UserRepository
 	userIdentityRepo    UserIdentityRepository
+	refreshTokenRepo    OAuthRefreshTokenRepository // nil → no refresh token for offline_access
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
 }
@@ -65,6 +64,7 @@ func NewOAuthCIBAService(
 	cibaRepo OAuthCIBARequestRepository,
 	userRepo UserRepository,
 	userIdentityRepo UserIdentityRepository,
+	refreshTokenRepo OAuthRefreshTokenRepository,
 	authEventService authevent.AuthEventService,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthCIBAService {
@@ -78,6 +78,7 @@ func NewOAuthCIBAService(
 		cibaRepo:            cibaRepo,
 		userRepo:            userRepo,
 		userIdentityRepo:    userIdentityRepo,
+		refreshTokenRepo:    refreshTokenRepo,
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
 	}
@@ -367,25 +368,13 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 		return nil, apperror.NewOAuthInvalidGrant("the user has no identity reachable by this client")
 	}
 
-	providerID := tokenRealm(record.Client)
-
-	issuer := config.AppPublicHostname
-	clientIdentifier := resolveClientIdentifier(record.Client)
-
-	accessToken, err := jwt.GenerateAccessTokenWithOptionsContext(
-		ctx,
-		sub,
-		strings.Join([]string(record.Scope), " "),
-		issuer,
-		// aud = the client; see the same call in service_device.go (ARC-022).
-		clientIdentifier,
-		clientIdentifier,
-		providerID,
-		cibaAccessTokenOpts(s.securitySettingRepo, record),
-	)
-	if err != nil {
-		span.RecordError(err)
-		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	// The user consents out of band, so the token has no browser session behind
+	// it: sub_type ciba, as for the device grant. aud = the client (ARC-022).
+	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
+	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, sub, user, client,
+		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeCIBA, ACR: acr, AMR: amr})
+	if oerr != nil {
+		return nil, oerr
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
@@ -401,23 +390,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 	})
 
 	span.SetStatus(codes.Ok, "")
-	return &OAuthTokenResponseDTO{
-		AccessToken: accessToken,
-		TokenType:   "Bearer",
-		ExpiresIn:   oauthAccessTokenExpiresIn(s.securitySettingRepo, record.Client),
-		Scope:       strings.Join([]string(record.Scope), " "),
-	}, nil
-}
-
-func cibaAccessTokenOpts(repo secpolicy.SecuritySettingRepository, record *OAuthCIBARequest) *jwt.AccessTokenOptions {
-	opts := oauthAccessTokenOptions(repo, record.Client)
-	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
-	opts.ACR = acr
-	opts.AMR = amr
-	// The user consents out of band, so this token has no browser session behind
-	// it and legitimately carries no `sid`. See deviceAccessTokenOpts.
-	opts.SubjectType = subjectTypeCIBA
-	return opts
+	return result, nil
 }
 
 func (s *oauthCIBAService) sendCIBANotificationEmail(ctx context.Context, user *User, client *Client, bindingMessage string) error {

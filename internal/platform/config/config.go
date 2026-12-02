@@ -44,6 +44,14 @@ var (
 	// SetupWindowTTL. Never log this value.
 	SetupBootstrapToken string
 
+	// CaptchaSecret (CAPTCHA_SECRET) and RabbitMQURL (RABBITMQ_URL, which embeds
+	// the broker password) are credentials, so Init loads them through the
+	// secret provider like every other credential (PLT-025). SecretsLoaded
+	// tells readers that ran without Init (tests, tools) to use the env.
+	CaptchaSecret string
+	RabbitMQURL   string
+	SecretsLoaded bool
+
 	// SetupWindowTTL (SETUP_WINDOW_TTL) bounds how long the orchestrator setup
 	// surface stays reachable after this process starts.
 	//
@@ -219,6 +227,13 @@ func Init() error {
 	if SetupBootstrapToken, err = LoadSecretStringOptional("SETUP_BOOTSTRAP_TOKEN"); err != nil {
 		return fmt.Errorf("failed to load setup bootstrap token: %w", err)
 	}
+	if CaptchaSecret, err = LoadSecretStringOptional("CAPTCHA_SECRET"); err != nil {
+		return fmt.Errorf("failed to load captcha secret: %w", err)
+	}
+	if RabbitMQURL, err = LoadSecretStringOptional("RABBITMQ_URL"); err != nil {
+		return fmt.Errorf("failed to load RabbitMQ URL: %w", err)
+	}
+	SecretsLoaded = true
 
 	// Frontend Config
 	if AppFrontendIdentityHostname, err = GetEnv("APP_FRONTEND_IDENTITY_HOSTNAME"); err != nil {

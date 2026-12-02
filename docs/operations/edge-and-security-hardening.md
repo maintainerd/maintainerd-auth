@@ -111,8 +111,8 @@ common cause of a non-root container failing to start.
 
 ### 2a. Prefer a secret manager or env over mounted files
 
-The app has a first-class secret abstraction — set `SECRET_PROVIDER` to `aws`,
-`gcp`, `azure`, or `vault` and let the platform inject `JWT_PRIVATE_KEY`,
+The app has a first-class secret abstraction — set `SECRET_PROVIDER` to
+`aws_secrets`, `aws_ssm`, `gcp`, `azure_kv` or `vault` and let the platform inject `JWT_PRIVATE_KEY`,
 `JWT_PUBLIC_KEY`, `APP_ENCRYPTION_KEY`, `HMAC_SECRET_KEY` at runtime. Env vars and
 managed secrets sidestep file-permission problems entirely and are the 12-factor
 norm. Use file mounts only for material that must be a file (e.g. gRPC mTLS

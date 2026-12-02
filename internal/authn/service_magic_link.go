@@ -50,6 +50,7 @@ type magicLinkService struct {
 	identityProviderRepo IdentityProviderRepository
 	emailTemplateRepo    branding.EmailTemplateRepository
 	loginCoordinator     MagicLinkLoginCoordinator
+	minter               AccessTokenMinter
 }
 
 func (s *magicLinkService) SetLoginCoordinator(coordinator MagicLinkLoginCoordinator) {
@@ -64,6 +65,7 @@ func NewMagicLinkService(
 	userIdentityRepo UserIdentityRepository,
 	identityProviderRepo IdentityProviderRepository,
 	emailTemplateRepo branding.EmailTemplateRepository,
+	minter AccessTokenMinter,
 ) MagicLinkService {
 	return &magicLinkService{
 		db:                   db,
@@ -73,6 +75,7 @@ func NewMagicLinkService(
 		userIdentityRepo:     userIdentityRepo,
 		identityProviderRepo: identityProviderRepo,
 		emailTemplateRepo:    emailTemplateRepo,
+		minter:               minter,
 	}
 }
 
@@ -435,7 +438,7 @@ func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token str
 
 //lint:ignore U1000 pre-existing; retained for future use
 func (s *magicLinkService) generateTokenResponse(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error) {
-	accessToken, idToken, refreshToken, err := generateTokenSetWithContext(ctx, sub, user, client)
+	accessToken, idToken, refreshToken, err := generateTokenSetWithContext(ctx, s.minter, sub, user, client)
 	if err != nil {
 		return nil, err
 	}

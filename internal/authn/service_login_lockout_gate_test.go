@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,7 +41,7 @@ func TestLoginPublic_LockedIdentifierRefusedBeforePasswordCheck(t *testing.T) {
 		&mockUserTokenRepo{},
 		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
 		&mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
-		&mockAuthEventService{}, nil, nil)
+		&mockAuthEventService{}, nil, nil, jwt.Minter{})
 	lockouts := &keyedLockoutRepo{locked: map[string]bool{"locked-typed-id": true}}
 	svc.(*loginService).SetUserLockoutRepository(lockouts)
 

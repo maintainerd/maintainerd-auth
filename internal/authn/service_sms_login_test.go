@@ -106,7 +106,7 @@ func TestSendOTP(t *testing.T) {
 			findByPhoneFn: func(_ string) (*User, error) { return nil, nil },
 		}
 
-		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 		err := svc.SendOTP(context.Background(), phone, &clientID, nil)
 
 		require.NoError(t, err)
@@ -119,7 +119,7 @@ func TestSendOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 		err := svc.SendOTP(context.Background(), phone, &clientID, nil)
 
 		require.NoError(t, err)
@@ -138,7 +138,7 @@ func TestSendOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+		svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 		err := svc.SendOTP(context.Background(), phone, &clientID, nil)
 
 		require.NoError(t, err)
@@ -164,7 +164,7 @@ func TestSendOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+		svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 		for i := 0; i < security.MaxLoginAttempts; i++ {
 			require.NoError(t, svc.SendOTP(context.Background(), phone, &clientID, nil), "send %d", i+1)
 		}
@@ -183,7 +183,7 @@ func TestSendOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 		err := svc.SendOTP(context.Background(), phone, &clientID, nil)
 
 		require.Error(t, err)
@@ -211,7 +211,7 @@ func TestVerifyOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(gormDB, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+		svc := NewSMSLoginService(gormDB, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 		resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 		require.Error(t, err)
@@ -236,7 +236,7 @@ func TestVerifyOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(gormDB, &mockUserRepo{}, &mockSMSOtpRepo{}, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+		svc := NewSMSLoginService(gormDB, &mockUserRepo{}, &mockSMSOtpRepo{}, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 		resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 		require.Error(t, err)
@@ -264,7 +264,7 @@ func TestVerifyOTP(t *testing.T) {
 			findByPhoneFn: func(_ string) (*User, error) { return nil, nil },
 		}
 
-		svc := NewSMSLoginService(gormDB, userRepo, &mockSMSOtpRepo{}, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+		svc := NewSMSLoginService(gormDB, userRepo, &mockSMSOtpRepo{}, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 		resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 		require.Error(t, err)
@@ -299,7 +299,7 @@ func TestVerifyOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 		resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 		require.Error(t, err)
@@ -342,7 +342,7 @@ func TestVerifyOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 		resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 		require.Error(t, err)
@@ -384,7 +384,7 @@ func TestVerifyOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 		resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 		require.Error(t, err)
@@ -429,7 +429,7 @@ func TestVerifyOTP(t *testing.T) {
 			},
 		}
 
-		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{})
+		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 		resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 		require.NoError(t, err)
@@ -507,7 +507,7 @@ func lockedRateLimiterSMS(t *testing.T, identifier string) func() {
 
 func TestNewSMSLoginService_WithSession(t *testing.T) {
 	mockSess := &mockSMSSessionService{}
-	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, mockSess)
+	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{}, mockSess)
 	typed, ok := svc.(*smsLoginService)
 	require.True(t, ok)
 	assert.Same(t, mockSess, typed.sessionService)
@@ -523,7 +523,7 @@ func TestSendOTP_RateLimited(t *testing.T) {
 	cleanup := lockedRateLimiterSMS(t, "sms-otp:send:"+phone)
 	defer cleanup()
 
-	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 	err := svc.SendOTP(context.Background(), phone, &clientID, nil)
 
 	require.Error(t, err)
@@ -550,7 +550,7 @@ func TestSendOTP_StorageError(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+	svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 	err := svc.SendOTP(context.Background(), phone, &clientID, nil)
 
 	require.Error(t, err)
@@ -585,7 +585,7 @@ func TestSendOTP_SMSProviderPath(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+	svc := NewSMSLoginService(nil, userRepo, smsOtpRepo, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 	err := svc.SendOTP(context.Background(), phone, &clientID, nil)
 
 	require.NoError(t, err)
@@ -601,7 +601,7 @@ func TestVerifyOTP_RateLimited(t *testing.T) {
 	cleanup := lockedRateLimiterSMS(t, "sms-otp:verify:"+phone)
 	defer cleanup()
 
-	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{})
+	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 	resp, err := svc.VerifyOTP(context.Background(), phone, "123456", &clientID, nil)
 
 	require.Error(t, err)
@@ -636,7 +636,7 @@ func TestVerifyOTP_UserLookupError(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(gormDB, userRepo, &mockSMSOtpRepo{}, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+	svc := NewSMSLoginService(gormDB, userRepo, &mockSMSOtpRepo{}, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 	resp, err := svc.VerifyOTP(context.Background(), phone, "123456", &clientID, nil)
 
 	require.Error(t, err)
@@ -683,7 +683,7 @@ func TestVerifyOTP_RecordFailureError(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 	resp, err := svc.VerifyOTP(context.Background(), phone, "123456", &clientID, nil)
 
 	require.Error(t, err)
@@ -734,7 +734,7 @@ func TestVerifyOTP_UserIdentityNil(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{})
+	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 	resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 	require.Error(t, err)
@@ -792,7 +792,7 @@ func TestVerifyOTP_WithSession(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, sessionSvc)
+	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, jwt.Minter{}, sessionSvc)
 	resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 	require.NoError(t, err)
@@ -850,7 +850,7 @@ func TestVerifyOTP_EnforceConcurrentLimitError(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, sessionSvc)
+	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, jwt.Minter{}, sessionSvc)
 	resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 	require.Error(t, err)
@@ -904,7 +904,7 @@ func TestVerifyOTP_CreateSessionError(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, sessionSvc)
+	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, jwt.Minter{}, sessionSvc)
 	resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 	require.Error(t, err)
@@ -955,7 +955,7 @@ func TestVerifyOTP_GenerateTokenSetError(t *testing.T) {
 		},
 	}
 
-	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{})
+	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, userIdentityRepo, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 	resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
 
 	require.Error(t, err)

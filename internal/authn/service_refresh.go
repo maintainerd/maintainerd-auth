@@ -172,7 +172,7 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 	if authTime, ok := claims["auth_time"].(float64); ok && authTime > 0 {
 		authCtx.AuthTime = time.Unix(int64(authTime), 0)
 	}
-	accessToken, idToken, newRefreshToken, err := generateTokenSetWithAuthContext(ctx, sub, user, client, authCtx)
+	accessToken, idToken, newRefreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, client, authCtx)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "token generation failed")

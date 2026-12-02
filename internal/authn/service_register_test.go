@@ -266,7 +266,7 @@ func TestRegisterPublic_RateLimited(t *testing.T) {
 	_ = mock
 	m := defaultRegPublicMocks()
 	svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-		m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+		m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 	resp, err := svc.RegisterPublic(context.Background(), "ratelimited-user", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 	require.Error(t, err)
 	assert.Nil(t, resp)
@@ -290,7 +290,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 		m := defaultRegPublicMocks()
 		secRepo := registrationPolicyRepo(`{"self_registration_enabled":false}`)
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, secRepo, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, secRepo, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -307,7 +307,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return nil, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -324,7 +324,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return nil, errors.New("db error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -351,7 +351,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -368,7 +368,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return nil, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -385,7 +385,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return &User{UserID: 99}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -402,7 +402,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return &User{UserID: 99}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		email := "dup@test.com"
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", &email, nil, &cid, nil, "")
 		require.Error(t, err)
@@ -421,7 +421,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return &User{UserID: 99}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		phone := "+1234567890"
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, &phone, &cid, nil, "")
 		require.Error(t, err)
@@ -437,7 +437,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 		mock.ExpectRollback()
 		m := defaultRegPublicMocks()
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "weak", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -454,7 +454,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return nil, errors.New("create error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -470,7 +470,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return nil, errors.New("identity create error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -486,7 +486,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return nil, errors.New("role error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -502,7 +502,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return nil, errors.New("role assign error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -518,7 +518,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 		m := defaultRegPublicMocks()
 		m.user.createFn = func(u *User) (*User, error) { u.UserID = 1; u.UserUUID = uuid.New(); return u, nil }
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterPublic(context.Background(), "u", "Full Name", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.NoError(t, err)
 		assert.NotNil(t, resp)
@@ -542,7 +542,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return u, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		email := "test@example.com"
 		phone := "+1234567890"
 		resp, err := svc.RegisterPublic(context.Background(), "u", "Full Name", "vault-crimson-ledger-92", &email, &phone, &cid, nil, "")
@@ -604,7 +604,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return ur, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 
 		resp, err := svc.RegisterPublic(context.Background(), "tenant-user", "Tenant User", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.NoError(t, err)
@@ -643,7 +643,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, errors.New("db error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -661,7 +661,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return invite, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -678,7 +678,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -705,7 +705,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -723,7 +723,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -740,7 +740,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, errors.New("db error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -757,7 +757,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -774,7 +774,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return &Invite{Status: "accepted"}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -792,7 +792,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return &Invite{Status: shared.StatusPending, ExpiresAt: &past}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -810,7 +810,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, errors.New("db error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -827,7 +827,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return &User{UserID: 99}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -845,7 +845,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, errors.New("db error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -862,7 +862,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return &User{UserID: 99}, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -880,7 +880,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, errors.New("create error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -897,7 +897,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, errors.New("identity error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -913,7 +913,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, errors.New("role error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -930,7 +930,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return nil, errors.New("role assign error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -947,7 +947,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 			return errors.New("mark error")
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -964,7 +964,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		m := defaultRegPublicMocks()
 		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -979,7 +979,7 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		m := defaultRegPublicMocks()
 		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 		resp, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
 		require.NoError(t, err)
 		assert.NotNil(t, resp)
@@ -1011,7 +1011,7 @@ func TestRegisterInvitePublic_PasswordPolicyValidationTight(t *testing.T) {
 	m := defaultRegPublicMocks()
 	m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
 	svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-		m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil)
+		m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
 	resp, err := svc.RegisterInvitePublic(context.Background(), "u", "weak", "c", "", "token")
 	require.Error(t, err)
 	assert.Nil(t, resp)
@@ -1044,7 +1044,7 @@ func TestRegisterService_GenerateTokenResponse(t *testing.T) {
 		jwt.ResetJWTKeys()
 		defer initTestJWTKeysService(t)
 
-		svc := &registerService{}
+		svc := &registerService{minter: jwt.Minter{}}
 		resp, err := svc.generateTokenResponse(context.Background(), "sub", &User{}, client)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -1053,7 +1053,7 @@ func TestRegisterService_GenerateTokenResponse(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		initTestJWTKeysService(t)
 
-		svc := &registerService{}
+		svc := &registerService{minter: jwt.Minter{}}
 		resp, err := svc.generateTokenResponse(context.Background(), "sub", &User{
 			Email:           "test@example.com",
 			IsEmailVerified: true,
@@ -1613,7 +1613,7 @@ func TestRegisterPublic_CaptchaOnSignupFromTenantSetting(t *testing.T) {
 		}
 		secRepo := registrationPolicyRepo(`{"captcha_on_signup":true}`)
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, secRepo, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, secRepo, nil, nil, jwt.Minter{})
 
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 
@@ -1637,7 +1637,7 @@ func TestRegisterPublic_CaptchaOnSignupFromTenantSetting(t *testing.T) {
 		m.user.findByUsernameFn = func(string) (*User, error) { return &User{UserID: 99}, nil }
 		secRepo := registrationPolicyRepo(`{"captcha_on_signup":false}`)
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, secRepo, nil, nil)
+			m.userIdentity, m.role, m.invite, m.idp, secRepo, nil, nil, jwt.Minter{})
 
 		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 

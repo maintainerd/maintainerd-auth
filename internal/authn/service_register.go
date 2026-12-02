@@ -68,6 +68,7 @@ type registerService struct {
 	// sessionService creates the user_sessions row for a newly registered user.
 	// Nil only in tests that never mint tokens.
 	sessionService SessionService
+	minter         AccessTokenMinter
 }
 
 func NewRegistrationService(
@@ -83,6 +84,7 @@ func NewRegistrationService(
 	securitySettingRepo secpolicy.SecuritySettingRepository,
 	passwordHistoryRepo UserPasswordHistoryRepository,
 	registrationFlowRoleRepo RegistrationFlowRoleRepository,
+	minter AccessTokenMinter,
 	opts ...RegisterServiceOption,
 ) RegisterService {
 	s := &registerService{
@@ -98,6 +100,7 @@ func NewRegistrationService(
 		securitySettingRepo:      securitySettingRepo,
 		passwordHistoryRepo:      passwordHistoryRepo,
 		registrationFlowRoleRepo: registrationFlowRoleRepo,
+		minter:                   minter,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -858,7 +861,7 @@ func (s *registerService) generateTokenResponse(ctx context.Context, sub string,
 		sessionID = sess.UserSessionUUID.String()
 	}
 
-	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, sub, user, client, tokenAuthContextWithPolicy([]string{jwt.AMRPassword}, jwt.ACRLevel1, sessionID, policy, tokenPolicy))
+	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, client, tokenAuthContextWithPolicy([]string{jwt.AMRPassword}, jwt.ACRLevel1, sessionID, policy, tokenPolicy))
 	if err != nil {
 		return nil, err
 	}

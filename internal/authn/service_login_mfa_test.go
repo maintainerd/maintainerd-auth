@@ -100,6 +100,7 @@ func TestCompleteMFALogin_PreservesMagicLinkAsPrimaryAMR(t *testing.T) {
 	require.NoError(t, err)
 	clientID := "test-client"
 	svc := &loginService{
+		minter:   platformjwt.Minter{},
 		userRepo: &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
 		clientRepo: &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) {
 			return buildActiveClient(), nil
@@ -142,6 +143,7 @@ func TestCompleteMFALogin_CreatesMaintainerdIdentityWhenMissing(t *testing.T) {
 	client.ConnectedProviders = &connections
 	var created *UserIdentity
 	svc := &loginService{
+		minter:   platformjwt.Minter{},
 		userRepo: &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
 		clientRepo: &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) {
 			return client, nil
@@ -185,6 +187,7 @@ func TestCompleteMFALogin_ChallengeBinding(t *testing.T) {
 
 	newService := func(user *User, client *Client, verified *bool, created *bool) *loginService {
 		return &loginService{
+			minter:     platformjwt.Minter{},
 			userRepo:   &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
 			clientRepo: &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return client, nil }},
 			userIdentityRepo: &mockUserIdentityRepo{

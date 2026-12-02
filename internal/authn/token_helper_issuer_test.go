@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
@@ -42,7 +43,7 @@ func TestTokenSetIssuerIsTheAuthorizationServerNotTheClientDomain(t *testing.T) 
 	require.NotEqual(t, asIssuer, *client.Domain, "fixture must differ from the AS issuer or this proves nothing")
 
 	access, id, refresh, err := generateTokenSetWithAuthContext(
-		context.Background(), "sub-1", user, client, tokenAuthContext{SessionID: "session-abc"},
+		context.Background(), jwt.Minter{}, "sub-1", user, client, tokenAuthContext{SessionID: "session-abc"},
 	)
 	require.NoError(t, err)
 
@@ -65,7 +66,7 @@ func TestIDTokenCarriesTheSessionID(t *testing.T) {
 
 	const sessionID = "9e4d11a8-1757-45f1-9493-4fd33ae069e3"
 	access, id, _, err := generateTokenSetWithAuthContext(
-		context.Background(), "sub-1", user, client, tokenAuthContext{SessionID: sessionID},
+		context.Background(), jwt.Minter{}, "sub-1", user, client, tokenAuthContext{SessionID: sessionID},
 	)
 	require.NoError(t, err)
 
@@ -82,7 +83,7 @@ func TestIDTokenOmitsSessionIDWhenThereIsNoSession(t *testing.T) {
 	client := buildActiveClient()
 
 	_, id, _, err := generateTokenSetWithAuthContext(
-		context.Background(), "sub-1", user, client, tokenAuthContext{},
+		context.Background(), jwt.Minter{}, "sub-1", user, client, tokenAuthContext{},
 	)
 	require.NoError(t, err)
 

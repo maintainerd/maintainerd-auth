@@ -59,6 +59,7 @@ type smsLoginService struct {
 	sessionService       SessionService
 	securitySettingRepo  secpolicy.SecuritySettingRepository
 	mfaCoordinator       SMSMFACoordinator
+	minter               AccessTokenMinter
 }
 
 func (s *smsLoginService) SetMFACoordinator(coordinator SMSMFACoordinator) {
@@ -73,6 +74,7 @@ func NewSMSLoginService(
 	userIdentityRepo UserIdentityRepository,
 	identityProviderRepo IdentityProviderRepository,
 	authEventService authevent.AuthEventService,
+	minter AccessTokenMinter,
 	options ...any,
 ) SMSLoginService {
 	var sessions SessionService
@@ -95,6 +97,7 @@ func NewSMSLoginService(
 		authEventService:     authEventService,
 		sessionService:       sessions,
 		securitySettingRepo:  settings,
+		minter:               minter,
 	}
 }
 
@@ -330,7 +333,7 @@ func (s *smsLoginService) generateSMSTokenResponse(ctx context.Context, sub stri
 		}
 		sessionID = sess.UserSessionUUID.String()
 	}
-	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, sub, user, client, tokenAuthContextWithPolicy([]string{jwt.AMRSMS}, jwt.ACRLevel1, sessionID, policy, tokenPolicy))
+	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, client, tokenAuthContextWithPolicy([]string{jwt.AMRSMS}, jwt.ACRLevel1, sessionID, policy, tokenPolicy))
 	if err != nil {
 		return nil, err
 	}

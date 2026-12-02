@@ -38,6 +38,8 @@ self-signed local cert — accept it.)
 | Hosted login | https://identity.auth.maintainerd.local |
 | OIDC discovery | https://identity-api.auth.maintainerd.local/.well-known/openid-configuration |
 
+Next: connect an app — see [Integrating an external app](../../docs/integration.md).
+
 > Local testing only. For production, use your own TLS + real hostnames, keep
 > `DB_SSLMODE=require`, and source secrets from a manager — see the
 > [Environment Variables reference](../../docs/contributing/environment-variables.md).

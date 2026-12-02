@@ -37,7 +37,6 @@ const SMS_PROVIDERS: SMSProviderMeta[] = [
   { value: "twilio", label: "Twilio", accountSidLabel: "Account SID", authTokenLabel: "Auth Token", showFromNumber: true, showSenderId: false },
   { value: "sns", label: "AWS SNS", accountSidLabel: "Access Key ID", authTokenLabel: "Secret Access Key", showFromNumber: false, showSenderId: true },
   { value: "vonage", label: "Vonage", accountSidLabel: "API Key", authTokenLabel: "API Secret", showFromNumber: true, showSenderId: true },
-  { value: "messagebird", label: "MessageBird", authTokenLabel: "Access Key", showFromNumber: true, showSenderId: true },
   { value: "log", label: "Log (testing)", showFromNumber: false, showSenderId: false, noCredentials: true },
 ]
 

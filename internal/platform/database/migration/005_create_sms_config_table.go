@@ -51,7 +51,7 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'chk_sms_config_provider'
     ) THEN
         ALTER TABLE sms_config
-            ADD CONSTRAINT chk_sms_config_provider CHECK (provider IN ('twilio', 'sns', 'vonage', 'messagebird', 'log'));
+            ADD CONSTRAINT chk_sms_config_provider CHECK (provider IN ('twilio', 'sns', 'vonage', 'log'));
     END IF;
 END$$;
 

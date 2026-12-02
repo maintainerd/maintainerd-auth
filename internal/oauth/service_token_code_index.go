@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -29,6 +31,8 @@ type issuedTokenIndex interface {
 type codeIssuedTokenRecord struct {
 	JTI       string    `json:"jti"`
 	ExpiresAt time.Time `json:"expires_at"`
+	// RefreshFamilyID is the refresh family the code minted, if any (OAU-036).
+	RefreshFamilyID uuid.UUID `json:"refresh_family_id,omitempty"`
 }
 
 func codeIssuedTokenKey(codeHash string) string {
@@ -64,7 +68,7 @@ func accessTokenJTIAndExpiry(accessToken string) (string, time.Time) {
 // expires with it. Failures are logged and swallowed: a token has already been
 // handed to the client at this point, so failing the exchange here would report
 // an error for a grant that in fact succeeded.
-func (s *oauthTokenService) rememberTokenIssuedFromCode(ctx context.Context, codeHash, accessToken string) {
+func (s *oauthTokenService) rememberTokenIssuedFromCode(ctx context.Context, codeHash, accessToken string, refreshFamily uuid.UUID) {
 	idx := s.codeIndex()
 	if idx == nil || accessToken == "" {
 		return
@@ -78,8 +82,9 @@ func (s *oauthTokenService) rememberTokenIssuedFromCode(ctx context.Context, cod
 		return
 	}
 	if err := idx.SetSession(ctx, codeIssuedTokenKey(codeHash), codeIssuedTokenRecord{
-		JTI:       jti,
-		ExpiresAt: expiresAt,
+		JTI:             jti,
+		ExpiresAt:       expiresAt,
+		RefreshFamilyID: refreshFamily,
 	}, ttl); err != nil {
 		slog.Warn("could not index the access token issued for this authorization code; a later code replay will not be able to revoke it",
 			"error", err)
@@ -98,6 +103,14 @@ func (s *oauthTokenService) revokeTokensIssuedFromCode(ctx context.Context, code
 	if err := idx.GetSession(ctx, codeIssuedTokenKey(codeHash), &record); err != nil || record.JTI == "" {
 		// Absent is the common case once the token has expired on its own.
 		return
+	}
+	// The refresh family this code minted, and only it: the user's other
+	// sessions on this client are none of the replay's business (OAU-036).
+	if record.RefreshFamilyID != uuid.Nil && s.refreshTokenRepo != nil {
+		if _, err := s.refreshTokenRepo.RevokeByFamily(record.RefreshFamilyID); err != nil {
+			slog.Error("authorization code replay detected but the refresh family it issued could NOT be revoked",
+				"error", err)
+		}
 	}
 	ttl := time.Until(record.ExpiresAt)
 	if ttl <= 0 {

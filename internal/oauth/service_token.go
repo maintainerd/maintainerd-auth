@@ -200,9 +200,9 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 		// attacker only has to replay a code to sign the victim out everywhere),
 		// while the access token the first redemption actually minted stays live
 		// for its full TTL, which is the one credential the attacker's replay is
-		// racing for. Deny that token's JTI as well.
+		// racing for. So deny that token's JTI and revoke the refresh family the
+		// code minted, nothing else (OAU-036).
 		s.revokeTokensIssuedFromCode(ctx, codeHash, authCode)
-		_, _ = s.refreshTokenRepo.RevokeByUserAndClient(authCode.UserID, authCode.ClientID)
 		span.SetStatus(codes.Error, "authorization code reuse")
 		return nil, apperror.NewOAuthInvalidGrant("the authorization code has already been used")
 	}
@@ -361,7 +361,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 
 	// Remember which access token this code produced, so a later replay of the
 	// same code can actually revoke it (see the reuse branch above).
-	s.rememberTokenIssuedFromCode(ctx, codeHash, result.AccessToken)
+	s.rememberTokenIssuedFromCode(ctx, codeHash, result.AccessToken, result.RefreshFamilyID)
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    client.TenantID,
@@ -1208,7 +1208,9 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	// Refresh tokens are only issued when offline_access scope is requested
 	// (RFC 6749 §1.5) or for authorization_code grant with a valid DPoP binding.
 	var rawRT string
+	var rtFamily uuid.UUID
 	if issueRefreshToken && hasOfflineAccess(scope) {
+		rtFamily = uuid.New()
 		rawRT, err = oauthTokenGenerateRandomString(refreshTokenByteLength)
 		if err != nil {
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -1225,7 +1227,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 		}
 		newRT := &OAuthRefreshToken{
 			TokenHash:         rtHash,
-			FamilyID:          uuid.New(),
+			FamilyID:          rtFamily,
 			ClientID:          client.ClientID,
 			UserID:            user.UserID,
 			TenantID:          client.TenantID,
@@ -1257,12 +1259,13 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 
 	_ = ctx // used by callers for auth event logging
 	return &OAuthTokenResult{
-		AccessToken:  accessToken,
-		TokenType:    tokenType,
-		ExpiresIn:    expiresIn,
-		RefreshToken: rawRT,
-		IDToken:      idToken,
-		Scope:        scope,
+		AccessToken:     accessToken,
+		TokenType:       tokenType,
+		ExpiresIn:       expiresIn,
+		RefreshToken:    rawRT,
+		IDToken:         idToken,
+		Scope:           scope,
+		RefreshFamilyID: rtFamily,
 	}, nil
 }
 

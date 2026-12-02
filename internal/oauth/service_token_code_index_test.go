@@ -91,7 +91,7 @@ func TestRevokeTokensIssuedFromCode(t *testing.T) {
 		svc := &oauthTokenService{jtiDenylist: store, authEventService: &mockAuthEventService{}}
 
 		token := mintToken(t)
-		svc.rememberTokenIssuedFromCode(ctx, "code-hash", token)
+		svc.rememberTokenIssuedFromCode(ctx, "code-hash", token, uuid.Nil)
 
 		wantJTI, _ := accessTokenJTIAndExpiry(token)
 		require.NotEmpty(t, wantJTI)
@@ -112,7 +112,7 @@ func TestRevokeTokensIssuedFromCode(t *testing.T) {
 		svc := &oauthTokenService{jtiDenylist: store, authEventService: &mockAuthEventService{}}
 
 		token := mintToken(t)
-		svc.rememberTokenIssuedFromCode(ctx, "code-hash", token)
+		svc.rememberTokenIssuedFromCode(ctx, "code-hash", token, uuid.Nil)
 		svc.revokeTokensIssuedFromCode(ctx, "code-hash", authCode)
 
 		wantJTI, _ := accessTokenJTIAndExpiry(token)
@@ -139,7 +139,7 @@ func TestRevokeTokensIssuedFromCode(t *testing.T) {
 		// JTIDenylister; issuance must not break because of that.
 		svc := &oauthTokenService{jtiDenylist: nopDenylister{}, authEventService: &mockAuthEventService{}}
 		assert.NotPanics(t, func() {
-			svc.rememberTokenIssuedFromCode(ctx, "code-hash", mintToken(t))
+			svc.rememberTokenIssuedFromCode(ctx, "code-hash", mintToken(t), uuid.Nil)
 			svc.revokeTokensIssuedFromCode(ctx, "code-hash", authCode)
 		})
 	})

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,7 +33,8 @@ type mockAccountService struct {
 }
 
 // The handler never calls it; wiring happens in internal/app.
-func (m *mockAccountService) SetSessionCreator(SessionCreator) {}
+func (m *mockAccountService) SetSessionCreator(SessionCreator)      {}
+func (m *mockAccountService) SetCacheInvalidator(cache.Invalidator) {}
 
 func (m *mockAccountService) InitiateEmailChange(_ context.Context, userID int64, newEmail, currentPassword string) error {
 	if m.initiateEmailChangeFn != nil {

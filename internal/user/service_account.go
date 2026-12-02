@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -69,6 +70,8 @@ type AccountService interface {
 	// SetSessionCreator wires the store used to bind recovery logins to a real,
 	// revocable session.
 	SetSessionCreator(SessionCreator)
+	// SetCacheInvalidator wires the user-context cache invalidator.
+	SetCacheInvalidator(cache.Invalidator)
 	InitiateEmailChange(ctx context.Context, userID int64, newEmail, currentPassword string) error
 	VerifyEmailChange(ctx context.Context, userID int64, otp string) error
 	ChangeUsername(ctx context.Context, userID int64, newUsername, currentPassword string) error
@@ -117,10 +120,37 @@ type accountService struct {
 	// does — identities, all MFA factors, trusted devices, tokens, sessions and
 	// refresh tokens — rather than a partial subset.
 	anonymizer UserAnonymizer
+	// cacheInvalidator drops the cached user context after a change it serves
+	// (email, phone, username: /oauth/userinfo reads them). Nil skips it.
+	cacheInvalidator cache.Invalidator
 }
 
 // SetSessionCreator wires the session store used to bind recovery logins.
 func (s *accountService) SetSessionCreator(c SessionCreator) { s.sessionCreator = c }
+
+// SetCacheInvalidator wires the user-context cache invalidator (DAT-009).
+func (s *accountService) SetCacheInvalidator(c cache.Invalidator) { s.cacheInvalidator = c }
+
+// invalidateUserContext drops every cached user context of userID. Best-effort:
+// the write already committed, and the entry expires with its TTL anyway.
+func (s *accountService) invalidateUserContext(ctx context.Context, userID int64) {
+	if s.cacheInvalidator == nil || s.userIdentityRepo == nil {
+		return
+	}
+	identities, err := s.userIdentityRepo.FindByUserID(userID)
+	if err != nil {
+		slog.Warn("user context invalidation: identity lookup failed", "error", err)
+		return
+	}
+	seen := make(map[string]struct{}, len(identities))
+	for _, id := range identities {
+		if _, ok := seen[id.Sub]; ok {
+			continue
+		}
+		seen[id.Sub] = struct{}{}
+		s.cacheInvalidator.InvalidateUserAll(ctx, id.Sub)
+	}
+}
 
 // RefreshTokenRevoker is the slice of the OAuth refresh-token store this
 // service needs. Declared here rather than importing internal/oauth, which
@@ -367,6 +397,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	// only — signal that lets the real owner notice and react. Best-effort: the
 	// change has already committed, so a delivery failure must not fail the call
 	// or roll anything back.
+	s.invalidateUserContext(ctx, userID)
 	s.notifyPreviousEmailOfChange(ctx, user, previousEmail, newEmail)
 
 	span.SetStatus(codes.Ok, "")
@@ -454,6 +485,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 		}
 		return apperror.NewInternal("failed to update username", err)
 	}
+	s.invalidateUserContext(ctx, userID)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -1050,6 +1082,7 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 	}); err != nil {
 		return apperror.NewInternal("failed to update phone", err)
 	}
+	s.invalidateUserContext(ctx, userID)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

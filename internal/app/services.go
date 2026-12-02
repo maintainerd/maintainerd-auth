@@ -526,6 +526,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// real session — otherwise it cannot be revoked and the session middleware
 	// rejects it on the next request.
 	s.accountService.SetSessionCreator(sessionCreatorAdapter{sessions: s.sessionService})
+	s.accountService.SetCacheInvalidator(appCache)
 
 	// Without this the OAuth token service falls back to a hardcoded
 	// amr=["pwd"] / acr=1, so a user who just completed TOTP or a passkey gets a

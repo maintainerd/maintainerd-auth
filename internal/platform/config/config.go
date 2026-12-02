@@ -163,6 +163,9 @@ func Init() error {
 	if AppEnv != "production" && AppEnv != "development" {
 		return fmt.Errorf("APP_ENV=%q is not supported: use production or development", AppEnv)
 	}
+	if err := checkTrustAllProxies(AppEnv, GetEnvOrDefault("TRUST_ALL_PROXIES", "")); err != nil {
+		return err
+	}
 	var err error
 	// AppVersion may be injected at build time via -ldflags -X ...config.AppVersion.
 	// Precedence: APP_VERSION env (operator override) > build-injected value > "dev".
@@ -451,4 +454,14 @@ func normalizeListenAddr(port string) string {
 		return port
 	}
 	return ":" + port
+}
+
+// checkTrustAllProxies refuses TRUST_ALL_PROXIES=true in production: it lets any
+// caller pick its own client IP, which defeats every per-IP rate limit and IP
+// restriction (PLT-005). Name the proxies in TRUSTED_PROXY_CIDRS instead.
+func checkTrustAllProxies(appEnv, value string) error {
+	if appEnv == "production" && strings.EqualFold(strings.TrimSpace(value), "true") {
+		return fmt.Errorf("TRUST_ALL_PROXIES=true is not allowed when APP_ENV=production; set TRUSTED_PROXY_CIDRS to your proxy CIDRs")
+	}
+	return nil
 }

@@ -75,8 +75,10 @@ controller. For a raw nginx edge, forward them explicitly (see the sample below)
 **Trust scope:** set `TRUSTED_PROXY_CIDRS` to your edge's address range so the app
 only believes forwarded headers from the edge. **Do not** set
 `TRUST_ALL_PROXIES=true` in production — it lets any caller spoof
-`X-Forwarded-For` and bypass every per-IP control. (`TRUST_ALL_PROXIES` is a
-local-dev-only convenience.)
+`X-Forwarded-For` and bypass every per-IP control; with `APP_ENV=production`
+the app refuses to start with it. Left unset, `TRUSTED_PROXY_CIDRS` trusts only
+loopback in production (private ranges too in development), so behind an
+ingress you must set it or every client is seen as the ingress IP.
 
 ### 1c. Which ports the edge exposes (public vs private split)
 

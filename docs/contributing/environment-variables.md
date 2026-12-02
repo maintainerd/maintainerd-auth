@@ -40,8 +40,8 @@ The process refuses to start (with a clear error) if any of these is missing.
 | `APP_CONSOLE_PORT` | `3000` | Console SPA server port. |
 | `APP_IDENTITY_PORT` | `3001` | Identity SPA server port. |
 | `CORS_ALLOWED_ORIGINS` | (empty) | Comma-separated extra allowed origins. Tenant/client origins are always allowed; wildcard is never combined with credentials. |
-| `TRUST_ALL_PROXIES` | (unset) | `true` trusts `X-Forwarded-For` from any hop. Prefer `TRUSTED_PROXY_CIDRS`. |
-| `TRUSTED_PROXY_CIDRS` | (unset) | Comma-separated CIDRs whose `X-Forwarded-For` is trusted for client-IP resolution. |
+| `TRUST_ALL_PROXIES` | `false` | `true` trusts `X-Forwarded-For` from any hop (local development only). **Startup fails with it in production.** |
+| `TRUSTED_PROXY_CIDRS` | production: loopback only; development: loopback + RFC1918/ULA | Comma-separated CIDRs (or IPs) whose forwarding headers are trusted for client-IP resolution. Set it to your ingress / load-balancer ranges in production, or every client is seen as the proxy's IP. The effective set is logged at startup. |
 | `WEBAUTHN_RP_ID` | (empty) | WebAuthn Relying Party ID (registrable domain). Required only if you enable WebAuthn/passkeys. Every origin under it (all surfaces + tenant subdomains) is allowed automatically — each ceremony's origin is validated against this RP ID at runtime. |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error`. |
 

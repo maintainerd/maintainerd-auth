@@ -277,6 +277,42 @@ func TestInit(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "HMAC_SECRET_KEY")
 	})
+
+	// PLT-012: production posture is validated at startup instead of being
+	// silently relaxed by an unexpected value.
+	t.Run("posture validation", func(t *testing.T) {
+		origEnv, origSecure, origSameSite := AppEnv, CookieSecure, CookieSameSite
+		t.Cleanup(func() { AppEnv, CookieSecure, CookieSameSite = origEnv, origSecure, origSameSite })
+		cases := []struct {
+			name, appEnv, secure, sameSite, wantErr, wantEnv string
+		}{
+			{name: "mixed-case production is normalised", appEnv: "Production", wantEnv: "production"},
+			{name: "development keeps insecure cookies", appEnv: "development", secure: "false", wantEnv: "development"},
+			{name: "unknown APP_ENV rejected", appEnv: "prod", wantErr: "APP_ENV"},
+			{name: "COOKIE_SECURE=false rejected in production", appEnv: "production", secure: "false", wantErr: "COOKIE_SECURE"},
+			{name: "COOKIE_SAMESITE typo rejected", appEnv: "development", sameSite: "lex", wantErr: "COOKIE_SAMESITE"},
+			{name: "COOKIE_SAMESITE none accepted", appEnv: "development", sameSite: "None", wantEnv: "development"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				saveGlobals(t)
+				setRequiredEnv(t)
+				t.Setenv("DB_SSLMODE", "require")
+				t.Setenv("APP_ENV", tc.appEnv)
+				t.Setenv("COOKIE_SECURE", tc.secure)
+				t.Setenv("COOKIE_SAMESITE", tc.sameSite)
+
+				err := Init()
+				if tc.wantErr != "" {
+					require.Error(t, err)
+					assert.Contains(t, err.Error(), tc.wantErr)
+					return
+				}
+				require.NoError(t, err)
+				assert.Equal(t, tc.wantEnv, AppEnv)
+			})
+		}
+	})
 }
 
 func TestGetConfig(t *testing.T) {

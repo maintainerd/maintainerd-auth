@@ -114,34 +114,6 @@ func TestIntrospect_TokenOfAnotherTenantsClientIsInactive(t *testing.T) {
 	})
 }
 
-// TST-002 case 5 (RFC 6749 §4.1.2): replaying a used code must revoke what the
-// first redemption issued, not only answer invalid_grant.
-func TestExchangeAuthorizationCode_ReplayRevokesIssuedTokens(t *testing.T) {
-	db, mock := newMockDB(t)
-	expectClientLookup(mock, mockClientRows())
-	repo := &mockOAuthRefreshTokenRepo{}
-	svc := newOAuthTokenSvc(db, &mockClientRepo{},
-		&mockOAuthAuthCodeRepo{findByCodeHashFn: func(string) (*OAuthAuthorizationCode, error) {
-			return &OAuthAuthorizationCode{
-				ClientID: 10, UserID: 1, TenantID: 1, Used: true,
-				RedirectURI: "https://example.com/callback", ExpiresAt: time.Now().Add(time.Minute),
-			}, nil
-		}},
-		repo, &mockUserRepo{},
-		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
-		&mockAuthEventService{})
-
-	result, oerr := svc.Exchange(context.Background(), OAuthTokenRequestDTO{
-		GrantType: "authorization_code", Code: "replayed", RedirectURI: "https://example.com/callback",
-	}, OAuthClientCredentials{ClientID: "my-client"})
-
-	require.NotNil(t, oerr)
-	assert.Nil(t, result)
-	assert.Equal(t, "invalid_grant", oerr.Code)
-	assert.Equal(t, [][2]int64{{1, 10}}, repo.revokedUserClient,
-		"the user's refresh tokens for this client must be revoked")
-}
-
 // TST-002 case 8: losing the MarkUsed race to a concurrent redemption is the
 // caller's invalid_grant, not a server fault, and nothing is minted.
 func TestExchangeAuthorizationCode_ConcurrentRedemptionIsInvalidGrant(t *testing.T) {

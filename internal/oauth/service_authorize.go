@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -417,6 +418,19 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	}, nil
 }
 
+// acrSatisfies reports whether a session at acr meets a requested value. This
+// server's levels are ordered (1 single factor, 2 MFA), so a stronger session
+// satisfies a weaker request; any other value must match exactly (OAU-037).
+func acrSatisfies(session, requested string) bool {
+	levels := map[string]int{jwt.ACRLevel1: 1, jwt.ACRLevel2: 2}
+	if have, ok := levels[session]; ok {
+		if want, ok := levels[requested]; ok {
+			return have >= want
+		}
+	}
+	return session == requested
+}
+
 // promptHas reports whether the space-delimited prompt contains value.
 func promptHas(prompt, value string) bool {
 	for _, p := range strings.Fields(prompt) {
@@ -454,7 +468,7 @@ func (s *oauthAuthorizeService) enforceRequestedAuthContext(ctx context.Context,
 	if req.ACRValues != "" {
 		satisfied := false
 		for _, requested := range strings.Fields(req.ACRValues) {
-			if requested == claims.ACR {
+			if acrSatisfies(claims.ACR, requested) {
 				satisfied = true
 				break
 			}

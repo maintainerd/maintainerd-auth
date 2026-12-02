@@ -155,7 +155,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	}
 
 	// Authenticate the client.
-	client, oerr := authenticateOAuthClient(s.db, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -377,7 +377,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	}
 
 	// Authenticate the client.
-	client, oerr := authenticateOAuthClient(s.db, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -621,7 +621,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	defer span.End()
 
 	// Authenticate the client.
-	client, oerr := authenticateOAuthClient(s.db, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -736,7 +736,7 @@ func (s *oauthTokenService) Revoke(ctx context.Context, req OAuthRevokeRequestDT
 	defer span.End()
 
 	// Authenticate the client.
-	client, oerr := authenticateOAuthClient(s.db, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
 	if oerr != nil {
 		return oerr
 	}
@@ -849,7 +849,7 @@ func (s *oauthTokenService) Introspect(ctx context.Context, req OAuthIntrospectR
 	_, span := otel.Tracer("service").Start(ctx, "oauth_token.introspect")
 	defer span.End()
 
-	client, oerr := authenticateOAuthClient(s.db, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
 	if oerr != nil {
 		return nil, oerr
 	}

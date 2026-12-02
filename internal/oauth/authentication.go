@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
@@ -10,14 +11,20 @@ import (
 	"time"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"gorm.io/gorm"
 )
 
-func authenticateOAuthClient(db *gorm.DB, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
+// authenticateOAuthClient resolves and authenticates the calling client. A
+// known client that fails authentication is recorded as an auth event in its
+// tenant; an unknown client_id has no tenant to record it in.
+func authenticateOAuthClient(ctx context.Context, db *gorm.DB, events authevent.AuthEventService, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
 	if creds.ClientID == "" {
 		return nil, apperror.NewOAuthInvalidClient("client_id is required")
 	}
@@ -28,6 +35,26 @@ func authenticateOAuthClient(db *gorm.DB, creds OAuthClientCredentials) (*Client
 	if client == nil {
 		return nil, apperror.NewOAuthInvalidClient("client authentication failed")
 	}
+	authed, oerr := verifyOAuthClientCredential(client, creds)
+	if oerr != nil && events != nil {
+		events.Log(ctx, authevent.AuthEventInput{
+			TenantID:    client.TenantID,
+			IPAddress:   middleware.ClientIPFromContext(ctx),
+			UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
+			Category:    authevent.AuthEventCategoryAuthn,
+			EventType:   authevent.AuthEventTypeOAuthClientAuthFail,
+			Severity:    authevent.AuthEventSeverityWarn,
+			Result:      authevent.AuthEventResultFailure,
+			Description: ptr.Ptr(fmt.Sprintf("Client authentication failed for client %s", creds.ClientID)),
+			ErrorReason: ptr.Ptr(oerr.Description),
+		})
+	}
+	return authed, oerr
+}
+
+// verifyOAuthClientCredential checks the credential the client presented
+// against its registered token_endpoint_auth_method.
+func verifyOAuthClientCredential(client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
 	// token_endpoint_auth_method=none means "this client presents no credential",
 	// which RFC 6749 §2.1 permits ONLY for public clients — a browser or mobile app
 	// that cannot keep a secret. Accepting it for a confidential or m2m client

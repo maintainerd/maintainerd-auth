@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -59,13 +60,23 @@ func (r *userMFAWebAuthnCredentialRepository) CreateCredential(cred *UserMFAWebA
 	return r.DB().Create(cred).Error
 }
 
+// UpdateSignCount advances the counter only if it still moves forward, so two
+// concurrent assertions replaying one counter value cannot both succeed
+// (DAT-005). Authenticators that never count (0 → 0) stay allowed.
 func (r *userMFAWebAuthnCredentialRepository) UpdateSignCount(credentialID int64, signCount int64) error {
-	return r.DB().Model(&UserMFAWebAuthnCredential{}).
-		Where("credential_id = ?", credentialID).
+	result := r.DB().Model(&UserMFAWebAuthnCredential{}).
+		Where("credential_id = ? AND (sign_count < ? OR (sign_count = 0 AND ? = 0))", credentialID, signCount, signCount).
 		Updates(map[string]any{
 			"sign_count": signCount,
 			"updated_at": time.Now(),
-		}).Error
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return apperror.NewUnauthorized("WebAuthn authentication failed: sign count regression detected")
+	}
+	return nil
 }
 
 func (r *userMFAWebAuthnCredentialRepository) UpdateLastUsed(credentialID int64) error {

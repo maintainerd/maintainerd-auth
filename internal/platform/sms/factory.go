@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -100,6 +101,11 @@ func NewProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 	case "vonage":
 		return newVonageProvider(cfg), nil
 	case "log", "":
+		// The log provider would write OTP messages to the logs, and "" (no
+		// config) fell through to it, so it is development-only (PLT-006).
+		if config.AppEnv != "development" {
+			return nil, fmt.Errorf("sms: no usable provider configured (%q is development-only)", cfg.Provider)
+		}
 		return &logProvider{}, nil
 	default:
 		return nil, fmt.Errorf("sms: unknown provider %q", cfg.Provider)
@@ -109,6 +115,7 @@ func NewProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 type logProvider struct{}
 
 func (logProvider) Send(_ context.Context, to, body string) error {
-	slog.Info("SMS (log provider)", "to", to, "body", body)
+	// The body carries the OTP: echoed only with MAINTAINERD_DEV_LOG_OTP=true.
+	slog.Info("SMS (log provider)", "to", to, "body", security.RedactedOTP(body), "length", len(body))
 	return nil
 }

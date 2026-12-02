@@ -2,6 +2,7 @@ package sms
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -19,6 +20,9 @@ func TestNewProviderFromDB_EnforcesDailySendLimit(t *testing.T) {
 	security.InitRateLimiter(nil)
 	security.ResetSMSDailyBudgetCounters()
 	t.Cleanup(security.ResetSMSDailyBudgetCounters)
+	origEnv := config.AppEnv
+	config.AppEnv = "development" // the log provider row below is development-only
+	t.Cleanup(func() { config.AppEnv = origEnv })
 
 	sqlDB, mock, err := sqlmock.New()
 	require.NoError(t, err)

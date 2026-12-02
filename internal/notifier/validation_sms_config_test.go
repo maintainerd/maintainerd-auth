@@ -1,6 +1,7 @@
 package notifier
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"strings"
 	"testing"
 
@@ -24,7 +25,7 @@ func TestSMSConfigUpdateRequestDTO_Validate(t *testing.T) {
 	})
 
 	t.Run("valid all providers", func(t *testing.T) {
-		for _, p := range []string{"twilio", "sns", "vonage", "messagebird"} {
+		for _, p := range []string{"twilio", "sns", "vonage"} {
 			d := validSMSConfigUpdate()
 			d.Provider = p
 			assert.NoError(t, d.Validate(), "provider: %s", p)
@@ -35,6 +36,24 @@ func TestSMSConfigUpdateRequestDTO_Validate(t *testing.T) {
 		d := validSMSConfigUpdate()
 		d.Provider = ""
 		require.Error(t, d.Validate())
+	})
+
+	// PLT-006: messagebird has no implementation; log is development-only.
+	t.Run("messagebird rejected", func(t *testing.T) {
+		d := validSMSConfigUpdate()
+		d.Provider = "messagebird"
+		require.Error(t, d.Validate())
+	})
+
+	t.Run("log only in development", func(t *testing.T) {
+		orig := config.AppEnv
+		t.Cleanup(func() { config.AppEnv = orig })
+		d := validSMSConfigUpdate()
+		d.Provider = "log"
+		config.AppEnv = "production"
+		require.Error(t, d.Validate())
+		config.AppEnv = "development"
+		require.NoError(t, d.Validate())
 	})
 
 	t.Run("invalid provider", func(t *testing.T) {

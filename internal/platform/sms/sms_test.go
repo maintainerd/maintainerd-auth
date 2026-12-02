@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -56,9 +58,21 @@ func TestNewProvider_Unknown(t *testing.T) {
 	assert.Contains(t, err.Error(), "unknown provider")
 }
 
-func TestNewProvider_EmptyDefaultsToLog(t *testing.T) {
-	cfg := ProviderConfig{Provider: ""}
-	p, err := NewProvider(context.Background(), cfg)
+// PLT-006: the log provider (and the empty "no config" fallback to it) writes
+// OTP messages to the logs, so it exists only in development.
+func TestNewProvider_LogProviderIsDevelopmentOnly(t *testing.T) {
+	orig := config.AppEnv
+	t.Cleanup(func() { config.AppEnv = orig })
+
+	config.AppEnv = "production"
+	for _, name := range []string{"", "log"} {
+		p, err := NewProvider(context.Background(), ProviderConfig{Provider: name})
+		require.Error(t, err, "provider %q", name)
+		assert.Nil(t, p)
+	}
+
+	config.AppEnv = "development"
+	p, err := NewProvider(context.Background(), ProviderConfig{Provider: ""})
 	require.NoError(t, err)
 	assert.NotNil(t, p)
 }

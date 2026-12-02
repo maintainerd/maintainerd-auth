@@ -594,7 +594,6 @@ All cross-cutting infrastructure lives under `internal/platform/`. Domains impor
 | `platform/jwt` | JWT signing/verification, JWK set, the token issuer (`APP_PUBLIC_HOSTNAME`) |
 | `platform/logging` | slog setup + PII redaction handler |
 | `platform/middleware` | Shared HTTP middleware (auth, CORS, rate limit, permissions, headers, …) |
-| `platform/model` | Shared low-level persistence primitives (not domain models) |
 | `platform/pagination` | Shared pagination helpers (REST + gRPC) |
 | `platform/ptr` | Pointer helpers |
 | `platform/response` | Shared HTTP response helpers (JSON encoding, error mapping) |

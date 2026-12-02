@@ -9,17 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 )
 
-// bearerOrCookieToken extracts a bearer token from the Authorization header or,
-// failing that, from the access_token / __Host-access_token cookie. It returns
-// an empty string when no token is present. This is the cookie/bearer session
-// path used by the hosted identity surface.
-//
-//lint:ignore U1000 pre-existing; retained for future use
-func bearerOrCookieToken(r *http.Request) string {
-	token, _ := bearerOrCookieTokenWithScheme(r)
-	return token
-}
-
 // bearerOrCookieTokenWithScheme also reports HOW the token was presented, which
 // decides whether a sender-constrained token is acceptable (RFC 9449 §7.1).
 // "DPoP" is accepted as a scheme here so a bound token reaches the binding check

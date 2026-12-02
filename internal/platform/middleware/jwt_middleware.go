@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -187,28 +186,6 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 		TenantUUID:  tenantUUID,
 		TenantID:    shared.TenantIDByUUIDString(ctx, tenantUUIDStr),
 	}
-}
-
-// int64Claim reads a numeric claim. JSON numbers decode to float64, but a claim
-// may also arrive as json.Number or an integer depending on the decoder.
-//
-//lint:ignore U1000 pre-existing; retained for future use
-func int64Claim(raw any) int64 {
-	switch v := raw.(type) {
-	case float64:
-		return int64(v)
-	case int64:
-		return v
-	case int:
-		return int64(v)
-	case json.Number:
-		n, err := v.Int64()
-		if err != nil {
-			return 0
-		}
-		return n
-	}
-	return 0
 }
 
 func stringSliceClaim(raw any) []string {

@@ -577,21 +577,6 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 	}, nil
 }
 
-// int64Claim reads a numeric claim; JSON numbers decode to float64.
-//
-//lint:ignore U1000 pre-existing; retained for future use
-func int64Claim(raw any) int64 {
-	switch v := raw.(type) {
-	case float64:
-		return int64(v)
-	case int64:
-		return v
-	case int:
-		return int64(v)
-	}
-	return 0
-}
-
 func stringClaim(claims map[string]any, key string) string {
 	value, _ := claims[key].(string)
 	return value

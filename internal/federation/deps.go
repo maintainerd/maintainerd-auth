@@ -71,6 +71,13 @@ type ClientPermissionResolver interface {
 	ResolvePermissions(ctx context.Context, clientID int64, audience string) ([]string, error)
 }
 
+// AccessTokenLifetime is the tenant's effective access-token lifetime in
+// seconds for a client: the session policy's 1-60 minute bound, which a
+// client's own access_token_ttl may only shorten (secpolicy).
+type AccessTokenLifetime interface {
+	AccessTokenTTLSeconds(tenantID int64, clientTTL *int) int
+}
+
 // ExchangeAuditor records workload token exchange events for audit
 // (oauth_token_exchanges, section 3.20). Best-effort — a recording failure
 // must never block a valid exchange.

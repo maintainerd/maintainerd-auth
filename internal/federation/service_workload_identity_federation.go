@@ -108,7 +108,16 @@ type workloadIdentityFederationService struct {
 	auditor   ExchangeAuditor
 	audiences ClientAudienceVerifier
 	perms     ClientPermissionResolver
+	lifetime  AccessTokenLifetime
 	provider  *providerCache
+}
+
+// SetAccessTokenLifetime wires the tenant session policy that bounds a
+// workload token's lifetime (IAM-018). Unwired, only the hard cap applies.
+func SetAccessTokenLifetime(svc WorkloadIdentityFederationService, l AccessTokenLifetime) {
+	if impl, ok := svc.(*workloadIdentityFederationService); ok {
+		impl.lifetime = l
+	}
 }
 
 // NewWorkloadIdentityFederationService creates a new service. auditor and perms

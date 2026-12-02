@@ -33,6 +33,8 @@ const (
 	// defaultWorkloadTokenTTLSeconds is the fallback access-token lifetime when
 	// the mapped client does not set its own access_token_ttl.
 	defaultWorkloadTokenTTLSeconds = 900
+	// maxWorkloadTokenTTLSeconds is the hard cap, the session policy's maximum.
+	maxWorkloadTokenTTLSeconds = 3600
 	// wifClockSkewLeeway is the allowed clock skew when verifying a subject
 	// token's expiry. go-oidc has no built-in expiry tolerance, so a small skew
 	// between us and the issuer would spuriously reject valid tokens. Bounded —
@@ -237,9 +239,9 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 	}
 	scopeStr := strings.Join(grantedScopes, " ")
 
-	ttlSeconds := defaultWorkloadTokenTTLSeconds
-	if client.AccessTokenTTL != nil && *client.AccessTokenTTL > 0 {
-		ttlSeconds = *client.AccessTokenTTL
+	ttlSeconds := s.workloadTokenTTL(fed.TenantID, client, idToken.Expiry, time.Now())
+	if ttlSeconds <= 0 {
+		return nil, apperror.NewOAuthInvalidGrant("subject_token has expired")
 	}
 
 	extraClaims, cerr := workloadTokenClaims(ctx, claims, fed)
@@ -319,6 +321,25 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 		ExpiresIn:       ttlSeconds,
 		Scope:           scopeStr,
 	}, nil
+}
+
+// workloadTokenTTL is the issued token's lifetime in seconds (IAM-018): the
+// tenant's access-token policy (which the client's TTL may only shorten), never
+// beyond the subject token's remaining lifetime or the hard cap. A short-lived
+// CI token must not buy a long-lived platform token.
+func (s *workloadIdentityFederationService) workloadTokenTTL(tenantID int64, client *Client, subjectExpiry, now time.Time) int {
+	ttl := defaultWorkloadTokenTTLSeconds
+	if client.AccessTokenTTL != nil && *client.AccessTokenTTL > 0 {
+		ttl = *client.AccessTokenTTL
+	}
+	if s.lifetime != nil {
+		ttl = s.lifetime.AccessTokenTTLSeconds(tenantID, client.AccessTokenTTL)
+	}
+	ttl = min(ttl, maxWorkloadTokenTTLSeconds)
+	if !subjectExpiry.IsZero() {
+		ttl = min(ttl, int(subjectExpiry.Sub(now)/time.Second))
+	}
+	return ttl
 }
 
 // matchFederation resolves the single federation whose audience is present in the

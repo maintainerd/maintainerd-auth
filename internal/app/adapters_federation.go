@@ -6,6 +6,8 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/federation"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
+	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"gorm.io/gorm"
 )
 
@@ -52,6 +54,28 @@ func (v federationAudienceVerifier) VerifyClientAudience(tenantID, clientID int6
 		return oerr
 	}
 	return nil
+}
+
+// ---------------------------------------------------------------------------
+// federation.AccessTokenLifetime ← secpolicy.ResolveEffectiveSessionPolicy
+// ---------------------------------------------------------------------------
+
+type federationAccessTokenLifetime struct {
+	repo secpolicy.SecuritySettingRepository
+}
+
+func (l federationAccessTokenLifetime) AccessTokenTTLSeconds(tenantID int64, clientTTL *int) int {
+	var session, mfa map[string]any
+	if setting, err := l.repo.FindByTenantID(tenantID); err == nil && setting != nil {
+		session = jsonutil.JSONToMap(setting.SessionConfig)
+		mfa = jsonutil.JSONToMap(setting.MFAConfig)
+	}
+	overrides := secpolicy.SecuritySettingClientOverrides{AccessTokenTTL: clientTTL}
+	policy, err := secpolicy.ResolveEffectiveSessionPolicy(session, mfa, overrides)
+	if err != nil {
+		policy, _ = secpolicy.ResolveEffectiveSessionPolicy(nil, nil, overrides)
+	}
+	return policy.AccessTokenTTLSeconds
 }
 
 // ---------------------------------------------------------------------------

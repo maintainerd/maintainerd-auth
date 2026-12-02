@@ -434,6 +434,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Actor permissions for the "cannot grant what you do not hold" check on
 	// service→policy attachment and attached-policy edits (IAM-002).
 	iam.SetServiceUserRepository(s.serviceService, iamUserRepo)
+	// The tenant session policy bounds workload-token lifetime (IAM-018).
+	federation.SetAccessTokenLifetime(s.wifService, federationAccessTokenLifetime{repo: r.securitySettingRepo})
 	iam.SetPolicyUserRepository(s.policyService, iamUserRepo)
 	// Inject the MFA factor verifier so login can run the MFA second step (acr=2).
 	s.loginService.SetMFAFactorAuthenticator(mfaSvc)

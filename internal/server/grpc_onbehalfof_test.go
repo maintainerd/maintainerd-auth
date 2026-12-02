@@ -205,8 +205,9 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 
 	// The whole mutation surface returned PermissionDenied with no hint of what
 	// an operator had to change; the message now names the missing claim.
-	// SetRoleStatus is the probe because it is DESTRUCTIVE and therefore still
-	// actor-required; the wiring RPCs (CreateRole et al.) no longer are.
+	// AddTenantMember is the probe: actor-required and not step-up gated, so the
+	// actor gate is what answers. (SetRoleStatus is actor-required too, but its
+	// step-up gate answers first since IAM-019.)
 	t.Run("an actor-required method names the missing on_behalf_of claim", func(t *testing.T) {
 		initServerTestJWTKeys(t)
 		// RoleService is core-provisioning, so the actor gate is only reachable on
@@ -214,7 +215,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 		// outright before any token is examined.
 		withSystemControlPlane(t)
 		tenantUUID := withTenantResolver(t)
-		method := grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "SetRoleStatus")
+		method := grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember")
 
 		ctx := metadata.NewIncomingContext(context.Background(),
 			metadata.Pairs("authorization", "Bearer "+serviceToken(t, tenantUUID, "")))

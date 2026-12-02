@@ -145,6 +145,28 @@ var grpcStepUpMethods = map[string]struct{}{
 	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "RemoveUserRole"):          {},
 	// The audit config can switch off or purge the evidence trail (TEN-008).
 	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateAuditConfig"): {},
+
+	// IAM edits the REST surface gates with RequireStepUp (iam/routes.go), so
+	// the two transports agree (IAM-019). Deliberately NOT listed, though REST
+	// gates them: AssignServicePolicy (Core's steward attaches catalog
+	// policies) and UpdateRole, AddRolePermissions, RemoveRolePermission (the
+	// orchestrator's role wiring). Those run with a client_credentials token,
+	// which never carries acr=2; the PDP and containment gate them instead.
+	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "UpdateService"):          {},
+	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "SetServiceStatus"):       {},
+	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "DeleteService"):          {},
+	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "RemoveServicePolicy"):    {},
+	grpcMethod(authv1.APIService_ServiceDesc.ServiceName, "UpdateAPI"):                  {},
+	grpcMethod(authv1.APIService_ServiceDesc.ServiceName, "SetAPIStatus"):               {},
+	grpcMethod(authv1.APIService_ServiceDesc.ServiceName, "DeleteAPI"):                  {},
+	grpcMethod(authv1.PermissionService_ServiceDesc.ServiceName, "UpdatePermission"):    {},
+	grpcMethod(authv1.PermissionService_ServiceDesc.ServiceName, "SetPermissionStatus"): {},
+	grpcMethod(authv1.PermissionService_ServiceDesc.ServiceName, "DeletePermission"):    {},
+	grpcMethod(authv1.PolicyService_ServiceDesc.ServiceName, "UpdatePolicy"):            {},
+	grpcMethod(authv1.PolicyService_ServiceDesc.ServiceName, "SetPolicyStatus"):         {},
+	grpcMethod(authv1.PolicyService_ServiceDesc.ServiceName, "DeletePolicy"):            {},
+	grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "SetRoleStatus"):             {},
+	grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "DeleteRole"):                {},
 }
 
 // grpcActorRequiredMethods are the RPCs whose handlers change state ON BEHALF OF

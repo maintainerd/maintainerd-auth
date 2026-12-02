@@ -122,6 +122,48 @@ func TestGRPCServicePermissions_VerificationReadsStayServiceAccountOnly(t *testi
 	}
 }
 
+// IAM-019: the IAM edits REST gates with RequireStepUp are gated on gRPC too,
+// except the create/attach/wire calls Core makes with a client_credentials
+// token (which can never carry acr=2).
+func TestGRPCStepUp_AlignedWithRESTIAMEdits(t *testing.T) {
+	for _, m := range []struct{ svc, method string }{
+		{authv1.ServiceService_ServiceDesc.ServiceName, "UpdateService"},
+		{authv1.ServiceService_ServiceDesc.ServiceName, "SetServiceStatus"},
+		{authv1.ServiceService_ServiceDesc.ServiceName, "DeleteService"},
+		{authv1.ServiceService_ServiceDesc.ServiceName, "RemoveServicePolicy"},
+		{authv1.APIService_ServiceDesc.ServiceName, "UpdateAPI"},
+		{authv1.APIService_ServiceDesc.ServiceName, "SetAPIStatus"},
+		{authv1.APIService_ServiceDesc.ServiceName, "DeleteAPI"},
+		{authv1.PermissionService_ServiceDesc.ServiceName, "UpdatePermission"},
+		{authv1.PermissionService_ServiceDesc.ServiceName, "SetPermissionStatus"},
+		{authv1.PermissionService_ServiceDesc.ServiceName, "DeletePermission"},
+		{authv1.PolicyService_ServiceDesc.ServiceName, "UpdatePolicy"},
+		{authv1.PolicyService_ServiceDesc.ServiceName, "SetPolicyStatus"},
+		{authv1.PolicyService_ServiceDesc.ServiceName, "DeletePolicy"},
+		{authv1.RoleService_ServiceDesc.ServiceName, "SetRoleStatus"},
+		{authv1.RoleService_ServiceDesc.ServiceName, "DeleteRole"},
+	} {
+		_, gated := grpcStepUpMethods[grpcMethod(m.svc, m.method)]
+		assert.True(t, gated, m.method)
+	}
+	// Core's provisioning calls (grep ../maintainerd internal/authctrl, setup).
+	for _, m := range []struct{ svc, method string }{
+		{authv1.ServiceService_ServiceDesc.ServiceName, "CreateService"},
+		{authv1.ServiceService_ServiceDesc.ServiceName, "AssignServicePolicy"},
+		{authv1.APIService_ServiceDesc.ServiceName, "CreateAPI"},
+		{authv1.PermissionService_ServiceDesc.ServiceName, "CreatePermission"},
+		{authv1.PolicyService_ServiceDesc.ServiceName, "CreatePolicy"},
+		{authv1.ClientService_ServiceDesc.ServiceName, "CreateClient"},
+		{authv1.RoleService_ServiceDesc.ServiceName, "CreateRole"},
+		{authv1.RoleService_ServiceDesc.ServiceName, "UpdateRole"},
+		{authv1.RoleService_ServiceDesc.ServiceName, "AddRolePermissions"},
+		{authv1.RoleService_ServiceDesc.ServiceName, "RemoveRolePermission"},
+	} {
+		_, gated := grpcStepUpMethods[grpcMethod(m.svc, m.method)]
+		assert.False(t, gated, m.method)
+	}
+}
+
 // TEN-008: the audit config can switch off or purge the evidence trail, so its
 // gRPC write needs step-up like SetTenantStatus; the operational settings do not.
 func TestGRPCStepUp_AuditConfigWrite(t *testing.T) {

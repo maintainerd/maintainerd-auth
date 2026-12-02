@@ -125,9 +125,8 @@ var (
 		ep := provider.Endpoint()
 		return ep.AuthURL, ep.TokenURL, nil
 	}
-	idpGenerateAccessTokenWithOptionsContext = jwtlib.GenerateAccessTokenWithOptionsContext
-	idpGenerateIDTokenWithContext            = jwtlib.GenerateIDTokenWithContext
-	idpGenerateRefreshTokenWithContext       = jwtlib.GenerateRefreshTokenWithContext
+	idpGenerateIDTokenWithContext      = jwtlib.GenerateIDTokenWithContext
+	idpGenerateRefreshTokenWithContext = jwtlib.GenerateRefreshTokenWithContext
 )
 
 // FederationService handles external identity provider flows:
@@ -254,6 +253,7 @@ type federationService struct {
 	roleRepo            RoleRepository
 	authEventService    authevent.AuthEventService
 	sessionService      authn.SessionService
+	minter              AccessTokenMinter
 	accountLinkSvc      authn.AccountLinkRequestService
 	eventService        event.EventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
@@ -293,6 +293,7 @@ func NewFederationService(
 	eventService event.EventService,
 	securitySettingRepo secpolicy.SecuritySettingRepository,
 	samlStore cache.WebAuthnSessionStore,
+	minter AccessTokenMinter,
 	sessionService ...authn.SessionService,
 ) FederationService {
 	var sessions authn.SessionService
@@ -313,6 +314,7 @@ func NewFederationService(
 		eventService:        eventService,
 		securitySettingRepo: securitySettingRepo,
 		samlStore:           samlStore,
+		minter:              minter,
 	}
 }
 
@@ -1960,10 +1962,6 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 	if err != nil {
 		return nil, err
 	}
-	accessAudience := *client.Identifier
-	if apiAudience != "" {
-		accessAudience = apiAudience
-	}
 	policy := s.resolveFederationSessionPolicy(client)
 	if s.sessionService != nil {
 		if svc, ok := s.sessionService.(policyAwareSessionService); ok {
@@ -2014,16 +2012,16 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 		}
 	}
 
-	accessToken, err := idpGenerateAccessTokenWithOptionsContext(
-		ctx,
-		sub,
-		shared.DefaultTokenScope,
-		jwtlib.TokenIssuerPtr(client.Domain),
-		accessAudience,
-		*client.Identifier,
-		federationTokenRealm(client),
-		accessOpts,
-	)
+	realm := federationTokenRealm(client)
+	accessToken, err := s.minter.MintAccessToken(ctx, jwtlib.AccessTokenRequest{
+		Subject:      sub,
+		Scope:        shared.DefaultTokenScope,
+		ClientID:     *client.Identifier,
+		ClientDomain: client.Domain,
+		Audience:     apiAudience,
+		Realm:        realm,
+		Options:      accessOpts,
+	})
 	if err != nil {
 		return nil, apperror.NewInternal("access token generation failed", err)
 	}
@@ -2034,7 +2032,7 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 		Phone:         user.Phone,
 		PhoneVerified: user.IsPhoneVerified,
 	}
-	idToken, err := idpGenerateIDTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, federationTokenRealm(client), profile, "", &jwtlib.IDTokenParams{
+	idToken, err := idpGenerateIDTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, realm, profile, "", &jwtlib.IDTokenParams{
 		RequestedScopes: strings.Fields(shared.DefaultTokenScope),
 		AMR:             federatedAMR,
 		ACR:             jwtlib.ACRLevel1,
@@ -2044,7 +2042,7 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 	}
 
 	// Same issuer as the access and ID tokens above: this authorization server.
-	refreshToken, err := idpGenerateRefreshTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, federationTokenRealm(client))
+	refreshToken, err := idpGenerateRefreshTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, realm)
 	if err != nil {
 		return nil, apperror.NewInternal("refresh token generation failed", err)
 	}
@@ -2067,14 +2065,16 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 	return resp, nil
 }
 
+// federationTokenRealm maps this package's client projection onto jwtlib.TokenRealm.
 func federationTokenRealm(client *Client) string {
 	if client == nil {
 		return ""
 	}
-	if client.Tenant != nil && strings.TrimSpace(client.Tenant.Name) != "" {
-		return client.Tenant.Name
+	name := ""
+	if client.Tenant != nil {
+		name = client.Tenant.Name
 	}
-	return fmt.Sprintf("tenant:%d", client.TenantID)
+	return jwtlib.TokenRealm(name, client.TenantID)
 }
 
 func (s *federationService) resolveFederationSessionPolicy(client *Client) secpolicy.EffectiveSessionPolicy {

@@ -44,8 +44,12 @@ func captureFederationTokens(t *testing.T) *mintedFederationTokens {
 	t.Helper()
 	stubFederationTokenHooks(t)
 	got := &mintedFederationTokens{}
-	idpGenerateAccessTokenWithOptionsContext = func(_ context.Context, sub, _, _, aud, _, _ string, opts *jwt.AccessTokenOptions) (string, error) {
-		got.sub, got.aud, got.access = sub, aud, opts
+	testMinter.mintFn = func(_ context.Context, req jwt.AccessTokenRequest) (string, error) {
+		// The aud the minter stamps: the verified API audience, else the client.
+		got.sub, got.aud, got.access = req.Subject, req.Audience, req.Options
+		if got.aud == "" {
+			got.aud = req.ClientID
+		}
 		return "access-token", nil
 	}
 	idpGenerateIDTokenWithContext = func(_ context.Context, _, _, _, _ string, _ *jwt.UserProfile, _ string, p *jwt.IDTokenParams) (string, error) {
@@ -63,7 +67,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 
 	t.Run("no audience requested: aud is the client, no permissions, amr is not mfa", func(t *testing.T) {
 		got := captureFederationTokens(t)
-		svc := &federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
+		svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
 			permsFn: func(context.Context, int64, int64, string) ([]string, error) {
 				t.Fatal("permissions must not be looked up without an API audience")
 				return nil, nil
@@ -80,7 +84,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 
 	t.Run("requested API: aud is the API and its permissions are stamped", func(t *testing.T) {
 		got := captureFederationTokens(t)
-		svc := &federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
+		svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
 			resolveFn: func(tenantID, clientID int64, audience, resource string) (string, error) {
 				assert.Equal(t, int64(1), tenantID)
 				assert.Equal(t, int64(10), clientID)
@@ -102,7 +106,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 
 	t.Run("an audience the client may not request mints nothing", func(t *testing.T) {
 		got := captureFederationTokens(t)
-		svc := &federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
+		svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
 			resolveFn: func(int64, int64, string, string) (string, error) {
 				return "", apperror.NewValidation("the requested audience is not an API this client may request a token for")
 			},
@@ -115,7 +119,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 	})
 
 	t.Run("an audience with no resolver wired is refused", func(t *testing.T) {
-		svc := &federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}}
+		svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}}
 		_, err := svc.generateTokens(context.Background(), user, federationClient(), "https://api.example.com", "")
 		var verr *apperror.ValidationError
 		require.ErrorAs(t, err, &verr)
@@ -123,7 +127,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 
 	t.Run("permission lookup failure mints nothing", func(t *testing.T) {
 		captureFederationTokens(t)
-		svc := &federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
+		svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
 			resolveFn: func(_, _ int64, audience, _ string) (string, error) { return audience, nil },
 			permsFn: func(context.Context, int64, int64, string) ([]string, error) {
 				return nil, errors.New("db down")
@@ -148,7 +152,8 @@ func TestFederationService_ExchangeOAuth2Code_MintsClientReachableSub(t *testing
 	idp := activeOIDCProvider("idp-1")
 	setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","allow_jit_provisioning":true}`)))
 	svc := &federationService{
-		db: gdb,
+		minter: testMinter,
+		db:     gdb,
 		idpRepo: &mockIdentityProviderRepo{
 			findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
 			findSystemByTenantIDFn: systemIDPStub,
@@ -186,4 +191,12 @@ func TestFederationService_ExchangeOAuth2Code_MintsClientReachableSub(t *testing
 	require.NoError(t, err)
 	assert.Equal(t, "builtin-sub", got.sub)
 	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// ARC-022: a federated login's realm is the tenant name, else "tenant:<id>",
+// the same as an OAuth token's.
+func TestFederationTokenRealm(t *testing.T) {
+	assert.Equal(t, "acme", federationTokenRealm(&Client{TenantID: 1, Tenant: &Tenant{Name: "acme"}}))
+	assert.Equal(t, "tenant:1", federationTokenRealm(&Client{TenantID: 1}))
+	assert.Equal(t, "", federationTokenRealm(nil))
 }

@@ -341,7 +341,9 @@ func validateAssertionClaims(claims jwtlib.MapClaims, client *Client) error {
 	if jti == "" {
 		return fmt.Errorf("assertion missing required claims")
 	}
-	if !assertionReplayGuard.remember(jti, now) {
+	// shortcut: no request context reaches client authentication, so the store
+	// call uses Background; thread ctx through authenticateOAuthClient if needed.
+	if !rememberClientAssertion(context.Background(), client.ClientID, jti, expTime, now) {
 		return fmt.Errorf("assertion has already been used")
 	}
 

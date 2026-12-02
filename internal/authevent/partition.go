@@ -9,50 +9,63 @@ import (
 	"gorm.io/gorm"
 )
 
-// EnsureNextPartition creates a new monthly partition for auth_events if the
-// next month's partition doesn't already exist. Call this periodically (e.g.
-// daily) so writes never fail because a partition is missing.
-func EnsureNextPartition(ctx context.Context, db *gorm.DB) error {
+// partitionMonthsAhead is how many months after the current one are kept
+// pre-created, so a process that was down across month ends still has room.
+const partitionMonthsAhead = 2
+
+// partitionsToEnsure returns the first day (UTC) of the current month and the
+// next partitionMonthsAhead months. It builds dates from year/month directly:
+// time.AddDate(0, 1, 0) on 29-31 January lands in March and skipped February,
+// and local time disagreed with the UTC bounds at month edges (PLT-023).
+func partitionsToEnsure(now time.Time) []time.Time {
+	now = now.UTC()
+	months := make([]time.Time, 0, partitionMonthsAhead+1)
+	for i := 0; i <= partitionMonthsAhead; i++ {
+		months = append(months, time.Date(now.Year(), now.Month()+time.Month(i), 1, 0, 0, 0, 0, time.UTC))
+	}
+	return months
+}
+
+// EnsurePartitions creates the auth_events partitions for the current month and
+// the next partitionMonthsAhead months when missing. auth_events has no DEFAULT
+// partition, so a missing current month makes every insert fail.
+func EnsurePartitions(ctx context.Context, db *gorm.DB) error {
 	if db == nil {
 		return nil
 	}
-	nextMonth := time.Now().AddDate(0, 1, 0)
-	partName := partitionName(nextMonth)
-	partStart := time.Date(nextMonth.Year(), nextMonth.Month(), 1, 0, 0, 0, 0, time.UTC)
-	partEnd := partStart.AddDate(0, 1, 0)
-
-	sql := fmt.Sprintf( // nosemgrep
-		`CREATE TABLE IF NOT EXISTS %s PARTITION OF auth_events FOR VALUES FROM ('%s') TO ('%s')`,
-		partName,
-		partStart.Format("2006-01-02 15:04:05"),
-		partEnd.Format("2006-01-02 15:04:05"),
-	)
-	if err := db.WithContext(ctx).Exec(sql).Error; err != nil {
-		slog.Error("partition manager: failed to create next partition", "partition", partName, "err", err)
-		return err
+	for _, partStart := range partitionsToEnsure(time.Now()) {
+		partName := partitionName(partStart)
+		sql := fmt.Sprintf( // nosemgrep
+			`CREATE TABLE IF NOT EXISTS %s PARTITION OF auth_events FOR VALUES FROM ('%s') TO ('%s')`,
+			partName,
+			partStart.Format("2006-01-02 15:04:05"),
+			partStart.AddDate(0, 1, 0).Format("2006-01-02 15:04:05"),
+		)
+		if err := db.WithContext(ctx).Exec(sql).Error; err != nil {
+			slog.Error("partition manager: failed to create partition", "partition", partName, "err", err)
+			return err
+		}
 	}
-
-	slog.Debug("partition manager: ensured next partition exists", "partition", partName)
 	return nil
 }
 
-// StartPartitionManager runs a daily ticker that pre-creates the next month's
-// partition. The goroutine exits when ctx is cancelled.
+// StartPartitionManager ensures the partitions before returning (so the server
+// never starts without the current month), then again on every tick in a
+// goroutine that exits when ctx is cancelled.
 func StartPartitionManager(ctx context.Context, db *gorm.DB, interval time.Duration) {
+	if err := EnsurePartitions(ctx, db); err != nil {
+		slog.Warn("partition manager: initial ensure failed", "err", err)
+	}
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
-
-		if err := EnsureNextPartition(ctx, db); err != nil {
-			slog.Warn("partition manager: initial ensure failed", "err", err)
-		}
 
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err := EnsureNextPartition(ctx, db); err != nil {
+				if err := EnsurePartitions(ctx, db); err != nil {
 					slog.Warn("partition manager: ensure failed", "err", err)
 				}
 			}

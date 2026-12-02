@@ -795,6 +795,32 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 }
 
 // ExportAccountData collects and returns all personal data for a user.
+const accountExportSchemaVersion = "2"
+
+// accountExportRowLimit bounds each category (auth events in particular grow
+// without limit); the newest rows come first.
+const accountExportRowLimit = 1000
+
+// accountExportSources is the inventory of personal-data tables the self-service
+// export reads beyond the users row, with the columns it returns. Only
+// non-secret columns are listed: no password, TOTP secret, WebAuthn public key,
+// token or code hash, backup code or refresh credential ever leaves (IDP-021).
+// ip_address is cast to text so INET values serialize plainly.
+var accountExportSources = []struct{ key, table, columns, userColumn string }{
+	{"identities", "user_identities", "user_identity_uuid, provider, sub, metadata, provisioning_source, jit_provisioned_at, created_at", "user_id"},
+	{"profiles", "profiles", "profile_uuid, first_name, middle_name, last_name, display_name, birthdate, gender, profile_url, is_default, metadata, created_at, deleted_at", "user_id"},
+	{"sessions", "user_sessions", "user_session_uuid, auth_time, ip_address::text AS ip_address, user_agent, amr, acr, last_active_at, expires_at, revoked_at, revoked_reason, created_at", "user_id"},
+	{"consents", "user_consents", "user_consent_uuid, consent_type, policy_version, accepted, ip_address::text AS ip_address, user_agent, created_at", "user_id"},
+	{"trusted_devices", "user_trusted_devices", "user_trusted_device_uuid, device_name, location, ip_address::text AS ip_address, user_agent, trusted_until, last_seen_at, created_at, deleted_at", "user_id"},
+	{"mfa_totp", "user_mfa_totp_secrets", "totp_secret_uuid, is_enabled, enrolled_at, last_used_at, created_at", "user_id"},
+	{"mfa_webauthn", "user_mfa_webauthn_credentials", "credential_uuid, name, array_to_string(transport, ',') AS transport, last_used_at, created_at", "user_id"},
+	{"mfa_phones", "user_mfa_phones", "mfa_phone_uuid, phone, is_verified, verified_at, last_used_at, created_at", "user_id"},
+	{"mfa_emails", "user_mfa_emails", "mfa_email_uuid, email, is_verified, verified_at, last_used_at, created_at", "user_id"},
+	{"account_link_requests", "account_link_requests", "account_link_request_uuid, provider_name, provider_subject, provider_email, status, ip_address::text AS ip_address, expires_at, confirmed_at, rejected_at, created_at", "existing_user_id"},
+	{"oauth_consents", "oauth_consent_grants", "oauth_consent_grant_uuid, client_id, scopes, created_at, updated_at", "user_id"},
+	{"auth_events", "auth_events", "auth_event_uuid, category, event_type, result, ip_address::text AS ip_address, user_agent, description, created_at", "actor_user_id"},
+}
+
 func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*AccountExportDTO, error) {
 	_, span := otel.Tracer("service").Start(ctx, "account.exportData")
 	defer span.End()
@@ -810,12 +836,21 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 	}
 
 	export := &AccountExportDTO{
-		UserUUID:  user.UserUUID.String(),
-		Username:  user.Username,
-		Email:     user.Email,
-		Phone:     user.Phone,
-		CreatedAt: user.CreatedAt,
-		Roles:     roleNames,
+		SchemaVersion:   accountExportSchemaVersion,
+		UserUUID:        user.UserUUID.String(),
+		Username:        user.Username,
+		Email:           user.Email,
+		Phone:           user.Phone,
+		IsEmailVerified: user.IsEmailVerified,
+		EmailVerifiedAt: user.EmailVerifiedAt,
+		IsPhoneVerified: user.IsPhoneVerified,
+		PhoneVerifiedAt: user.PhoneVerifiedAt,
+		ExternalID:      user.ExternalID,
+		Metadata:        user.Metadata,
+		LastLoginAt:     user.LastLoginAt,
+		CreatedAt:       user.CreatedAt,
+		Roles:           roleNames,
+		Records:         map[string][]map[string]any{},
 	}
 
 	if user.Profile != nil {
@@ -823,6 +858,16 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 	}
 	if user.UserSetting != nil {
 		export.Settings = user.UserSetting
+	}
+
+	for _, src := range accountExportSources {
+		var rows []map[string]any
+		if err := s.db.WithContext(ctx).Table(src.table).Select(src.columns).
+			Where(src.userColumn+" = ?", userID).Order("created_at DESC").Limit(accountExportRowLimit).
+			Find(&rows).Error; err != nil {
+			return nil, apperror.NewInternal("failed to export "+src.key, err)
+		}
+		export.Records[src.key] = rows
 	}
 
 	span.SetStatus(codes.Ok, "")

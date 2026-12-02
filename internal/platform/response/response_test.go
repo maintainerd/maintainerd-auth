@@ -158,6 +158,30 @@ func TestSuccessWithCookies_WithCookieHeader(t *testing.T) {
 	assert.True(t, found, "access_token cookie should be set")
 }
 
+// AUN-008: in cookie mode the bearer tokens go out only as httpOnly cookies;
+// the body keeps the other fields and the caller's DTO is not mutated.
+func TestSuccessWithCookies_CookieModeOmitsTokensFromBody(t *testing.T) {
+	type dto struct {
+		AccessToken  string `json:"access_token,omitempty"`
+		IDToken      string `json:"id_token,omitempty"`
+		RefreshToken string `json:"refresh_token,omitempty"`
+		ExpiresIn    int64  `json:"expires_in"`
+	}
+	data := &dto{AccessToken: "at-secret", IDToken: "id-secret", RefreshToken: "rt-secret", ExpiresIn: 900}
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/login", nil)
+	req.Header.Set("X-Token-Delivery", "cookie")
+	SuccessWithCookies(rr, req, data, "ok")
+
+	body := rr.Body.String()
+	for _, secret := range []string{"at-secret", "id-secret", "rt-secret"} {
+		assert.NotContains(t, body, secret)
+	}
+	assert.Contains(t, body, `"expires_in":900`)
+	assert.NotEmpty(t, rr.Result().Cookies())
+	assert.Equal(t, "at-secret", data.AccessToken, "caller's DTO is not mutated")
+}
+
 func TestCreatedWithCookies_WithCookieHeader(t *testing.T) {
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/register", nil)

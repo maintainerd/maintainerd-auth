@@ -477,6 +477,8 @@ func (h *LoginHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	// delivery. Cookies keep their HttpOnly/Secure/SameSite attributes.
 	if fromCookie || r.Header.Get("X-Token-Delivery") == "cookie" {
 		cookie.SetAuthCookies(w, tokenResponse)
+		resp.Success(w, resp.WithoutBearerTokens(tokenResponse), "Token refreshed successfully")
+		return
 	}
 	resp.Success(w, tokenResponse, "Token refreshed successfully")
 }

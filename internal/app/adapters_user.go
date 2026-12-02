@@ -104,7 +104,7 @@ func (r *userClientRepo) FindDefaultByTenantID(tenantID int64) (*user.Client, er
 }
 
 func (r *userClientRepo) FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*user.Client, error) {
-	query := r.DB().Model(&user.Client{}).
+	query := r.DB().Model(&user.Client{}).Preload("Tenant").
 		Where("clients.identifier = ?", clientID).
 		// Same gates as client.clientRepository.FindByClientIDAndIdentityProvider.
 		// This adapter backs the federated login path, so leaving them off meant a

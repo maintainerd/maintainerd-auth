@@ -157,6 +157,8 @@ type Client struct {
 	IdentityProvider *IdentityProvider `gorm:"-"`
 	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
 	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
+	// Tenant names the token realm; loaded only by the recovery-login lookup.
+	Tenant *Tenant `gorm:"foreignKey:TenantID;references:TenantID"`
 }
 
 func (Client) TableName() string { return "clients" }

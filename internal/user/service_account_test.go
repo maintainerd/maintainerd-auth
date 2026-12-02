@@ -1306,7 +1306,7 @@ func TestAccountService_generateTokenResponse_MintedClaims(t *testing.T) {
 	t.Cleanup(func() { config.AppPublicHostname = origHost })
 	domain := "https://app.example.com"
 	identifier := "client-id"
-	client := &Client{TenantID: 3, Domain: &domain, Identifier: &identifier}
+	client := &Client{TenantID: 3, Domain: &domain, Identifier: &identifier, Tenant: &Tenant{TenantID: 3, Name: "acme"}}
 	svc := newAccountSvc()
 
 	res, err := svc.generateTokenResponse(context.Background(), "sub-1", &User{Email: "u@example.com"}, client, "11111111-1111-1111-1111-111111111111")
@@ -1319,7 +1319,18 @@ func TestAccountService_generateTokenResponse_MintedClaims(t *testing.T) {
 	assert.Equal(t, "sub-1", claims["sub"])
 	assert.Equal(t, "11111111-1111-1111-1111-111111111111", claims["sid"])
 	assert.Equal(t, shared.DefaultTokenScope, claims["scope"])
-	assert.Equal(t, "client-id", claims["provider_id"])
+	// The standard realm (the tenant name), so token exchange accepts it.
+	assert.Equal(t, jwt.TokenRealm("acme", 3), claims["provider_id"])
+	assert.Equal(t, "acme", claims["provider_id"])
+
+	t.Run("tenant not loaded falls back to tenant id", func(t *testing.T) {
+		bare := &Client{TenantID: 3, Domain: &domain, Identifier: &identifier}
+		res, err := svc.generateTokenResponse(context.Background(), "sub-1", &User{}, bare, "11111111-1111-1111-1111-111111111111")
+		require.NoError(t, err)
+		claims, err := jwt.ValidateAccessTokenWithContext(context.Background(), res.AccessToken)
+		require.NoError(t, err)
+		assert.Equal(t, "tenant:3", claims["provider_id"])
+	})
 }
 
 func initJWTKeys(t *testing.T) {

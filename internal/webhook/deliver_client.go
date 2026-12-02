@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
 // SafeDeliveryClient is the shared HTTP client for outbound webhook delivery,
@@ -63,7 +65,7 @@ func pinnedSafeDialContext(ctx context.Context, network, addr string) (net.Conn,
 		return nil, fmt.Errorf("no addresses for host %q", host)
 	}
 	for _, ip := range ips {
-		if isUnsafeWebhookIP(ip) {
+		if security.IsDisallowedOutboundIP(ip) {
 			return nil, fmt.Errorf("destination resolves to a disallowed address")
 		}
 	}

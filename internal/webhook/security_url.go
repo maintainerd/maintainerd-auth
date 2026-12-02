@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
 // ipLookup abstracts DNS resolution so tests can inject a stub.
@@ -34,7 +36,7 @@ func validateWebhookURL(ctx context.Context, raw string, resolve bool, resolver 
 		return fmt.Errorf("webhook URL host is required")
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if isUnsafeWebhookIP(ip) {
+		if security.IsDisallowedOutboundIP(ip) {
 			return fmt.Errorf("webhook URL host is not allowed")
 		}
 		return nil
@@ -48,33 +50,12 @@ func validateWebhookURL(ctx context.Context, raw string, resolve bool, resolver 
 		return fmt.Errorf("resolve webhook URL host: %w", err)
 	}
 	for _, addr := range addrs {
-		if isUnsafeWebhookIP(addr.IP) {
+		if security.IsDisallowedOutboundIP(addr.IP) {
 			return fmt.Errorf("webhook URL host resolves to a private address")
 		}
 	}
 	return nil
 }
-
-// extraBlockedNets covers ranges the net.IP helpers do NOT classify but which
-// are still unsafe SSRF targets: CGNAT/shared address space (RFC 6598), the
-// NAT64 well-known prefix (can reach IPv4 privates through a NAT64 gateway),
-// IETF protocol assignments, and the benchmarking range.
-var extraBlockedNets = func() []*net.IPNet {
-	cidrs := []string{
-		"100.64.0.0/10",  // RFC 6598 CGNAT / shared address space
-		"192.0.0.0/24",   // RFC 6890 IETF protocol assignments
-		"198.18.0.0/15",  // RFC 2544 benchmarking
-		"64:ff9b::/96",   // RFC 6052 NAT64 well-known prefix
-		"64:ff9b:1::/48", // RFC 8215 NAT64 local-use prefix
-	}
-	nets := make([]*net.IPNet, 0, len(cidrs))
-	for _, c := range cidrs {
-		if _, n, err := net.ParseCIDR(c); err == nil {
-			nets = append(nets, n)
-		}
-	}
-	return nets
-}()
 
 // ValidateResolvedHostSafe resolves the URL's host best-effort and rejects only
 // when a resolved address is unsafe. A resolution FAILURE returns nil (not a
@@ -95,26 +76,9 @@ func ValidateResolvedHostSafe(ctx context.Context, raw string) error {
 		return nil
 	}
 	for _, a := range addrs {
-		if isUnsafeWebhookIP(a.IP) {
+		if security.IsDisallowedOutboundIP(a.IP) {
 			return fmt.Errorf("webhook URL resolves to a disallowed address")
 		}
 	}
 	return nil
-}
-
-func isUnsafeWebhookIP(ip net.IP) bool {
-	if ip.IsLoopback() ||
-		ip.IsPrivate() ||
-		ip.IsLinkLocalUnicast() ||
-		ip.IsLinkLocalMulticast() ||
-		ip.IsUnspecified() ||
-		ip.IsMulticast() {
-		return true
-	}
-	for _, n := range extraBlockedNets {
-		if n.Contains(ip) {
-			return true
-		}
-	}
-	return false
 }

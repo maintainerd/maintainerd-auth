@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
 // idpHTTPClient returns a validated, timed HTTP client for all outbound IdP
@@ -18,6 +20,8 @@ import (
 func idpHTTPClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DialContext = resolveAndValidate
+	// A proxy from HTTPS_PROXY would be dialled instead of the validated address.
+	transport.Proxy = nil
 	return &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &idpValidatedTransport{
@@ -33,26 +37,6 @@ var idpHTTPClientFactory = idpHTTPClient
 // internal infrastructure. The wrapped transport handles the actual connection.
 type idpValidatedTransport struct {
 	wrapped http.RoundTripper
-}
-
-// restrictedCIDRs enumerates the IPv4 and IPv6 prefixes that outbound IdP
-// connections must never reach. This includes RFC-1918 private space,
-// loopback, link-local (which covers AWS/GCP/Azure cloud-metadata at
-// 169.254.169.254), multicast, and reserved ranges.
-var restrictedCIDRs = []string{
-	"0.0.0.0/8",      // "This host on this network" (RFC 1122 §3.2.1.3)
-	"10.0.0.0/8",     // RFC 1918 private
-	"100.64.0.0/10",  // RFC 6598 CGN
-	"127.0.0.0/8",    // Loopback
-	"169.254.0.0/16", // Link-local / cloud metadata
-	"172.16.0.0/12",  // RFC 1918 private
-	"192.168.0.0/16", // RFC 1918 private
-	"198.18.0.0/15",  // Benchmarking (RFC 2544)
-	"224.0.0.0/4",    // Multicast
-	"240.0.0.0/4",    // Reserved (RFC 1112 §4)
-	"::1/128",        // IPv6 loopback
-	"fc00::/7",       // IPv6 unique local
-	"fe80::/10",      // IPv6 link-local
 }
 
 // maxUpstreamResponseBytes caps how much is read from an upstream provider
@@ -77,14 +61,8 @@ func resolveAndValidate(ctx context.Context, network, addr string) (net.Conn, er
 		return nil, fmt.Errorf("idp validated transport: no addresses resolved for %s", host)
 	}
 	for _, ipAddr := range ips {
-		for _, cidr := range restrictedCIDRs {
-			_, ipNet, perr := net.ParseCIDR(cidr)
-			if perr != nil {
-				continue
-			}
-			if ipNet.Contains(ipAddr.IP) {
-				return nil, fmt.Errorf("idp validated transport: %s resolves to restricted address %s (blocked range %s)", host, ipAddr.IP, cidr)
-			}
+		if security.IsDisallowedOutboundIP(ipAddr.IP) {
+			return nil, fmt.Errorf("idp validated transport: %s resolves to restricted address %s", host, ipAddr.IP)
 		}
 	}
 	// Dial the exact IP(s) we just validated — NEVER the hostname. Handing the
@@ -125,11 +103,8 @@ func (t *idpValidatedTransport) RoundTrip(req *http.Request) (*http.Response, er
 		return nil, fmt.Errorf("idp validated transport: host resolution failed for %s: %w", host, err)
 	}
 	for _, ipAddr := range ips {
-		for _, cidr := range restrictedCIDRs {
-			_, network, _ := net.ParseCIDR(cidr)
-			if network != nil && network.Contains(ipAddr.IP) {
-				return nil, fmt.Errorf("idp validated transport: %s resolves to %s (blocked range %s)", host, ipAddr.IP, cidr)
-			}
+		if security.IsDisallowedOutboundIP(ipAddr.IP) {
+			return nil, fmt.Errorf("idp validated transport: %s resolves to restricted address %s", host, ipAddr.IP)
 		}
 	}
 	if t.wrapped == nil {

@@ -101,7 +101,7 @@ func TestFederationServiceProvisionUser_SameDisplayNameIsProvisioned(t *testing.
 }
 
 // IDP-013 (re-audit): an emailless upstream user that loses an insert race must
-// never be routed to whichever account happens to hold the email ''.
+// never be routed to whichever account happens to hold the email ”.
 func TestFederationServiceProvisionUser_EmaillessDuplicateNeverLooksUpEmptyEmail(t *testing.T) {
 	gormDB, _ := newMockGormDB(t)
 	svc := &federationService{
@@ -124,7 +124,7 @@ func TestFederationServiceProvisionUser_EmaillessDuplicateNeverLooksUpEmptyEmail
 }
 
 // IDP-013 (re-audit): uq_users_tenant_email exempts only NULL, so an empty
-// upstream email must be inserted as NULL, not ''.
+// upstream email must be inserted as NULL, not ”.
 func TestIDPUser_EmptyEmailIsInsertedAsNULL(t *testing.T) {
 	gormDB, _ := newMockGormDB(t)
 	res := gormDB.Session(&gorm.Session{DryRun: true, SkipDefaultTransaction: true}).Create(&User{

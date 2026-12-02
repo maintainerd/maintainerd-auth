@@ -821,6 +821,9 @@ func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, id
 	if isBuiltin {
 		return apperror.NewValidation("the built-in identity cannot be unlinked")
 	}
+	if err := s.refuseLastSignInMethod(userID, identities, target); err != nil {
+		return err
+	}
 
 	if err := s.db.Transaction(func(tx *gorm.DB) error {
 		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(target.UserIdentityID); e != nil {
@@ -851,6 +854,39 @@ func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, id
 
 	span.SetStatus(codes.Ok, "")
 	return nil
+}
+
+// errLastSignInMethod is what the identity app shows when self-service unlink
+// would leave the account with no way to sign in.
+const errLastSignInMethod = "this is your only way to sign in: set a password (use \"Forgot password\" on the sign-in page) or connect another account before disconnecting it"
+
+// refuseLastSignInMethod keeps a self-service unlink from locking the user out
+// (IDP-035). JIT users have no password, and the built-in identity carries no
+// credential for them, so unlinking their only external identity left an
+// account nobody could sign in to. Another external identity or a password is
+// enough to proceed. Passkeys are MFA-only here, so they do not count.
+func (s *federationService) refuseLastSignInMethod(userID int64, identities []UserIdentity, target *UserIdentity) error {
+	for i := range identities {
+		other := &identities[i]
+		if other.UserIdentityID == target.UserIdentityID {
+			continue
+		}
+		builtin, err := s.isSystemBuiltinIdentity(other)
+		if err != nil {
+			return err
+		}
+		if !builtin {
+			return nil
+		}
+	}
+	user, err := s.userRepo.FindByID(userID)
+	if err != nil || user == nil {
+		return apperror.NewInternal("user lookup failed", err)
+	}
+	if user.Password != nil && *user.Password != "" {
+		return nil
+	}
+	return apperror.NewValidation(errLastSignInMethod)
 }
 
 func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID int64, actorUserID int64, userUUID uuid.UUID, identityUUID string) error {

@@ -167,7 +167,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 		if onBehalfOf != "" {
 			extra[grpcOnBehalfOfClaim] = onBehalfOf
 		}
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-core", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-core", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "core",
 			SubjectType: "service",
 			ACR:         jwt.ACRLevel2,
@@ -305,7 +305,7 @@ func TestGRPCInterceptors_MissingPDPFailsClosed(t *testing.T) {
 	grpcServicePermissions[method] = "tenant:read"
 	t.Cleanup(func() { delete(grpcServicePermissions, method) })
 
-	token, err := jwt.GenerateAccessTokenWithOptions("svc-core", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+	token, err := jwt.GenerateAccessTokenWithOptions("svc-core", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 		Service:     "core",
 		SubjectType: "service",
 		ExtraClaims: map[string]any{"tenant_id": tenantUUID.String()},

@@ -109,7 +109,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 
 	t.Run("auth accepts service token", func(t *testing.T) {
 		initServerTestJWTKeys(t)
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
 			AMR:         []string{"client_credentials"},
@@ -129,6 +129,21 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		assert.Equal(t, "1", claims.ACR)
 	})
 
+	t.Run("auth rejects a token minted for another audience", func(t *testing.T) {
+		// IAM-005: a peer handed this client's token for ITS API (aud=api-other)
+		// must not be able to replay it against auth as that client.
+		initServerTestJWTKeys(t)
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "api-other", "client-1", "provider-1", &jwt.AccessTokenOptions{
+			Service:     "auth",
+			SubjectType: "service",
+		})
+		require.NoError(t, err)
+		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
+
+		_, err = authenticateAndAuthorizeGRPC(ctx, &Application{}, newGRPCLimiter(5, time.Minute), openMethod)
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
+	})
+
 	t.Run("auth rejects malformed bearer", func(t *testing.T) {
 		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "basic nope"))
 		_, err := authenticateAndAuthorizeGRPC(ctx, &Application{}, newGRPCLimiter(1, time.Minute), openMethod)
@@ -137,7 +152,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 
 	t.Run("auth rejects non-service token", func(t *testing.T) {
 		initServerTestJWTKeys(t)
-		token, err := jwt.GenerateAccessTokenWithOptions("user-1", "read", "https://auth.example.com", "auth", "client-1", "provider-1", nil)
+		token, err := jwt.GenerateAccessTokenWithOptions("user-1", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", nil)
 		require.NoError(t, err)
 		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
 
@@ -147,7 +162,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 
 	t.Run("auth rate limits principal", func(t *testing.T) {
 		initServerTestJWTKeys(t)
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
 		})
@@ -171,7 +186,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 
 	t.Run("auth unary interceptor passes auth context to handler", func(t *testing.T) {
 		initServerTestJWTKeys(t)
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
 		})
@@ -199,7 +214,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 
 	t.Run("authz denies protected permission", func(t *testing.T) {
 		initServerTestJWTKeys(t)
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
 		})
@@ -219,7 +234,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		tenantUUID := uuid.New()
 		shared.SetTenantRefResolver(staticServerTenantRef{id: 1, id2uuid: tenantUUID})
 		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
 			// A service token must carry its tenant: the policy lookup resolves the
@@ -241,7 +256,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 	// every service principal onto the platform's own policies.
 	t.Run("authz denies a service token with no tenant", func(t *testing.T) {
 		initServerTestJWTKeys(t)
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
 		})
@@ -263,7 +278,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 			delete(grpcServicePermissions, method)
 			delete(grpcStepUpMethods, method)
 		})
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
 		})
@@ -283,7 +298,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 			delete(grpcServicePermissions, method)
 			delete(grpcStepUpMethods, method)
 		})
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "auth", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			ACR:         jwt.ACRLevel2,
 			Service:     "auth",
 			SubjectType: "service",

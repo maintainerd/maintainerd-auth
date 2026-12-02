@@ -98,3 +98,10 @@ func TestPolicyAllowActions(t *testing.T) {
 		assert.Empty(t, FirstUnheldElevatedPermission([]string{"public:*"}, nil))
 	})
 }
+
+// IAM-026: one status rule for the auth context and the OAuth token path.
+func TestStatusGrants(t *testing.T) {
+	assert.True(t, StatusGrants(""))
+	assert.True(t, StatusGrants(StatusActive))
+	assert.False(t, StatusGrants("inactive"))
+}

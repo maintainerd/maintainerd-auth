@@ -200,12 +200,12 @@ func mapUserToOAuthUser(u *user.User) *oauth.User {
 			continue
 		}
 		role := ur.Role
-		if !oauthStatusGrants(role.Status) {
+		if !shared.StatusGrants(role.Status) {
 			continue
 		}
 		perms := make([]authctx.AuthPermission, 0, len(role.RolePermissions))
 		for _, rp := range role.RolePermissions {
-			if !oauthStatusGrants(rp.Permission.Status) {
+			if !shared.StatusGrants(rp.Permission.Status) {
 				continue
 			}
 			perms = append(perms, authctx.AuthPermission{
@@ -244,10 +244,6 @@ func mapUserToOAuthUser(u *user.User) *oauth.User {
 		UpdatedAt:       u.UpdatedAt,
 		Profile:         profile,
 	}
-}
-
-func oauthStatusGrants(status string) bool {
-	return status == "" || status == shared.StatusActive
 }
 
 type oauthUserIdentityRepo struct {

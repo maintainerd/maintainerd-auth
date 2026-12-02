@@ -141,12 +141,12 @@ func toAuthUser(u *user.User, tenantID int64) *authctx.AuthUser {
 		// revokes the affected sessions to force a reload. Without this filter the
 		// reload handed the permission straight back, so "inactive" only ever
 		// changed how the row rendered in the console.
-		if !statusGrants(role.Status) {
+		if !shared.StatusGrants(role.Status) {
 			continue
 		}
 		perms := make([]authctx.AuthPermission, 0, len(role.RolePermissions))
 		for _, rp := range role.RolePermissions {
-			if !statusGrants(rp.Permission.Status) {
+			if !shared.StatusGrants(rp.Permission.Status) {
 				continue
 			}
 			perms = append(perms, authctx.AuthPermission{
@@ -186,12 +186,4 @@ func toAuthUser(u *user.User, tenantID int64) *authctx.AuthUser {
 		UpdatedAt:       u.UpdatedAt,
 		Profile:         profile,
 	}
-}
-
-// statusGrants reports whether a role or permission in this state still confers
-// access. An empty status is treated as granting: several projections select a
-// subset of columns and legitimately leave it blank, and failing closed there
-// would lock every user out rather than deny one permission.
-func statusGrants(status string) bool {
-	return status == "" || status == shared.StatusActive
 }

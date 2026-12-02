@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
@@ -201,8 +202,24 @@ type UserIdentityRepository interface {
 	// (e.g. the built-in system "maintainerd" and an external federated
 	// "maintainerd"), which differ only by identity_provider_id / sub.
 	FindByUserIDAndIdentityProviderID(userID int64, idpID int64) (*UserIdentity, error)
+	// FindByUserIDAndClientReachable is the identity whose `sub` the user carries
+	// at this client — the same lookup every OAuth grant and password login uses,
+	// so a federated login yields the same `sub` (IDP-014). Nil when none.
+	FindByUserIDAndClientReachable(userID, clientID int64) (*UserIdentity, error)
 	CreateByTenantProviderSubIfAbsent(identity *UserIdentity) (*UserIdentity, bool, error)
 	DeleteByUserID(userID int64) error
+}
+
+// TokenAudienceResolver is the OAuth token endpoint's audience and permissions
+// rule, so federation tokens are addressed and scoped like OAuth ones (IDP-012).
+type TokenAudienceResolver interface {
+	// ResolveAudience returns the requested API identifier once it is verified
+	// as an active API linked to the client, "" when none was requested, or a
+	// validation error.
+	ResolveAudience(tenantID, clientID int64, audience, resource string) (string, error)
+	// PermissionNames is the `permissions` claim for an access token addressed
+	// to apiAudience.
+	PermissionNames(ctx context.Context, userID, tenantID int64, apiAudience string) ([]string, error)
 }
 
 type ClientRepository interface {

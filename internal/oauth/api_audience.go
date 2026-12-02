@@ -90,6 +90,17 @@ func resolveRequestedAudience(db *gorm.DB, client *Client, audience, resource st
 	return target, nil
 }
 
+// ResolveClientAudience is resolveRequestedAudience for the federation token
+// endpoints (internal/idp, through an internal/app adapter), so both token
+// builders apply one audience rule. It returns "" when nothing was requested.
+func ResolveClientAudience(db *gorm.DB, tenantID, clientID int64, audience, resource string) (string, error) {
+	target, oerr := resolveRequestedAudience(db, &Client{TenantID: tenantID, ClientID: clientID}, audience, resource)
+	if oerr != nil {
+		return "", apperror.NewValidation(oerr.Description)
+	}
+	return target, nil
+}
+
 // normalizeRequestedTarget collapses the caller's `audience` (RFC 8693 §2.1) and
 // `resource` (RFC 8707 §2) parameters into the single target they must agree on,
 // or reports invalid_target. An empty target with a nil error means the caller

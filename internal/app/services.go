@@ -291,6 +291,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// table, discriminated by purpose. idp cannot import oauth, so the adapter
 	// is supplied here.
 	federationSvc.SetIdentityLinkStore(identityLinkStoreAdapter{sessions: oauth.NewOAuthBrokerSessionRepository(db)})
+	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{db: db})
 
 	s := &svcs{
 		serviceService:      iam.NewServiceService(db, r.serviceRepo, r.apiRepo, r.servicePolicyRepo, r.policyRepo, authEventSvc),

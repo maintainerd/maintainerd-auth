@@ -56,7 +56,8 @@ func (m *mockFederationService) HomeRealmDiscoveryByClient(_ context.Context, cl
 	}
 	return &HRDResponseDTO{ProviderIdentifier: "idp-1"}, nil
 }
-func (m *mockFederationService) SetIdentityLinkStore(IdentityLinkRequestStore) {}
+func (m *mockFederationService) SetIdentityLinkStore(IdentityLinkRequestStore)  {}
+func (m *mockFederationService) SetTokenAudienceResolver(TokenAudienceResolver) {}
 func (m *mockFederationService) StartIdentityLink(_ context.Context, _, _, _ int64, providerIdentifier, redirectURI string) (*StartIdentityLinkResult, error) {
 	if m.startIdentityLinkFn != nil {
 		return m.startIdentityLinkFn(providerIdentifier, redirectURI)

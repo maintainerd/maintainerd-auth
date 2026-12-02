@@ -28,6 +28,7 @@ func newOAuthTokenExchangeSvc(
 		clientRepo:       &mockClientRepo{},
 		userRepo:         userRepo,
 		authEventService: authEventSvc,
+		minter:           jwt.Minter{},
 	}
 }
 
@@ -210,11 +211,9 @@ func TestOAuthTokenExchangeService_Exchange(t *testing.T) {
 
 	t.Run("access token generation error", func(t *testing.T) {
 		initTestJWTKeysService(t)
-		orig := oauthTokenExchangeGenerateAccessTokenWithOptionsContext
-		defer func() { oauthTokenExchangeGenerateAccessTokenWithOptionsContext = orig }()
-		oauthTokenExchangeGenerateAccessTokenWithOptionsContext = func(context.Context, string, string, string, string, string, string, *jwt.AccessTokenOptions) (string, error) {
+		failMint := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
 			return "", errors.New("token error")
-		}
+		}}
 
 		origHost := config.AppPublicHostname
 		config.AppPublicHostname = "https://auth.example.com"
@@ -227,6 +226,7 @@ func TestOAuthTokenExchangeService_Exchange(t *testing.T) {
 		require.NoError(t, err)
 
 		svc := newOAuthTokenExchangeSvc(db, &mockUserRepo{}, &mockAuthEventService{})
+		svc.(*oauthTokenExchangeService).minter = failMint
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenExchangeRequestDTO{
 			SubjectToken:     token,

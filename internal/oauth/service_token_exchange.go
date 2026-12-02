@@ -8,7 +8,6 @@ import (
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -30,7 +29,6 @@ const (
 )
 
 var (
-	oauthTokenExchangeGenerateAccessTokenWithOptionsContext = jwt.GenerateAccessTokenWithOptionsContext
 	// Both the subject and the actor token are validated with the ACCESS-token
 	// validator. The generic jwt.ValidateTokenWithContext deliberately does not
 	// check what kind of token it was handed, so using it here meant an ID token —
@@ -54,6 +52,7 @@ type oauthTokenExchangeService struct {
 	authEventService    authevent.AuthEventService
 	exchangeRepo        OAuthTokenExchangeRepository
 	securitySettingRepo secpolicy.SecuritySettingRepository
+	minter              AccessTokenMinter
 }
 
 // NewOAuthTokenExchangeService creates a new OAuthTokenExchangeService.
@@ -63,6 +62,7 @@ func NewOAuthTokenExchangeService(
 	userRepo UserRepository,
 	authEventService authevent.AuthEventService,
 	exchangeRepo OAuthTokenExchangeRepository,
+	minter AccessTokenMinter,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthTokenExchangeService {
 	var settings secpolicy.SecuritySettingRepository
@@ -76,6 +76,7 @@ func NewOAuthTokenExchangeService(
 		authEventService:    authEventService,
 		exchangeRepo:        exchangeRepo,
 		securitySettingRepo: settings,
+		minter:              minter,
 	}
 }
 
@@ -158,9 +159,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		return nil, apperror.NewOAuthInvalidRequest("only access_token issuance is supported as requested_token_type")
 	}
 
-	issuer := config.AppPublicHostname
 	clientIdentifier := resolveClientIdentifier(client)
-	providerID := tokenRealm(client)
 
 	// The caller's `audience`/`resource` used to be copied straight onto the token,
 	// so a client could mint a token addressed to any resource server it liked and
@@ -170,12 +169,6 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	if oerr != nil {
 		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr
-	}
-	if audience == "" {
-		audience = clientIdentifier
-	}
-	if audience == "" {
-		audience = issuer
 	}
 
 	scope := req.Scope
@@ -261,16 +254,14 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		accessTokenOpts.ExtraClaims["act"] = act
 	}
 
-	newToken, err := oauthTokenExchangeGenerateAccessTokenWithOptionsContext(
-		ctx,
-		subjectSub,
-		scope,
-		issuer,
-		audience,
-		clientIdentifier,
-		providerID,
-		accessTokenOpts,
-	)
+	newToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
+		Subject:  subjectSub,
+		Scope:    scope,
+		ClientID: clientIdentifier,
+		Audience: audience,
+		Realm:    tokenRealm(client),
+		Options:  accessTokenOpts,
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "token generation failed")

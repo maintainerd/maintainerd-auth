@@ -16,8 +16,10 @@ type AccountLinkRequestRepository interface {
 	// FindByToken looks up a single request by its confirmation_token regardless
 	// of status (used by the confirm handler + Initiate collision check).
 	FindByToken(token string) (*AccountLinkRequest, error)
-	// MarkConfirmed flips a pending request to confirmed and records confirmed_at.
-	MarkConfirmed(id int64, at time.Time) error
+	// MarkConfirmed flips a PENDING request to confirmed and records
+	// confirmed_at. It returns the rows changed: 0 means another confirm (or an
+	// expiry) won the race, so the caller must not link (IDP-003).
+	MarkConfirmed(id int64, at time.Time) (int64, error)
 	// MarkExpired flips a pending request to expired and records rejected_at.
 	MarkExpired(id int64, at time.Time) error
 	// MarkUsed flips a confirmed request to used so its confirmation token cannot
@@ -73,10 +75,11 @@ func (r *accountLinkRequestRepository) DeleteExpired(before time.Time) (int64, e
 		"expires_at < ?", before)
 }
 
-func (r *accountLinkRequestRepository) MarkConfirmed(id int64, at time.Time) error {
-	return r.DB().Model(&AccountLinkRequest{}).
-		Where("account_link_request_id = ?", id).
-		Updates(map[string]any{"status": "confirmed", "confirmed_at": at}).Error
+func (r *accountLinkRequestRepository) MarkConfirmed(id int64, at time.Time) (int64, error) {
+	res := r.DB().Model(&AccountLinkRequest{}).
+		Where("account_link_request_id = ? AND status = ?", id, "pending").
+		Updates(map[string]any{"status": "confirmed", "confirmed_at": at})
+	return res.RowsAffected, res.Error
 }
 
 func (r *accountLinkRequestRepository) MarkExpired(id int64, at time.Time) error {

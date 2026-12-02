@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"database/sql"
 	"regexp"
 	"testing"
 
@@ -57,9 +58,9 @@ func TestRunMigrations_AllApplied(t *testing.T) {
 			WithArgs(entry.Version).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(1)))
 	}
-	mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
 		WithArgs(advisoryLockKey).
-		WillReturnResult(sqlmock.NewResult(0, 0))
+		WillReturnRows(unlockedRows())
 
 	require.NoError(t, RunMigrations(db))
 	require.NoError(t, mock.ExpectationsWereMet())
@@ -89,9 +90,9 @@ func TestRunMigrations_AppliesPendingMigration(t *testing.T) {
 	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO schema_migrations (version) VALUES ($1)")).
 		WithArgs("001_fake").
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
 		WithArgs(advisoryLockKey).
-		WillReturnResult(sqlmock.NewResult(0, 0))
+		WillReturnRows(unlockedRows())
 
 	require.NoError(t, RunMigrations(db))
 	assert.True(t, applied)
@@ -131,9 +132,9 @@ func TestRunMigrations_Errors(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(1) FROM schema_migrations WHERE version = $1")).
 			WithArgs("001_fake").
 			WillReturnError(assert.AnError)
-		mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
 			WithArgs(advisoryLockKey).
-			WillReturnResult(sqlmock.NewResult(0, 0))
+			WillReturnRows(unlockedRows())
 		require.Error(t, RunMigrations(db))
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -151,9 +152,9 @@ func TestRunMigrations_Errors(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(1) FROM schema_migrations WHERE version = $1")).
 			WithArgs("001_fake").
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(0)))
-		mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
 			WithArgs(advisoryLockKey).
-			WillReturnResult(sqlmock.NewResult(0, 0))
+			WillReturnRows(unlockedRows())
 		require.Error(t, RunMigrations(db))
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -174,9 +175,9 @@ func TestRunMigrations_Errors(t *testing.T) {
 		mock.ExpectExec(regexp.QuoteMeta("INSERT INTO schema_migrations (version) VALUES ($1)")).
 			WithArgs("001_fake").
 			WillReturnError(assert.AnError)
-		mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).
 			WithArgs(advisoryLockKey).
-			WillReturnResult(sqlmock.NewResult(0, 0))
+			WillReturnRows(unlockedRows())
 		require.Error(t, RunMigrations(db))
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -203,6 +204,49 @@ func TestMigrationHelpers(t *testing.T) {
 
 		require.NoError(t, recordMigration(db, "001"))
 		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func unlockedRows() *sqlmock.Rows {
+	return sqlmock.NewRows([]string{"pg_advisory_unlock"}).AddRow(true)
+}
+
+// PLT-019: the session-level lock, every migration statement and the unlock
+// run on one pinned connection, and an unlock that did not release the lock
+// (another session's, or already lost) is reported instead of ignored.
+func TestRunMigrations_PinsOneConnection(t *testing.T) {
+	orig := migrations
+	t.Cleanup(func() { migrations = orig })
+
+	t.Run("migrations run on the lock's connection", func(t *testing.T) {
+		var pool gorm.ConnPool
+		migrations = []migrationEntry{{Version: "001_fake", Fn: func(db *gorm.DB) error {
+			pool = db.Statement.ConnPool
+			return nil
+		}}}
+		db, mock := newRunnerMockDB(t)
+		mock.ExpectExec("CREATE TABLE IF NOT EXISTS schema_migrations").WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_lock($1)")).WithArgs(advisoryLockKey).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(1) FROM schema_migrations")).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(0)))
+		mock.ExpectExec(regexp.QuoteMeta("INSERT INTO schema_migrations")).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).WithArgs(advisoryLockKey).WillReturnRows(unlockedRows())
+
+		require.NoError(t, RunMigrations(db))
+		assert.IsType(t, &sql.Conn{}, pool)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("unlock that releases nothing is an error", func(t *testing.T) {
+		migrations = nil
+		db, mock := newRunnerMockDB(t)
+		mock.ExpectExec("CREATE TABLE IF NOT EXISTS schema_migrations").WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_lock($1)")).WithArgs(advisoryLockKey).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT pg_advisory_unlock($1)")).WithArgs(advisoryLockKey).
+			WillReturnRows(sqlmock.NewRows([]string{"pg_advisory_unlock"}).AddRow(false))
+
+		err := RunMigrations(db)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "advisory lock")
 	})
 }
 

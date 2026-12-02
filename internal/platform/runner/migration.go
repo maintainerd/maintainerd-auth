@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -118,7 +119,7 @@ var migrations = []migrationEntry{
 // RunMigrations bootstraps the schema_migrations tracking table, acquires a
 // PostgreSQL session-level advisory lock so only one pod runs migrations at a
 // time, then applies every unapplied migration in order.
-func RunMigrations(db *gorm.DB) error {
+func RunMigrations(db *gorm.DB) (err error) {
 	ctx := context.Background()
 
 	sqlDB, err := db.DB()
@@ -132,12 +133,35 @@ func RunMigrations(db *gorm.DB) error {
 		return err
 	}
 
-	// Acquire a session-level advisory lock. pg_advisory_lock blocks until the
-	// lock is free, so concurrent pods will queue up here rather than racing.
-	if _, err := sqlDB.ExecContext(ctx, "SELECT pg_advisory_lock($1)", advisoryLockKey); err != nil {
+	// The advisory lock is session-scoped, so the lock, every migration and the
+	// unlock must share one connection. Through the pool, a recycled connection
+	// dropped the lock mid-run and the unlock could land on another session
+	// (PLT-019).
+	conn, err := sqlDB.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("migration: pin connection: %w", err)
+	}
+	defer conn.Close() //nolint:errcheck // returning it to the pool; nothing to recover
+
+	// pg_advisory_lock blocks until the lock is free, so concurrent pods queue
+	// up here rather than racing.
+	if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", advisoryLockKey); err != nil {
 		return fmt.Errorf("migration: acquire advisory lock: %w", err)
 	}
-	defer sqlDB.ExecContext(ctx, "SELECT pg_advisory_unlock($1)", advisoryLockKey) //nolint:errcheck
+	defer func() {
+		var released bool
+		uerr := conn.QueryRowContext(ctx, "SELECT pg_advisory_unlock($1)", advisoryLockKey).Scan(&released)
+		if uerr == nil && !released {
+			uerr = fmt.Errorf("lock was not held by this session")
+		}
+		if uerr != nil {
+			slog.Error("migration: release advisory lock failed", "error", uerr)
+			err = errors.Join(err, fmt.Errorf("migration: release advisory lock: %w", uerr))
+		}
+	}()
+
+	db = db.Session(&gorm.Session{Context: ctx})
+	db.Statement.ConnPool = conn
 
 	slog.Info("migration: advisory lock acquired")
 

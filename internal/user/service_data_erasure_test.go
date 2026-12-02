@@ -14,7 +14,7 @@ type mockErasureRepo struct {
 	createFn         func(*DataErasureRequest) (*DataErasureRequest, error)
 	findActiveFn     func(int64) (*DataErasureRequest, error)
 	findDueFn        func(time.Time, int) ([]DataErasureRequest, error)
-	markInProgressFn func(int64, time.Time) error
+	markInProgressFn func(int64, time.Time) (int64, error)
 	markCompletedFn  func(int64, time.Time) error
 	markPendingFn    func(int64) error
 }
@@ -35,17 +35,17 @@ func (m *mockErasureRepo) FindActiveByUserID(userID int64) (*DataErasureRequest,
 	}
 	return nil, nil
 }
-func (m *mockErasureRepo) FindDueForProcessing(now time.Time, limit int) ([]DataErasureRequest, error) {
+func (m *mockErasureRepo) FindDueForProcessing(now, _ time.Time, limit int) ([]DataErasureRequest, error) {
 	if m.findDueFn != nil {
 		return m.findDueFn(now, limit)
 	}
 	return nil, nil
 }
-func (m *mockErasureRepo) MarkInProgress(id int64, at time.Time) error {
+func (m *mockErasureRepo) MarkInProgress(id int64, at, _ time.Time) (int64, error) {
 	if m.markInProgressFn != nil {
 		return m.markInProgressFn(id, at)
 	}
-	return nil
+	return 1, nil
 }
 func (m *mockErasureRepo) MarkCompleted(id int64, at time.Time) error {
 	if m.markCompletedFn != nil {
@@ -124,6 +124,18 @@ func TestDataErasureService_ProcessPendingErasureRequests(t *testing.T) {
 		assert.NoError(t, svc.ProcessPendingErasureRequests(context.Background()))
 		assert.Equal(t, int64(42), anonymizedUser)
 		assert.True(t, completed)
+	})
+
+	// IDP-019: a request another worker already claimed is not anonymized twice.
+	t.Run("a request claimed elsewhere is skipped", func(t *testing.T) {
+		repo := &mockErasureRepo{
+			findDueFn: func(time.Time, int) ([]DataErasureRequest, error) {
+				return []DataErasureRequest{{DataErasureRequestID: 1, UserID: 42}}, nil
+			},
+			markInProgressFn: func(int64, time.Time) (int64, error) { return 0, nil },
+		}
+		anon := &mockAnonymizer{fn: func(int64) error { t.Fatal("must not anonymize an unclaimed request"); return nil }}
+		assert.NoError(t, NewDataErasureService(repo, anon).ProcessPendingErasureRequests(context.Background()))
 	})
 
 	t.Run("reverts to pending when anonymize fails (no 'failed' status)", func(t *testing.T) {

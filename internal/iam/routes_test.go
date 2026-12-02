@@ -92,7 +92,7 @@ func TestIAMRoutesRegister(t *testing.T) {
 		{
 			name: "services",
 			register: func(r chi.Router) {
-				ServiceRoute(r, NewServiceHandler(&mockServiceService{}), NewAuthorizationHandler(&mockAuthorizationService{}), nil, nil)
+				ServiceRoute(r, NewServiceHandler(&mockServiceService{}), nil, nil)
 			},
 			routes: []struct {
 				method string
@@ -111,13 +111,14 @@ func TestIAMRoutesRegister(t *testing.T) {
 		{
 			name: "authorize",
 			register: func(r chi.Router) {
-				AuthorizationRoute(r, NewAuthorizationHandler(&mockAuthorizationService{}))
+				PDPRoute(r, NewAuthorizationHandler(&mockAuthorizationService{}))
 			},
 			routes: []struct {
 				method string
 				path   string
 			}{
-				{http.MethodPost, "/authorize/"},
+				{http.MethodPost, "/authorize"},
+				{http.MethodGet, "/services/me/policy-bundle"},
 			},
 		},
 	}

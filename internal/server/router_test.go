@@ -21,7 +21,7 @@ func TestInitHandlersAndRouters(t *testing.T) {
 		method string
 		path   string
 	}{
-		{"internal", buildInternalRouter(handlers, application), http.MethodPost, "/api/v1/authorize/"},
+		{"internal", buildInternalRouter(handlers, application), http.MethodPost, "/api/v1/authorize"},
 		{"management", buildManagementRouter(application), http.MethodGet, "/health"},
 		{"public", buildPublicRouter(handlers, application), http.MethodPost, "/api/v1/oauth/token"},
 	}

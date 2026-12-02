@@ -189,11 +189,14 @@ func TestHashPassword_PreventsBcrypt72ByteCollision(t *testing.T) {
 	assert.False(t, ComparePassword(hash, passwordB))
 }
 
-func TestComparePassword_LegacyRawBcryptFallback(t *testing.T) {
-	legacyHash, err := bcrypt.GenerateFromPassword([]byte("legacy-password"), BcryptCost)
+// PLT-004: there is no raw-input fallback (nothing writes such hashes), so a
+// miss runs one bcrypt, the same work as the unknown-user dummy path.
+func TestComparePassword_NoRawBcryptFallback(t *testing.T) {
+	rawHash, err := bcrypt.GenerateFromPassword([]byte("raw-password"), BcryptCost)
 	require.NoError(t, err)
 
-	assert.True(t, ComparePassword(legacyHash, []byte("legacy-password")))
+	assert.False(t, ComparePassword(rawHash, []byte("raw-password")))
+	assert.False(t, CompareClientSecret("raw-password", string(rawHash)))
 }
 
 func TestCompareClientSecret_PreventsBcrypt72ByteCollision(t *testing.T) {

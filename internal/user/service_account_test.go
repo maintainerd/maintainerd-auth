@@ -705,7 +705,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 	// Backup-code recovery is now password + code, so every fixture user needs a
 	// real password hash and every request a matching password.
 	password := "correct-horse-battery"
-	passwordHashBytes, pwErr := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	passwordHashBytes, pwErr := security.HashPassword(context.Background(), []byte(password))
 	require.NoError(t, pwErr)
 	passwordHash := string(passwordHashBytes)
 	domain := "example.com"

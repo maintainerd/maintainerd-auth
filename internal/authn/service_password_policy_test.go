@@ -10,7 +10,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -150,7 +149,7 @@ func TestCheckPasswordHistory(t *testing.T) {
 	})
 
 	t.Run("no matching hashes returns nil", func(t *testing.T) {
-		hash, _ := bcrypt.GenerateFromPassword([]byte("oldpass"), bcrypt.MinCost)
+		hash, _ := security.HashPassword(context.Background(), []byte("oldpass"))
 		repo := &mockPasswordHistoryRepo{
 			findRecentHashesFn: func(int64, int) ([]string, error) {
 				return []string{string(hash)}, nil
@@ -161,7 +160,7 @@ func TestCheckPasswordHistory(t *testing.T) {
 	})
 
 	t.Run("matching hash returns error", func(t *testing.T) {
-		hash, _ := bcrypt.GenerateFromPassword([]byte("reuseme"), bcrypt.MinCost)
+		hash, _ := security.HashPassword(context.Background(), []byte("reuseme"))
 		repo := &mockPasswordHistoryRepo{
 			findRecentHashesFn: func(int64, int) ([]string, error) {
 				return []string{string(hash)}, nil

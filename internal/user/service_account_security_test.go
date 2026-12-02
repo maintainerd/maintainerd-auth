@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"testing"
 	"time"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -154,7 +154,7 @@ func TestAccountService_VerifyEmailChange_SendFailureDoesNotFailTheChange(t *tes
 
 func TestAccountService_ChangeUsername_LostUniquenessRaceIsConflict(t *testing.T) {
 	userID := int64(42)
-	pw, err := bcrypt.GenerateFromPassword([]byte("pw"), bcrypt.MinCost)
+	pw, err := security.HashPassword(context.Background(), []byte("pw"))
 	require.NoError(t, err)
 	pwStr := string(pw)
 	user := &User{UserID: userID, UserUUID: uuid.New(), TenantID: 1, Password: &pwStr}

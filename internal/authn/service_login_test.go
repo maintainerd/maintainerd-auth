@@ -22,7 +22,6 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -750,7 +749,7 @@ func buildActiveClient() *Client {
 // active user that the service can authenticate successfully.
 func buildActiveUser(t *testing.T, password string) *User {
 	t.Helper()
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	hash, err := security.HashPassword(context.Background(), []byte(password))
 	require.NoError(t, err)
 	hashStr := string(hash)
 	return &User{

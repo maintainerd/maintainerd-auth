@@ -270,10 +270,12 @@ func grpcOverallHealthStatus(ctx context.Context, application *Application) heal
 }
 
 func grpcServerOptions(application *Application) ([]grpc.ServerOption, error) {
+	// One budget per principal across unary and stream calls.
+	limiter := newGRPCLimiter(defaultGRPCRateLimit, defaultGRPCWindow)
 	opts := []grpc.ServerOption{
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
-		grpc.ChainUnaryInterceptor(grpcUnaryInterceptors(application)...),
-		grpc.ChainStreamInterceptor(grpcStreamInterceptors(application)...),
+		grpc.ChainUnaryInterceptor(grpcUnaryInterceptors(application, limiter)...),
+		grpc.ChainStreamInterceptor(grpcStreamInterceptors(application, limiter)...),
 		grpc.MaxRecvMsgSize(10 * 1024 * 1024),
 		grpc.MaxSendMsgSize(10 * 1024 * 1024),
 	}

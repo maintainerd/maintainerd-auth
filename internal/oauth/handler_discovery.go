@@ -98,6 +98,10 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 		DPoPSigningAlgValues:         []string{"RS256", "RS384", "RS512", "ES256", "ES384", "ES512"},
 		// REQUIRED with backchannel_authentication_endpoint (CIBA Core §4).
 		BackchannelTokenDeliveryModes: []string{"poll"},
+		// Logout tokens go to the RPs of an ended session, always with its sid
+		// (OAU-021).
+		BackchannelLogoutSupported:        true,
+		BackchannelLogoutSessionSupported: true,
 	}
 
 	w.Header().Set("Content-Type", "application/json")

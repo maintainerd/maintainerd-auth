@@ -214,7 +214,11 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// it, or the session ends while a long-lived credential keeps issuing fresh
 	// access tokens. The scope of each revoke is chosen by the caller — see
 	// refreshRevokerAdapter.
-	refreshRevoker := refreshRevokerAdapter{tokens: r.oauthRefreshTokenRepo}
+	logoutRefreshRepo := logoutNotifyingRefreshRepo{
+		OAuthRefreshTokenRepository: r.oauthRefreshTokenRepo,
+		notifier:                    oauth.NewBackchannelLogoutNotifier(db, newOAuthUserIdentityRepo(db)),
+	}
+	refreshRevoker := refreshRevokerAdapter{tokens: logoutRefreshRepo}
 	sessionSvc := authn.NewSessionService(r.userSessionRepo, refreshRevoker)
 	iamClientRepo := newIAMClientRepo(db)
 	iamTenantRepo := newIAMTenantRepo(db)
@@ -364,7 +368,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		oauthPARService:              oauth.NewOAuthPARService(db, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, r.securitySettingRepo),
 		oauthDeviceService:           oauth.NewOAuthDeviceService(db, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, r.securitySettingRepo),
 		oauthTokenExchangeService:    oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, oauthUserRepo, authEventSvc, r.tokenExchangeRepo, r.securitySettingRepo),
-		oauthSessionService:          oauth.NewOAuthSessionService(db, oauthClientRepo, oauthUserRepo, r.oauthRefreshTokenRepo, authEventSvc),
+		oauthSessionService:          oauth.NewOAuthSessionService(db, oauthClientRepo, oauthUserRepo, logoutRefreshRepo, authEventSvc),
 		oauthCIBAService:             oauth.NewOAuthCIBAService(db, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               user.NewAccountService(db, r.userRepo, r.userTokenRepo, r.profileRepo, r.userSettingRepo, userRoleRepo, userClientRepo, userBackupCodeRepo, r.userIdentityRepo, userIDPRepo, authEventSvc, r.securitySettingRepo, r.smsOtpRepo, r.userPasswordHistoryRepo, userSvc, sessionRevokerAdapter{sessions: userSessionRepo}, refreshRevoker),

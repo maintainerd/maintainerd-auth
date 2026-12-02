@@ -240,6 +240,8 @@ type OAuthDiscoveryResponseDTO struct {
 	RequestURIParameterSupported      bool     `json:"request_uri_parameter_supported"`
 	DPoPSigningAlgValues              []string `json:"dpop_signing_alg_values_supported,omitempty"`
 	BackchannelTokenDeliveryModes     []string `json:"backchannel_token_delivery_modes_supported,omitempty"`
+	BackchannelLogoutSupported        bool     `json:"backchannel_logout_supported"`
+	BackchannelLogoutSessionSupported bool     `json:"backchannel_logout_session_supported"`
 }
 
 // JWKS (RFC 7517)

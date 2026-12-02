@@ -202,7 +202,7 @@ func stringSliceClaim(raw any) []string {
 	return out
 }
 
-const defaultStepUpTTLSeconds = 300
+const DefaultStepUpTTLSeconds = 300
 
 // StepUpTTLReader resolves the tenant-specific step-up TTL in seconds.
 // When set via SetStepUpTTLReader, RequireStepUp uses the tenant's
@@ -235,7 +235,7 @@ func RequireStepUp(next http.Handler) http.Handler {
 			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication required")
 			return
 		}
-		ttl := int64(defaultStepUpTTLSeconds)
+		ttl := int64(DefaultStepUpTTLSeconds)
 		if stepUpTTLReader != nil {
 			if auth := AuthFromRequest(r); auth != nil && auth.Tenant != nil {
 				if tenantTTL := stepUpTTLReader.StepUpTTLSecondsByTenant(r.Context(), auth.Tenant.TenantID); tenantTTL > 0 {

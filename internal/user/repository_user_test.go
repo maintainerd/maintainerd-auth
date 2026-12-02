@@ -419,7 +419,8 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		repo := NewUserRepository(db)
 
-		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC,users.user_id DESC LIMIT \$[0-9]+`).
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC LIMIT \$[0-9]+`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1").
 				AddRow(2, testUserUUID, "user2"))
@@ -437,7 +438,8 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		repo := NewUserRepository(db)
 
-		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC,users.user_id DESC LIMIT \$[0-9]+`).
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC LIMIT \$[0-9]+`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
 		_, err := repo.FindPaginated(UserRepositoryGetFilter{
@@ -452,6 +454,8 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		repo := NewUserRepository(db)
 		tid := int64(1)
 
+		// One row per user, and a count Postgres accepts (not COUNT(DISTINCT("users"."*"))).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM "users" WHERE users\.user_id IN \(SELECT user_identities\.user_id FROM "user_identities" WHERE user_identities\.tenant_id = \$1\)`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1"))
@@ -468,8 +472,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		repo := NewUserRepository(db)
 
-		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC,users.user_id DESC LIMIT \$[0-9]+`).
-			WillReturnError(errors.New("db error"))
+		mock.ExpectQuery(`SELECT count`).WillReturnError(errors.New("db error"))
 
 		_, err := repo.FindPaginated(UserRepositoryGetFilter{
 			Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
@@ -483,6 +486,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		repo := NewUserRepository(db)
 		cid := int64(5)
 
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1"))
@@ -499,7 +503,8 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		repo := NewUserRepository(db)
 
-		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE users.status IN \(\$1\) AND "users"\."deleted_at" IS NULL ORDER BY users.created_at DESC,users.user_id DESC LIMIT \$[0-9]+`).
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE users.status IN \(\$1\) AND "users"\."deleted_at" IS NULL ORDER BY users.created_at DESC LIMIT \$[0-9]+`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1"))
 		expectProfilePreloads(mock, int64(1))
@@ -516,6 +521,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		repo := NewUserRepository(db)
 		rid := int64(10)
 
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1"))
@@ -525,6 +531,27 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 			RoleID: &rid, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// IDP-023: keyset pagination ignored `page` (no caller sent a cursor), so
+	// page 2 returned page 1 again and total was always 0.
+	t.Run("page 2 is offset and totals are reported", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		repo := NewUserRepository(db)
+
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(25))
+		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC LIMIT \$1 OFFSET \$2`).
+			WithArgs(10, 10).
+			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
+
+		result, err := repo.FindPaginated(UserRepositoryGetFilter{
+			Page: 2, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, int64(25), result.Total)
+		assert.Equal(t, 2, result.Page)
+		assert.Equal(t, 3, result.TotalPages)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

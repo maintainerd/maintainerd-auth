@@ -17,6 +17,8 @@ type Tenant struct {
 	IsSystem    bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Tenant) TableName() string { return "tenants" }
@@ -39,6 +41,8 @@ type User struct {
 	Email          string
 	Status         string
 	UserIdentities []UserIdentity `gorm:"foreignKey:UserID;references:UserID"`
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (User) TableName() string { return "users" }
@@ -49,6 +53,8 @@ type Client struct {
 	TenantID   int64
 	Name       string
 	Status     string
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Client) TableName() string { return "clients" }

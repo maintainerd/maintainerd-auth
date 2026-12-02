@@ -21,6 +21,8 @@ type TenantRecord struct {
 	IsSystem   bool
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (TenantRecord) TableName() string { return "tenants" }
@@ -33,6 +35,8 @@ type IdentityProvider struct {
 	Tenant             *Tenant `gorm:"-"` // navigational, not a real FK join in this package
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (IdentityProvider) TableName() string { return "identity_providers" }
@@ -52,6 +56,8 @@ type Client struct {
 	IdentityProvider *IdentityProvider `gorm:"-"`
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (Client) TableName() string { return "clients" }
@@ -104,6 +110,8 @@ type RegistrationFlow struct {
 	IsSystem             bool
 	Status               string
 	CreatedAt            time.Time
+	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (RegistrationFlow) TableName() string { return "registration_flows" }

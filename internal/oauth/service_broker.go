@@ -150,7 +150,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 		ClientID:                   client.ClientID,
 		IdentityProviderID:         idp.IdentityProviderID,
 		IdentityProviderIdentifier: idp.Identifier,
-		AppRedirectURI:             req.RedirectURI,
+		AppRedirectURI:             ptr.PtrOrNil(req.RedirectURI),
 		AppState:                   ptr.PtrOrNil(req.State),
 		AppScope:                   parseScopeFields(req.Scope),
 		AppNonce:                   ptr.PtrOrNil(req.Nonce),
@@ -399,7 +399,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// Reconstruct the original OAuth #1 request from the stored session.
 	req := OAuthAuthorizeRequestDTO{
 		ResponseType:        "code",
-		RedirectURI:         session.AppRedirectURI,
+		RedirectURI:         ptrOrEmpty(session.AppRedirectURI),
 		State:               ptrOrEmpty(session.AppState),
 		Scope:               strings.Join([]string(session.AppScope), " "),
 		Nonce:               ptrOrEmpty(session.AppNonce),
@@ -536,7 +536,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	// Reconstruct the original authorize request from the stored session.
 	authorizeReq := OAuthAuthorizeRequestDTO{
 		ResponseType:        "code",
-		RedirectURI:         session.AppRedirectURI,
+		RedirectURI:         ptrOrEmpty(session.AppRedirectURI),
 		State:               ptrOrEmpty(session.AppState),
 		Scope:               strings.Join([]string(session.AppScope), " "),
 		Nonce:               ptrOrEmpty(session.AppNonce),

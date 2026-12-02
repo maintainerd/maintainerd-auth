@@ -320,7 +320,7 @@ var (
 // GetDummyBcryptHash returns the dummy bcrypt hash for timing-safe operations.
 func GetDummyBcryptHash() []byte {
 	dummyBcryptOnce.Do(func() {
-		// bcrypt.GenerateFromPassword with DefaultCost cannot fail with a valid cost.
+		// bcrypt.GenerateFromPassword cannot fail with a valid cost; BcryptCost matches real password hashes so timing is equal.
 		dummyBcryptHash, _ = bcrypt.GenerateFromPassword([]byte("dummy_password_for_timing_safety"), BcryptCost)
 	})
 	return dummyBcryptHash

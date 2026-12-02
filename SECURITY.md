@@ -4,8 +4,10 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.x.x   | ✅ Active support   |
-| < 1.0    | ❌ Development only |
+| 0.1.x (pre-release) | ✅ Supported — fixes land on the latest `0.1.x` |
+| older builds | ❌ Not supported — upgrade to the latest `0.1.x` |
+
+There is no 1.0 release yet. Until there is, only the newest `0.1.x` build gets security fixes.
 
 ## Reporting a Vulnerability
 
@@ -27,10 +29,11 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within 
 
 | Boundary | Description |
 |----------|-------------|
-| Public internet → Public port (8081) | Untrusted — all inputs validated |
-| Internal network → Management port (8080) | Semi-trusted — requires authentication |
-| Application → Database | Encrypted via TLS in production |
-| Application → Redis | Encrypted via TLS when REDIS_TLS is enabled |
+| Public internet → Data plane port (8081) | Untrusted — OAuth2/OIDC issuer and public API; all inputs validated |
+| Internal network → Control plane port (8080) | Semi-trusted — management API; `/api/v1` requires a token minted for the management client. Keep it off the internet |
+| Internal network → Management port (8082) | Trusted network only — **unauthenticated** health probes, Prometheus `/metrics` and `/openapi.json`. Never expose it |
+| Application → Database | TLS required in production (startup fails with `DB_SSLMODE=disable`) |
+| Application → Redis | TLS when `REDIS_TLS=true` or the address uses `rediss://` |
 | Application → External IdP | OIDC/OAuth2 with token validation |
 | Webhook (outbound) → External services | HMAC-SHA256 signed, HTTPS only |
 
@@ -38,13 +41,14 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within 
 
 | Asset | Sensitivity | Protection |
 |-------|-------------|------------|
-| JWT signing keys | Critical | Secret-manager-backed, never in plaintext env |
-| User passwords | High | Bcrypt with cost ≥ 12, constant-time comparison |
-| Client secrets | High | Bcrypt-hashed at rest, shown once at creation |
-| Refresh tokens | High | SHA-256 hashed at rest, rotated on use |
-| Access tokens | Medium | Short-lived (15 min), denylist via Redis |
-| Encryption key (AES-256) | Critical | Secret-manager-backed, exactly 32 bytes |
-| Audit logs | High | Append-only, immutable, PII-redacted |
+| JWT signing keys | Critical | Loaded through `SECRET_PROVIDER` (env, file, AWS, GCP, Azure, Vault). The default is `env`; use a secret manager in production |
+| User passwords | High | Bcrypt cost 12 by default; a tenant may choose argon2id, scrypt or PBKDF2 instead |
+| Client secrets | High | Bcrypt cost 12 at rest, shown once at creation |
+| MFA backup codes | High | Bcrypt cost 10 (`bcrypt.DefaultCost`) at rest, shown once |
+| Refresh tokens | High | SHA-256 hashed at rest, rotated on use by default |
+| Access tokens | Medium | Short-lived (15 min by default, tenant-configurable), revocation denylist in Redis |
+| Encryption key (AES-256) | Critical | Loaded through `SECRET_PROVIDER`, exactly 32 bytes |
+| Audit logs | High | `auth_events` is append-only (a database trigger blocks UPDATE and ad-hoc DELETE), PII-redacted |
 
 ### Attack Surface
 
@@ -52,8 +56,8 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within 
 |--------|------------|
 | Brute-force login | Rate limiting (Redis-backed), account lockout, dummy bcrypt |
 | Token theft (bearer) | DPoP binding, short-lived access tokens, refresh token rotation |
-| Algorithm confusion (JWT) | RS256 enforced, `kid` header validated |
-| CSRF | Double-submit cookie, `__Host-` prefix, SameSite=Strict |
+| Algorithm confusion (JWT) | Only RS256 and PS256 accepted, `kid` header validated |
+| CSRF | Double-submit `__Host-csrf` cookie (itself SameSite=Strict) on cookie-authenticated routes; session cookies are SameSite=Lax by default (`COOKIE_SAMESITE`) |
 | SSRF (webhooks) | HTTPS-only, private/loopback IP block, DNS resolution check |
 | SQL injection | GORM parameterized queries, statement timeout |
 | Secret leak | Gitleaks pre-commit + CI, secret-manager integration |
@@ -64,17 +68,18 @@ We aim to acknowledge reports within 48 hours and provide a fix timeline within 
 
 | Feature | Implementation |
 |---------|---------------|
-| Password hashing | Bcrypt cost 12+, constant-time `crypto/subtle` comparison |
-| Client secret hashing | Bcrypt cost 12+, rotation with grace period |
+| Password hashing | Bcrypt cost 12 by default; argon2id, scrypt or PBKDF2 per tenant policy. The stored format is detected first, so verification runs one algorithm family |
+| Client secret hashing | Bcrypt cost 12, rotation with grace period |
+| MFA backup code hashing | Bcrypt cost 10 |
 | Token hashing | SHA-256 for refresh tokens and authorization codes |
-| Encryption at rest | AES-256 via `crypto.EncryptAtRest` for sensitive fields |
+| Encryption at rest | AES-256-GCM via `crypto.EncryptString` for sensitive fields |
 | MFA | TOTP (RFC 6238), WebAuthn/FIDO2, backup codes |
-| OAuth 2.0 hardening | PKCE S256 required, redirect URI exact match, state/nonce enforcement |
+| OAuth 2.0 hardening | PKCE: S256 only; required for public clients always and for every client while the tenant's `require_pkce` policy is on (the default). Redirect URI exact match; `nonce` required when the authorization endpoint returns an ID token |
 | DPoP | RFC 9449 — access tokens bound to client key pair |
-| JWT | RS256, key rotation, `kid` header, algorithm enforcement |
+| JWT | RS256 (default) or PS256 per tenant, key rotation, `kid` header, algorithm allowlist |
 | Audit logging | Append-only, PII-redacted, per-tenant isolation |
 | Secret management | Pluggable (env, file, AWS, GCP, Azure, Vault) |
-| TLS | Enforced in production (DB SSLMode, Redis TLS, HTTPS redirect) |
+| TLS | Database TLS required in production; Redis TLS opt-in; `Secure` cookies required in production; HSTS header in production |
 
 ## Dependencies
 

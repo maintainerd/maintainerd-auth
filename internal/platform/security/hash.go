@@ -18,8 +18,9 @@ import (
 	"golang.org/x/crypto/scrypt"
 )
 
-// BcryptCost is the work factor used for all bcrypt hashes. 12 meets the
-// minimum recommended by OWASP (2023) and satisfies SOC2/ISO27001 requirements.
+// BcryptCost is the work factor for bcrypt password and client-secret hashes.
+// 12 meets the minimum recommended by OWASP (2023). MFA backup codes are hashed
+// separately with bcrypt.DefaultCost (10).
 const BcryptCost = 12
 
 const (

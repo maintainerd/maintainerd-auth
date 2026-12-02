@@ -31,9 +31,9 @@ var safeMethods = map[string]bool{
 // For state-changing methods (POST/PUT/PATCH/DELETE): validates that the
 // X-CSRF-Token request header matches the __Host-csrf cookie value.
 //
-// Using SameSite=Strict cookies (which we do) already blocks most CSRF vectors;
-// this middleware adds defence-in-depth for environments where the SameSite
-// attribute may not be respected (older browsers, mixed same-site deployments).
+// The session cookies are SameSite=Lax by default (COOKIE_SAMESITE), which does
+// not stop same-site requests; this token check covers those, and browsers that
+// ignore SameSite. The __Host-csrf cookie itself is always SameSite=Strict.
 func CSRFMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if safeMethods[r.Method] {

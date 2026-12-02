@@ -31,13 +31,18 @@ func WebhookEndpointRoute(
 		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:read"})).
 			Get("/{webhook_endpoint_uuid}", webhookEndpointHandler.Get)
 
+		// Creating an endpoint, editing its URL, or changing its subscriptions
+		// decides where tenant events (user and account changes) are delivered —
+		// the same "where does data go" change as a client redirect-URI edit, so it
+		// takes a fresh step-up (IAM-027).
+
 		// Create webhook endpoint (rate-limited + capped)
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:create"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:create"}), middleware.RequireStepUp).
 			With(RateLimitAndCapMiddleware(endpointRepo)).
 			Post("/", webhookEndpointHandler.Create)
 
 		// Update webhook endpoint
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"}), middleware.RequireStepUp).
 			Put("/{webhook_endpoint_uuid}", webhookEndpointHandler.Update)
 
 		// Delete webhook endpoint
@@ -52,10 +57,10 @@ func WebhookEndpointRoute(
 		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:read"})).
 			Get("/{webhook_endpoint_uuid}/subscriptions", subscriptionHandler.ListSubscriptions)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"}), middleware.RequireStepUp).
 			Post("/{webhook_endpoint_uuid}/subscriptions", subscriptionHandler.AddSubscription)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"}), middleware.RequireStepUp).
 			Delete("/{webhook_endpoint_uuid}/subscriptions", subscriptionHandler.RemoveSubscription)
 
 		// Delivery history

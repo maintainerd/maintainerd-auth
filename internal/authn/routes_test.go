@@ -3,6 +3,7 @@ package authn
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -57,5 +58,33 @@ func TestAuthnRoutes_RegisterEndpoints(t *testing.T) {
 
 			assert.NotEqual(t, http.StatusNotFound, w.Code)
 		})
+	}
+}
+
+// AUN-012: refresh and logout riding on the auth cookies need the CSRF
+// double-submit; a body-token refresh with no cookies does not.
+func TestLoginPublicRoute_CookieRefreshAndLogoutRequireCSRF(t *testing.T) {
+	router := chi.NewRouter()
+	LoginPublicRoute(router, NewLoginHandler(&mockLoginService{}))
+	send := func(path string, cookies []*http.Cookie, csrfHeader string) int {
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"refresh_token":"rt"}`))
+		r.Header.Set("Content-Type", "application/json")
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		if csrfHeader != "" {
+			r.Header.Set("X-CSRF-Token", csrfHeader)
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		return w.Code
+	}
+	auth := []*http.Cookie{{Name: "__Host-access_token", Value: "at"}, {Name: "__Secure-refresh_token", Value: "rt"}}
+	withCSRF := append([]*http.Cookie{{Name: "__Host-csrf", Value: "c1"}}, auth...)
+
+	for _, path := range []string{"/logout", "/refresh-token"} {
+		assert.Equal(t, http.StatusForbidden, send(path, auth, ""), path+" with cookies and no CSRF token")
+		assert.NotEqual(t, http.StatusForbidden, send(path, withCSRF, "c1"), path+" with a matching CSRF token")
+		assert.NotEqual(t, http.StatusForbidden, send(path, nil, ""), path+" without cookies")
 	}
 }

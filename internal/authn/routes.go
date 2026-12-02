@@ -6,8 +6,23 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
+
+// csrfWhenCookieAuthenticated applies CSRFMiddleware to requests that carry an
+// auth or trusted-device cookie. A client that sends its refresh token in the
+// body with no cookies is not exposed to CSRF and is left alone.
+func csrfWhenCookieAuthenticated(next http.Handler) http.Handler {
+	protected := middleware.CSRFMiddleware(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if extractAccessToken(r) != "" || extractRefreshToken(r) != "" || cookie.TrustedDeviceValue(r) != "" {
+			protected.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 func publicAuthSurface(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -95,10 +110,12 @@ func LoginPublicRoute(r chi.Router, loginHandler *LoginHandler) {
 		LoginMFAPublicRoute(r, loginHandler)
 
 		// Refresh endpoint — exchanges a refresh token for a new token set.
-		r.Post("/refresh-token", loginHandler.RefreshToken)
+		// Refresh and logout act on ambient cookies, so a cookie-borne call
+		// needs the CSRF double-submit like the self-service routes (AUN-012).
+		r.With(csrfWhenCookieAuthenticated).Post("/refresh-token", loginHandler.RefreshToken)
 
 		// Logout endpoint (clears cookies if they exist)
-		r.Post("/logout", loginHandler.Logout)
+		r.With(csrfWhenCookieAuthenticated).Post("/logout", loginHandler.Logout)
 	})
 }
 

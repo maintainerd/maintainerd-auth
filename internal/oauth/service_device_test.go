@@ -735,7 +735,7 @@ func TestOAuthDeviceService_ExchangeToken(t *testing.T) {
 
 		_, oerr := svc.ExchangeToken(ctx, OAuthDeviceTokenRequestDTO{DeviceCode: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
-		assert.Equal(t, "server_error", oerr.Code)
+		assert.Equal(t, "invalid_grant", oerr.Code)
 	})
 
 	t.Run("repo lookup error", func(t *testing.T) {

@@ -619,7 +619,8 @@ func TestOAuthTokenService_Exchange(t *testing.T) {
 			CodeVerifier: verifier,
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
-		assert.Equal(t, "server_error", oerr.Code)
+		// A deleted user is a dead grant, not a server fault (OAU-005).
+		assert.Equal(t, "invalid_grant", oerr.Code)
 	})
 
 	t.Run("authorization_code — full success", func(t *testing.T) {
@@ -1156,7 +1157,7 @@ func TestOAuthTokenService_Exchange_RefreshToken(t *testing.T) {
 			RefreshToken: "some-token",
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
-		assert.Equal(t, "server_error", oerr.Code)
+		assert.Equal(t, "invalid_grant", oerr.Code)
 	})
 
 	t.Run("client auth fails — client not found", func(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // bearerOrCookieTokenWithScheme also reports HOW the token was presented, which
@@ -36,9 +37,8 @@ func bearerOrCookieTokenWithScheme(r *http.Request) (token, scheme string) {
 // such as GET /oauth/authorize, where the absence of a session means "render
 // the login page" (login_required) rather than an outright 401.
 //
-// Session revocation is not re-checked here: an expired token fails JWT
-// validation and logout clears the auth cookies, so a missing or stale cookie
-// naturally resolves to the unauthenticated branch.
+// A bearer token outlives logout, so session revocation and the account status
+// are re-checked as on the hard path; failing either is treated as no session.
 //
 // A valid token that is not the user's hosted login session (see
 // isHostedLoginSession) is also treated as no session: it gets login_required,
@@ -96,7 +96,19 @@ func OptionalUserContextMiddleware(userProvider UserContextProvider, appCache *c
 				Provider: uc.Provider,
 				Client:   uc.Client,
 			}
-			next.ServeHTTP(w, WithAuthContext(r, auth))
+			// A disabled account or a revoked/expired session is no session: the
+			// same gates as UserContextMiddleware, but they mean login_required
+			// here, never a code minted from a dead login (OAU-005).
+			authed := WithAuthContext(r, auth)
+			if u := uc.User; u != nil && u.Status != "" && u.Status != shared.StatusActive {
+				next.ServeHTTP(w, r)
+				return
+			}
+			if status, _ := checkSession(defaultSessionValidator, authed); status != 0 {
+				next.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, authed)
 		})
 	}
 }

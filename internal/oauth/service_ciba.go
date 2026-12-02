@@ -354,8 +354,11 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 	}
 
 	user, err := s.userRepo.FindByID(*record.UserID)
-	if err != nil || user == nil {
+	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if !userMayGetTokens(user) {
+		return nil, apperror.NewOAuthInvalidGrant("the user account is not active")
 	}
 
 	sub, err := resolveUserSub(s.userIdentityRepo, user.UserID, record.ClientID)

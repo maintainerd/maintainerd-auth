@@ -69,4 +69,4 @@ named explicitly in the row and the doc.
 - **[System Overview](overview.md)** — conceptual model and data hierarchy.
 - **[Contributing](contributing/getting-started.md)** — local development, code structure, architecture, migrations, testing, environment variables.
 - **[Operations](operations/operator-runbook.md)** — install, hardening, release preflight, compliance.
-- **[API Reference](openapi.yaml)** — the OpenAPI 3.1 spec (also served at `/openapi.json`).
+- **[API Reference](openapi.yaml)** — the OpenAPI 3.1 spec, **partial** (served at `/openapi.json` on ports 8080 and 8082).

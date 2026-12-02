@@ -231,9 +231,6 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	}
 	limited := r.With(routeMiddleware...)
 
-	// OpenAPI 3.1 spec — public
-	limited.Get("/openapi.json", ServeOpenAPISpec)
-
 	// OpenID Connect discovery endpoints (root-level, fully public)
 	oauth.OAuthDiscoveryRoute(limited, h.oauthDiscovery)
 

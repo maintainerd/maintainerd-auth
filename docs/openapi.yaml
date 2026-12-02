@@ -3,19 +3,31 @@ info:
   title: maintainerd-auth
   description: >
     Multi-tenant Identity Provider and OAuth 2.0 authorization server.
-    Exposes two ports: the internal management API (8080) for tenant/user/role/client
-    administration and the public identity API (8081) for login, registration,
-    OAuth 2.0 flows, and OpenID Connect discovery.
-  version: 1.0.0
+    Exposes two API ports: the control plane (8080, internal) for tenant/user/role/client
+    administration and the data plane (8081, public) for login, registration,
+    OAuth 2.0 flows, and OpenID Connect discovery. Paths without their own `servers`
+    are on the control plane.
+
+    PARTIAL: this spec covers a subset of the routes (the core admin resources,
+    login, OAuth/OIDC, webhooks, auth events, profile and part of MFA). The route
+    table in each package's `routes.go` is authoritative; every path listed here is
+    checked against it by `internal/server/openapi_routes_test.go`.
+  version: 0.1.0
   contact:
     name: Reyco Seguma
     url: https://github.com/maintainerd/maintainerd-auth
 
 servers:
   - url: http://localhost:8080/api/v1
-    description: Internal management API
+    description: Control plane (internal management API)
+
+# Path-level `servers` for routes on the data plane (public port).
+x-data-plane-servers: &dataPlane
   - url: http://localhost:8081/api/v1
-    description: Public identity API
+    description: Data plane (public identity API)
+x-data-plane-root-servers: &dataPlaneRoot
+  - url: http://localhost:8081
+    description: Data plane, root (well-known documents)
 
 security:
   - bearerAuth: []
@@ -165,7 +177,7 @@ paths:
   /tenants/{tenant_uuid}/status:
     parameters:
       - $ref: '#/components/parameters/tenant_uuid'
-    patch:
+    put:
       tags: [Tenants]
       summary: Set tenant status
       operationId: setTenantStatus
@@ -508,7 +520,7 @@ paths:
   /roles/{role_uuid}/status:
     parameters:
       - $ref: '#/components/parameters/role_uuid'
-    patch:
+    put:
       tags: [Roles]
       summary: Set role status
       operationId: setRoleStatus
@@ -712,7 +724,7 @@ paths:
   /clients/{client_uuid}/status:
     parameters:
       - $ref: '#/components/parameters/client_uuid'
-    patch:
+    put:
       tags: [Clients]
       summary: Set OAuth client status
       operationId: setClientStatus
@@ -824,7 +836,7 @@ paths:
   # ============================================================
   # Identity Providers
   # ============================================================
-  /identity-providers:
+  /identity_providers:
     get:
       tags: [Identity Providers]
       summary: List identity providers
@@ -883,7 +895,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /identity-providers/{idp_uuid}:
+  /identity_providers/{idp_uuid}:
     parameters:
       - $ref: '#/components/parameters/idp_uuid'
 
@@ -941,6 +953,7 @@ paths:
   # Auth (public — no bearer token required)
   # ============================================================
   /client:
+    servers: *dataPlane
     get:
       tags: [Auth]
       summary: Resolve public client context
@@ -960,7 +973,8 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /auth/login:
+  /login:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Login with username and password
@@ -993,7 +1007,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /auth/register:
+  /register:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Register a new user account
@@ -1029,7 +1044,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /auth/forgot-password:
+  /forgot-password:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Initiate forgot-password flow
@@ -1054,7 +1070,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /auth/reset-password:
+  /reset-password:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Reset password using a reset token
@@ -1085,7 +1102,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /auth/verify-email:
+  /email-verification/verify:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Verify email address with OTP
@@ -1115,7 +1133,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /auth/magic-link/send:
+  /magic-link/send:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Send a magic-link login email
@@ -1142,7 +1161,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /auth/magic-link/verify:
+  /magic-link/verify:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Consume a signed magic link and continue through MFA when required
@@ -1184,7 +1204,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /auth/sms/send:
+  /sms-login/send:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Send SMS OTP
@@ -1204,7 +1225,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /auth/sms/verify:
+  /sms-login/verify:
+    servers: *dataPlane
     post:
       tags: [Auth]
       summary: Verify SMS OTP and obtain session tokens
@@ -1234,6 +1256,7 @@ paths:
   # OAuth 2.0 / OpenID Connect (public)
   # ============================================================
   /oauth/authorize:
+    servers: *dataPlane
     get:
       tags: [OAuth 2.0]
       summary: OAuth 2.0 authorization endpoint
@@ -1312,6 +1335,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/token:
+    servers: *dataPlane
     post:
       tags: [OAuth 2.0]
       summary: OAuth 2.0 token endpoint
@@ -1344,6 +1368,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/revoke:
+    servers: *dataPlane
     post:
       tags: [OAuth 2.0]
       summary: Revoke a token (RFC 7009)
@@ -1366,6 +1391,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/userinfo:
+    servers: *dataPlane
     get:
       tags: [OAuth 2.0]
       summary: OpenID Connect UserInfo endpoint
@@ -1384,9 +1410,10 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/introspect:
+    servers: *dataPlane
     post:
       tags: [OAuth 2.0]
-      summary: Token introspection (RFC 7662) — management API only
+      summary: Token introspection (RFC 7662) — confidential client of the token's tenant
       operationId: oauthIntrospect
       requestBody:
         required: true
@@ -1409,6 +1436,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/par:
+    servers: *dataPlane
     post:
       tags: [OAuth 2.0]
       summary: Pushed Authorization Request (RFC 9126)
@@ -1435,6 +1463,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/device_authorization:
+    servers: *dataPlane
     post:
       tags: [OAuth 2.0]
       summary: Device Authorization (RFC 8628 §3.1)
@@ -1485,6 +1514,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/end_session:
+    servers: *dataPlane
     get:
       tags: [OAuth 2.0]
       summary: RP-Initiated Logout (OIDC Session Management 1.0)
@@ -1518,6 +1548,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/consent:
+    servers: *dataPlane
     post:
       tags: [OAuth 2.0]
       summary: Submit user consent decision
@@ -1543,6 +1574,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/consent/{challenge_id}:
+    servers: *dataPlane
     get:
       tags: [OAuth 2.0]
       summary: Get consent challenge details
@@ -1569,6 +1601,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/consent/grants:
+    servers: *dataPlane
     get:
       tags: [OAuth 2.0]
       summary: List user consent grants
@@ -1585,6 +1618,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /oauth/consent/grants/{grant_uuid}:
+    servers: *dataPlane
     delete:
       tags: [OAuth 2.0]
       summary: Revoke a consent grant
@@ -1607,6 +1641,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /.well-known/openid-configuration:
+    servers: *dataPlaneRoot
     get:
       tags: [OAuth 2.0]
       summary: OpenID Connect discovery document
@@ -1623,6 +1658,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /.well-known/oauth-authorization-server:
+    servers: *dataPlaneRoot
     get:
       tags: [OAuth 2.0]
       summary: RFC 8414 authorization server metadata
@@ -1639,6 +1675,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /.well-known/jwks.json:
+    servers: *dataPlaneRoot
     get:
       tags: [OAuth 2.0]
       summary: JSON Web Key Set (RFC 7517)
@@ -2014,7 +2051,8 @@ paths:
   # ============================================================
   # MFA
   # ============================================================
-  /mfa/totp/setup:
+  /mfa/totp/enroll:
+    servers: *dataPlane
     post:
       tags: [MFA]
       summary: Begin TOTP enrollment — returns secret and QR code URI
@@ -2032,6 +2070,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /mfa/totp/verify:
+    servers: *dataPlane
     post:
       tags: [MFA]
       summary: Verify TOTP code and complete enrollment
@@ -2053,6 +2092,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /mfa/totp:
+    servers: *dataPlane
     delete:
       tags: [MFA]
       summary: Disable TOTP for the authenticated user
@@ -2066,6 +2106,7 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /mfa/webauthn/register/begin:
+    servers: *dataPlane
     post:
       tags: [MFA]
       summary: Begin WebAuthn passkey registration
@@ -2085,7 +2126,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /mfa/webauthn/register/complete:
+  /mfa/webauthn/register/finish:
+    servers: *dataPlane
     post:
       tags: [MFA]
       summary: Complete WebAuthn passkey registration
@@ -2109,7 +2151,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /mfa/webauthn/authenticate/begin:
+  /mfa/webauthn/auth/begin:
+    servers: *dataPlane
     post:
       tags: [MFA]
       summary: Begin WebAuthn authentication challenge
@@ -2129,7 +2172,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /mfa/webauthn/authenticate/complete:
+  /mfa/webauthn/auth/finish:
+    servers: *dataPlane
     post:
       tags: [MFA]
       summary: Complete WebAuthn authentication

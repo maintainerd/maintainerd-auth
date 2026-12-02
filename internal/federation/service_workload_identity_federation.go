@@ -107,24 +107,55 @@ type workloadIdentityFederationService struct {
 	repo      WorkloadIdentityFederationRepository
 	auditor   ExchangeAuditor
 	audiences ClientAudienceVerifier
+	perms     ClientPermissionResolver
 	provider  *providerCache
 }
 
-// NewWorkloadIdentityFederationService creates a new service. auditor may be nil;
+// NewWorkloadIdentityFederationService creates a new service. auditor and perms
+// may be nil (no audit row; no `permissions` claim, as on client_credentials);
 // audiences may not (a nil verifier refuses every federation audience).
 func NewWorkloadIdentityFederationService(
 	db *gorm.DB,
 	repo WorkloadIdentityFederationRepository,
 	auditor ExchangeAuditor,
 	audiences ClientAudienceVerifier,
+	perms ClientPermissionResolver,
 ) WorkloadIdentityFederationService {
 	return &workloadIdentityFederationService{
 		db:        db,
 		repo:      repo,
 		auditor:   auditor,
 		audiences: audiences,
+		perms:     perms,
 		provider:  newProviderCache(),
 	}
+}
+
+// workloadPrincipal returns the principal claims a client_credentials token for
+// this client carries (IAM-021): the bound service's name for `svc`, and the
+// client's permissions for the audience. Without them a WIF token could use no
+// part of the IAM model. A resolver failure is an error, never an empty grant.
+func (s *workloadIdentityFederationService) workloadPrincipal(ctx context.Context, client *Client, audience string) (string, []string, error) {
+	service := ""
+	if client.ServiceID != nil {
+		var names []string
+		if err := s.db.WithContext(ctx).Table("services").
+			Where("service_id = ? AND tenant_id = ? AND deleted_at IS NULL", *client.ServiceID, client.TenantID).
+			Limit(1).Pluck("name", &names).Error; err != nil {
+			return "", nil, err
+		}
+		if len(names) > 0 {
+			service = names[0]
+		}
+	}
+	if s.perms == nil {
+		return service, nil, nil
+	}
+	perms, err := s.perms.ResolvePermissions(ctx, client.ClientID, audience)
+	if err != nil {
+		return "", nil, err
+	}
+	return service, perms, nil
 }
 
 const errWIFAudienceNotLinked = "audience must be the identifier of an active API in this tenant that is linked to the federation's client"

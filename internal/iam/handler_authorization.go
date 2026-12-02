@@ -109,16 +109,12 @@ func requireSelfAudience(next http.Handler) http.Handler {
 	})
 }
 
-// authorizationPrincipal derives the principal name from the token: the service
-// claim, or the subject when the token represents a service.
+// authorizationPrincipal is the token's `svc` claim, the one service-principal
+// derivation (the gRPC interceptor uses the same). `sub` is never a fallback: on
+// a service token it is the client identifier, and reading it as a service name
+// handed a client the policies of any service that happened to share its name.
 func authorizationPrincipal(claims *middleware.JWTClaims) string {
-	if claims.Service != "" {
-		return claims.Service
-	}
-	if claims.SubjectType == "service" {
-		return claims.Sub
-	}
-	return ""
+	return claims.Service
 }
 
 func serviceIdentityFromRequest(r *http.Request) (ServiceIdentity, bool) {

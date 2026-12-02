@@ -31,7 +31,9 @@ type Client struct {
 	// enforces. The exchange intersects it with the federation's so a keyless WIF
 	// token cannot carry scopes the same client would be refused directly.
 	AllowedScopes pq.StringArray `gorm:"column:allowed_scopes;type:text[]"`
-	DeletedAt     gorm.DeletedAt `gorm:"column:deleted_at;index"`
+	// ServiceID is the service principal the client is bound to, stamped as `svc`.
+	ServiceID *int64         `gorm:"column:service_id"`
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at;index"`
 }
 
 // TableName returns the clients table name.
@@ -61,6 +63,12 @@ type ExchangeAuditEntry struct {
 // linked to clientID through client_apis. nil means allowed.
 type ClientAudienceVerifier interface {
 	VerifyClientAudience(tenantID, clientID int64, target string) error
+}
+
+// ClientPermissionResolver resolves a client's permissions for an audience — the
+// resolver client_credentials uses (oauth.ClientPermissionResolver).
+type ClientPermissionResolver interface {
+	ResolvePermissions(ctx context.Context, clientID int64, audience string) ([]string, error)
 }
 
 // ExchangeAuditor records workload token exchange events for audit

@@ -389,7 +389,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		keyRotationService:     oauth.NewKeyRotationService(r.signingKeyRepo, db),
 		tokenRevocationService: oauth.NewTokenRevocationService(r.tokenRevocationRepo),
 		tokenRevocationRepo:    r.tokenRevocationRepo,
-		wifService:             federation.NewWorkloadIdentityFederationService(db, r.wifRepo, newFederationExchangeAuditor(r.tokenExchangeRepo), federationAudienceVerifier{db: db}),
+		wifService:             federation.NewWorkloadIdentityFederationService(db, r.wifRepo, newFederationExchangeAuditor(r.tokenExchangeRepo), federationAudienceVerifier{db: db}, newClientPermissionResolver(db)),
 		dataErasureService:     user.NewDataErasureService(r.dataErasureRequestRepo, userSvc),
 		accountLinkService:     authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo)),
 	}

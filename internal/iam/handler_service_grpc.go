@@ -88,10 +88,7 @@ func serviceIdentityFromContext(ctx context.Context) (ServiceIdentity, bool) {
 	if claims == nil {
 		return ServiceIdentity{}, false
 	}
-	serviceName := claims.Service
-	if serviceName == "" && claims.SubjectType == "service" {
-		serviceName = claims.Sub
-	}
+	serviceName := authorizationPrincipal(claims)
 	if serviceName == "" {
 		return ServiceIdentity{}, false
 	}

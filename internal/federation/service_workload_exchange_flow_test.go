@@ -1,0 +1,128 @@
+package federation
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/base64"
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	oidclib "github.com/coreos/go-oidc/v3/oidc"
+	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+// fakeWIFRepo serves FindActiveByIssuer; any other repository call panics.
+type fakeWIFRepo struct {
+	WorkloadIdentityFederationRepository
+	feds []WorkloadIdentityFederation
+}
+
+func (f fakeWIFRepo) FindActiveByIssuer(string) ([]WorkloadIdentityFederation, error) {
+	return f.feds, nil
+}
+
+// workloadIssuer is a minimal OIDC issuer: a JWKS endpoint and a signing key.
+// Discovery is stubbed through wifNewProvider, so only the JWKS is fetched.
+func workloadIssuer(t *testing.T) (issuer string, sign func(claims jwtlib.MapClaims) string) {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{
+			"kty": "RSA", "alg": "RS256", "use": "sig", "kid": "k1",
+			"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
+			"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
+		}}})
+	}))
+	t.Cleanup(srv.Close)
+
+	orig := wifNewProvider
+	t.Cleanup(func() { wifNewProvider = orig })
+	wifNewProvider = func(ctx context.Context, iss string) (*oidclib.Provider, error) {
+		return (&oidclib.ProviderConfig{IssuerURL: iss, JWKSURL: srv.URL, Algorithms: []string{"RS256"}}).NewProvider(ctx), nil
+	}
+
+	return srv.URL, func(claims jwtlib.MapClaims) string {
+		tok := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, claims)
+		tok.Header["kid"] = "k1"
+		s, err := tok.SignedString(key)
+		require.NoError(t, err)
+		return s
+	}
+}
+
+// TST-004 cases 1 and 7 (M40): ExchangeWorkloadToken end to end. The token's
+// tenant comes from the federation, so a federation that maps to another
+// tenant's client must be refused before anything is minted.
+func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
+	issuer, sign := workloadIssuer(t)
+	tenantUUID := uuid.New()
+	withTenantRefResolver(t, map[int64]uuid.UUID{1: tenantUUID})
+
+	minted := 0
+	origMint := wifGenerateAccessToken
+	t.Cleanup(func() { wifGenerateAccessToken = origMint })
+	wifGenerateAccessToken = func(context.Context, string, string, string, string, string, string, *jwt.AccessTokenOptions) (string, error) {
+		minted++
+		return "minted-token", nil
+	}
+
+	subjectToken := sign(jwtlib.MapClaims{
+		"iss": issuer, "aud": "https://auth.example.com",
+		"sub": "repo:my-org/my-repo:ref:refs/heads/main",
+		"iat": time.Now().Unix(), "exp": time.Now().Add(5 * time.Minute).Unix(),
+	})
+	fed := WorkloadIdentityFederation{
+		WorkloadIdentityFederationID: 1, WorkloadIdentityFederationUUID: uuid.New(),
+		TenantID: 1, ClientID: 11, IssuerURL: issuer, Audience: "https://auth.example.com",
+		SubjectClaim: "sub", SubjectPattern: "repo:my-org/my-repo:*",
+	}
+
+	exchange := func(t *testing.T, clientTenant int64) (*WorkloadExchangeResult, string) {
+		t.Helper()
+		sqlDB, mock, err := sqlmock.New()
+		require.NoError(t, err)
+		db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+		require.NoError(t, err)
+		mock.ExpectQuery(`SELECT .* FROM "clients"`).WillReturnRows(
+			sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
+				AddRow(11, uuid.New(), clientTenant, "ci", "ci-client", "active"))
+
+		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil)
+		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{SubjectToken: subjectToken})
+		if oerr != nil {
+			return res, oerr.Description
+		}
+		return res, ""
+	}
+
+	t.Run("control: the federation's own tenant's client is issued a token", func(t *testing.T) {
+		minted = 0
+		res, desc := exchange(t, 1)
+		require.Empty(t, desc)
+		require.NotNil(t, res)
+		assert.Equal(t, "minted-token", res.AccessToken)
+		assert.Equal(t, 1, minted)
+	})
+
+	t.Run("a client in another tenant is refused and nothing is minted", func(t *testing.T) {
+		minted = 0
+		res, desc := exchange(t, 2)
+		assert.Nil(t, res)
+		assert.Contains(t, desc, "does not belong to this federation's tenant")
+		assert.Zero(t, minted)
+	})
+}

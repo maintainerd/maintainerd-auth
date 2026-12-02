@@ -223,9 +223,10 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	r.Get("/readyz", handleReady(application, false))
 	r.Get("/livez", handleHealthz)
 
-	// Every other public route: global IP rate limit — 100 req/min per IP.
+	// Every other public route: 100 req/min per client (IPv6 per /64) across
+	// all paths; credential routes add their own per-route budget below.
 	routeMiddleware := []func(http.Handler) http.Handler{
-		securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 100, time.Minute),
+		securityMiddleware.ClientRateLimitMiddleware(application.RedisClient, 100, time.Minute),
 	}
 	// Multi-issuer auth middleware: intercepts foreign OIDC ID tokens (Mode B)
 	// and resolves the principal before UserContextMiddleware runs. Maintainerd

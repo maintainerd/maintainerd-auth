@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -73,11 +74,18 @@ func TestIPRateLimitMiddleware_ExceedsLimit(t *testing.T) {
 	assert.NotEmpty(t, w.Header().Get("Retry-After"))
 }
 
-func TestIPRateLimitMiddleware_DifferentPathsSeparateKeys(t *testing.T) {
+// Each route the limiter is mounted on has its own budget (keyed by the route
+// pattern, PLT-011).
+func TestIPRateLimitMiddleware_DifferentRoutesSeparateKeys(t *testing.T) {
 	rdb := newTestRedisClient(t)
-	handler := IPRateLimitMiddleware(rdb, 1, time.Minute)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-	}))
+	})
+	router := chi.NewRouter()
+	limited := router.With(IPRateLimitMiddleware(rdb, 1, time.Minute))
+	limited.Get("/path-a", ok)
+	limited.Get("/path-b", ok)
+	handler := http.Handler(router)
 
 	ip := "172.16.0.1:8080"
 
@@ -152,7 +160,7 @@ func TestIPRateLimitMiddleware_DoesNotRefreshTTLOnEveryHit(t *testing.T) {
 	handler.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code)
 
-	ttl, err := rdb.TTL(context.Background(), "rl:ip:10.0.0.10:/api").Result()
+	ttl, err := rdb.TTL(context.Background(), "rl:ip:10.0.0.10").Result()
 	require.NoError(t, err)
 	assert.Less(t, ttl, 9*time.Second)
 }

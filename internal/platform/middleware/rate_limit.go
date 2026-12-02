@@ -3,6 +3,8 @@ package middleware
 import (
 	"context"
 	"fmt"
+	"github.com/go-chi/chi/v5"
+	"net"
 	"net/http"
 	"strconv"
 	"sync"
@@ -63,10 +65,21 @@ func OptionalMiddleware(mws ...Middleware) Middleware {
 	}
 }
 
-// IPRateLimitMiddleware limits requests per unique client IP within a sliding window.
+// IPRateLimitMiddleware limits requests per client and route pattern within a
+// sliding window: each route it is mounted on (r.With) gets its own budget.
 // Responses exceeding the limit receive 429 Too Many Requests with a Retry-After header.
 // A nil rdb disables rate limiting (useful in tests and local dev without Redis).
 func IPRateLimitMiddleware(rdb *redis.Client, limit int, window time.Duration) func(http.Handler) http.Handler {
+	return ipRateLimit(rdb, limit, window, true)
+}
+
+// ClientRateLimitMiddleware limits requests per client across every path: one
+// ceiling per client however many routes or 404 paths it spreads over (PLT-011).
+func ClientRateLimitMiddleware(rdb *redis.Client, limit int, window time.Duration) func(http.Handler) http.Handler {
+	return ipRateLimit(rdb, limit, window, false)
+}
+
+func ipRateLimit(rdb *redis.Client, limit int, window time.Duration, perRoute bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if rdb == nil {
@@ -75,8 +88,7 @@ func IPRateLimitMiddleware(rdb *redis.Client, limit int, window time.Duration) f
 			}
 
 			ip := extractClientIP(r)
-			key := fmt.Sprintf("rl:ip:%s:%s", ip, r.URL.Path)
-			count, ok := recordRateLimitHit(context.Background(), rdb, key, window)
+			count, ok := recordRateLimitHit(context.Background(), rdb, ipRateLimitKey(r, ip, perRoute), window)
 			if !ok {
 				next.ServeHTTP(w, r)
 				return
@@ -102,6 +114,25 @@ func IPRateLimitMiddleware(rdb *redis.Client, limit int, window time.Duration) f
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// ipRateLimitKey is the limiter key for a client (PLT-011). The raw path used
+// to be part of it, so every distinct path (404s included) had its own budget
+// and an attacker created one Redis key per request. Now it is the client alone
+// or, per route, the client and the chi route pattern (never the raw path).
+// IPv6 clients are bucketed by /64, the smallest common allocation, so one
+// subscriber cannot rotate through 2^64 budgets.
+func ipRateLimitKey(r *http.Request, ip string, perRoute bool) string {
+	client := ip
+	if parsed := net.ParseIP(ip); parsed != nil && parsed.To4() == nil {
+		client = parsed.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	}
+	if perRoute {
+		if rc := chi.RouteContext(r.Context()); rc != nil && rc.RoutePattern() != "" {
+			return "rl:ip:" + client + ":route:" + rc.RoutePattern()
+		}
+	}
+	return "rl:ip:" + client
 }
 
 // TenantRequestRateLimitMiddleware applies the tenant_settings.rate_limit_config

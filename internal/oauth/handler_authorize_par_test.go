@@ -187,7 +187,7 @@ func TestOAuthDiscoveryHandler_OIDCDocumentCompleteness(t *testing.T) {
 	// TOK-007: introspection is mounted on the public plane, so it is advertised.
 	assert.Contains(t, doc["introspection_endpoint"], "/api/v1/oauth/introspect")
 	assert.Equal(t, false, doc["request_parameter_supported"])
-	assert.Equal(t, true, doc["request_uri_parameter_supported"])
+	assert.Equal(t, false, doc["request_uri_parameter_supported"]) // RP-hosted request objects; PAR is advertised by its endpoint (OAU-030)
 }
 
 func TestOAuthDiscoveryHandler_AuthorizationServerMetadata_AdvertisesIntrospection(t *testing.T) {

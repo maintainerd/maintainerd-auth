@@ -3,6 +3,7 @@ package authn
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
@@ -88,7 +89,8 @@ func (h *EmailVerificationHandler) handleSendVerification(
 		return
 	}
 
-	if err := security.CheckRateLimit(req.Email); err != nil {
+	throttleKey := emailThrottleKey("email-verification:send", req.Email)
+	if err := security.CheckRateLimit(throttleKey); err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "email_verification_rate_limited",
 			UserID:    req.Email,
@@ -104,6 +106,8 @@ func (h *EmailVerificationHandler) handleSendVerification(
 		resp.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
 		return
 	}
+	// The send is the metered side effect, so every request counts.
+	security.RecordFailedAttempt(throttleKey)
 
 	response, err := h.emailVerificationService.SendVerificationEmail(r.Context(), req.Email, clientID, providerID) // nosemgrep
 	if err != nil {
@@ -187,7 +191,8 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	if err := security.CheckRateLimit(req.Email); err != nil {
+	throttleKey := emailThrottleKey("email-verification:verify", req.Email)
+	if err := security.CheckRateLimit(throttleKey); err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "email_verification_rate_limited",
 			UserID:    req.Email,
@@ -206,9 +211,17 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 
 	response, err := h.emailVerificationService.VerifyEmail(r.Context(), req.Email, req.OTP, clientID, tenantID) // nosemgrep
 	if err != nil {
+		security.RecordFailedAttempt(throttleKey)
 		resp.HandleServiceError(w, r, "Failed to verify email", err)
 		return
 	}
 
+	security.ResetFailedAttempts(throttleKey)
 	resp.Success(w, response, "Email verified")
+}
+
+// emailThrottleKey names the per-address send/verify throttle for one flow.
+// The address is lower-cased so casing variants share one budget.
+func emailThrottleKey(flow, email string) string {
+	return flow + ":" + strings.ToLower(strings.TrimSpace(email))
 }

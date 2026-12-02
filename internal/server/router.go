@@ -265,17 +265,13 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			// per-IP ceiling and tenant gates as every other credential endpoint.
 			user.RecoveryRoute(rl, h.account)
 			authn.ResetPasswordPublicRoute(rl, h.resetPassword)
+			// Email verification and magic link send mail and accept short
+			// codes/tokens, so they share the strict per-IP ceiling (AUN-003).
+			authn.EmailVerificationPublicRoute(rl, h.emailVerification)
+			authn.MagicLinkPublicRoute(rl, h.magicLink)
 		})
 
-		// Remaining public authentication routes. Magic-link is a credential
-		// entry point too, so it is IP-restricted alongside the group above.
-		authn.EmailVerificationPublicRoute(api, h.emailVerification)
-		api.Group(func(ml chi.Router) {
-			ml.Use(authEndpointIPRestriction)
-			ml.Use(authEndpointMaintenance)
-			ml.Use(authEndpointTenantStatus)
-			authn.MagicLinkPublicRoute(ml, h.magicLink)
-		})
+		// Remaining public authentication routes.
 		invite.InvitePublicRoute(api, h.invite)
 		authn.RegistrationContextPublicRoute(api, h.registrationContext)
 

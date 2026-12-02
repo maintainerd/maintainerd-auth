@@ -157,6 +157,7 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 			Details:   "Password reset failed",
 			Severity:  "HIGH",
 		})
+		security.RecordFailedAttempt(token)
 		resp.HandleServiceError(w, r, "Failed to reset password", err)
 		return
 	}

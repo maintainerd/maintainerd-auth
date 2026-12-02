@@ -238,7 +238,7 @@ func lockedRateLimiterML(t *testing.T, identifier string) func() {
 
 func TestMagicLinkHandler_HandleSendMagicLink_RateLimited(t *testing.T) {
 	email := "ratelimited-ml@example.com"
-	cleanup := lockedRateLimiterML(t, email)
+	cleanup := lockedRateLimiterML(t, emailThrottleKey("magic-link", email))
 	defer cleanup()
 
 	r := withSecurityCtx(magicLinkJSONReq(t, http.MethodPost, "/magic-link/send?client_id=app&provider_id=idp",

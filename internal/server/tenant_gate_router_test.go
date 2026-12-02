@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
@@ -55,6 +58,37 @@ func TestPublicRouterGatesSuspendedTenantClientFromAnyHost(t *testing.T) {
 			router.ServeHTTP(rec, req)
 			if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "tenant_unavailable") {
 				t.Fatalf("got %d %s, want 403 tenant_unavailable", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
+// AUN-003: every unauthenticated credential route carries the strict per-IP
+// limiter, not only the 100/min global one.
+func TestPublicRouterCredentialRoutesCarryTheStrictIPLimit(t *testing.T) {
+	paths := []string{
+		"/api/v1/login", "/api/v1/register", "/api/v1/forgot-password", "/api/v1/reset-password",
+		"/api/v1/email-verification/send", "/api/v1/email-verification/verify",
+		"/api/v1/magic-link/send", "/api/v1/magic-link/verify",
+		"/api/v1/sms-login/send", "/api/v1/sms-login/verify",
+	}
+	for _, path := range paths {
+		t.Run(path, func(t *testing.T) {
+			application := &Application{
+				TenantGateResolver: suspendedClientResolver{},
+				RedisClient:        redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()}),
+			}
+			router := buildPublicRouter(initHandlers(application), application)
+			code := 0
+			for i := 0; i < 11; i++ {
+				req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{}`))
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+				code = rec.Code
+			}
+			if code != http.StatusTooManyRequests {
+				t.Fatalf("11th request got %d, want 429", code)
 			}
 		})
 	}

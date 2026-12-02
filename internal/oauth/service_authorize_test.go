@@ -1483,7 +1483,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		mock.ExpectCommit()
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1522,7 +1522,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		crypto.GenerateRandomString = func(int) (string, error) { return "", errors.New("rand failure") }
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1550,7 +1550,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1581,7 +1581,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1601,7 +1601,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1625,7 +1625,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1649,7 +1649,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1670,7 +1670,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		mock.ExpectBegin().WillReturnError(errors.New("tx error"))
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1697,7 +1697,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1725,7 +1725,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		db, _ := newMockDB(t)
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{
@@ -1757,7 +1757,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		mock.ExpectRollback()
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{
 				upsertFn: func(_ *OAuthConsentGrant) (*OAuthConsentGrant, error) {
@@ -1790,7 +1790,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 		mock.ExpectRollback()
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{
 				createFn: func(_ *OAuthAuthorizationCode) (*OAuthAuthorizationCode, error) {
 					return nil, errors.New("create error")
@@ -2071,7 +2071,7 @@ func TestOAuthAuthorizeService_HandleConsent_Additional(t *testing.T) {
 		mock.ExpectCommit()
 
 		svc := newOAuthAuthorizeSvc(db,
-			&mockClientRepo{}, &mockClientURIRepo{},
+			consentClientRepo(), &mockClientURIRepo{},
 			&mockOAuthAuthCodeRepo{},
 			&mockOAuthConsentGrantRepo{},
 			&mockOAuthConsentChallRepo{

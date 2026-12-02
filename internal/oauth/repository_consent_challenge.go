@@ -55,10 +55,19 @@ func (r *oauthConsentChallengeRepository) FindChallengeByUUID(challengeUUID uuid
 }
 
 // DeleteChallengeByUUID removes a consent challenge after it has been resolved.
+// It is the claim on the challenge: ErrAlreadyConsumed when no row was
+// removed, so of two parallel approvals only one mints a code (OAU-035).
 func (r *oauthConsentChallengeRepository) DeleteChallengeByUUID(challengeUUID uuid.UUID) error {
-	return r.DB().
+	result := r.DB().
 		Where("oauth_consent_challenge_uuid = ?", challengeUUID).
-		Delete(&OAuthConsentChallenge{}).Error
+		Delete(&OAuthConsentChallenge{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrAlreadyConsumed
+	}
+	return nil
 }
 
 // DeleteExpired removes consent challenges that expired before the given

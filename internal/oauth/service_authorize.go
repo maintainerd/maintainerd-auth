@@ -735,12 +735,26 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 		}, nil
 	}
 
+	// The client may have been disabled during the consent window (OAU-035),
+	// the same re-check ContinueAuthorize makes.
+	client, err := s.clientRepo.FindByID(challenge.ClientID)
+	if err != nil || client == nil || client.Status != shared.StatusActive {
+		span.SetStatus(codes.Error, "client inactive")
+		return nil, apperror.NewOAuthInvalidRequest("client is inactive")
+	}
+
 	// User approved consent — save grant and issue code in a transaction.
 	var redirectURI string
 	txErr := s.db.Transaction(func(tx *gorm.DB) error {
 		txConsentGrantRepo := s.consentGrantRepo.WithTx(tx)
 		txAuthCodeRepo := s.authCodeRepo.WithTx(tx)
 		txConsentChallRepo := s.consentChallRepo.WithTx(tx)
+
+		// Claim the challenge first: a parallel approval that lost the claim
+		// mints nothing (OAU-035).
+		if err := txConsentChallRepo.DeleteChallengeByUUID(challengeUUID); err != nil {
+			return err
+		}
 
 		// Persist the consent grant (upsert to handle scope expansion).
 		if _, err := txConsentGrantRepo.Upsert(&OAuthConsentGrant{
@@ -781,11 +795,13 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 
 		// Build the redirect URI with the authorization code.
 		redirectURI = buildAuthCodeRedirect(challenge.RedirectURI, rawCode, state)
-
-		// Remove the challenge now that it has been resolved.
-		return txConsentChallRepo.DeleteChallengeByUUID(challengeUUID)
+		return nil
 	})
 
+	if errors.Is(txErr, ErrAlreadyConsumed) {
+		span.SetStatus(codes.Error, "consent challenge already used")
+		return nil, apperror.NewOAuthInvalidRequest("consent challenge already used")
+	}
 	if txErr != nil {
 		span.RecordError(txErr)
 		span.SetStatus(codes.Error, "consent grant transaction failed")

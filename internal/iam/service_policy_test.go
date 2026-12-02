@@ -768,6 +768,16 @@ func TestPolicyService_Create_MRNTenantBoundary(t *testing.T) {
 		assert.Contains(t, err.Error(), "universal")
 	})
 
+	// IAM-010: "**" and "/*" match everything too (the glob treats them as "*").
+	t.Run("regular tenant universal spellings refused", func(t *testing.T) {
+		for _, resource := range []string{"**", "***", "/*", " ** "} {
+			svc := newService(t, false, directory)
+			_, err := svc.Create(context.Background(), acmeTenantID, "p", nil, mrnDoc(resource), "v1", shared.StatusActive, false)
+			require.Error(t, err, resource)
+			assert.Contains(t, err.Error(), "universal", resource)
+		}
+	})
+
 	t.Run("system tenant may use universal, wildcard, empty, and other tenants' literals", func(t *testing.T) {
 		for _, resource := range []string{
 			"*",

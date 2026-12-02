@@ -993,7 +993,7 @@ func normalizeControlActions(requested []string) []string {
 	out := make([]string, 0, len(requested))
 	for _, a := range requested {
 		a = strings.TrimSpace(a)
-		if a == "" || a == "*" || a == "*:*" {
+		if a == "" || iammodel.IsUniversalPattern(a) {
 			continue
 		}
 		if _, dup := seen[a]; dup {

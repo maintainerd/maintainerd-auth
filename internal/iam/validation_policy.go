@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"bytes"
 	"encoding/json"
 	"regexp"
 	"strconv"
@@ -13,6 +14,25 @@ import (
 	"gorm.io/datatypes"
 )
 
+// Policy document limits (IAM-010): every bundle resolution decodes every
+// attached document, so their size is bounded at write time.
+const (
+	maxPolicyDocumentBytes    = 64 * 1024
+	maxPolicyStatements       = 100
+	maxPolicyStatementEntries = 100
+)
+
+// policyActionPattern is one action: printable, no whitespace.
+var policyActionPattern = regexp.MustCompile(`^[^\s]+$`)
+
+// IsUniversalPattern reports whether a statement action or resource pattern
+// matches everything: "*", "**", "*:*", or "/*" (every gRPC method path).
+// The guards on universal grants compare by meaning, not by one spelling.
+func IsUniversalPattern(p string) bool {
+	p = strings.TrimPrefix(strings.TrimSpace(p), "/")
+	return strings.Contains(p, "*") && strings.Trim(p, "*:") == ""
+}
+
 // policyNamePattern matches valid policy name characters (compiled once for performance).
 var policyNamePattern = regexp.MustCompile(`^[a-z0-9_:/\\-]+$`)
 
@@ -20,10 +40,13 @@ func (p PolicyDocument) Validate() error {
 	return validation.ValidateStruct(&p,
 		validation.Field(&p.Version,
 			validation.Required.Error("Document must contain a 'version' field"),
+			// The evaluator reads only v1 and fails every decision on anything
+			// else, so another version must be refused here, not at runtime.
+			validation.In(policyVersionV1).Error("Document version must be \"v1\""),
 		),
 		validation.Field(&p.Statement,
 			validation.Required.Error("Document must contain at least one 'statement'"),
-			validation.Length(1, 0).Error("Document must contain at least one 'statement'"),
+			validation.Length(1, maxPolicyStatements).Error("Document must contain between 1 and "+strconv.Itoa(maxPolicyStatements)+" statements"),
 		),
 	)
 }
@@ -36,11 +59,12 @@ func (s PolicyStatement) Validate() error {
 		),
 		validation.Field(&s.Action,
 			validation.Required.Error("Statement must contain at least one action"),
-			validation.Length(1, 0).Error("Statement must contain at least one action"),
+			validation.Length(1, maxPolicyStatementEntries).Error("Statement must contain between 1 and "+strconv.Itoa(maxPolicyStatementEntries)+" actions"),
+			validation.Each(validation.Match(policyActionPattern).Error("Statement action must be a non-empty name without spaces")),
 		),
 		validation.Field(&s.Resource,
 			validation.Required.Error("Statement must contain at least one resource"),
-			validation.Length(1, 0).Error("Statement must contain at least one resource"),
+			validation.Length(1, maxPolicyStatementEntries).Error("Statement must contain between 1 and "+strconv.Itoa(maxPolicyStatementEntries)+" resources"),
 			validation.By(validateStatementMRNResources),
 		),
 	)
@@ -196,10 +220,18 @@ func validatePolicyDocumentStructure(value any) error {
 		return validation.NewError("validation_error", "Document must be valid JSON")
 	}
 
-	// Parse the JSON into PolicyDocument struct
+	if len(document) > maxPolicyDocumentBytes {
+		return validation.NewError("validation_error", "Document must be at most "+strconv.Itoa(maxPolicyDocumentBytes)+" bytes")
+	}
+
+	// Strict decode (IAM-010): a key the evaluator does not read, such as
+	// "condition", "not_action" or "principal", would otherwise be dropped and
+	// leave an unconditional grant behind.
 	var policyDoc PolicyDocument
-	if err := json.Unmarshal(document, &policyDoc); err != nil {
-		return validation.NewError("validation_error", "Document must be valid JSON: "+err.Error())
+	dec := json.NewDecoder(bytes.NewReader(document))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&policyDoc); err != nil {
+		return validation.NewError("validation_error", "Document must be valid JSON with only version, statement, effect, action and resource (conditions are not supported in v1): "+err.Error())
 	}
 
 	// Validate the document structure (ozzo-validation auto-validates each PolicyStatement element)

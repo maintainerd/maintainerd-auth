@@ -121,7 +121,6 @@ export default function PolicyAddOrUpdateForm() {
 
   const onSubmit = async (data: PolicyFormData) => {
     try {
-      // Ensure document.version matches the root version
       const requestData = {
         name: data.name,
         description: data.description,
@@ -129,7 +128,9 @@ export default function PolicyAddOrUpdateForm() {
         status: data.status,
         document: {
           ...data.document,
-          version: data.version, // Sync document version with root version
+          // The document grammar version, not the policy row version: the
+          // evaluator reads only "v1" and the backend refuses anything else.
+          version: "v1",
         },
       }
 

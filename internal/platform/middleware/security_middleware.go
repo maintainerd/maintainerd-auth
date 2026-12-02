@@ -178,20 +178,25 @@ func IPWhitelistMiddleware(allowedCIDRs []string) func(http.Handler) http.Handle
 //
 // TRUSTED_PROXY_CIDRS is a comma-separated list of CIDRs (or bare IPs) that are
 // permitted to speak for the client via forwarding headers — normally just the
-// reverse proxy in front of the app. Defaults to loopback plus the RFC1918 and
-// RFC4193 ranges, which covers the nginx-in-docker topology this project ships
-// with (see CLAUDE.md) while still refusing headers from the public internet.
+// reverse proxy in front of the app. Unset, production trusts loopback only
+// (PLT-005: trusting all private space let any pod or VPN client choose its own
+// IP via X-Forwarded-For); development also trusts the RFC1918/RFC4193 ranges
+// for the nginx-in-docker topology this project ships with.
 //
 // Set TRUST_ALL_PROXIES=true ONLY when the platform guarantees the header (e.g.
 // a managed load balancer that overwrites X-Forwarded-For). It restores the old
-// trust-anything behaviour and is logged as a warning at startup.
+// trust-anything behaviour and is logged as a warning at startup; production
+// refuses to start with it (config.Init).
 var (
 	trustedProxyNets []*net.IPNet
 	trustAllProxies  bool
 	trustedProxyOnce sync.Once
 )
 
-const defaultTrustedProxyCIDRs = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+const (
+	loopbackProxyCIDRs       = "127.0.0.0/8,::1/128"
+	defaultTrustedProxyCIDRs = loopbackProxyCIDRs + ",10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+)
 
 func initTrustedProxies() {
 	trustAllProxies = strings.EqualFold(strings.TrimSpace(os.Getenv("TRUST_ALL_PROXIES")), "true")
@@ -204,7 +209,13 @@ func initTrustedProxies() {
 	raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXY_CIDRS"))
 	if raw == "" {
 		raw = defaultTrustedProxyCIDRs
+		if config.AppEnv == "production" {
+			raw = loopbackProxyCIDRs
+			slog.Warn("TRUSTED_PROXY_CIDRS is unset: only loopback proxies are trusted. Set it to your " +
+				"ingress / load balancer CIDRs, or every client is seen as the proxy's IP")
+		}
 	}
+	slog.Info("trusted proxies for client-IP resolution", "cidrs", raw)
 	for entry := range strings.SplitSeq(raw, ",") {
 		entry = strings.TrimSpace(entry)
 		if entry == "" {

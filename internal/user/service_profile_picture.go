@@ -196,6 +196,27 @@ func (s *profileService) EnsureProfileOwnedBy(ctx context.Context, profileUUID u
 	return err
 }
 
+// EnsureProfileInTenant reports not-found unless the profile's user belongs to
+// tenantID. user:read is a tenant-scoped grant; without this a tenant admin
+// could fetch any tenant's avatars by profile UUID (TEN-018).
+func (s *profileService) EnsureProfileInTenant(ctx context.Context, profileUUID uuid.UUID, tenantID int64) error {
+	profile, err := s.profileRepo.FindByUUID(profileUUID)
+	if err != nil {
+		return apperror.NewInternal("could not load the profile", err)
+	}
+	if profile == nil {
+		return apperror.NewNotFound("profile")
+	}
+	owner, err := s.userRepo.FindByID(profile.UserID)
+	if err != nil {
+		return apperror.NewInternal("could not load the profile's user", err)
+	}
+	if owner == nil || owner.TenantID != tenantID {
+		return apperror.NewNotFound("profile")
+	}
+	return nil
+}
+
 // GetProfilePicture returns the stored avatar for serving.
 func (s *profileService) GetProfilePicture(ctx context.Context, profileUUID uuid.UUID) (*ProfilePicture, error) {
 	record, err := s.loadPictureRecord(profileUUID, false)

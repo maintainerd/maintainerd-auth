@@ -141,13 +141,23 @@ func (h *ProfileHandler) GetPicture(w http.ResponseWriter, r *http.Request) {
 		resp.Error(w, http.StatusUnauthorized, "No valid authentication found")
 		return
 	}
-	if !middleware.UserHasPermission(auth.User, userReadPermission) {
-		if err := h.profileService.EnsureProfileOwnedBy(r.Context(), profileUUID, auth.User.UserID); err != nil {
-			// Not-found, never forbidden: a caller probing UUIDs must not learn
-			// which ones exist.
-			resp.Error(w, http.StatusNotFound, "Profile picture not found")
-			return
+	var scopeErr error
+	if middleware.UserHasPermission(auth.User, userReadPermission) {
+		// user:read is tenant-scoped: an administrator sees their own tenant's
+		// avatars, not another tenant's (TEN-018).
+		var tenantID int64
+		if auth.Tenant != nil {
+			tenantID = auth.Tenant.TenantID
 		}
+		scopeErr = h.profileService.EnsureProfileInTenant(r.Context(), profileUUID, tenantID)
+	} else {
+		scopeErr = h.profileService.EnsureProfileOwnedBy(r.Context(), profileUUID, auth.User.UserID)
+	}
+	if scopeErr != nil {
+		// Not-found, never forbidden: a caller probing UUIDs must not learn
+		// which ones exist.
+		resp.Error(w, http.StatusNotFound, "Profile picture not found")
+		return
 	}
 
 	if inm := strings.TrimSpace(r.Header.Get("If-None-Match")); inm != "" {

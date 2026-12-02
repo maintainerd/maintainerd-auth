@@ -227,7 +227,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	sessionSvc := authn.NewSessionService(r.userSessionRepo, refreshRevoker)
 	iamClientRepo := newIAMClientRepo(db)
 	iamTenantRepo := newIAMTenantRepo(db)
-	iamUserRepo := newIAMUserRepo(db)
+	iamUserRepo := newIAMUserRepo(db, r.userRepo)
 	clientAPIRepo := newClientAPIRepo(db)
 	clientPermissionRepo := newClientPermissionRepo(db)
 	clientIDPRepo := newClientIDPRepo(db)

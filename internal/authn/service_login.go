@@ -1056,6 +1056,9 @@ func (s *loginService) recordFailedLogin(ctx context.Context, rateLimitIdentifie
 		Timestamp: at,
 		Details:   "Invalid credentials provided",
 	})
+	// CheckRateLimitWithConfig only reads this counter; without this write the
+	// Redis tier never locks.
+	security.RecordFailedAttempt(rateLimitIdentifier)
 
 	if client != nil {
 		threatPolicy := secpolicy.LoadThreatPolicy(s.securitySettingRepo, clientTenantID(client))

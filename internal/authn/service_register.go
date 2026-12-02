@@ -408,7 +408,7 @@ func (s *registerService) RegisterPublic(
 	if err := security.CheckRateLimit(username); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "register public failed")
-		return nil, err
+		return nil, loginRateLimitError(err, nil)
 	}
 
 	var createdUser *User
@@ -602,10 +602,12 @@ func (s *registerService) RegisterPublic(
 	})
 
 	if err != nil {
+		security.RecordFailedAttempt(username)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "register public failed")
 		return nil, err
 	}
+	security.ResetFailedAttempts(username)
 
 	if email != nil && *email != "" && needEmailVerification && s.emailVerificationSvc != nil {
 		if _, err := s.emailVerificationSvc.SendVerificationEmail(ctx, *email, clientID, tenantID); err != nil {

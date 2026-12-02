@@ -167,6 +167,8 @@ func SMSLoginPublicRoute(
 	smsLoginHandler *SMSLoginHandler,
 ) {
 	r.Route("/sms-login", func(r chi.Router) {
+		r.Use(middleware.RequestSizeLimitMiddleware(1024 * 1024))
+		r.Use(middleware.TimeoutMiddleware(30 * time.Second))
 		r.Use(publicAuthSurface)
 		// Send OTP to phone number (unauthenticated, client-scoped)
 		r.Post("/send", smsLoginHandler.SendOTPPublic)

@@ -312,3 +312,21 @@ func TestInvalidateAllUsers_RedisClosed(t *testing.T) {
 	// Should not panic when Redis is unreachable.
 	c.InvalidateAllUsers(ctx)
 }
+
+// IDP-027: single-use markers and one-time codes need atomic primitives.
+func TestSetSessionNXAndGetDelSession(t *testing.T) {
+	c, _ := newTestCache(t)
+	ctx := context.Background()
+
+	stored, err := c.SetSessionNX(ctx, "k", "v1", time.Minute)
+	require.NoError(t, err)
+	assert.True(t, stored)
+	stored, err = c.SetSessionNX(ctx, "k", "v2", time.Minute)
+	require.NoError(t, err)
+	assert.False(t, stored, "a second SET NX must not overwrite")
+
+	var got string
+	require.NoError(t, c.GetDelSession(ctx, "k", &got))
+	assert.Equal(t, "v1", got)
+	assert.ErrorIs(t, c.GetDelSession(ctx, "k", &got), redis.Nil, "the key is gone after one read")
+}

@@ -3,41 +3,36 @@ package idp
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
 // InitiateSAML begins a SAML SSO flow by redirecting the browser to the IdP.
 //
-// GET /federation/saml/initiate?provider_identifier=...&client_id=...&redirect_uri=...&tenant_id=...
+// GET /federation/saml/initiate?provider_identifier=...&client_id=...&redirect_uri=...&code_challenge=...&code_challenge_method=S256
 func (h *FederationHandler) InitiateSAML(w http.ResponseWriter, r *http.Request) {
-	providerIdentifier := r.URL.Query().Get("provider_identifier")
-	clientID := r.URL.Query().Get("client_id")
-	redirectURI := r.URL.Query().Get("redirect_uri")
-	tenantIDStr := r.URL.Query().Get("tenant_id")
+	q := r.URL.Query()
+	providerIdentifier := q.Get("provider_identifier")
+	clientID := q.Get("client_id")
+	redirectURI := q.Get("redirect_uri")
+	codeChallenge := q.Get("code_challenge")
 
-	if providerIdentifier == "" || clientID == "" || redirectURI == "" {
-		resp.Error(w, http.StatusBadRequest, "provider_identifier, client_id and redirect_uri are required")
+	if providerIdentifier == "" || clientID == "" || redirectURI == "" || codeChallenge == "" {
+		resp.Error(w, http.StatusBadRequest, "provider_identifier, client_id, redirect_uri and code_challenge are required")
 		return
 	}
-
-	var tenantID int64
-	if tenantIDStr != "" {
-		var err error
-		tenantID, err = strconv.ParseInt(tenantIDStr, 10, 64)
-		if err != nil {
-			resp.Error(w, http.StatusBadRequest, "invalid tenant_id")
-			return
-		}
+	if q.Get("code_challenge_method") != crypto.PKCEChallengeMethodS256 {
+		resp.Error(w, http.StatusBadRequest, "code_challenge_method must be S256")
+		return
 	}
 
 	result, err := h.federationSvc.InitiateSAMLSSO(r.Context(), SAMLInitiateInput{
 		ProviderIdentifier: providerIdentifier,
 		ClientID:           clientID,
 		RedirectURI:        redirectURI,
-		TenantID:           tenantID,
+		CodeChallenge:      codeChallenge,
 	})
 	if err != nil {
 		resp.HandleServiceError(w, r, "SAML initiation failed", err)
@@ -77,18 +72,20 @@ func (h *FederationHandler) SAMLCallback(w http.ResponseWriter, r *http.Request)
 // POST /federation/saml/exchange
 func (h *FederationHandler) ExchangeSAMLCode(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Code string `json:"code"`
+		Code         string `json:"code"`
+		ClientID     string `json:"client_id"`
+		CodeVerifier string `json:"code_verifier"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
 		return
 	}
-	if req.Code == "" {
-		resp.Error(w, http.StatusBadRequest, "code is required")
+	if req.Code == "" || req.ClientID == "" || req.CodeVerifier == "" {
+		resp.Error(w, http.StatusBadRequest, "code, client_id and code_verifier are required")
 		return
 	}
 
-	result, err := h.federationSvc.ExchangeSAMLCode(r.Context(), req.Code)
+	result, err := h.federationSvc.ExchangeSAMLCode(r.Context(), SAMLExchangeInput{Code: req.Code, ClientID: req.ClientID, CodeVerifier: req.CodeVerifier})
 	if err != nil {
 		resp.HandleServiceError(w, r, "SAML code exchange failed", err)
 		return

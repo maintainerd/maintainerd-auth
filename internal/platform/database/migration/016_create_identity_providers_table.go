@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS identity_providers (
     allow_jit_provisioning          BOOLEAN NOT NULL DEFAULT FALSE,
     allow_registration              BOOLEAN NOT NULL DEFAULT TRUE,
     allow_token_federation          BOOLEAN NOT NULL DEFAULT FALSE,
+    allow_token_exchange            BOOLEAN NOT NULL DEFAULT FALSE,
     config                  JSONB NOT NULL DEFAULT '{}',
     -- SAML signing certificate expiry (queryable without parsing config JSONB)
     certificate_expires_at  TIMESTAMPTZ,

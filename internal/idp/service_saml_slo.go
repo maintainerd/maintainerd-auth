@@ -373,12 +373,9 @@ func (s *federationService) markSAMLMessageSeen(ctx context.Context, key string)
 	if s.samlStore == nil {
 		return false, apperror.NewInternal("SAML session store not configured", nil)
 	}
-	var seen bool
-	if err := s.samlStore.GetSession(ctx, key, &seen); err == nil {
-		return true, nil
-	}
-	if err := s.samlStore.SetSession(ctx, key, true, samlRelayNonceTTL); err != nil {
+	stored, err := s.samlStore.SetSessionNX(ctx, key, true, samlRelayNonceTTL)
+	if err != nil {
 		return false, apperror.NewInternal("failed to record SAML message use", err)
 	}
-	return false, nil
+	return !stored, nil
 }

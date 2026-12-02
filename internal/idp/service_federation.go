@@ -2,6 +2,8 @@ package idp
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +22,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -69,7 +70,7 @@ func (e *errEmailCollision) Error() string {
 
 // handleEmailCollision converts an errEmailCollision surfaced from provisionUser
 // into a caller-appropriate error for the direct-token federation flows
-// (ExchangeExternalToken, ExchangeOAuth2Code, HandleSAMLResponse). Those flows
+// (ExchangeExternalToken, HandleSAMLResponse). Those flows
 // return tokens directly and have no redirect surface for the account-link
 // confirmation UI, so they must NOT silently merge. When the account-link
 // service is wired we still create the pending confirmation request (so the user
@@ -139,12 +140,6 @@ type FederationService interface {
 	// (Google, Cognito, Auth0, …) and want to check permissions via our system.
 	ExchangeExternalToken(ctx context.Context, req FederationTokenRequestDTO) (*LoginResponseDTO, error)
 
-	// ExchangeOAuth2Code handles the OAuth2 authorization code flow for
-	// generic OAuth2 providers. It exchanges the code for an access token,
-	// fetches user info from the provider's userinfo endpoint, and
-	// provisions/links the user.
-	ExchangeOAuth2Code(ctx context.Context, req FederationOAuth2CallbackDTO) (*LoginResponseDTO, error)
-
 	// LinkIdentity attaches an external provider identity to an already
 	// authenticated user. If the identity is already linked to a different user,
 	// the call fails.
@@ -164,10 +159,6 @@ type FederationService interface {
 
 	// GetUserIdentities returns all identities (builtin + external) linked to a user.
 	GetUserIdentities(ctx context.Context, userID int64) ([]IdentityDTO, error)
-
-	// HomeRealmDiscovery returns the identity provider to use for the given
-	// email address, based on the email-domain list stored in each provider's config.
-	HomeRealmDiscovery(ctx context.Context, tenantID int64, email string) (*HRDResponseDTO, error)
 
 	// HomeRealmDiscoveryByClient resolves the tenant from the public client_id and
 	// then performs home-realm discovery. This is the public-surface entry point —
@@ -218,7 +209,7 @@ type FederationService interface {
 
 	// ExchangeSAMLCode redeems a one-time SAML exchange code (issued by HandleSAMLResponse)
 	// and returns the full login response (access token, refresh token, id token).
-	ExchangeSAMLCode(ctx context.Context, code string) (*LoginResponseDTO, error)
+	ExchangeSAMLCode(ctx context.Context, in SAMLExchangeInput) (*LoginResponseDTO, error)
 
 	// SAMLMetadata returns the SP metadata XML for the IdP identified by identifier.
 	// IdPs import this XML to configure the trust relationship.
@@ -257,7 +248,7 @@ type federationService struct {
 	accountLinkSvc      authn.AccountLinkRequestService
 	eventService        event.EventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
-	samlStore           cache.WebAuthnSessionStore
+	samlStore           SAMLSessionStore
 	// linkStore holds in-flight account-link requests. Nil disables linking.
 	linkStore IdentityLinkRequestStore
 	// audienceResolver validates a requested API audience and lists the user's
@@ -292,7 +283,7 @@ func NewFederationService(
 	authEventService authevent.AuthEventService,
 	eventService event.EventService,
 	securitySettingRepo secpolicy.SecuritySettingRepository,
-	samlStore cache.WebAuthnSessionStore,
+	samlStore SAMLSessionStore,
 	minter AccessTokenMinter,
 	sessionService ...authn.SessionService,
 ) FederationService {
@@ -352,6 +343,11 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 	if idp.Status != "active" {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
+	// Off unless an admin enabled it for this provider. Before, every "Sign in
+	// with X" connection silently exposed this exchange as well (IDP-015).
+	if !idp.AllowTokenExchange {
+		return nil, apperror.NewForbidden("token exchange is not enabled for this identity provider")
+	}
 
 	cfg, err := buildOIDCConfig(idp)
 	if err != nil || idp.IssuerOrEmpty() == "" {
@@ -361,10 +357,16 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 	// 2. Validate the external ID token using OIDC discovery.
 	// Uses the same idpValidateOIDCToken shared with resolveFederatedPrincipal.
 	claims, err := idpValidateOIDCToken(s, ctx, idp.IssuerOrEmpty(), idp.ProviderClientIDOrEmpty(), req.ExternalToken)
+	if err == nil {
+		err = checkMicrosoftTenantAllowed(idp, claims)
+	}
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "oidc validation failed")
 		return nil, apperror.NewUnauthorized("external token validation failed")
+	}
+	if err := s.consumeExternalToken(ctx, req.ExternalToken, claims); err != nil {
+		return nil, err
 	}
 
 	externalSub := stringClaim(claims, "sub")
@@ -490,6 +492,34 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 	return s.generateTokens(ctx, user, client, req.Audience, req.Resource)
 }
 
+// federationTokenReplayPrefix namespaces the single-use marker of an upstream
+// ID token exchanged at /federation/token.
+const federationTokenReplayPrefix = "federation:exchanged:"
+
+// consumeExternalToken makes an upstream ID token single-use here: its hash is
+// recorded until the token expires, and a second exchange is refused, so a
+// captured ID token cannot mint session after session (IDP-015).
+func (s *federationService) consumeExternalToken(ctx context.Context, rawToken string, claims map[string]any) error {
+	if s.samlStore == nil {
+		return apperror.NewInternal("token replay store not configured", nil)
+	}
+	ttl := time.Minute
+	if exp, ok := claims["exp"].(float64); ok {
+		if d := time.Until(time.Unix(int64(exp), 0)); d > ttl {
+			ttl = d
+		}
+	}
+	sum := sha256.Sum256([]byte(rawToken))
+	stored, err := s.samlStore.SetSessionNX(ctx, federationTokenReplayPrefix+hex.EncodeToString(sum[:]), true, ttl)
+	if err != nil {
+		return apperror.NewInternal("failed to record token use", err)
+	}
+	if !stored {
+		return apperror.NewUnauthorized("external token has already been exchanged")
+	}
+	return nil
+}
+
 // Generic OAuth2 authorization code flow
 
 // resolveTokenEndpoint returns the provider's token endpoint: explicit
@@ -506,147 +536,6 @@ func resolveTokenEndpoint(ctx context.Context, issuer string, cfg OIDCProviderCo
 		}
 	}
 	return strings.TrimRight(issuer, "/") + "/oauth/token"
-}
-
-func (s *federationService) ExchangeOAuth2Code(ctx context.Context, req FederationOAuth2CallbackDTO) (*LoginResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "federation.exchange_oauth2_code")
-	defer span.End()
-	span.SetAttributes(attribute.String("provider_identifier", req.ProviderIdentifier))
-
-	idp, err := s.idpRepo.FindByIdentifier(req.ProviderIdentifier)
-	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
-	}
-	if idp.Status != "active" {
-		return nil, apperror.NewValidation("identity provider is not active")
-	}
-
-	cfg, err := buildOIDCConfig(idp)
-	if err != nil {
-		return nil, apperror.NewValidation("identity provider configuration is invalid")
-	}
-	// Fail closed: a key/corruption failure must abort the exchange, never POST the
-	// raw ciphertext blob upstream as if it were the client secret.
-	clientSecret, err := idp.DecryptedProviderClientSecretStrict()
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "provider client secret unavailable")
-		return nil, apperror.NewInternal("provider client secret unavailable", err)
-	}
-	if idp.ProviderClientIDOrEmpty() == "" || clientSecret == "" {
-		return nil, apperror.NewValidation("identity provider missing OAuth2 client credentials")
-	}
-
-	userinfoURL := cfg.UserinfoEndpoint
-	if userinfoURL == "" && idp.IssuerOrEmpty() != "" {
-		userinfoURL = strings.TrimRight(idp.IssuerOrEmpty(), "/") + DefaultOIDCUserinfoEndpoint
-	}
-	if userinfoURL == "" {
-		return nil, apperror.NewValidation("identity provider missing userinfo endpoint")
-	}
-
-	oauth2Cfg := &oauth2.Config{
-		ClientID:     idp.ProviderClientIDOrEmpty(),
-		ClientSecret: clientSecret,
-		RedirectURL:  req.RedirectURI,
-		Endpoint: oauth2.Endpoint{
-			TokenURL:  resolveTokenEndpoint(ctx, idp.IssuerOrEmpty(), cfg),
-			AuthStyle: profileFor(idp.Provider).tokenAuthStyle,
-		},
-		Scopes: cfg.Scopes,
-	}
-
-	tok, err := idpOAuth2Exchange(ctx, oauth2Cfg, req.Code)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "oauth2 code exchange failed")
-		// Surface the upstream provider's actual error (oauth2.RetrieveError
-		// carries the token endpoint's status + response body) — an opaque
-		// "failed to exchange" is undiagnosable in production.
-		slog.Warn("idp code exchange failed",
-			"provider", idp.Provider, "token_url", oauth2Cfg.Endpoint.TokenURL, "err", err.Error())
-		return nil, apperror.NewUnauthorized("failed to exchange authorization code")
-	}
-
-	resp, err := idpOAuth2GetUserinfo(ctx, oauth2Cfg, tok, userinfoURL)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "userinfo fetch failed")
-		return nil, apperror.NewUnauthorized("failed to fetch user info from provider")
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxUpstreamResponseBytes))
-	if err != nil {
-		return nil, apperror.NewUnauthorized("failed to read user info response")
-	}
-
-	var claims map[string]interface{}
-	if err := json.Unmarshal(body, &claims); err != nil {
-		return nil, apperror.NewUnauthorized("failed to parse user info response")
-	}
-
-	externalSub := stringClaim(claims, "sub")
-	if externalSub == "" {
-		externalSub = stringClaim(claims, "id")
-	}
-	if externalSub == "" {
-		return nil, apperror.NewValidation("external token missing user identifier")
-	}
-	span.SetAttributes(attribute.String("external_sub", externalSub))
-
-	meta := extractMetadata(claims, cfg.AttributeMapping)
-	email := meta.Email
-	if email == "" {
-		email = stringClaim(claims, "email")
-	}
-
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(req.ClientID, idp.Identifier)
-	if err != nil || client == nil {
-		return nil, apperror.NewNotFound("client not found")
-	}
-
-	var user *User
-
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-
-		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
-		if txErr != nil {
-			return apperror.NewInternal("identity lookup failed", txErr)
-		}
-
-		if existing != nil {
-			user, txErr = txUserRepo.FindByID(existing.UserID)
-			if txErr != nil || user == nil {
-				return apperror.NewInternal("user lookup failed", txErr)
-			}
-			if txErr = assertUserCanAuthenticate(user); txErr != nil {
-				return txErr
-			}
-			_ = s.refreshMetadata(tx, existing, meta)
-		} else {
-			var isNew bool
-			user, isNew, txErr = s.provisionUser(ctx, tx, idp, externalSub, email, meta, &client.ClientID)
-			if txErr != nil {
-				return txErr
-			}
-			_ = isNew
-		}
-		return nil
-	})
-	if errors.Is(err, errIdentityCreatedConcurrently) {
-		user, _, err = s.resolveExistingUserIdentity(idp, externalSub, false)
-	}
-	if collisionErr := s.handleEmailCollision(ctx, err); collisionErr != nil {
-		return nil, collisionErr
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	return s.generateTokens(ctx, user, client, req.Audience, req.Resource)
 }
 
 // Identity linking / unlinking
@@ -676,6 +565,9 @@ func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID i
 	}
 
 	claims, err := idpValidateOIDCToken(s, ctx, idp.IssuerOrEmpty(), idp.ProviderClientIDOrEmpty(), req.ExternalToken)
+	if err == nil {
+		err = checkMicrosoftTenantAllowed(idp, claims)
+	}
 	if err != nil {
 		// Verifier errors carry discovery URLs and resolved IPs; keep them server-side.
 		slog.Warn("identity link token validation failed", "provider", idp.Provider, "err", err.Error())
@@ -984,7 +876,11 @@ func (s *federationService) GetUserIdentities(ctx context.Context, userID int64)
 
 // Home Realm Discovery
 
-func (s *federationService) HomeRealmDiscovery(ctx context.Context, tenantID int64, email string) (*HRDResponseDTO, error) {
+// homeRealmDiscovery maps an email domain to the tenant's provider for it. A
+// match is returned only when that provider is active and usable reports it
+// usable (connected to the calling client); otherwise the tenant default is
+// returned, so login is never routed into a provider that will refuse (IDP-032).
+func (s *federationService) homeRealmDiscovery(ctx context.Context, tenantID int64, email string, usable func(*IdentityProvider) bool) (*HRDResponseDTO, error) {
 	_, span := otel.Tracer("service").Start(ctx, "federation.hrd")
 	defer span.End()
 
@@ -1001,7 +897,7 @@ func (s *federationService) HomeRealmDiscovery(ctx context.Context, tenantID int
 	}
 	if match != nil {
 		idp, lookupErr := s.idpRepo.FindByID(match.IdentityProviderID)
-		if lookupErr == nil && idp != nil {
+		if lookupErr == nil && idp != nil && idp.Status == shared.StatusActive && usable(idp) {
 			span.SetStatus(codes.Ok, "")
 			return hrdResponseFrom(idp), nil
 		}
@@ -1032,7 +928,11 @@ func (s *federationService) HomeRealmDiscoveryByClient(ctx context.Context, clie
 		return nil, apperror.NewNotFound("unknown client")
 	}
 
-	return s.HomeRealmDiscovery(ctx, client.TenantID, email)
+	connected := func(idp *IdentityProvider) bool {
+		c, cerr := s.clientRepo.FindByClientIDAndIdentityProvider(clientID, idp.Identifier)
+		return cerr == nil && c != nil
+	}
+	return s.homeRealmDiscovery(ctx, client.TenantID, email, connected)
 }
 
 // resolveAuthorizeEndpoint resolves a provider's authorization endpoint: the
@@ -1170,6 +1070,9 @@ func (s *federationService) exchangeUpstreamCode(
 		return "", nil, apperror.NewUnauthorized("provider did not return an id_token")
 	}
 	claims, err := s.validateOIDCToken(ctx, idp.IssuerOrEmpty(), idp.ProviderClientIDOrEmpty(), rawIDTok)
+	if err == nil {
+		err = checkMicrosoftTenantAllowed(idp, claims)
+	}
 	if err != nil {
 		return "", nil, apperror.NewUnauthorized("failed to validate provider token")
 	}
@@ -1405,16 +1308,10 @@ func (s *federationService) validateOIDCToken(ctx context.Context, issuer, clien
 	verifierCfg := &oidclib.Config{ClientID: clientID, Now: oidcSkewedNow(), SkipIssuerCheck: msMultiTenant}
 	verifier := provider.Verifier(verifierCfg)
 
+	// No evict-and-rediscover on failure: go-oidc's key set already refetches the
+	// JWKS on an unknown kid, and evicting on every bad token let anonymous
+	// callers drive unbounded discovery fetches upstream (IDP-030).
 	idToken, verr := verifier.Verify(ctx, rawToken)
-	if verr != nil {
-		s.providerCache.Delete(issuer)
-		provider, err = s.getOrDiscoverProvider(octx, issuer)
-		if err != nil {
-			return nil, fmt.Errorf("OIDC re-discovery failed for %s: %w", issuer, err)
-		}
-		verifier = provider.Verifier(verifierCfg)
-		idToken, verr = verifier.Verify(ctx, rawToken)
-	}
 	if verr != nil {
 		return nil, fmt.Errorf("token verification failed: %w", verr)
 	}
@@ -1438,6 +1335,27 @@ func (s *federationService) validateOIDCToken(ctx context.Context, issuer, clien
 // authority host we discovered against and that its issuer path segment is the
 // tenant the token itself declares (so a token cannot claim one tenant in `tid`
 // while being issued by another).
+// checkMicrosoftTenantAllowed applies the provider's allowed_tenant_ids to a
+// token from a Microsoft multi-tenant authority (common/organizations), which
+// otherwise admits the users of ANY Entra tenant, including one an attacker
+// creates. An empty list refuses every tenant; "*" admits any (IDP-007).
+func checkMicrosoftTenantAllowed(idp *IdentityProvider, claims map[string]any) error {
+	if !isMicrosoftMultiTenantIssuer(idp.IssuerOrEmpty()) {
+		return nil
+	}
+	cfg, err := buildOIDCConfig(idp)
+	if err != nil {
+		return err
+	}
+	tid, _ := claims["tid"].(string)
+	for _, allowed := range cfg.AllowedTenantIDs {
+		if allowed == "*" || (tid != "" && strings.EqualFold(allowed, tid)) {
+			return nil
+		}
+	}
+	return fmt.Errorf("microsoft tenant %q is not allowed for this provider", tid)
+}
+
 func validateMicrosoftMultiTenantIssuer(configuredIssuer, tokenIssuer string, claims map[string]any) error {
 	tid := stringClaim(claims, "tid")
 	if tid == "" || !microsoftTenantIDPattern.MatchString(tid) {
@@ -1507,7 +1425,9 @@ func newOIDCProviderTolerant(ctx context.Context, issuer string) (*oidclib.Provi
 
 func (s *federationService) getOrDiscoverProvider(ctx context.Context, issuer string) (*oidclib.Provider, error) {
 	if cached, ok := s.providerCache.Load(issuer); ok {
-		return cached.(*oidclib.Provider), nil
+		if c := cached.(cachedOIDCProvider); time.Since(c.at) < oidcProviderCacheTTL {
+			return c.provider, nil
+		}
 	}
 	provider, err := newOIDCProviderTolerant(ctx, issuer)
 	if err != nil {
@@ -1515,8 +1435,17 @@ func (s *federationService) getOrDiscoverProvider(ctx context.Context, issuer st
 	}
 	// Cached under the CONFIGURED issuer, so every later lookup with the stored
 	// value hits the cache regardless of which slash form discovery accepted.
-	s.providerCache.Store(issuer, provider)
+	s.providerCache.Store(issuer, cachedOIDCProvider{provider: provider, at: time.Now()})
 	return provider, nil
+}
+
+// oidcProviderCacheTTL bounds how long discovery metadata is reused, so an
+// upstream's changed endpoints are eventually picked up (IDP-030).
+const oidcProviderCacheTTL = 24 * time.Hour
+
+type cachedOIDCProvider struct {
+	provider *oidclib.Provider
+	at       time.Time
 }
 
 // resolveFederatedEmailVerified decides the email_verified flag for a

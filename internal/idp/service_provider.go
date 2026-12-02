@@ -31,6 +31,7 @@ type IdentityProviderServiceDataResult struct {
 	AllowJITProvisioning bool
 	AllowRegistration    bool
 	AllowTokenFederation bool
+	AllowTokenExchange   bool
 	AllowedAudiences     []string
 	EmailDomains         []string
 	Config               *datatypes.JSON
@@ -57,6 +58,7 @@ type IdentityProviderCreateInput struct {
 	AllowJITProvisioning bool
 	AllowRegistration    bool
 	AllowTokenFederation bool
+	AllowTokenExchange   bool
 	AllowedAudiences     []string
 	EmailDomains         []string
 	Config               datatypes.JSON
@@ -81,6 +83,7 @@ type IdentityProviderUpdateInput struct {
 	AllowJITProvisioning bool
 	AllowRegistration    bool
 	AllowTokenFederation bool
+	AllowTokenExchange   bool
 	AllowedAudiences     []string
 	EmailDomains         []string
 	Config               datatypes.JSON
@@ -337,6 +340,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 			AllowJITProvisioning:          in.AllowJITProvisioning,
 			AllowRegistration:             in.AllowRegistration,
 			AllowTokenFederation:          in.AllowTokenFederation,
+			AllowTokenExchange:            in.AllowTokenExchange,
 			Config:                        in.Config,
 			TenantID:                      tenant.TenantID,
 			Status:                        in.Status,
@@ -475,6 +479,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 		idp.AllowJITProvisioning = in.AllowJITProvisioning
 		idp.AllowRegistration = in.AllowRegistration
 		idp.AllowTokenFederation = in.AllowTokenFederation
+		idp.AllowTokenExchange = in.AllowTokenExchange
 		idp.Config = in.Config
 		idp.Status = in.Status
 
@@ -776,6 +781,7 @@ func toIdpServiceDataResult(idp *IdentityProvider) *IdentityProviderServiceDataR
 		AllowJITProvisioning: idp.AllowJITProvisioning,
 		AllowRegistration:    idp.AllowRegistration,
 		AllowTokenFederation: idp.AllowTokenFederation,
+		AllowTokenExchange:   idp.AllowTokenExchange,
 		AllowedAudiences:     audiences,
 		EmailDomains:         domains,
 		Config:               cfg,

@@ -115,6 +115,7 @@ export default function IdentityProviderAddOrUpdateForm() {
       allowJITProvisioning: true,
       allowRegistration: true,
       allowTokenFederation: false,
+      allowTokenExchange: false,
       allowedAudiences: "",
       emailDomains: "",
     },
@@ -164,6 +165,7 @@ export default function IdentityProviderAddOrUpdateForm() {
         allowJITProvisioning: providerData.allow_jit_provisioning ?? false,
         allowRegistration: providerData.allow_registration ?? true,
         allowTokenFederation: providerData.allow_token_federation ?? false,
+        allowTokenExchange: providerData.allow_token_exchange ?? false,
         allowedAudiences: formatList(providerData.allowed_audiences),
         emailDomains: formatList(providerData.email_domains),
       })
@@ -191,6 +193,7 @@ export default function IdentityProviderAddOrUpdateForm() {
   useEffect(() => {
     if (!supportsTokenFederation) {
       setValue("allowTokenFederation", false)
+      setValue("allowTokenExchange", false)
     }
   }, [supportsTokenFederation, setValue])
 
@@ -237,6 +240,7 @@ export default function IdentityProviderAddOrUpdateForm() {
         allow_jit_provisioning: showConnection ? Boolean(formData.allowJITProvisioning) : false,
         allow_registration: Boolean(formData.allowRegistration),
         allow_token_federation: Boolean(formData.allowTokenFederation),
+        allow_token_exchange: Boolean(formData.allowTokenExchange),
         allowed_audiences: parseList(formData.allowedAudiences),
         email_domains: showConnection ? parseList(formData.emailDomains) : [],
         config,
@@ -491,6 +495,23 @@ export default function IdentityProviderAddOrUpdateForm() {
                       id="allow-token-federation"
                       label="Allow token federation"
                       description="Accept foreign OIDC ID tokens from this issuer (Mode B / PDP). Requires issuer URL and at least one allowed audience."
+                      checked={Boolean(field.value)}
+                      onCheckedChange={field.onChange}
+                      disabled={fieldsDisabled}
+                    />
+                  )}
+                />
+              )}
+
+              {supportsTokenFederation && (
+                <Controller
+                  name="allowTokenExchange"
+                  control={control}
+                  render={({ field }) => (
+                    <FormSwitchSubContainer
+                      id="allow-token-exchange"
+                      label="Allow token exchange"
+                      description="Let apps trade an ID token from this issuer for a session at POST /federation/token. Off unless an app needs it."
                       checked={Boolean(field.value)}
                       onCheckedChange={field.onChange}
                       disabled={fieldsDisabled}

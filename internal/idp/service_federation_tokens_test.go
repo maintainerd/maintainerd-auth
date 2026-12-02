@@ -2,7 +2,6 @@ package idp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/datatypes"
 )
 
 type mockTokenAudienceResolver struct {
@@ -137,60 +135,6 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 		var ierr *apperror.InternalError
 		require.ErrorAs(t, err, &ierr)
 	})
-}
-
-// IDP-014: the oauth2-callback (and SAML, which shares generateTokens) used to
-// mint the upstream provider's user id as `sub`. It must be the user's
-// client-reachable identity — the sub every other login method yields.
-func TestFederationService_ExchangeOAuth2Code_MintsClientReachableSub(t *testing.T) {
-	stubOAuth2Userinfo(t, `{"id":"external-id","email":"user@example.com","email_verified":true}`)
-	got := captureFederationTokens(t)
-	gdb, mock := newMockGormDB(t)
-	mock.ExpectBegin()
-	mock.ExpectCommit()
-
-	idp := activeOIDCProvider("idp-1")
-	setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","allow_jit_provisioning":true}`)))
-	svc := &federationService{
-		minter: testMinter,
-		db:     gdb,
-		idpRepo: &mockIdentityProviderRepo{
-			findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
-			findSystemByTenantIDFn: systemIDPStub,
-		},
-		userIdentityRepo: &mockFederationUserIdentityRepo{
-			findByUserIDAndIDPIDFn: func(userID int64, idpID int64) (*UserIdentity, error) {
-				if idpID == idp.IdentityProviderID {
-					return &UserIdentity{UserID: userID, Provider: idp.Provider, Sub: "external-id"}, nil
-				}
-				return &UserIdentity{UserID: userID, Sub: "builtin-sub"}, nil
-			},
-			findByUserIDAndClientReachableFn: func(userID, clientID int64) (*UserIdentity, error) {
-				assert.Equal(t, int64(10), clientID)
-				return &UserIdentity{UserID: userID, Sub: "builtin-sub"}, nil
-			},
-		},
-		userRepo: &mockUserRepo{
-			createFn: func(user *User) (*User, error) {
-				user.UserID = 12
-				user.UserUUID = uuid.New()
-				return user, nil
-			},
-		},
-		roleRepo: &mockRoleRepo{},
-		clientRepo: &mockClientRepo{
-			findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-				return federationClient(), nil
-			},
-		},
-	}
-
-	_, err := svc.ExchangeOAuth2Code(context.Background(), FederationOAuth2CallbackDTO{
-		ProviderIdentifier: "idp-1", Code: "c", RedirectURI: "https://example.com", ClientID: "app",
-	})
-	require.NoError(t, err)
-	assert.Equal(t, "builtin-sub", got.sub)
-	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
 // ARC-022: a federated login's realm is the tenant name, else "tenant:<id>",

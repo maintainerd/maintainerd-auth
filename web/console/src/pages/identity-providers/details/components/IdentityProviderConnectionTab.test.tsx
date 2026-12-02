@@ -26,6 +26,7 @@ function provider(overrides: Partial<IdentityProviderDetail> = {}): IdentityProv
     allow_jit_provisioning: true,
     allow_registration: false,
     allow_token_federation: false,
+    allow_token_exchange: false,
     allowed_audiences: [],
     email_domains: [],
     config: {

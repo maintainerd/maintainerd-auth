@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Implemented. OIDC + generic-OAuth2 + SAML 2.0 (incl. SP-initiated Single Logout) are all live. |
 | **Code** | `internal/idp` (external-IdP brokering — this doc). Sibling package `internal/federation` is a **separate** subsystem: [Workload Identity Federation](./federation.md). |
-| **Endpoints** | `POST /federation/token`, `POST /federation/oauth2/callback`, `GET /federation/hrd`, `GET/POST /federation/saml/*`, `GET/POST/DELETE /account/identities*`, `GET/POST/PUT/DELETE /identity_providers*`, `POST /identity_providers/test` |
+| **Endpoints** | `POST /federation/token`, `GET /federation/hrd`, `GET/POST /federation/saml/*`, `GET/POST/DELETE /account/identities*`, `GET/POST/PUT/DELETE /identity_providers*`, `POST /identity_providers/test` |
 | **Storage** | `identity_providers`, `identity_provider_email_domains`, `identity_provider_allowed_audiences`, `client_identity_providers`, `user_identities` (migrations 016–018, 023, 030) |
 | **Config** | Env: `APP_PUBLIC_HOSTNAME`, at-rest encryption key, HMAC secret key. Per-provider row + `config` JSONB (see [Configuration](#configuration)) |
 
@@ -28,29 +28,20 @@ A note on direction: this feature is maintainerd **consuming** external IdPs. Th
 
 ## How it works
 
-There are five entry paths into federation. All converge on the shared provision/link core (`provisionUser` → `user_identities`), then either mint first-party tokens or return a resolved user to a caller that mints them.
+There are four entry paths into federation. All converge on the shared provision/link core (`provisionUser` → `user_identities`), then either mint first-party tokens or return a resolved user to a caller that mints them.
 
 ### 1. Direct OIDC token exchange — `POST /federation/token`
 
-For frontends that already hold an upstream `id_token` and want a maintainerd session.
+For frontends that already hold an upstream `id_token` and want a maintainerd session. Off by default: the provider must have `allow_token_exchange = true` (console: "Allow token exchange"), otherwise `403`. The route sits behind the credential chain (10 req/min/IP, tenant IP/maintenance/status gates), like `/login`.
 
-1. Look up the active `IdentityProvider` by `provider_identifier`; require `status = active`.
-2. Verify the `external_token` via OIDC discovery against the provider's `issuer` + `provider_client_id` (`validateOIDCToken`).
+1. Look up the active `IdentityProvider` by `provider_identifier`; require `status = active` and `allow_token_exchange`.
+2. Verify the `external_token` via OIDC discovery against the provider's `issuer` + `provider_client_id` (`validateOIDCToken`). The token is single-use: its SHA-256 is recorded until `exp`, and a second exchange returns `401`.
 3. Extract claims → `IdentityMetadata` using the provider's `attribute_mapping`.
 4. Resolve the OAuth client via the `client_identity_providers` connection (must be an **enabled** connection to *this* provider — no fallback to the tenant default).
 5. Find the existing `user_identities` row by the IdP that issued the token and its `sub` (`identity_provider_id`, `sub`) — never by the provider slug, which two IdPs (or an IdP and the built-in identities) can share — or JIT-provision (see [Provisioning](#provisioning--jit)).
 6. Mint first-party access + ID + refresh tokens (`generateTokens`) and open a session. `sub` is the user's client-reachable identity (built-in first, as every OAuth grant resolves it), so all login methods yield one subject. The access token's `aud` is the client, or — when the optional `audience` / `resource` body field names an active API linked to the client — that API, with the user's `permissions` on it (same rule as `/oauth/token`). `amr` is `["federated"]`, `acr` `1`. SAML (path 4) shares this builder but takes no audience.
 
-### 2. Generic OAuth2 code callback — `POST /federation/oauth2/callback`
-
-For OAuth2 providers where the client received an authorization `code`:
-
-1. Look up provider; decrypt its client secret (fails **closed** — an undecryptable secret aborts, never POSTs ciphertext upstream).
-2. Exchange the code at the token endpoint (`resolveTokenEndpoint`: explicit `token_endpoint` → OIDC discovery → issuer-based default).
-3. Fetch the profile from the userinfo endpoint; unmarshal to claims (response body capped at 1 MiB).
-4. Extract metadata, resolve the client, provision/link, mint tokens (same core as path 1).
-
-### 3. Brokered browser sign-in (redirect flow)
+### 2. Brokered browser sign-in (redirect flow)
 
 The full redirect login is driven by the OAuth authorization server in `internal/oauth`, which calls two `FederationService` methods:
 
@@ -58,18 +49,20 @@ The full redirect login is driven by the OAuth authorization server in `internal
 2. The browser is redirected to the upstream provider with PKCE (`S256`) + `state` + `nonce`. LinkedIn is the exception — it rejects PKCE alongside a client secret, so its leg omits `code_verifier`.
 3. On return to `/api/v1/oauth/callback/{idp}`, `ResolveBrokerUser(...)` runs `exchangeUpstreamCode`: redeem the code, then either validate the returned `id_token` (issuer + audience + nonce) or, for OAuth2-only providers, fetch userinfo. It provisions/links the user and opens a broker session (recording the upstream `sid` as `idp_session_id` for back-channel logout), returning the resolved user — **without** minting tokens. `internal/oauth` mints its own authorization code from that user.
 
-### 4. SAML 2.0 SP-initiated SSO
+The former `POST /federation/oauth2/callback` (redeem any upstream code with the provider's client secret, no `state`/PKCE) was removed: it was an authorization-code injection oracle, and the broker covers OAuth2-only providers (IDP-016).
+
+### 3. SAML 2.0 SP-initiated SSO
 
 | Step | Endpoint | Action |
 |------|----------|--------|
-| Initiate | `GET /federation/saml/initiate` | Build an `AuthnRequest`, validate `redirect_uri` against the client's registered URIs, sign a `RelayState` (HMAC-SHA256, purpose=`sso`, carries provider/client/redirect/tenant/`AuthnRequest.ID`/nonce), redirect to the IdP. |
-| ACS | `POST /federation/saml/acs/{provider_identifier}` | Verify RelayState (+ purpose + single-use), parse & signature-verify the Response, bind `InResponseTo` to the exact request ID (`AllowIDPInitiated=false`), extract attributes, provision/link, mint tokens, store them under a **single-use 5-min exchange code**, redirect back with `?code=`. |
-| Exchange | `POST /federation/saml/exchange` | Redeem the one-time code for the full `LoginResponseDTO` (tokens never ride in the URL). |
+| Initiate | `GET /federation/saml/initiate` | Requires `code_challenge` + `code_challenge_method=S256` (PKCE). Build an `AuthnRequest`, validate `redirect_uri` against the client's registered URIs, sign a `RelayState` (HMAC-SHA256, purpose=`sso`, carries provider/client/redirect/`AuthnRequest.ID`/nonce/code challenge), redirect to the IdP. |
+| ACS | `POST /federation/saml/acs/{provider_identifier}` | Verify RelayState (+ purpose), parse & signature-verify the Response, require an `AudienceRestriction` naming this SP, bind `InResponseTo` to the exact request ID (`AllowIDPInitiated=false`), then burn the RelayState (atomic `SET NX`), extract attributes, provision/link, store a **reference** (user, client, connection, PKCE challenge) under a **single-use 60-second exchange code**, redirect back with `?code=`. No credentials are minted or cached here. |
+| Exchange | `POST /federation/saml/exchange` | Body `{code, client_id, code_verifier}`. Redeemed atomically (`GETDEL`), only by the client it was issued to and with the PKCE verifier; the tokens are minted now (they never ride in the URL). |
 | Metadata | `GET /federation/saml/metadata/{provider_identifier}` | SP metadata XML for the IdP to import. |
 
 SAML SP-initiated and IdP-honoring **Single Logout** is also implemented — `GET/POST /federation/saml/logout` (SP-initiated) and `GET/POST /federation/saml/slo/{provider_identifier}` (consumes the IdP `LogoutResponse`, honors IdP-initiated `LogoutRequest`). Both directions require a valid IdP XML signature. SP-initiated logout requires `client_id`; the `id_token_hint` must be addressed (`aud`) to that client, which must be connected to the provider (and so in its tenant). See `service_saml_slo.go` / `saml_slo.go`.
 
-### 5. Direct token federation for API access (resource-server)
+### 4. Direct token federation for API access (resource-server)
 
 `internal/platform/middleware/multi_issuer_middleware.go` lets a resource-server request present an **external IdP token directly** as its bearer credential. When the token's `iss` is not first-party, the middleware looks up the IdP by issuer and accepts it only if `status = active` **and** `allow_token_federation = true`, validates the token audience against `identity_provider_allowed_audiences`, then resolves/JIT-provisions the principal (`ResolveFederatedPrincipal`, `token_use` must be `id`). This is distinct from the login flows above — no maintainerd token is issued; the external token authorizes the call in place.
 
@@ -98,7 +91,7 @@ Linking never issues a session and refuses an identity already claimed by a diff
 
 ### Home-realm discovery — `GET /federation/hrd`
 
-Given an email + `client_id`, resolve the tenant from the client, then return the provider whose `email_domains` list owns the email's domain (single indexed lookup on `identity_provider_email_domains`), falling back to the tenant's default (maintainerd) IdP. The public surface accepts only `client_id`; `tenant_id` is an internal-router fallback.
+Given an email + `client_id`, resolve the tenant from the client, then return the provider whose `email_domains` list owns the email's domain (single indexed lookup on `identity_provider_email_domains`), returned only when it is active and connected to that client, otherwise the tenant's default (maintainerd) IdP. `client_id` is required; `tenant_id` is refused (it let anyone enumerate tenants).
 
 ## Implementation
 
@@ -157,8 +150,10 @@ The `config` JSONB holds the polymorphic fields only — `OIDCProviderConfig` (`
 | `allow_jit_provisioning` | Whether an unknown upstream user may create a new account. |
 | `allow_registration` | Registration allowance flag on the provider row. |
 | `allow_token_federation` | Whether external tokens from this issuer are accepted directly for API access (multi-issuer middleware). |
+| `allow_token_exchange` | Whether `POST /federation/token` accepts this issuer's ID tokens (default off). |
 | `allowed_audiences` | Audience allow-list enforced for direct token federation. |
 | `email_domains` | HRD routing + (SAML) the allow-list that makes an asserted email verified. |
+| `config.allowed_tenant_ids` (microsoft) | Entra tenant ids a `common`/`organizations` issuer admits. Empty refuses every tenant; `*` admits any. Ignored for a single-tenant issuer. |
 | `config.scopes` / `attribute_mapping` / endpoints | OAuth scopes, claim→field mapping, and explicit endpoints (else derived via discovery). |
 | `config.entity_id/sso_url/slo_url/certificate/name_id_format` | SAML trust config (`certificate` populates `certificate_expires_at`). |
 | `status` (`active`/`inactive`), `is_default` | Only active providers participate in any flow; the default is HRD's fallback. |
@@ -167,7 +162,7 @@ The `config` JSONB holds the polymorphic fields only — `OIDCProviderConfig` (`
 
 - **SSRF protection.** All outbound IdP calls (discovery, code exchange, userinfo, JWKS, test-connection) go through `idpHTTPClient`, which resolves the target and refuses loopback, link-local/cloud-metadata (`169.254.169.254`), RFC-1918, CGN, multicast, and reserved ranges, then dials the **validated IP** (not the hostname) to defeat DNS rebinding. Responses are capped at 1 MiB.
 - **Secret handling.** Upstream client secrets are encrypted at rest and never returned by any read/list endpoint. Broker/exchange paths use `DecryptedProviderClientSecretStrict`, which fails closed rather than POSTing an undecryptable ciphertext blob upstream.
-- **Token verification.** OIDC `id_token`s are verified via `go-oidc` (signature over provider JWKS + issuer + audience/`client_id`). Azure AD multi-tenant `{tenantid}` template issuers are re-validated manually against the token's own `tid` GUID. A bounded 1-minute clock-skew leeway is applied without disabling expiry.
+- **Token verification.** OIDC `id_token`s are verified via `go-oidc` (signature over provider JWKS + issuer + audience/`client_id`). Azure AD multi-tenant `{tenantid}` template issuers are re-validated manually against the token's own `tid` GUID, and that `tid` must be on the provider's `allowed_tenant_ids`. A bounded 1-minute clock-skew leeway is applied without disabling expiry.
 - **Replay / CSRF defenses.** PKCE `S256` on broker legs (except LinkedIn, which rejects it with a client secret); `nonce` compared when the provider echoes it; OAuth link `state` is single-use and bound to the initiating user; SAML `RelayState` is HMAC-signed, purpose-pinned (`sso` vs `slo`), 15-min TTL, and single-use, with the Response bound to the issued `AuthnRequest.ID` and `AllowIDPInitiated=false`.
 - **Open-redirect prevention.** Every redirect target (`redirect_uri`) is validated by exact-match against the client's registered URIs (shared `MatchClientRedirectURI`) before any authorization code / one-time SAML code is appended.
 - **No silent account merges.** An upstream email that collides with an existing account is always surfaced for explicit, re-authenticated confirmation via account linking — never merged automatically. The built-in system identity can never be unlinked.

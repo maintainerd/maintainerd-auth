@@ -19,8 +19,6 @@ type mockFederationService struct {
 	startIdentityLinkFn          func(providerIdentifier, redirectURI string) (*StartIdentityLinkResult, error)
 	completeIdentityLinkFn       func(userID int64, state, code, redirectURI string) (*IdentityDTO, error)
 	exchangeExternalTokenFn      func(req FederationTokenRequestDTO) (*LoginResponseDTO, error)
-	exchangeOAuth2CodeFn         func(req FederationOAuth2CallbackDTO) (*LoginResponseDTO, error)
-	homeRealmDiscoveryFn         func(tenantID int64, email string) (*HRDResponseDTO, error)
 	homeRealmDiscoveryByClientFn func(clientID string, email string) (*HRDResponseDTO, error)
 	resolveBrokerProviderFn      func(idpIdentifier string) (*BrokerProviderInfo, error)
 	resolveBrokerUserFn          func(idpID int64, code, verifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error)
@@ -37,18 +35,6 @@ func (m *mockFederationService) ExchangeExternalToken(_ context.Context, req Fed
 		return m.exchangeExternalTokenFn(req)
 	}
 	return &LoginResponseDTO{AccessToken: "at"}, nil
-}
-func (m *mockFederationService) ExchangeOAuth2Code(_ context.Context, req FederationOAuth2CallbackDTO) (*LoginResponseDTO, error) {
-	if m.exchangeOAuth2CodeFn != nil {
-		return m.exchangeOAuth2CodeFn(req)
-	}
-	return &LoginResponseDTO{AccessToken: "at"}, nil
-}
-func (m *mockFederationService) HomeRealmDiscovery(_ context.Context, tenantID int64, email string) (*HRDResponseDTO, error) {
-	if m.homeRealmDiscoveryFn != nil {
-		return m.homeRealmDiscoveryFn(tenantID, email)
-	}
-	return &HRDResponseDTO{ProviderIdentifier: "idp-1"}, nil
 }
 func (m *mockFederationService) HomeRealmDiscoveryByClient(_ context.Context, clientID string, email string) (*HRDResponseDTO, error) {
 	if m.homeRealmDiscoveryByClientFn != nil {
@@ -114,7 +100,7 @@ func (m *mockFederationService) InitiateSAMLSSO(_ context.Context, _ SAMLInitiat
 func (m *mockFederationService) HandleSAMLResponse(_ context.Context, _ *http.Request, _ string) (*SAMLCallbackResult, error) {
 	return &SAMLCallbackResult{RedirectURI: "https://app.example.com/callback?code=abc", Code: "abc"}, nil
 }
-func (m *mockFederationService) ExchangeSAMLCode(_ context.Context, _ string) (*LoginResponseDTO, error) {
+func (m *mockFederationService) ExchangeSAMLCode(_ context.Context, _ SAMLExchangeInput) (*LoginResponseDTO, error) {
 	return &LoginResponseDTO{AccessToken: "at"}, nil
 }
 func (m *mockFederationService) SAMLMetadata(_ context.Context, _ string) ([]byte, error) {
@@ -177,54 +163,15 @@ func TestFederationHandler_ExchangeExternalToken(t *testing.T) {
 	})
 }
 
-func TestFederationHandler_ExchangeOAuth2Code(t *testing.T) {
-	t.Run("bad JSON returns 400", func(t *testing.T) {
-		r := badJSONReq(t, http.MethodPost, "/federation/oauth2/callback")
-		w := httptest.NewRecorder()
-		NewFederationHandler(&mockFederationService{}).ExchangeOAuth2Code(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("missing provider_identifier returns 400", func(t *testing.T) {
-		r := jsonReq(t, http.MethodPost, "/federation/oauth2/callback", map[string]string{"code": "c", "redirect_uri": "https://x.com", "client_id": "app"})
-		w := httptest.NewRecorder()
-		NewFederationHandler(&mockFederationService{}).ExchangeOAuth2Code(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("service error returns 500", func(t *testing.T) {
-		svc := &mockFederationService{
-			exchangeOAuth2CodeFn: func(FederationOAuth2CallbackDTO) (*LoginResponseDTO, error) {
-				return nil, errors.New("exchange failed")
-			},
-		}
-		r := jsonReq(t, http.MethodPost, "/federation/oauth2/callback", map[string]string{
-			"provider_identifier": "idp-1", "code": "c", "redirect_uri": "https://x.com", "client_id": "app",
-		})
-		w := httptest.NewRecorder()
-		NewFederationHandler(svc).ExchangeOAuth2Code(w, r)
-		assert.Equal(t, http.StatusInternalServerError, w.Code)
-	})
-
-	t.Run("success returns 200", func(t *testing.T) {
-		r := jsonReq(t, http.MethodPost, "/federation/oauth2/callback", map[string]string{
-			"provider_identifier": "idp-1", "code": "c", "redirect_uri": "https://x.com", "client_id": "app",
-		})
-		w := httptest.NewRecorder()
-		NewFederationHandler(&mockFederationService{}).ExchangeOAuth2Code(w, r)
-		assert.Equal(t, http.StatusOK, w.Code)
-	})
-}
-
 func TestFederationHandler_HomeRealmDiscovery(t *testing.T) {
 	t.Run("missing email returns 400", func(t *testing.T) {
-		r := httptest.NewRequest(http.MethodGet, "/federation/hrd?tenant_id=1", nil)
+		r := httptest.NewRequest(http.MethodGet, "/federation/hrd?client_id=app", nil)
 		w := httptest.NewRecorder()
 		NewFederationHandler(&mockFederationService{}).HomeRealmDiscovery(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
-	t.Run("missing client_id and tenant_id returns 400", func(t *testing.T) {
+	t.Run("missing client_id returns 400", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/federation/hrd?email=user@example.com", nil)
 		w := httptest.NewRecorder()
 		NewFederationHandler(&mockFederationService{}).HomeRealmDiscovery(w, r)
@@ -246,30 +193,30 @@ func TestFederationHandler_HomeRealmDiscovery(t *testing.T) {
 		assert.Equal(t, "app", capturedClientID)
 	})
 
-	t.Run("invalid tenant_id returns 400", func(t *testing.T) {
-		r := httptest.NewRequest(http.MethodGet, "/federation/hrd?email=user@example.com&tenant_id=bad", nil)
-		w := httptest.NewRecorder()
-		NewFederationHandler(&mockFederationService{}).HomeRealmDiscovery(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("service error returns 500", func(t *testing.T) {
+	// IDP-032: tenant_id is not accepted on the public surface.
+	t.Run("tenant_id without client_id returns 400", func(t *testing.T) {
 		svc := &mockFederationService{
-			homeRealmDiscoveryFn: func(int64, string) (*HRDResponseDTO, error) {
-				return nil, errors.New("not found")
+			homeRealmDiscoveryByClientFn: func(string, string) (*HRDResponseDTO, error) {
+				t.Fatal("no lookup without client_id")
+				return nil, nil
 			},
 		}
 		r := httptest.NewRequest(http.MethodGet, "/federation/hrd?email=user@example.com&tenant_id=1", nil)
 		w := httptest.NewRecorder()
 		NewFederationHandler(svc).HomeRealmDiscovery(w, r)
-		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
-	t.Run("success returns 200", func(t *testing.T) {
-		r := httptest.NewRequest(http.MethodGet, "/federation/hrd?email=user@example.com&tenant_id=1", nil)
+	t.Run("service error returns 500", func(t *testing.T) {
+		svc := &mockFederationService{
+			homeRealmDiscoveryByClientFn: func(string, string) (*HRDResponseDTO, error) {
+				return nil, errors.New("not found")
+			},
+		}
+		r := httptest.NewRequest(http.MethodGet, "/federation/hrd?email=user@example.com&client_id=app", nil)
 		w := httptest.NewRecorder()
-		NewFederationHandler(&mockFederationService{}).HomeRealmDiscovery(w, r)
-		assert.Equal(t, http.StatusOK, w.Code)
+		NewFederationHandler(svc).HomeRealmDiscovery(w, r)
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 }
 

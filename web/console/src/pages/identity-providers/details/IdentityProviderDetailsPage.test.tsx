@@ -48,6 +48,7 @@ function seededSystemProvider(): IdentityProviderDetailResponse {
     allow_jit_provisioning: false,
     allow_registration: true,
     allow_token_federation: false,
+    allow_token_exchange: false,
     allowed_audiences: [],
     email_domains: [],
     config: {

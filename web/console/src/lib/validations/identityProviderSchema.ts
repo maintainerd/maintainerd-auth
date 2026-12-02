@@ -133,6 +133,7 @@ export const identityProviderSchema = yup.object({
   allowJITProvisioning: yup.boolean().default(false),
   allowRegistration: yup.boolean().default(true),
   allowTokenFederation: yup.boolean().default(false),
+  allowTokenExchange: yup.boolean().default(false),
   allowedAudiences: yup
     .string()
     .nullable()

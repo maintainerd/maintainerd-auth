@@ -43,6 +43,7 @@ export type IdentityProviderConnectionFields = {
   allow_jit_provisioning: boolean
   allow_registration: boolean
   allow_token_federation: boolean
+  allow_token_exchange: boolean
   allowed_audiences: string[]
   email_domains: string[]
 }
@@ -181,6 +182,7 @@ export interface CreateIdentityProviderRequest {
   allow_jit_provisioning?: boolean
   allow_registration: boolean
   allow_token_federation: boolean
+  allow_token_exchange: boolean
   allowed_audiences: string[]
   email_domains?: string[]
   config: IdentityProviderConfig
@@ -198,6 +200,7 @@ export interface UpdateIdentityProviderRequest {
   allow_jit_provisioning?: boolean
   allow_registration: boolean
   allow_token_federation: boolean
+  allow_token_exchange: boolean
   allowed_audiences: string[]
   email_domains?: string[]
   config: IdentityProviderConfig

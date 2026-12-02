@@ -3,7 +3,6 @@ package idp
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -69,72 +68,29 @@ func (h *FederationHandler) ExchangeExternalToken(w http.ResponseWriter, r *http
 	resp.Success(w, result, "")
 }
 
-// ExchangeOAuth2Code handles the OAuth2 authorization code callback for
-// generic OAuth2 providers (not OIDC, which uses ExchangeExternalToken).
-//
-// POST /federation/oauth2/callback
-func (h *FederationHandler) ExchangeOAuth2Code(w http.ResponseWriter, r *http.Request) {
-	var req FederationOAuth2CallbackDTO
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		resp.BadRequestBody(w)
-		return
-	}
-	if req.ProviderIdentifier == "" || req.Code == "" || req.RedirectURI == "" || req.ClientID == "" {
-		resp.Error(w, http.StatusBadRequest, "provider_identifier, code, redirect_uri and client_id are required")
-		return
-	}
-
-	result, err := h.federationSvc.ExchangeOAuth2Code(r.Context(), req)
-	if err != nil {
-		resp.HandleServiceError(w, r, "OAuth2 code exchange failed", err)
-		return
-	}
-
-	resp.Success(w, result, "")
-}
-
 // HomeRealmDiscovery returns the identity provider for the given email.
 //
 // Public surface: GET /federation/hrd?email=user@company.com&client_id=app
-// The public API only accepts client_id. tenant_id is accepted solely as an
-// internal-surface fallback (this route is shared with the internal router).
+// client_id is required; tenant_id is not accepted (public surface contract,
+// and it let anyone enumerate tenants and their domain→IdP map, IDP-032).
 func (h *FederationHandler) HomeRealmDiscovery(w http.ResponseWriter, r *http.Request) {
 	email := r.URL.Query().Get("email")
 	clientID := r.URL.Query().Get("client_id")
-	tenantIDStr := r.URL.Query().Get("tenant_id")
 
 	if email == "" {
 		resp.Error(w, http.StatusBadRequest, "email query parameter is required")
 		return
 	}
-
-	if clientID != "" {
-		result, svcErr := h.federationSvc.HomeRealmDiscoveryByClient(r.Context(), clientID, email)
-		if svcErr != nil {
-			resp.HandleServiceError(w, r, "Home realm discovery failed", svcErr)
-			return
-		}
-		resp.Success(w, result, "")
-		return
-	}
-
-	if tenantIDStr == "" {
+	if clientID == "" {
 		resp.Error(w, http.StatusBadRequest, "client_id query parameter is required")
 		return
 	}
 
-	tenantID, err := strconv.ParseInt(tenantIDStr, 10, 64)
-	if err != nil {
-		resp.Error(w, http.StatusBadRequest, "invalid tenant_id")
-		return
-	}
-
-	result, svcErr := h.federationSvc.HomeRealmDiscovery(r.Context(), tenantID, email)
+	result, svcErr := h.federationSvc.HomeRealmDiscoveryByClient(r.Context(), clientID, email)
 	if svcErr != nil {
 		resp.HandleServiceError(w, r, "Home realm discovery failed", svcErr)
 		return
 	}
-
 	resp.Success(w, result, "")
 }
 

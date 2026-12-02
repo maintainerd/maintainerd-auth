@@ -12,11 +12,23 @@ import (
 	"github.com/google/uuid"
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"gorm.io/gorm"
 )
 
-const samlExchangeCodeTTL = 5 * time.Minute
+const samlExchangeCodeTTL = 60 * time.Second
 const samlExchangeKeyPrefix = "saml:code:"
+
+// samlExchangeGrant is what a SAML exchange code points at: the signed-in user,
+// the client and connection it was issued for, and the app's PKCE challenge.
+// The credentials are minted only when the code is redeemed, so none sit in
+// the cache (IDP-017).
+type samlExchangeGrant struct {
+	UserID             int64  `json:"u"`
+	ProviderIdentifier string `json:"p"`
+	ClientID           string `json:"c"`
+	CodeChallenge      string `json:"cc"`
+}
 
 // samlRelayNonceKeyPrefix namespaces the single-use marker recorded for each
 // RelayState nonce. Its TTL matches the RelayState validity window so a replayed
@@ -37,6 +49,9 @@ func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiate
 	}
 	if idp.Status != "active" {
 		return nil, apperror.NewValidation("identity provider is not active")
+	}
+	if in.CodeChallenge == "" {
+		return nil, apperror.NewValidation("code_challenge (S256) is required")
 	}
 
 	cfg, err := parseSAMLConfig(idp)
@@ -74,7 +89,7 @@ func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiate
 		return nil, apperror.NewInternal("failed to generate SAML AuthnRequest", err)
 	}
 
-	relayState, err := newSAMLRelayState(in.ProviderIdentifier, in.ClientID, in.RedirectURI, authnReq.ID)
+	relayState, err := newSAMLRelayState(in.ProviderIdentifier, in.ClientID, in.RedirectURI, authnReq.ID, in.CodeChallenge)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to generate relay state", err)
 	}
@@ -116,12 +131,6 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 		return nil, apperror.NewUnauthorized("invalid or expired relay state")
 	}
 
-	// Enforce single-use of the RelayState so a captured (still-valid) SAML
-	// Response + RelayState pair cannot be replayed within the assertion window.
-	if err := s.enforceRelayStateSingleUse(ctx, rs.Nonce); err != nil {
-		return nil, err
-	}
-
 	idp, err := s.idpRepo.FindByIdentifier(rs.ProviderIdentifier)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
@@ -149,6 +158,14 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 	assertion, err := sp.ParseResponse(r, []string{rs.RequestID})
 	if err != nil {
 		return nil, apperror.NewUnauthorized("SAML response validation failed: " + err.Error())
+	}
+
+	// Enforce single-use of the RelayState so a captured (still-valid) SAML
+	// Response + RelayState pair cannot be replayed within the assertion window.
+	// Burned only once the Response validates, so a stranger who saw the
+	// RelayState cannot cancel the login with a junk POST (IDP-027).
+	if err := s.enforceRelayStateSingleUse(ctx, rs.Nonce); err != nil {
+		return nil, err
 	}
 
 	if assertion.Subject == nil || assertion.Subject.NameID == nil {
@@ -238,14 +255,9 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 		return nil, err
 	}
 
-	// SAML initiate takes no audience, so these tokens are addressed to the client.
-	loginResp, err := s.generateTokens(ctx, user, client, "", "")
-	if err != nil {
-		return nil, err
-	}
-
+	grant := samlExchangeGrant{UserID: user.UserID, ProviderIdentifier: idp.Identifier, ClientID: rs.ClientID, CodeChallenge: rs.CodeChallenge}
 	code := uuid.New().String()
-	if storeErr := s.samlStore.SetSession(ctx, samlExchangeKeyPrefix+code, loginResp, samlExchangeCodeTTL); storeErr != nil {
+	if storeErr := s.samlStore.SetSession(ctx, samlExchangeKeyPrefix+code, grant, samlExchangeCodeTTL); storeErr != nil {
 		return nil, apperror.NewInternal("failed to store SAML exchange code", storeErr)
 	}
 
@@ -288,19 +300,38 @@ func (s *federationService) enforceRelayStateSingleUse(ctx context.Context, nonc
 	return nil
 }
 
-// ExchangeSAMLCode exchanges a short-lived SAML exchange code (issued by
-// HandleSAMLResponse) for the full LoginResponseDTO. Each code is single-use.
-func (s *federationService) ExchangeSAMLCode(ctx context.Context, code string) (*LoginResponseDTO, error) {
-	if code == "" {
-		return nil, apperror.NewValidation("code is required")
+// ExchangeSAMLCode redeems a SAML exchange code (issued by HandleSAMLResponse)
+// for the user's tokens. The code is single-use (GETDEL), only valid for the
+// client it was issued to, and only with the PKCE verifier for the challenge
+// sent at initiate, so a code leaked from the redirect URL is useless on its
+// own (IDP-017).
+func (s *federationService) ExchangeSAMLCode(ctx context.Context, in SAMLExchangeInput) (*LoginResponseDTO, error) {
+	if in.Code == "" || in.ClientID == "" || in.CodeVerifier == "" {
+		return nil, apperror.NewValidation("code, client_id and code_verifier are required")
 	}
-	key := samlExchangeKeyPrefix + code
-	var resp LoginResponseDTO
-	if err := s.samlStore.GetSession(ctx, key, &resp); err != nil {
+	var grant samlExchangeGrant
+	if err := s.samlStore.GetDelSession(ctx, samlExchangeKeyPrefix+in.Code, &grant); err != nil {
 		return nil, apperror.NewUnauthorized("SAML exchange code not found or expired")
 	}
-	_ = s.samlStore.DeleteSession(ctx, key)
-	return &resp, nil
+	if grant.ClientID != in.ClientID {
+		return nil, apperror.NewUnauthorized("SAML exchange code was issued to another client")
+	}
+	if err := crypto.ValidatePKCEChallenge(in.CodeVerifier, grant.CodeChallenge, crypto.PKCEChallengeMethodS256); err != nil {
+		return nil, apperror.NewUnauthorized("invalid code_verifier")
+	}
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(grant.ClientID, grant.ProviderIdentifier)
+	if err != nil || client == nil {
+		return nil, apperror.NewNotFound("client not found for this provider")
+	}
+	user, err := s.userRepo.FindByID(grant.UserID)
+	if err != nil || user == nil {
+		return nil, apperror.NewUnauthorized("SAML exchange code not found or expired")
+	}
+	if err := assertUserCanAuthenticate(user); err != nil {
+		return nil, err
+	}
+	// SAML initiate takes no audience, so these tokens are addressed to the client.
+	return s.generateTokens(ctx, user, client, "", "")
 }
 
 // SAMLMetadata returns the SP metadata XML for the given provider identifier.

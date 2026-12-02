@@ -28,6 +28,7 @@ var idpSafeColumns = []string{
 	"allow_jit_provisioning",
 	"allow_registration",
 	"allow_token_federation",
+	"allow_token_exchange",
 	"config",
 	"status",
 	"is_default",

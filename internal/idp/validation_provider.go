@@ -31,6 +31,7 @@ var oidcConfigAllowedKeys = map[string]struct{}{
 	"authorization_endpoint": {},
 	"token_endpoint":         {},
 	"userinfo_endpoint":      {},
+	"allowed_tenant_ids":     {},
 }
 
 // samlConfigAllowedKeys is the exhaustive allow-list of config JSON keys for
@@ -270,6 +271,22 @@ func validateExternalProviderConfig(provider string, requireEndpoints bool) vali
 			for _, s := range scopes {
 				if !idpScopeTokenPattern.MatchString(s) {
 					return validation.NewError("validation_oidc_config", "config.scopes contains an invalid scope token: "+s)
+				}
+			}
+		}
+
+		// allowed_tenant_ids: Microsoft only; each entry an Entra tenant GUID or "*".
+		if rawTIDs, ok := keys["allowed_tenant_ids"]; ok {
+			if provider != shared.IDPProviderMicrosoft {
+				return validation.NewError("validation_oidc_config", "config.allowed_tenant_ids is only valid for the microsoft provider")
+			}
+			var tids []string
+			if err := json.Unmarshal(rawTIDs, &tids); err != nil {
+				return validation.NewError("validation_oidc_config", "config.allowed_tenant_ids must be an array of strings")
+			}
+			for _, tid := range tids {
+				if tid != "*" && !microsoftTenantIDPattern.MatchString(tid) {
+					return validation.NewError("validation_oidc_config", "config.allowed_tenant_ids entries must be tenant GUIDs or \"*\": "+tid)
 				}
 			}
 		}

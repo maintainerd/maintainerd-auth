@@ -53,6 +53,31 @@ func (f *fakeSAMLStore) DeleteSession(_ context.Context, key string) error {
 	return nil
 }
 
+func (f *fakeSAMLStore) SetSessionNX(_ context.Context, key string, value any, _ time.Duration) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.data[key]; ok {
+		return false, nil
+	}
+	b, err := json.Marshal(value)
+	if err != nil {
+		return false, err
+	}
+	f.data[key] = b
+	return true, nil
+}
+
+func (f *fakeSAMLStore) GetDelSession(_ context.Context, key string, dest any) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.data[key]
+	if !ok {
+		return errors.New("not found")
+	}
+	delete(f.data, key)
+	return json.Unmarshal(b, dest)
+}
+
 // ---------------------------------------------------------------------------
 // F1: SAML redirect_uri must match a client's registered redirect URIs.
 // ---------------------------------------------------------------------------
@@ -148,7 +173,7 @@ func TestSAMLEmailDomainAllowed(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestSAMLRelayStateRoundTripCarriesRequestID(t *testing.T) {
-	token, err := newSAMLRelayState("prov", "client-abc", "https://app.example.com/cb", "req-id-123")
+	token, err := newSAMLRelayState("prov", "client-abc", "https://app.example.com/cb", "req-id-123", "")
 	require.NoError(t, err)
 
 	rs, err := verifyRelayState(token)

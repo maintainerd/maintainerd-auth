@@ -3,7 +3,7 @@ package app
 import (
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/gorm"
 )
 
@@ -33,31 +33,21 @@ func (r *iamTenantRepo) WithTx(tx *gorm.DB) iam.TenantRepository {
 
 type iamUserRepo struct {
 	*database.BaseRepository[iam.User]
+	// perms is the one effective-permissions query (user.UserRepository), so the
+	// iam escalation guards and the user ones cannot drift apart (ARC-005).
+	perms user.UserRepository
 }
 
-func newIAMUserRepo(db *gorm.DB) iam.UserRepository {
-	return &iamUserRepo{database.NewBaseRepository[iam.User](db, "user_uuid", "user_id")}
+func newIAMUserRepo(db *gorm.DB, users user.UserRepository) iam.UserRepository {
+	return &iamUserRepo{database.NewBaseRepository[iam.User](db, "user_uuid", "user_id"), users}
 }
 
 func (r *iamUserRepo) WithTx(tx *gorm.DB) iam.UserRepository {
-	return &iamUserRepo{r.BaseRepository.WithTx(tx)}
+	return &iamUserRepo{r.BaseRepository.WithTx(tx), r.perms.WithTx(tx)}
 }
 
 // EffectivePermissionNames resolves what the user can actually do in a tenant
-// right now. Every hop is filtered the same way the request auth context is
-// filtered, so the escalation guard cannot be satisfied by a role or permission
-// that has been deleted or deactivated.
+// right now; see user.UserRepository.EffectivePermissionNames.
 func (r *iamUserRepo) EffectivePermissionNames(userID, tenantID int64) ([]string, error) {
-	var names []string
-	err := r.DB().
-		Table("user_roles").
-		Joins("JOIN roles ON roles.role_id = user_roles.role_id").
-		Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
-		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
-		Where("user_roles.user_id = ?", userID).
-		Where("roles.tenant_id = ? AND roles.deleted_at IS NULL AND roles.status = ?", tenantID, shared.StatusActive).
-		Where("permissions.deleted_at IS NULL AND permissions.status = ?", shared.StatusActive).
-		Distinct().
-		Pluck("permissions.name", &names).Error
-	return names, err
+	return r.perms.EffectivePermissionNames(userID, tenantID)
 }

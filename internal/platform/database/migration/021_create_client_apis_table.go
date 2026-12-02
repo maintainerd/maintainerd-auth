@@ -44,8 +44,6 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_client_apis_uuid ON client_apis (client_api_uuid);
-CREATE INDEX IF NOT EXISTS idx_client_apis_client_id ON client_apis (client_id);
 CREATE INDEX IF NOT EXISTS idx_client_apis_api_id ON client_apis (api_id);
 -- DAT-001: target of the composite (tenant_id, client_api_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.

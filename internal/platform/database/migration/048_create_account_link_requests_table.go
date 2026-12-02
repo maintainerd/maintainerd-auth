@@ -39,5 +39,10 @@ CREATE INDEX IF NOT EXISTS idx_account_link_requests_existing_user
     ON account_link_requests (existing_user_id, status);
 CREATE INDEX IF NOT EXISTS idx_account_link_requests_expires_at
     ON account_link_requests (expires_at) WHERE status = 'pending';
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_account_link_requests_identity_provider_id_fk ON account_link_requests (identity_provider_id);
+CREATE INDEX IF NOT EXISTS idx_account_link_requests_tenant_id_fk ON account_link_requests (tenant_id);
 `).Error
 }

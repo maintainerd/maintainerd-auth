@@ -29,5 +29,9 @@ CREATE INDEX IF NOT EXISTS idx_user_consents_created_at ON user_consents (create
 CREATE UNIQUE INDEX IF NOT EXISTS uq_user_consents_accepted_version
     ON user_consents (user_id, consent_type, policy_version)
     WHERE accepted = TRUE;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_user_consents_tenant_id_fk ON user_consents (tenant_id);
 `).Error
 }

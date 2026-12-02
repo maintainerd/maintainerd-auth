@@ -79,17 +79,20 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_profiles_uuid ON profiles (profile_uuid);
 CREATE INDEX IF NOT EXISTS idx_profiles_user_id ON profiles (user_id);
 CREATE INDEX IF NOT EXISTS idx_profiles_first_last_name ON profiles (first_name, last_name) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_profiles_display_name ON profiles (display_name);
 CREATE INDEX IF NOT EXISTS idx_profiles_created_at ON profiles (created_at);
-CREATE INDEX IF NOT EXISTS idx_profiles_deleted_at ON profiles (deleted_at) WHERE deleted_at IS NULL;
 -- At most one default profile per user, enforced at the DB level. The partial
 -- predicate scopes uniqueness to live rows, so soft-deleting a default frees the
 -- slot for another profile to be promoted. Also serves the "find default by user"
 -- lookup (WHERE user_id = ? AND is_default = true).
 CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_one_default_per_user ON profiles (user_id) WHERE is_default AND deleted_at IS NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_profiles_created_by_fk ON profiles (created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_profiles_updated_by_fk ON profiles (updated_by) WHERE updated_by IS NOT NULL;
 `
 	return db.Exec(sql).Error
 }

@@ -54,7 +54,11 @@ END$$;
 -- ADD INDEXES
 -- Consent lookups always carry (user_id, client_id), which the unique
 -- constraint uq_oauth_consent_user_client already covers.
-CREATE INDEX IF NOT EXISTS idx_oauth_consent_grants_scopes ON oauth_consent_grants USING GIN (scopes);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_consent_grants_client_id_fk ON oauth_consent_grants (client_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_consent_grants_tenant_id_fk ON oauth_consent_grants (tenant_id);
 `
 	return db.Exec(sql).Error
 }

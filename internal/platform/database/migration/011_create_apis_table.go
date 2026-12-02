@@ -77,12 +77,15 @@ CREATE INDEX IF NOT EXISTS idx_apis_tenant_created_at ON apis (tenant_id, create
 -- service.
 CREATE INDEX IF NOT EXISTS idx_apis_tenant_service ON apis (tenant_id, service_id) WHERE deleted_at IS NULL;
 
--- tenant_id alone stays for the ON DELETE CASCADE, which touches soft-deleted rows
--- that no partial index can serve.
-CREATE INDEX IF NOT EXISTS idx_apis_tenant_id ON apis (tenant_id);
+-- The ON DELETE CASCADE on tenant_id (soft-deleted rows included) is served by
+-- the non-partial unique below, which leads with tenant_id.
 -- DAT-001: target of the composite (tenant_id, api_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_apis_tenant_pk ON apis (tenant_id, api_id);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_apis_service_id_fk ON apis (service_id);
 `
 	return db.Exec(sql).Error
 }

@@ -88,14 +88,17 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_invites_uuid ON invites (invite_uuid);
 CREATE INDEX IF NOT EXISTS idx_invites_tenant_id ON invites (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_invites_client_id ON invites (client_id);
 CREATE INDEX IF NOT EXISTS idx_invites_registration_flow_id ON invites (registration_flow_id);
 CREATE INDEX IF NOT EXISTS idx_invites_tenant_email ON invites (tenant_id, invited_email) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_invites_invited_by_user_id ON invites (invited_by_user_id);
 CREATE INDEX IF NOT EXISTS idx_invites_created_at ON invites (created_at);
-CREATE INDEX IF NOT EXISTS idx_invites_deleted_at ON invites (deleted_at) WHERE deleted_at IS NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_invites_created_by_fk ON invites (created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_invites_updated_by_fk ON invites (updated_by) WHERE updated_by IS NOT NULL;
 `
 	return db.Exec(sql).Error
 }

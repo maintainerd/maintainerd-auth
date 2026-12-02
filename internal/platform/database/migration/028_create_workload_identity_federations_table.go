@@ -82,5 +82,10 @@ CREATE INDEX IF NOT EXISTS idx_workload_identity_federations_issuer
 
 CREATE INDEX IF NOT EXISTS idx_workload_identity_federations_client
     ON workload_identity_federations (client_id) WHERE deleted_at IS NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_workload_identity_federations_client_id_fk ON workload_identity_federations (client_id);
+CREATE INDEX IF NOT EXISTS idx_workload_identity_federations_tenant_id_fk ON workload_identity_federations (tenant_id);
 `).Error
 }

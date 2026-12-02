@@ -67,11 +67,13 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_oauth_auth_codes_code_hash ON oauth_authorization_codes (code_hash);
 CREATE INDEX IF NOT EXISTS idx_oauth_auth_codes_expires ON oauth_authorization_codes (expires_at);
 CREATE INDEX IF NOT EXISTS idx_oauth_auth_codes_user_id ON oauth_authorization_codes (user_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_auth_codes_client_user ON oauth_authorization_codes (client_id, user_id);
-CREATE INDEX IF NOT EXISTS idx_oauth_authorization_codes_scope ON oauth_authorization_codes USING GIN (scope);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_authorization_codes_tenant_id_fk ON oauth_authorization_codes (tenant_id);
 `
 	return db.Exec(sql).Error
 }

@@ -40,9 +40,11 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_tenant_event_types_uuid ON tenant_event_types (tenant_event_type_uuid);
-CREATE INDEX IF NOT EXISTS idx_tenant_event_types_tenant_id ON tenant_event_types (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_tenant_event_types_tenant_enabled ON tenant_event_types (tenant_id, enabled);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_tenant_event_types_event_type_id_fk ON tenant_event_types (event_type_id);
 `
 
 	return db.Exec(sql).Error

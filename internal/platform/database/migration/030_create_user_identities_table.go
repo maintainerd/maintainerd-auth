@@ -95,9 +95,7 @@ END$$;
 CREATE INDEX IF NOT EXISTS idx_user_identities_idp_id ON user_identities (identity_provider_id);
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_user_identities_uuid ON user_identities (user_identity_uuid);
 CREATE INDEX IF NOT EXISTS idx_user_identities_user_id ON user_identities (user_id);
-CREATE INDEX IF NOT EXISTS idx_user_identities_tenant_id ON user_identities (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_user_identities_created_at ON user_identities (created_at);
 CREATE INDEX IF NOT EXISTS idx_user_identities_idp_provider ON user_identities (identity_provider_id, provider);
 `

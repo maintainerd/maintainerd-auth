@@ -34,5 +34,11 @@ CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_user
     ON data_erasure_requests (user_id);
 CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_scheduled_at
     ON data_erasure_requests (scheduled_at) WHERE status = 'pending';
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_requested_by_admin_id_fk ON data_erasure_requests (requested_by_admin_id) WHERE requested_by_admin_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_requested_by_user_id_fk ON data_erasure_requests (requested_by_user_id) WHERE requested_by_user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_tenant_id_fk ON data_erasure_requests (tenant_id);
 `).Error
 }

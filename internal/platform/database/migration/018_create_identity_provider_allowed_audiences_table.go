@@ -36,13 +36,15 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_idp_allowed_audiences_uuid
-    ON identity_provider_allowed_audiences (identity_provider_allowed_audience_uuid);
 -- one audience per IdP, soft-delete aware
 CREATE UNIQUE INDEX IF NOT EXISTS uq_idp_allowed_audience
     ON identity_provider_allowed_audiences (identity_provider_id, audience) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_idp_allowed_audiences_provider
     ON identity_provider_allowed_audiences (identity_provider_id);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_identity_provider_allowed_audiences_tenant_id_fk ON identity_provider_allowed_audiences (tenant_id);
 `
 	return db.Exec(sql).Error
 }

@@ -86,15 +86,17 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_oauth_refresh_token_hash    ON oauth_refresh_tokens (token_hash);
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_family        ON oauth_refresh_tokens (family_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_user_client   ON oauth_refresh_tokens (user_id, client_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_expires       ON oauth_refresh_tokens (expires_at);
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_revoked       ON oauth_refresh_tokens (is_revoked) WHERE is_revoked = FALSE;
-CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_scope  ON oauth_refresh_tokens USING GIN (scope);
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_active ON oauth_refresh_tokens (user_id, client_id) WHERE is_revoked = false;
-CREATE INDEX IF NOT EXISTS idx_oauth_refresh_amr           ON oauth_refresh_tokens USING GIN (amr);
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_session       ON oauth_refresh_tokens (user_session_uuid) WHERE user_session_uuid IS NOT NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_client_id_fk ON oauth_refresh_tokens (client_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_tenant_id_fk ON oauth_refresh_tokens (tenant_id);
 `
 	return db.Exec(sql).Error
 }

@@ -24,16 +24,13 @@ CREATE TABLE IF NOT EXISTS tenants (
 );
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_tenants_uuid ON tenants (tenant_uuid);
 -- name is the unique, DNS-safe subdomain slug ({tenant}.auth.maintainerd.local).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_name ON tenants (name) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_tenants_status ON tenants (status);
 CREATE INDEX IF NOT EXISTS idx_tenants_is_system ON tenants (is_system);
 -- Singleton guarantee: at most one live system tenant can ever exist (the root).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_single_system ON tenants (is_system) WHERE is_system = TRUE AND deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_tenants_metadata ON tenants USING GIN (metadata);
 CREATE INDEX IF NOT EXISTS idx_tenants_created_at ON tenants (created_at);
-CREATE INDEX IF NOT EXISTS idx_tenants_deleted_at ON tenants (deleted_at) WHERE deleted_at IS NULL;
 `
 	return db.Exec(sql).Error
 }

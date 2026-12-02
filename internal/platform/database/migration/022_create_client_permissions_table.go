@@ -44,8 +44,6 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_client_permissions_uuid ON client_permissions (client_permission_uuid);
-CREATE INDEX IF NOT EXISTS idx_client_permissions_client_api_id ON client_permissions (client_api_id);
 CREATE INDEX IF NOT EXISTS idx_client_permissions_permission_id ON client_permissions (permission_id);
 -- DAT-001: a link row has no tenant of its own, so it takes its parent's on
 -- insert and the composite foreign keys reject a link whose two sides live in

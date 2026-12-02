@@ -61,12 +61,15 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_sms_templates_uuid ON sms_templates (sms_template_uuid);
 CREATE INDEX IF NOT EXISTS idx_sms_templates_tenant_id ON sms_templates (tenant_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_sms_templates_tenant_name ON sms_templates (tenant_id, name) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_sms_templates_status ON sms_templates (status);
 CREATE INDEX IF NOT EXISTS idx_sms_templates_created_at ON sms_templates (created_at);
-CREATE INDEX IF NOT EXISTS idx_sms_templates_deleted_at ON sms_templates (deleted_at) WHERE deleted_at IS NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_sms_templates_created_by_fk ON sms_templates (created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_sms_templates_updated_by_fk ON sms_templates (updated_by) WHERE updated_by IS NOT NULL;
 `
 
 	return db.Exec(sql).Error

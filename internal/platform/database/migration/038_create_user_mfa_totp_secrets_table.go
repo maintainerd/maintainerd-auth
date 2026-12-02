@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS user_mfa_totp_secrets (
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_user_mfa_totp_secrets_user_id ON user_mfa_totp_secrets(user_id);
-CREATE INDEX IF NOT EXISTS idx_user_mfa_totp_secrets_user_id ON user_mfa_totp_secrets(user_id);
 
 -- Keep users.is_totp_enabled / first_mfa_enrolled_at in sync. Fires on
 -- INSERT/UPDATE/DELETE because a pending secret is inserted (is_enabled=false)

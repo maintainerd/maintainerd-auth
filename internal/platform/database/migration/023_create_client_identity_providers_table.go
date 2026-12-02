@@ -53,8 +53,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_client_identity_providers_pair
 CREATE UNIQUE INDEX IF NOT EXISTS uq_client_identity_providers_default
     ON client_identity_providers (client_id)
     WHERE is_default = TRUE AND deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_client_identity_providers_uuid
-    ON client_identity_providers (client_identity_provider_uuid);
 CREATE INDEX IF NOT EXISTS idx_client_identity_providers_client
     ON client_identity_providers (client_id)
     WHERE deleted_at IS NULL;
@@ -65,6 +63,10 @@ CREATE INDEX IF NOT EXISTS idx_client_identity_providers_idp
 CREATE INDEX IF NOT EXISTS idx_client_identity_providers_enabled
     ON client_identity_providers (enabled)
     WHERE enabled = TRUE AND deleted_at IS NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_client_identity_providers_client_id_fk ON client_identity_providers (client_id);
 `
 	return db.Exec(sql).Error
 }

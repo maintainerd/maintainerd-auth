@@ -68,11 +68,9 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_email_config_uuid ON email_config (email_config_uuid);
 CREATE INDEX IF NOT EXISTS idx_email_config_tenant_id ON email_config (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_email_config_status ON email_config (status);
 CREATE INDEX IF NOT EXISTS idx_email_config_created_at ON email_config (created_at);
-CREATE INDEX IF NOT EXISTS idx_email_config_deleted_at ON email_config (deleted_at) WHERE deleted_at IS NULL;
 `
 
 	return db.Exec(sql).Error

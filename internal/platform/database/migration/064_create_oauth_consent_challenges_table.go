@@ -60,9 +60,13 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_uuid ON oauth_consent_challenges (oauth_consent_challenge_uuid);
 CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_expires ON oauth_consent_challenges (expires_at);
-CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_scope ON oauth_consent_challenges USING GIN (scope);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_client_id_fk ON oauth_consent_challenges (client_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_tenant_id_fk ON oauth_consent_challenges (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_user_id_fk ON oauth_consent_challenges (user_id);
 `
 	return db.Exec(sql).Error
 }

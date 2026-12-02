@@ -70,13 +70,16 @@ BEGIN
 END$$;
 
 -- CREATE INDEXES
-CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_uuid ON ip_restriction_rules (ip_restriction_rule_uuid);
 CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_tenant_id ON ip_restriction_rules (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_type ON ip_restriction_rules (type);
 CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_status ON ip_restriction_rules (status);
 CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_ip_address ON ip_restriction_rules (ip_address);
 CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_created_at ON ip_restriction_rules (created_at);
-CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_deleted_at ON ip_restriction_rules (deleted_at) WHERE deleted_at IS NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_created_by_fk ON ip_restriction_rules (created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_updated_by_fk ON ip_restriction_rules (updated_by) WHERE updated_by IS NOT NULL;
 `
 
 	return db.Exec(sql).Error

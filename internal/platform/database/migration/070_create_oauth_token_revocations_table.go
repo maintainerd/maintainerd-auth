@@ -23,5 +23,10 @@ CREATE INDEX IF NOT EXISTS idx_oauth_token_revocations_tenant_jti
     ON oauth_token_revocations (tenant_id, jti);
 CREATE INDEX IF NOT EXISTS idx_oauth_token_revocations_expires_at
     ON oauth_token_revocations (expires_at);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_token_revocations_revoked_by_client_id_fk ON oauth_token_revocations (revoked_by_client_id) WHERE revoked_by_client_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_oauth_token_revocations_revoked_by_user_id_fk ON oauth_token_revocations (revoked_by_user_id) WHERE revoked_by_user_id IS NOT NULL;
 `).Error
 }

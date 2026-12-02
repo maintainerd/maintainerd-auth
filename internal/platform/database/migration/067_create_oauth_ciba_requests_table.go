@@ -59,12 +59,14 @@ BEGIN
 END$$;
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_uuid       ON oauth_ciba_requests (oauth_ciba_request_uuid);
 CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_client_id  ON oauth_ciba_requests (client_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_user_id    ON oauth_ciba_requests (user_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_expires_at ON oauth_ciba_requests (expires_at);
 CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_status     ON oauth_ciba_requests (status);
-CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_scope      ON oauth_ciba_requests USING GIN (scope);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_tenant_id_fk ON oauth_ciba_requests (tenant_id);
 `
 	return db.Exec(sql).Error
 }

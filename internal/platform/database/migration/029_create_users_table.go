@@ -50,8 +50,6 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- ADD INDEXES
-CREATE INDEX IF NOT EXISTS idx_users_uuid ON users (user_uuid);
-CREATE INDEX IF NOT EXISTS idx_users_tenant_id ON users (tenant_id);
 -- Tenant-scoped uniqueness: users are isolated per tenant, so the same email
 -- or username may exist independently in different tenants ("separate worlds").
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, username) WHERE deleted_at IS NULL;
@@ -62,7 +60,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, lower(email)) WHERE deleted_at IS NULL AND email IS NOT NULL AND email <> '';
 CREATE INDEX IF NOT EXISTS idx_users_tenant_phone ON users (tenant_id, phone) WHERE deleted_at IS NULL AND phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at);
-CREATE INDEX IF NOT EXISTS idx_users_deleted_at ON users (deleted_at) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_password_changed_at ON users(password_changed_at)
     WHERE password_changed_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_temporary_password_expires_at ON users(temporary_password_expires_at)
@@ -109,6 +106,11 @@ BEGIN
                 t, 'fk_' || t || '_updated_by'
             );
         END IF;
+        -- DAT-015: index the audit columns so a user delete's SET NULL is a lookup.
+        EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I (created_by) WHERE created_by IS NOT NULL',
+            'idx_' || t || '_created_by_fk', t);
+        EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I (updated_by) WHERE updated_by IS NOT NULL',
+            'idx_' || t || '_updated_by_fk', t);
     END LOOP;
 END$$;
 
@@ -190,6 +192,11 @@ $$ LANGUAGE plpgsql;
 -- DAT-001: target of the composite (tenant_id, user_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_pk ON users (tenant_id, user_id);
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_users_created_by_fk ON users (created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_users_updated_by_fk ON users (updated_by) WHERE updated_by IS NOT NULL;
 `
 	return db.Exec(sql).Error
 }

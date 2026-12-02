@@ -54,5 +54,12 @@ CREATE INDEX IF NOT EXISTS idx_user_sessions_client_id
     ON user_sessions (client_id) WHERE revoked_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_user_sessions_idp_session_id
     ON user_sessions (idp_session_id) WHERE idp_session_id IS NOT NULL;
+
+-- DAT-015: every foreign key leads an index, so a parent delete's
+-- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
+CREATE INDEX IF NOT EXISTS idx_user_sessions_client_id_fk ON user_sessions (client_id) WHERE client_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_user_sessions_identity_provider_id_fk ON user_sessions (identity_provider_id) WHERE identity_provider_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_user_sessions_tenant_id_fk ON user_sessions (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id_fk ON user_sessions (user_id);
 `).Error
 }

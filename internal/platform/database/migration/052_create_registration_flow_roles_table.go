@@ -45,7 +45,6 @@ END$$;
 
 -- ADD INDEXES
 -- registration_flow_role_uuid is declared UNIQUE above, which already indexes it.
-CREATE INDEX IF NOT EXISTS idx_registration_flow_roles_registration_flow_id ON registration_flow_roles (registration_flow_id);
 CREATE INDEX IF NOT EXISTS idx_registration_flow_roles_role_id ON registration_flow_roles (role_id);
 -- DAT-001: a link row has no tenant of its own, so it takes its parent's on
 -- insert and the composite foreign keys reject a link whose two sides live in

@@ -32,6 +32,7 @@ func TestNormalizeControlActions(t *testing.T) {
 	t.Run("a bare wildcard is refused, not honoured", func(t *testing.T) {
 		assert.Equal(t, seeder.DefaultControlActions, normalizeControlActions([]string{"*"}))
 		assert.Equal(t, seeder.DefaultControlActions, normalizeControlActions([]string{"*:*"}))
+		assert.Equal(t, seeder.DefaultControlActions, normalizeControlActions([]string{"**", "*:**", "**:*"}))
 		assert.Equal(t, []string{"tenant:*"}, normalizeControlActions([]string{"tenant:*", "*"}))
 	})
 

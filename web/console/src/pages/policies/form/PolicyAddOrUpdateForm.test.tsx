@@ -120,7 +120,7 @@ describe("PolicyAddOrUpdateForm", () => {
           version: "1.0.0",
           status: "active",
           document: expect.objectContaining({
-            version: "1.0.0",
+            version: "v1",
             statement: expect.any(Array),
           }),
         }),

@@ -817,7 +817,7 @@ func (s *policyService) enforceMRNTenantBoundary(ctx context.Context, tenantID i
 	for _, stmt := range doc.Statement {
 		for _, raw := range stmt.Resource {
 			res := strings.TrimSpace(raw)
-			if res == "*" {
+			if IsUniversalPattern(res) {
 				isSystem, err := resolveOwnerIsSystem()
 				if err != nil {
 					return err

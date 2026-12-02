@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -258,4 +259,51 @@ func TestValidatePolicyDocumentStructure(t *testing.T) {
 		err := validatePolicyDocumentStructure(doc)
 		require.Error(t, err)
 	})
+}
+
+// IAM-010: a document is decoded strictly, versioned v1 and bounded, so what
+// the author wrote is exactly what the evaluator enforces.
+func TestValidatePolicyDocumentStructure_Strict(t *testing.T) {
+	refused := map[string]string{
+		"condition":         `{"version":"v1","statement":[{"effect":"allow","action":["x:read"],"resource":["y"],"condition":{"IpAddress":{}}}]}`,
+		"not_action":        `{"version":"v1","statement":[{"effect":"deny","not_action":["x:read"],"action":["x:*"],"resource":["y"]}]}`,
+		"principal":         `{"version":"v1","statement":[{"effect":"allow","principal":"svc","action":["x:read"],"resource":["y"]}]}`,
+		"top-level key":     `{"version":"v1","id":"p","statement":[{"effect":"allow","action":["x:read"],"resource":["y"]}]}`,
+		"aws version":       `{"version":"2012-10-17","statement":[{"effect":"allow","action":["x:read"],"resource":["y"]}]}`,
+		"row version":       `{"version":"1.0.0","statement":[{"effect":"allow","action":["x:read"],"resource":["y"]}]}`,
+		"blank action":      `{"version":"v1","statement":[{"effect":"allow","action":[" "],"resource":["y"]}]}`,
+		"action with space": `{"version":"v1","statement":[{"effect":"allow","action":["x: read"],"resource":["y"]}]}`,
+	}
+	for name, doc := range refused {
+		t.Run(name, func(t *testing.T) {
+			require.Error(t, validatePolicyDocumentStructure(datatypes.JSON(doc)))
+		})
+	}
+
+	t.Run("too many statements", func(t *testing.T) {
+		stmts := make([]string, maxPolicyStatements+1)
+		for i := range stmts {
+			stmts[i] = `{"effect":"allow","action":["x:read"],"resource":["y"]}`
+		}
+		doc := `{"version":"v1","statement":[` + strings.Join(stmts, ",") + `]}`
+		require.Error(t, validatePolicyDocumentStructure(datatypes.JSON(doc)))
+	})
+
+	t.Run("document too large", func(t *testing.T) {
+		doc := `{"version":"v1","statement":[{"effect":"allow","action":["x:read"],"resource":["` + strings.Repeat("a", maxPolicyDocumentBytes) + `"]}]}`
+		require.Error(t, validatePolicyDocumentStructure(datatypes.JSON(doc)))
+	})
+
+	t.Run("valid v1 document passes", func(t *testing.T) {
+		require.NoError(t, validatePolicyDocumentStructure(validPolicyDoc()))
+	})
+}
+
+func TestIsUniversalPattern(t *testing.T) {
+	for _, p := range []string{"*", "**", "***", "*:*", "*:**", "/*", " ** "} {
+		assert.True(t, IsUniversalPattern(p), p)
+	}
+	for _, p := range []string{"", "/", "user:*", "auth:*", "mrn:*", "/maintainerd.auth.v1.X/*"} {
+		assert.False(t, IsUniversalPattern(p), p)
+	}
 }

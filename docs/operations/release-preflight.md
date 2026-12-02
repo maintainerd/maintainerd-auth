@@ -44,6 +44,6 @@ See [Production Edge & Security Hardening](edge-and-security-hardening.md).
 - [ ] **Non-root secrets readable:** container runs as uid 65532 and boots clean; mounted Secret/cert volumes use `defaultMode: 0440` (or secrets come from env / a secret manager). No `permission denied` on gRPC/TLS material.
 - [ ] **Forwarded headers trusted from the edge only:** `X-Forwarded-Proto`/`-For` forwarded by the edge; `TRUSTED_PROXY_CIDRS` set to the edge range; `TRUST_ALL_PROXIES` is **not** set in prod.
 - [ ] **Port exposure split:** only `:8081` (data API) and `:3001` (identity) are internet-facing; `:8080` (control), `:3000` (console), `:8082` (metrics), `:50051` (gRPC) are private/VPN-only.
-- [ ] **Hardened securityContext** applied (`runAsNonRoot`, `readOnlyRootFilesystem` + `/tmp` emptyDir, drop `ALL` caps, `seccompProfile: RuntimeDefault`), `DB_SSLMODE=require`, `REDIS_TLS=true`.
+- [ ] **Hardened securityContext** applied (`runAsNonRoot`, `readOnlyRootFilesystem` + `/tmp` emptyDir, drop `ALL` caps, `seccompProfile: RuntimeDefault`), `DB_SSLMODE=verify-full` (`require` encrypts without checking the certificate), `REDIS_TLS=true` or a `rediss://` `REDIS_ADDR`.
 
 Sign-off: _name / date / commit SHA_ recorded in the GitHub release notes. Only tag `v0.1.0` once every box above is checked.

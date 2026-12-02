@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/retry"
@@ -16,8 +17,8 @@ import (
 // reachable (retrying with exponential backoff), enforces SSL in production,
 // applies connection-pool limits, and registers the OTel plugin.
 func InitDB(ctx context.Context) (*gorm.DB, error) {
-	if AppEnv == "production" && DBSSLMode == "disable" {
-		return nil, fmt.Errorf("database SSL is disabled (DB_SSLMODE=disable) — not allowed in production")
+	if err := checkDBSSLMode(AppEnv, DBSSLMode); err != nil {
+		return nil, err
 	}
 
 	// gorm.Open with the postgres driver is lazy — it does not dial the server.
@@ -64,12 +65,37 @@ func InitDB(ctx context.Context) (*gorm.DB, error) {
 	return db, nil
 }
 
+// checkDBSSLMode refuses, in production, the sslmodes that can fall back to
+// plaintext under an active attacker (disable, allow, prefer). "require"
+// encrypts without verifying the server certificate: allowed, but warned about;
+// verify-full is the setting to use (PLT-020).
+func checkDBSSLMode(appEnv, mode string) error {
+	if appEnv != "production" {
+		return nil
+	}
+	switch mode {
+	case "verify-full", "verify-ca":
+		return nil
+	case "require":
+		slog.Warn("DB_SSLMODE=require encrypts but does not verify the database certificate; use verify-full in production")
+		return nil
+	default:
+		return fmt.Errorf("DB_SSLMODE=%q can fall back to plaintext; production needs verify-full (or verify-ca / require)", mode)
+	}
+}
+
 func GetDBConnectionString() string {
-	// The `options` value contains a space, so it must be single-quoted in the
-	// keyword/value DSN — otherwise the driver splits it and Postgres receives a
-	// bare `-c` (FATAL: invalid command-line argument for server process: -c).
+	// Every value is quoted and escaped: a generated password containing a
+	// space, quote or backslash broke the keyword/value DSN (PLT-020). The
+	// `options` value has a space, so it needs the quotes anyway.
 	return fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s options='-c statement_timeout=%d'",
-		DBHost, DBPort, DBUser, DBPassword, DBName, DBSSLMode, DBStatementTimeoutMs,
+		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s options=%s",
+		dsnQuote(DBHost), dsnQuote(DBPort), dsnQuote(DBUser), dsnQuote(DBPassword), dsnQuote(DBName), dsnQuote(DBSSLMode),
+		dsnQuote(fmt.Sprintf("-c statement_timeout=%d", DBStatementTimeoutMs)),
 	)
+}
+
+// dsnQuote single-quotes a libpq keyword/value DSN value, escaping \ and '.
+func dsnQuote(v string) string {
+	return "'" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(v) + "'"
 }

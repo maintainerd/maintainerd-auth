@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
 // OAuthTokenHandler handles the OAuth 2.0 token, revocation, and
@@ -74,7 +74,7 @@ func (h *OAuthTokenHandler) Token(w http.ResponseWriter, r *http.Request) {
 	// token carried no cnf.jkt. A client that asked for DPoP got an unbound bearer
 	// token and no error.
 	if dpopProof != "" {
-		requestURL := config.AppPublicHostname + "/api/v1/oauth/token"
+		requestURL := middleware.DPoPPublicURL(r, "/api/v1/oauth/token")
 		claims, err := dpop.ValidateProof(r.Context(), dpopProof, "POST", requestURL, "", h.dpopStore)
 		if err != nil {
 			if h.nonceManager != nil {

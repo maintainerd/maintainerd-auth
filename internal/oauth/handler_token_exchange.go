@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
@@ -98,7 +97,7 @@ func (h *OAuthTokenExchangeHandler) Exchange(w http.ResponseWriter, r *http.Requ
 	// A DPoP proof, as at the token endpoint: it lets a DPoP-bound subject token
 	// be exchanged and binds the result to the same key (OAU-038).
 	if proof := r.Header.Get("DPoP"); proof != "" {
-		claims, err := dpop.ValidateProof(r.Context(), proof, "POST", config.AppPublicHostname+"/api/v1/oauth/token", "", h.dpopStore)
+		claims, err := dpop.ValidateProof(r.Context(), proof, "POST", middleware.DPoPPublicURL(r, "/api/v1/oauth/token"), "", h.dpopStore)
 		if err != nil {
 			(&apperror.OAuthError{Code: "invalid_dpop_proof", Description: err.Error(), StatusCode: http.StatusBadRequest}).WriteJSON(w)
 			return

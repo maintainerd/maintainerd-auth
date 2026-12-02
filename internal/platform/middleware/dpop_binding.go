@@ -3,7 +3,10 @@ package middleware
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -34,6 +37,23 @@ var (
 // enforcement below fails closed rather than degrading to bearer semantics, since
 // silently accepting a bound token without its proof is exactly the theft scenario
 // DPoP exists to prevent.
+// DPoPPublicURL is the URL a DPoP proof's htu must name for path on request r.
+// It is the public API URL, except when the request arrived through one of
+// this deployment's frontend hosts (a tenant identity or console subdomain that
+// proxies /api/ same-origin, keeping Host): the browser signed that origin, so
+// that origin is expected. Before, only APP_PUBLIC_HOSTNAME matched and a SPA
+// on a tenant host could never present a valid proof (TOK-012). Any host
+// outside the deployment still gets the public URL.
+func DPoPPublicURL(r *http.Request, path string) string {
+	base := strings.TrimRight(config.AppPublicHostname, "/")
+	if _, _, _, ok := shared.ResolveTenantHost(r.Host); ok {
+		if u, err := url.Parse(base); err == nil && u.Scheme != "" {
+			base = u.Scheme + "://" + r.Host
+		}
+	}
+	return base + path
+}
+
 func ConfigureDPoPBinding(validator DPoPBindingValidator, requestURL func(*http.Request) string) {
 	dpopBindingValidator = validator
 	dpopRequestURL = requestURL

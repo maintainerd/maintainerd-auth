@@ -583,7 +583,9 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 				UserID:    storedToken.UserID,
 				TenantID:  client.TenantID,
 				Scope:     parseScopeFields(scope),
-				ExpiresAt: time.Now().Add(rtTTL),
+				// Rotation slides the TTL but never past the family's end (OAU-026).
+				ExpiresAt:         refreshExpiry(rtTTL, storedToken.AbsoluteExpiresAt),
+				AbsoluteExpiresAt: storedToken.AbsoluteExpiresAt,
 				// Both bindings are properties of the family, not of the individual
 				// token — carry them across rotation so a DPoP-bound family can
 				// never silently downgrade to bearer on its next hop, and so a
@@ -1183,14 +1185,22 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 		rtHash := crypto.HashRefreshToken(rawRT)
 
 		rtTTL := s.refreshTokenTTL(client)
+		// The family ends at the session policy's absolute timeout, however often
+		// it is rotated (OAU-026).
+		var familyEnd *time.Time
+		if abs := oauthEffectiveSessionPolicy(s.securitySettingRepo, client).AbsoluteTimeoutSeconds; abs > 0 {
+			end := time.Now().Add(time.Duration(abs) * time.Second)
+			familyEnd = &end
+		}
 		newRT := &OAuthRefreshToken{
-			TokenHash: rtHash,
-			FamilyID:  uuid.New(),
-			ClientID:  client.ClientID,
-			UserID:    user.UserID,
-			TenantID:  client.TenantID,
-			Scope:     parseScopeFields(scope),
-			ExpiresAt: time.Now().Add(rtTTL),
+			TokenHash:         rtHash,
+			FamilyID:          uuid.New(),
+			ClientID:          client.ClientID,
+			UserID:            user.UserID,
+			TenantID:          client.TenantID,
+			Scope:             parseScopeFields(scope),
+			ExpiresAt:         refreshExpiry(rtTTL, familyEnd),
+			AbsoluteExpiresAt: familyEnd,
 			// RFC 9449 §5: bind the refresh token to the proofing key so a stolen
 			// token is useless without the private key that minted it.
 			DPoPJKT:         ptr.PtrOrNil(dpopThumbprint),
@@ -1248,6 +1258,15 @@ func resolveUserSub(repo UserIdentityRepository, userID, clientID int64) (string
 		return identity.Sub, nil
 	}
 	return "", fmt.Errorf("no identity found for user %d and client %d", userID, clientID)
+}
+
+// refreshExpiry is now + ttl, but never later than the family's end.
+func refreshExpiry(ttl time.Duration, familyEnd *time.Time) time.Time {
+	exp := time.Now().Add(ttl)
+	if familyEnd != nil && familyEnd.Before(exp) {
+		return *familyEnd
+	}
+	return exp
 }
 
 // refreshTokenTTL returns the refresh token TTL for the client, falling back

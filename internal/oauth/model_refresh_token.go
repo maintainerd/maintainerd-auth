@@ -40,8 +40,12 @@ type OAuthRefreshToken struct {
 	// Audience is the API identifier the family was authorized for. Refresh
 	// reuses it so the access token stays addressed to that API; nil means
 	// aud = client_id.
-	Audience  *string   `gorm:"column:audience"`
-	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime;not null"`
+	Audience *string `gorm:"column:audience"`
+	// AbsoluteExpiresAt is when the whole family ends, however often it is
+	// rotated (OAU-026). Set once at family creation and copied on rotation; nil
+	// only on rows minted before it existed.
+	AbsoluteExpiresAt *time.Time `gorm:"column:absolute_expires_at"`
+	CreatedAt         time.Time  `gorm:"column:created_at;autoCreateTime;not null"`
 
 	// Relationships
 	Client *Client `gorm:"foreignKey:ClientID;references:ClientID"`

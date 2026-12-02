@@ -43,7 +43,10 @@ CREATE TABLE IF NOT EXISTS oauth_refresh_tokens (
     -- the client after the first refresh. NULL means no API audience was asked
     -- for (aud = client_id).
     audience                 TEXT,
-    created_at              TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    -- When the whole family ends, however often it is rotated: set at family
+    -- creation from the session policy's absolute timeout, copied on rotation.
+    absolute_expires_at      TIMESTAMPTZ,
+    created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
     CONSTRAINT chk_oauth_refresh_revoked CHECK (
         (is_revoked = FALSE AND revoked_at IS NULL) OR

@@ -10,6 +10,10 @@ import (
 type Decision struct {
 	Allowed bool   `json:"allowed"`
 	Reason  string `json:"reason"`
+	// Unavailable marks a deny caused by an evaluation FAILURE (store down,
+	// unparseable policy) rather than by policy, so transports can answer with a
+	// retryable outage code instead of a permission error.
+	Unavailable bool `json:"-"`
 }
 
 // AuthzRequest is the normalized authorization question evaluated by the PDP.

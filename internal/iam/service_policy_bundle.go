@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -101,7 +103,14 @@ func (s *serviceAuthorizationService) PolicyBundle(ctx context.Context, identity
 func (s *serviceAuthorizationService) Authorize(ctx context.Context, req AuthzRequest) Decision {
 	bundle, _, err := s.PolicyBundle(ctx, ServiceIdentity{ServiceName: req.Principal, TenantID: req.TenantID})
 	if err != nil {
-		return Decision{Allowed: false, Reason: "principal bundle unavailable"}
+		var notFound *apperror.NotFoundError
+		var forbidden *apperror.ForbiddenError
+		if errors.As(err, &notFound) || errors.As(err, &forbidden) {
+			return Decision{Allowed: false, Reason: "principal bundle unavailable"}
+		}
+		slog.ErrorContext(ctx, "PDP could not resolve the principal's policy bundle",
+			"principal", req.Principal, "tenant_id", req.TenantID, "error", err)
+		return Decision{Allowed: false, Reason: "principal bundle unavailable", Unavailable: true}
 	}
 	return Evaluate(bundle.Policies, req)
 }

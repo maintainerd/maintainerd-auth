@@ -293,6 +293,9 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 			Resource:  method,
 			TenantID:  claims.TenantID,
 		})
+		if decision.Unavailable {
+			return ctx, status.Error(codes.Unavailable, "authorization decision could not be evaluated")
+		}
 		if !decision.Allowed {
 			return ctx, status.Error(codes.PermissionDenied, decision.Reason)
 		}

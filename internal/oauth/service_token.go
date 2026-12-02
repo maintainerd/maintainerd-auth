@@ -673,7 +673,14 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	// direct client_permissions for M2M tokens.
 	if s.permResolver != nil && client.ClientID > 0 {
 		perms, err := s.permResolver.ResolvePermissions(ctx, client.ClientID, apiAudience)
-		if err == nil && len(perms) > 0 {
+		if err != nil {
+			// A failure to READ the grants is an outage, as on the user path; a
+			// token without `permissions` would hide it for the token's TTL.
+			span.RecordError(err)
+			slog.ErrorContext(ctx, "client_credentials: resolving client permissions failed", "client_id", client.ClientID, "error", err)
+			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+		}
+		if len(perms) > 0 {
 			if opts.ExtraClaims == nil {
 				opts.ExtraClaims = map[string]any{}
 			}

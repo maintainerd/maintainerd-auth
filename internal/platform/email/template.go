@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	texttemplate "text/template"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -59,7 +60,9 @@ func RenderTemplate(db *gorm.DB, templateName string, tenantID int64, data any) 
 
 	var plainStr string
 	if row.BodyPlain != nil && *row.BodyPlain != "" {
-		plainTmpl, err := template.New("plain").Parse(*row.BodyPlain)
+		// The plain part is not HTML: html/template escaped "&" in signed links
+		// to "&amp;", which text-only clients then sent back verbatim (PLT-024).
+		plainTmpl, err := texttemplate.New("plain").Parse(*row.BodyPlain)
 		if err != nil {
 			return nil, err
 		}

@@ -40,13 +40,6 @@ const emailChangeChannel = "email_change"
 const emailChangeMaxFailed = 5
 const emailChangePendingEmailKey = "pending_email"
 
-// backupCodeLength matches the mfa package's mfaBackupCodeLength. Both services
-// write into user_mfa_backup_codes, so a code minted here must look and hash
-// exactly like one minted there.
-//
-//lint:ignore U1000 pre-existing
-const backupCodeLength = 10
-
 // Backup-code recovery is a two-factor exchange (password + code), so wrong
 // attempts are metered per account. The endpoint is registered outside the
 // strict auth rate-limit group, and it hands out a full token set, so without
@@ -803,26 +796,6 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 
 	span.SetStatus(codes.Ok, "")
 	return export, nil
-}
-
-// hashBackupCode hashes a backup code for storage.
-//
-// bcrypt, matching the mfa service, which writes and reads the same
-// user_mfa_backup_codes table. This used to be crypto.HashAuthorizationCode — an
-// UNSALTED SHA-256 — which broke two ways at once. Functionally: the mfa
-// verifier does a bcrypt compare and the account verifier did a SHA-256 lookup,
-// so codes issued by one path could never be redeemed by the other, while
-// /mfa/backup-codes/count happily reported them as remaining. Cryptographically:
-// an unsalted digest of a short random string is a rainbow-table lookup, and
-// these codes are full account-recovery credentials.
-//
-//lint:ignore U1000 pre-existing
-func hashBackupCode(code string) (string, error) {
-	hash, err := bcrypt.GenerateFromPassword([]byte(code), bcrypt.DefaultCost)
-	if err != nil {
-		return "", err
-	}
-	return string(hash), nil
 }
 
 // isRedeemableBackupCodeHash reports whether a stored hash is in the one format

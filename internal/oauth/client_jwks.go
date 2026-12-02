@@ -101,15 +101,6 @@ func newClientJWKSHTTPClient() *http.Client {
 // clientJWKSHTTPClient is a var so tests can point it at an httptest server.
 var clientJWKSHTTPClient = newClientJWKSHTTPClient()
 
-// resetClientJWKSCache clears the fetched-JWKS cache. Test-only.
-//
-//lint:ignore U1000 pre-existing; retained for future use
-func resetClientJWKSCache() {
-	clientJWKSCache.mu.Lock()
-	defer clientJWKSCache.mu.Unlock()
-	clientJWKSCache.entries = map[string]cachedClientJWKS{}
-}
-
 // fetchClientJWKS dereferences a client's registered jwks_uri.
 //
 // A client may register either an inline `jwks` document or a `jwks_uri`, and

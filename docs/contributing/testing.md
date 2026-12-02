@@ -66,7 +66,6 @@ and verified through the integration/e2e tiers instead:
 | `internal/platform/database/migration` | Schema migrations | applied by the integration harness |
 | `internal/platform/runner` | Process/worker lifecycle (background loops, signals) | e2e / manual |
 | `internal/platform/gen` | Generated protobuf code — never hand-test generated output | n/a |
-| `internal/platform/model` | Plain GORM struct definitions — no behavior to test | repository integration |
 | `internal/setup/seeder` | DB seeding | repository/e2e integration |
 
 Rule of thumb: if a file is **pure wiring** (only constructs and connects dependencies) or
@@ -1046,7 +1045,7 @@ Open `coverage.html` in a browser to see per-line coverage. Red lines are uncove
 **Paths excluded from coverage** (`codecov.yml`):
 - `cmd/server`, `internal/app`, `internal/server` — pure wiring, no branching logic
 - `internal/platform/gen` — generated code
-- `internal/platform/database`, `internal/platform/runner`, `internal/platform/model`, `internal/setup/seeder` — infrastructure-dependent; covered by integration/e2e tiers
+- `internal/platform/database`, `internal/platform/runner`, `internal/setup/seeder` — infrastructure-dependent; covered by integration/e2e tiers
 
 ---
 

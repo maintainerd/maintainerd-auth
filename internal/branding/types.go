@@ -142,68 +142,6 @@ type EmailTemplateFilterDTO struct {
 	PaginationRequestDTO
 }
 
-// Login template list response DTO (without metadata)
-type LoginTemplateListResponseDTO struct {
-	LoginTemplateID string    `json:"login_template_id"`
-	Name            string    `json:"name"`
-	Description     *string   `json:"description"`
-	Template        string    `json:"template"`
-	Status          string    `json:"status"`
-	IsDefault       bool      `json:"is_default"`
-	IsSystem        bool      `json:"is_system"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
-}
-
-// Login template response DTO (full details with metadata)
-type LoginTemplateResponseDTO struct {
-	LoginTemplateID string         `json:"login_template_id"`
-	Name            string         `json:"name"`
-	Description     *string        `json:"description"`
-	Template        string         `json:"template"`
-	Status          string         `json:"status"`
-	Metadata        map[string]any `json:"metadata"`
-	IsDefault       bool           `json:"is_default"`
-	IsSystem        bool           `json:"is_system"`
-	CreatedAt       time.Time      `json:"created_at"`
-	UpdatedAt       time.Time      `json:"updated_at"`
-}
-
-// Create login template request DTO
-type LoginTemplateCreateRequestDTO struct {
-	Name        string         `json:"name"`
-	Description *string        `json:"description,omitempty"`
-	Template    string         `json:"template"`
-	Metadata    map[string]any `json:"metadata,omitempty"`
-	Status      *string        `json:"status,omitempty"`
-}
-
-// Update login template request DTO
-type LoginTemplateUpdateRequestDTO struct {
-	Name        string         `json:"name"`
-	Description *string        `json:"description,omitempty"`
-	Template    string         `json:"template"`
-	Metadata    map[string]any `json:"metadata,omitempty"`
-	Status      *string        `json:"status,omitempty"`
-}
-
-// Update login template status request DTO
-type LoginTemplateUpdateStatusRequestDTO struct {
-	Status string `json:"status"`
-}
-
-// Login template filter DTO
-type LoginTemplateFilterDTO struct {
-	Name      *string  `json:"name"`
-	Status    []string `json:"status"`
-	Template  *string  `json:"template"`
-	IsDefault *bool    `json:"is_default"`
-	IsSystem  *bool    `json:"is_system"`
-
-	// Pagination and sorting
-	PaginationRequestDTO
-}
-
 // SMS template list response DTO (without message content)
 type SMSTemplateListResponseDTO struct {
 	SMSTemplateID string    `json:"sms_template_id"`

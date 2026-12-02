@@ -1,6 +1,7 @@
 package user
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"time"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
@@ -19,7 +20,7 @@ func (r ProfileRequestDTO) Validate() error {
 		validation.Field(&r.DisplayName, validation.NilOrNotEmpty, validation.RuneLength(0, 100).Error("Display name must be at most 100 characters")),
 		validation.Field(&r.Birthdate, validation.NilOrNotEmpty, validation.By(validateDateFormat)),
 		validation.Field(&r.Gender, validation.NilOrNotEmpty, validation.In(shared.GenderMale, shared.GenderFemale, shared.GenderOther, shared.GenderPreferNotToSay).Error("Gender must be male, female, other, or prefer_not_to_say")),
-		validation.Field(&r.Email, validation.NilOrNotEmpty, is.Email.Error("Invalid email format"), validation.RuneLength(0, 255).Error("Email must be at most 255 characters")),
+		validation.Field(&r.Email, validation.NilOrNotEmpty, valid.Email.Error("Invalid email format"), validation.RuneLength(0, 255).Error("Email must be at most 255 characters")),
 		validation.Field(&r.Timezone, validation.NilOrNotEmpty, validation.RuneLength(0, 50).Error("Timezone must be at most 50 characters")),
 		validation.Field(&r.Language, validation.NilOrNotEmpty, validation.RuneLength(0, 10).Error("Language must be at most 10 characters")),
 		validation.Field(&r.ProfileURL, validation.NilOrNotEmpty, is.URL.Error("Invalid profile URL format"), validation.RuneLength(0, 1000).Error("Profile URL must be at most 1000 characters")),

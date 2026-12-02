@@ -13,7 +13,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // RoleHandler handles HTTP requests for role management.
@@ -291,17 +290,13 @@ func (h *RoleHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Decode request body
-	var req struct {
-		Status string `json:"status"`
-	}
+	var req RoleSetStatusRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
 		return
 	}
-
-	// Validate status value
-	if req.Status != shared.StatusActive && req.Status != shared.StatusInactive {
-		resp.Error(w, http.StatusBadRequest, "Status must be 'active' or 'inactive'")
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 

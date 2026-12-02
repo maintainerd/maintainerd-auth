@@ -51,6 +51,10 @@ func (h *FederationHandler) ExchangeExternalToken(w http.ResponseWriter, r *http
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	if req.ProviderIdentifier == "" || req.ExternalToken == "" || req.ClientID == "" {
 		resp.Error(w, http.StatusBadRequest, "provider_identifier, external_token and client_id are required")
 		return
@@ -169,6 +173,10 @@ func (h *FederationHandler) LinkIdentity(w http.ResponseWriter, r *http.Request)
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	if req.ProviderIdentifier == "" || req.ExternalToken == "" {
 		resp.Error(w, http.StatusBadRequest, "provider_identifier and external_token are required")
 		return
@@ -224,6 +232,10 @@ func (h *FederationHandler) TestConnection(w http.ResponseWriter, r *http.Reques
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 
 	result, err := h.federationSvc.TestConnection(r.Context(), req)
 	if err != nil {
@@ -269,6 +281,10 @@ func (h *FederationHandler) StartIdentityLink(w http.ResponseWriter, r *http.Req
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	if strings.TrimSpace(req.ProviderIdentifier) == "" || strings.TrimSpace(req.RedirectURI) == "" {
 		resp.Error(w, http.StatusBadRequest, "provider_identifier and redirect_uri are required")
 		return
@@ -305,6 +321,10 @@ func (h *FederationHandler) CompleteIdentityLink(w http.ResponseWriter, r *http.
 	var req completeIdentityLinkRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 

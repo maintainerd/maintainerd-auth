@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
-	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 )
@@ -12,7 +11,7 @@ import (
 func (r *ChangeEmailRequestDTO) Validate() error {
 	r.NewEmail = security.SanitizeInput(r.NewEmail)
 	return validation.ValidateStruct(r,
-		validation.Field(&r.NewEmail, validation.Required, is.Email),
+		validation.Field(&r.NewEmail, validation.Required, valid.Email),
 		validation.Field(&r.CurrentPassword, validation.Required),
 	)
 }
@@ -119,7 +118,7 @@ func validateAccountPhoneNumber(value any) error {
 func (r *VerifyBackupCodeDTO) Validate() error {
 	r.Email = security.SanitizeInput(r.Email)
 	return validation.ValidateStruct(r,
-		validation.Field(&r.Email, validation.Required, is.Email),
+		validation.Field(&r.Email, validation.Required, valid.Email),
 		validation.Field(&r.Password, validation.Required),
 		validation.Field(&r.Code, validation.Required),
 		validation.Field(&r.ClientID, validation.Required),

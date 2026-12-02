@@ -2,8 +2,8 @@ package authn
 
 import (
 	validation "github.com/go-ozzo/ozzo-validation/v4"
-	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 )
 
 func (r *SendMagicLinkRequestDTO) Validate() error {
@@ -12,7 +12,7 @@ func (r *SendMagicLinkRequestDTO) Validate() error {
 	return validation.ValidateStruct(r,
 		validation.Field(&r.Email,
 			validation.Required.Error("Email is required"),
-			is.Email.Error("Email must be a valid email address"),
+			valid.Email.Error("Email must be a valid email address"),
 			validation.Length(1, 255).Error("Email must not exceed 255 characters"),
 		),
 	)

@@ -112,9 +112,8 @@ func (h *SubscriptionHandler) AddSubscription(w http.ResponseWriter, r *http.Req
 		resp.BadRequestBody(w)
 		return
 	}
-
-	if req.EventTypeUUID == "" {
-		resp.Error(w, http.StatusBadRequest, "event_type_uuid is required")
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 
@@ -175,9 +174,8 @@ func (h *SubscriptionHandler) RemoveSubscription(w http.ResponseWriter, r *http.
 		resp.BadRequestBody(w)
 		return
 	}
-
-	if req.EventTypeUUID == "" {
-		resp.Error(w, http.StatusBadRequest, "event_type_uuid is required")
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 

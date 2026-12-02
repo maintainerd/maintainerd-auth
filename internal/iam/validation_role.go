@@ -47,3 +47,13 @@ func (f RoleFilterDTO) Validate() error {
 		validation.Field(&f.PaginationRequestDTO),
 	)
 }
+
+// Validate validates the role status change.
+func (r RoleSetStatusRequestDTO) Validate() error {
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.Status,
+			validation.Required.Error("Status is required"),
+			validation.In(shared.StatusActive, shared.StatusInactive).Error("Status must be 'active' or 'inactive'"),
+		),
+	)
+}

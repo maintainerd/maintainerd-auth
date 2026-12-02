@@ -210,6 +210,10 @@ func (h *LoginHandler) mfaLoginVerify(w http.ResponseWriter, r *http.Request) {
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 
 	clientID, tenantID, ok := authenticationContextQuery(r)
 	if !ok {
@@ -272,6 +276,10 @@ func (h *LoginHandler) mfaLoginSendSMS(w http.ResponseWriter, r *http.Request) {
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	if err := h.loginService.SendMFALoginSMS(r.Context(), req.ChallengeToken); err != nil {
 		resp.HandleServiceError(w, r, "Failed to send SMS code", err)
 		return
@@ -287,6 +295,10 @@ func (h *LoginHandler) mfaLoginSendEmailOTP(w http.ResponseWriter, r *http.Reque
 	var req MFALoginChallengeRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 	if err := h.loginService.SendMFALoginEmailOTP(r.Context(), req.ChallengeToken); err != nil {
@@ -306,6 +318,10 @@ func (h *LoginHandler) mfaLoginWebAuthnBegin(w http.ResponseWriter, r *http.Requ
 	var req MFALoginChallengeRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
 		return
 	}
 	options, err := h.loginService.BeginMFALoginWebAuthn(r.Context(), req.ChallengeToken)
@@ -406,6 +422,10 @@ func (h *LoginHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	// same way (see cookie reissue below).
 	var req RefreshTokenRequestDTO
 	_ = json.NewDecoder(r.Body).Decode(&req) // body is optional in cookie mode
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 	refreshToken := strings.TrimSpace(req.RefreshToken)
 	fromCookie := false
 	if refreshToken == "" {

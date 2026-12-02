@@ -146,15 +146,7 @@ export async function exchangeAuthorizationCode(params: {
   // tokens as httpOnly cookies (Set-Cookie) instead of only in the response body,
   // and `withCredentials` lets the browser store them. The tokens are therefore
   // NEVER persisted in localStorage — only a non-secret client marker is.
-  //
-  // TODO(auth-cookies): the RP token endpoint (`POST /oauth/token`,
-  // authorization_code grant) does not yet honor `X-Token-Delivery: cookie` on
-  // the backend — only `/refresh-token` and the login/broker-callback paths call
-  // `SetAuthCookies`. Until `/oauth/token` sets cookies here, the console's
-  // authenticated session depends on the backend delivering the httpOnly cookies
-  // on this exchange; the header is sent so it works transparently once the
-  // backend adds cookie delivery to this grant. We intentionally do not fall back
-  // to storing the tokens in localStorage.
+  // The backend sets those cookies on this grant (internal/oauth/cookie_delivery.go).
   const response = await axios.post<OAuthTokenResponse>(`${API_CONFIG.PUBLIC_BASE_URL}/oauth/token`, form, {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...TOKEN_DELIVERY_HEADER },
     withCredentials: true,

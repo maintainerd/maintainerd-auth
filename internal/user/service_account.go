@@ -758,13 +758,12 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 	if s.anonymizer == nil {
 		return apperror.NewInternal("account deletion is unavailable", nil)
 	}
+	// The cascade also deactivates the account (status 'inactive') in its own
+	// transaction. A second write here used status 'deleted', which
+	// chk_users_status rejects, failing every deletion after the erase had
+	// committed (IDP-020).
 	if err := s.anonymizer.AnonymizeUser(ctx, user.UserID); err != nil {
 		return err
-	}
-	// Deactivate the (now anonymized) account so it also drops out of active
-	// listings; the anonymized credentials already make it unusable for sign-in.
-	if _, err := s.userRepo.UpdateByID(user.UserID, map[string]any{"status": "deleted"}); err != nil {
-		return apperror.NewInternal("failed to deactivate account", err)
 	}
 
 	span.SetStatus(codes.Ok, "")

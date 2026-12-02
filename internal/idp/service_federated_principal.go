@@ -64,6 +64,11 @@ func (s *federationService) resolveFederatedPrincipal(
 	if audAllowed != nil && !validateAudience(claims, audAllowed) {
 		return nil, apperror.NewUnauthorized("invalid token audience")
 	}
+	// OIDC Core §3.1.3.7: azp names the party the token was issued to. When
+	// present it must be the upstream client or an allowed audience (IDP-029).
+	if azp := stringClaim(claims, "azp"); azp != "" && azp != idp.ProviderClientIDOrEmpty() && (audAllowed == nil || !audAllowed(azp)) {
+		return nil, apperror.NewUnauthorized("invalid token azp")
+	}
 
 	cfg, _ := buildOIDCConfig(idp)
 	meta := extractMetadata(claims, cfg.AttributeMapping)
@@ -92,7 +97,8 @@ func (s *federationService) resolveFederatedPrincipal(
 			if txErr = assertUserCanAuthenticate(user); txErr != nil {
 				return txErr
 			}
-			_ = s.refreshMetadata(tx, existing, meta)
+			// No metadata rewrite here: this runs on every API request, and the
+			// interactive logins already refresh it (IDP-029).
 		} else {
 			// JIT enforcement lives once in provisionUser (collision-checked first),
 			// so an existing account matched by email surfaces as a collision rather

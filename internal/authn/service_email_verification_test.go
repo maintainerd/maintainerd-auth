@@ -1139,3 +1139,32 @@ func (r *recordingInvalidator) InvalidateUserAll(_ context.Context, sub string) 
 	r.subs = append(r.subs, sub)
 }
 func (r *recordingInvalidator) InvalidateAllUsers(_ context.Context) {}
+
+// TEN-011: the verification mail uses the tenant's own template and falls back
+// to the platform default only when the tenant has none.
+func TestSendVerificationEmail_UsesTheTenantTemplate(t *testing.T) {
+	var sent email.SendEmailParams
+	origSendEmail := email.SendEmail
+	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error { sent = p; return nil }
+	defer func() { email.SendEmail = origSendEmail }()
+
+	repo := &mockEmailTemplateRepo{
+		findByNameAndTenantIDFn: func(_ string, tenantID int64) (*branding.EmailTemplate, error) {
+			if tenantID != 7 {
+				return nil, nil
+			}
+			return &branding.EmailTemplate{Subject: "Acme", BodyHTML: "acme {{.OTP}}"}, nil
+		},
+		findByNameFn: func(string) (*branding.EmailTemplate, error) {
+			return &branding.EmailTemplate{Subject: "Platform", BodyHTML: "platform {{.OTP}}"}, nil
+		},
+	}
+	svc := &emailVerificationService{emailTemplateRepo: repo}
+
+	require.NoError(t, svc.sendVerificationEmail(context.Background(), 7, "a@x.com", "123456"))
+	assert.Equal(t, "Acme", sent.Subject)
+	assert.Equal(t, "acme 123456", sent.BodyHTML)
+
+	require.NoError(t, svc.sendVerificationEmail(context.Background(), 8, "a@x.com", "123456"))
+	assert.Equal(t, "Platform", sent.Subject)
+}

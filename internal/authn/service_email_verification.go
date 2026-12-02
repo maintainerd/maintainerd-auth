@@ -385,9 +385,17 @@ func (s *emailVerificationService) invalidateUserContextCache(ctx context.Contex
 }
 
 func (s *emailVerificationService) sendVerificationEmail(ctx context.Context, tenantID int64, to, otp string) error {
-	templateEntity, err := s.emailTemplateRepo.FindByName(EmailVerificationTemplateName)
+	// The tenant's own template first, then the platform default (TEN-011),
+	// like the reset, magic-link and invite mail.
+	templateEntity, err := s.emailTemplateRepo.FindByNameAndTenantID(EmailVerificationTemplateName, tenantID)
+	if err != nil || templateEntity == nil {
+		templateEntity, err = s.emailTemplateRepo.FindByName(EmailVerificationTemplateName)
+	}
 	if err != nil {
 		return apperror.NewInternal("failed to fetch verification email template", err)
+	}
+	if templateEntity == nil {
+		return apperror.NewInternal("verification email template not found", nil)
 	}
 
 	data := struct {

@@ -71,7 +71,8 @@ func TestEmailTemplateRepository_FindByName(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "email_templates" WHERE .*name = \$1.*status = \$2.*AND "email_templates"\."deleted_at" IS NULL`).
+		// TEN-011: only the system tenant's row is the platform default.
+		mock.ExpectQuery(`SELECT \* FROM "email_templates" WHERE .*name = \$1.*status = \$2 AND tenant_id = \(SELECT tenant_id FROM tenants WHERE is_system = true.*AND "email_templates"\."deleted_at" IS NULL`).
 			WithArgs("Welcome", shared.StatusActive, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"email_template_id", "email_template_uuid", "tenant_id", "name", "subject", "body_html", "status", "is_default", "created_at", "updated_at"}).
 				AddRow(1, id, int64(1), "Welcome", "Hello", "<p>Hi</p>", "active", true, now, now))

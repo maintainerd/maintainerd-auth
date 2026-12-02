@@ -552,7 +552,7 @@ func TestTenantService_Update(t *testing.T) {
 	t.Run("name conflict FindByName error", func(t *testing.T) {
 		repo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old"}, nil
+				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old", Status: "active"}, nil
 			},
 			findByNameFn: func(_ string) (*Tenant, error) { return nil, errors.New("name err") },
 		}
@@ -568,7 +568,7 @@ func TestTenantService_Update(t *testing.T) {
 	t.Run("name already exists", func(t *testing.T) {
 		repo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old"}, nil
+				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old", Status: "active"}, nil
 			},
 			findByNameFn: func(_ string) (*Tenant, error) { return newTenant(999, "new"), nil },
 		}
@@ -584,7 +584,7 @@ func TestTenantService_Update(t *testing.T) {
 	t.Run("CreateOrUpdate error", func(t *testing.T) {
 		repo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old"}, nil
+				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old", Status: "active"}, nil
 			},
 			createOrUpdateFn: func(_ *Tenant) (*Tenant, error) { return nil, errors.New("save err") },
 		}
@@ -597,10 +597,31 @@ func TestTenantService_Update(t *testing.T) {
 		assert.Contains(t, err.Error(), "save err")
 	})
 
+	// TEN-007: gRPC UpdateTenant carries a status but no human-actor gate, so
+	// Update must refuse a lifecycle change; SetStatusByUUID owns it.
+	t.Run("status change is refused", func(t *testing.T) {
+		repo := &mockTenantRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "acme", Status: "active"}, nil
+			},
+			createOrUpdateFn: func(_ *Tenant) (*Tenant, error) {
+				t.Fatal("tenant must not be saved")
+				return nil, nil
+			},
+		}
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		_, err := svc.Update(context.Background(), tenantUUID, "acme", "Acme", "desc", "suspended")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "status endpoint")
+	})
+
 	t.Run("success — same name", func(t *testing.T) {
 		repo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "acme"}, nil
+				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "acme", Status: "active"}, nil
 			},
 		}
 		db, mock := newMockGormDB(t)
@@ -615,7 +636,7 @@ func TestTenantService_Update(t *testing.T) {
 	t.Run("success — different name, no conflict", func(t *testing.T) {
 		repo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old"}, nil
+				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old", Status: "active"}, nil
 			},
 		}
 		// TEN-005: a rename moves the system clients' seeded console/identity

@@ -132,3 +132,13 @@ func PolicyAllowActions(documents ...[]byte) ([]string, error) {
 	}
 	return actions, nil
 }
+
+// StatusGrants reports whether a role or permission in this state still confers
+// access. The one rule for both the request auth context and OAuth token
+// issuance, so the console guard and a token never disagree about what a user
+// holds. An empty status grants: several projections select a subset of
+// columns and legitimately leave it blank, and failing closed there would lock
+// every user out rather than deny one permission.
+func StatusGrants(status string) bool {
+	return status == "" || status == StatusActive
+}

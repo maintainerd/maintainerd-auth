@@ -21,6 +21,7 @@ func NewOAuthUserInfoHandler() *OAuthUserInfoHandler {
 func (h *OAuthUserInfoHandler) UserInfo(w http.ResponseWriter, r *http.Request) {
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
+		w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		_ = json.NewEncoder(w).Encode(map[string]string{
@@ -38,6 +39,19 @@ func (h *OAuthUserInfoHandler) UserInfo(w http.ResponseWriter, r *http.Request) 
 		if strings.TrimSpace(claims.Sub) != "" {
 			sub = claims.Sub
 		}
+	}
+
+	// UserInfo is an OpenID resource: a plain OAuth token reads no profile
+	// (OIDC Core §5.3.1, RFC 6750 §3.1 insufficient_scope).
+	if _, ok := tokenScopes["openid"]; !ok {
+		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="openid"`)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"error":             "insufficient_scope",
+			"error_description": "the access token was not granted the openid scope",
+		})
+		return
 	}
 
 	resp := OAuthUserInfoResponseDTO{
@@ -64,6 +78,25 @@ func (h *OAuthUserInfoHandler) UserInfo(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(resp)
+}
+
+// bearerChallenge adds the RFC 6750 §3 challenge to a 401 written by the auth
+// middleware in front of UserInfo, so a client library knows to refresh
+// (OAU-031). The shared middleware answers 401 for every API, and only this
+// resource endpoint is spoken to by OAuth client libraries.
+func bearerChallenge(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(challengeWriter{w}, r)
+	})
+}
+
+type challengeWriter struct{ http.ResponseWriter }
+
+func (c challengeWriter) WriteHeader(code int) {
+	if code == http.StatusUnauthorized && c.Header().Get("WWW-Authenticate") == "" {
+		c.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+	}
+	c.ResponseWriter.WriteHeader(code)
 }
 
 // composeUserDisplayName returns the OIDC `name` claim for a user.

@@ -44,8 +44,8 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 	// Health / readiness probes (no auth, no rate-limit)
 	r.Get("/health", handleHealth)
 	r.Get("/healthz", handleHealthz)
-	r.Get("/ready", handleReady(application))
-	r.Get("/readyz", handleReady(application))
+	r.Get("/ready", handleReady(application, true))
+	r.Get("/readyz", handleReady(application, true))
 	r.Get("/livez", handleLivez)
 
 	// OpenAPI 3.1 spec — internal port only
@@ -149,8 +149,8 @@ func buildManagementRouter(application *Application) http.Handler {
 
 	r.Get("/health", handleHealth)
 	r.Get("/healthz", handleHealthz)
-	r.Get("/ready", handleReady(application))
-	r.Get("/readyz", handleReady(application))
+	r.Get("/ready", handleReady(application, true))
+	r.Get("/readyz", handleReady(application, true))
 	r.Get("/livez", handleLivez)
 	r.Get("/openapi.json", ServeOpenAPISpec)
 	r.Handle("/metrics", promhttp.Handler())
@@ -204,29 +204,32 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 
 	mountCommonMiddleware(r, securityMiddleware.CORSMiddleware)
 
-	// Global IP rate limit — 100 req/min per IP on the public port
-	r.Use(securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 100, time.Minute))
+	// Health / readiness probes: registered on the bare mux so a load balancer
+	// sharing one egress IP is never throttled, and status-only — dependency
+	// state and version stay on the internal and management ports (PLT-031).
+	r.Get("/health", handleHealth)
+	r.Get("/healthz", handleHealthz)
+	r.Get("/ready", handleReady(application, false))
+	r.Get("/readyz", handleReady(application, false))
+	r.Get("/livez", handleHealthz)
 
+	// Every other public route: global IP rate limit — 100 req/min per IP.
+	routeMiddleware := []func(http.Handler) http.Handler{
+		securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 100, time.Minute),
+	}
 	// Multi-issuer auth middleware: intercepts foreign OIDC ID tokens (Mode B)
 	// and resolves the principal before UserContextMiddleware runs. Maintainerd
 	// tokens and unauthenticated requests pass through unchanged.
 	if application.FederationService != nil && application.IDPRepo != nil && application.IDPAllowedAudienceRepo != nil {
-		multiIssuerMW := buildMultiIssuerMiddleware(application)
-		r.Use(multiIssuerMW)
+		routeMiddleware = append(routeMiddleware, buildMultiIssuerMiddleware(application))
 	}
-
-	// Health / readiness probes (no auth, no rate-limit)
-	r.Get("/health", handleHealth)
-	r.Get("/healthz", handleHealthz)
-	r.Get("/ready", handleReady(application))
-	r.Get("/readyz", handleReady(application))
-	r.Get("/livez", handleLivez)
+	limited := r.With(routeMiddleware...)
 
 	// OpenAPI 3.1 spec — public
-	r.Get("/openapi.json", ServeOpenAPISpec)
+	limited.Get("/openapi.json", ServeOpenAPISpec)
 
 	// OpenID Connect discovery endpoints (root-level, fully public)
-	oauth.OAuthDiscoveryRoute(r, h.oauthDiscovery)
+	oauth.OAuthDiscoveryRoute(limited, h.oauthDiscovery)
 
 	// Tight rate limit for credential / credential-reset endpoints (10 req/min per IP)
 	authRateLimit := securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 10, time.Minute)
@@ -234,7 +237,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	// client, and per IP only on failed requests (OAU-008).
 	oauthTokenRateLimit := securityMiddleware.OAuthTokenRateLimitMiddleware(application.RedisClient, 10, 600, time.Minute)
 
-	r.Route("/api/v1", func(api chi.Router) {
+	limited.Route("/api/v1", func(api chi.Router) {
 		// Public Tenant Routes (no authentication required - for login page)
 		// Only exposes GET /tenant/ and GET /tenant/{identifier} — management endpoints
 		// are intentionally absent from the public surface.

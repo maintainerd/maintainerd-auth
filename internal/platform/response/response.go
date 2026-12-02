@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"reflect"
 	"strconv"
 
 	"gorm.io/gorm"
@@ -58,6 +59,7 @@ func SuccessWithCookies(w http.ResponseWriter, r *http.Request, data interface{}
 	// Check if cookies should be set based on X-Token-Delivery header
 	if r.Header.Get("X-Token-Delivery") == "cookie" {
 		cookie.SetAuthCookies(w, data)
+		data = WithoutBearerTokens(data)
 	}
 
 	writeJSON(w, http.StatusOK, response{
@@ -65,6 +67,25 @@ func SuccessWithCookies(w http.ResponseWriter, r *http.Request, data interface{}
 		Data:    data,
 		Message: message,
 	})
+}
+
+// WithoutBearerTokens returns a copy of a token DTO (pointer to struct) with
+// AccessToken, IDToken and RefreshToken blanked. Once the tokens went out as
+// httpOnly cookies, echoing them in the body would hand them to page script
+// anyway (AUN-008). Anything that is not a pointer to a struct is returned as is.
+func WithoutBearerTokens(data interface{}) interface{} {
+	v := reflect.ValueOf(data)
+	if v.Kind() != reflect.Ptr || v.IsNil() || v.Elem().Kind() != reflect.Struct {
+		return data
+	}
+	cp := reflect.New(v.Elem().Type())
+	cp.Elem().Set(v.Elem())
+	for _, name := range []string{"AccessToken", "IDToken", "RefreshToken"} {
+		if f := cp.Elem().FieldByName(name); f.IsValid() && f.Kind() == reflect.String && f.CanSet() {
+			f.SetString("")
+		}
+	}
+	return cp.Interface()
 }
 
 // Created sends a successful response with HTTP 201 status
@@ -81,6 +102,7 @@ func CreatedWithCookies(w http.ResponseWriter, r *http.Request, data interface{}
 	// Check if cookies should be set based on X-Token-Delivery header
 	if r.Header.Get("X-Token-Delivery") == "cookie" {
 		cookie.SetAuthCookies(w, data)
+		data = WithoutBearerTokens(data)
 	}
 
 	writeJSON(w, http.StatusCreated, response{

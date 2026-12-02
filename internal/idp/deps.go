@@ -180,6 +180,16 @@ type UserRole struct {
 
 func (UserRole) TableName() string { return "user_roles" }
 
+// SAMLSessionStore holds federation single-use markers (SAML RelayState and
+// LogoutRequest IDs, exchanged upstream ID tokens) and SAML exchange grants.
+// SET NX and GETDEL are atomic, so two concurrent replays cannot both pass
+// (IDP-027).
+type SAMLSessionStore interface {
+	SetSession(ctx context.Context, key string, value any, ttl time.Duration) error
+	SetSessionNX(ctx context.Context, key string, value any, ttl time.Duration) (bool, error)
+	GetDelSession(ctx context.Context, key string, dest any) error
+}
+
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
 	WithTx(tx *gorm.DB) TenantRepository

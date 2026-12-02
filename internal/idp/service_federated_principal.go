@@ -45,6 +45,9 @@ func (s *federationService) resolveFederatedPrincipal(
 	clientID int64,
 ) (*FederatedPrincipal, error) {
 	claims, err := idpValidateOIDCToken(s, ctx, idp.IssuerOrEmpty(), idp.ProviderClientIDOrEmpty(), rawToken)
+	if err == nil {
+		err = checkMicrosoftTenantAllowed(idp, claims)
+	}
 	if err != nil {
 		return nil, apperror.NewUnauthorized("external token validation failed")
 	}

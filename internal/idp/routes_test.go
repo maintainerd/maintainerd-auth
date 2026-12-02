@@ -17,7 +17,6 @@ func TestFederationPublicRoute(t *testing.T) {
 		path   string
 	}{
 		{http.MethodPost, "/federation/token"},
-		{http.MethodPost, "/federation/oauth2/callback"},
 		{http.MethodGet, "/federation/hrd"},
 		{http.MethodGet, "/federation/saml/initiate"},
 		{http.MethodPost, "/federation/saml/acs/abc"},
@@ -35,6 +34,8 @@ func TestFederationPublicRoute(t *testing.T) {
 			assert.True(t, r.Match(match, tc.method, tc.path))
 		})
 	}
+	// IDP-016: the unbound upstream-code redeemer is gone.
+	assert.False(t, r.Match(chi.NewRouteContext(), http.MethodPost, "/federation/oauth2/callback"))
 }
 
 func TestFederationIdentityRoute(t *testing.T) {

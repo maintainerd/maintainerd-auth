@@ -46,6 +46,10 @@ func TestPublicRouterGatesSuspendedTenantClientFromAnyHost(t *testing.T) {
 		{http.MethodPost, "/api/v1/oauth/device_authorization", "application/x-www-form-urlencoded", "client_id=acme-app"},
 		{http.MethodPost, "/api/v1/oauth/ciba", "application/x-www-form-urlencoded", "client_id=acme-app"},
 		{http.MethodGet, "/api/v1/oauth/authorize?client_id=acme-app", "", ""},
+		// IDP-011: federation token minting is a credential endpoint too.
+		{http.MethodPost, "/api/v1/federation/token", "application/json", `{"provider_identifier":"p","external_token":"t","client_id":"acme-app"}`},
+		{http.MethodGet, "/api/v1/federation/saml/initiate?client_id=acme-app", "", ""},
+		{http.MethodPost, "/api/v1/federation/saml/exchange", "application/json", `{"code":"c","client_id":"acme-app","code_verifier":"v"}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.path+" "+tc.body, func(t *testing.T) {
@@ -71,6 +75,7 @@ func TestPublicRouterCredentialRoutesCarryTheStrictIPLimit(t *testing.T) {
 		"/api/v1/email-verification/send", "/api/v1/email-verification/verify",
 		"/api/v1/magic-link/send", "/api/v1/magic-link/verify",
 		"/api/v1/sms-login/send", "/api/v1/sms-login/verify",
+		"/api/v1/federation/token", "/api/v1/federation/saml/acs/p", "/api/v1/federation/saml/exchange",
 	}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {

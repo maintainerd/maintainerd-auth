@@ -309,6 +309,27 @@ func (c *Cache) DeleteSession(ctx context.Context, key string) error {
 	return c.rdb.Del(ctx, key).Err()
 }
 
+// SetSessionNX stores value under key only when key is absent (Redis SET NX)
+// and reports whether it stored it. Single-use markers use it so two
+// concurrent requests cannot both see "absent" (IDP-027).
+func (c *Cache) SetSessionNX(ctx context.Context, key string, value any, ttl time.Duration) (bool, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return false, err
+	}
+	return c.rdb.SetNX(ctx, key, data, ttl).Result()
+}
+
+// GetDelSession reads key into dest and deletes it in one step (Redis GETDEL),
+// so a one-time code is redeemed at most once. Returns redis.Nil when absent.
+func (c *Cache) GetDelSession(ctx context.Context, key string, dest any) error {
+	raw, err := c.rdb.GetDel(ctx, key).Result()
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal([]byte(raw), dest)
+}
+
 // WebAuthnSessionStore is the interface used by WebAuthnService to persist
 // ceremony session data (challenge, user ID) between Begin and Finish calls.
 type WebAuthnSessionStore interface {

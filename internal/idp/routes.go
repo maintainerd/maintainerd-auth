@@ -6,22 +6,31 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
-// FederationPublicRoute mounts unauthenticated federation endpoints (token
-// exchange and home-realm discovery) under /federation.
-func FederationPublicRoute(r chi.Router, h *FederationHandler) {
+// FederationPublicRoute mounts the unauthenticated federation endpoints under
+// /federation. credential is the credential-endpoint chain (strict per-IP rate
+// limit plus the tenant IP, maintenance and status gates); it wraps every route
+// that mints or hands out end-user tokens, exactly like /login (IDP-011). HRD,
+// SP metadata and Single Logout stay outside: they mint nothing, and logout must
+// keep working for a suspended tenant.
+func FederationPublicRoute(r chi.Router, h *FederationHandler, credential ...middleware.Middleware) {
 	r.Route("/federation", func(r chi.Router) {
-		// POST /federation/token — exchange an upstream OIDC token for our JWT.
-		r.Post("/token", h.ExchangeExternalToken)
-		// POST /federation/oauth2/callback — exchange an OAuth2 authorization code.
-		r.Post("/oauth2/callback", h.ExchangeOAuth2Code)
 		// GET /federation/hrd — home-realm discovery by email domain.
 		r.Get("/hrd", h.HomeRealmDiscovery)
 
-		// SAML 2.0 SP-initiated SSO
-		// GET  /federation/saml/initiate      — start SAML flow (→ IdP redirect)
-		// POST /federation/saml/acs/{id}      — ACS: receive IdP SAMLResponse
-		// POST /federation/saml/exchange      — exchange short-lived code for tokens
-		// GET  /federation/saml/metadata/{id} — SP metadata XML
+		r.Group(func(c chi.Router) {
+			c.Use(middleware.OptionalMiddleware(credential...))
+			// POST /federation/token — exchange an upstream OIDC token for our JWT.
+			c.Post("/token", h.ExchangeExternalToken)
+			// SAML 2.0 SP-initiated SSO
+			// GET  /federation/saml/initiate — start SAML flow (→ IdP redirect)
+			// POST /federation/saml/acs/{id} — ACS: receive IdP SAMLResponse
+			// POST /federation/saml/exchange — exchange short-lived code for tokens
+			c.Get("/saml/initiate", h.InitiateSAML)
+			c.Post("/saml/acs/{provider_identifier}", h.SAMLCallback)
+			c.Post("/saml/exchange", h.ExchangeSAMLCode)
+		})
+
+		// GET /federation/saml/metadata/{id} — SP metadata XML
 		//
 		// SAML 2.0 Single Logout (SLO)
 		// GET|POST /federation/saml/logout    — SP-initiated: end local sessions,
@@ -34,16 +43,11 @@ func FederationPublicRoute(r chi.Router, h *FederationHandler) {
 		// and the IdP are the callers. Their trust decisions come from the
 		// message itself: the id_token_hint on initiate, the IdP's XML signature
 		// on everything inbound.
-		r.Route("/saml", func(r chi.Router) {
-			r.Get("/initiate", h.InitiateSAML)
-			r.Post("/acs/{provider_identifier}", h.SAMLCallback)
-			r.Post("/exchange", h.ExchangeSAMLCode)
-			r.Get("/metadata/{provider_identifier}", h.SAMLMetadata)
-			r.Get("/logout", h.InitiateSAMLLogout)
-			r.Post("/logout", h.InitiateSAMLLogout)
-			r.Get("/slo/{provider_identifier}", h.SAMLSingleLogout)
-			r.Post("/slo/{provider_identifier}", h.SAMLSingleLogout)
-		})
+		r.Get("/saml/metadata/{provider_identifier}", h.SAMLMetadata)
+		r.Get("/saml/logout", h.InitiateSAMLLogout)
+		r.Post("/saml/logout", h.InitiateSAMLLogout)
+		r.Get("/saml/slo/{provider_identifier}", h.SAMLSingleLogout)
+		r.Post("/saml/slo/{provider_identifier}", h.SAMLSingleLogout)
 	})
 }
 

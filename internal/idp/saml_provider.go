@@ -41,6 +41,9 @@ type samlRelayState struct {
 	// without it a live SSO RelayState could be replayed at the SLO endpoint (and
 	// vice versa) to drive a flow it was never issued for.
 	Purpose string `json:"p"`
+	// CodeChallenge is the app's PKCE S256 challenge from initiate; the ACS
+	// binds the exchange code to it. It is public by design (RFC 7636).
+	CodeChallenge string `json:"cc,omitempty"`
 }
 
 // RelayState purposes. verifyRelayStateForPurpose rejects any mismatch, so a
@@ -242,6 +245,18 @@ func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metad
 		AuthnNameIDFormat:     nameIDFmt,
 		AllowIDPInitiated:     false,
 		MetadataValidDuration: 24 * time.Hour,
+		// crewjam accepts an assertion with NO AudienceRestriction. SAML Profiles
+		// §4.1.4.2 requires one naming this SP for bearer assertions (IDP-018).
+		ValidateAudienceRestriction: func(a *crewsaml.Assertion) error {
+			if a.Conditions != nil {
+				for _, ar := range a.Conditions.AudienceRestrictions {
+					if ar.Audience.Value == spEntityID {
+						return nil
+					}
+				}
+			}
+			return fmt.Errorf("assertion has no AudienceRestriction for %q", spEntityID)
+		},
 	}
 	return sp, nil
 }
@@ -260,8 +275,8 @@ func samlSPURLs(providerIdentifier string) (entityID, acsURL, metadataURL, sloUR
 // newSAMLRelayState creates a signed relay state token for the given flow params.
 // requestID is the AuthnRequest ID so the ACS handler can bind the IdP Response
 // to the request we issued.
-func newSAMLRelayState(providerIdentifier, clientID, redirectURI, requestID string) (string, error) {
-	return newSAMLRelayStateForPurpose(samlRelayPurposeSSO, providerIdentifier, clientID, redirectURI, requestID)
+func newSAMLRelayState(providerIdentifier, clientID, redirectURI, requestID, codeChallenge string) (string, error) {
+	return newSAMLRelayStateForPurpose(samlRelayPurposeSSO, providerIdentifier, clientID, redirectURI, requestID, codeChallenge)
 }
 
 // newSAMLLogoutRelayState creates the RelayState for an SP-initiated Single
@@ -269,10 +284,10 @@ func newSAMLRelayState(providerIdentifier, clientID, redirectURI, requestID stri
 // requestID is the LogoutRequest ID, so the SLO endpoint can tie the IdP's
 // LogoutResponse back to the logout this server started.
 func newSAMLLogoutRelayState(providerIdentifier, clientID, redirectURI, requestID string) (string, error) {
-	return newSAMLRelayStateForPurpose(samlRelayPurposeSLO, providerIdentifier, clientID, redirectURI, requestID)
+	return newSAMLRelayStateForPurpose(samlRelayPurposeSLO, providerIdentifier, clientID, redirectURI, requestID, "")
 }
 
-func newSAMLRelayStateForPurpose(purpose, providerIdentifier, clientID, redirectURI, requestID string) (string, error) {
+func newSAMLRelayStateForPurpose(purpose, providerIdentifier, clientID, redirectURI, requestID, codeChallenge string) (string, error) {
 	rs := &samlRelayState{
 		ProviderIdentifier: providerIdentifier,
 		ClientID:           clientID,
@@ -281,6 +296,7 @@ func newSAMLRelayStateForPurpose(purpose, providerIdentifier, clientID, redirect
 		Nonce:              uuid.New().String(),
 		IssuedAt:           time.Now().Unix(),
 		Purpose:            purpose,
+		CodeChallenge:      codeChallenge,
 	}
 	return signRelayState(rs)
 }

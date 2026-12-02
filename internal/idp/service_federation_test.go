@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -355,6 +356,7 @@ func activeOIDCProvider(identifier string) *IdentityProvider {
 		Status:             "active",
 		TenantID:           1,
 		Config:             validOIDCConfigJSON(),
+		AllowTokenExchange: true,
 	}
 	promoteIDPConfigColumns(idp)
 	return idp
@@ -453,6 +455,7 @@ func TestFederationServiceProvisionUser_UnverifiedEmailCollisionRefusesLink(t *t
 	}
 
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		userRepo:         userRepo,
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 		idpRepo:          &mockIdentityProviderRepo{findSystemByTenantIDFn: systemIDPStub},
@@ -495,6 +498,7 @@ func TestFederationServiceProvisionUser_JITDisabledRefusesNewUser(t *testing.T) 
 	}
 
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		userRepo:         userRepo,
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
@@ -532,6 +536,7 @@ func TestFederationServiceProvisionUser_JITDisabledStillSurfacesCollision(t *tes
 	}
 
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		userRepo:         userRepo,
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
@@ -588,6 +593,7 @@ func TestFederationServiceProvisionUser_VerifiedEmailCollisionFailsClosed(t *tes
 	// accountLinkSvc intentionally left nil — the old code silently merged in this
 	// case; the fix must instead fail closed with a collision.
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		userRepo:         userRepo,
 		userIdentityRepo: identityRepo,
 		idpRepo:          &mockIdentityProviderRepo{findSystemByTenantIDFn: systemIDPStub},
@@ -630,6 +636,7 @@ func TestFederationServiceProvisionUser_VerifiedEmailLookupErrorFailsClosed(t *t
 	}
 
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		userRepo:         userRepo,
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 		idpRepo:          &mockIdentityProviderRepo{},
@@ -748,7 +755,7 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 	t.Run("missing sub claim", func(t *testing.T) {
 		stubOIDCClaims(t, map[string]interface{}{"email": "user@example.com"})
 		idp := activeOIDCProvider("idp-1")
-		svc := &federationService{idpRepo: &mockIdentityProviderRepo{
+		svc := &federationService{samlStore: newFakeSAMLStore(), idpRepo: &mockIdentityProviderRepo{
 			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 		}}
 
@@ -769,7 +776,8 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -805,8 +813,9 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		createdUser := &User{UserID: 10, UserUUID: uuid.New(), Email: "user@example.com", IsEmailVerified: true}
 		var logged bool
 		svc := &federationService{
-			minter: testMinter,
-			db:     gdb,
+			minter:    testMinter,
+			db:        gdb,
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
 				findSystemByTenantIDFn: systemIDPStub,
@@ -859,8 +868,9 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		idp := activeOIDCProvider("idp-1")
 		setIDPConfigJSON(idp, jitOIDCConfigJSON())
 		svc := &federationService{
-			minter: testMinter,
-			db:     gdb,
+			minter:    testMinter,
+			db:        gdb,
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
 				findSystemByTenantIDFn: systemIDPStub,
@@ -905,7 +915,8 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		mock.ExpectRollback()
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -929,7 +940,8 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		mock.ExpectRollback()
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -955,7 +967,8 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		mock.ExpectRollback()
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
 				findSystemByTenantIDFn: systemIDPStub,
@@ -997,7 +1010,8 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		idp := activeOIDCProvider("idp-1")
 		setIDPConfigJSON(idp, jitOIDCConfigJSON())
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn:      func(string) (*IdentityProvider, error) { return idp, nil },
 				findDefaultByTenantIDFn: func(int64) (*IdentityProvider, error) { return nil, nil },
@@ -1028,8 +1042,9 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
-			minter: testMinter,
-			db:     gdb,
+			minter:    testMinter,
+			db:        gdb,
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
 				findSystemByTenantIDFn: systemIDPStub,
@@ -1068,7 +1083,8 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		idp := activeOIDCProvider("idp-1")
 		setIDPConfigJSON(idp, jitOIDCConfigJSON())
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -1097,7 +1113,8 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		idp := activeOIDCProvider("idp-1")
 		setIDPConfigJSON(idp, jitOIDCConfigJSON())
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
 				findSystemByTenantIDFn: systemIDPStub,
@@ -1127,450 +1144,10 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 	})
 }
 
-// ---------------------------------------------------------------------------
-// ExchangeOAuth2Code — early error paths
-// ---------------------------------------------------------------------------
-
-func TestFederationService_ExchangeOAuth2Code_ErrorPaths(t *testing.T) {
-	req := FederationOAuth2CallbackDTO{
-		ProviderIdentifier: "idp-1",
-		Code:               "c",
-		RedirectURI:        "https://example.com",
-		ClientID:           "app",
-	}
-
-	t.Run("provider not found", func(t *testing.T) {
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return nil, nil },
-		}
-		svc := &federationService{idpRepo: idpRepo}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
-	})
-
-	t.Run("provider not active", func(t *testing.T) {
-		idp := activeOIDCProvider("idp-1")
-		idp.Status = "inactive"
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-		}
-		svc := &federationService{idpRepo: idpRepo}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not active")
-	})
-
-	t.Run("invalid config JSON", func(t *testing.T) {
-		idp := activeOIDCProvider("idp-1")
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`not-json`)))
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-		}
-		svc := &federationService{idpRepo: idpRepo}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "configuration is invalid")
-	})
-
-	t.Run("missing client credentials", func(t *testing.T) {
-		idp := activeOIDCProvider("idp-1")
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com"}`)))
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-		}
-		svc := &federationService{idpRepo: idpRepo}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "missing OAuth2 client credentials")
-	})
-
-	t.Run("missing userinfo endpoint", func(t *testing.T) {
-		idp := activeOIDCProvider("idp-1")
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"client_id":"c","client_secret":"s"}`)))
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-		}
-		svc := &federationService{idpRepo: idpRepo}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "missing userinfo endpoint")
-	})
-
-	// FIX E: an undecryptable stored secret must fail the exchange CLOSED — the raw
-	// ciphertext must never be POSTed upstream as the client secret. The stored
-	// value below is not valid ciphertext for the configured key, so strict decrypt
-	// errors and the exchange aborts before any upstream call.
-	t.Run("undecryptable secret fails closed", func(t *testing.T) {
-		idp := activeOIDCProvider("idp-1")
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","userinfo_endpoint":"https://auth.example.com/userinfo"}`)))
-		garbage := "this-is-not-valid-ciphertext"
-		idp.ProviderClientSecretEncrypted = &garbage
-
-		origExchange := idpOAuth2Exchange
-		idpOAuth2Exchange = func(context.Context, *oauth2.Config, string) (*oauth2.Token, error) {
-			t.Fatal("upstream token exchange must not be called when the secret is undecryptable")
-			return nil, nil
-		}
-		t.Cleanup(func() { idpOAuth2Exchange = origExchange })
-
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-		}
-		svc := &federationService{idpRepo: idpRepo}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "provider client secret unavailable")
-	})
-}
-
 type readErrorCloser struct{}
 
 func (readErrorCloser) Read([]byte) (int, error) { return 0, errors.New("read failed") }
 func (readErrorCloser) Close() error             { return nil }
-
-func TestFederationService_ExchangeOAuth2Code_Branches(t *testing.T) {
-	req := FederationOAuth2CallbackDTO{
-		ProviderIdentifier: "idp-1",
-		Code:               "c",
-		RedirectURI:        "https://example.com",
-		ClientID:           "app",
-	}
-	provider := func() *IdentityProvider {
-		idp := activeOIDCProvider("idp-1")
-		setIDPConfigJSON(idp, validOAuth2ConfigJSON())
-		return idp
-	}
-
-	t.Run("OAuth2 code exchange error", func(t *testing.T) {
-		orig := idpOAuth2Exchange
-		idpOAuth2Exchange = func(context.Context, *oauth2.Config, string) (*oauth2.Token, error) {
-			return nil, errors.New("exchange failed")
-		}
-		t.Cleanup(func() { idpOAuth2Exchange = orig })
-
-		svc := &federationService{idpRepo: &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return provider(), nil },
-		}}
-
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to exchange")
-	})
-
-	t.Run("userinfo fetch error", func(t *testing.T) {
-		origExchange := idpOAuth2Exchange
-		origUserinfo := idpOAuth2GetUserinfo
-		idpOAuth2Exchange = func(context.Context, *oauth2.Config, string) (*oauth2.Token, error) {
-			return &oauth2.Token{AccessToken: "provider-access"}, nil
-		}
-		idpOAuth2GetUserinfo = func(context.Context, *oauth2.Config, *oauth2.Token, string) (*http.Response, error) {
-			return nil, errors.New("userinfo error")
-		}
-		t.Cleanup(func() {
-			idpOAuth2Exchange = origExchange
-			idpOAuth2GetUserinfo = origUserinfo
-		})
-
-		svc := &federationService{idpRepo: &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return provider(), nil },
-		}}
-
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to fetch")
-	})
-
-	t.Run("userinfo read error", func(t *testing.T) {
-		origExchange := idpOAuth2Exchange
-		origUserinfo := idpOAuth2GetUserinfo
-		idpOAuth2Exchange = func(context.Context, *oauth2.Config, string) (*oauth2.Token, error) {
-			return &oauth2.Token{AccessToken: "provider-access"}, nil
-		}
-		idpOAuth2GetUserinfo = func(context.Context, *oauth2.Config, *oauth2.Token, string) (*http.Response, error) {
-			return &http.Response{StatusCode: http.StatusOK, Body: readErrorCloser{}}, nil
-		}
-		t.Cleanup(func() {
-			idpOAuth2Exchange = origExchange
-			idpOAuth2GetUserinfo = origUserinfo
-		})
-
-		svc := &federationService{idpRepo: &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return provider(), nil },
-		}}
-
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to read")
-	})
-
-	t.Run("userinfo parse error", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `not-json`)
-		svc := &federationService{idpRepo: &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return provider(), nil },
-		}}
-
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to parse")
-	})
-
-	t.Run("missing user identifier", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"email":"user@example.com"}`)
-		svc := &federationService{idpRepo: &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) { return provider(), nil },
-		}}
-
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "missing user identifier")
-	})
-
-	t.Run("success provisions user using id fallback", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"id":"external-id","email":"user@example.com","email_verified":true}`)
-		stubFederationTokenHooks(t)
-		gdb, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectCommit()
-
-		idp := provider()
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","allow_jit_provisioning":true}`)))
-		svc := &federationService{
-			minter: testMinter,
-			db:     gdb,
-			idpRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
-				findSystemByTenantIDFn: systemIDPStub,
-			},
-			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByUserIDAndIDPIDFn: func(userID int64, idpID int64) (*UserIdentity, error) {
-					if idpID == idp.IdentityProviderID {
-						return &UserIdentity{UserID: userID, Provider: idp.Provider, Sub: "external-id"}, nil
-					}
-					return nil, nil
-				},
-			},
-			userRepo: &mockUserRepo{
-				createFn: func(user *User) (*User, error) {
-					user.UserID = 12
-					user.UserUUID = uuid.New()
-					return user, nil
-				},
-			},
-			roleRepo: &mockRoleRepo{},
-			clientRepo: &mockClientRepo{
-				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return federationClient(), nil
-				},
-			},
-		}
-
-		resp, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.NoError(t, err)
-		assert.Equal(t, "access-token", resp.AccessToken)
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-
-	t.Run("client not found", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"sub":"external-sub"}`)
-		gdb, mock := newMockGormDB(t)
-
-		idp := provider()
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","allow_jit_provisioning":true}`)))
-		svc := &federationService{
-			db: gdb,
-			idpRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-			},
-			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByUserIDAndProviderFn: func(userID int64, provider string) (*UserIdentity, error) {
-					return &UserIdentity{UserID: userID, Provider: provider, Sub: "external-sub"}, nil
-				},
-			},
-			userRepo: &mockUserRepo{
-				createFn: func(user *User) (*User, error) {
-					user.UserID = 13
-					user.UserUUID = uuid.New()
-					return user, nil
-				},
-			},
-			roleRepo:   &mockRoleRepo{},
-			clientRepo: &mockClientRepo{},
-		}
-
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "client not found")
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-
-	t.Run("identity lookup error in transaction", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"sub":"external-sub"}`)
-		gdb, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectRollback()
-		idp := provider()
-		svc := &federationService{
-			db: gdb,
-			idpRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-			},
-			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
-					return nil, errors.New("identity lookup error")
-				},
-			},
-			userRepo: &mockUserRepo{},
-			clientRepo: &mockClientRepo{
-				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return federationClient(), nil
-				},
-			},
-		}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "identity lookup failed")
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-
-	t.Run("existing identity user lookup error", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"sub":"external-sub"}`)
-		gdb, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectRollback()
-		idp := provider()
-		svc := &federationService{
-			db: gdb,
-			idpRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-			},
-			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
-					return &UserIdentity{UserID: 10, Provider: "google", Sub: "external-sub"}, nil
-				},
-			},
-			userRepo: &mockUserRepo{
-				findByIDFn: func(any, ...string) (*User, error) { return nil, errors.New("user lookup error") },
-			},
-			clientRepo: &mockClientRepo{
-				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return federationClient(), nil
-				},
-			},
-		}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "user lookup failed")
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-
-	t.Run("identity resolution error", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"sub":"external-sub"}`)
-		gdb, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectRollback()
-		idp := provider()
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","allow_jit_provisioning":true}`)))
-		svc := &federationService{
-			db: gdb,
-			idpRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
-				findSystemByTenantIDFn: systemIDPStub,
-			},
-			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByUserIDAndIDPIDFn: func(int64, int64) (*UserIdentity, error) {
-					return nil, errors.New("identity resolution error")
-				},
-			},
-			userRepo: &mockUserRepo{
-				createFn: func(user *User) (*User, error) {
-					user.UserID = 14
-					user.UserUUID = uuid.New()
-					return user, nil
-				},
-			},
-			roleRepo: &mockRoleRepo{},
-			clientRepo: &mockClientRepo{
-				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return federationClient(), nil
-				},
-			},
-		}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "default identity lookup failed")
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-
-	t.Run("existing identity refreshes metadata", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"sub":"external-sub","email":"user@example.com"}`)
-		stubFederationTokenHooks(t)
-		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "user_identities" SET "metadata"=.*"updated_at"=.*WHERE user_identity_id = .*`).
-			WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
-		idp := provider()
-		svc := &federationService{
-			minter: testMinter,
-			db:     gdb,
-			idpRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-			},
-			userIdentityRepo: &mockFederationUserIdentityRepo{
-				findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
-					return &UserIdentity{UserIdentityID: 1, UserID: 40, Provider: "google", Sub: "external-sub"}, nil
-				},
-				findByUserIDAndIDPIDFn: func(userID int64, idpID int64) (*UserIdentity, error) {
-					return &UserIdentity{UserID: userID, Sub: "external-sub"}, nil
-				},
-			},
-			userRepo: &mockUserRepo{
-				findByIDFn: func(any, ...string) (*User, error) {
-					return &User{UserID: 40, UserUUID: uuid.New(), Email: "user@example.com", Status: shared.StatusActive}, nil
-				},
-			},
-			clientRepo: &mockClientRepo{
-				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return federationClient(), nil
-				},
-			},
-		}
-		resp, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.NoError(t, err)
-		assert.Equal(t, "access-token", resp.AccessToken)
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-
-	t.Run("provision error is returned", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"sub":"external-sub","email":"user@example.com"}`)
-		gdb, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectRollback()
-		idp := provider()
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","allow_jit_provisioning":true}`)))
-		svc := &federationService{
-			db: gdb,
-			idpRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
-			},
-			userIdentityRepo: &mockFederationUserIdentityRepo{},
-			userRepo: &mockUserRepo{
-				createFn: func(*User) (*User, error) { return nil, errors.New("create user error") },
-			},
-			roleRepo: &mockRoleRepo{},
-			clientRepo: &mockClientRepo{
-				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return federationClient(), nil
-				},
-			},
-		}
-		_, err := svc.ExchangeOAuth2Code(context.Background(), req)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to provision user")
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-}
 
 // ---------------------------------------------------------------------------
 // LinkIdentity — early error paths
@@ -1641,6 +1218,7 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -1660,6 +1238,7 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -1679,6 +1258,7 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -1702,7 +1282,8 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 		mock.ExpectRollback()
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -1726,7 +1307,8 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 		idp := activeOIDCProvider("idp-1")
 		var logged bool
 		svc := &federationService{
-			db: gdb,
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil },
 			},
@@ -1802,6 +1384,35 @@ func TestFederationService_ValidateOIDCToken(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, claims)
 		assert.Contains(t, err.Error(), "token verification failed")
+	})
+
+	// IDP-030: a bad token against a cached provider makes no discovery call.
+	t.Run("bad tokens never re-run discovery", func(t *testing.T) {
+		var issuer string
+		var discoveries int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/.well-known/openid-configuration":
+				atomic.AddInt32(&discoveries, 1)
+				_, _ = w.Write([]byte(`{"issuer":"` + issuer + `","jwks_uri":"` + issuer + `/keys"}`))
+			case "/keys":
+				_, _ = w.Write([]byte(`{"keys":[]}`))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer server.Close()
+		issuer = server.URL
+		origClientFactory := idpHTTPClientFactory
+		idpHTTPClientFactory = server.Client
+		t.Cleanup(func() { idpHTTPClientFactory = origClientFactory })
+
+		svc := &federationService{}
+		for i := 0; i < 10; i++ {
+			_, err := svc.validateOIDCToken(context.Background(), issuer, "client", "bad-token")
+			require.Error(t, err)
+		}
+		assert.Equal(t, int32(1), atomic.LoadInt32(&discoveries))
 	})
 
 	t.Run("success", func(t *testing.T) {
@@ -1909,6 +1520,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
 		}
@@ -1924,6 +1536,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
 		}
@@ -1945,6 +1558,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
 		}
@@ -1970,6 +1584,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         withPassword,
 			userIdentityRepo: identityRepo,
@@ -1996,6 +1611,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         withPassword,
 			userIdentityRepo: identityRepo,
@@ -2032,6 +1648,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         withPassword,
 			userIdentityRepo: identityRepo,
@@ -2065,6 +1682,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userIdentityRepo: identityRepo,
 			idpRepo:          idpRepo,
 			authEventService: &mockAuthEventService{},
@@ -2100,6 +1718,7 @@ func TestFederationService_ResolveExistingUserIdentity_DisambiguatesMaintainerd(
 
 	newSvc := func() *federationService {
 		return &federationService{
+			samlStore: newFakeSAMLStore(),
 			userRepo: &mockUserRepo{
 				findByIDFn: func(any, ...string) (*User, error) {
 					return &User{UserID: theUserID, UserUUID: uuid.New(), Status: shared.StatusActive}, nil
@@ -2174,6 +1793,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil },
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: &mockFederationUserIdentityRepo{},
 			authEventService: &mockAuthEventService{},
@@ -2188,6 +1808,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			findByUUIDFn: func(any, ...string) (*User, error) { return nil, errors.New("db error") },
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: &mockFederationUserIdentityRepo{},
 			authEventService: &mockAuthEventService{},
@@ -2204,6 +1825,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: &mockFederationUserIdentityRepo{},
 			authEventService: &mockAuthEventService{},
@@ -2223,6 +1845,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			findByUserIDFn: func(int64) ([]UserIdentity, error) { return nil, errors.New("db error") },
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
@@ -2244,6 +1867,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
@@ -2271,6 +1895,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
@@ -2298,6 +1923,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
@@ -2329,6 +1955,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
@@ -2365,6 +1992,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
@@ -2435,30 +2063,32 @@ func TestFederationService_GetUserIdentities(t *testing.T) {
 func TestFederationService_HomeRealmDiscovery(t *testing.T) {
 	t.Run("invalid email", func(t *testing.T) {
 		svc := &federationService{idpRepo: &mockIdentityProviderRepo{}, emailDomainRepo: &mockIdentityProviderEmailDomainRepo{}}
-		_, err := svc.HomeRealmDiscovery(context.Background(), 1, "bad")
+		_, err := svc.homeRealmDiscovery(context.Background(), 1, "bad", nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid email")
 	})
 
 	t.Run("email domain lookup error", func(t *testing.T) {
 		svc := &federationService{
-			idpRepo: &mockIdentityProviderRepo{},
+			samlStore: newFakeSAMLStore(),
+			idpRepo:   &mockIdentityProviderRepo{},
 			emailDomainRepo: &mockIdentityProviderEmailDomainRepo{
 				findByTenantAndDomainFn: func(int64, string) (*IdentityProviderEmailDomain, error) {
 					return nil, errors.New("db error")
 				},
 			},
 		}
-		_, err := svc.HomeRealmDiscovery(context.Background(), 1, "user@example.com")
+		_, err := svc.homeRealmDiscovery(context.Background(), 1, "user@example.com", func(*IdentityProvider) bool { return true })
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "provider lookup failed")
 	})
 
 	t.Run("matching domain returns provider", func(t *testing.T) {
 		svc := &federationService{
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIDFn: func(any, ...string) (*IdentityProvider, error) {
-					return &IdentityProvider{Identifier: "idp-1", Provider: "google", DisplayName: "Google"}, nil
+					return &IdentityProvider{Identifier: "idp-1", Provider: "google", DisplayName: "Google", Status: "active"}, nil
 				},
 			},
 			emailDomainRepo: &mockIdentityProviderEmailDomainRepo{
@@ -2468,13 +2098,14 @@ func TestFederationService_HomeRealmDiscovery(t *testing.T) {
 				},
 			},
 		}
-		res, err := svc.HomeRealmDiscovery(context.Background(), 1, "user@example.com")
+		res, err := svc.homeRealmDiscovery(context.Background(), 1, "user@example.com", func(*IdentityProvider) bool { return true })
 		require.NoError(t, err)
 		assert.Equal(t, "idp-1", res.ProviderIdentifier)
 	})
 
 	t.Run("no matching domain falls back to default", func(t *testing.T) {
 		svc := &federationService{
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findDefaultByTenantIDFn: func(int64) (*IdentityProvider, error) {
 					return &IdentityProvider{Identifier: "default-idp", Provider: "maintainerd", DisplayName: "Maintainerd"}, nil
@@ -2484,13 +2115,14 @@ func TestFederationService_HomeRealmDiscovery(t *testing.T) {
 				findByTenantAndDomainFn: func(int64, string) (*IdentityProviderEmailDomain, error) { return nil, nil },
 			},
 		}
-		res, err := svc.HomeRealmDiscovery(context.Background(), 1, "user@example.com")
+		res, err := svc.homeRealmDiscovery(context.Background(), 1, "user@example.com", func(*IdentityProvider) bool { return true })
 		require.NoError(t, err)
 		assert.Equal(t, "default-idp", res.ProviderIdentifier)
 	})
 
 	t.Run("no default IDP returns error", func(t *testing.T) {
 		svc := &federationService{
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findDefaultByTenantIDFn: func(int64) (*IdentityProvider, error) { return nil, nil },
 			},
@@ -2498,13 +2130,14 @@ func TestFederationService_HomeRealmDiscovery(t *testing.T) {
 				findByTenantAndDomainFn: func(int64, string) (*IdentityProviderEmailDomain, error) { return nil, nil },
 			},
 		}
-		_, err := svc.HomeRealmDiscovery(context.Background(), 1, "user@example.com")
+		_, err := svc.homeRealmDiscovery(context.Background(), 1, "user@example.com", func(*IdentityProvider) bool { return true })
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no identity provider found")
 	})
 
 	t.Run("domain matched but provider missing falls back to default", func(t *testing.T) {
 		svc := &federationService{
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIDFn: func(any, ...string) (*IdentityProvider, error) { return nil, nil },
 				findDefaultByTenantIDFn: func(int64) (*IdentityProvider, error) {
@@ -2517,7 +2150,7 @@ func TestFederationService_HomeRealmDiscovery(t *testing.T) {
 				},
 			},
 		}
-		res, err := svc.HomeRealmDiscovery(context.Background(), 1, "user@example.com")
+		res, err := svc.homeRealmDiscovery(context.Background(), 1, "user@example.com", func(*IdentityProvider) bool { return true })
 		require.NoError(t, err)
 		assert.Equal(t, "default-idp", res.ProviderIdentifier)
 	})
@@ -2572,6 +2205,7 @@ func TestFederationServiceProvisionUser_CreateUserFails(t *testing.T) {
 	}
 
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		userRepo:         userRepo,
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 		idpRepo:          &mockIdentityProviderRepo{},
@@ -2602,6 +2236,7 @@ func TestFederationServiceProvisionUser_CreateUserReturnsNil(t *testing.T) {
 	}
 
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		userRepo:         userRepo,
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 		idpRepo:          &mockIdentityProviderRepo{},
@@ -2641,6 +2276,7 @@ func TestFederationServiceProvisionUser_ExternalIdentityCreateFails(t *testing.T
 	}
 
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		userRepo:         userRepo,
 		userIdentityRepo: identityRepo,
 		idpRepo:          &mockIdentityProviderRepo{},
@@ -2687,6 +2323,7 @@ func TestFederationServiceProvisionUser_WithDefaultRole(t *testing.T) {
 	}
 
 	svc := &federationService{
+		samlStore:        newFakeSAMLStore(),
 		db:               gormDB,
 		userRepo:         userRepo,
 		userIdentityRepo: identityRepo,
@@ -2726,6 +2363,7 @@ func TestFederationService_GenerateTokens_WithSession(t *testing.T) {
 
 	svc := &federationService{
 		minter:           testMinter,
+		samlStore:        newFakeSAMLStore(),
 		sessionService:   &mockSessionService{},
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
@@ -2763,6 +2401,7 @@ func TestFederationService_GenerateTokens_WithoutSession(t *testing.T) {
 
 	svc := &federationService{
 		minter:           testMinter,
+		samlStore:        newFakeSAMLStore(),
 		sessionService:   nil,
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
@@ -3210,8 +2849,9 @@ func TestFederationService_SubFromAnotherIdPDoesNotResolveThatUser(t *testing.T)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := &federationService{
-			minter: testMinter,
-			db:     gdb,
+			minter:    testMinter,
+			db:        gdb,
+			samlStore: newFakeSAMLStore(),
 			idpRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return partner, nil },
 				findSystemByTenantIDFn: systemIDPStub,
@@ -3246,6 +2886,7 @@ func TestFederationService_SubFromAnotherIdPDoesNotResolveThatUser(t *testing.T)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			idpRepo:          &mockIdentityProviderRepo{findSystemByTenantIDFn: systemIDPStub},
 			userIdentityRepo: rows.repo(),
@@ -3293,6 +2934,7 @@ func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
 		idp := activeOIDCProvider("idp-1")
 		svc := &federationService{
 			minter:           testMinter,
+			samlStore:        newFakeSAMLStore(),
 			db:               expectRollbackOnly(t),
 			idpRepo:          &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil }, findSystemByTenantIDFn: systemIDPStub},
 			userIdentityRepo: rows.repo(),
@@ -3307,26 +2949,6 @@ func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
 		assert.Nil(t, resp)
 	})
 
-	t.Run("OAuth2 callback", func(t *testing.T) {
-		stubOAuth2Userinfo(t, `{"sub":"external-sub"}`)
-		stubFederationTokenHooks(t)
-		idp := activeOIDCProvider("idp-1")
-		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","userinfo_endpoint":"https://auth.example.com/userinfo","token_endpoint":"https://auth.example.com/token"}`)))
-		svc := &federationService{
-			minter:           testMinter,
-			db:               expectRollbackOnly(t),
-			idpRepo:          &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil }},
-			userIdentityRepo: rows.repo(),
-			userRepo:         suspended(),
-			clientRepo: &mockClientRepo{
-				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) { return federationClient(), nil },
-			},
-		}
-		resp, err := svc.ExchangeOAuth2Code(context.Background(), FederationOAuth2CallbackDTO{ProviderIdentifier: "idp-1", Code: "c", RedirectURI: "https://example.com", ClientID: "app"})
-		assertNotActive(t, err)
-		assert.Nil(t, resp)
-	})
-
 	t.Run("broker login gets no session", func(t *testing.T) {
 		stubOAuth2Userinfo(t, `{"id":"external-sub"}`)
 		idp := activeOIDCProvider("idp-1")
@@ -3334,6 +2956,7 @@ func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
 		setIDPConfigJSON(idp, datatypes.JSON(json.RawMessage(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","userinfo_endpoint":"https://auth.example.com/userinfo","token_endpoint":"https://auth.example.com/token"}`)))
 		sessions := &mockSessionService{}
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			db:               expectRollbackOnly(t),
 			idpRepo:          &mockIdentityProviderRepo{findByIDFn: func(any, ...string) (*IdentityProvider, error) { return idp, nil }},
 			userIdentityRepo: rows.repo(),
@@ -3348,6 +2971,7 @@ func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
 	t.Run("Mode B principal", func(t *testing.T) {
 		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
 		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
 			db:               expectRollbackOnly(t),
 			idpRepo:          &mockIdentityProviderRepo{findSystemByTenantIDFn: systemIDPStub},
 			userIdentityRepo: rows.repo(),
@@ -3391,8 +3015,9 @@ func TestFederationService_LinkIdentity_TenantAndStatus(t *testing.T) {
 	newSvc := func(idp *IdentityProvider) *federationService {
 		gdb, _ := newMockGormDB(t) // no expectations: any write attempt fails
 		return &federationService{
-			db:      gdb,
-			idpRepo: &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil }},
+			samlStore: newFakeSAMLStore(),
+			db:        gdb,
+			idpRepo:   &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return idp, nil }},
 			userIdentityRepo: &mockFederationUserIdentityRepo{
 				createFn: func(*UserIdentity) (*UserIdentity, error) {
 					t.Fatal("no identity may be written")

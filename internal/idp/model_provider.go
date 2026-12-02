@@ -28,6 +28,7 @@ type IdentityProvider struct {
 	AllowJITProvisioning          bool    `gorm:"column:allow_jit_provisioning;default:false"`
 	AllowRegistration             bool    `gorm:"column:allow_registration;default:true"`
 	AllowTokenFederation          bool    `gorm:"column:allow_token_federation;default:false"`
+	AllowTokenExchange            bool    `gorm:"column:allow_token_exchange;default:false"`
 
 	Config               datatypes.JSON `gorm:"column:config;type:jsonb;not null;default:'{}'"`
 	CertificateExpiresAt *time.Time     `gorm:"column:certificate_expires_at"`

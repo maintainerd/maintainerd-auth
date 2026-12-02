@@ -23,19 +23,6 @@ type FederationTokenRequestDTO struct {
 	Resource string `json:"resource,omitempty"`
 }
 
-// FederationOAuth2CallbackDTO is the body for POST /federation/oauth2/callback.
-// Clients send the authorization code received from the upstream OAuth2 provider
-// after the user has authorized and been redirected back.
-type FederationOAuth2CallbackDTO struct {
-	ProviderIdentifier string `json:"provider_identifier"`
-	Code               string `json:"code"`
-	RedirectURI        string `json:"redirect_uri"`
-	ClientID           string `json:"client_id"`
-	// Audience / Resource: see FederationTokenRequestDTO.
-	Audience string `json:"audience,omitempty"`
-	Resource string `json:"resource,omitempty"`
-}
-
 // Identity link / unlink
 
 // LinkIdentityRequestDTO is the body for POST /account/identities/link.
@@ -80,6 +67,7 @@ type IdentityProviderResponseDTO struct {
 	ProviderClientID     string    `json:"provider_client_id,omitempty"`
 	AllowJITProvisioning bool      `json:"allow_jit_provisioning"`
 	AllowTokenFederation bool      `json:"allow_token_federation"`
+	AllowTokenExchange   bool      `json:"allow_token_exchange"`
 	EmailDomains         []string  `json:"email_domains"`
 	Status               string    `json:"status"`
 	IsDefault            bool      `json:"is_default"`
@@ -105,6 +93,10 @@ type OIDCProviderConfig struct {
 	// not at the issuer root.
 	AuthorizationEndpoint string `json:"authorization_endpoint,omitempty"`
 	TokenEndpoint         string `json:"token_endpoint,omitempty"`
+	// AllowedTenantIDs lists the Entra tenant ids (`tid`) a Microsoft
+	// multi-tenant authority (common/organizations) accepts. Empty refuses
+	// every tenant; "*" admits any (IDP-007).
+	AllowedTenantIDs []string `json:"allowed_tenant_ids,omitempty"`
 }
 
 // SAMLProviderConfig is the runtime view of a SAML IdP's settings stored in the
@@ -135,7 +127,17 @@ type SAMLInitiateInput struct {
 	ProviderIdentifier string // matches IdentityProvider.Identifier
 	ClientID           string // OAuth client_id (our client, not the SAML IdP's)
 	RedirectURI        string // where the frontend wants to land after ACS
-	TenantID           int64
+	// CodeChallenge is the app's S256 PKCE challenge. The exchange code is
+	// redeemed only with the matching code_verifier (IDP-017).
+	CodeChallenge string
+}
+
+// SAMLExchangeInput redeems a SAML exchange code. The code is bound to the
+// client it was issued to and to the PKCE challenge sent at initiate.
+type SAMLExchangeInput struct {
+	Code         string
+	ClientID     string
+	CodeVerifier string
 }
 
 // SAMLInitiateResult carries the IdP redirect URL the browser should navigate to.
@@ -148,7 +150,7 @@ type SAMLCallbackResult struct {
 	// RedirectURI is the URL the ACS handler should redirect the browser to.
 	// It already contains the Code as a query parameter.
 	RedirectURI string
-	// Code is a short-lived, single-use exchange code (5 min TTL) stored in
+	// Code is a short-lived, single-use exchange code (60 s TTL) stored in
 	// cache. The frontend POSTs it to /federation/saml/exchange to obtain tokens.
 	Code  string
 	IsNew bool
@@ -235,6 +237,7 @@ type IdentityProviderDetailResponseDTO struct {
 	AllowJITProvisioning bool               `json:"allow_jit_provisioning"`
 	AllowRegistration    bool               `json:"allow_registration"`
 	AllowTokenFederation bool               `json:"allow_token_federation"`
+	AllowTokenExchange   bool               `json:"allow_token_exchange"`
 	AllowedAudiences     []string           `json:"allowed_audiences"`
 	EmailDomains         []string           `json:"email_domains"`
 	Config               *datatypes.JSON    `json:"config,omitempty"`
@@ -262,6 +265,7 @@ type IdentityProviderCreateRequestDTO struct {
 	AllowJITProvisioning bool           `json:"allow_jit_provisioning"`
 	AllowRegistration    bool           `json:"allow_registration"`
 	AllowTokenFederation bool           `json:"allow_token_federation"`
+	AllowTokenExchange   bool           `json:"allow_token_exchange"`
 	AllowedAudiences     []string       `json:"allowed_audiences"`
 	EmailDomains         []string       `json:"email_domains"`
 	Config               datatypes.JSON `json:"config"`
@@ -280,6 +284,7 @@ type IdentityProviderUpdateRequestDTO struct {
 	AllowJITProvisioning bool           `json:"allow_jit_provisioning"`
 	AllowRegistration    bool           `json:"allow_registration"`
 	AllowTokenFederation bool           `json:"allow_token_federation"`
+	AllowTokenExchange   bool           `json:"allow_token_exchange"`
 	AllowedAudiences     []string       `json:"allowed_audiences"`
 	EmailDomains         []string       `json:"email_domains"`
 	Config               datatypes.JSON `json:"config"`

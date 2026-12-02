@@ -139,7 +139,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			//
 			// FederationPublicRoute is likewise absent, for a different and stronger
 			// reason. It carries interactive authentication and TOKEN ISSUANCE —
-			// /federation/token, /federation/oauth2/callback and
+			// /federation/token and
 			// /federation/saml/exchange all mint an end-user JWT from an upstream
 			// credential — which is data-plane work, not management. Minting user
 			// sessions is a privilege boundary the management surface should not
@@ -316,8 +316,9 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			oauth.OAuthPublicRoute(oa, h.oauthAuthorize, h.oauthConnections, h.oauthToken, h.oauthTokenExchange, h.oauthConsent, h.oauthUserInfo, h.oauthPAR, h.oauthDevice, h.oauthSession, h.oauthCIBA, h.oauthRegister, userProvider, application.Cache, application.ClientService, oauthTokenRateLimit, tenantRuntimeMiddleware...)
 		})
 
-		// Federation HRD (public, no cookie auth)
-		idp.FederationPublicRoute(api, h.federation)
+		// Federation (public, no cookie auth). Its token-minting routes get the
+		// same strict limit and tenant gates as /login (IDP-011).
+		idp.FederationPublicRoute(api, h.federation, authRateLimit, authEndpointIPRestriction, authEndpointMaintenance, authEndpointTenantStatus)
 		// SMS login (unauthenticated, client-scoped) — a credential entry point,
 		// so IP-restricted per the request's subdomain tenant.
 		api.Group(func(sms chi.Router) {

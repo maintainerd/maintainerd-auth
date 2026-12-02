@@ -431,7 +431,22 @@ export const PROVIDER_CONFIG_SCHEMAS: Record<ProviderOption, ProviderConfigSchem
     summary: "Sign in with Microsoft Entra ID (Azure AD) over OpenID Connect. Provide the tenant issuer URL and application credentials.",
     docsLabel: "Microsoft Entra ID platform",
     docsUrl: "https://learn.microsoft.com/en-us/entra/identity-platform/",
-    groups: commonExternalGroups(),
+    groups: [
+      ...commonExternalGroups(),
+      {
+        title: "Multi-tenant",
+        description: "Only for the common or organizations authority, which admits users of ANY Entra tenant.",
+        fields: [
+          {
+            key: "allowed_tenant_ids",
+            label: "Allowed tenant IDs",
+            type: "list",
+            placeholder: "00000000-0000-0000-0000-000000000000",
+            description: "Entra tenant IDs whose users may sign in through a multi-tenant issuer. Empty refuses every tenant; * admits any.",
+          },
+        ],
+      },
+    ],
   },
 
   google: {

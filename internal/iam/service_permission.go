@@ -196,7 +196,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 	var createdPermission *Permission
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 		txAPIRepo := s.apiRepo.WithTx(tx)
 
@@ -281,7 +281,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPermission *Permission
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 
 		// Get permission and validate tenant ownership
@@ -370,7 +370,7 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPermission *Permission
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 
 		// Get permission and validate tenant ownership
@@ -435,7 +435,7 @@ func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uui
 	}
 
 	// Delete + event emission commit together; cache invalidation runs after.
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := s.permissionRepo.WithTx(tx).DeleteByUUIDAndTenantID(permissionUUID, tenantID); err != nil {
 			return err
 		}

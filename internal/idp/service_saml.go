@@ -194,7 +194,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 	var user *User
 	var isNew bool
 
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 

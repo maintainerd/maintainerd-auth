@@ -61,7 +61,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 
 	var updatedUserSetting *UserSetting
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Step 1: Create transaction-aware repositories
 		txUserSettingRepo := s.userSettingRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)

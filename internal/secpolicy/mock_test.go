@@ -191,6 +191,7 @@ type mockSecuritySettingRepo struct {
 	createOrUpdateFn   func(*SecuritySetting) (*SecuritySetting, error)
 	updateByUUIDFn     func(any, any) (*SecuritySetting, error)
 	incrementVersionFn func(int64) error
+	calls              []string // "lock" / "find", in call order
 }
 
 func (m *mockSecuritySettingRepo) WithTx(_ *gorm.DB) SecuritySettingRepository { return m }
@@ -201,6 +202,7 @@ func (m *mockSecuritySettingRepo) FindByUUID(id any, p ...string) (*SecuritySett
 	return nil, nil
 }
 func (m *mockSecuritySettingRepo) FindByTenantID(tenantID int64) (*SecuritySetting, error) {
+	m.calls = append(m.calls, "find")
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
 	}
@@ -232,6 +234,10 @@ func (m *mockSecuritySettingRepo) UpdateByUUID(id, data any) (*SecuritySetting, 
 		return setting, nil
 	}
 	return nil, nil
+}
+func (m *mockSecuritySettingRepo) LockByTenantID(tenantID int64) error {
+	m.calls = append(m.calls, "lock")
+	return nil
 }
 func (m *mockSecuritySettingRepo) IncrementVersion(securitySettingID int64) error {
 	if m.incrementVersionFn != nil {

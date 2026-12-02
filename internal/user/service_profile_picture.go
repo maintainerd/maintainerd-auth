@@ -140,7 +140,7 @@ func (s *profileService) SetProfilePicture(ctx context.Context, profileUUID uuid
 	}
 
 	servePath := ProfilePictureURL(profileUUID)
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := s.profilePictureRepo.WithTx(tx).Upsert(&ProfilePictureRecord{
 			ProfileID:   profile.ProfileID,
 			Data:        picture.Data,
@@ -171,7 +171,7 @@ func (s *profileService) ClearProfilePicture(ctx context.Context, profileUUID uu
 		return apperror.NewInternal("profile picture storage is not configured", nil)
 	}
 
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := s.profilePictureRepo.WithTx(tx).Delete(profile.ProfileID); err != nil {
 			return err
 		}

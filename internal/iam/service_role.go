@@ -279,7 +279,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 	var capturedActorID *int64
 
 	// Transaction
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 		txTenantRepo := s.tenantRepo.WithTx(tx)
@@ -399,7 +399,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 	var capturedActorID *int64
 
 	// Transaction
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -532,7 +532,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 	var capturedActorID int64
 
 	// Transaction
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -663,7 +663,7 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 
 	// Delete role + emit role.deleted atomically; cache invalidation and the
 	// audit log run after the commit.
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := s.roleRepo.WithTx(tx).DeleteByUUID(roleUUID); err != nil {
 			return err
 		}
@@ -749,7 +749,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 	var capturedActorID *int64
 
 	// Transaction
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 		txRolePermissionRepo := s.rolePermissionRepo.WithTx(tx)
@@ -902,7 +902,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 	var capturedActorID *int64
 
 	// Transaction
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 		txRolePermissionRepo := s.rolePermissionRepo.WithTx(tx)

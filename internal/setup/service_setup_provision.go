@@ -113,7 +113,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 	}
 
 	var out EnsureControlClientResponseDTO
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
@@ -251,7 +251,7 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 	}
 
 	var out EnsureResourceAPIResponseDTO
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 		txAPIRepo := s.apiRepo.WithTx(tx)
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
@@ -392,7 +392,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 	}
 
 	var out EnsureRoleResponseDTO
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 		txRolePermissionRepo := s.rolePermissionRepo.WithTx(tx)
@@ -569,7 +569,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 	}
 
 	var out EnsureConsoleClientResponseDTO
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txClientURIRepo := s.clientURIRepo.WithTx(tx)
 

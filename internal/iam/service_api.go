@@ -181,7 +181,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 
 	var createdAPI *API
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txAPIRepo := s.apiRepo.WithTx(tx)
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
@@ -278,7 +278,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 
 	var updatedAPI *API
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txAPIRepo := s.apiRepo.WithTx(tx)
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
@@ -384,7 +384,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 
 	var updatedAPI *API
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txAPIRepo := s.apiRepo.WithTx(tx)
 
 		// Get api and validate tenant ownership
@@ -456,7 +456,7 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 		return nil, apperror.NewValidation("system API cannot be deleted")
 	}
 
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Cascade to the API's permissions. The FK carries ON DELETE CASCADE, but the
 		// API is SOFT-deleted, so the FK never fires: the permissions would survive
 		// pointing at a dead API, still attached to roles and clients, and

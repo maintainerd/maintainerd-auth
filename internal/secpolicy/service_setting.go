@@ -252,7 +252,7 @@ func (s *securitySettingService) updateConfigByDefinition(ctx context.Context, t
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	result, err := s.updateConfig(tenantID, def, config, updatedBy, ipAddress, userAgent)
+	result, err := s.updateConfig(ctx, tenantID, def, config, updatedBy, ipAddress, userAgent)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, def.errUpdate)
@@ -282,12 +282,19 @@ func (s *securitySettingService) getOrCreateSecuritySetting(tenantID int64) (*Se
 	return setting, nil
 }
 
-func (s *securitySettingService) updateConfig(tenantID int64, def securityConfigDefinition, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
+func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int64, def securityConfigDefinition, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
 	var updatedSetting *SecuritySetting
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txSecuritySettingRepo := s.securitySettingRepo.WithTx(tx)
 		txAuditRepo := s.securitySettingsAuditRepo.WithTx(tx)
+
+		// Lock the row before reading it. Each section save rewrites all seven
+		// config columns, so two concurrent saves of different sections
+		// reverted one another (e.g. MFA switched back off) (DAT-013).
+		if err := txSecuritySettingRepo.LockByTenantID(tenantID); err != nil {
+			return err
+		}
 
 		// Get or create security setting
 		setting, err := txSecuritySettingRepo.FindByTenantID(tenantID)

@@ -269,7 +269,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 
 	var createdIdp *IdentityProvider
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txIdpRepo := s.idpRepo.WithTx(tx)
 		txEmailDomainRepo := s.emailDomainRepo.WithTx(tx)
 		txTenantRepo := s.tenantRepo.WithTx(tx)
@@ -410,7 +410,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 
 	var updatedIdp *IdentityProvider
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txIdpRepo := s.idpRepo.WithTx(tx)
 		txEmailDomainRepo := s.emailDomainRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -531,7 +531,7 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 
 	var updatedIdp *IdentityProvider
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txIdpRepo := s.idpRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -651,7 +651,7 @@ func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid
 	// and allowed_audiences rows would be left live — later blocking domain reuse
 	// (unique-constraint violation) and misrouting home-realm discovery to a deleted
 	// IdP. Clear the children and soft-delete the provider atomically.
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := s.emailDomainRepo.WithTx(tx).ReplaceForProvider(idp.TenantID, idp.IdentityProviderID, nil); err != nil {
 			return err
 		}

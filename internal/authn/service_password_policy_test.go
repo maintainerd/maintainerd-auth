@@ -62,6 +62,7 @@ func (m *mockSecuritySettingRepo) FindPaginated(f secpolicy.SecuritySettingRepos
 	return nil, nil
 }
 func (m *mockSecuritySettingRepo) IncrementVersion(id int64) error { return nil }
+func (m *mockSecuritySettingRepo) LockByTenantID(int64) error      { return nil }
 func (m *mockSecuritySettingRepo) Create(e *secpolicy.SecuritySetting) (*secpolicy.SecuritySetting, error) {
 	return e, nil
 }

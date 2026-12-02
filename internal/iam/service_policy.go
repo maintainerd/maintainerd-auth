@@ -362,7 +362,7 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 		return nil, err
 	}
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 
 		// Check if policy with same name and version already exists
@@ -439,7 +439,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		return nil, err
 	}
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 
 		// Check if policy exists and belongs to tenant
@@ -601,7 +601,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPolicy *Policy
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 
 		// Check if policy exists and belongs to tenant
@@ -687,7 +687,7 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var deletedPolicy *Policy
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 
 		// Check if policy exists and belongs to tenant

@@ -578,19 +578,24 @@ func TestAccountService_DeleteAccount(t *testing.T) {
 		assert.Contains(t, err.Error(), "anon err")
 	})
 
-	t.Run("deactivate (UpdateByID) error", func(t *testing.T) {
+	// IDP-020: a second write of status='deleted' after the committed anonymize
+	// broke chk_users_status, so the API answered 500 over an already-erased,
+	// still-active row. The anonymizer now deactivates the account in its own
+	// transaction; nothing may be written after it.
+	t.Run("no status write after anonymizing", func(t *testing.T) {
 		svc := newAccountSvc(
 			&mockUserRepo{
 				findByIDFn: func(_ any, _ ...string) (*User, error) {
 					return &User{UserID: userID, UserUUID: userUUID, Password: &hashedPass}, nil
 				},
-				updateByIDFn: func(_, _ any) (*User, error) { return nil, errors.New("db error") },
+				updateByIDFn: func(_, data any) (*User, error) {
+					t.Errorf("unexpected user update after anonymizing: %v", data)
+					return nil, errors.New("chk_users_status")
+				},
 			},
 			&mockAnonymizer{},
 		)
-		err := svc.DeleteAccount(context.Background(), userID, "correctpass")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to deactivate account")
+		require.NoError(t, svc.DeleteAccount(context.Background(), userID, "correctpass"))
 	})
 
 	t.Run("success", func(t *testing.T) {

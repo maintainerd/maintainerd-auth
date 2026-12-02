@@ -1,6 +1,9 @@
 package iam
 
 import (
+	"net/url"
+	"strings"
+
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -28,7 +31,26 @@ func (r APICreateRequestDTO) Validate() error {
 			validation.Required.Error("Service ID is required"),
 			is.UUID.Error("Service ID must be a valid UUID"),
 		),
+		validation.Field(&r.Identifier,
+			validation.Length(0, 255).Error("Identifier must be at most 255 characters"),
+			validation.By(validateAPIIdentifier),
+		),
 	)
+}
+
+// validateAPIIdentifier admits an empty value (generated) or an absolute
+// https:// URI or URN without a fragment: what RFC 8707 `resource` can name.
+func validateAPIIdentifier(value any) error {
+	s, _ := value.(string)
+	if s == "" {
+		return nil
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Fragment != "" || strings.TrimSpace(s) != s ||
+		!((u.Scheme == "https" && u.Host != "") || (u.Scheme == "urn" && u.Opaque != "")) {
+		return validation.NewError("validation_error", "Identifier must be an absolute https:// URI or a urn: without a fragment")
+	}
+	return nil
 }
 
 func (r APIUpdateRequestDTO) Validate() error {

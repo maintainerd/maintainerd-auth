@@ -387,13 +387,16 @@ func (x *GetAPIResponse) GetApi() *API {
 }
 
 type CreateAPIRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	DisplayName   string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	Status        string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
-	ServiceId     string                 `protobuf:"bytes,7,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	TenantId    string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	DisplayName string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Status      string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	ServiceId   string                 `protobuf:"bytes,7,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
+	// The API's audience: an absolute https:// URI or a urn:, so RFC 8707
+	// resource can name it. Empty generates a urn:maintainerd:api:... value.
+	Identifier    string `protobuf:"bytes,8,opt,name=identifier,proto3" json:"identifier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -466,6 +469,13 @@ func (x *CreateAPIRequest) GetStatus() string {
 func (x *CreateAPIRequest) GetServiceId() string {
 	if x != nil {
 		return x.ServiceId
+	}
+	return ""
+}
+
+func (x *CreateAPIRequest) GetIdentifier() string {
+	if x != nil {
+		return x.Identifier
 	}
 	return ""
 }
@@ -894,7 +904,7 @@ const file_maintainerd_auth_v1_api_proto_rawDesc = "" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x15\n" +
 	"\x06api_id\x18\x02 \x01(\tR\x05apiId\"<\n" +
 	"\x0eGetAPIResponse\x12*\n" +
-	"\x03api\x18\x01 \x01(\v2\x18.maintainerd.auth.v1.APIR\x03api\"\xbf\x01\n" +
+	"\x03api\x18\x01 \x01(\v2\x18.maintainerd.auth.v1.APIR\x03api\"\xdf\x01\n" +
 	"\x10CreateAPIRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -902,7 +912,10 @@ const file_maintainerd_auth_v1_api_proto_rawDesc = "" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\tR\x06status\x12\x1d\n" +
 	"\n" +
-	"service_id\x18\a \x01(\tR\tserviceId\"?\n" +
+	"service_id\x18\a \x01(\tR\tserviceId\x12\x1e\n" +
+	"\n" +
+	"identifier\x18\b \x01(\tR\n" +
+	"identifier\"?\n" +
 	"\x11CreateAPIResponse\x12*\n" +
 	"\x03api\x18\x01 \x01(\v2\x18.maintainerd.auth.v1.APIR\x03api\"\xd6\x01\n" +
 	"\x10UpdateAPIRequest\x12\x1b\n" +

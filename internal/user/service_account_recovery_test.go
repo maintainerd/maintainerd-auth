@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
@@ -43,6 +44,7 @@ func recoveryFixture(t *testing.T, storedPassword *string, codeHash string) *acc
 	}
 
 	return &accountService{
+		minter:           jwt.Minter{},
 		db:               db,
 		sessionCreator:   stubSessionCreator{},
 		authEventService: authevent.NoopService(),

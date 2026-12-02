@@ -17,6 +17,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
@@ -1231,4 +1232,20 @@ func (m *mockProfileService) EnsureProfileOwnedBy(_ context.Context, profileUUID
 		return m.ensureProfileOwnedByFn(profileUUID, userID)
 	}
 	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Mock: AccessTokenMinter
+// ---------------------------------------------------------------------------
+
+// mockAccessTokenMinter delegates to the real minter unless mintFn is set.
+type mockAccessTokenMinter struct {
+	mintFn func(context.Context, jwt.AccessTokenRequest) (string, error)
+}
+
+func (m *mockAccessTokenMinter) MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error) {
+	if m.mintFn != nil {
+		return m.mintFn(ctx, req)
+	}
+	return jwt.Minter{}.MintAccessToken(ctx, req)
 }

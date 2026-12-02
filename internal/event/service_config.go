@@ -13,7 +13,6 @@ import (
 // EventTypeService is the business-layer service for event_types (catalog).
 type EventTypeService interface {
 	ListActive(ctx context.Context, tenantID int64) ([]EventTypeServiceDataResult, error)
-	ListAll(ctx context.Context) ([]EventTypeServiceDataResult, error)
 	ListByCategory(ctx context.Context, category string) ([]EventTypeServiceDataResult, error)
 }
 
@@ -33,25 +32,6 @@ func (s *eventTypeServiceImpl) ListActive(ctx context.Context, tenantID int64) (
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list event types failed")
-		return nil, err
-	}
-
-	result := make([]EventTypeServiceDataResult, len(types))
-	for i, t := range types {
-		result[i] = toServiceResult(&t)
-	}
-	span.SetStatus(codes.Ok, "")
-	return result, nil
-}
-
-func (s *eventTypeServiceImpl) ListAll(ctx context.Context) ([]EventTypeServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "eventType.listAll")
-	defer span.End()
-
-	types, err := s.eventTypeRepo.FindAll()
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "list all event types failed")
 		return nil, err
 	}
 

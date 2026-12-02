@@ -49,7 +49,7 @@ BEGIN
     END IF;
 
     -- Audit FKs to users. webhook_endpoints is created after the users table
-    -- (migration 024), so unlike the pre-users tables it attaches these itself.
+    -- (029_create_users_table.go), so unlike the pre-users tables it attaches these itself.
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_webhook_endpoints_created_by'
     ) THEN

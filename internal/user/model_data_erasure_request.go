@@ -11,7 +11,7 @@ import (
 // erasure) request: received → in_progress → completed (or rejected / on_hold).
 // It is the authoritative work list for the background erasure worker.
 //
-// Backed by migration 080_create_data_erasure_requests_table.go.
+// Backed by migration 049_create_data_erasure_requests_table.go.
 type DataErasureRequest struct {
 	DataErasureRequestID   int64      `gorm:"column:data_erasure_request_id;primaryKey;autoIncrement"`
 	DataErasureRequestUUID uuid.UUID  `gorm:"column:data_erasure_request_uuid;type:uuid;uniqueIndex;not null"`

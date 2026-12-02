@@ -74,7 +74,7 @@ func (r *oauthCIBARequestRepository) UpdateStatus(id int64, status string) error
 // spent it.
 //
 // The terminal status is 'expired' rather than 'consumed' because
-// chk_oauth_ciba_requests_status (migration 066) only admits
+// chk_oauth_ciba_requests_status (067_create_oauth_ciba_requests_table.go) only admits
 // pending/approved/denied/expired; 'expired' is the one value in that set that
 // means "no longer redeemable", and ExchangeToken already maps it to the RFC's
 // expired_token response.

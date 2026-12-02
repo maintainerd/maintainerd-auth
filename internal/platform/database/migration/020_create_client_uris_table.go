@@ -41,8 +41,8 @@ BEGIN
     END IF;
 
     -- created_by / updated_by FKs on client_uris reference users, but users
-    -- is created later (migration 024). They are attached via the deferred
-    -- FK loop in 024_create_users_table.go instead of here.
+    -- is created later (029_create_users_table.go). They are attached via the deferred
+    -- FK loop there instead of here.
 
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'chk_client_uris_type'

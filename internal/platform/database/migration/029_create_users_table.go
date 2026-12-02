@@ -85,7 +85,7 @@ DECLARE
         -- missed, leaving the attribution columns on a keyless-auth trust rule with
         -- no referential integrity.
         'workload_identity_federations'
-        -- webhook_endpoints is created AFTER users (migration 056, grouped with
+        -- webhook_endpoints is created AFTER users (075_create_webhook_endpoints_table.go, grouped with
         -- the event tables), so it attaches its own created_by/updated_by FKs there.
     ];
 BEGIN

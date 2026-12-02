@@ -115,7 +115,7 @@ const (
 // Session revocation reasons.
 //
 // These are a CLOSED vocabulary: user_sessions.revoked_reason carries a CHECK
-// constraint (migration 046) listing exactly these values, so a free-text reason
+// constraint (047_create_user_sessions_table.go) listing exactly these values, so a free-text reason
 // makes the UPDATE fail with SQLSTATE 23514 the moment it matches a live row —
 // which is how "sign out everywhere", admin revoke, password change and password
 // reset were all silently broken. Add a constant here AND to that CHECK together.

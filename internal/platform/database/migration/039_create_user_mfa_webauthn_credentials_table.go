@@ -34,7 +34,7 @@ CREATE INDEX IF NOT EXISTS idx_user_mfa_webauthn_credentials_user_id ON user_mfa
 -- Keep users.is_webauthn_enabled / first_mfa_enrolled_at in sync. WebAuthn
 -- credentials have no pending state (row exists only once registered, deleted
 -- on removal), so INSERT/DELETE is sufficient. See sync_webauthn_flag() in
--- 024_create_users_table.go.
+-- 029_create_users_table.go.
 DROP TRIGGER IF EXISTS trg_sync_webauthn_flag ON user_mfa_webauthn_credentials;
 CREATE TRIGGER trg_sync_webauthn_flag
     AFTER INSERT OR DELETE ON user_mfa_webauthn_credentials

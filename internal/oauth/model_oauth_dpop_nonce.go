@@ -12,7 +12,7 @@ import (
 // replay of a DPoP proof impossible within its TTL. Ephemeral — rows are deleted
 // after use or after expiry by the cleanup worker.
 //
-// Backed by migration 083_create_oauth_dpop_nonces_table.go.
+// Backed by migration 072_create_oauth_dpop_nonces_table.go.
 type OAuthDPoPNonce struct {
 	OAuthDPoPNonceID   int64      `gorm:"column:oauth_dpop_nonce_id;primaryKey;autoIncrement"`
 	OAuthDPoPNonceUUID uuid.UUID  `gorm:"column:oauth_dpop_nonce_uuid;type:uuid;uniqueIndex;not null"`

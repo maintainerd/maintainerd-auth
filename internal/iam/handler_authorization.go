@@ -10,6 +10,9 @@ import (
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
+// errDelegatedDecision answers a decision request about another principal.
+const errDelegatedDecision = "delegated decisions are not supported: the decision is always about the calling principal; omit principal"
+
 // AuthorizationHandler exposes service-to-service bundle distribution and PDP checks.
 type AuthorizationHandler struct {
 	service ServiceAuthorizationService
@@ -71,10 +74,17 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 		resp.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
+	bodyPrincipal, bodyTenantID := strings.TrimSpace(req.Principal), req.TenantID
 	req.Principal = authorizationPrincipal(claims)
 	req.TenantID = claims.TenantID
 	if auth := middleware.AuthFromRequest(r); auth != nil && auth.Tenant != nil {
 		req.TenantID = auth.Tenant.TenantID
+	}
+	// The PDP answers only for the caller (IAM-008). Naming another principal or
+	// tenant is refused, not silently answered about the caller (IAM-009).
+	if (bodyPrincipal != "" && bodyPrincipal != req.Principal) || (bodyTenantID != 0 && bodyTenantID != req.TenantID) {
+		resp.Error(w, http.StatusBadRequest, errDelegatedDecision)
+		return
 	}
 	if req.Principal == "" {
 		resp.Error(w, http.StatusForbidden, "This token has no principal to authorize")

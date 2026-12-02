@@ -30,11 +30,15 @@ func TestAuthorizationGRPCHandler_Authorize(t *testing.T) {
 		Service: "auth", SubjectType: "service", TenantID: 77,
 	})
 
-	res, err := h.Authorize(ctx, &authv1.AuthorizeRequest{Principal: "impersonated", Action: "user:read", Resource: "user:*"})
+	res, err := h.Authorize(ctx, &authv1.AuthorizeRequest{Principal: "auth", Action: "user:read", Resource: "user:*"})
 
 	require.NoError(t, err)
 	assert.True(t, res.Allowed)
 	assert.Equal(t, "matched allow", res.Reason)
+
+	// IAM-009: naming another principal is refused, not answered about the caller.
+	_, err = h.Authorize(ctx, &authv1.AuthorizeRequest{Principal: "impersonated", Action: "user:read", Resource: "user:*"})
+	assert.Equal(t, codes.InvalidArgument, status.Code(err))
 }
 
 func TestAuthorizationGRPCHandler_Authorize_RejectsUnusableTokens(t *testing.T) {

@@ -3,6 +3,7 @@ package oauth
 import (
 	"net/http"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
@@ -20,7 +21,7 @@ func NewOAuthDeviceHandler(deviceService OAuthDeviceService) *OAuthDeviceHandler
 // Authorize handles POST /oauth/device_authorization.
 func (h *OAuthDeviceHandler) Authorize(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		resp.Error(w, http.StatusBadRequest, "invalid form data")
+		apperror.NewOAuthInvalidRequest("invalid form data").WriteJSON(w)
 		return
 	}
 
@@ -29,12 +30,15 @@ func (h *OAuthDeviceHandler) Authorize(w http.ResponseWriter, r *http.Request) {
 		Scope:    r.FormValue("scope"),
 	}
 
+	// Credentials first: a client_secret_basic client sends client_id only in the
+	// Authorization header (RFC 6749 §2.3.1).
+	creds := extractOAuthClientCredentials(r, req.ClientID, r.FormValue("client_secret"))
+	req.ClientID = creds.ClientID
+
 	if err := req.Validate(); err != nil {
-		resp.ValidationError(w, err)
+		writeOAuthValidationError(w, err)
 		return
 	}
-
-	creds := extractOAuthClientCredentials(r, req.ClientID, r.FormValue("client_secret"))
 
 	result, oerr := h.deviceService.Authorize(r.Context(), req, creds)
 	if oerr != nil {
@@ -87,12 +91,13 @@ func (h *OAuthDeviceHandler) ExchangeDeviceToken(w http.ResponseWriter, r *http.
 		ClientSecret: r.FormValue("client_secret"),
 	}
 
+	creds := extractOAuthClientCredentials(r, req.ClientID, req.ClientSecret)
+	req.ClientID = creds.ClientID
+
 	if err := req.Validate(); err != nil {
-		resp.ValidationError(w, err)
+		writeOAuthValidationError(w, err)
 		return
 	}
-
-	creds := extractOAuthClientCredentials(r, r.FormValue("client_id"), r.FormValue("client_secret"))
 
 	result, oerr := h.deviceService.ExchangeToken(r.Context(), req, creds)
 	if oerr != nil {

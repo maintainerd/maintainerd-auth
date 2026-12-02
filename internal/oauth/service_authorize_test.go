@@ -1186,6 +1186,8 @@ func TestOAuthAuthorizeService_RequestHostTenantBinding(t *testing.T) {
 		require.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_request", oerr.Code)
+		// OAU-015: say it is a host/tenant mismatch, not a mistyped client_id.
+		assert.Equal(t, clientNotForThisHost, oerr.Description)
 	})
 
 	// (b') the same hole at the PRE-AUTH PrepareAuthorize path — a cross-tenant
@@ -1200,6 +1202,7 @@ func TestOAuthAuthorizeService_RequestHostTenantBinding(t *testing.T) {
 		oerr := build(client).PrepareAuthorize(ctxWithRequestTenantSlug("acme"), validAuthorizeRequest())
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_request", oerr.Code)
+		assert.Equal(t, clientNotForThisHost, oerr.Description)
 	})
 
 	t.Run("PrepareAuthorize accepts a matching-tenant client", func(t *testing.T) {

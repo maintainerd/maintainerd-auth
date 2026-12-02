@@ -12,7 +12,7 @@
 
 ## Overview
 
-`internal/oauth` is a self-authored OAuth 2.0 / OIDC authorization server (no `ory/fosite` or similar). It is **API-only**: the authorization endpoint never renders HTML — it returns JSON (`login_required`, `consent_required`, a `redirect_uri`, or a `consent_challenge`) that the hosted identity SPA consumes. All external artifacts are anchored to the deployment's public hostname.
+`internal/oauth` is a self-authored OAuth 2.0 / OIDC authorization server (no `ory/fosite` or similar). It is **API-only**: the authorization endpoint never renders HTML — it returns JSON (`login_required`, `consent_required`, a `redirect_uri`, or a `consent_challenge`) that the hosted identity SPA consumes. Discovery therefore advertises the SPA pages on `APP_FRONTEND_IDENTITY_HOSTNAME` (`/oauth/authorize`, `/oauth/end_session`) as `authorization_endpoint` / `end_session_endpoint`, since a relying party navigates the browser there; the SPA then calls the JSON API. All external artifacts are anchored to the deployment's public hostname.
 
 The server is split across two HTTP planes (`routes.go`):
 

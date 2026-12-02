@@ -3,7 +3,7 @@ package oauth
 import (
 	"net/http"
 
-	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
 // OAuthPARHandler handles Pushed Authorization Requests (RFC 9126).
@@ -19,7 +19,7 @@ func NewOAuthPARHandler(parService OAuthPARService) *OAuthPARHandler {
 // Push handles POST /oauth/par.
 func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		resp.Error(w, http.StatusBadRequest, "invalid form data")
+		apperror.NewOAuthInvalidRequest("invalid form data").WriteJSON(w)
 		return
 	}
 
@@ -34,12 +34,15 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 		CodeChallengeMethod: r.FormValue("code_challenge_method"),
 	}
 
+	// Credentials first: a client_secret_basic client sends client_id only in the
+	// Authorization header (RFC 6749 §2.3.1).
+	creds := extractOAuthClientCredentials(r, req.ClientID, r.FormValue("client_secret"))
+	req.ClientID = creds.ClientID
+
 	if err := req.Validate(); err != nil {
-		resp.ValidationError(w, err)
+		writeOAuthValidationError(w, err)
 		return
 	}
-
-	creds := extractOAuthClientCredentials(r, req.ClientID, r.FormValue("client_secret"))
 
 	result, oerr := h.parService.Push(r.Context(), req, creds)
 	if oerr != nil {

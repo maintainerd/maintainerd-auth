@@ -24,13 +24,26 @@ func NewOAuthDiscoveryHandler(keySvc KeyRotationService) *OAuthDiscoveryHandler 
 	return &OAuthDiscoveryHandler{keySvc: keySvc}
 }
 
+// hostedLoginURL is where a browser is sent for the front-channel endpoints
+// (authorization, end-session). The /api/v1/oauth routes behind them are the
+// hosted login SPA's XHR API: authorize answers with JSON and end_session needs
+// the session cookie, which lives on the identity host. Standard RPs navigate the
+// browser to the advertised URL, so it must be the SPA page, which then calls the
+// API itself (OAU-002).
+//
+// shortcut: always the system-tenant identity host; a non-system tenant's client
+// still needs {tenant}.identity… until discovery can express it (ECO-002).
+func hostedLoginURL(path string) string {
+	return shared.FrontendURL(shared.FrontendSurfaceIdentity, "", true, path)
+}
+
 // Discovery handles GET /.well-known/openid-configuration (OIDC Discovery 1.0).
 func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request) {
 	issuer := config.AppPublicHostname
 
 	doc := OAuthDiscoveryResponseDTO{
 		Issuer:                issuer,
-		AuthorizationEndpoint: issuer + "/api/v1/oauth/authorize",
+		AuthorizationEndpoint: hostedLoginURL("/oauth/authorize"),
 		TokenEndpoint:         issuer + "/api/v1/oauth/token",
 		UserinfoEndpoint:      issuer + "/api/v1/oauth/userinfo",
 		JwksURI:               issuer + "/.well-known/jwks.json",
@@ -40,7 +53,7 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 		// OAuthInternalRouteWithRegistration), so the URL this document would
 		// advertise on the public host 404s. Restore it together with a publicly
 		// mounted, client-authenticated endpoint.
-		EndSessionEndpoint:          issuer + "/api/v1/oauth/end_session",
+		EndSessionEndpoint:          hostedLoginURL("/oauth/end_session"),
 		PAREndpoint:                 issuer + "/api/v1/oauth/par",
 		DeviceAuthorizationEndpoint: issuer + "/api/v1/oauth/device_authorization",
 		BCAuthorizeEndpoint:         issuer + "/api/v1/oauth/ciba",
@@ -87,7 +100,7 @@ func (h *OAuthDiscoveryHandler) AuthorizationServerMetadata(w http.ResponseWrite
 
 	doc := OAuthAuthorizationServerMetadataDTO{
 		Issuer:                issuer,
-		AuthorizationEndpoint: issuer + "/api/v1/oauth/authorize",
+		AuthorizationEndpoint: hostedLoginURL("/oauth/authorize"),
 		TokenEndpoint:         issuer + "/api/v1/oauth/token",
 		JwksURI:               issuer + "/.well-known/jwks.json",
 		RevocationEndpoint:    issuer + "/api/v1/oauth/revoke",
@@ -104,7 +117,7 @@ func (h *OAuthDiscoveryHandler) AuthorizationServerMetadata(w http.ResponseWrite
 		// public, token-gated operation, which is exactly what keeping it on the
 		// control plane refuses. Restore this line only if the route is ever
 		// mounted on the public plane.
-		EndSessionEndpoint:     issuer + "/api/v1/oauth/end_session",
+		EndSessionEndpoint:     hostedLoginURL("/oauth/end_session"),
 		BCAuthorizeEndpoint:    issuer + "/api/v1/oauth/ciba",
 		ScopesSupported:        []string{"openid", "profile", "email", "offline_access"},
 		ResponseTypesSupported: []string{"code"},

@@ -94,6 +94,12 @@ func extractOAuthClientCredentials(r *http.Request, clientID, clientSecret strin
 	return OAuthClientCredentials{ClientID: clientID, ClientSecret: clientSecret}
 }
 
+// writeOAuthValidationError answers a parameter failure on a protocol endpoint
+// in the RFC 6749 §5.2 shape OAuth libraries parse, not the app envelope.
+func writeOAuthValidationError(w http.ResponseWriter, err error) {
+	apperror.NewOAuthInvalidRequest(err.Error()).WriteJSON(w)
+}
+
 func clientSecretMatches(client *Client, plaintext string) bool {
 	if plaintext == "" {
 		return false

@@ -117,7 +117,7 @@ func TestVerifyClientAudience(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
-		assert.Nil(t, verifyClientAudience(db, 1, 10, "https://api.example.com"))
+		assert.Nil(t, VerifyClientAudience(db, 1, 10, "https://api.example.com"))
 	})
 
 	t.Run("an API the client is not granted is refused", func(t *testing.T) {
@@ -125,7 +125,7 @@ func TestVerifyClientAudience(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 
-		oerr := verifyClientAudience(db, 1, 10, "https://evil.example.com")
+		oerr := VerifyClientAudience(db, 1, 10, "https://evil.example.com")
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_target", oerr.Code)
 	})
@@ -136,20 +136,20 @@ func TestVerifyClientAudience(t *testing.T) {
 		db, mock := newMockDB(t)
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).WillReturnError(assert.AnError)
 
-		oerr := verifyClientAudience(db, 1, 10, "https://api.example.com")
+		oerr := VerifyClientAudience(db, 1, 10, "https://api.example.com")
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_target", oerr.Code)
 	})
 
 	t.Run("a nil db is refused, not allowed", func(t *testing.T) {
-		oerr := verifyClientAudience(nil, 1, 10, "https://api.example.com")
+		oerr := VerifyClientAudience(nil, 1, 10, "https://api.example.com")
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_target", oerr.Code)
 	})
 
 	t.Run("a blank target is refused rather than read as no restriction", func(t *testing.T) {
 		db, _ := newMockDB(t)
-		oerr := verifyClientAudience(db, 1, 10, "   ")
+		oerr := VerifyClientAudience(db, 1, 10, "   ")
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_target", oerr.Code)
 	})

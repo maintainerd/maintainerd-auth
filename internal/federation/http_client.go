@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
 // federationHTTPClient returns a validated, timed HTTP client for outbound OIDC
@@ -18,6 +20,9 @@ import (
 func federationHTTPClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DialContext = federationResolveAndValidate
+	// A proxy from HTTPS_PROXY would be dialled instead of the validated address,
+	// and would then connect to the internal target on our behalf.
+	transport.Proxy = nil
 	return &http.Client{
 		Timeout:   15 * time.Second,
 		Transport: &federationValidatedTransport{wrapped: transport},
@@ -30,37 +35,9 @@ type federationValidatedTransport struct {
 	wrapped http.RoundTripper
 }
 
-// federationRestrictedCIDRs enumerates the prefixes outbound OIDC connections
-// must never reach (RFC-1918 private space, loopback, link-local / cloud
-// metadata at 169.254.169.254, multicast, and reserved ranges).
-var federationRestrictedCIDRs = []string{
-	"0.0.0.0/8",
-	"10.0.0.0/8",
-	"100.64.0.0/10",
-	"127.0.0.0/8",
-	"169.254.0.0/16",
-	"172.16.0.0/12",
-	"192.168.0.0/16",
-	"198.18.0.0/15",
-	"224.0.0.0/4",
-	"240.0.0.0/4",
-	"::1/128",
-	"fc00::/7",
-	"fe80::/10",
-}
-
-func federationIsRestricted(ip net.IP) (string, bool) {
-	for _, cidr := range federationRestrictedCIDRs {
-		_, network, err := net.ParseCIDR(cidr)
-		if err != nil {
-			continue
-		}
-		if network.Contains(ip) {
-			return cidr, true
-		}
-	}
-	return "", false
-}
+// federationMaxBodyBytes caps discovery and JWKS bodies: go-oidc reads them
+// with io.ReadAll, so a hostile issuer could otherwise exhaust memory.
+const federationMaxBodyBytes = 1 << 20
 
 func federationResolveAndValidate(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(addr)
@@ -75,8 +52,8 @@ func federationResolveAndValidate(ctx context.Context, network, addr string) (ne
 		return nil, fmt.Errorf("federation validated transport: no addresses resolved for %s", host)
 	}
 	for _, ipAddr := range ips {
-		if cidr, blocked := federationIsRestricted(ipAddr.IP); blocked {
-			return nil, fmt.Errorf("federation validated transport: %s resolves to restricted address %s (blocked range %s)", host, ipAddr.IP, cidr)
+		if security.IsDisallowedOutboundIP(ipAddr.IP) {
+			return nil, fmt.Errorf("federation validated transport: %s resolves to restricted address %s", host, ipAddr.IP)
 		}
 	}
 	// Dial the validated IP(s), never the hostname, to close the DNS-rebinding
@@ -102,6 +79,11 @@ func (t *federationValidatedTransport) RoundTrip(req *http.Request) (*http.Respo
 	if req.URL == nil {
 		return nil, errors.New("federation validated transport: request has no URL")
 	}
+	// The issuer is validated as https, but go-oidc fetches whatever jwks_uri
+	// discovery advertises; an http JWKS could be swapped on-path.
+	if req.URL.Scheme != "https" {
+		return nil, errors.New("federation validated transport: only https is allowed")
+	}
 	host := req.URL.Hostname()
 	if host == "" || strings.TrimSpace(host) != host {
 		return nil, errors.New("federation validated transport: invalid hostname")
@@ -111,12 +93,18 @@ func (t *federationValidatedTransport) RoundTrip(req *http.Request) (*http.Respo
 		return nil, fmt.Errorf("federation validated transport: host resolution failed for %s: %w", host, err)
 	}
 	for _, ipAddr := range ips {
-		if cidr, blocked := federationIsRestricted(ipAddr.IP); blocked {
-			return nil, fmt.Errorf("federation validated transport: %s resolves to %s (blocked range %s)", host, ipAddr.IP, cidr)
+		if security.IsDisallowedOutboundIP(ipAddr.IP) {
+			return nil, fmt.Errorf("federation validated transport: %s resolves to restricted address %s", host, ipAddr.IP)
 		}
 	}
-	if t.wrapped == nil {
-		return http.DefaultTransport.RoundTrip(req)
+	wrapped := t.wrapped
+	if wrapped == nil {
+		wrapped = http.DefaultTransport
 	}
-	return t.wrapped.RoundTrip(req)
+	resp, err := wrapped.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body = http.MaxBytesReader(nil, resp.Body, federationMaxBodyBytes)
+	return resp, nil
 }

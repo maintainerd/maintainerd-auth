@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
 const (
@@ -35,26 +37,6 @@ var clientJWKSCache = struct {
 	entries map[string]cachedClientJWKS
 }{entries: map[string]cachedClientJWKS{}}
 
-// clientJWKSRestrictedCIDRs are the ranges the jwks_uri fetch must never reach.
-// Loopback is intentionally omitted: validateClientJWKSURI already permits an
-// http loopback jwks_uri for local development, and a fetch to the server's own
-// localhost is far lower risk than the cloud-metadata / internal-network pivots
-// this list blocks. Everything else — RFC-1918, CGN, link-local (169.254.169.254
-// cloud metadata), multicast, reserved — is denied, INCLUDING when reached via a
-// DNS name that resolves into one of these ranges, and across HTTP redirects.
-var clientJWKSRestrictedCIDRs = []string{
-	"10.0.0.0/8",
-	"100.64.0.0/10",
-	"169.254.0.0/16",
-	"172.16.0.0/12",
-	"192.168.0.0/16",
-	"198.18.0.0/15",
-	"224.0.0.0/4",
-	"240.0.0.0/4",
-	"fc00::/7",
-	"fe80::/10",
-}
-
 // clientJWKSResolveAndValidate resolves the target host, rejects any restricted
 // resolution, and then dials the exact validated IP — never the hostname — so a
 // DNS name cannot rebind to an internal address between the check and the
@@ -73,14 +55,10 @@ func clientJWKSResolveAndValidate(ctx context.Context, network, addr string) (ne
 		return nil, fmt.Errorf("jwks_uri transport: no addresses resolved")
 	}
 	for _, ipAddr := range ips {
-		for _, cidr := range clientJWKSRestrictedCIDRs {
-			_, ipNet, perr := net.ParseCIDR(cidr)
-			if perr != nil {
-				continue
-			}
-			if ipNet.Contains(ipAddr.IP) {
-				return nil, fmt.Errorf("jwks_uri resolves to a restricted address")
-			}
+		// The shared outbound block-list, except loopback: validateClientJWKSURI
+		// permits an http loopback jwks_uri for local development.
+		if !ipAddr.IP.IsLoopback() && security.IsDisallowedOutboundIP(ipAddr.IP) {
+			return nil, fmt.Errorf("jwks_uri resolves to a restricted address")
 		}
 	}
 	dialer := &net.Dialer{Timeout: clientJWKSTimeout}
@@ -102,6 +80,8 @@ func clientJWKSResolveAndValidate(ctx context.Context, network, addr string) (ne
 func newClientJWKSHTTPClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DialContext = clientJWKSResolveAndValidate
+	// A proxy from HTTPS_PROXY would be dialled instead of the validated address.
+	transport.Proxy = nil
 	return &http.Client{
 		Timeout:   clientJWKSTimeout,
 		Transport: transport,
@@ -122,7 +102,8 @@ func newClientJWKSHTTPClient() *http.Client {
 var clientJWKSHTTPClient = newClientJWKSHTTPClient()
 
 // resetClientJWKSCache clears the fetched-JWKS cache. Test-only.
-	//lint:ignore U1000 pre-existing; retained for future use
+//
+//lint:ignore U1000 pre-existing; retained for future use
 func resetClientJWKSCache() {
 	clientJWKSCache.mu.Lock()
 	defer clientJWKSCache.mu.Unlock()

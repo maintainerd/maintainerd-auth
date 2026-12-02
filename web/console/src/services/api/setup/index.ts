@@ -70,13 +70,3 @@ export async function isSetupCompleted(): Promise<boolean> {
     return false
   }
 }
-
-export const setupService = {
-  createTenant,
-  createAdmin,
-  getSetupStatus,
-  completeSetup,
-  getDefaultTenantMetadata,
-  createTenantWithDefaults,
-  isSetupCompleted,
-}

@@ -193,12 +193,3 @@ export async function fetchAccount(): Promise<AccountEntity | null> {
     return null
   }
 }
-
-// Export functions as an object for backward compatibility
-export const authService = {
-  fetchProfile,
-  fetchAccount,
-  createUserProfile,
-  createRegisterProfile,
-  validateAuthentication,
-}

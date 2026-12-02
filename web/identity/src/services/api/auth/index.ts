@@ -373,22 +373,3 @@ export async function requestDataErasure(): Promise<{ uuid: string; status: stri
   )
   return unwrap(r, 'request data erasure')
 }
-
-// Export functions as an object for backward compatibility
-export const authService = {
-  login,
-  verifyMFALogin,
-  sendMFALoginSMS,
-  sendMFALoginEmailOtp,
-  beginMFALoginWebAuthn,
-  register,
-  registerInvite,
-  logout,
-  fetchProfile,
-  fetchAccount,
-  createUserProfile,
-  createRegisterProfile,
-  validateAuthentication,
-  forgotPassword,
-  resetPassword
-}

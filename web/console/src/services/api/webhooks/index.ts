@@ -113,15 +113,6 @@ export async function updateWebhookStatus(
   throw new Error(response.message || 'Failed to update webhook status')
 }
 
-export const webhookService = {
-  fetchWebhooks,
-  fetchWebhookById,
-  createWebhook,
-  updateWebhook,
-  deleteWebhook,
-  updateWebhookStatus,
-}
-
 /**
  * Fetch subscriptions (event type UUIDs) for a webhook endpoint.
  */

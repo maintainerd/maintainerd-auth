@@ -186,13 +186,3 @@ export async function fetchSamlServiceProviderMetadata(identifier: string): Prom
   const xml = typeof response.data === 'string' ? response.data : String(response.data ?? '')
   return { ...parseSamlServiceProviderMetadata(xml), xml }
 }
-
-// Export as identity provider object
-export const identityProviderService = {
-  fetchIdentityProviders,
-  fetchIdentityProviderById,
-  createIdentityProvider,
-  updateIdentityProvider,
-  deleteIdentityProvider,
-  updateIdentityProviderStatus,
-}

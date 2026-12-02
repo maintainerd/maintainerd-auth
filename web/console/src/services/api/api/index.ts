@@ -106,14 +106,3 @@ export async function updateApiStatus(apiId: string, data: UpdateApiStatusReques
 
   throw new Error(response.message || 'Failed to update API status')
 }
-
-// Export as api object
-export const apiService = {
-  fetchApis,
-  fetchApiById,
-  createApi,
-  updateApi,
-  deleteApi,
-  updateApiStatus,
-}
-

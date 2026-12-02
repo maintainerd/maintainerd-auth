@@ -189,14 +189,12 @@ func IsEncryptedAtRest(value string) bool {
 	return ok
 }
 
-// SafeDecryptAtRest decrypts a stored value, falling back to the value itself when it
-// cannot be decrypted.
-//
-// The fallback exists for rows written before encryption was introduced, which hold
-// plaintext. It is a footgun for anything else: a rotation that loses a key would
-// hand callers the ciphertext, and a webhook would then sign with it and fail
-// verification with no clue why. So a value that IS tagged as encrypted never falls
-// back silently — it logs and returns empty, which fails closed.
+// SafeDecryptAtRest decrypts a stored value, returning "" (and logging) when it
+// cannot be decrypted. It never returns undecryptable input as plaintext: the
+// project has no pre-encryption rows, so that fallback only let a database
+// writer plant a chosen secret (a TOTP seed, an IdP client secret, a webhook
+// signing key) in place of a ciphertext (PLT-018). Callers treat "" as "no
+// usable secret" and fail closed.
 func SafeDecryptAtRest(value string) string {
 	if value == "" {
 		return ""
@@ -205,11 +203,8 @@ func SafeDecryptAtRest(value string) string {
 	if err == nil {
 		return dec
 	}
-	if IsEncryptedAtRest(value) {
-		slog.Error("failed to decrypt a value encrypted at rest; "+
-			"check APP_ENCRYPTION_KEY and APP_ENCRYPTION_KEYS_PREVIOUS", "error", err)
-		return ""
-	}
-	// Untagged and undecryptable: legacy plaintext.
-	return value
+	slog.Error("failed to decrypt a value encrypted at rest; "+
+		"check APP_ENCRYPTION_KEY and APP_ENCRYPTION_KEYS_PREVIOUS",
+		"tagged", IsEncryptedAtRest(value), "error", err)
+	return ""
 }

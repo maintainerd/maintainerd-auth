@@ -53,12 +53,29 @@ func (r *deliveryHistoryRepository) FindByEventID(eventID uuid.UUID, endpointID 
 	return history, err
 }
 
+// retryClaimLease is how far a claimed retry's next_retry_time is pushed, hiding
+// it from other replicas' retriers while this one attempts it. The attempt then
+// sets the real next_retry_time or a final status; if the replica dies first,
+// the row becomes due again after the lease.
+const retryClaimLease = "5 minutes"
+
+// FindPendingRetries CLAIMS up to 100 due retries, mirroring the outbox relay's
+// ClaimUnpublished. Every replica runs a retrier, and a plain SELECT handed the
+// same row to all of them: each retry was POSTed N times and the endpoint's
+// failure counter (and quarantine) advanced N times per dead letter (PLT-015).
 func (r *deliveryHistoryRepository) FindPendingRetries() ([]DeliveryHistory, error) {
 	var history []DeliveryHistory
-	err := r.DB().Where("final_status = ? AND next_retry_time <= ?", "pending", time.Now().UTC()).
-		Order("next_retry_time ASC").
-		Limit(100).
-		Find(&history).Error
+	err := r.DB().Raw(`
+		UPDATE webhook_delivery_history SET next_retry_time = now() + interval '`+retryClaimLease+`'
+		WHERE delivery_history_id IN (
+			SELECT delivery_history_id FROM webhook_delivery_history
+			WHERE final_status = 'pending' AND next_retry_time <= now()
+			ORDER BY next_retry_time ASC
+			LIMIT 100
+			FOR UPDATE SKIP LOCKED
+		)
+		RETURNING *
+	`).Scan(&history).Error
 	return history, err
 }
 

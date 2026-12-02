@@ -294,6 +294,10 @@ func Init() error {
 	if HMACSecretKey, err = loadSecret("HMAC_SECRET_KEY"); err != nil {
 		return fmt.Errorf("failed to load HMAC_SECRET_KEY: %w", err)
 	}
+	// A short key makes every signed link forgeable by brute force (PLT-028).
+	if len(HMACSecretKey) < 32 {
+		return fmt.Errorf("HMAC_SECRET_KEY must be at least 32 bytes (got %d); generate one with: openssl rand -base64 32, set as base64:<value>", len(HMACSecretKey))
+	}
 	if err := signedurl.Configure(HMACSecretKey); err != nil {
 		return fmt.Errorf("failed to configure signed URL signer: %w", err)
 	}

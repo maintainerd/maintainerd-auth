@@ -7,6 +7,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // clientSortColumns is this table's own sort allowlist. The global set in
@@ -48,6 +49,9 @@ type ClientRepository interface {
 	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Client], error)
 	WithTx(tx *gorm.DB) ClientRepository
 	FindByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) (*Client, error)
+	// FindByUUIDAndTenantIDForUpdate is FindByUUIDAndTenantID holding the row
+	// lock (SELECT ... FOR UPDATE) for the rest of the transaction.
+	FindByUUIDAndTenantIDForUpdate(clientUUID uuid.UUID, tenantID int64) (*Client, error)
 	FindByNameAndIdentityProvider(name string, identityProviderID int64, tenantID int64) (*Client, error)
 	FindByNameAndTenantID(name string, tenantID int64) (*Client, error)
 	FindByClientID(clientID string, tenantID int64) (*Client, error)
@@ -81,8 +85,20 @@ func (r *clientRepository) WithTx(tx *gorm.DB) ClientRepository {
 }
 
 func (r *clientRepository) FindByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) (*Client, error) {
+	return r.findByUUIDAndTenantID(r.DB(), clientUUID, tenantID)
+}
+
+// FindByUUIDAndTenantIDForUpdate locks the client row, so read-modify-write
+// mutations (Update, RotateSecret, SetStatus) serialize: the optimistic
+// updated_at check cannot pass twice, and a whole-row Save cannot write back a
+// secret a concurrent rotation just replaced (TEN-015).
+func (r *clientRepository) FindByUUIDAndTenantIDForUpdate(clientUUID uuid.UUID, tenantID int64) (*Client, error) {
+	return r.findByUUIDAndTenantID(r.DB().Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: clause.CurrentTable}}), clientUUID, tenantID)
+}
+
+func (r *clientRepository) findByUUIDAndTenantID(db *gorm.DB, clientUUID uuid.UUID, tenantID int64) (*Client, error) {
 	var client Client
-	err := r.DB().
+	err := db.
 		Preload("Tenant").
 		Preload("Branding").
 		Preload("ConnectedProviders.IdentityProvider").

@@ -611,3 +611,16 @@ func TestClientRepository_FindPaginated(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
+
+// TEN-015: the locking read is a SELECT ... FOR UPDATE on the clients row.
+func TestClientRepository_FindByUUIDAndTenantIDForUpdate(t *testing.T) {
+	gdb, mock := newMockGormDBRegex(t)
+	id := uuid.New()
+	mock.ExpectQuery(`SELECT \* FROM "clients" WHERE .*client_uuid = \$1.*tenant_id = \$2.* FOR UPDATE OF "clients"`).
+		WithArgs(id, int64(1), 1).
+		WillReturnRows(sqlmock.NewRows([]string{"client_id"}))
+	got, err := NewClientRepository(gdb).FindByUUIDAndTenantIDForUpdate(id, 1)
+	require.NoError(t, err)
+	assert.Nil(t, got)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

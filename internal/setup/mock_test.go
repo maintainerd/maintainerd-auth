@@ -506,6 +506,9 @@ func (m *mockClientRepo) FindByUUID(id any, p ...string) (*Client, error) {
 	}
 	return nil, nil
 }
+func (m *mockClientRepo) FindByUUIDAndTenantIDForUpdate(id uuid.UUID, tenantID int64) (*Client, error) {
+	return m.FindByUUIDAndTenantID(id, tenantID)
+}
 func (m *mockClientRepo) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64) (*Client, error) {
 	if m.findByUUIDAndTenantIDFn != nil {
 		return m.findByUUIDAndTenantIDFn(id, tenantID)

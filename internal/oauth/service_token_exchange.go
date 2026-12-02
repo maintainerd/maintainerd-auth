@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"time"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -136,6 +137,13 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		span.SetStatus(codes.Error, "subject token tenant mismatch")
 		return nil, oerr
 	}
+	// The subject token must be the requester's own: issued to it, or addressed
+	// to it or to an API of the service it runs. Same-tenant alone let any
+	// client holding the grant turn another app's token into its own (OAU-019).
+	if !subjectTokenAddressedTo(s.db, claims, client) {
+		span.SetStatus(codes.Error, "subject token not addressed to the requester")
+		return nil, apperror.NewOAuthInvalidGrant("subject_token was not issued to or addressed to this client")
+	}
 
 	// Determine the issued token type; default to access_token.
 	issuedTokenType := req.RequestedTokenType
@@ -199,6 +207,18 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	}
 
 	accessTokenOpts := oauthAccessTokenOptions(s.securitySettingRepo, client)
+	// Never outlive the subject token, or chained exchanges launder a
+	// short-lived token into an endless one (OAU-019).
+	expiresIn := oauthAccessTokenExpiresIn(s.securitySettingRepo, client)
+	if exp, ok := claims["exp"].(float64); ok {
+		if left := int64(exp) - time.Now().Unix(); left < expiresIn {
+			expiresIn = left
+		}
+	}
+	if expiresIn <= 0 {
+		return nil, apperror.NewOAuthInvalidGrant("subject_token is invalid or expired")
+	}
+	accessTokenOpts.AccessTokenTTL = time.Duration(expiresIn) * time.Second
 	accessTokenOpts.AMR = amrClaimValues(claims["amr"])
 	if acr, ok := claims["acr"].(string); ok {
 		accessTokenOpts.ACR = acr
@@ -260,9 +280,13 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 			exchangeType = "delegation"
 		}
 		if err := s.exchangeRepo.Record(&OAuthTokenExchange{
-			TenantID:      client.TenantID,
-			ActorClientID: client.ClientID,
-			ExchangeType:  exchangeType,
+			TenantID:           client.TenantID,
+			ActorClientID:      client.ClientID,
+			ExchangeType:       exchangeType,
+			SubjectTokenType:   req.SubjectTokenType,
+			RequestedTokenType: issuedTokenType,
+			Scope:              parseScopeFields(scope),
+			IPAddress:          ptr.PtrOrNil(middleware.ClientIPFromContext(ctx)),
 		}); err != nil {
 			span.RecordError(err)
 			// Intentionally not returning — audit failure must not block the exchange.
@@ -274,9 +298,37 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		AccessToken:     newToken,
 		IssuedTokenType: issuedTokenType,
 		TokenType:       "Bearer",
-		ExpiresIn:       oauthAccessTokenExpiresIn(s.securitySettingRepo, client),
+		ExpiresIn:       expiresIn,
 		Scope:           scope,
 	}, nil
+}
+
+// subjectTokenAddressedTo reports whether claims belong to the requesting
+// client: its client_id or aud is the requester, or its aud is an API of the
+// service the requester is linked to (a resource server exchanging the token
+// it received, on behalf of the user).
+func subjectTokenAddressedTo(db *gorm.DB, claims map[string]any, client *Client) bool {
+	id := resolveClientIdentifier(client)
+	if id == "" {
+		return false
+	}
+	if cid, _ := claims["client_id"].(string); cid == id {
+		return true
+	}
+	auds := assertionAudienceValues(claims["aud"])
+	for _, aud := range auds {
+		if aud == id {
+			return true
+		}
+	}
+	if client.ServiceID == nil || len(auds) == 0 || db == nil {
+		return false
+	}
+	var n int64
+	err := db.Table("apis").
+		Where("tenant_id = ? AND service_id = ? AND identifier IN ? AND deleted_at IS NULL", client.TenantID, *client.ServiceID, auds).
+		Count(&n).Error
+	return err == nil && n > 0
 }
 
 // exchangeActor is the authenticated party a delegated token acts on behalf of.

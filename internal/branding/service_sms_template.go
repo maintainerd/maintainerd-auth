@@ -248,6 +248,8 @@ func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UU
 		span.SetStatus(codes.Error, "delete sms template failed")
 		return nil, err
 	}
+	// A deleted override must stop rendering now, not after the cache TTL (DAT-009).
+	sms.InvalidateTemplateCache(tenantID, template.Name)
 
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(template)

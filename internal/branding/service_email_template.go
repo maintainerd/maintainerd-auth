@@ -267,6 +267,8 @@ func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uui
 		span.SetStatus(codes.Error, "failed to delete email template")
 		return nil, err
 	}
+	// A deleted override must stop rendering now, not after the cache TTL (DAT-009).
+	email.InvalidateTemplateCache(tenantID, template.Name)
 
 	span.SetStatus(codes.Ok, "")
 	result := toEmailTemplateServiceDataResult(template)

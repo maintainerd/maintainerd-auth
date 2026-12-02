@@ -96,12 +96,10 @@ func (wg *WriteGate) startBackgroundRefresh() {
 			return
 		case <-ticker.C:
 			wg.refreshActiveTypes(context.Background())
-			if wg.ttlOnly {
-				wg.mu.Lock()
-				wg.tenantDisabledKeys = make(map[int64]map[string]bool)
-				wg.tenantHasListener = make(map[int64]bool)
-				wg.mu.Unlock()
-			}
+			// Per-tenant state expires on every tick, with or without Redis: a
+			// missed pub/sub message (or a writer that never publishes, such
+			// as webhook endpoint CRUD) left a tenant stale forever (DAT-009).
+			wg.resetTenantState()
 		}
 	}
 }
@@ -117,10 +115,7 @@ func (wg *WriteGate) listenInvalidation() {
 				return
 			}
 			slog.Debug("write gate invalidation received", "channel", msg.Channel)
-			wg.mu.Lock()
-			wg.tenantDisabledKeys = make(map[int64]map[string]bool)
-			wg.tenantHasListener = make(map[int64]bool)
-			wg.mu.Unlock()
+			wg.resetTenantState()
 		}
 	}
 }
@@ -170,8 +165,9 @@ func (wg *WriteGate) ensureTenantState(ctx context.Context, tenantID int64) {
 	if _, ok := wg.tenantHasListener[tenantID]; !ok {
 		has, err := wg.listenerChecker.HasAnyActiveListener(tenantID)
 		if err != nil {
+			// Not cached: ShouldEmit already emits when the state is unknown, and
+			// a cached guess outlived the DB error (DAT-009).
 			slog.Error("write gate: check tenant listeners failed", "tenant_id", tenantID, "err", err)
-			wg.tenantHasListener[tenantID] = true
 		} else {
 			wg.tenantHasListener[tenantID] = has
 		}
@@ -181,7 +177,6 @@ func (wg *WriteGate) ensureTenantState(ctx context.Context, tenantID int64) {
 		disabledKeys, err := wg.tenantEventTypeRepo.FindDisabledKeysByTenantID(tenantID)
 		if err != nil {
 			slog.Error("write gate: load disabled keys failed", "tenant_id", tenantID, "err", err)
-			wg.tenantDisabledKeys[tenantID] = make(map[string]bool)
 		} else {
 			disabledMap := make(map[string]bool, len(disabledKeys))
 			for _, k := range disabledKeys {
@@ -224,6 +219,13 @@ func (wg *WriteGate) refreshActiveTypes(ctx context.Context) {
 	wg.mu.Lock()
 	wg.activeTypes = activeMap
 	wg.lastRefresh = time.Now()
+	wg.mu.Unlock()
+}
+
+func (wg *WriteGate) resetTenantState() {
+	wg.mu.Lock()
+	wg.tenantDisabledKeys = make(map[int64]map[string]bool)
+	wg.tenantHasListener = make(map[int64]bool)
 	wg.mu.Unlock()
 }
 

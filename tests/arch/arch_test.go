@@ -1,0 +1,232 @@
+// Package arch holds architecture tests: Go tests that check the import and
+// ownership rules in docs/contributing/code-structure.md and
+// tickets/10-architecture-consistency/TARGET-ARCHITECTURE.md (ARC-016).
+//
+// Each rule carries an allow-list of today's violations. The list may only
+// shrink: a new violation fails, and so does an entry that no longer occurs,
+// so fixing debt also deletes its entry.
+package arch
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+const module = "github.com/maintainerd/maintainerd-auth/"
+
+// sourceFile is one parsed non-test Go file under internal/.
+type sourceFile struct {
+	pkg  string // import path relative to the module, e.g. "internal/oauth"
+	path string // repo-relative file path
+	ast  *ast.File
+}
+
+// repoRoot is two levels up from tests/arch.
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Dir(filepath.Dir(wd))
+}
+
+// parseInternal parses every non-test, non-generated Go file under internal/.
+func parseInternal(t *testing.T) []sourceFile {
+	t.Helper()
+	root := repoRoot(t)
+	fset := token.NewFileSet()
+	var files []sourceFile
+	err := filepath.WalkDir(filepath.Join(root, "internal"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == "gen" {
+				return filepath.SkipDir // generated protobuf code
+			}
+			return nil
+		}
+		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, p, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		files = append(files, sourceFile{pkg: filepath.ToSlash(filepath.Dir(rel)), path: rel, ast: f})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// imports returns the module-internal packages f imports, module prefix removed.
+func imports(f *ast.File) []string {
+	var out []string
+	for _, imp := range f.Imports {
+		p, _ := strconv.Unquote(imp.Path.Value)
+		if strings.HasPrefix(p, module) {
+			out = append(out, strings.TrimPrefix(p, module))
+		}
+	}
+	return out
+}
+
+// ratchet fails on every violation not allowed, and on every allowed entry
+// that no longer occurs.
+func ratchet(t *testing.T, rule string, got map[string]bool, allowed []string) {
+	t.Helper()
+	allow := map[string]bool{}
+	for _, a := range allowed {
+		allow[a] = true
+	}
+	var added, fixed []string
+	for v := range got {
+		if !allow[v] {
+			added = append(added, v)
+		}
+	}
+	for a := range allow {
+		if !got[a] {
+			fixed = append(fixed, a)
+		}
+	}
+	sort.Strings(added)
+	sort.Strings(fixed)
+	for _, v := range added {
+		t.Errorf("%s: new violation %q", rule, v)
+	}
+	for _, v := range fixed {
+		t.Errorf("%s: %q no longer occurs; delete it from the allow-list", rule, v)
+	}
+}
+
+// domainOf returns the domain package a path belongs to ("internal/oauth"), or
+// "" for the composition root, transport and platform packages.
+func domainOf(pkg string) string {
+	parts := strings.Split(pkg, "/")
+	if len(parts) < 2 || parts[0] != "internal" {
+		return ""
+	}
+	switch parts[1] {
+	case "app", "server", "platform":
+		return ""
+	}
+	return "internal/" + parts[1]
+}
+
+// ARC-022: one component issues access tokens. Every flow calls it through an
+// AccessTokenMinter port; nothing else may reach the JWT mint functions.
+func TestOnlyTheMinterMintsAccessTokens(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if f.pkg == "internal/platform/jwt" {
+			continue
+		}
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "GenerateAccessToken") {
+				got[f.path+": "+sel.Sel.Name] = true
+			}
+			return true
+		})
+	}
+	ratchet(t, "only jwt.Minter mints access tokens", got, nil)
+}
+
+// R2: internal/platform/** is domain-agnostic; it imports no other internal
+// package.
+func TestPlatformImportsOnlyPlatform(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if !strings.HasPrefix(f.pkg, "internal/platform/") {
+			continue
+		}
+		for _, imp := range imports(f.ast) {
+			if strings.HasPrefix(imp, "internal/") && !strings.HasPrefix(imp, "internal/platform/") {
+				got[f.pkg+" -> "+imp] = true
+			}
+		}
+	}
+	ratchet(t, "R2 platform is domain-agnostic", got, platformImportAllowList)
+}
+
+// kernel is the declared shared kernel of narrow ports a domain may import
+// (R3), plus packages that are not domains.
+var kernel = map[string]bool{
+	"internal/auditlog":  true,
+	"internal/authevent": true,
+	"internal/event":     true,
+	"internal/secpolicy": true,
+	"internal/shared":    true,
+	"internal/authctx":   true,
+}
+
+// R3: a domain never imports a sibling domain; it declares a consumer
+// interface in deps.go that internal/app satisfies.
+func TestDomainsDoNotImportSiblings(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		from := domainOf(f.pkg)
+		if from == "" {
+			continue
+		}
+		for _, imp := range imports(f.ast) {
+			to := domainOf(imp)
+			if to == "" || to == from || kernel[to] {
+				continue
+			}
+			got[from+" -> "+to] = true
+		}
+	}
+	ratchet(t, "R3 no sibling-domain imports", got, siblingImportAllowList)
+}
+
+// R4: one Go struct maps one table; a TableName for table X exists only in the
+// package that owns X.
+func TestOneStructPerTable(t *testing.T) {
+	owners := map[string]map[string]bool{}
+	for _, f := range parseInternal(t) {
+		for _, d := range f.ast.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != "TableName" || fn.Recv == nil || fn.Body == nil || len(fn.Body.List) != 1 {
+				continue
+			}
+			ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
+			if !ok || len(ret.Results) != 1 {
+				continue
+			}
+			lit, ok := ret.Results[0].(*ast.BasicLit)
+			if !ok {
+				continue
+			}
+			table, _ := strconv.Unquote(lit.Value)
+			if owners[table] == nil {
+				owners[table] = map[string]bool{}
+			}
+			owners[table][f.pkg] = true
+		}
+	}
+	got := map[string]bool{}
+	for table, pkgs := range owners {
+		if len(pkgs) < 2 {
+			continue
+		}
+		for pkg := range pkgs {
+			got[table+" in "+pkg] = true
+		}
+	}
+	ratchet(t, "R4 one struct per table", got, tableAllowList)
+}

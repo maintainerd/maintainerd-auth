@@ -233,6 +233,7 @@ type OAuthDiscoveryResponseDTO struct {
 	// client_secret_jwt is advertised, which it is.
 	TokenEndpointAuthSigningAlgValues []string `json:"token_endpoint_auth_signing_alg_values_supported,omitempty"`
 	ACRValuesSupported                []string `json:"acr_values_supported,omitempty"`
+	PromptValuesSupported             []string `json:"prompt_values_supported,omitempty"`
 	ClaimsSupported                   []string `json:"claims_supported,omitempty"`
 	CodeChallengeMethods              []string `json:"code_challenge_methods_supported"`
 	RequestParameterSupported         bool     `json:"request_parameter_supported"`

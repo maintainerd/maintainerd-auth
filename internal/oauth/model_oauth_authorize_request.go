@@ -26,6 +26,9 @@ type OAuthAuthorizeRequest struct {
 	// trips through an external IdP, so it must survive here to reach the code.
 	Audience   *string `gorm:"column:audience"`
 	ScreenHint *string `gorm:"column:screen_hint"`
+	// Prompt is the request's OIDC prompt: login/select_account make
+	// ContinueAuthorize require a login newer than the request (OAU-014).
+	Prompt *string `gorm:"column:prompt"`
 	RegistrationFlowID        *int64         `gorm:"column:registration_flow_id"`
 	Status                    string         `gorm:"column:status;not null;default:pending"`
 	ExpiresAt                 time.Time      `gorm:"column:expires_at;not null"`

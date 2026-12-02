@@ -373,7 +373,9 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
-	if needsConsent {
+	// prompt=consent asks for the consent screen even when a grant covers the
+	// scopes, for clients that ask consent at all (OAU-014).
+	if needsConsent || (client.RequireConsent && promptHas(req.Prompt, "consent")) {
 		if req.Prompt == "none" {
 			span.SetStatus(codes.Error, "consent required during non-interactive authorization")
 			return nil, apperror.NewOAuthConsentRequired("user consent is required")
@@ -413,6 +415,22 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	return &OAuthAuthorizeResult{
 		RedirectURI: redirectURI,
 	}, nil
+}
+
+// promptHas reports whether the space-delimited prompt contains value.
+func promptHas(prompt, value string) bool {
+	for _, p := range strings.Fields(prompt) {
+		if p == value {
+			return true
+		}
+	}
+	return false
+}
+
+// promptWantsLogin reports a prompt that requires a fresh authentication
+// (select_account behaves as login: there is no account chooser).
+func promptWantsLogin(prompt string) bool {
+	return promptHas(prompt, "login") || promptHas(prompt, "select_account")
 }
 
 // enforceRequestedAuthContext applies the RP's acr_values and max_age to the
@@ -1099,6 +1117,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		Audience:            audience,
 		BindingHash:         ptr.Ptr(crypto.HashOAuthBindingToken(bindingSecret)),
 		ScreenHint:          ptr.Ptr(req.ScreenHint),
+		Prompt:              ptr.PtrOrNil(req.Prompt),
 		RegistrationFlowID:  regFlowID,
 		Status:              "pending",
 		ExpiresAt:           time.Now().Add(authorizeRequestTTL),
@@ -1156,7 +1175,28 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 		return nil, apperror.NewOAuthInvalidRequest("client is inactive")
 	}
 
+	// prompt=login / select_account: only a session that authenticated after
+	// the request asked for the login may finish it (OAU-014). The request was
+	// persisted at that moment, so its created_at is the bar.
+	savedPrompt := ptrOrEmpty(savedReq.Prompt)
+	if promptWantsLogin(savedPrompt) {
+		sessionID := ""
+		if claims := middleware.JWTClaimsFromContext(ctx); claims != nil {
+			sessionID = claims.SessionID
+		}
+		authTime, ok := s.sessionAuthTime(ctx, sessionID)
+		if !ok || authTime.Before(savedReq.CreatedAt.Add(-time.Second)) {
+			span.SetStatus(codes.Error, "fresh login required")
+			return nil, apperror.NewOAuthLoginRequired("re-authentication required")
+		}
+	}
+	resumedPrompt := ""
+	if promptHas(savedPrompt, "consent") {
+		resumedPrompt = "consent"
+	}
+
 	req := OAuthAuthorizeRequestDTO{
+		Prompt:              resumedPrompt,
 		ResponseType:        savedReq.ResponseType,
 		ClientID:            ptrOrEmpty(client.Identifier),
 		RedirectURI:         savedReq.RedirectURI,

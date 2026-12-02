@@ -68,7 +68,8 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 		TokenEndpointAuthSigningAlgValues: assertionSigningAlgValues,
 		// acr_values_supported is what tells an RP it may ask for step-up at the
 		// protocol level. Without it there is no discoverable way to request MFA.
-		ACRValuesSupported: []string{jwt.ACRLevel1, jwt.ACRLevel2},
+		ACRValuesSupported:    []string{jwt.ACRLevel1, jwt.ACRLevel2},
+		PromptValuesSupported: []string{"none", "login", "consent", "select_account"},
 		ClaimsSupported: []string{
 			"sub", "iss", "aud", "exp", "iat", "nbf", "jti", "auth_time",
 			"nonce", "acr", "amr", "sid", "scope", "client_id",

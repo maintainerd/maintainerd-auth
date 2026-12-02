@@ -118,23 +118,9 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 		// returned, so the interactive step resumes it via /authorize/continue.
 		// Signup always needs that; a pushed (PAR) request does too, because its
 		// single-use request_uri is already spent and cannot be re-run after
-		// login (OAU-010).
-		if req.ScreenHint == "signup" || (isPushed && req.Prompt != "none") {
-			if oerr := h.authorizeService.PrepareAuthorize(r.Context(), req); oerr != nil {
-				writeAuthorizeError(w, r, req, oerr)
-				return
-			}
-			requestID, bindingSecret, oerr := h.authorizeService.PrepareAuthorizeSignup(r.Context(), req)
-			if oerr != nil {
-				oerr.WriteJSON(w)
-				return
-			}
-			// Bind the pending request to this browser: the secret lives only in
-			// this httpOnly cookie, and ContinueAuthorize requires it to match.
-			cookie.SetAuthorizeBindingCookie(w, bindingSecret)
-			loginErr := apperror.NewOAuthLoginRequired("authentication required")
-			loginErr.RequestID = requestID
-			loginErr.WriteJSON(w)
+		// login (OAU-010). prompt=login re-runs nothing either (OAU-014).
+		if req.ScreenHint == "signup" || (isPushed && req.Prompt != "none") || promptWantsLogin(req.Prompt) {
+			h.askForLoginAndResume(w, r, req)
 			return
 		}
 		if oerr := h.authorizeService.PrepareAuthorize(r.Context(), req); oerr != nil {
@@ -142,6 +128,14 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 			return
 		}
 		apperror.NewOAuthLoginRequired("authentication required").WriteJSON(w)
+		return
+	}
+
+	// prompt=login / select_account: the existing session must not answer; the
+	// user logs in again and ContinueAuthorize checks that the login is newer
+	// than this request (OAU-014).
+	if promptWantsLogin(req.Prompt) {
+		h.askForLoginAndResume(w, r, req)
 		return
 	}
 
@@ -161,6 +155,27 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 	resp.Success(w, OAuthAuthorizeResponseDTO{
 		RedirectURI: result.RedirectURI,
 	}, "Authorization successful")
+}
+
+// askForLoginAndResume validates the request, persists it bound to this
+// browser, and answers login_required with its request_id, so the interactive
+// step resumes it via /authorize/continue.
+func (h *OAuthAuthorizeHandler) askForLoginAndResume(w http.ResponseWriter, r *http.Request, req OAuthAuthorizeRequestDTO) {
+	if oerr := h.authorizeService.PrepareAuthorize(r.Context(), req); oerr != nil {
+		writeAuthorizeError(w, r, req, oerr)
+		return
+	}
+	requestID, bindingSecret, oerr := h.authorizeService.PrepareAuthorizeSignup(r.Context(), req)
+	if oerr != nil {
+		oerr.WriteJSON(w)
+		return
+	}
+	// Bind the pending request to this browser: the secret lives only in this
+	// httpOnly cookie, and ContinueAuthorize requires it to match.
+	cookie.SetAuthorizeBindingCookie(w, bindingSecret)
+	loginErr := apperror.NewOAuthLoginRequired("authentication required")
+	loginErr.RequestID = requestID
+	loginErr.WriteJSON(w)
 }
 
 // writeAuthorizeError writes oerr, except for a client of another tenant than

@@ -3,11 +3,30 @@ package oauth
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
+
+// validatePrompt accepts the OIDC Core §3.1.2.1 prompt values as a
+// space-delimited set; none may not be combined with anything (OAU-014).
+func validatePrompt(value any) error {
+	values := strings.Fields(value.(string))
+	for _, v := range values {
+		switch v {
+		case "none":
+			if len(values) > 1 {
+				return errors.New("prompt=none must not be combined with other values")
+			}
+		case "login", "consent", "select_account":
+		default:
+			return errors.New("prompt must be none, login, consent or select_account")
+		}
+	}
+	return nil
+}
 
 // Validate sanitises inputs and checks required OAuth parameters.
 func (r *OAuthAuthorizeRequestDTO) Validate() error {
@@ -87,11 +106,7 @@ func (r *OAuthAuthorizeRequestDTO) Validate() error {
 		validation.Field(&r.IdpHint,
 			validation.Length(0, 255).Error("idp_hint must not exceed 255 characters"),
 		),
-		validation.Field(&r.Prompt,
-			validation.When(r.Prompt != "",
-				validation.In("none").Error("only prompt=none is supported"),
-			),
-		),
+		validation.Field(&r.Prompt, validation.By(validatePrompt)),
 		validation.Field(&r.ScreenHint,
 			validation.When(r.ScreenHint != "",
 				validation.In("signup", "login").Error("screen_hint must be 'signup' or 'login'"),

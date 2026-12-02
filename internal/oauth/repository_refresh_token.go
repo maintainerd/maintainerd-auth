@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -72,14 +73,24 @@ func (r *oauthRefreshTokenRepository) FindActiveByUserAndClient(userID, clientID
 }
 
 // RevokeByID revokes a single refresh token.
+// It returns a ConflictError when the token was already revoked, so the refresh
+// rotation is a compare-and-swap: of two concurrent refreshes only one wins
+// (OAU-016), as MarkUsed does for codes.
 func (r *oauthRefreshTokenRepository) RevokeByID(tokenID int64) error {
 	now := time.Now()
-	return r.DB().Model(&OAuthRefreshToken{}).
+	result := r.DB().Model(&OAuthRefreshToken{}).
 		Where("oauth_refresh_token_id = ? AND is_revoked = false", tokenID).
 		Updates(map[string]any{
 			"is_revoked": true,
 			"revoked_at": now,
-		}).Error
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return apperror.NewConflict("refresh token already revoked")
+	}
+	return nil
 }
 
 // RevokeByFamily revokes all refresh tokens in a family. Used for reuse

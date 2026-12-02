@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -378,6 +379,11 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 
 		if err := txTenantRepo.SetStatusByUUID(tenantUUID, status); err != nil {
 			return err
+		}
+		if db := tx.Tx(); db != nil && status != shared.StatusActive {
+			if err := revokeTenantSessions(db, tenant.TenantID); err != nil {
+				return err
+			}
 		}
 
 		updatedTenant, err = txTenantRepo.FindByUUID(tenantUUID)

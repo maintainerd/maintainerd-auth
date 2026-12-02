@@ -128,6 +128,19 @@ func (r *tenantRepository) DeleteCascade(ctx context.Context, tx *gorm.DB, tenan
 	return nil
 }
 
+// revokeTenantSessions ends every live user session and OAuth refresh token of
+// a tenant. Session-bound access tokens are checked against user_sessions on
+// every request, so they stop working at once; without this a suspended
+// tenant's users stayed signed in until their tokens expired (TEN-010).
+func revokeTenantSessions(db *gorm.DB, tenantID int64) error {
+	if err := db.Exec(`UPDATE user_sessions SET revoked_at = now(), revoked_reason = ? WHERE tenant_id = ? AND revoked_at IS NULL`,
+		shared.SessionRevokeAdmin, tenantID).Error; err != nil {
+		return err
+	}
+	return db.Exec(`UPDATE oauth_refresh_tokens SET is_revoked = TRUE, revoked_at = now() WHERE tenant_id = ? AND is_revoked = FALSE`,
+		tenantID).Error
+}
+
 // retargetSystemClientHosts moves a renamed tenant's system clients (console,
 // identity) from the old slug's hosted hosts to the new one. The seeder copies
 // those hosts into client_uris and clients.domain at creation, so without this a

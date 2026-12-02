@@ -41,7 +41,7 @@ func (AccountLinkRequest) TableName() string {
 // BeforeCreate assigns a UUID before insert when one has not been set.
 func (a *AccountLinkRequest) BeforeCreate(tx *gorm.DB) error {
 	if a.AccountLinkRequestUUID == uuid.Nil {
-		a.AccountLinkRequestUUID = uuid.New()
+		a.AccountLinkRequestUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

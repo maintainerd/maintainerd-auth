@@ -52,7 +52,7 @@ func (OAuthAuthorizationCode) TableName() string {
 // BeforeCreate generates a UUID if one is not already set.
 func (o *OAuthAuthorizationCode) BeforeCreate(_ *gorm.DB) error {
 	if o.OAuthAuthorizationCodeUUID == uuid.Nil {
-		o.OAuthAuthorizationCodeUUID = uuid.New()
+		o.OAuthAuthorizationCodeUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

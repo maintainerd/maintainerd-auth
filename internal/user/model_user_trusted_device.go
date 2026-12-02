@@ -31,7 +31,7 @@ func (UserTrustedDevice) TableName() string {
 
 func (d *UserTrustedDevice) BeforeCreate(tx *gorm.DB) (err error) {
 	if d.UserTrustedDeviceUUID == uuid.Nil {
-		d.UserTrustedDeviceUUID = uuid.New()
+		d.UserTrustedDeviceUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

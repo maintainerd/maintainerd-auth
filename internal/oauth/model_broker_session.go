@@ -60,7 +60,7 @@ func (o *OAuthBrokerSession) BeforeCreate(_ *gorm.DB) error {
 		o.Purpose = BrokerPurposeLogin
 	}
 	if o.OAuthBrokerSessionUUID == uuid.Nil {
-		o.OAuthBrokerSessionUUID = uuid.New()
+		o.OAuthBrokerSessionUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

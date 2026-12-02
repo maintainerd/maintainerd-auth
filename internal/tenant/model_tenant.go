@@ -30,7 +30,7 @@ func (Tenant) TableName() string {
 
 func (t *Tenant) BeforeCreate(_ *gorm.DB) error {
 	if t.TenantUUID == uuid.Nil {
-		t.TenantUUID = uuid.New()
+		t.TenantUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

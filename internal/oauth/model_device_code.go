@@ -51,7 +51,7 @@ func (OAuthDeviceCode) TableName() string {
 
 func (o *OAuthDeviceCode) BeforeCreate(_ *gorm.DB) error {
 	if o.OAuthDeviceCodeUUID == uuid.Nil {
-		o.OAuthDeviceCodeUUID = uuid.New()
+		o.OAuthDeviceCodeUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

@@ -42,7 +42,7 @@ func (OAuthPARRequest) TableName() string {
 
 func (o *OAuthPARRequest) BeforeCreate(_ *gorm.DB) error {
 	if o.OAuthPARRequestUUID == uuid.Nil {
-		o.OAuthPARRequestUUID = uuid.New()
+		o.OAuthPARRequestUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

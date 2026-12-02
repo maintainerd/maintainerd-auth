@@ -24,7 +24,7 @@ func (ServicePolicy) TableName() string {
 
 func (sp *ServicePolicy) BeforeCreate(_ *gorm.DB) error {
 	if sp.ServicePolicyUUID == uuid.Nil {
-		sp.ServicePolicyUUID = uuid.New()
+		sp.ServicePolicyUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

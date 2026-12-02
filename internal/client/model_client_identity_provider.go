@@ -39,7 +39,7 @@ func (ClientIdentityProvider) TableName() string {
 
 func (cip *ClientIdentityProvider) BeforeCreate(tx *gorm.DB) error {
 	if cip.ClientIdentityProviderUUID == uuid.Nil {
-		cip.ClientIdentityProviderUUID = uuid.New()
+		cip.ClientIdentityProviderUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

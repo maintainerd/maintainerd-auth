@@ -44,7 +44,7 @@ func (OAuthConsentChallenge) TableName() string {
 // BeforeCreate generates a UUID if one is not already set.
 func (o *OAuthConsentChallenge) BeforeCreate(_ *gorm.DB) error {
 	if o.OAuthConsentChallengeUUID == uuid.Nil {
-		o.OAuthConsentChallengeUUID = uuid.New()
+		o.OAuthConsentChallengeUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

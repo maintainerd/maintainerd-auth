@@ -31,7 +31,7 @@ func (Policy) TableName() string {
 
 func (p *Policy) BeforeCreate(_ *gorm.DB) error {
 	if p.PolicyUUID == uuid.Nil {
-		p.PolicyUUID = uuid.New()
+		p.PolicyUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

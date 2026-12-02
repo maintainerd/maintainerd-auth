@@ -39,7 +39,7 @@ func (DataErasureRequest) TableName() string {
 // BeforeCreate assigns a UUID before insert when one has not been set.
 func (d *DataErasureRequest) BeforeCreate(tx *gorm.DB) error {
 	if d.DataErasureRequestUUID == uuid.Nil {
-		d.DataErasureRequestUUID = uuid.New()
+		d.DataErasureRequestUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

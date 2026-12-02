@@ -41,7 +41,7 @@ func (WebhookEndpoint) TableName() string {
 // into the database if one has not already been assigned.
 func (we *WebhookEndpoint) BeforeCreate(tx *gorm.DB) error {
 	if we.WebhookEndpointUUID == uuid.Nil {
-		we.WebhookEndpointUUID = uuid.New()
+		we.WebhookEndpointUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

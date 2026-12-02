@@ -33,7 +33,7 @@ func (IPRestrictionRule) TableName() string {
 // into the database if one has not already been assigned.
 func (irr *IPRestrictionRule) BeforeCreate(tx *gorm.DB) error {
 	if irr.IPRestrictionRuleUUID == uuid.Nil {
-		irr.IPRestrictionRuleUUID = uuid.New()
+		irr.IPRestrictionRuleUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

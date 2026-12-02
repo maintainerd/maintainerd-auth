@@ -44,7 +44,7 @@ func (Invite) TableName() string {
 
 func (i *Invite) BeforeCreate(tx *gorm.DB) (err error) {
 	if i.InviteUUID == uuid.Nil {
-		i.InviteUUID = uuid.New()
+		i.InviteUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

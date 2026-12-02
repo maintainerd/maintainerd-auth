@@ -39,7 +39,7 @@ func (SMSConfig) TableName() string {
 // database if one has not already been assigned.
 func (sc *SMSConfig) BeforeCreate(tx *gorm.DB) error {
 	if sc.SMSConfigUUID == uuid.Nil {
-		sc.SMSConfigUUID = uuid.New()
+		sc.SMSConfigUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

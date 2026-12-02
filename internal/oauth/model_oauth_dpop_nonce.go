@@ -32,7 +32,7 @@ func (OAuthDPoPNonce) TableName() string {
 // BeforeCreate assigns a UUID before insert when one has not been set.
 func (n *OAuthDPoPNonce) BeforeCreate(tx *gorm.DB) error {
 	if n.OAuthDPoPNonceUUID == uuid.Nil {
-		n.OAuthDPoPNonceUUID = uuid.New()
+		n.OAuthDPoPNonceUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

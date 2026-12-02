@@ -39,7 +39,7 @@ func (AuthEvent) TableName() string {
 // BeforeCreate generates a UUID if one is not already set.
 func (ae *AuthEvent) BeforeCreate(_ *gorm.DB) error {
 	if ae.AuthEventUUID == uuid.Nil {
-		ae.AuthEventUUID = uuid.New()
+		ae.AuthEventUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

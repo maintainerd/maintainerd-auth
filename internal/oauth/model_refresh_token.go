@@ -61,7 +61,7 @@ func (OAuthRefreshToken) TableName() string {
 
 func (o *OAuthRefreshToken) BeforeCreate(_ *gorm.DB) error {
 	if o.OAuthRefreshTokenUUID == uuid.Nil {
-		o.OAuthRefreshTokenUUID = uuid.New()
+		o.OAuthRefreshTokenUUID = uuid.Must(uuid.NewV7())
 	}
 	if o.ACR == "" {
 		o.ACR = "1"

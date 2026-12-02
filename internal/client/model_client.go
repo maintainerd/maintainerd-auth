@@ -164,7 +164,7 @@ func (Client) TableName() string {
 
 func (ac *Client) BeforeCreate(tx *gorm.DB) (err error) {
 	if ac.ClientUUID == uuid.Nil {
-		ac.ClientUUID = uuid.New()
+		ac.ClientUUID = uuid.Must(uuid.NewV7())
 	}
 	if ac.GrantTypes == nil {
 		ac.GrantTypes = pq.StringArray{"authorization_code"}

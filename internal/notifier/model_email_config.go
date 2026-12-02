@@ -42,7 +42,7 @@ func (EmailConfig) TableName() string {
 // the database if one has not already been assigned.
 func (ec *EmailConfig) BeforeCreate(tx *gorm.DB) error {
 	if ec.EmailConfigUUID == uuid.Nil {
-		ec.EmailConfigUUID = uuid.New()
+		ec.EmailConfigUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

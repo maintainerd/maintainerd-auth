@@ -30,7 +30,7 @@ func (DeliveryHistory) TableName() string { return "webhook_delivery_history" }
 
 func (d *DeliveryHistory) BeforeCreate(tx *gorm.DB) error {
 	if d.DeliveryHistoryUUID == uuid.Nil {
-		d.DeliveryHistoryUUID = uuid.New()
+		d.DeliveryHistoryUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

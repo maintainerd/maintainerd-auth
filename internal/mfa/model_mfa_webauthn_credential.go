@@ -32,7 +32,7 @@ func (UserMFAWebAuthnCredential) TableName() string { return "user_mfa_webauthn_
 
 func (c *UserMFAWebAuthnCredential) BeforeCreate(tx *gorm.DB) error {
 	if c.CredentialUUID == uuid.Nil {
-		c.CredentialUUID = uuid.New()
+		c.CredentialUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

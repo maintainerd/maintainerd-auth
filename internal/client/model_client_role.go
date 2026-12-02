@@ -25,7 +25,7 @@ func (ClientRole) TableName() string { return "client_roles" }
 
 func (c *ClientRole) BeforeCreate(_ *gorm.DB) error {
 	if c.ClientRoleUUID == uuid.Nil {
-		c.ClientRoleUUID = uuid.New()
+		c.ClientRoleUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

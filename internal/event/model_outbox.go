@@ -38,10 +38,10 @@ func (Outbox) TableName() string { return "integration_event_outbox" }
 
 func (o *Outbox) BeforeCreate(tx *gorm.DB) error {
 	if o.OutboxUUID == uuid.Nil {
-		o.OutboxUUID = uuid.New()
+		o.OutboxUUID = uuid.Must(uuid.NewV7())
 	}
 	if o.EventID == uuid.Nil {
-		o.EventID = uuid.New()
+		o.EventID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

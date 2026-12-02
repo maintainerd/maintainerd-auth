@@ -21,7 +21,7 @@ func (WebhookEndpointEvent) TableName() string { return "webhook_endpoint_events
 
 func (w *WebhookEndpointEvent) BeforeCreate(tx *gorm.DB) error {
 	if w.WebhookEndpointEventUUID == uuid.Nil {
-		w.WebhookEndpointEventUUID = uuid.New()
+		w.WebhookEndpointEventUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

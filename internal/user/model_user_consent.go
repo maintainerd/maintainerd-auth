@@ -26,7 +26,7 @@ func (UserConsent) TableName() string {
 
 func (uc *UserConsent) BeforeCreate(tx *gorm.DB) (err error) {
 	if uc.UserConsentUUID == uuid.Nil {
-		uc.UserConsentUUID = uuid.New()
+		uc.UserConsentUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

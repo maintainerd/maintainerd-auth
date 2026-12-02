@@ -30,7 +30,7 @@ func (OAuthTokenExchange) TableName() string {
 
 func (e *OAuthTokenExchange) BeforeCreate(tx *gorm.DB) (err error) {
 	if e.OAuthTokenExchangeUUID == uuid.Nil {
-		e.OAuthTokenExchangeUUID = uuid.New()
+		e.OAuthTokenExchangeUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

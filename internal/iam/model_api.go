@@ -33,7 +33,7 @@ func (API) TableName() string {
 
 func (a *API) BeforeCreate(_ *gorm.DB) error {
 	if a.APIUUID == uuid.Nil {
-		a.APIUUID = uuid.New()
+		a.APIUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

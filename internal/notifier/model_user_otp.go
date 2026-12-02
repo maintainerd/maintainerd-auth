@@ -26,7 +26,7 @@ func (UserOTP) TableName() string { return "user_otps" }
 
 func (u *UserOTP) BeforeCreate(tx *gorm.DB) error {
 	if u.UserOTPUUID == uuid.Nil {
-		u.UserOTPUUID = uuid.New()
+		u.UserOTPUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

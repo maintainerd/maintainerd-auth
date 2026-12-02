@@ -49,7 +49,7 @@ func (WorkloadIdentityFederation) TableName() string {
 // BeforeCreate assigns a UUID before insert when one has not been set.
 func (w *WorkloadIdentityFederation) BeforeCreate(tx *gorm.DB) error {
 	if w.WorkloadIdentityFederationUUID == uuid.Nil {
-		w.WorkloadIdentityFederationUUID = uuid.New()
+		w.WorkloadIdentityFederationUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

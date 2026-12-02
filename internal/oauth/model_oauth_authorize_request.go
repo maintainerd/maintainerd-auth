@@ -44,7 +44,7 @@ func (OAuthAuthorizeRequest) TableName() string {
 
 func (r *OAuthAuthorizeRequest) BeforeCreate(_ *gorm.DB) error {
 	if r.OAuthAuthorizeRequestUUID == uuid.Nil {
-		r.OAuthAuthorizeRequestUUID = uuid.New()
+		r.OAuthAuthorizeRequestUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

@@ -25,7 +25,7 @@ func (UserPasswordHistory) TableName() string {
 
 func (h *UserPasswordHistory) BeforeCreate(_ *gorm.DB) error {
 	if h.HistoryUUID == uuid.Nil {
-		h.HistoryUUID = uuid.New()
+		h.HistoryUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

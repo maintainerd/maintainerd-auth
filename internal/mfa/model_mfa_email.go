@@ -23,7 +23,7 @@ func (UserMFAEmail) TableName() string { return "user_mfa_emails" }
 
 func (e *UserMFAEmail) BeforeCreate(tx *gorm.DB) error {
 	if e.MFAEmailUUID == uuid.Nil {
-		e.MFAEmailUUID = uuid.New()
+		e.MFAEmailUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

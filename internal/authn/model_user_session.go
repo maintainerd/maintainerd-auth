@@ -35,7 +35,7 @@ func (UserSession) TableName() string {
 
 func (s *UserSession) BeforeCreate(tx *gorm.DB) (err error) {
 	if s.UserSessionUUID == uuid.Nil {
-		s.UserSessionUUID = uuid.New()
+		s.UserSessionUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

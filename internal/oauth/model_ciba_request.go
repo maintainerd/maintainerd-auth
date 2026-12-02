@@ -49,7 +49,7 @@ func (OAuthCIBARequest) TableName() string {
 
 func (o *OAuthCIBARequest) BeforeCreate(_ *gorm.DB) error {
 	if o.OAuthCIBARequestUUID == uuid.Nil {
-		o.OAuthCIBARequestUUID = uuid.New()
+		o.OAuthCIBARequestUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

@@ -23,7 +23,7 @@ func (TenantEventType) TableName() string { return "tenant_event_types" }
 
 func (t *TenantEventType) BeforeCreate(tx *gorm.DB) error {
 	if t.TenantEventTypeUUID == uuid.Nil {
-		t.TenantEventTypeUUID = uuid.New()
+		t.TenantEventTypeUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

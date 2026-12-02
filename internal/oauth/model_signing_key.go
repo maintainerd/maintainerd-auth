@@ -31,7 +31,7 @@ func (SigningKey) TableName() string {
 
 func (k *SigningKey) BeforeCreate(tx *gorm.DB) (err error) {
 	if k.SigningKeyUUID == uuid.Nil {
-		k.SigningKeyUUID = uuid.New()
+		k.SigningKeyUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

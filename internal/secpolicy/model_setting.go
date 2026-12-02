@@ -34,7 +34,7 @@ func (SecuritySetting) TableName() string {
 
 func (ss *SecuritySetting) BeforeCreate(tx *gorm.DB) error {
 	if ss.SecuritySettingUUID == uuid.Nil {
-		ss.SecuritySettingUUID = uuid.New()
+		ss.SecuritySettingUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

@@ -23,7 +23,7 @@ func (UserMFAPhone) TableName() string { return "user_mfa_phones" }
 
 func (p *UserMFAPhone) BeforeCreate(tx *gorm.DB) error {
 	if p.MfaPhoneUUID == uuid.Nil {
-		p.MfaPhoneUUID = uuid.New()
+		p.MfaPhoneUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

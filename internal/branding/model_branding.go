@@ -45,7 +45,7 @@ func (Branding) TableName() string {
 // database if one has not already been assigned.
 func (b *Branding) BeforeCreate(tx *gorm.DB) error {
 	if b.BrandingUUID == uuid.Nil {
-		b.BrandingUUID = uuid.New()
+		b.BrandingUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

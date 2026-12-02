@@ -46,7 +46,7 @@ func (PolicyVersionHistory) TableName() string {
 // BeforeCreate assigns a UUID before insert when one has not been set.
 func (p *PolicyVersionHistory) BeforeCreate(tx *gorm.DB) error {
 	if p.PolicyVersionHistoryUUID == uuid.Nil {
-		p.PolicyVersionHistoryUUID = uuid.New()
+		p.PolicyVersionHistoryUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

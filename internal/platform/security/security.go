@@ -409,7 +409,6 @@ func rateLimitLockKey(identifier string) string {
 func CheckRateLimit(identifier string) error {
 	_, span := otel.Tracer("security").Start(context.Background(), "security.check_rate_limit")
 	defer span.End()
-	span.SetAttributes(attribute.String("identifier", identifier))
 
 	if rateLimiterClient == nil {
 		limiterNotConfigured("CheckRateLimit")
@@ -466,7 +465,6 @@ func CheckRateLimit(identifier string) error {
 func RecordFailedAttempt(identifier string) {
 	_, span := otel.Tracer("security").Start(context.Background(), "security.record_failed_attempt")
 	defer span.End()
-	span.SetAttributes(attribute.String("identifier", identifier))
 
 	if rateLimiterClient == nil {
 		limiterNotConfigured("RecordFailedAttempt")
@@ -514,7 +512,6 @@ func CheckRateLimitWithConfig(identifier string, cfg *RateLimitConfig) error {
 func checkRateLimitWithThresholds(identifier string, maxAttempts int, lockoutDuration, observationWindow time.Duration, cfg *RateLimitConfig) error {
 	_, span := otel.Tracer("security").Start(context.Background(), "security.check_rate_limit")
 	defer span.End()
-	span.SetAttributes(attribute.String("identifier", identifier))
 
 	if rateLimiterClient == nil {
 		limiterNotConfigured("CheckRateLimitWithConfig")
@@ -614,7 +611,6 @@ func ResetFailedAttemptsWithConfig(identifier string, cfg *RateLimitConfig) {
 func ResetFailedAttempts(identifier string) {
 	_, span := otel.Tracer("security").Start(context.Background(), "security.reset_failed_attempts")
 	defer span.End()
-	span.SetAttributes(attribute.String("identifier", identifier))
 
 	if rateLimiterClient == nil {
 		return

@@ -8,7 +8,6 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -25,7 +24,6 @@ func newSNSProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 func (p *snsProvider) Send(ctx context.Context, to, body string) error {
 	_, span := otel.Tracer("sms").Start(ctx, "sns.send")
 	defer span.End()
-	span.SetAttributes(attribute.String("sms.to", to))
 
 	_, err := p.client.Publish(ctx, &sns.PublishInput{
 		PhoneNumber: aws.String(to),

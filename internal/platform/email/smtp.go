@@ -35,7 +35,6 @@ func (p *smtpProvider) Send(ctx context.Context, params SendParams) error {
 	span.SetAttributes(
 		attribute.String("smtp.host", p.host),
 		attribute.Int("smtp.port", p.port),
-		attribute.String("email.to", params.To),
 		attribute.String("email.subject", params.Subject),
 	)
 

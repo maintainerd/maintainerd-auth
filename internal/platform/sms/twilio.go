@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -29,7 +28,6 @@ func newTwilioProvider(cfg ProviderConfig) Provider {
 func (p *twilioProvider) Send(ctx context.Context, to, body string) error {
 	_, span := otel.Tracer("sms").Start(ctx, "twilio.send")
 	defer span.End()
-	span.SetAttributes(attribute.String("sms.to", to))
 
 	endpoint := fmt.Sprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json", url.PathEscape(p.accountSID))
 

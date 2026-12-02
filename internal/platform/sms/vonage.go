@@ -8,7 +8,6 @@ import (
 	"net/http"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -29,7 +28,6 @@ func newVonageProvider(cfg ProviderConfig) Provider {
 func (p *vonageProvider) Send(ctx context.Context, to, body string) error {
 	_, span := otel.Tracer("sms").Start(ctx, "vonage.send")
 	defer span.End()
-	span.SetAttributes(attribute.String("sms.to", to))
 
 	payload := map[string]string{
 		"api_key":    p.apiKey,

@@ -49,13 +49,14 @@ func initTestJWTKeysService(t *testing.T) {
 type mockFederationUserIdentityRepo struct {
 	findByTenantAndSubFn func(int64, string) (*UserIdentity, error)
 	mockBaseRepo[UserIdentity]
-	findByUserIDFn            func(int64) ([]UserIdentity, error)
-	findByUserIDAndProviderFn func(int64, string) (*UserIdentity, error)
-	findByUserIDAndIDPIDFn    func(int64, int64) (*UserIdentity, error)
-	findByIDPAndSubFn         func(int64, int64, string) (*UserIdentity, error)
-	createFn                  func(*UserIdentity) (*UserIdentity, error)
-	createIfAbsentFn          func(*UserIdentity) (*UserIdentity, bool, error)
-	deleteByIDFn              func(any) error
+	findByUserIDFn                   func(int64) ([]UserIdentity, error)
+	findByUserIDAndProviderFn        func(int64, string) (*UserIdentity, error)
+	findByUserIDAndIDPIDFn           func(int64, int64) (*UserIdentity, error)
+	findByIDPAndSubFn                func(int64, int64, string) (*UserIdentity, error)
+	findByUserIDAndClientReachableFn func(int64, int64) (*UserIdentity, error)
+	createFn                         func(*UserIdentity) (*UserIdentity, error)
+	createIfAbsentFn                 func(*UserIdentity) (*UserIdentity, bool, error)
+	deleteByIDFn                     func(any) error
 }
 
 func (m *mockFederationUserIdentityRepo) WithTx(_ *gorm.DB) UserIdentityRepository {
@@ -95,6 +96,17 @@ func (m *mockFederationUserIdentityRepo) FindByUserIDAndIdentityProviderID(userI
 		return m.findByUserIDAndIDPIDFn(userID, idpID)
 	}
 	return nil, nil
+}
+
+// testClientSub is what the mock reports as the user's client-reachable
+// identity when a test does not care which one it is.
+const testClientSub = "client-sub"
+
+func (m *mockFederationUserIdentityRepo) FindByUserIDAndClientReachable(userID, clientID int64) (*UserIdentity, error) {
+	if m.findByUserIDAndClientReachableFn != nil {
+		return m.findByUserIDAndClientReachableFn(userID, clientID)
+	}
+	return &UserIdentity{UserID: userID, Sub: testClientSub}, nil
 }
 
 func (m *mockFederationUserIdentityRepo) DeleteByUserID(_ int64) error {
@@ -1074,11 +1086,11 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("default identity missing", func(t *testing.T) {
+	t.Run("no identity reachable at the client mints nothing", func(t *testing.T) {
 		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
 		gdb, mock := newMockGormDB(t)
 		mock.ExpectBegin()
-		mock.ExpectRollback()
+		mock.ExpectCommit()
 		idp := activeOIDCProvider("idp-1")
 		setIDPConfigJSON(idp, jitOIDCConfigJSON())
 		svc := &federationService{
@@ -1087,7 +1099,10 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 				findByIdentifierFn:     func(string) (*IdentityProvider, error) { return idp, nil },
 				findSystemByTenantIDFn: systemIDPStub,
 			},
-			userIdentityRepo: &mockFederationUserIdentityRepo{},
+			userIdentityRepo: &mockFederationUserIdentityRepo{
+				findByUserIDAndClientReachableFn: func(int64, int64) (*UserIdentity, error) { return nil, nil },
+			},
+			authEventService: &mockAuthEventService{},
 			userRepo: &mockUserRepo{
 				createFn: func(user *User) (*User, error) {
 					user.UserID = 31
@@ -1104,7 +1119,7 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		}
 		_, err := svc.ExchangeExternalToken(context.Background(), req)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "no default identity")
+		assert.Contains(t, err.Error(), "no sign-in method")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -2697,7 +2712,8 @@ func TestFederationService_GenerateTokens_WithSession(t *testing.T) {
 	initTestJWTKeysService(t)
 
 	svc := &federationService{
-		sessionService: &mockSessionService{},
+		sessionService:   &mockSessionService{},
+		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
 
 	user := &User{
@@ -2717,7 +2733,7 @@ func TestFederationService_GenerateTokens_WithSession(t *testing.T) {
 		},
 	}
 
-	resp, err := svc.generateTokens(context.Background(), "sub-1", user, client)
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.NotEmpty(t, resp.AccessToken)
@@ -2732,7 +2748,8 @@ func TestFederationService_GenerateTokens_WithoutSession(t *testing.T) {
 	initTestJWTKeysService(t)
 
 	svc := &federationService{
-		sessionService: nil,
+		sessionService:   nil,
+		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
 
 	user := &User{
@@ -2752,7 +2769,7 @@ func TestFederationService_GenerateTokens_WithoutSession(t *testing.T) {
 		},
 	}
 
-	resp, err := svc.generateTokens(context.Background(), "sub-1", user, client)
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.NotEmpty(t, resp.AccessToken)
@@ -2774,7 +2791,7 @@ func TestFederationService_GenerateTokens_AccessTokenError(t *testing.T) {
 	config.JWTPrivateKey = []byte("invalid")
 	config.JWTPublicKey = []byte("invalid")
 
-	svc := &federationService{}
+	svc := &federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}}
 
 	user := &User{
 		UserID:          1,
@@ -2793,7 +2810,7 @@ func TestFederationService_GenerateTokens_AccessTokenError(t *testing.T) {
 		},
 	}
 
-	resp, err := svc.generateTokens(context.Background(), "sub-1", user, client)
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
 	require.Error(t, err)
 	require.Nil(t, resp)
 }
@@ -2816,9 +2833,9 @@ func TestFederationService_GenerateTokens_IDTokenError(t *testing.T) {
 			Identifier: "default-idp",
 		},
 	}
-	svc := &federationService{}
+	svc := &federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}}
 
-	resp, err := svc.generateTokens(context.Background(), "sub-1", user, client)
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
 	require.Error(t, err)
 	assert.Nil(t, resp)
 	assert.Contains(t, err.Error(), "id token generation failed")
@@ -2842,9 +2859,9 @@ func TestFederationService_GenerateTokens_RefreshTokenError(t *testing.T) {
 			Identifier: "default-idp",
 		},
 	}
-	svc := &federationService{}
+	svc := &federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}}
 
-	resp, err := svc.generateTokens(context.Background(), "sub-1", user, client)
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
 	require.Error(t, err)
 	assert.Nil(t, resp)
 	assert.Contains(t, err.Error(), "refresh token generation failed")
@@ -3334,7 +3351,7 @@ func TestFederationService_GenerateTokens_MarksAccessTokenOAuthIssued(t *testing
 	identifier := "app"
 	client := &Client{Domain: &domain, Identifier: &identifier}
 
-	resp, err := (&federationService{}).generateTokens(context.Background(), "sub-1", &User{UserID: 1, UserUUID: uuid.New()}, client)
+	resp, err := (&federationService{userIdentityRepo: &mockFederationUserIdentityRepo{}}).generateTokens(context.Background(), &User{UserID: 1, UserUUID: uuid.New()}, client, "", "")
 	require.NoError(t, err)
 
 	claims := jwtlib.MapClaims{}

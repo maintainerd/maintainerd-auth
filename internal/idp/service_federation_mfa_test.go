@@ -46,7 +46,7 @@ func TestFederationService_MFAEnforcedTenantRefusesFederatedLogin(t *testing.T) 
 
 	t.Run("token-issuing paths (OAuth2 code, external token, SAML) mint nothing", func(t *testing.T) {
 		svc := &federationService{securitySettingRepo: mfaModeSettings{mode: "enforced"}}
-		resp, err := svc.generateTokens(context.Background(), "sub", &User{UserID: 1, UserUUID: uuid.New()}, federationClient())
+		resp, err := svc.generateTokens(context.Background(), &User{UserID: 1, UserUUID: uuid.New()}, federationClient(), "", "")
 		assertMFARefusal(t, err)
 		assert.Nil(t, resp)
 	})

@@ -190,7 +190,6 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 	}
 
 	var user *User
-	var internalSub string
 	var isNew bool
 
 	err = s.db.Transaction(func(tx *gorm.DB) error {
@@ -223,16 +222,10 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 				return txErr
 			}
 		}
-
-		identity, txErr := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(user.UserID, idp.IdentityProviderID)
-		if txErr != nil || identity == nil {
-			return apperror.NewInternal("identity resolution failed", txErr)
-		}
-		internalSub = identity.Sub
 		return nil
 	})
 	if errors.Is(err, errIdentityCreatedConcurrently) {
-		user, internalSub, err = s.resolveExistingUserIdentity(idp, externalSub, false)
+		user, _, err = s.resolveExistingUserIdentity(idp, externalSub, false)
 	}
 	// F3: a verified-email collision must be surfaced for explicit confirmation,
 	// never silently merged. Handle it consistently with the OIDC broker flow.
@@ -243,7 +236,8 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 		return nil, err
 	}
 
-	loginResp, err := s.generateTokens(ctx, internalSub, user, client)
+	// SAML initiate takes no audience, so these tokens are addressed to the client.
+	loginResp, err := s.generateTokens(ctx, user, client, "", "")
 	if err != nil {
 		return nil, err
 	}

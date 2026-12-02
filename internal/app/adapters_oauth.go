@@ -260,11 +260,20 @@ func (r *oauthUserIdentityRepo) WithTx(tx *gorm.DB) oauth.UserIdentityRepository
 
 func (r *oauthUserIdentityRepo) FindByUserIDAndClientReachable(userID, clientID int64) (*oauth.UserIdentity, error) {
 	var identity oauth.UserIdentity
-	// Mirrors user.userIdentityRepository.FindByUserIDAndClientReachable — the
-	// two MUST agree, or a client refused at login could still mint tokens here.
-	// Reachability is an enabled connection to a live, active provider; ordering
-	// is deterministic so `sub` does not move between grants.
-	err := r.DB().
+	err := clientReachableIdentityQuery(r.DB(), userID, clientID).First(&identity).Error
+	if err != nil {
+		return nil, firstOrNil(err)
+	}
+	return &identity, nil
+}
+
+// clientReachableIdentityQuery mirrors
+// user.userIdentityRepository.FindByUserIDAndClientReachable — they MUST agree,
+// or a client refused at login could still mint tokens through OAuth or
+// federation. Reachability is an enabled connection to a live, active provider;
+// ordering is deterministic so `sub` does not move between grants.
+func clientReachableIdentityQuery(db *gorm.DB, userID, clientID int64) *gorm.DB {
+	return db.
 		Joins(`JOIN client_identity_providers cip
 			ON cip.identity_provider_id = user_identities.identity_provider_id
 			AND cip.tenant_id = user_identities.tenant_id
@@ -276,10 +285,5 @@ func (r *oauthUserIdentityRepo) FindByUserIDAndClientReachable(userID, clientID 
 			AND idp.status = ?`, shared.StatusActive).
 		Where("user_identities.user_id = ?", userID).
 		Where("cip.client_id = ?", clientID).
-		Order("idp.is_system DESC, user_identities.user_identity_id ASC").
-		First(&identity).Error
-	if err != nil {
-		return nil, firstOrNil(err)
-	}
-	return &identity, nil
+		Order("idp.is_system DESC, user_identities.user_identity_id ASC")
 }

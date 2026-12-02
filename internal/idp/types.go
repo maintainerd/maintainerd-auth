@@ -15,6 +15,12 @@ type FederationTokenRequestDTO struct {
 	ExternalToken string `json:"external_token"`
 	// ClientID is our OAuth2 client identifier used to scope the issued tokens.
 	ClientID string `json:"client_id"`
+	// Audience / Resource optionally name a registered API linked to the client
+	// (RFC 8693 `audience`, RFC 8707 `resource`), as at the OAuth token endpoint.
+	// The access token's `aud` is then that API and it carries the user's
+	// `permissions` on it; left empty, `aud` is the client.
+	Audience string `json:"audience,omitempty"`
+	Resource string `json:"resource,omitempty"`
 }
 
 // FederationOAuth2CallbackDTO is the body for POST /federation/oauth2/callback.
@@ -25,6 +31,9 @@ type FederationOAuth2CallbackDTO struct {
 	Code               string `json:"code"`
 	RedirectURI        string `json:"redirect_uri"`
 	ClientID           string `json:"client_id"`
+	// Audience / Resource: see FederationTokenRequestDTO.
+	Audience string `json:"audience,omitempty"`
+	Resource string `json:"resource,omitempty"`
 }
 
 // Identity link / unlink

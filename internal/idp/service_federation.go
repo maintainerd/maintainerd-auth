@@ -184,6 +184,10 @@ type FederationService interface {
 	// SetIdentityLinkStore wires the in-flight account-link request store.
 	SetIdentityLinkStore(store IdentityLinkRequestStore)
 
+	// SetTokenAudienceResolver wires the OAuth token endpoint's API-audience and
+	// permissions rules into the federation token builder.
+	SetTokenAudienceResolver(r TokenAudienceResolver)
+
 	// StartIdentityLink begins attaching a provider identity to an already
 	// signed-in account; CompleteIdentityLink finishes it. Neither issues a
 	// session — see service_identity_link.go.
@@ -256,8 +260,16 @@ type federationService struct {
 	samlStore           cache.WebAuthnSessionStore
 	// linkStore holds in-flight account-link requests. Nil disables linking.
 	linkStore IdentityLinkRequestStore
+	// audienceResolver validates a requested API audience and lists the user's
+	// permissions on it. Nil refuses any requested audience.
+	audienceResolver TokenAudienceResolver
 
 	providerCache sync.Map
+}
+
+// SetTokenAudienceResolver implements FederationService.
+func (s *federationService) SetTokenAudienceResolver(r TokenAudienceResolver) {
+	s.audienceResolver = r
 }
 
 // SetIdentityLinkStore wires the store that holds in-flight account-link
@@ -400,7 +412,6 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 	// (shared validation/JIT path: idpValidateOIDCToken → extractMetadata →
 	// find-or-provision via provisionUser/refreshMetadata).
 	var user *User
-	var internalSub string
 	var isNew bool
 
 	err = s.db.Transaction(func(tx *gorm.DB) error {
@@ -438,23 +449,10 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 				return provisionErr
 			}
 		}
-
-		systemIDPID, sysErr := s.systemIdentityProviderID(idp.TenantID)
-		if sysErr != nil {
-			return sysErr
-		}
-		defaultIdentity, err := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(user.UserID, systemIDPID)
-		if err != nil {
-			return apperror.NewInternal("default identity lookup failed", err)
-		}
-		if defaultIdentity == nil {
-			return apperror.NewInternal("user has no default identity", nil)
-		}
-		internalSub = defaultIdentity.Sub
 		return nil
 	})
 	if errors.Is(err, errIdentityCreatedConcurrently) {
-		user, internalSub, err = s.resolveExistingUserIdentity(idp, externalSub, true)
+		user, _, err = s.resolveExistingUserIdentity(idp, externalSub, false)
 	}
 	if collisionErr := s.handleEmailCollision(ctx, err); collisionErr != nil {
 		return nil, collisionErr
@@ -487,7 +485,7 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 	})
 
 	span.SetStatus(codes.Ok, "")
-	return s.generateTokens(ctx, internalSub, user, client)
+	return s.generateTokens(ctx, user, client, req.Audience, req.Resource)
 }
 
 // Generic OAuth2 authorization code flow
@@ -607,7 +605,6 @@ func (s *federationService) ExchangeOAuth2Code(ctx context.Context, req Federati
 	}
 
 	var user *User
-	var internalSub string
 
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
@@ -635,16 +632,10 @@ func (s *federationService) ExchangeOAuth2Code(ctx context.Context, req Federati
 			}
 			_ = isNew
 		}
-
-		identity, txErr := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(user.UserID, idp.IdentityProviderID)
-		if txErr != nil || identity == nil {
-			return apperror.NewInternal("identity resolution failed", txErr)
-		}
-		internalSub = identity.Sub
 		return nil
 	})
 	if errors.Is(err, errIdentityCreatedConcurrently) {
-		user, internalSub, err = s.resolveExistingUserIdentity(idp, externalSub, false)
+		user, _, err = s.resolveExistingUserIdentity(idp, externalSub, false)
 	}
 	if collisionErr := s.handleEmailCollision(ctx, err); collisionErr != nil {
 		return nil, collisionErr
@@ -653,7 +644,7 @@ func (s *federationService) ExchangeOAuth2Code(ctx context.Context, req Federati
 		return nil, err
 	}
 
-	return s.generateTokens(ctx, internalSub, user, client)
+	return s.generateTokens(ctx, user, client, req.Audience, req.Resource)
 }
 
 // Identity linking / unlinking
@@ -1876,7 +1867,41 @@ func (s *federationService) refuseWhenMFAEnforced(tenantID int64) error {
 	return nil
 }
 
-func (s *federationService) generateTokens(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error) {
+// federatedAMR is what every federated credential asserts: the upstream login
+// was not verified as multi-factor here, so `mfa` would be a false claim
+// (IDP-012). It matches the session row the same login records.
+var federatedAMR = []string{"federated"}
+
+// federationSub is the `sub` the user carries at this client, by the same rule
+// as the OAuth grants (resolveUserSub): the built-in identity first, else the
+// first identity whose provider is enabled on the client. Each entry point used
+// to pick its own identity row, so SAML and oauth2-callback minted the upstream
+// NameID / provider user id as `sub` (IDP-014).
+func (s *federationService) federationSub(userID, clientID int64) (string, error) {
+	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(userID, clientID)
+	if err != nil {
+		return "", apperror.NewInternal("identity resolution failed", err)
+	}
+	if identity == nil {
+		return "", apperror.NewUnauthorized("no sign-in method of this account is enabled for this application")
+	}
+	return identity.Sub, nil
+}
+
+// resolveTokenAudience applies the OAuth token endpoint's rule: a requested API
+// audience must be verified against the client's linked APIs; nothing
+// requested keeps aud = client_id.
+func (s *federationService) resolveTokenAudience(client *Client, audience, resource string) (string, error) {
+	if strings.TrimSpace(audience) == "" && strings.TrimSpace(resource) == "" {
+		return "", nil
+	}
+	if s.audienceResolver == nil {
+		return "", apperror.NewValidation("the requested audience could not be verified")
+	}
+	return s.audienceResolver.ResolveAudience(client.TenantID, client.ClientID, audience, resource)
+}
+
+func (s *federationService) generateTokens(ctx context.Context, user *User, client *Client, audience, resource string) (*LoginResponseDTO, error) {
 	var sessionID string
 	var genClientTenantID int64
 	if client != nil {
@@ -1885,13 +1910,25 @@ func (s *federationService) generateTokens(ctx context.Context, sub string, user
 	if err := s.refuseWhenMFAEnforced(genClientTenantID); err != nil {
 		return nil, err
 	}
+	sub, err := s.federationSub(user.UserID, client.ClientID)
+	if err != nil {
+		return nil, err
+	}
+	apiAudience, err := s.resolveTokenAudience(client, audience, resource)
+	if err != nil {
+		return nil, err
+	}
+	accessAudience := *client.Identifier
+	if apiAudience != "" {
+		accessAudience = apiAudience
+	}
 	policy := s.resolveFederationSessionPolicy(client)
 	if s.sessionService != nil {
 		if svc, ok := s.sessionService.(policyAwareSessionService); ok {
 			if err := svc.EnforceConcurrentLimitWithPolicy(ctx, user.UserUUID, user.UserID, policy); err != nil {
 				return nil, apperror.NewInternal("session limit enforcement failed", err)
 			}
-			genAttrs := authn.SessionAttributes{AMR: []string{"federated"}, ACR: "1"}
+			genAttrs := authn.SessionAttributes{AMR: federatedAMR, ACR: "1"}
 			if client != nil && client.ClientID > 0 {
 				cid := client.ClientID
 				genAttrs.ClientID = &cid
@@ -1914,7 +1951,7 @@ func (s *federationService) generateTokens(ctx context.Context, sub string, user
 	}
 
 	accessOpts := &jwtlib.AccessTokenOptions{
-		AMR:       []string{jwtlib.AMRMFA},
+		AMR:       federatedAMR,
 		ACR:       jwtlib.ACRLevel1,
 		SessionID: sessionID,
 		// These tokens are handed to the calling app, so they are its credential,
@@ -1925,13 +1962,22 @@ func (s *federationService) generateTokens(ctx context.Context, sub string, user
 	if policy.AccessTokenTTLSeconds > 0 {
 		accessOpts.AccessTokenTTL = time.Duration(policy.AccessTokenTTLSeconds) * time.Second
 	}
+	if apiAudience != "" && s.audienceResolver != nil {
+		perms, permErr := s.audienceResolver.PermissionNames(ctx, user.UserID, client.TenantID, apiAudience)
+		if permErr != nil {
+			return nil, apperror.NewInternal("permission lookup failed", permErr)
+		}
+		if len(perms) > 0 {
+			accessOpts.ExtraClaims["permissions"] = perms
+		}
+	}
 
 	accessToken, err := idpGenerateAccessTokenWithOptionsContext(
 		ctx,
 		sub,
 		shared.DefaultTokenScope,
 		jwtlib.TokenIssuerPtr(client.Domain),
-		*client.Identifier,
+		accessAudience,
 		*client.Identifier,
 		federationTokenRealm(client),
 		accessOpts,
@@ -1948,7 +1994,7 @@ func (s *federationService) generateTokens(ctx context.Context, sub string, user
 	}
 	idToken, err := idpGenerateIDTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, federationTokenRealm(client), profile, "", &jwtlib.IDTokenParams{
 		RequestedScopes: strings.Fields(shared.DefaultTokenScope),
-		AMR:             []string{jwtlib.AMRMFA},
+		AMR:             federatedAMR,
 		ACR:             jwtlib.ACRLevel1,
 	})
 	if err != nil {

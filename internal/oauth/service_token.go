@@ -1392,23 +1392,34 @@ func roleNames(user *User) []string {
 }
 
 func (s *oauthTokenService) permissionNamesForAudience(ctx context.Context, user *User, client *Client, apiAudience string) ([]string, error) {
+	if s == nil || user == nil || client == nil {
+		return nil, nil
+	}
+	return PermissionNamesForAudience(ctx, s.db, user.UserID, client.TenantID, apiAudience)
+}
+
+// PermissionNamesForAudience is the `permissions` claim of a user's access token
+// addressed to apiAudience: the user's role permissions on that API in the
+// tenant. Exported so the federation token endpoints (internal/idp, through an
+// internal/app adapter) stamp the same claim as this package's token endpoint.
+func PermissionNamesForAudience(ctx context.Context, db *gorm.DB, userID, tenantID int64, apiAudience string) ([]string, error) {
 	apiAudience = strings.TrimSpace(apiAudience)
-	if s == nil || s.db == nil || user == nil || user.UserID == 0 || client == nil || client.TenantID == 0 || apiAudience == "" {
+	if db == nil || userID == 0 || tenantID == 0 || apiAudience == "" {
 		return nil, nil
 	}
 
 	var rows []struct {
 		Name string
 	}
-	err := s.db.WithContext(ctx).
+	err := db.WithContext(ctx).
 		Table("permissions").
 		Select("DISTINCT permissions.name").
 		Joins("JOIN apis ON apis.api_id = permissions.api_id").
 		Joins("JOIN role_permissions ON role_permissions.permission_id = permissions.permission_id").
 		Joins("JOIN roles ON roles.role_id = role_permissions.role_id").
 		Joins("JOIN user_roles ON user_roles.role_id = roles.role_id").
-		Where("user_roles.user_id = ?", user.UserID).
-		Where("permissions.tenant_id = ? AND roles.tenant_id = ? AND apis.tenant_id = ?", client.TenantID, client.TenantID, client.TenantID).
+		Where("user_roles.user_id = ?", userID).
+		Where("permissions.tenant_id = ? AND roles.tenant_id = ? AND apis.tenant_id = ?", tenantID, tenantID, tenantID).
 		Where("apis.identifier = ?", apiAudience).
 		Where("permissions.deleted_at IS NULL AND apis.deleted_at IS NULL AND roles.deleted_at IS NULL").
 		Where("permissions.status = ? AND roles.status = ? AND apis.status = ?", shared.StatusActive, shared.StatusActive, shared.StatusActive).

@@ -1,8 +1,11 @@
 package app
 
 import (
+	"context"
+
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/idp"
+	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
@@ -58,6 +61,26 @@ func newIDPUserIdentityRepo(db *gorm.DB) idp.UserIdentityRepository {
 
 func (r *idpUserIdentityRepo) WithTx(tx *gorm.DB) idp.UserIdentityRepository {
 	return &idpUserIdentityRepo{r.BaseRepository.WithTx(tx)}
+}
+
+func (r *idpUserIdentityRepo) FindByUserIDAndClientReachable(userID, clientID int64) (*idp.UserIdentity, error) {
+	var identity idp.UserIdentity
+	if err := clientReachableIdentityQuery(r.DB(), userID, clientID).First(&identity).Error; err != nil {
+		return nil, firstOrNil(err)
+	}
+	return &identity, nil
+}
+
+// idpTokenAudienceResolver gives the federation token builder the OAuth token
+// endpoint's audience and permissions rules (idp cannot import oauth).
+type idpTokenAudienceResolver struct{ db *gorm.DB }
+
+func (a idpTokenAudienceResolver) ResolveAudience(tenantID, clientID int64, audience, resource string) (string, error) {
+	return oauth.ResolveClientAudience(a.db, tenantID, clientID, audience, resource)
+}
+
+func (a idpTokenAudienceResolver) PermissionNames(ctx context.Context, userID, tenantID int64, apiAudience string) ([]string, error) {
+	return oauth.PermissionNamesForAudience(ctx, a.db, userID, tenantID, apiAudience)
 }
 
 func (r *idpUserIdentityRepo) FindByUserID(userID int64) ([]idp.UserIdentity, error) {

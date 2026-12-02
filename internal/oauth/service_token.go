@@ -671,7 +671,11 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 
 	// Resolve inherited permissions (client_roles → role_permissions) +
 	// direct client_permissions for M2M tokens.
-	if s.permResolver != nil && client.ClientID > 0 {
+	// Only for a named API (IAM-011). With no audience the token is addressed to
+	// the client itself, and the union of its grants across every API would let
+	// one API read another's same-named permission as its own — the user path
+	// already issues none in that case.
+	if s.permResolver != nil && client.ClientID > 0 && apiAudience != "" {
 		perms, err := s.permResolver.ResolvePermissions(ctx, client.ClientID, apiAudience)
 		if err != nil {
 			// A failure to READ the grants is an outage, as on the user path; a

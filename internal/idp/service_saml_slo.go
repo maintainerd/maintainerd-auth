@@ -3,6 +3,7 @@ package idp
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	crewsaml "github.com/crewjam/saml"
@@ -40,8 +41,8 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 	defer span.End()
 	span.SetAttributes(attribute.String("provider_identifier", in.ProviderIdentifier))
 
-	if in.ProviderIdentifier == "" || in.IDTokenHint == "" {
-		return nil, apperror.NewValidation("provider_identifier and id_token_hint are required")
+	if in.ProviderIdentifier == "" || in.IDTokenHint == "" || in.ClientID == "" {
+		return nil, apperror.NewValidation("provider_identifier, client_id and id_token_hint are required")
 	}
 
 	idp, err := s.idpRepo.FindByIdentifier(in.ProviderIdentifier)
@@ -60,7 +61,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 		return nil, apperror.NewValidation("single logout is not configured for this identity provider")
 	}
 
-	identity, user, err := s.resolveSAMLLogoutSubject(ctx, idp, in.IDTokenHint)
+	identity, user, err := s.resolveSAMLLogoutSubject(ctx, idp, in.ClientID, in.IDTokenHint)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -109,7 +110,18 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 // token is accepted (OIDC RP-Initiated Logout §2), and the subject must resolve
 // to an identity issued by THIS provider — otherwise a token minted for one
 // provider could drive a logout against another.
-func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *IdentityProvider, idTokenHint string) (*UserIdentity, *User, error) {
+//
+// The signing key is shared by every tenant, so a valid signature says nothing
+// about where the hint came from (IDP-028). The hint must be addressed (`aud`)
+// to the requesting client, and that client must be connected to this provider
+// — which pins the hint to the provider's tenant, since client identifiers are
+// global. Another RP holding the user's ID token cannot log them out here.
+func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *IdentityProvider, clientID, idTokenHint string) (*UserIdentity, *User, error) {
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(clientID, idp.Identifier)
+	if err != nil || client == nil || client.Identifier == nil || client.TenantID != idp.TenantID {
+		return nil, nil, apperror.NewNotFound("client not found for this provider")
+	}
+
 	claims, err := idpValidateIDTokenHint(ctx, idTokenHint)
 	if err != nil {
 		return nil, nil, apperror.NewUnauthorized("id_token_hint is invalid or expired")
@@ -117,12 +129,25 @@ func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *I
 	if tokenType, _ := claims["token_type"].(string); tokenType != jwtlib.TokenTypeID {
 		return nil, nil, apperror.NewUnauthorized("id_token_hint must be an ID token")
 	}
+	if aud, _ := claims.GetAudience(); !slices.Contains(aud, *client.Identifier) {
+		return nil, nil, apperror.NewUnauthorized("id_token_hint was not issued to this client")
+	}
 	sub, _ := claims["sub"].(string)
 	if sub == "" {
 		return nil, nil, apperror.NewUnauthorized("id_token_hint has no subject")
 	}
 
-	identity, err := s.userIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, sub)
+	// The token's sub is the user's client-reachable identity (IDP-014), not
+	// the NameID: resolve its owner in this tenant, then the identity THIS
+	// provider issued, whose NameID the LogoutRequest names.
+	owner, err := s.userIdentityRepo.FindByTenantAndSub(idp.TenantID, sub)
+	if err != nil {
+		return nil, nil, apperror.NewInternal("identity lookup failed", err)
+	}
+	if owner == nil {
+		return nil, nil, apperror.NewUnauthorized("no identity for this provider")
+	}
+	identity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(owner.UserID, idp.IdentityProviderID)
 	if err != nil {
 		return nil, nil, apperror.NewInternal("identity lookup failed", err)
 	}

@@ -30,6 +30,9 @@ const (
 	sloTestEntityID   = "https://idp.slo.test/entity"
 	sloTestIdPSLOURL  = "https://idp.slo.test/slo"
 	sloTestNameID     = "nameid-abc"
+	// sloTestUserSub is the sub minted into the user's tokens: their built-in
+	// identity, not the NameID (IDP-014).
+	sloTestUserSub = "builtin-sub-77"
 )
 
 // sloTestFixture wires a federationService with just the collaborators the SLO
@@ -87,11 +90,25 @@ func newSLOTestFixture(t *testing.T, mutate ...func(*sloTestFixture)) *sloTestFi
 				}
 				return &UserIdentity{UserIdentityID: 3, UserID: 77, IdentityProviderID: 9, Provider: "saml", Sub: sloTestNameID}, nil
 			},
+			findByTenantAndSubFn: func(tid int64, sub string) (*UserIdentity, error) {
+				if tid != tenantID || sub != sloTestUserSub {
+					return nil, nil
+				}
+				return &UserIdentity{UserIdentityID: 2, UserID: 77, Sub: sloTestUserSub}, nil
+			},
+			findByUserIDAndIDPIDFn: func(userID, idpID int64) (*UserIdentity, error) {
+				if userID != 77 || idpID != 9 {
+					return nil, nil
+				}
+				return &UserIdentity{UserIdentityID: 3, UserID: 77, IdentityProviderID: 9, Provider: "saml", Sub: sloTestNameID}, nil
+			},
 		},
 		userRepo: &mockUserRepo{
 			findByIDFn: func(any, ...string) (*User, error) { return &User{UserID: 77}, nil },
 		},
-		clientRepo:       &mockClientRepo{},
+		clientRepo: &mockClientRepo{
+			findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) { return sloTestClient(), nil },
+		},
 		authEventService: &mockAuthEventService{},
 		sessionService:   sessions,
 		samlStore:        newFakeSAMLStore(),
@@ -113,7 +130,13 @@ func stubIDTokenHint(t *testing.T, claims jwtgo.MapClaims, err error) {
 }
 
 func validIDTokenClaims() jwtgo.MapClaims {
-	return jwtgo.MapClaims{"sub": sloTestNameID, "token_type": jwtlib.TokenTypeID}
+	return jwtgo.MapClaims{"sub": sloTestUserSub, "aud": "app", "token_type": jwtlib.TokenTypeID}
+}
+
+// sloTestClient is the app the hint was issued to, connected to the fixture IdP.
+func sloTestClient() *Client {
+	identifier := "app"
+	return &Client{ClientID: 5, TenantID: tenantID, Identifier: &identifier}
 }
 
 // deflateSAMLRedirect encodes a message for the HTTP-Redirect binding.
@@ -149,6 +172,7 @@ func TestInitiateSAMLLogout(t *testing.T) {
 
 		result, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
 			ProviderIdentifier: sloTestProviderID,
+			ClientID:           "app",
 			IDTokenHint:        "hint",
 		})
 		require.NoError(t, err)
@@ -182,6 +206,7 @@ func TestInitiateSAMLLogout(t *testing.T) {
 
 		_, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
 			ProviderIdentifier: sloTestProviderID,
+			ClientID:           "app",
 			IDTokenHint:        "hint",
 		})
 		require.Error(t, err)
@@ -192,10 +217,11 @@ func TestInitiateSAMLLogout(t *testing.T) {
 		f := newSLOTestFixture(t)
 		// Every token this server mints is signed with the same key, so only the
 		// token_type claim separates an access token from an ID token.
-		stubIDTokenHint(t, jwtgo.MapClaims{"sub": sloTestNameID, "token_type": jwtlib.TokenTypeAccess}, nil)
+		stubIDTokenHint(t, jwtgo.MapClaims{"sub": sloTestUserSub, "aud": "app", "token_type": jwtlib.TokenTypeAccess}, nil)
 
 		_, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
 			ProviderIdentifier: sloTestProviderID,
+			ClientID:           "app",
 			IDTokenHint:        "hint",
 		})
 		require.Error(t, err)
@@ -204,13 +230,64 @@ func TestInitiateSAMLLogout(t *testing.T) {
 
 	t.Run("subject that belongs to no identity of this provider is refused", func(t *testing.T) {
 		f := newSLOTestFixture(t)
-		stubIDTokenHint(t, jwtgo.MapClaims{"sub": "someone-else", "token_type": jwtlib.TokenTypeID}, nil)
+		stubIDTokenHint(t, jwtgo.MapClaims{"sub": "someone-else", "aud": "app", "token_type": jwtlib.TokenTypeID}, nil)
+
+		_, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
+			ProviderIdentifier: sloTestProviderID,
+			ClientID:           "app",
+			IDTokenHint:        "hint",
+		})
+		require.Error(t, err)
+		assert.Empty(t, f.sessions.revokedAllUserIDs)
+	})
+
+	// IDP-028: the signing key is shared by every tenant and client, so the hint
+	// must be bound to the requesting client and to this provider's tenant.
+	t.Run("a hint issued to another client revokes nothing", func(t *testing.T) {
+		f := newSLOTestFixture(t)
+		stubIDTokenHint(t, jwtgo.MapClaims{"sub": sloTestUserSub, "aud": "other-rp", "token_type": jwtlib.TokenTypeID}, nil)
+
+		_, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
+			ProviderIdentifier: sloTestProviderID,
+			ClientID:           "app",
+			IDTokenHint:        "hint",
+		})
+		var unauth *apperror.UnauthorizedError
+		require.ErrorAs(t, err, &unauth)
+		assert.Empty(t, f.sessions.revokedAllUserIDs)
+	})
+
+	t.Run("a client of another tenant revokes nothing", func(t *testing.T) {
+		f := newSLOTestFixture(t, func(f *sloTestFixture) {
+			f.svc.clientRepo = &mockClientRepo{
+				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
+					c := sloTestClient()
+					c.TenantID = tenantID + 1
+					return c, nil
+				},
+			}
+		})
+		stubIDTokenHint(t, validIDTokenClaims(), nil)
+
+		_, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
+			ProviderIdentifier: sloTestProviderID,
+			ClientID:           "app",
+			IDTokenHint:        "hint",
+		})
+		require.Error(t, err)
+		assert.Empty(t, f.sessions.revokedAllUserIDs)
+	})
+
+	t.Run("client_id is required", func(t *testing.T) {
+		f := newSLOTestFixture(t)
+		stubIDTokenHint(t, validIDTokenClaims(), nil)
 
 		_, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
 			ProviderIdentifier: sloTestProviderID,
 			IDTokenHint:        "hint",
 		})
-		require.Error(t, err)
+		var verr *apperror.ValidationError
+		require.ErrorAs(t, err, &verr)
 		assert.Empty(t, f.sessions.revokedAllUserIDs)
 	})
 
@@ -220,6 +297,7 @@ func TestInitiateSAMLLogout(t *testing.T) {
 
 		_, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
 			ProviderIdentifier: sloTestProviderID,
+			ClientID:           "app",
 			IDTokenHint:        "hint",
 		})
 		require.Error(t, err, "never report a logout we could not actually perform")
@@ -229,7 +307,7 @@ func TestInitiateSAMLLogout(t *testing.T) {
 		f := newSLOTestFixture(t, func(f *sloTestFixture) {
 			f.svc.clientRepo = &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return &Client{ClientID: 5}, nil
+					return sloTestClient(), nil
 				},
 				findRedirectURIsFn: func(int64) ([]ClientURI, error) {
 					return []ClientURI{{ClientID: 5, URI: "https://app.test/bye", Type: shared.ClientURITypeLogout}}, nil
@@ -252,7 +330,7 @@ func TestInitiateSAMLLogout(t *testing.T) {
 		f := newSLOTestFixture(t, func(f *sloTestFixture) {
 			f.svc.clientRepo = &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return &Client{ClientID: 5}, nil
+					return sloTestClient(), nil
 				},
 				findRedirectURIsFn: func(int64) ([]ClientURI, error) {
 					return []ClientURI{
@@ -283,7 +361,7 @@ func TestInitiateSAMLLogout(t *testing.T) {
 		f := newSLOTestFixture(t, func(f *sloTestFixture) {
 			f.svc.clientRepo = &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return &Client{ClientID: 5}, nil
+					return sloTestClient(), nil
 				},
 				findRedirectURIsFn: func(int64) ([]ClientURI, error) {
 					return []ClientURI{{ClientID: 5, URI: "https://app.test/cb", Type: shared.ClientURITypeRedirect}}, nil
@@ -427,7 +505,7 @@ func TestHandleSAMLSingleLogout_SPInitiatedRoundTrip(t *testing.T) {
 		f := newSLOTestFixture(t, func(f *sloTestFixture) {
 			f.svc.clientRepo = &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
-					return &Client{ClientID: 5}, nil
+					return sloTestClient(), nil
 				},
 				findRedirectURIsFn: func(int64) ([]ClientURI, error) {
 					return []ClientURI{{ClientID: 5, URI: "https://app.test/bye", Type: shared.ClientURITypeLogout}}, nil

@@ -1659,8 +1659,9 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		// The guard queries tenant_members; this user IS the tenant owner (count 1),
-		// so the revoke is refused and the tx rolled back with no DELETE.
-		mock.ExpectQuery(`tenant_members`).
+		// so the revoke is refused and the tx rolled back with no DELETE. A
+		// soft-deleted membership must not count (DAT-004).
+		mock.ExpectQuery(`tenant_members.*deleted_at IS NULL`).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectRollback()
 		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)

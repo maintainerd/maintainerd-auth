@@ -25,7 +25,7 @@ It ships as **one all-in-one image**: the Go backend plus the admin console and 
 ## Features
 
 - **Full OAuth 2.0 + OIDC** — authorization code (PKCE), client credentials, device, token exchange, PAR, CIBA, dynamic client registration, and DPoP
-- **JWT (RS256)** with multi-key JWKS and automatic key rotation
+- **JWT (RS256/PS256)** with multi-key JWKS and on-demand key rotation, compromise and retirement shared by every replica
 - **Multi-factor authentication** — TOTP, WebAuthn/passkeys, SMS OTP, backup codes, and step-up auth
 - **Federation** — broker sign-in over **OIDC, OAuth 2.0, and SAML 2.0**: Google, Microsoft, GitHub, GitLab, LinkedIn, Facebook, X (Twitter), Auth0, Cognito, any standards-compliant IdP, and maintainerd-to-maintainerd. Includes JIT provisioning, identity linking, and home-realm discovery
 - **Fine-grained access control** — RBAC with granular permissions, plus IAM services, APIs, policies, service-token policy bundles, and service-to-service authorization

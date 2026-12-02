@@ -55,7 +55,9 @@ CREATE INDEX IF NOT EXISTS idx_users_tenant_id ON users (tenant_id);
 -- Tenant-scoped uniqueness: users are isolated per tenant, so the same email
 -- or username may exist independently in different tenants ("separate worlds").
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, username) WHERE deleted_at IS NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, email) WHERE deleted_at IS NULL AND email IS NOT NULL;
+-- '' means "no email" too: the Go models write it for a missing address, and
+-- without excluding it a tenant could hold only one email-less user (DAT-007).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, email) WHERE deleted_at IS NULL AND email IS NOT NULL AND email <> '';
 CREATE INDEX IF NOT EXISTS idx_users_tenant_phone ON users (tenant_id, phone) WHERE deleted_at IS NULL AND phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at);
 CREATE INDEX IF NOT EXISTS idx_users_deleted_at ON users (deleted_at) WHERE deleted_at IS NULL;
@@ -183,6 +185,9 @@ BEGIN
     RETURN COALESCE(NEW, OLD);
 END;
 $$ LANGUAGE plpgsql;
+-- DAT-001: target of the composite (tenant_id, user_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_pk ON users (tenant_id, user_id);
 `
 	return db.Exec(sql).Error
 }

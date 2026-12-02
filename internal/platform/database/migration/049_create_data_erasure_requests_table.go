@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS data_erasure_requests (
     data_erasure_request_id     BIGSERIAL    PRIMARY KEY,
     data_erasure_request_uuid   UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
     tenant_id                   BIGINT       NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
-    user_id                     BIGINT       NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    user_id                     BIGINT       NOT NULL,
+    CONSTRAINT data_erasure_requests_user_id_fkey FOREIGN KEY (tenant_id, user_id)
+        REFERENCES users(tenant_id, user_id) ON DELETE CASCADE,
     requested_by_user_id        BIGINT       REFERENCES users(user_id) ON DELETE SET NULL,
     requested_by_admin_id       BIGINT       REFERENCES users(user_id) ON DELETE SET NULL,
     status                      VARCHAR(30)  NOT NULL DEFAULT 'pending',

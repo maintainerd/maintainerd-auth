@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS webauthn_challenges (
     webauthn_challenge_id   BIGSERIAL    PRIMARY KEY,
     webauthn_challenge_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
     tenant_id               BIGINT       NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
-    user_id                 BIGINT       REFERENCES users(user_id) ON DELETE CASCADE,
+    user_id                 BIGINT,
+    CONSTRAINT webauthn_challenges_user_id_fkey FOREIGN KEY (tenant_id, user_id)
+        REFERENCES users(tenant_id, user_id) ON DELETE CASCADE,
     challenge               VARCHAR(512) NOT NULL,
     operation               VARCHAR(20)  NOT NULL,
     rp_id                   VARCHAR(255) NOT NULL,

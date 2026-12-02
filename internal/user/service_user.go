@@ -1501,7 +1501,7 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		if role.Name == shared.RoleSuperAdmin {
 			var ownerCount int64
 			if cErr := tx.Table("tenant_members").
-				Where("tenant_id = ? AND user_id = ? AND role = ?", tenantID, user.UserID, shared.TenantRoleOwner).
+				Where("tenant_id = ? AND user_id = ? AND role = ? AND deleted_at IS NULL", tenantID, user.UserID, shared.TenantRoleOwner).
 				Count(&ownerCount).Error; cErr != nil {
 				return apperror.NewInternal("failed to verify tenant ownership", cErr)
 			}

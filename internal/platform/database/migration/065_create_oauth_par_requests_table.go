@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS oauth_par_requests (
     code_challenge         TEXT         NOT NULL,
     code_challenge_method  VARCHAR(10)  NOT NULL DEFAULT 'S256',
     audience               TEXT,
-    used                   BOOLEAN      NOT NULL DEFAULT FALSE,
+    used                  BOOLEAN      NOT NULL DEFAULT FALSE,
     expires_at             TIMESTAMPTZ  NOT NULL,
     created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
@@ -36,8 +36,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_oauth_par_requests_client_id'
     ) THEN
         ALTER TABLE oauth_par_requests
-            ADD CONSTRAINT fk_oauth_par_requests_client_id FOREIGN KEY (client_id)
-            REFERENCES clients(client_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_oauth_par_requests_client_id FOREIGN KEY (tenant_id, client_id)
+            REFERENCES clients(tenant_id, client_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (

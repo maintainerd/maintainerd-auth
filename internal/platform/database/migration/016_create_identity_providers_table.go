@@ -88,6 +88,9 @@ CREATE INDEX IF NOT EXISTS idx_identity_providers_tenant_provider ON identity_pr
 CREATE UNIQUE INDEX IF NOT EXISTS uq_identity_providers_tenant_system ON identity_providers (tenant_id) WHERE is_system = true AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_identity_providers_cert_expires ON identity_providers (certificate_expires_at)
     WHERE certificate_expires_at IS NOT NULL AND deleted_at IS NULL;
+-- DAT-001: target of the composite (tenant_id, identity_provider_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_identity_providers_tenant_pk ON identity_providers (tenant_id, identity_provider_id);
 `
 	return db.Exec(sql).Error
 }

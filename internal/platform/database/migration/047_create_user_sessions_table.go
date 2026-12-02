@@ -23,19 +23,19 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     revoked_at           TIMESTAMPTZ,
     revoked_reason       VARCHAR(50),
     created_at           TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT fk_user_sessions_user FOREIGN KEY (user_id)
-        REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_sessions_user FOREIGN KEY (tenant_id, user_id)
+        REFERENCES users(tenant_id, user_id) ON DELETE CASCADE,
     CONSTRAINT fk_user_sessions_tenant FOREIGN KEY (tenant_id)
         REFERENCES tenants(tenant_id) ON DELETE CASCADE,
-    CONSTRAINT fk_user_sessions_client FOREIGN KEY (client_id)
-        REFERENCES clients(client_id) ON DELETE SET NULL,
-    CONSTRAINT fk_user_sessions_identity_provider FOREIGN KEY (identity_provider_id)
-        REFERENCES identity_providers(identity_provider_id) ON DELETE SET NULL,
+    CONSTRAINT fk_user_sessions_client FOREIGN KEY (tenant_id, client_id)
+        REFERENCES clients(tenant_id, client_id) ON DELETE SET NULL (client_id),
+    CONSTRAINT fk_user_sessions_identity_provider FOREIGN KEY (tenant_id, identity_provider_id)
+        REFERENCES identity_providers(tenant_id, identity_provider_id) ON DELETE SET NULL (identity_provider_id),
     CONSTRAINT chk_user_sessions_revoked_reason CHECK (
         revoked_reason IS NULL OR revoked_reason IN (
             'logout', 'admin_revoke', 'password_change', 'password_reset',
             'mfa_change', 'session_expired', 'concurrent_limit',
-            'suspicious_activity', 'user_revoke', 'role_change'
+            'suspicious_activity', 'user_revoke', 'role_change', 'user_deleted'
         )
     )
 );

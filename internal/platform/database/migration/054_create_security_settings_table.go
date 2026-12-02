@@ -62,6 +62,9 @@ CREATE INDEX IF NOT EXISTS idx_security_settings_uuid ON security_settings (secu
 CREATE UNIQUE INDEX IF NOT EXISTS uq_security_settings_tenant_id ON security_settings (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_security_settings_version ON security_settings (version);
 CREATE INDEX IF NOT EXISTS idx_security_settings_created_at ON security_settings (created_at);
+-- DAT-001: target of the composite (tenant_id, security_setting_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_security_settings_tenant_pk ON security_settings (tenant_id, security_setting_id);
 `
 
 	return db.Exec(sql).Error

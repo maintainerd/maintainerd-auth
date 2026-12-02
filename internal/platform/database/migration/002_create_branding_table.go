@@ -63,6 +63,9 @@ CREATE INDEX IF NOT EXISTS idx_branding_deleted_at ON branding (deleted_at) WHER
 -- At most one active branding per tenant (ignoring soft-deleted rows).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_branding_active_per_tenant
     ON branding (tenant_id) WHERE is_active AND deleted_at IS NULL;
+-- DAT-001: target of the composite (tenant_id, branding_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_branding_tenant_pk ON branding (tenant_id, branding_id);
 `
 
 	return db.Exec(sql).Error

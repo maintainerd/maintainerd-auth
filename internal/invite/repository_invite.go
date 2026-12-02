@@ -230,19 +230,6 @@ func (r *inviteRepository) ResetForResend(inviteUUID uuid.UUID, newToken string,
 }
 
 func (r *inviteRepository) DeleteExpired(before time.Time) (int64, error) {
-	var total int64
-	for {
-		result := r.DB().
-			Where("status = 'expired' OR expires_at < ?", before).
-			Limit(10000).
-			Delete(&Invite{})
-		if result.Error != nil {
-			return total, result.Error
-		}
-		if result.RowsAffected == 0 {
-			break
-		}
-		total += result.RowsAffected
-	}
-	return total, nil
+	return database.DeleteInBatches(r.DB(), &Invite{}, "invite_id", database.CleanupBatchSize,
+		"status = 'expired' OR expires_at < ?", before)
 }

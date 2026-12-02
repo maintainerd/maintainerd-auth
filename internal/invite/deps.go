@@ -38,19 +38,20 @@ type IdentityProvider struct {
 func (IdentityProvider) TableName() string { return "identity_providers" }
 
 type Client struct {
-	ClientID           int64
-	ClientUUID         uuid.UUID
-	TenantID           int64
-	IdentityProviderID int64
-	Name               string
-	Domain             *string
-	Identifier         *string
-	Status             string
-	IsDefault          bool
-	IsSystem           bool
-	IdentityProvider   *IdentityProvider `gorm:"foreignKey:IdentityProviderID;references:IdentityProviderID"`
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	ClientID   int64
+	ClientUUID uuid.UUID
+	TenantID   int64
+	Name       string
+	Domain     *string
+	Identifier *string
+	Status     string
+	IsDefault  bool
+	IsSystem   bool
+	// clients has no identity_provider_id (connections live in
+	// client_identity_providers), so this is never loaded (DAT-019).
+	IdentityProvider *IdentityProvider `gorm:"-"`
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 func (Client) TableName() string { return "clients" }
@@ -100,7 +101,6 @@ type RegistrationFlow struct {
 	RegistrationFlowUUID uuid.UUID
 	TenantID             int64
 	Name                 string
-	Identifier           string
 	IsSystem             bool
 	Status               string
 	CreatedAt            time.Time

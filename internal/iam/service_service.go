@@ -75,6 +75,7 @@ type serviceService struct {
 	userRepo          UserRepository // nil → a human may attach no elevated action (fail closed)
 	authEventService  authevent.AuthEventService
 	eventService      event.EventService
+	authzInvalidator  AuthorizationTokenInvalidator
 }
 
 func NewServiceService(
@@ -97,6 +98,15 @@ func NewServiceService(
 		policyRepo:        policyRepo,
 		authEventService:  eventSvc,
 		eventService:      nil,
+		authzInvalidator:  noopAuthorizationTokenInvalidator{},
+	}
+}
+
+// SetServiceAuthzInvalidator wires the cache/session invalidation a service
+// delete needs, since it removes every permission of its APIs (DAT-009).
+func SetServiceAuthzInvalidator(svc ServiceService, inv AuthorizationTokenInvalidator) {
+	if impl, ok := svc.(*serviceService); ok && inv != nil {
+		impl.authzInvalidator = inv
 	}
 }
 
@@ -399,13 +409,13 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 	}
 
 	// Wrap delete + event emission in one transaction so they commit together.
+	var apiIDs []int64
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		// Cascade down the ownership chain: service → apis → permissions. Both FKs
 		// carry ON DELETE CASCADE, but every level is SOFT-deleted so the FKs never
 		// fire. Without this the APIs and their permissions survive the service and
 		// stay grantable.
 		deletedAt := time.Now()
-		var apiIDs []int64
 		if err := tx.Model(&API{}).
 			Where("service_id = ? AND tenant_id = ? AND deleted_at IS NULL", service.ServiceID, tenantID).
 			Pluck("api_id", &apiIDs).Error; err != nil {
@@ -441,32 +451,37 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 		return nil, err
 	}
 
+	if err := s.authzInvalidator.InvalidateAPIChange(ctx, apiIDs...); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "invalidate service permission sessions failed")
+		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
+	}
 	span.SetStatus(codes.Ok, "")
 	return s.toServiceServiceDataResult(service, tenantID), nil
 }
 
 // Helper function to convert Service to ServiceServiceDataResult with counts
 // countsForServices resolves the API and policy counts for a whole page in two
-// queries rather than two per row.
+// grouped queries rather than two per row (DAT-021).
 func (s *serviceService) countsForServices(services []Service, tenantID int64) (map[int64]int64, map[int64]int64, error) {
-	apiCounts := map[int64]int64{}
-	policyCounts := map[int64]int64{}
-	if len(services) == 0 {
-		return apiCounts, policyCounts, nil
-	}
+	return serviceCounts(s.apiRepo, s.serviceRepo, services, tenantID)
+}
 
+func serviceCounts(apiRepo APIRepository, serviceRepo ServiceRepository, services []Service, tenantID int64) (map[int64]int64, map[int64]int64, error) {
+	if len(services) == 0 {
+		return map[int64]int64{}, map[int64]int64{}, nil
+	}
+	ids := make([]int64, len(services))
 	for i := range services {
-		id := services[i].ServiceID
-		apiCount, err := s.apiRepo.CountByServiceID(id, tenantID)
-		if err != nil {
-			return nil, nil, err
-		}
-		policyCount, err := s.serviceRepo.CountPoliciesByServiceID(id)
-		if err != nil {
-			return nil, nil, err
-		}
-		apiCounts[id] = apiCount
-		policyCounts[id] = policyCount
+		ids[i] = services[i].ServiceID
+	}
+	apiCounts, err := apiRepo.CountByServiceIDs(ids, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	policyCounts, err := serviceRepo.CountPoliciesByServiceIDs(ids)
+	if err != nil {
+		return nil, nil, err
 	}
 	return apiCounts, policyCounts, nil
 }

@@ -36,7 +36,12 @@ CREATE TABLE IF NOT EXISTS management_audit_log (
 
 CREATE OR REPLACE FUNCTION prevent_management_audit_log_mutation() RETURNS TRIGGER AS $$
 BEGIN
+    -- The one sanctioned UPDATE: a tenant purge deleting the tenant's users or
+    -- clients runs the actor ON DELETE SET NULL as an UPDATE here (DAT-006).
     IF TG_OP = 'UPDATE' THEN
+        IF COALESCE(current_setting('maintainerd.allow_management_audit_log_delete', true), '') = 'tenant_delete' THEN
+            RETURN NEW;
+        END IF;
         RAISE EXCEPTION 'management_audit_log rows are immutable and cannot be updated';
     END IF;
 

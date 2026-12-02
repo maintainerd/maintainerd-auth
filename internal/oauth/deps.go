@@ -152,6 +152,9 @@ type ClientURI struct {
 	Type          string    `gorm:"column:type"`
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	// Required: URIs are soft-deleted, and without it a removed redirect or
+	// logout URI stays valid (DAT-004).
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (ClientURI) TableName() string { return "client_uris" }

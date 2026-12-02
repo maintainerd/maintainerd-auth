@@ -2,8 +2,10 @@ package app
 
 import (
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
@@ -205,8 +207,19 @@ func (r *userBackupCodeRepo) FindByUserIDAndCodeHash(userID int64, codeHash stri
 	return &code, nil
 }
 
+// MarkUsed spends a code once: the used = false guard makes the loser of a
+// concurrent redemption match no row (DAT-005), as in mfa's own repository.
 func (r *userBackupCodeRepo) MarkUsed(id int64) error {
-	return r.DB().Model(&user.UserMFABackupCode{}).Where("backup_code_id = ?", id).Updates(map[string]any{"used": true}).Error
+	result := r.DB().Model(&user.UserMFABackupCode{}).
+		Where("backup_code_id = ? AND used = false", id).
+		Updates(map[string]any{"used": true, "used_at": time.Now()})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return apperror.NewConflict("backup code already used")
+	}
+	return nil
 }
 
 func (r *userBackupCodeRepo) DeleteAllByUserID(userID int64) error {

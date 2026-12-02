@@ -734,21 +734,19 @@ func initServerTestJWTKeys(t *testing.T) {
 
 	origPriv := config.JWTPrivateKey
 	origPub := config.JWTPublicKey
+	origHost := config.AppPublicHostname
 	t.Cleanup(func() {
 		config.JWTPrivateKey = origPriv
 		config.JWTPublicKey = origPub
 		jwt.ResetJWTKeys()
-		jwt.ResetAcceptedIssuers()
+		config.AppPublicHostname = origHost
 	})
 	config.JWTPrivateKey = privPEM
 	config.JWTPublicKey = pubPEM
 	require.NoError(t, jwt.InitJWTKeys())
 
-	// jwt.validateIssuerClaim fails CLOSED on an empty allowlist — it then
-	// accepts only APP_PUBLIC_HOSTNAME, which is unset in a test binary — so the
-	// issuer these tests mint tokens under has to be registered the way a
-	// deployment registers its client domains at boot.
-	jwt.SetAcceptedIssuers([]string{"https://auth.example.com"})
+	// The only accepted issuer is APP_PUBLIC_HOSTNAME, unset in a test binary.
+	config.AppPublicHostname = "https://auth.example.com"
 }
 
 type mockGRPCAuthz struct {

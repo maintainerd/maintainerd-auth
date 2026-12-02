@@ -42,26 +42,17 @@ func initTestJWTKeys(t *testing.T) {
 	allowTestIssuers(t)
 }
 
-// allowTestIssuers declares the issuers this package's tests mint tokens under.
-//
-// validateIssuerClaim fails CLOSED on an empty allowlist: it then accepts only
-// the authorization server's own issuer (APP_PUBLIC_HOSTNAME), which is unset
-// in a test binary. A test that generates a token and validates it therefore
-// has to register its issuer the same way a deployment does at boot, or it ends
-// up asserting against the unconfigured-allowlist rejection instead of the
-// behaviour it means to cover.
+// allowTestIssuers sets the one issuer this package's tests mint tokens under.
+// validateIssuerClaim accepts only TokenIssuer (APP_PUBLIC_HOSTNAME), which is
+// unset in a test binary.
 func allowTestIssuers(t *testing.T) {
 	t.Helper()
-	SetAcceptedIssuers([]string{
-		"https://auth.example.com",
-		"https://example.com",
-		"https://tenant-a.example.com",
-		// The fallback generateChallengeTokenWithContext stamps when
-		// APP_PUBLIC_HOSTNAME is unset.
-		"maintainerd-auth",
-	})
-	t.Cleanup(ResetAcceptedIssuers)
+	orig := config.AppPublicHostname
+	config.AppPublicHostname = testIssuer
+	t.Cleanup(func() { config.AppPublicHostname = orig })
 }
+
+const testIssuer = "https://auth.example.com"
 
 // ---------------------------------------------------------------------------
 // GenerateAccessToken
@@ -514,7 +505,7 @@ func TestValidateToken_WrongRSAVariant(t *testing.T) {
 func TestValidateTokenClaims_MissingClaim(t *testing.T) {
 	required := []string{"sub", "aud", "iss", "iat", "exp", "jti"}
 	base := jwtlib.MapClaims{
-		"sub": "user", "aud": "app", "iss": "https://example.com",
+		"sub": "user", "aud": "app", "iss": testIssuer,
 		"iat": jwtlib.NewNumericDate(time.Now()), "exp": jwtlib.NewNumericDate(time.Now().Add(time.Hour)),
 		"jti": "abc123",
 	}
@@ -532,7 +523,7 @@ func TestValidateTokenClaims_MissingClaim(t *testing.T) {
 
 func TestValidateTokenClaims_EmptySub(t *testing.T) {
 	claims := jwtlib.MapClaims{
-		"sub": "", "aud": "app", "iss": "https://example.com",
+		"sub": "", "aud": "app", "iss": testIssuer,
 		"iat": jwtlib.NewNumericDate(time.Now()), "exp": jwtlib.NewNumericDate(time.Now().Add(time.Hour)),
 		"jti": "abc123",
 	}
@@ -543,7 +534,7 @@ func TestValidateTokenClaims_EmptySub(t *testing.T) {
 
 func TestValidateTokenClaims_EmptyAud(t *testing.T) {
 	claims := jwtlib.MapClaims{
-		"sub": "user", "aud": "", "iss": "https://example.com",
+		"sub": "user", "aud": "", "iss": testIssuer,
 		"iat": jwtlib.NewNumericDate(time.Now()), "exp": jwtlib.NewNumericDate(time.Now().Add(time.Hour)),
 		"jti": "abc123",
 	}
@@ -566,7 +557,7 @@ func TestValidateTokenClaims_EmptyIss(t *testing.T) {
 func TestValidateTokenClaims_EmptyJTI(t *testing.T) {
 	allowTestIssuers(t)
 	claims := jwtlib.MapClaims{
-		"sub": "user", "aud": "app", "iss": "https://example.com",
+		"sub": "user", "aud": "app", "iss": testIssuer,
 		"iat": jwtlib.NewNumericDate(time.Now()), "exp": jwtlib.NewNumericDate(time.Now().Add(time.Hour)),
 		"jti": "",
 	}
@@ -578,7 +569,7 @@ func TestValidateTokenClaims_EmptyJTI(t *testing.T) {
 func TestValidateTokenClaims_Valid(t *testing.T) {
 	allowTestIssuers(t)
 	claims := jwtlib.MapClaims{
-		"sub": "user", "aud": "app", "iss": "https://example.com",
+		"sub": "user", "aud": "app", "iss": testIssuer,
 		"iat": jwtlib.NewNumericDate(time.Now()), "exp": jwtlib.NewNumericDate(time.Now().Add(time.Hour)),
 		"jti": "abc123",
 	}
@@ -653,7 +644,8 @@ func TestStepUpChallengeToken_NoAllowedMethods(t *testing.T) {
 	initTestJWTKeys(t)
 	origHostname := config.AppPublicHostname
 	t.Cleanup(func() { config.AppPublicHostname = origHostname })
-	config.AppPublicHostname = ""
+	// No "maintainerd-auth" fallback: the issuer is always the configured one.
+	config.AppPublicHostname = testIssuer
 
 	token, err := GenerateStepUpChallengeToken("user-uuid", time.Minute)
 	require.NoError(t, err)
@@ -661,7 +653,7 @@ func TestStepUpChallengeToken_NoAllowedMethods(t *testing.T) {
 	claims, err := ValidateStepUpChallengeToken(token)
 	require.NoError(t, err)
 	assert.Equal(t, "user-uuid", claims["sub"])
-	assert.Equal(t, "maintainerd-auth", claims["iss"])
+	assert.Equal(t, testIssuer, claims["iss"])
 	assert.Nil(t, claims["allowed_methods"])
 }
 
@@ -1079,7 +1071,7 @@ func TestGetAllPublicKeys(t *testing.T) {
 
 func TestValidateTokenClaims_SubNotString(t *testing.T) {
 	claims := jwtlib.MapClaims{
-		"sub": 123, "aud": "app", "iss": "https://example.com",
+		"sub": 123, "aud": "app", "iss": testIssuer,
 		"iat": jwtlib.NewNumericDate(time.Now()), "exp": jwtlib.NewNumericDate(time.Now().Add(time.Hour)),
 		"jti": "abc123",
 	}
@@ -1090,7 +1082,7 @@ func TestValidateTokenClaims_SubNotString(t *testing.T) {
 
 func TestValidateTokenClaims_AudNotString(t *testing.T) {
 	claims := jwtlib.MapClaims{
-		"sub": "user", "aud": 456, "iss": "https://example.com",
+		"sub": "user", "aud": 456, "iss": testIssuer,
 		"iat": jwtlib.NewNumericDate(time.Now()), "exp": jwtlib.NewNumericDate(time.Now().Add(time.Hour)),
 		"jti": "abc123",
 	}
@@ -1113,7 +1105,7 @@ func TestValidateTokenClaims_IssNotString(t *testing.T) {
 func TestValidateTokenClaims_JTINotString(t *testing.T) {
 	allowTestIssuers(t)
 	claims := jwtlib.MapClaims{
-		"sub": "user", "aud": "app", "iss": "https://example.com",
+		"sub": "user", "aud": "app", "iss": testIssuer,
 		"iat": jwtlib.NewNumericDate(time.Now()), "exp": jwtlib.NewNumericDate(time.Now().Add(time.Hour)),
 		"jti": 321,
 	}

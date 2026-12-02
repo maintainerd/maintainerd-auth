@@ -55,10 +55,8 @@ func (r *userTrustedDeviceRepository) CreateDevice(device *UserTrustedDevice) er
 }
 
 func (r *userTrustedDeviceRepository) DeleteExpired() (int64, error) {
-	result := r.DB().
-		Where("trusted_until < ?", time.Now()).
-		Delete(&UserTrustedDevice{})
-	return result.RowsAffected, result.Error
+	return database.DeleteInBatches(r.DB(), &UserTrustedDevice{}, "user_trusted_device_id", database.CleanupBatchSize,
+		"trusted_until < ?", time.Now())
 }
 
 func (r *userTrustedDeviceRepository) UpdateLastSeen(deviceID int64, seenAt time.Time) error {

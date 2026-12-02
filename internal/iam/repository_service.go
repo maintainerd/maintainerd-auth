@@ -35,6 +35,7 @@ type ServiceRepository interface {
 	FindServicesByPolicyUUID(policyUUID uuid.UUID, filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
 	SetStatusByUUID(serviceUUID uuid.UUID, tenantID int64, status string) error
 	CountPoliciesByServiceID(serviceID int64) (int64, error)
+	CountPoliciesByServiceIDs(serviceIDs []int64) (map[int64]int64, error)
 }
 
 type serviceRepository struct {
@@ -178,6 +179,27 @@ func (r *serviceRepository) SetStatusByUUID(serviceUUID uuid.UUID, tenantID int6
 	return r.DB().Model(&Service{}).
 		Where("service_uuid = ? AND tenant_id = ?", serviceUUID, tenantID).
 		Update("status", status).Error
+}
+
+// CountPoliciesByServiceIDs counts a page of services' policies in one grouped query.
+func (r *serviceRepository) CountPoliciesByServiceIDs(serviceIDs []int64) (map[int64]int64, error) {
+	return countGrouped(r.DB().Model(&ServicePolicy{}).Where("service_id IN ?", serviceIDs))
+}
+
+// countGrouped runs "SELECT service_id, COUNT(*) ... GROUP BY service_id" on q.
+func countGrouped(q *gorm.DB) (map[int64]int64, error) {
+	var rows []struct {
+		ServiceID int64
+		Count     int64
+	}
+	if err := q.Select("service_id, COUNT(*) AS count").Group("service_id").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	counts := make(map[int64]int64, len(rows))
+	for _, r := range rows {
+		counts[r.ServiceID] = r.Count
+	}
+	return counts, nil
 }
 
 func (r *serviceRepository) CountPoliciesByServiceID(serviceID int64) (int64, error) {

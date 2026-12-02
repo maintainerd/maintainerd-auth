@@ -311,3 +311,32 @@ func TestNormalizeListenAddr(t *testing.T) {
 		})
 	}
 }
+
+// TOK-019: APP_PUBLIC_HOSTNAME is the OIDC issuer. It was used raw, so a trailing
+// slash or a missing scheme produced issuers that differed between discovery,
+// tokens and logout tokens, and nothing failed at startup.
+func TestNormalizeIssuer(t *testing.T) {
+	ok := map[string]string{
+		"https://auth.example.com":         "https://auth.example.com",
+		" https://auth.example.com/ ":      "https://auth.example.com",
+		"https://auth.example.com/tenant/": "https://auth.example.com/tenant",
+	}
+	for in, want := range ok {
+		got, err := normalizeIssuer(in, "production")
+		require.NoError(t, err, in)
+		assert.Equal(t, want, got)
+	}
+	got, err := normalizeIssuer("http://localhost:8081/", "development")
+	require.NoError(t, err)
+	assert.Equal(t, "http://localhost:8081", got)
+
+	for _, bad := range []string{
+		"auth.example.com", "http://auth.example.com", "https://auth.example.com?x=1",
+		"https://auth.example.com#f", "https://user@auth.example.com", "https://", "/path",
+	} {
+		_, err := normalizeIssuer(bad, "development")
+		assert.Error(t, err, bad)
+	}
+	_, err = normalizeIssuer("http://localhost:8081", "production")
+	assert.Error(t, err, "plain http is for local development only")
+}

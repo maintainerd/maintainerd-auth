@@ -32,6 +32,7 @@ type APIRepository interface {
 	FindPaginated(filter APIRepositoryGetFilter) (*PaginationResult[API], error)
 	SetStatusByUUID(apiUUID uuid.UUID, tenantID int64, status string) error
 	CountByServiceID(serviceID int64, tenantID int64) (int64, error)
+	CountByServiceIDs(serviceIDs []int64, tenantID int64) (map[int64]int64, error)
 	DeleteByUUIDAndTenantID(apiUUID uuid.UUID, tenantID int64) error
 }
 
@@ -151,6 +152,11 @@ func (r *apiRepository) CountByServiceID(serviceID int64, tenantID int64) (int64
 		Where("service_id = ? AND tenant_id = ?", serviceID, tenantID).
 		Count(&count).Error
 	return count, err
+}
+
+// CountByServiceIDs counts a page of services' APIs in one grouped query.
+func (r *apiRepository) CountByServiceIDs(serviceIDs []int64, tenantID int64) (map[int64]int64, error) {
+	return countGrouped(r.DB().Model(&API{}).Where("service_id IN ? AND tenant_id = ?", serviceIDs, tenantID))
 }
 
 func (r *apiRepository) DeleteByUUIDAndTenantID(apiUUID uuid.UUID, tenantID int64) error {

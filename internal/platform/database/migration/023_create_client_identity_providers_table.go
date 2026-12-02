@@ -34,16 +34,16 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_client_identity_providers_client'
     ) THEN
         ALTER TABLE client_identity_providers
-            ADD CONSTRAINT fk_client_identity_providers_client FOREIGN KEY (client_id)
-            REFERENCES clients(client_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_client_identity_providers_client FOREIGN KEY (tenant_id, client_id)
+            REFERENCES clients(tenant_id, client_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_client_identity_providers_idp'
     ) THEN
         ALTER TABLE client_identity_providers
-            ADD CONSTRAINT fk_client_identity_providers_idp FOREIGN KEY (identity_provider_id)
-            REFERENCES identity_providers(identity_provider_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_client_identity_providers_idp FOREIGN KEY (tenant_id, identity_provider_id)
+            REFERENCES identity_providers(tenant_id, identity_provider_id) ON DELETE CASCADE;
     END IF;
 END$$;
 

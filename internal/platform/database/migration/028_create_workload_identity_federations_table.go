@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS workload_identity_federations (
     workload_identity_federation_id     BIGSERIAL    PRIMARY KEY,
     workload_identity_federation_uuid   UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
     tenant_id                           BIGINT       NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
-    client_id                           BIGINT       NOT NULL REFERENCES clients(client_id) ON DELETE CASCADE,
+    client_id                           BIGINT       NOT NULL,
+    CONSTRAINT workload_identity_federations_client_id_fkey FOREIGN KEY (tenant_id, client_id)
+        REFERENCES clients(tenant_id, client_id) ON DELETE CASCADE,
     name                                VARCHAR(100) NOT NULL,
     description                         TEXT,
     -- 512 rather than 2048: a real OIDC issuer is a short https URL, and this column

@@ -36,8 +36,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_client_uris_client_id'
     ) THEN
         ALTER TABLE client_uris
-            ADD CONSTRAINT fk_client_uris_client_id FOREIGN KEY (client_id)
-            REFERENCES clients(client_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_client_uris_client_id FOREIGN KEY (tenant_id, client_id)
+            REFERENCES clients(tenant_id, client_id) ON DELETE CASCADE;
     END IF;
 
     -- created_by / updated_by FKs on client_uris reference users, but users

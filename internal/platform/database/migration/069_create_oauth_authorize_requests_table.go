@@ -36,8 +36,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_oauth_authorize_requests_client_id'
     ) THEN
         ALTER TABLE oauth_authorize_requests
-            ADD CONSTRAINT fk_oauth_authorize_requests_client_id FOREIGN KEY (client_id)
-            REFERENCES clients(client_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_oauth_authorize_requests_client_id FOREIGN KEY (tenant_id, client_id)
+            REFERENCES clients(tenant_id, client_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
@@ -60,8 +60,8 @@ BEGIN
     ) THEN
         ALTER TABLE oauth_authorize_requests
             ADD CONSTRAINT fk_oauth_authorize_requests_registration_flow_id
-            FOREIGN KEY (registration_flow_id)
-            REFERENCES registration_flows(registration_flow_id) ON DELETE SET NULL;
+            FOREIGN KEY (tenant_id, registration_flow_id)
+            REFERENCES registration_flows(tenant_id, registration_flow_id) ON DELETE SET NULL (registration_flow_id);
     END IF;
 END$$;
 

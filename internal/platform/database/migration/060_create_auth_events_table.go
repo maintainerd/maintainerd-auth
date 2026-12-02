@@ -143,7 +143,12 @@ CREATE INDEX IF NOT EXISTS idx_auth_events_critical ON auth_events (severity, cr
 CREATE OR REPLACE FUNCTION protect_auth_events_immutable()
 RETURNS trigger AS $$
 BEGIN
+    -- The one sanctioned UPDATE: a tenant purge deleting the tenant's users runs
+    -- the actor/target ON DELETE SET NULL as an UPDATE here (DAT-006).
     IF TG_OP = 'UPDATE' THEN
+        IF COALESCE(current_setting('maintainerd.allow_auth_event_delete', true), '') = 'tenant_delete' THEN
+            RETURN NEW;
+        END IF;
         RAISE EXCEPTION 'auth_events are immutable and cannot be updated';
     END IF;
 

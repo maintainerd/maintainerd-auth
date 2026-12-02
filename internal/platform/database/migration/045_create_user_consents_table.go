@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS user_consents (
     ip_address        INET,
     user_agent        TEXT,
     created_at        TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT fk_user_consents_user FOREIGN KEY (user_id)
-        REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_consents_user FOREIGN KEY (tenant_id, user_id)
+        REFERENCES users(tenant_id, user_id) ON DELETE CASCADE,
     CONSTRAINT fk_user_consents_tenant FOREIGN KEY (tenant_id)
         REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     CONSTRAINT chk_user_consents_type CHECK (consent_type IN (

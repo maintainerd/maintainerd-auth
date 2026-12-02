@@ -26,15 +26,12 @@ func TestTenantRetentionRunner(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("runTenantRetention deletes expired soft-deleted tenants", func(t *testing.T) {
+	t.Run("runTenantRetention purges each expired tenant in its own transaction", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectExec(`set_config\('maintainerd.allow_auth_event_delete'`).WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(`set_config\('maintainerd.allow_management_audit_log_delete'`).WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(`DELETE FROM "tenants" WHERE deleted_at IS NOT NULL AND deleted_at < \$1 AND is_system = false`).
-			WithArgs(sqlmock.AnyArg()).
-			WillReturnResult(sqlmock.NewResult(0, 2))
-		mock.ExpectCommit()
+		expectExpired(mock, 7, 8)
+		// One tenant failing must not keep the other (DAT-006).
+		expectPurge(mock, 7, assert.AnError)
+		expectPurge(mock, 8, nil)
 
 		runTenantRetention(context.Background(), db, time.Hour)
 
@@ -43,13 +40,7 @@ func TestTenantRetentionRunner(t *testing.T) {
 
 	t.Run("loop runs retention on tick and exits on context cancellation", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectExec(`set_config\('maintainerd.allow_auth_event_delete'`).WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(`set_config\('maintainerd.allow_management_audit_log_delete'`).WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(`DELETE FROM "tenants" WHERE deleted_at IS NOT NULL AND deleted_at < \$1 AND is_system = false`).
-			WithArgs(sqlmock.AnyArg()).
-			WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectCommit()
+		expectExpired(mock)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		ticks := make(chan time.Time)
@@ -69,18 +60,36 @@ func TestTenantRetentionRunner(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("runTenantRetention logs and returns on delete error", func(t *testing.T) {
+	t.Run("runTenantRetention logs and returns on lookup error", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectExec(`set_config\('maintainerd.allow_auth_event_delete'`).WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(`set_config\('maintainerd.allow_management_audit_log_delete'`).WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(`DELETE FROM "tenants" WHERE deleted_at IS NOT NULL AND deleted_at < \$1 AND is_system = false`).
-			WithArgs(sqlmock.AnyArg()).
-			WillReturnError(assert.AnError)
-		mock.ExpectRollback()
+		mock.ExpectQuery(`SELECT "tenant_id" FROM "tenants"`).WillReturnError(assert.AnError)
 
 		runTenantRetention(context.Background(), db, time.Hour)
 
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
+}
+
+func expectExpired(mock sqlmock.Sqlmock, ids ...int64) {
+	rows := sqlmock.NewRows([]string{"tenant_id"})
+	for _, id := range ids {
+		rows.AddRow(id)
+	}
+	mock.ExpectQuery(`SELECT "tenant_id" FROM "tenants" WHERE deleted_at IS NOT NULL AND deleted_at < \$1 AND is_system = false`).
+		WithArgs(sqlmock.AnyArg()).WillReturnRows(rows)
+}
+
+func expectPurge(mock sqlmock.Sqlmock, id int64, err error) {
+	mock.ExpectBegin()
+	for _, guc := range purgeGUCs {
+		mock.ExpectExec(`SELECT set_config`).WithArgs(guc).WillReturnResult(sqlmock.NewResult(0, 0))
+	}
+	del := mock.ExpectExec(`DELETE FROM "tenants" WHERE tenant_id = \$1 AND is_system = false`).WithArgs(id)
+	if err != nil {
+		del.WillReturnError(err)
+		mock.ExpectRollback()
+		return
+	}
+	del.WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
 }

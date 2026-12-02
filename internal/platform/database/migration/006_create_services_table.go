@@ -67,6 +67,9 @@ CREATE INDEX IF NOT EXISTS idx_services_tenant_created_at ON services (tenant_id
 --     that needs real substring search.
 --   deleted_at — a partial index WHERE deleted_at IS NULL stores only NULLs and
 --     matches ~every live row, so the planner always prefers a scan.
+-- DAT-001: target of the composite (tenant_id, service_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_services_tenant_pk ON services (tenant_id, service_id);
 `
 	return db.Exec(sql).Error
 }

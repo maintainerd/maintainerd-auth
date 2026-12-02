@@ -8,9 +8,11 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"time"
 
+	jwtplatform "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
@@ -33,9 +35,10 @@ type KeyRotationService interface {
 	// aged out.
 	Retire(ctx context.Context, kid string) error
 
-	// MarkCompromised is the emergency control: the key stops being published and
-	// stops being usable immediately, accepting that live tokens signed with it
-	// break. That is the point — a compromised key must not keep validating.
+	// MarkCompromised is the emergency control: the key stops being published at
+	// once, stops signing and verifying on this replica at once and on the others
+	// within SigningKeySyncInterval, accepting that live tokens signed with it
+	// break. If it was signing, a fresh key is rotated in to replace it.
 	MarkCompromised(ctx context.Context, kid string) error
 }
 
@@ -129,9 +132,21 @@ func (s *keyRotationService) Retire(ctx context.Context, kid string) error {
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
+	// Retiring the signer would unpublish the key of tokens minted a second ago.
+	if kid == jwtplatform.ActiveKID() {
+		err := fmt.Errorf("refusing to retire the key that is signing tokens; rotate first")
+		span.SetStatus(codes.Error, err.Error())
+		return err
+	}
 	if err := s.repo.RetireByKID(kid); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "retire failed")
+		return err
+	}
+	// Stop verifying it here now; other replicas follow on their next sync.
+	if err := syncSigningKeys(ctx, s.repo); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "reload keys failed")
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
@@ -145,9 +160,26 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 	// No last-key guard here on purpose. Refusing to disown a key because it is
 	// the only one would keep a KNOWN-compromised key signing and verifying, which
 	// is strictly worse than an outage the operator can end by rotating.
+	wasSigner := kid == jwtplatform.ActiveKID()
 	if err := s.repo.MarkCompromised(kid); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "mark compromised failed")
+		return err
+	}
+	// A compromised signer is replaced by a fresh key, not by an older one. The
+	// row is already disowned, so if rotation fails the reload below still stops
+	// this process signing and verifying with it.
+	if wasSigner {
+		err := rotateGlobalSigningKey(ctx, s.repo)
+		if err == nil {
+			span.SetStatus(codes.Ok, "")
+			return nil
+		}
+		slog.ErrorContext(ctx, "compromised signing key: rotation failed; falling back to the next active key", "kid", kid, "error", err)
+	}
+	if err := syncSigningKeys(ctx, s.repo); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "reload keys failed")
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
@@ -248,7 +280,6 @@ func pemToJWK(pemStr, kid, alg, use string) (JWKKeyDTO, error) {
 		Kty: "RSA",
 		Use: use,
 		Kid: resolvedKid,
-		Alg: alg,
 		N:   base64.RawURLEncoding.EncodeToString(rsaKey.N.Bytes()),
 		E:   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(rsaKey.E)).Bytes()),
 	}, nil

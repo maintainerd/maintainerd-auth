@@ -234,13 +234,11 @@ func TestUserTokenRepository_DeleteExpiredTokens(t *testing.T) {
 		repo := NewUserTokenRepository(db)
 		before := time.Now()
 
+		// One statement bounded by a key subquery: Postgres ignores LIMIT on a
+		// DELETE, and a short batch ends the loop (DAT-008).
 		mock.ExpectBegin()
-		mock.ExpectExec(`DELETE FROM "user_tokens".*`).
+		mock.ExpectExec(`DELETE FROM "user_tokens" WHERE user_token_id IN \(SELECT "user_token_id" FROM "user_tokens" WHERE expires_at IS NOT NULL AND expires_at < \$1 LIMIT \$2\)`).
 			WillReturnResult(sqlmock.NewResult(0, 2))
-		mock.ExpectCommit()
-		mock.ExpectBegin()
-		mock.ExpectExec(`DELETE FROM "user_tokens".*`).
-			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
 
 		err := repo.DeleteExpiredTokens(before)

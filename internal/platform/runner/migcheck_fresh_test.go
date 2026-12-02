@@ -33,6 +33,23 @@ import (
 //	docker exec -e MIGCHECK_FROM_APP_CONFIG=1 -e DB_NAME=migcheck m9d-auth-dev \
 //	  go test ./internal/platform/runner/ -run TestMigrationsApplyToFreshDatabase -count=1
 func TestMigrationsApplyToFreshDatabase(t *testing.T) {
+	db := freshMigratedDB(t)
+	// A migration set that silently applied nothing would otherwise look
+	// identical to one that applied cleanly.
+	var applied int64
+	if err := db.Raw("SELECT COUNT(*) FROM schema_migrations").Scan(&applied).Error; err != nil {
+		t.Fatalf("count applied migrations: %v", err)
+	}
+	if applied == 0 {
+		t.Fatal("no migrations were applied to the empty database")
+	}
+	t.Logf("applied %d migrations to an empty database", applied)
+}
+
+// freshMigratedDB empties the opt-in scratch database and applies every
+// migration to it, skipping the test when no database is configured.
+func freshMigratedDB(t *testing.T) *gorm.DB {
+	t.Helper()
 	dsn := os.Getenv("MIGCHECK_DSN")
 	if dsn == "" && os.Getenv("MIGCHECK_FROM_APP_CONFIG") != "" {
 		// go test runs each package with the package directory as the working
@@ -95,15 +112,5 @@ func TestMigrationsApplyToFreshDatabase(t *testing.T) {
 	if err := runner.RunMigrations(db); err != nil {
 		t.Fatalf("RunMigrations: %v", err)
 	}
-
-	// A migration set that silently applied nothing would otherwise look
-	// identical to one that applied cleanly.
-	var applied int64
-	if err := db.Raw("SELECT COUNT(*) FROM schema_migrations").Scan(&applied).Error; err != nil {
-		t.Fatalf("count applied migrations: %v", err)
-	}
-	if applied == 0 {
-		t.Fatal("no migrations were applied to the empty database")
-	}
-	t.Logf("applied %d migrations to an empty database", applied)
+	return db
 }

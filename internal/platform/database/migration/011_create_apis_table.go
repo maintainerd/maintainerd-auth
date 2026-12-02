@@ -41,8 +41,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_apis_service_id'
     ) THEN
         ALTER TABLE apis
-            ADD CONSTRAINT fk_apis_service_id FOREIGN KEY (service_id)
-            REFERENCES services(service_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_apis_service_id FOREIGN KEY (tenant_id, service_id)
+            REFERENCES services(tenant_id, service_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
@@ -80,6 +80,9 @@ CREATE INDEX IF NOT EXISTS idx_apis_tenant_service ON apis (tenant_id, service_i
 -- tenant_id alone stays for the ON DELETE CASCADE, which touches soft-deleted rows
 -- that no partial index can serve.
 CREATE INDEX IF NOT EXISTS idx_apis_tenant_id ON apis (tenant_id);
+-- DAT-001: target of the composite (tenant_id, api_id) foreign keys that keep
+-- every row referencing this table inside the same tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_apis_tenant_pk ON apis (tenant_id, api_id);
 `
 	return db.Exec(sql).Error
 }

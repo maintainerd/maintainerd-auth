@@ -306,12 +306,19 @@ func (s *policyService) GetServicesByPolicyUUID(ctx context.Context, policyUUID 
 		return nil, err
 	}
 
+	// Counts for the whole page in two queries, scoped to the caller's tenant; a
+	// failed count fails the request rather than reading as 0 (DAT-021).
+	apiCounts, policyCounts, err := serviceCounts(s.apiRepo, s.serviceRepo, result.Data, tenantID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "counting service children failed")
+		return nil, err
+	}
+
 	// Convert to service data results
 	var data []PolicyServiceServiceDataResult
 	for _, service := range result.Data {
-		// Get API count and policy count for each service, scoped to the caller's tenant
-		apiCount, _ := s.apiRepo.CountByServiceID(service.ServiceID, tenantID)
-		policyCount, _ := s.serviceRepo.CountPoliciesByServiceID(service.ServiceID)
+		apiCount, policyCount := apiCounts[service.ServiceID], policyCounts[service.ServiceID]
 
 		data = append(data, PolicyServiceServiceDataResult{
 			ServiceUUID: service.ServiceUUID,

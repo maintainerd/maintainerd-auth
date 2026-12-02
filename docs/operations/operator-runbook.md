@@ -96,18 +96,18 @@ hardened edge config.
 
 ## Key Rotation
 
-JWT signing keys auto-rotate based on `JWT_KEY_ROTATION_INTERVAL` (default: 30 days). To force rotation:
+Signing keys do not rotate on a timer. `JWT_PRIVATE_KEY` is the boot key; every key lives in the `signing_keys` table, which all replicas share. Rotate, retire or disown a key through the internal signing-keys API (permission `security:rotate-keys`):
 
 ```bash
-# Restart the key rotation runner (sends SIGUSR1 to trigger immediate rotation)
-docker exec auth kill -SIGUSR1 1
+POST /api/v1/oauth/signing-keys/rotate             # new key signs; the old one keeps verifying
+POST /api/v1/oauth/signing-keys/{kid}/retire       # stop publishing an old key (not the signer)
+POST /api/v1/oauth/signing-keys/{kid}/compromise   # emergency: unpublish + stop verifying; rotates if it was signing
+GET  /api/v1/oauth/signing-keys                    # what is active
 ```
 
-The service maintains two key pairs during rotation:
-- Active key (used for signing new tokens)
-- Retiring key (used for verifying old tokens)
+The replica that handles the call applies it at once; the others reload the key set within a minute (and immediately when they see a token signed by a key they do not hold yet). `/.well-known/jwks.json` is read from the table, so it changes at once on every replica, but relying parties may cache it for up to an hour (`Cache-Control: max-age=3600`).
 
-Both keys are served in `/.well-known/jwks.json`. Old tokens signed with the retiring key remain valid until expiry.
+A superseded key stays published and verifying for 7 days (the longest token lifetime) after it stopped signing, then the next rotation retires it. To replace the env key itself, set a new `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY` **with a new `JWT_KEY_ID`** and redeploy: the new key becomes the newest row and signs; retire the old one once its tokens have expired.
 
 ## Scaling
 

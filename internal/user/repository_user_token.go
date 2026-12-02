@@ -94,18 +94,9 @@ func (r *userTokenRepository) DeleteByUserID(userID int64) error {
 }
 
 func (r *userTokenRepository) DeleteExpiredTokens(before time.Time) error {
-	for {
-		result := r.DB().
-			Where("expires_at IS NOT NULL AND expires_at < ?", before).
-			Limit(10000).
-			Delete(&UserToken{})
-		if result.Error != nil {
-			return result.Error
-		}
-		if result.RowsAffected == 0 {
-			return nil
-		}
-	}
+	_, err := database.DeleteInBatches(r.DB(), &UserToken{}, "user_token_id", database.CleanupBatchSize,
+		"expires_at IS NOT NULL AND expires_at < ?", before)
+	return err
 }
 
 // FindActiveSessions returns all non-revoked, non-expired session tokens for

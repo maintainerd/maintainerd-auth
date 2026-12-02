@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS user_trusted_devices (
     created_at               TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at               TIMESTAMPTZ  NOT NULL DEFAULT now(),
     deleted_at               TIMESTAMPTZ,
-    CONSTRAINT fk_user_trusted_devices_user FOREIGN KEY (user_id)
-        REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_trusted_devices_user FOREIGN KEY (tenant_id, user_id)
+        REFERENCES users(tenant_id, user_id) ON DELETE CASCADE,
     CONSTRAINT fk_user_trusted_devices_tenant FOREIGN KEY (tenant_id)
         REFERENCES tenants(tenant_id) ON DELETE CASCADE
 );

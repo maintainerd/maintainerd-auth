@@ -30,8 +30,8 @@ BEGIN
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_idp_email_domains_idp'
     ) THEN
         ALTER TABLE identity_provider_email_domains
-            ADD CONSTRAINT fk_idp_email_domains_idp FOREIGN KEY (identity_provider_id)
-            REFERENCES identity_providers(identity_provider_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_idp_email_domains_idp FOREIGN KEY (tenant_id, identity_provider_id)
+            REFERENCES identity_providers(tenant_id, identity_provider_id) ON DELETE CASCADE;
     END IF;
 END$$;
 

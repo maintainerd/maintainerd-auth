@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS policy_version_history (
     policy_version_history_id   BIGSERIAL    PRIMARY KEY,
     policy_version_history_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
     tenant_id                   BIGINT       NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
-    policy_id                   BIGINT       NOT NULL REFERENCES policies(policy_id) ON DELETE RESTRICT,
+    policy_id                   BIGINT       NOT NULL,
+    CONSTRAINT policy_version_history_policy_id_fkey FOREIGN KEY (tenant_id, policy_id)
+        REFERENCES policies(tenant_id, policy_id) ON DELETE CASCADE,
     version_number              INT          NOT NULL,
     name                        VARCHAR(255) NOT NULL,
     description                 TEXT,
@@ -22,8 +24,13 @@ CREATE TABLE IF NOT EXISTS policy_version_history (
 );
 
 -- Immutability trigger: policy version history rows must never be modified.
+-- The one exception is the tenant purge (tenant/retention.go), which sets the
+-- transaction-local GUC so the ON DELETE CASCADE from tenants can run (DAT-006).
 CREATE OR REPLACE FUNCTION prevent_policy_version_history_mutation() RETURNS TRIGGER AS $$
 BEGIN
+    IF COALESCE(current_setting('maintainerd.allow_policy_version_history_delete', true), '') = 'tenant_delete' THEN
+        RETURN COALESCE(NEW, OLD);
+    END IF;
     RAISE EXCEPTION 'policy_version_history rows are immutable';
 END;
 $$ LANGUAGE plpgsql;

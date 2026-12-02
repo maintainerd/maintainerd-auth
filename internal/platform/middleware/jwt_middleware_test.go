@@ -30,16 +30,10 @@ func initTestJWTKeys(t *testing.T) {
 	config.JWTPublicKey = pubPEM
 	require.NoError(t, jwt.InitJWTKeys())
 
-	// jwt.validateIssuerClaim fails CLOSED on an empty allowlist — it then
-	// accepts only APP_PUBLIC_HOSTNAME, which is unset in a test binary — so
-	// every issuer these tests mint tokens under has to be registered the way a
-	// deployment registers its clients at boot.
-	jwt.SetAcceptedIssuers([]string{
-		"https://auth.example.com",
-		"https://api.example.com",
-		"https://issuer",
-	})
-	t.Cleanup(jwt.ResetAcceptedIssuers)
+	// The only accepted issuer is APP_PUBLIC_HOSTNAME, unset in a test binary.
+	origHost := config.AppPublicHostname
+	config.AppPublicHostname = "https://auth.example.com"
+	t.Cleanup(func() { config.AppPublicHostname = origHost })
 }
 
 // okHandler is a minimal next-handler that always responds 200 OK.
@@ -218,7 +212,7 @@ func TestJWTAuthMiddleware_MissingOrInvalidSub(t *testing.T) {
 
 	iat := jwtlib.NewNumericDate(time.Now().Add(-time.Second))
 	baseClaims := jwtlib.MapClaims{
-		"exp": exp, "iat": iat, "iss": "https://issuer", "aud": "https://api",
+		"exp": exp, "iat": iat, "iss": "https://auth.example.com", "aud": "https://api",
 		"jti": uuid.New().String(),
 	}
 
@@ -234,7 +228,7 @@ func TestJWTAuthMiddleware_MissingOrInvalidSub(t *testing.T) {
 	t.Run("sub is not a valid UUID passes through as pairwise subject", func(t *testing.T) {
 		claims := jwtlib.MapClaims{
 			"sub": "not-a-uuid", "exp": exp, "iat": iat,
-			"iss": "https://issuer", "aud": "https://api",
+			"iss": "https://auth.example.com", "aud": "https://api",
 			"jti": uuid.New().String(),
 			// token_type is now required on the authorization path; this case is
 			// about the shape of `sub`, so it has to present a real access token.
@@ -263,7 +257,7 @@ func TestJWTAuthMiddleware_RejectsNonAccessTokens(t *testing.T) {
 	tokenWithType := func(tokenType string) string {
 		claims := jwtlib.MapClaims{
 			"sub": sub, "exp": exp, "iat": iat,
-			"iss": "https://issuer", "aud": "https://api",
+			"iss": "https://auth.example.com", "aud": "https://api",
 			"jti":       uuid.New().String(),
 			"client_id": "console",
 		}

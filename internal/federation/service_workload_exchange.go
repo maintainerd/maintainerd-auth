@@ -13,7 +13,6 @@ import (
 
 	oidclib "github.com/coreos/go-oidc/v3/oidc"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -255,7 +254,7 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 		ctx,
 		subject,
 		scopeStr,
-		strings.TrimRight(config.AppPublicHostname, "/"),
+		jwt.TokenIssuer(""),
 		audience,
 		subject,
 		// Realm label for the provider_id claim. Uses the federation's PUBLIC UUID,

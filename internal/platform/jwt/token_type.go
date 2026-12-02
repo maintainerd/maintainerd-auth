@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
-	"strings"
-	"sync"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 )
@@ -79,151 +76,41 @@ func ValidateAccessTokenWithContext(ctx context.Context, tokenString string) (jw
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Issuer allowlist
+// Issuer
 // ──────────────────────────────────────────────────────────────────────────────
 
-// acceptedIssuers is the set of `iss` values this server will accept on its own
-// tokens.
+// IsSelfIssued reports whether iss is this authorization server's issuer,
+// TokenIssuer: the normalized APP_PUBLIC_HOSTNAME every token carries.
 //
-// RFC 7519 §4.1.1 requires a recipient to reject a token whose issuer it does
-// not recognize; validateTokenClaims previously only checked that `iss` was
-// non-empty. That is a real gap here because every tenant's tokens are signed
-// with ONE process-wide key (see keyStore), so the signature alone proves
-// nothing about which tenant an assertion came from.
-//
-// The set is empty until an operator populates it. An empty set does NOT mean
-// "accept anything": see validateIssuerClaim, which falls back to the single
-// issuer the process can always vouch for on its own — the authorization
-// server's own issuer — and rejects everything else. The unconfigured state is
-// logged once so it is visible rather than silent.
-var acceptedIssuers struct {
-	mu     sync.RWMutex
-	values map[string]struct{}
-	warned bool
-}
-
-// SetAcceptedIssuers replaces the issuer allowlist. Call once at startup with
-// every issuer this deployment mints tokens under (the server's public
-// hostname plus each tenant's configured client domain).
-func SetAcceptedIssuers(issuers []string) {
-	acceptedIssuers.mu.Lock()
-	defer acceptedIssuers.mu.Unlock()
-	if len(issuers) == 0 {
-		acceptedIssuers.values = nil
-		return
-	}
-	set := make(map[string]struct{}, len(issuers))
-	for _, iss := range issuers {
-		if iss = strings.TrimSpace(iss); iss != "" {
-			set[iss] = struct{}{}
-		}
-	}
-	acceptedIssuers.values = set
-}
-
-// AddAcceptedIssuer adds one issuer to the allowlist. Safe to call as tenants
-// are provisioned at runtime.
-func AddAcceptedIssuer(issuer string) {
-	issuer = strings.TrimSpace(issuer)
-	if issuer == "" {
-		return
-	}
-	acceptedIssuers.mu.Lock()
-	defer acceptedIssuers.mu.Unlock()
-	if acceptedIssuers.values == nil {
-		acceptedIssuers.values = map[string]struct{}{}
-	}
-	acceptedIssuers.values[issuer] = struct{}{}
-}
-
-// IsSelfIssued reports whether `iss` is an issuer THIS deployment mints tokens
-// under.
-//
-// Tokens carry the CLIENT's domain as `iss`, so a deployment has as many
-// issuers as it has clients — there is no single hostname to compare against.
-// The multi-issuer middleware needs this to tell "our own token" from "a
-// federated partner's token"; getting it wrong sends first-party tokens down
-// the federation path, where the issuer resolves to no registered IdP and the
-// request is rejected.
-//
-// Returns false when the allowlist is unconfigured, so the caller keeps
-// whatever fallback it had rather than silently classifying everything as
-// first-party.
+// It is an exact match against that ONE value (RFC 7519 §4.1.1, OIDC Core
+// §3.1.3.7). It used to be a set of every registered client's domain, kept per
+// process: never pruned, extended only on the replica that saved a client, and
+// able to hijack federation, since a client whose domain was an external IdP's
+// issuer made that IdP's tokens look like ours. Tenant isolation never came
+// from iss (one issuer serves every tenant): it comes from the token's
+// client_id and tenant_id claims.
 func IsSelfIssued(iss string) bool {
-	iss = strings.TrimRight(strings.TrimSpace(iss), "/")
-	if iss == "" {
-		return false
-	}
-	acceptedIssuers.mu.RLock()
-	defer acceptedIssuers.mu.RUnlock()
-	for known := range acceptedIssuers.values {
-		if strings.TrimRight(known, "/") == iss {
-			return true
-		}
-	}
-	return false
+	self := TokenIssuer("")
+	return self != "" && iss == self
 }
 
-// ResetAcceptedIssuers clears the allowlist. Intended for tests.
-func ResetAcceptedIssuers() {
-	acceptedIssuers.mu.Lock()
-	defer acceptedIssuers.mu.Unlock()
-	acceptedIssuers.values = nil
-	acceptedIssuers.warned = false
-}
+// SetAcceptedIssuers and ResetAcceptedIssuers are no-ops kept only so tests
+// in other packages that still call them compile.
+//
+// Deprecated: the only accepted issuer is TokenIssuer; set
+// config.AppPublicHostname instead. Remove once no test calls them.
+func SetAcceptedIssuers([]string) {}
 
-// validateIssuerClaim matches `iss` against the allowlist and fails CLOSED when
-// the allowlist is empty.
+// ResetAcceptedIssuers is a no-op; see SetAcceptedIssuers.
 //
-// It used to return nil for an empty allowlist ("unconfigured" was read as
-// "accept anything"). That made the issuer check a no-op for every token the
-// process validated whenever seeding failed — a transient DB error in
-// seedAcceptedIssuers, or a startup path that never calls SetAcceptedIssuers,
-// is enough. With one process-wide signing key the `iss` match IS the tenant
-// boundary (see validateTokenClaims), so a config failure silently removing it
-// is precisely the outcome a security check must not have.
-//
-// The fallback when the allowlist is empty is the authorization server's own
-// issuer — APP_PUBLIC_HOSTNAME, a required env var, and the `iss` every token
-// this server mints now carries (see TokenIssuer). That keeps a deployment
-// whose seeding failed serving its own tokens while still refusing a token
-// minted under any other issuer. If APP_PUBLIC_HOSTNAME is unset too there is
-// no issuer this process can vouch for, so every token is rejected.
+// Deprecated: see SetAcceptedIssuers.
+func ResetAcceptedIssuers() {}
+
+// validateIssuerClaim accepts only this server's issuer, and fails closed when
+// none is configured.
 func validateIssuerClaim(iss string) error {
-	acceptedIssuers.mu.RLock()
-	values := acceptedIssuers.values
-	acceptedIssuers.mu.RUnlock()
-
-	if len(values) == 0 {
-		warnIssuerAllowlistUnconfigured()
-		self := strings.TrimRight(strings.TrimSpace(TokenIssuer("")), "/")
-		if self != "" && strings.TrimRight(iss, "/") == self {
-			return nil
-		}
-		return fmt.Errorf("issuer (iss) claim %q is not a recognized issuer (issuer allowlist is not configured)", iss)
-	}
-	if _, ok := values[iss]; !ok {
+	if !IsSelfIssued(iss) {
 		return fmt.Errorf("issuer (iss) claim %q is not a recognized issuer", iss)
 	}
 	return nil
-}
-
-// warnIssuerAllowlistUnconfigured logs the unconfigured allowlist exactly once.
-// It is once-per-process on purpose: the condition is per-deployment, not
-// per-request, and logging it per token would bury the rest of the log under a
-// message that never changes.
-func warnIssuerAllowlistUnconfigured() {
-	acceptedIssuers.mu.RLock()
-	warned := acceptedIssuers.warned
-	acceptedIssuers.mu.RUnlock()
-	if warned {
-		return
-	}
-	acceptedIssuers.mu.Lock()
-	defer acceptedIssuers.mu.Unlock()
-	if acceptedIssuers.warned {
-		return
-	}
-	acceptedIssuers.warned = true
-	slog.Warn("JWT issuer allowlist is not configured; only the authorization server's own issuer (APP_PUBLIC_HOSTNAME) will be accepted. Call jwt.SetAcceptedIssuers at startup.")
 }

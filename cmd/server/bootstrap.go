@@ -55,13 +55,12 @@ func run(ctx context.Context) error {
 	}
 	defer telemetryShutdown()
 
-	// JWT keys: prefer env-var RSA key pair. If JWT_PRIVATE_KEY is absent the
-	// server falls back to a DB-backed auto-generated key after migrations run.
-	jwtEnvLoaded := len(config.JWTPrivateKey) > 0
-	if jwtEnvLoaded {
-		if err := jwt.InitJWTKeys(); err != nil {
-			return fmt.Errorf("initialize JWT keys: %w", err)
-		}
+	// JWT keys: JWT_PRIVATE_KEY/JWT_PUBLIC_KEY are required (config.Init fails
+	// without them). They are validated and loaded here; once migrations have run,
+	// oauth.InitSigningKeys registers the key in signing_keys and loads the shared
+	// key set, which is what rotation through the signing-keys API changes.
+	if err := jwt.InitJWTKeys(); err != nil {
+		return fmt.Errorf("initialize JWT keys: %w", err)
 	}
 
 	// Database and Redis are process-level dependencies shared by repositories,
@@ -94,11 +93,8 @@ func run(ctx context.Context) error {
 	}
 	serverApplication := application.ServerApplication()
 
-	// When JWT env vars were absent, load or auto-generate the signing key from DB.
-	if !jwtEnvLoaded {
-		if err := oauth.EnsureGlobalSigningKeyFromDB(ctx, db); err != nil {
-			return fmt.Errorf("ensure signing key: %w", err)
-		}
+	if err := oauth.InitSigningKeys(ctx, db); err != nil {
+		return fmt.Errorf("load signing keys: %w", err)
 	}
 
 	// Wire the combined JTI revocation checker:

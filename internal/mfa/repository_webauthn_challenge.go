@@ -36,8 +36,6 @@ func (r *webAuthnChallengeRepository) Consume(challenge string, operation string
 }
 
 func (r *webAuthnChallengeRepository) DeleteExpired() (int64, error) {
-	result := r.DB().
-		Where("expires_at < ?", time.Now().Add(-1*time.Hour)).
-		Delete(&WebAuthnChallenge{})
-	return result.RowsAffected, result.Error
+	return database.DeleteInBatches(r.DB(), &WebAuthnChallenge{}, "webauthn_challenge_id", database.CleanupBatchSize,
+		"expires_at < ?", time.Now().Add(-1*time.Hour))
 }

@@ -111,8 +111,14 @@ func (r *userSessionRepository) RevokeAllExceptUUID(userID int64, keepSessionUUI
 }
 
 func (r *userSessionRepository) DeleteExpired() (int64, error) {
-	result := r.DB().
-		Where("expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)", time.Now(), time.Now().AddDate(0, 0, -30)).
-		Delete(&UserSession{})
-	return result.RowsAffected, result.Error
+	// Two index-backed batched deletes instead of one unbounded OR (DAT-008).
+	now := time.Now()
+	expired, err := database.DeleteInBatches(r.DB(), &UserSession{}, "user_session_id", database.CleanupBatchSize,
+		"expires_at < ?", now)
+	if err != nil {
+		return expired, err
+	}
+	revoked, err := database.DeleteInBatches(r.DB(), &UserSession{}, "user_session_id", database.CleanupBatchSize,
+		"revoked_at IS NOT NULL AND revoked_at < ?", now.AddDate(0, 0, -30))
+	return expired + revoked, err
 }

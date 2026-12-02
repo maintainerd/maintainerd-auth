@@ -1,4 +1,4 @@
-package server
+package app
 
 import (
 	"context"
@@ -6,13 +6,12 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 )
 
-// authnTenantResolverAdapter satisfies authn.TenantResolver over the tenant
-// service. It resolves a subdomain tenant slug (the DNS name) to its tenant ID
-// so the public auth surface can treat the subdomain as the authoritative
-// tenant. The authn package stays decoupled from tenant: it declares the
-// TenantResolver interface and this app-layer adapter wires it, mirroring
-// surfaceClientReaderAdapter.
-type authnTenantResolverAdapter struct {
+// tenantResolverAdapter satisfies authn.TenantResolver and oauth.TenantResolver
+// over the tenant service. It resolves a subdomain tenant slug (the DNS name) to
+// its tenant ID so the public auth surface and the authorize endpoint can treat
+// the request host as the authoritative tenant. authn and oauth stay decoupled
+// from tenant: each declares the TenantResolver interface.
+type tenantResolverAdapter struct {
 	svc tenant.TenantService
 }
 
@@ -20,7 +19,7 @@ type authnTenantResolverAdapter struct {
 // subdomain slug. A slug that does not resolve returns the service error (which
 // the caller treats as a hard reject), so the public auth surface never falls
 // back to another tenant.
-func (a authnTenantResolverAdapter) ResolveTenantIDByName(ctx context.Context, name string) (int64, bool, error) {
+func (a tenantResolverAdapter) ResolveTenantIDByName(ctx context.Context, name string) (int64, bool, error) {
 	res, err := a.svc.GetByName(ctx, name)
 	if err != nil {
 		return 0, false, err
@@ -37,7 +36,7 @@ func (a authnTenantResolverAdapter) ResolveTenantIDByName(ctx context.Context, n
 // tenant's client cannot be driven on the system surface. Decoupling is
 // preserved: oauth declares the consumer interface and this app-layer adapter
 // wires the tenant service.
-func (a authnTenantResolverAdapter) ResolveSystemTenantID(ctx context.Context) (int64, error) {
+func (a tenantResolverAdapter) ResolveSystemTenantID(ctx context.Context) (int64, error) {
 	res, err := a.svc.GetSystem(ctx)
 	if err != nil {
 		return 0, err

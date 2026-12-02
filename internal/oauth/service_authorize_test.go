@@ -34,7 +34,7 @@ func newOAuthAuthorizeSvc(
 	consentChallRepo *mockOAuthConsentChallRepo,
 	authEventSvc *mockAuthEventService,
 ) OAuthAuthorizeService {
-	return NewOAuthAuthorizeService(db, clientRepo, clientURIRepo, authCodeRepo, consentGrantRepo, consentChallRepo, authEventSvc, NewOAuthAuthorizeRequestRepository(db))
+	return NewOAuthAuthorizeService(db, clientRepo, clientURIRepo, authCodeRepo, consentGrantRepo, consentChallRepo, authEventSvc, NewOAuthAuthorizeRequestRepository(db), testAuthorizeTenantResolver)
 }
 
 func validAuthorizeRequest() OAuthAuthorizeRequestDTO {
@@ -1101,14 +1101,16 @@ func (s stubAuthorizeTenantResolver) ResolveSystemTenantID(ctx context.Context) 
 	return 0, nil
 }
 
-// withAuthorizeTenantResolver installs r as the package-level authorize tenant
-// resolver for the duration of the test. oauth tests do not run in parallel, so
-// the shared global is safe here.
+// testAuthorizeTenantResolver is the resolver newOAuthAuthorizeSvc injects.
+var testAuthorizeTenantResolver TenantResolver
+
+// withAuthorizeTenantResolver makes every authorize service the test builds
+// afterwards use r. oauth tests do not run in parallel.
 func withAuthorizeTenantResolver(t *testing.T, r TenantResolver) {
 	t.Helper()
-	prev := authorizeTenantResolver
-	authorizeTenantResolver = r
-	t.Cleanup(func() { authorizeTenantResolver = prev })
+	prev := testAuthorizeTenantResolver
+	testAuthorizeTenantResolver = r
+	t.Cleanup(func() { testAuthorizeTenantResolver = prev })
 }
 
 // ctxWithRequestTenantSlug returns a context carrying a resolved request tenant

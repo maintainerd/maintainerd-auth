@@ -14,7 +14,9 @@ func TestMFAService_IssueTrustedDevice(t *testing.T) {
 	t.Run("upserts one row and returns a non-empty secret", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
-		mock.ExpectQuery(`INSERT INTO "user_trusted_devices"`).
+		// AUN-014: one trust row per tenant; the upsert never moves a row to
+		// another tenant.
+		mock.ExpectQuery(`INSERT INTO "user_trusted_devices" .+ ON CONFLICT \("user_id","tenant_id","device_fingerprint"\) WHERE deleted_at IS NULL DO UPDATE SET "device_token_hash"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_trusted_device_id"}).AddRow(int64(1)))
 		mock.ExpectCommit()
 

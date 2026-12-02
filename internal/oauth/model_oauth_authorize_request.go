@@ -28,14 +28,14 @@ type OAuthAuthorizeRequest struct {
 	ScreenHint *string `gorm:"column:screen_hint"`
 	// Prompt is the request's OIDC prompt: login/select_account make
 	// ContinueAuthorize require a login newer than the request (OAU-014).
-	Prompt *string `gorm:"column:prompt"`
-	RegistrationFlowID        *int64         `gorm:"column:registration_flow_id"`
-	Status                    string         `gorm:"column:status;not null;default:pending"`
-	ExpiresAt                 time.Time      `gorm:"column:expires_at;not null"`
-	ConsumedAt                *time.Time     `gorm:"column:consumed_at"`
-	CreatedAt                 time.Time      `gorm:"column:created_at;autoCreateTime;not null"`
-	UpdatedAt                 time.Time      `gorm:"column:updated_at;autoUpdateTime;not null"`
-	DeletedAt                 gorm.DeletedAt `gorm:"column:deleted_at;index"`
+	Prompt             *string        `gorm:"column:prompt"`
+	RegistrationFlowID *int64         `gorm:"column:registration_flow_id"`
+	Status             string         `gorm:"column:status;not null;default:pending"`
+	ExpiresAt          time.Time      `gorm:"column:expires_at;not null"`
+	ConsumedAt         *time.Time     `gorm:"column:consumed_at"`
+	CreatedAt          time.Time      `gorm:"column:created_at;autoCreateTime;not null"`
+	UpdatedAt          time.Time      `gorm:"column:updated_at;autoUpdateTime;not null"`
+	DeletedAt          gorm.DeletedAt `gorm:"column:deleted_at;index"`
 }
 
 func (OAuthAuthorizeRequest) TableName() string {

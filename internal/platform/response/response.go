@@ -141,6 +141,12 @@ func BadRequestBody(w http.ResponseWriter) {
 // writeJSON writes a JSON response with the specified status code
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
 	w.Header().Set("Content-Type", "application/json")
+	// API JSON may carry tokens or personal data (RFC 6749 §5.1, ASVS 8.2.1);
+	// a handler that set its own Cache-Control (e.g. the IAM policy bundle) keeps it.
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Pragma", "no-cache")
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
 }

@@ -80,7 +80,7 @@ func TestAccountService_VerifyBackupCode_RequiresThePassword(t *testing.T) {
 
 	const password = "correct-horse-battery"
 	const code = "12345678"
-	pwHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	pwHash, err := security.HashPassword(context.Background(), []byte(password))
 	require.NoError(t, err)
 	pwStr := string(pwHash)
 	codeHash, err := bcrypt.GenerateFromPassword([]byte(code), bcrypt.MinCost)
@@ -143,7 +143,7 @@ func TestAccountService_VerifyBackupCode_IsThrottledPerAccount(t *testing.T) {
 
 	const password = "correct-horse-battery"
 	const code = "12345678"
-	pwHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	pwHash, err := security.HashPassword(context.Background(), []byte(password))
 	require.NoError(t, err)
 	pwStr := string(pwHash)
 	codeHash, err := bcrypt.GenerateFromPassword([]byte(code), bcrypt.MinCost)

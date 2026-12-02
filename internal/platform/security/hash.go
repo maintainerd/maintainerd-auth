@@ -104,9 +104,7 @@ func detectPasswordHashFormat(stored string) passwordHashFormat {
 	return hashFormatBcrypt
 }
 
-// ComparePassword validates passwords hashed by HashPassword. It also accepts
-// legacy raw bcrypt hashes so existing users are not locked out during rollout.
-// The stored hash format is detected once and a single algorithm family is run,
+// ComparePassword validates passwords hashed by HashPassword. The stored hash format is detected once and a single algorithm family is run,
 // so the comparison does not leak the stored algorithm via timing.
 func ComparePassword(hash []byte, password []byte) bool {
 	switch detectPasswordHashFormat(string(hash)) {
@@ -129,14 +127,13 @@ func CompareClientSecret(plaintext, hash string) bool {
 	}
 }
 
-// compareBcrypt verifies a secret against a bcrypt hash, accepting both the
-// current sha256-prehashed input and the legacy raw input. Both variants share
-// the bcrypt algorithm, so this stays within a single algorithm family.
+// compareBcrypt verifies a secret against a bcrypt hash of its sha256 prehash,
+// the only form HashPassword/HashClientSecret write. It runs exactly one bcrypt:
+// a raw-input fallback made a wrong password for an existing user cost two,
+// against one on the unknown-user dummy path, which revealed which accounts
+// exist (PLT-004).
 func compareBcrypt(hash, secret []byte) bool {
-	if bcrypt.CompareHashAndPassword(hash, bcryptInput(secret)) == nil {
-		return true
-	}
-	return bcrypt.CompareHashAndPassword(hash, secret) == nil
+	return bcrypt.CompareHashAndPassword(hash, bcryptInput(secret)) == nil
 }
 
 func bcryptInput(input []byte) []byte {

@@ -1162,9 +1162,14 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 		idTokenParams.SessionID = sessionUUID.String()
 	}
 
-	idToken, err := oauthTokenGenerateIDTokenWithContext(ctx, sub, issuer, identifier, providerID, profile, nonceStr, idTokenParams)
-	if err != nil {
-		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	// An ID token only answers an OpenID request (OIDC Core §3.1.2.1): a plain
+	// OAuth grant must not receive the user's profile claims (OAU-032).
+	idToken := ""
+	if hasScope(scope, "openid") {
+		idToken, err = oauthTokenGenerateIDTokenWithContext(ctx, sub, issuer, identifier, providerID, profile, nonceStr, idTokenParams)
+		if err != nil {
+			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+		}
 	}
 
 	// Refresh tokens are only issued when offline_access scope is requested
@@ -1402,8 +1407,12 @@ func parseScopes(scope string) []string {
 }
 
 func hasOfflineAccess(scope string) bool {
+	return hasScope(scope, "offline_access")
+}
+
+func hasScope(scope, want string) bool {
 	for _, s := range parseScopes(scope) {
-		if s == "offline_access" {
+		if s == want {
 			return true
 		}
 	}

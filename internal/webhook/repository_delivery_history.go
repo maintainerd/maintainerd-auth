@@ -66,7 +66,7 @@ const retryClaimLease = "5 minutes"
 func (r *deliveryHistoryRepository) FindPendingRetries() ([]DeliveryHistory, error) {
 	var history []DeliveryHistory
 	err := r.DB().Raw(`
-		UPDATE webhook_delivery_history SET next_retry_time = now() + interval '`+retryClaimLease+`'
+		UPDATE webhook_delivery_history SET next_retry_time = now() + interval '` + retryClaimLease + `'
 		WHERE delivery_history_id IN (
 			SELECT delivery_history_id FROM webhook_delivery_history
 			WHERE final_status = 'pending' AND next_retry_time <= now()

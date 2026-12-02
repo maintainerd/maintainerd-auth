@@ -90,6 +90,7 @@ type loginService struct {
 	jtiDenylist          cache.JTIDenylister
 	lockoutRepo          UserLockoutRepository // nil → lockout tracking disabled
 	tokenRevoker         AccessTokenRevoker    // nil → persistent revocation skipped
+	minter               AccessTokenMinter
 }
 
 func NewLoginService(
@@ -102,6 +103,7 @@ func NewLoginService(
 	authEventService authevent.AuthEventService,
 	sessionService SessionService,
 	securitySettingRepo secpolicy.SecuritySettingRepository,
+	minter AccessTokenMinter,
 	jtiDenylist ...cache.JTIDenylister,
 ) LoginService {
 	var denylist cache.JTIDenylister
@@ -119,6 +121,7 @@ func NewLoginService(
 		sessionService:       sessionService,
 		securitySettingRepo:  securitySettingRepo,
 		jtiDenylist:          denylist,
+		minter:               minter,
 	}
 }
 
@@ -1199,7 +1202,7 @@ func (s *loginService) generateTokenResponseWithAuth(ctx context.Context, sub st
 		sessionID = sess.UserSessionUUID.String()
 	}
 
-	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, sub, user, Client, tokenAuthContextWithPolicy(amr, acr, sessionID, policy, tokenPolicy))
+	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, Client, tokenAuthContextWithPolicy(amr, acr, sessionID, policy, tokenPolicy))
 	if err != nil {
 		return nil, err
 	}

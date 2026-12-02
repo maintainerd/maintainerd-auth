@@ -46,48 +46,34 @@ func passwordAuthContext() tokenAuthContext {
 	}
 }
 
-func generateTokenSet(sub string, user *User, client *Client) (accessToken, idToken, refreshToken string, err error) {
-	return generateTokenSetWithContext(context.Background(), sub, user, client)
+func generateTokenSet(minter AccessTokenMinter, sub string, user *User, client *Client) (accessToken, idToken, refreshToken string, err error) {
+	return generateTokenSetWithContext(context.Background(), minter, sub, user, client)
 }
 
-func generateTokenSetWithContext(ctx context.Context, sub string, user *User, client *Client) (accessToken, idToken, refreshToken string, err error) {
-	return generateTokenSetWithAuthContext(ctx, sub, user, client, passwordAuthContext())
+func generateTokenSetWithContext(ctx context.Context, minter AccessTokenMinter, sub string, user *User, client *Client) (accessToken, idToken, refreshToken string, err error) {
+	return generateTokenSetWithAuthContext(ctx, minter, sub, user, client, passwordAuthContext())
 }
 
 var jwtGenIDToken = jwt.GenerateIDTokenWithContext
 var jwtGenRefreshToken = jwt.GenerateRefreshTokenWithContext
 var jwtGenRefreshTokenWithOptions = jwt.GenerateRefreshTokenWithOptionsContext
 
-// authnTokenRealm resolves the token realm (provider_id claim) for login/register
-// issued tokens. It is anchored to the tenant identifier so that tokens minted by
-// password login carry the SAME realm as tokens minted by the OAuth code flow and
-// federation (see oauth.tokenRealm / idp.federationTokenRealm). A client can now
-// connect many identity providers, so the realm must NOT depend on any single IdP.
+// authnTokenRealm maps this package's client projection onto jwt.TokenRealm, so
+// a login token carries the same realm as an OAuth or federated one.
 func authnTokenRealm(client *Client) string {
 	if client == nil {
 		return ""
 	}
-	// The realm is the TENANT, never an identity provider — matching
-	// oauth.tokenRealm and the federation path. It previously preferred
-	// client.IdentityProvider (a gorm:"-" phantom, populated on some read paths
-	// and not others), so the same client produced a different provider_id
-	// depending on how it had been loaded: the IdP identifier at login, the
-	// tenant name after a refresh. Because the refresh path resolves the client
-	// by joining on identity_providers.identifier, that drift made the SECOND
-	// refresh fail with "client not found" — refresh worked exactly once.
-	if client.Tenant != nil && client.Tenant.Name != "" {
-		return client.Tenant.Name
+	name := ""
+	if client.Tenant != nil {
+		name = client.Tenant.Name
+	} else if client.IdentityProvider != nil && client.IdentityProvider.Tenant != nil {
+		name = client.IdentityProvider.Tenant.Name
 	}
-	if client.IdentityProvider != nil && client.IdentityProvider.Tenant != nil && client.IdentityProvider.Tenant.Name != "" {
-		return client.IdentityProvider.Tenant.Name
-	}
-	if client.Identifier != nil {
-		return *client.Identifier
-	}
-	return ""
+	return jwt.TokenRealm(name, clientTenantID(client))
 }
 
-func generateTokenSetWithAuthContext(ctx context.Context, sub string, user *User, client *Client, authCtx tokenAuthContext) (accessToken, idToken, refreshToken string, err error) {
+func generateTokenSetWithAuthContext(ctx context.Context, minter AccessTokenMinter, sub string, user *User, client *Client, authCtx tokenAuthContext) (accessToken, idToken, refreshToken string, err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -124,16 +110,15 @@ func generateTokenSetWithAuthContext(ctx context.Context, sub string, user *User
 		}
 	}
 
-	accessToken, err = jwt.GenerateAccessTokenWithOptionsContext(
-		ctx,
-		sub,
-		DefaultTokenScope,
-		jwt.TokenIssuerPtr(client.Domain),
-		*client.Identifier,
-		*client.Identifier,
-		authnTokenRealm(client),
-		accessOpts,
-	)
+	realm := authnTokenRealm(client)
+	accessToken, err = minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
+		Subject:      sub,
+		Scope:        DefaultTokenScope,
+		ClientID:     *client.Identifier,
+		ClientDomain: client.Domain,
+		Realm:        realm,
+		Options:      accessOpts,
+	})
 	if err != nil {
 		return "", "", "", err
 	}
@@ -162,7 +147,7 @@ func generateTokenSetWithAuthContext(ctx context.Context, sub string, user *User
 	// jwt.TokenIssuer, so a single login handed out a token set whose access and
 	// ID tokens disagreed about who issued them, and every compliant RP rejected
 	// the ID token.
-	idToken, err = jwtGenIDToken(ctx, sub, jwt.TokenIssuerPtr(client.Domain), *client.Identifier, authnTokenRealm(client), profile, "", params)
+	idToken, err = jwtGenIDToken(ctx, sub, jwt.TokenIssuerPtr(client.Domain), *client.Identifier, realm, profile, "", params)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -185,11 +170,11 @@ func generateTokenSetWithAuthContext(ctx context.Context, sub string, user *User
 	rtIssuer := jwt.TokenIssuerPtr(client.Domain)
 	if authCtx.RefreshTokenTTLSeconds > 0 {
 		rtOpts.RefreshTokenTTL = time.Duration(authCtx.RefreshTokenTTLSeconds) * time.Second
-		refreshToken, err = jwtGenRefreshTokenWithOptions(ctx, sub, rtIssuer, *client.Identifier, authnTokenRealm(client), rtOpts)
+		refreshToken, err = jwtGenRefreshTokenWithOptions(ctx, sub, rtIssuer, *client.Identifier, realm, rtOpts)
 	} else if authCtx.RefreshTokenFamilyID != "" {
-		refreshToken, err = jwtGenRefreshTokenWithOptions(ctx, sub, rtIssuer, *client.Identifier, authnTokenRealm(client), rtOpts)
+		refreshToken, err = jwtGenRefreshTokenWithOptions(ctx, sub, rtIssuer, *client.Identifier, realm, rtOpts)
 	} else {
-		refreshToken, err = jwtGenRefreshToken(ctx, sub, rtIssuer, *client.Identifier, authnTokenRealm(client))
+		refreshToken, err = jwtGenRefreshToken(ctx, sub, rtIssuer, *client.Identifier, realm)
 	}
 	if err != nil {
 		return "", "", "", err

@@ -41,6 +41,7 @@ func TestRefreshToken_SessionBindingSurvivesRepeatedRotation(t *testing.T) {
 
 	var validated []uuid.UUID
 	svc := &loginService{
+		minter:     jwt.Minter{},
 		userRepo:   &mockUserRepo{findBySubAndClientIDFn: func(_, _ string) (*User, error) { return buildActiveUser(t, "pw"), nil }},
 		clientRepo: &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
 		sessionService: &mockSessionService{
@@ -89,6 +90,7 @@ func TestRefreshToken_FamilyIDSurvivesRotation(t *testing.T) {
 	require.NoError(t, err)
 
 	svc := &loginService{
+		minter:         jwt.Minter{},
 		userRepo:       &mockUserRepo{findBySubAndClientIDFn: func(_, _ string) (*User, error) { return buildActiveUser(t, "pw"), nil }},
 		clientRepo:     &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
 		sessionService: &mockSessionService{},

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -263,6 +264,12 @@ type RoleRepositoryGetFilter struct {
 // ---------------------------------------------------------------------------
 // Repository interfaces (consumer-defined: authn specifies only what it needs)
 // ---------------------------------------------------------------------------
+
+// AccessTokenMinter issues the access token of every login and refresh. It
+// owns `iss` and `aud`; wired in internal/app (ARC-022).
+type AccessTokenMinter interface {
+	MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error)
+}
 
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]

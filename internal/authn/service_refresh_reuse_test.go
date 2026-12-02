@@ -96,6 +96,7 @@ func TestRefreshToken_InWindowDuplicateIsIdempotent(t *testing.T) {
 
 	denylist := newStubDenylist()
 	svc := &loginService{
+		minter:         jwt.Minter{},
 		userRepo:       &mockUserRepo{findBySubAndClientIDFn: func(_, _ string) (*User, error) { return buildActiveUser(t, "pw"), nil }},
 		clientRepo:     &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
 		sessionService: &mockSessionService{},
@@ -139,6 +140,7 @@ func TestRefreshToken_OutOfWindowReuseRevokesFamily(t *testing.T) {
 
 	denylist := newStubDenylist()
 	svc := &loginService{
+		minter:         jwt.Minter{},
 		userRepo:       &mockUserRepo{findBySubAndClientIDFn: func(_, _ string) (*User, error) { return buildActiveUser(t, "pw"), nil }},
 		clientRepo:     &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
 		sessionService: &mockSessionService{},
@@ -182,6 +184,7 @@ func TestRefreshToken_RealmClaimIsStableAcrossRotations(t *testing.T) {
 	require.NoError(t, err)
 
 	svc := &loginService{
+		minter:         jwt.Minter{},
 		userRepo:       &mockUserRepo{findBySubAndClientIDFn: func(_, _ string) (*User, error) { return buildActiveUser(t, "pw"), nil }},
 		clientRepo:     &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
 		sessionService: &mockSessionService{},

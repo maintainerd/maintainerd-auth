@@ -35,7 +35,7 @@ func TestLoginPublic_ForcePasswordChange_IssuesResetTicket(t *testing.T) {
 	var created *UserToken
 	tokenRepo := &mockUserTokenRepo{createFn: func(tok *UserToken) (*UserToken, error) { created = tok; return tok, nil }}
 
-	svc := NewLoginService(gormDB, clientRepo, userRepo, tokenRepo, identityRepo, idpRepo, &mockAuthEventService{}, nil, nil)
+	svc := NewLoginService(gormDB, clientRepo, userRepo, tokenRepo, identityRepo, idpRepo, &mockAuthEventService{}, nil, nil, platformjwt.Minter{})
 	resp, err := svc.LoginPublic(context.Background(), "force-change-ticket", password, strPtr("client-1"), nil)
 	require.NoError(t, err)
 
@@ -84,7 +84,7 @@ func TestLoginPublic_ForcePasswordChange_MFAUserGetsChallengeNotTicket(t *testin
 		tokenRepo,
 		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
 		&mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
-		&mockAuthEventService{}, nil, nil)
+		&mockAuthEventService{}, nil, nil, platformjwt.Minter{})
 	svc.(*loginService).SetMFAFactorAuthenticator(&mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }})
 
 	resp, err := svc.LoginPublic(context.Background(), "force-change-mfa", password, strPtr("client-1"), nil)

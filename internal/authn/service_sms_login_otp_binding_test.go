@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
@@ -27,7 +28,7 @@ func smsLoginVerifyFixture(t *testing.T, otpRepo *mockSMSOtpRepo, commit bool) (
 	userRepo := &mockUserRepo{findByPhoneFn: func(p string) (*User, error) {
 		return &User{UserID: 7, Phone: p, Status: shared.StatusActive, Email: "u@example.com", Username: "u", IsPhoneVerified: true}, nil
 	}}
-	svc := NewSMSLoginService(gormDB, userRepo, otpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{})
+	svc := NewSMSLoginService(gormDB, userRepo, otpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 	return svc, func() { assert.NoError(t, mock.ExpectationsWereMet()) }
 }
 

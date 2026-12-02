@@ -585,7 +585,7 @@ func strPtr(s string) *string { return &s }
 
 func TestNewLoginService_WithJTIDenylist(t *testing.T) {
 	denylist := &recordingLogoutJTIDenylister{}
-	svc := NewLoginService(nil, nil, nil, nil, nil, nil, nil, nil, nil, denylist)
+	svc := NewLoginService(nil, nil, nil, nil, nil, nil, nil, nil, nil, jwt.Minter{}, denylist)
 
 	typed, ok := svc.(*loginService)
 	require.True(t, ok)
@@ -1090,7 +1090,7 @@ func TestLoginPublic(t *testing.T) {
 			}
 			tc.setup(t, repos)
 
-			svc := NewLoginService(gormDB, repos.clientRepo, repos.userRepo, &mockUserTokenRepo{}, repos.userIdentity, repos.idpRepo, &mockAuthEventService{}, nil, tc.securitySettings)
+			svc := NewLoginService(gormDB, repos.clientRepo, repos.userRepo, &mockUserTokenRepo{}, repos.userIdentity, repos.idpRepo, &mockAuthEventService{}, nil, tc.securitySettings, jwt.Minter{})
 			resp, err := svc.LoginPublic(context.Background(), tc.username, tc.password, strPtr(tc.clientID), nil)
 
 			if tc.wantErr {
@@ -1178,6 +1178,7 @@ func TestLoginPublic_TenantMFAPolicyRequiresChallengeBeforeTokens(t *testing.T) 
 		&mockAuthEventService{},
 		nil,
 		securitySettingRepo,
+		jwt.Minter{},
 	)
 
 	svc.SetMFAFactorAuthenticator(&mockMFAAuthenticator{
@@ -1243,7 +1244,7 @@ func TestLoginPublic_RateLimited(t *testing.T) {
 
 	svc := NewLoginService(gormDB, &mockClientRepo{}, &mockUserRepo{}, &mockUserTokenRepo{},
 		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
-		&mockIdentityProviderRepo{}, &mockAuthEventService{}, nil, nil)
+		&mockIdentityProviderRepo{}, &mockAuthEventService{}, nil, nil, jwt.Minter{})
 	_, err := svc.LoginPublic(context.Background(), username, "pass", strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "locked")
@@ -1268,7 +1269,7 @@ func TestLoginPublic_ClientLookupError(t *testing.T) {
 
 	svc := NewLoginService(gormDB, clientRepo, &mockUserRepo{}, &mockUserTokenRepo{},
 		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
-		idpRepo, &mockAuthEventService{}, nil, nil)
+		idpRepo, &mockAuthEventService{}, nil, nil, jwt.Minter{})
 	_, err := svc.LoginPublic(context.Background(), "pub-client-err", "pass", strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "authentication failed")
@@ -1298,7 +1299,7 @@ func TestLoginPublic_UserNotFound(t *testing.T) {
 
 	svc := NewLoginService(gormDB, clientRepo, userRepo, &mockUserTokenRepo{},
 		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
-		idpRepo, &mockAuthEventService{}, nil, nil)
+		idpRepo, &mockAuthEventService{}, nil, nil, jwt.Minter{})
 	_, err := svc.LoginPublic(context.Background(), "pub-user-missing", "pass", strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid credentials")
@@ -1344,7 +1345,7 @@ func TestLoginPublic_GenerateAccessTokenError(t *testing.T) {
 		},
 	}
 
-	svc := NewLoginService(gormDB, clientRepo, userRepo, &mockUserTokenRepo{}, userIdentityRepo, idpRepo, &mockAuthEventService{}, nil, nil)
+	svc := NewLoginService(gormDB, clientRepo, userRepo, &mockUserTokenRepo{}, userIdentityRepo, idpRepo, &mockAuthEventService{}, nil, nil, jwt.Minter{})
 	_, err := svc.LoginPublic(context.Background(), "pub-token-err", correctPassword, strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "private key not initialized")
@@ -1428,7 +1429,7 @@ func TestLoginPublic_WithSession(t *testing.T) {
 		}
 
 		svc := NewLoginService(gormDB, clientRepo, userRepo, &mockUserTokenRepo{},
-			userIdentityRepo, idpRepo, &mockAuthEventService{}, sessionSvc, nil)
+			userIdentityRepo, idpRepo, &mockAuthEventService{}, sessionSvc, nil, jwt.Minter{})
 		_, err := svc.LoginPublic(context.Background(), "pub-session-limit", correctPassword, strPtr("c1"), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "too many sessions")
@@ -1468,7 +1469,7 @@ func TestLoginPublic_WithSession(t *testing.T) {
 		}
 
 		svc := NewLoginService(gormDB, clientRepo, userRepo, &mockUserTokenRepo{},
-			userIdentityRepo, idpRepo, &mockAuthEventService{}, sessionSvc, nil)
+			userIdentityRepo, idpRepo, &mockAuthEventService{}, sessionSvc, nil, jwt.Minter{})
 		_, err := svc.LoginPublic(context.Background(), "pub-session-create", correctPassword, strPtr("c1"), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create session failed")
@@ -1503,7 +1504,7 @@ func TestLoginPublic_WithSession(t *testing.T) {
 		}
 
 		svc := NewLoginService(gormDB, clientRepo, userRepo, &mockUserTokenRepo{},
-			userIdentityRepo, idpRepo, &mockAuthEventService{}, &mockSessionService{}, nil)
+			userIdentityRepo, idpRepo, &mockAuthEventService{}, &mockSessionService{}, nil, jwt.Minter{})
 		resp, err := svc.LoginPublic(context.Background(), "pub-session-ok", correctPassword, strPtr("c1"), nil)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -1934,7 +1935,7 @@ func TestSMSMFAChallenge(t *testing.T) {
 
 func TestIssueMagicLinkSessionUsesPasswordlessAMR(t *testing.T) {
 	initTestJWTKeysService(t)
-	svc := &loginService{}
+	svc := &loginService{minter: jwt.Minter{}}
 	user := &User{UserID: 1, UserUUID: uuid.New(), Username: "magic-user", Status: shared.StatusActive}
 
 	resp, err := svc.IssueMagicLinkSession(context.Background(), "magic-sub", user, buildActiveClient())

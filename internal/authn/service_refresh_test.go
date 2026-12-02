@@ -47,7 +47,7 @@ func TestRefreshToken(t *testing.T) {
 	})
 
 	t.Run("access token is rejected at refresh endpoint", func(t *testing.T) {
-		access, _, _, err := generateTokenSetWithAuthContext(context.Background(), sub, buildActiveUser(t, "pw"), buildActiveClient(), tokenAuthContext{ACR: jwt.ACRLevel1})
+		access, _, _, err := generateTokenSetWithAuthContext(context.Background(), jwt.Minter{}, sub, buildActiveUser(t, "pw"), buildActiveClient(), tokenAuthContext{ACR: jwt.ACRLevel1})
 		require.NoError(t, err)
 		svc := &loginService{}
 		_, err = svc.RefreshToken(context.Background(), access, "")
@@ -133,6 +133,7 @@ func TestRefreshToken(t *testing.T) {
 		require.NoError(t, err)
 
 		svc := &loginService{
+			minter:         jwt.Minter{},
 			userRepo:       userFound(t),
 			clientRepo:     clientFound,
 			sessionService: &mockSessionService{},
@@ -160,6 +161,7 @@ func TestRefreshToken(t *testing.T) {
 
 		var validated uuid.UUID
 		svc := &loginService{
+			minter:     jwt.Minter{},
 			userRepo:   userFound(t),
 			clientRepo: clientFound,
 			sessionService: &mockSessionService{
@@ -179,6 +181,7 @@ func TestRefreshToken(t *testing.T) {
 		existing := uuid.New().String()
 		var touched bool
 		svc := &loginService{
+			minter:     jwt.Minter{},
 			userRepo:   userFound(t),
 			clientRepo: clientFound,
 			sessionService: &mockSessionService{
@@ -223,6 +226,7 @@ func TestRefreshToken(t *testing.T) {
 			&jwt.RefreshTokenOptions{SessionID: uuid.New().String(), ACR: jwt.ACRLevel2, AuthTime: authTime})
 		require.NoError(t, err)
 		svc := &loginService{
+			minter:         jwt.Minter{},
 			userRepo:       userFound(t),
 			clientRepo:     clientFound,
 			sessionService: &mockSessionService{},
@@ -248,6 +252,7 @@ func TestRefreshToken(t *testing.T) {
 			&jwt.RefreshTokenOptions{SessionID: uuid.New().String(), ACR: jwt.ACRLevel2})
 		require.NoError(t, err)
 		svc := &loginService{
+			minter:         jwt.Minter{},
 			userRepo:       userFound(t),
 			clientRepo:     clientFound,
 			sessionService: &mockSessionService{},
@@ -278,7 +283,7 @@ func TestSessionIDFromAccessToken(t *testing.T) {
 
 	t.Run("extracts sid from a token set", func(t *testing.T) {
 		sid := uuid.New().String()
-		access, _, _, err := generateTokenSetWithAuthContext(context.Background(), "user-sub-1", buildActiveUser(t, "pw"), buildActiveClient(), tokenAuthContext{ACR: jwt.ACRLevel1, SessionID: sid})
+		access, _, _, err := generateTokenSetWithAuthContext(context.Background(), jwt.Minter{}, "user-sub-1", buildActiveUser(t, "pw"), buildActiveClient(), tokenAuthContext{ACR: jwt.ACRLevel1, SessionID: sid})
 		require.NoError(t, err)
 		assert.Equal(t, sid, sessionIDFromAccessToken(access))
 	})

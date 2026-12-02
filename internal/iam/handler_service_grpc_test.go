@@ -219,6 +219,14 @@ func TestServiceGRPCHandler_GetMyPolicyBundle(t *testing.T) {
 	})
 	subjectServiceCtx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
 		Sub:         "core-sub",
+		Service:     "core-sub",
+		SubjectType: "service",
+		ClientID:    "client-2",
+	})
+	// IAM-021: `sub` is a client identifier, never a service name. A token with
+	// sub_type=service but no `svc` (a WIF token before the fix) has no principal.
+	subjectOnlyCtx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+		Sub:         "core-sub",
 		SubjectType: "service",
 		ClientID:    "client-2",
 	})
@@ -276,6 +284,8 @@ func TestServiceGRPCHandler_GetMyPolicyBundle(t *testing.T) {
 		h := NewServiceGRPCHandler(nil, nil, &mockAuthorizationService{})
 		_, err := h.GetMyPolicyBundle(context.Background(), &authv1.GetMyPolicyBundleRequest{})
 		assert.Equal(t, codes.Unauthenticated, status.Code(err))
+		_, err = h.GetMyPolicyBundle(subjectOnlyCtx, &authv1.GetMyPolicyBundleRequest{})
+		assert.Equal(t, codes.Unauthenticated, status.Code(err), "sub must not stand in for svc")
 
 		userCtx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Sub: uuid.NewString()})
 		_, err = h.GetMyPolicyBundle(userCtx, &authv1.GetMyPolicyBundleRequest{})

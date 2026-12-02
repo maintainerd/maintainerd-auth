@@ -60,7 +60,7 @@ func TestAuthorizationHandler_PolicyBundle_SuccessAndNotModified(t *testing.T) {
 		t.Fatalf("status=%d etag=%q cache=%q", w.Code, w.Header().Get("ETag"), w.Header().Get("Cache-Control"))
 	}
 
-	r = middleware.WithJWTClaims(httptest.NewRequest(http.MethodGet, "/services/me/policy-bundle", nil), &middleware.JWTClaims{SubjectType: "service", Sub: "serviceA"})
+	r = middleware.WithJWTClaims(httptest.NewRequest(http.MethodGet, "/services/me/policy-bundle", nil), &middleware.JWTClaims{SubjectType: "service", Sub: "client-x", Service: "serviceA"})
 	r.Header.Set("If-None-Match", `"v1"`)
 	w = httptest.NewRecorder()
 	h.PolicyBundle(w, r)
@@ -209,4 +209,13 @@ func TestAuthorizationHandler_Authorize(t *testing.T) {
 			t.Fatalf("valid MRN status = %d evaluated = %v", w.Code, evaluated)
 		}
 	})
+}
+
+// IAM-021: `sub` on a service token is the client identifier; treating it as a
+// service name let an admin who named a service after a client hand that
+// client's workload the service's policies.
+func TestAuthorizationPrincipal_NoSubFallback(t *testing.T) {
+	if got := authorizationPrincipal(&middleware.JWTClaims{SubjectType: "service", Sub: "client-x"}); got != "" {
+		t.Fatalf("authorizationPrincipal() = %q, want no principal", got)
+	}
 }

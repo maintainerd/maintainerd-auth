@@ -248,8 +248,22 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 		return nil, cerr
 	}
 
+	serviceName, perms, perr := s.workloadPrincipal(ctx, client, audience)
+	if perr != nil {
+		span.RecordError(perr)
+		slog.ErrorContext(ctx, "workload exchange: resolving the client's service principal failed", "client_id", client.ClientID, "error", perr)
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if len(perms) > 0 {
+		if extraClaims == nil {
+			extraClaims = map[string]any{}
+		}
+		extraClaims["permissions"] = perms
+	}
+
 	opts := &jwt.AccessTokenOptions{
 		AccessTokenTTL: time.Duration(ttlSeconds) * time.Second,
+		Service:        serviceName,
 		SubjectType:    "service",
 		AMR:            []string{"wif"},
 		ExtraClaims:    extraClaims,

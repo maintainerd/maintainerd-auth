@@ -349,8 +349,8 @@ func mountCommonMiddleware(r chi.Router, cors func(http.Handler) http.Handler) {
 	r.Use(securityMiddleware.RecoveryMiddleware)
 
 	// Global DoS protection with reasonable limits
-	r.Use(securityMiddleware.RequestSizeLimitMiddleware(10 * 1024 * 1024)) // 10MB global limit
-	r.Use(securityMiddleware.TimeoutMiddleware(60 * time.Second))          // 60s global timeout
+	r.Use(securityMiddleware.RequestSizeLimitMiddleware(1 << 20)) // 1 MiB; multipart upload routes get their own cap
+	r.Use(securityMiddleware.TimeoutMiddleware(60 * time.Second)) // 60s global timeout
 
 	// CORS allow-list and Content-Type enforcement
 	r.Use(cors)

@@ -88,13 +88,23 @@ func SecurityContextMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// RequestSizeLimitMiddleware limits request body size for DoS protection
+// MaxUploadBodyBytes caps the multipart upload routes (isMultipartPath); their
+// handlers apply their own, tighter limit (the avatar is 2 MiB).
+const MaxUploadBodyBytes = 10 << 20
+
+// RequestSizeLimitMiddleware limits request body size for DoS protection.
+// JSON and form bodies get maxBytes; only the multipart upload routes get
+// MaxUploadBodyBytes, so one upload route no longer sets the budget of every
+// unauthenticated JSON endpoint (PLT-022).
 // Complies with SOC2 CC6.1 and ISO27001 A.13.1.1
 func RequestSizeLimitMiddleware(maxBytes int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Limit request body size (default 1MB for auth endpoints)
-			r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+			limit := maxBytes
+			if isMultipartPath(r.URL.Path) {
+				limit = MaxUploadBodyBytes
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 
 			next.ServeHTTP(w, r)
 		})

@@ -28,7 +28,9 @@ func TestWebhookDestinationRoutesRequireStepUp(t *testing.T) {
 	const issuer = "https://auth.webhook-stepup.test"
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
-	prevPriv, prevPub := config.JWTPrivateKey, config.JWTPublicKey
+	prevPriv, prevPub, prevHost := config.JWTPrivateKey, config.JWTPublicKey, config.AppPublicHostname
+	// Only the configured issuer is accepted (TOK-013), so the test's issuer is it.
+	config.AppPublicHostname = issuer
 	config.JWTPrivateKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
 	config.JWTPublicKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PUBLIC KEY", Bytes: x509.MarshalPKCS1PublicKey(&priv.PublicKey)})
 	require.NoError(t, jwt.InitJWTKeys())
@@ -36,7 +38,7 @@ func TestWebhookDestinationRoutesRequireStepUp(t *testing.T) {
 	t.Cleanup(func() {
 		jwt.ResetAcceptedIssuers()
 		jwt.ResetJWTKeys()
-		config.JWTPrivateKey, config.JWTPublicKey = prevPriv, prevPub
+		config.JWTPrivateKey, config.JWTPublicKey, config.AppPublicHostname = prevPriv, prevPub, prevHost
 	})
 
 	token, err := jwt.GenerateAccessTokenWithOptions(uuid.NewString(), "openid", issuer, issuer, "console", "provider-1",

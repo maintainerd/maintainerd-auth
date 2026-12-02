@@ -151,6 +151,15 @@ func attemptOnce(
 
 	timestamp := time.Now().Unix()
 	secret := crypto.SafeDecryptAtRest(ep.SecretEncrypted)
+	if secret == "" {
+		// Undecryptable (wrong or rotated-out key). Signing with an empty HMAC key
+		// sends a payload no receiver can verify, and retrying cannot fix it, so
+		// dead-letter without counting it against the endpoint (PLT-018).
+		slog.Error("webhook: signing secret could not be decrypted; delivery not sent",
+			"endpoint_id", ep.WebhookEndpointID, "delivery_id", history.DeliveryHistoryUUID)
+		_ = historyRepo.MoveToDeadLetter(history.DeliveryHistoryID, "webhook signing secret could not be decrypted")
+		return
+	}
 	sig := computeWebhookSignature(secret, timestamp, body)
 	timeout := time.Duration(ep.TimeoutSeconds) * time.Second
 

@@ -1731,7 +1731,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /authorize/:
+  /authorize:
     post:
       tags: [IAM]
       summary: Evaluate a service-to-service authorization decision

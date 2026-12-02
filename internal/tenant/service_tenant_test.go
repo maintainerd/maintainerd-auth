@@ -375,6 +375,32 @@ func TestTenantService_SetStatusByUUID(t *testing.T) {
 // TenantService.SetStatusByUUID – additional branches
 // ---------------------------------------------------------------------------
 
+// TEN-010: suspending a tenant ends its sessions and OAuth refresh tokens in
+// the same transaction; reactivating revokes nothing.
+func TestTenantService_SetStatusByUUID_RevokesSessionsOnSuspend(t *testing.T) {
+	repo := &mockTenantRepo{findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return newTenant(7, "acme"), nil }}
+
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE user_sessions SET revoked_at = now\(\), revoked_reason = \$1 WHERE tenant_id = \$2 AND revoked_at IS NULL`).
+		WithArgs(shared.SessionRevokeAdmin, int64(7)).WillReturnResult(sqlmock.NewResult(0, 3))
+	mock.ExpectExec(`UPDATE oauth_refresh_tokens SET is_revoked = TRUE, revoked_at = now\(\) WHERE tenant_id = \$1 AND is_revoked = FALSE`).
+		WithArgs(int64(7)).WillReturnResult(sqlmock.NewResult(0, 2))
+	mock.ExpectCommit()
+	svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+	_, err := svc.SetStatusByUUID(context.Background(), uuid.New(), "suspended")
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+
+	db, mock = newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	svc = NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+	_, err = svc.SetStatusByUUID(context.Background(), uuid.New(), shared.StatusActive)
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestTenantService_SetStatusByUUID_Extra(t *testing.T) {
 	tenantUUID := uuid.New()
 

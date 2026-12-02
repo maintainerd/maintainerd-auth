@@ -249,9 +249,17 @@ func wrongTenantHost(client *Client, redirectURI string) *apperror.OAuthError {
 }
 
 // Authorize implements OAuthAuthorizeService.
-func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthorizeRequestDTO, userID int64, tenantID int64) (*OAuthAuthorizeResult, *apperror.OAuthError) {
+func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthorizeRequestDTO, userID int64, tenantID int64) (_ *OAuthAuthorizeResult, oerr *apperror.OAuthError) {
 	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.authorize")
 	defer span.End()
+	// Once client and redirect_uri are known good, errors go to the client
+	// (OAU-013); before that, they stay on the login page.
+	redirectValid := false
+	defer func() {
+		if oerr != nil && redirectValid {
+			oerr = rpError(oerr, req)
+		}
+	}()
 	span.SetAttributes(
 		attribute.String("oauth.client_id", req.ClientID),
 		attribute.String("oauth.response_type", req.ResponseType),
@@ -291,6 +299,13 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 		span.SetStatus(codes.Error, "client tenant mismatch")
 		return nil, apperror.NewOAuthInvalidRequest("unknown client_id")
 	}
+
+	// Validate redirect_uri against registered URIs.
+	if oerr := s.validateRedirectURI(client, req.RedirectURI); oerr != nil {
+		span.SetStatus(codes.Error, "invalid redirect_uri")
+		return nil, oerr
+	}
+	redirectValid = true
 
 	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(s.securitySettingRepo, client).RequirePKCE); oerr != nil {
 		span.SetStatus(codes.Error, "pkce invalid")
@@ -347,12 +362,6 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 
 	if oerr := validateClientAllowedScopes(client, req.Scope); oerr != nil {
 		span.SetStatus(codes.Error, "scope not allowed")
-		return nil, oerr
-	}
-
-	// Validate redirect_uri against registered URIs.
-	if oerr := s.validateRedirectURI(client, req.RedirectURI); oerr != nil {
-		span.SetStatus(codes.Error, "invalid redirect_uri")
 		return nil, oerr
 	}
 
@@ -416,6 +425,23 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	return &OAuthAuthorizeResult{
 		RedirectURI: redirectURI,
 	}, nil
+}
+
+// rpError addresses an authorization error to the client's redirect_uri (RFC
+// 6749 §4.1.2.1). Errors the hosted login resolves itself (log in, step up)
+// stay with it, except under prompt=none, which must never show UI; a server
+// fault is never forwarded (OAU-013).
+func rpError(oerr *apperror.OAuthError, req OAuthAuthorizeRequestDTO) *apperror.OAuthError {
+	switch oerr.Code {
+	case "server_error":
+		return oerr
+	case "login_required", "step_up_required":
+		if req.Prompt != "none" {
+			return oerr
+		}
+	}
+	oerr.RedirectTo = oerr.RedirectURI(req.RedirectURI, req.State)
+	return oerr
 }
 
 // acrSatisfies reports whether a session at acr meets a requested value. This

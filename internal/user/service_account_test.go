@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -616,6 +617,40 @@ func TestAccountService_DeleteAccount(t *testing.T) {
 	})
 }
 
+// exportRecordsDB answers each accountExportSources query with one row.
+func exportRecordsDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	gdb, mock := newMockGormDB(t)
+	for _, src := range accountExportSources {
+		mock.ExpectQuery(`FROM "` + src.table + `" WHERE ` + src.userColumn + ` = \$1`).
+			WillReturnRows(sqlmock.NewRows([]string{"category_row"}).AddRow(src.key))
+	}
+	t.Cleanup(func() { assert.NoError(t, mock.ExpectationsWereMet()) })
+	return gdb
+}
+
+// IDP-021: the export covers every personal-data category, and the column
+// inventory never selects secret material.
+func TestAccountService_ExportAccountData_AllCategoriesNoSecrets(t *testing.T) {
+	svc := newAccountSvc(&mockUserRepo{findByIDFn: func(_ any, _ ...string) (*User, error) {
+		return &User{UserID: 42, UserUUID: uuid.New(), Username: "alice", IsEmailVerified: true}, nil
+	}})
+	svc.db = exportRecordsDB(t)
+	data, err := svc.ExportAccountData(context.Background(), 42)
+	require.NoError(t, err)
+	assert.True(t, data.IsEmailVerified)
+	for _, key := range []string{"identities", "profiles", "sessions", "consents", "trusted_devices",
+		"mfa_totp", "mfa_webauthn", "mfa_phones", "mfa_emails", "account_link_requests", "oauth_consents", "auth_events"} {
+		require.Len(t, data.Records[key], 1, key)
+	}
+	for _, src := range accountExportSources {
+		cols := strings.ToLower(src.columns)
+		for _, secret := range []string{"password", "secret,", "public_key", "token", "hash", "code", "provider_claims"} {
+			assert.NotContains(t, cols, secret, src.table)
+		}
+	}
+}
+
 func TestAccountService_ExportAccountData(t *testing.T) {
 	userID := int64(42)
 	userUUID := uuid.New()
@@ -641,6 +676,7 @@ func TestAccountService_ExportAccountData(t *testing.T) {
 				}, nil
 			},
 		})
+		svc.db = exportRecordsDB(t)
 		data, err := svc.ExportAccountData(context.Background(), userID)
 		require.NoError(t, err)
 		assert.Equal(t, "alice", data.Username)
@@ -662,6 +698,7 @@ func TestAccountService_ExportAccountData(t *testing.T) {
 				}, nil
 			},
 		})
+		svc.db = exportRecordsDB(t)
 		data, err := svc.ExportAccountData(context.Background(), userID)
 		require.NoError(t, err)
 		assert.Equal(t, "alice", data.Username)

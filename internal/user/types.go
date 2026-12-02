@@ -49,14 +49,29 @@ type AccountDeleteDTO struct {
 
 // AccountExportDTO is the response payload for account data export.
 type AccountExportDTO struct {
-	UserUUID  string      `json:"user_id"`
-	Username  string      `json:"username"`
-	Email     string      `json:"email"`
-	Phone     string      `json:"phone"`
-	CreatedAt time.Time   `json:"created_at"`
-	Profile   interface{} `json:"profile,omitempty"`
-	Roles     []string    `json:"roles"`
-	Settings  interface{} `json:"settings,omitempty"`
+	// SchemaVersion lets a consumer of the machine-readable export detect
+	// shape changes.
+	SchemaVersion   string         `json:"schema_version"`
+	UserUUID        string         `json:"user_id"`
+	Username        string         `json:"username"`
+	Email           string         `json:"email"`
+	Phone           string         `json:"phone"`
+	IsEmailVerified bool           `json:"is_email_verified"`
+	EmailVerifiedAt *time.Time     `json:"email_verified_at,omitempty"`
+	IsPhoneVerified bool           `json:"is_phone_verified"`
+	PhoneVerifiedAt *time.Time     `json:"phone_verified_at,omitempty"`
+	ExternalID      *string        `json:"external_id,omitempty"`
+	Metadata        datatypes.JSON `json:"metadata,omitempty"`
+	LastLoginAt     *time.Time     `json:"last_login_at,omitempty"`
+	CreatedAt       time.Time      `json:"created_at"`
+	Profile         interface{}    `json:"profile,omitempty"`
+	Roles           []string       `json:"roles"`
+	Settings        interface{}    `json:"settings,omitempty"`
+	// Records holds every other personal-data category, keyed by category
+	// (identities, profiles, sessions, consents, devices, MFA enrolments,
+	// account-link requests, OAuth consents, recent auth events). Secrets are
+	// never selected (IDP-021).
+	Records map[string][]map[string]any `json:"records"`
 }
 
 // SendPhoneVerificationDTO is the request to send an SMS OTP to verify a phone number.

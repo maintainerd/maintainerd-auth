@@ -174,12 +174,13 @@ func TestSafeDecryptAtRest(t *testing.T) {
 		assert.Equal(t, "", SafeDecryptAtRest(""))
 	})
 
-	t.Run("returns original value on decrypt failure", func(t *testing.T) {
+	// PLT-018: undecryptable input is never handed back as the secret.
+	t.Run("returns empty on decrypt failure", func(t *testing.T) {
 		DecryptAtRest = func(ciphertext string) (string, error) {
 			return "", errors.New("decrypt error")
 		}
 		result := SafeDecryptAtRest("corrupted-data")
-		assert.Equal(t, "corrupted-data", result)
+		assert.Equal(t, "", result)
 	})
 }
 
@@ -309,13 +310,13 @@ func TestAtRestKeyRotation(t *testing.T) {
 		assert.Empty(t, SafeDecryptAtRest(oldCiphertext))
 	})
 
-	// Rows written before encryption existed hold plaintext and are untagged, so they
-	// keep passing through.
-	t.Run("legacy plaintext still passes through", func(t *testing.T) {
+	// PLT-018: an untagged plaintext value is not accepted as a secret; a
+	// database writer could otherwise plant one.
+	t.Run("untagged plaintext is refused", func(t *testing.T) {
 		config.AppEncryptionKey = newKey
 		config.AppEncryptionPreviousKeys = nil
 
-		assert.Equal(t, "legacy-plaintext", SafeDecryptAtRest("legacy-plaintext"))
+		assert.Empty(t, SafeDecryptAtRest("legacy-plaintext"))
 	})
 
 	// Values written by the pre-tag format are a bare base64 blob; they must still

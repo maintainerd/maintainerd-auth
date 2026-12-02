@@ -512,7 +512,7 @@ func TestMFAService_FinishTOTPEnrollment(t *testing.T) {
 		events := &mockAuthEventService{}
 		svc := &mfaService{
 			db:                db,
-			mfaTotpRepo:       &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: secret, IsEnabled: false}},
+			mfaTotpRepo:       &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: false}},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
 			authEventService:  events,
 		}
@@ -535,11 +535,11 @@ func TestMFAService_FinishTOTPEnrollment(t *testing.T) {
 	}{
 		{name: "lookup error", repoErr: errors.New("db down"), wantErr: "TOTP secret lookup failed"},
 		{name: "no pending record", wantErr: "no pending TOTP enrollment found"},
-		{name: "already enabled", record: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, wantErr: "no pending TOTP enrollment found"},
-		{name: "invalid code", record: &UserMFATOTPSecret{Secret: secret}, wantErr: "invalid TOTP code"},
-		{name: "enable error", record: &UserMFATOTPSecret{Secret: secret}, enable: errors.New("db down"), wantErr: "failed to enable TOTP"},
-		{name: "user update error", record: &UserMFATOTPSecret{Secret: secret}, dbErr: true, wantErr: "failed to update user MFA status"},
-		{name: "backup code delete error", record: &UserMFATOTPSecret{Secret: secret}, wantErr: "failed to delete existing backup codes"},
+		{name: "already enabled", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, wantErr: "no pending TOTP enrollment found"},
+		{name: "invalid code", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret)}, wantErr: "invalid TOTP code"},
+		{name: "enable error", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret)}, enable: errors.New("db down"), wantErr: "failed to enable TOTP"},
+		{name: "user update error", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret)}, dbErr: true, wantErr: "failed to update user MFA status"},
+		{name: "backup code delete error", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret)}, wantErr: "failed to delete existing backup codes"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -589,13 +589,13 @@ func TestMFAService_VerifyTOTP(t *testing.T) {
 		want     bool
 		wantErr  string
 	}{
-		{name: "valid code accepted", record: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, accepted: true, code: code, want: true},
-		{name: "replay rejected without error", record: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, accepted: false, code: code, want: false},
-		{name: "invalid code", record: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, code: "000000", want: false},
+		{name: "valid code accepted", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, accepted: true, code: code, want: true},
+		{name: "replay rejected without error", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, accepted: false, code: code, want: false},
+		{name: "invalid code", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, code: "000000", want: false},
 		{name: "lookup error", repoErr: errors.New("db down"), wantErr: "TOTP lookup failed"},
-		{name: "not enabled", record: &UserMFATOTPSecret{Secret: secret, IsEnabled: false}, wantErr: "TOTP is not enabled"},
-		{name: "mark step error", record: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, code: code, markErr: errors.New("db down"), wantErr: "failed to update TOTP last-used step"},
-		{name: "invalid secret", record: &UserMFATOTPSecret{Secret: "%", IsEnabled: true}, code: code, wantErr: "invalid TOTP code"},
+		{name: "not enabled", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: false}, wantErr: "TOTP is not enabled"},
+		{name: "mark step error", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, code: code, markErr: errors.New("db down"), wantErr: "failed to update TOTP last-used step"},
+		{name: "invalid secret", record: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, "%"), IsEnabled: true}, code: code, wantErr: "invalid TOTP code"},
 	}
 
 	for _, tt := range tests {
@@ -618,7 +618,7 @@ func TestMFAService_VerifyTOTP(t *testing.T) {
 		original := checkMFARateLimit
 		t.Cleanup(func() { checkMFARateLimit = original })
 		checkMFARateLimit = func(string) error { return errors.New("locked") }
-		svc := &mfaService{mfaTotpRepo: &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}}}
+		svc := &mfaService{mfaTotpRepo: &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}}}
 
 		_, err := svc.VerifyTOTP(t.Context(), mfaTestUserID, code)
 
@@ -1260,7 +1260,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		svc := &mfaService{
 			minter:           stepUpMint,
 			userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
-			mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, markAccepted: true},
+			mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
 			authEventService: &mockAuthEventService{},
 		}
 		got, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "totp", Code: code}, mfaTestUserID)
@@ -1402,7 +1402,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		svc := &mfaService{
 			minter:           stepUpMint,
 			userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
-			mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, markAccepted: true},
+			mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
 			authEventService: &mockAuthEventService{},
 		}
 

@@ -17,7 +17,7 @@ func (s *stubMaintenanceReader) GetMaintenanceConfig(_ context.Context, tenantID
 	return s.cfgByTenant[tenantID], nil
 }
 
-func runAuthMaintenance(reader TenantMaintenanceReader, resolver TenantSlugResolver, host string) (*httptest.ResponseRecorder, bool) {
+func runAuthMaintenance(reader TenantMaintenanceReader, resolver TenantGateResolver, host string) (*httptest.ResponseRecorder, bool) {
 	nextCalled := false
 	h := AuthEndpointMaintenanceMiddleware(reader, resolver)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		nextCalled = true

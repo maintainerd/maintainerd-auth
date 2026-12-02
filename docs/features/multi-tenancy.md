@@ -62,7 +62,7 @@ Without `?domain`, `GET /tenant` returns the **system tenant** public projection
 
 `tenant_settings` holds one JSONB row per tenant with three config sections — `rate_limit_config`, `audit_config`, `maintenance_config` — auto-created with defaults on first read (`getOrCreate`, `service_setting.go:205`). Updates **merge** incoming keys over the stored JSONB rather than replacing the column, so saving one console form never drops another form's keys (`service_setting.go:165`). These feed public-port middleware:
 
-- **Maintenance** (`middleware/maintenance.go`) — when a tenant's window is active, requests get `503 maintenance_mode` (with `Retry-After` when a scheduled end is known). Health probes are excluded. A pre-auth variant gates the **identity** surface only, so operators can always reach the console to lift it.
+- **Maintenance** (`middleware/maintenance.go`) — when a tenant's window is active, requests get `503 maintenance_mode` (with `Retry-After` when a scheduled end is known). Health probes are excluded. A pre-auth variant gates the credential and OAuth surface for the tenant the request authenticates against; the tenant's console client and console host stay open, so operators can always reach the console to lift it.
 - **Rate limit** — `TenantRequestRateLimitMiddleware` consumes `rate_limit_config` (Redis-backed).
 - **IP restriction** — see below.
 
@@ -71,13 +71,13 @@ Without `?domain`, `GET /tenant` returns the **system tenant** public projection
 `ip_restriction_rules` are tenant-scoped `allow`/`deny` rules over an `INET` address (IPv4/IPv6/CIDR), managed via CRUD under `/ip-restriction-rules` (`internal/secpolicy/routes.go:11`). Two middlewares enforce them (`middleware/ip_restriction.go`):
 
 - **Post-auth** (`TenantIPRestrictionMiddleware`) uses the session's `auth.Tenant` and **fails open** on a cold load error — an authenticated user mid-session isn't ejected by a store blip.
-- **Pre-auth** (`AuthEndpointIPRestrictionMiddleware`) covers the credential surface (login, register, reset, SMS, magic link). The enforcement tenant is derived **strictly from the request's subdomain** (never the body/`client_id`), and it **fails closed** (`503`) when a resolved tenant's rules can't be loaded — a tenant that may restrict logins must not be reachable unverified.
+- **Pre-auth** (`AuthEndpointIPRestrictionMiddleware`) covers the credential surface (login, register, reset, SMS, magic link, recovery) and the whole `/oauth` surface (token, PAR, device authorization, CIBA, authorize). It enforces the rules of **every tenant the request names**: the owner of each `client_id` it carries (HTTP Basic, query, form or JSON body) plus its trusted subdomain tenant (`gateTenants`, `middleware/request_tenant.go`). Keying on the host alone let any caller off the tenant's subdomain skip it (TEN-001). It **fails closed** (`503`) when a tenant or its rules can't be loaded — a tenant that may restrict logins must not be reachable unverified.
 
 Evaluation (`ipAllowed`, `ip_restriction.go:136`): a matching `deny` blocks; if any `allow` rules exist the IP must match one; a deny-only policy allows non-matching IPs; no rules ⇒ open.
 
 ### Lifecycle status gate
 
-`AuthEndpointTenantStatusMiddleware` (`middleware/tenant_status.go`) refuses end-user authentication for a tenant whose status isn't `active`, returning `403 tenant_unavailable`. It gates the identity surface only, resolves status by subdomain slug, passes through unknown hosts, and **fails closed** on a resolver error. It deliberately doesn't distinguish suspended/inactive/unknown, to avoid disclosing tenant lifecycle state to anonymous callers.
+`AuthEndpointTenantStatusMiddleware` (`middleware/tenant_status.go`) refuses end-user authentication for a tenant whose status isn't `active`, returning `403 tenant_unavailable`. It resolves the same tenants as the pre-auth IP gate (every `client_id`'s owner plus the subdomain tenant), leaves the tenant's console client and console host open for operators, passes through identities that name no tenant, and **fails closed** on a resolver error. It deliberately doesn't distinguish suspended/inactive/unknown, to avoid disclosing tenant lifecycle state to anonymous callers.
 
 ### Token binding (id ↔ uuid)
 

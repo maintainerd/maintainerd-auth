@@ -11,19 +11,29 @@ import (
 )
 
 type stubTenantStatusResolver struct {
-	statusBySlug map[string]string
-	err          error
+	statusBySlug   map[string]string
+	statusByClient map[string]string
+	console        map[string]bool
+	err            error
 }
 
-func (s *stubTenantStatusResolver) ResolveTenantStatusBySlug(_ context.Context, slug string) (string, bool, error) {
+func (s *stubTenantStatusResolver) ResolveTenantBySlug(_ context.Context, slug string) (GateTenant, bool, error) {
 	if s.err != nil {
-		return "", false, s.err
+		return GateTenant{}, false, s.err
 	}
 	status, ok := s.statusBySlug[slug]
-	return status, ok, nil
+	return GateTenant{ID: 1, Status: status}, ok, nil
 }
 
-func runTenantStatus(resolver TenantStatusResolver, host string) (*httptest.ResponseRecorder, bool) {
+func (s *stubTenantStatusResolver) ResolveTenantByClientID(_ context.Context, clientID string) (GateTenant, bool, error) {
+	if s.err != nil {
+		return GateTenant{}, false, s.err
+	}
+	status, ok := s.statusByClient[clientID]
+	return GateTenant{ID: 1, Status: status, Console: s.console[clientID]}, ok, nil
+}
+
+func runTenantStatus(resolver TenantGateResolver, host string) (*httptest.ResponseRecorder, bool) {
 	nextCalled := false
 	h := AuthEndpointTenantStatusMiddleware(resolver)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		nextCalled = true

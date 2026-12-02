@@ -9,7 +9,6 @@ import (
 	"time"
 
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 const (
@@ -60,18 +59,19 @@ func TenantMaintenanceMiddleware(reader TenantMaintenanceReader) func(http.Handl
 
 // AuthEndpointMaintenanceMiddleware applies a tenant's maintenance window to the
 // PRE-AUTH credential surface (login, register, password reset, SMS, magic
-// link), keyed on the request's subdomain tenant — the same host-based resolver
-// the pre-auth IP-restriction middleware uses. Without this, a tenant in
-// maintenance could still authenticate and would only hit the 503 wall on the
+// link, recovery, OAuth token/PAR/device/CIBA/authorize). Without this, a tenant
+// in maintenance could still authenticate and would only hit the 503 wall on the
 // first authenticated call; during a DB migration the login writes themselves
 // (sessions, lockout, refresh tokens) are exactly what the window means to
 // freeze.
 //
-// It enforces ONLY on the identity (end-user) surface. Admin logins on the
-// console surface are never blocked, so an operator can always sign in to the
-// console to lift maintenance — the toggle itself lives on the VPN-only internal
-// API, but this keeps the console login path clear regardless.
-func AuthEndpointMaintenanceMiddleware(reader TenantMaintenanceReader, resolver TenantSlugResolver) func(http.Handler) http.Handler {
+// The tenants checked are the ones the request authenticates against (every
+// client it names) and its trusted request host (see gateTenants), so a caller
+// off the tenant's subdomain is gated too (TEN-001). The operator path — the
+// tenant's console client or console host — is never blocked, so an operator
+// can always sign in to the console to lift maintenance. A failure to resolve
+// the request's tenants fails closed.
+func AuthEndpointMaintenanceMiddleware(reader TenantMaintenanceReader, resolver TenantGateResolver) func(http.Handler) http.Handler {
 	configCache := newTenantMaintenanceConfigCache(tenantMaintenanceConfigCacheTTL)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -80,31 +80,28 @@ func AuthEndpointMaintenanceMiddleware(reader TenantMaintenanceReader, resolver 
 				return
 			}
 
-			rt := ResolveRequestTenantTrusted(r)
-			// Only end-user (identity) logins are gated; console/admin logins are
-			// never blocked so operators can always reach the console.
-			if !rt.OK || rt.Surface != shared.FrontendSurfaceIdentity {
-				next.ServeHTTP(w, r)
+			r, tenants, err := gateTenants(r, resolver)
+			if err != nil {
+				resp.Error(w, http.StatusServiceUnavailable, "Access temporarily unavailable")
 				return
 			}
-
-			tenantID, ok, err := resolver.ResolveTenantIDBySlug(r.Context(), rt.Slug)
-			if err != nil || !ok {
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			cfg := configCache.get(r.Context(), reader, tenantID)
-			if cfg == nil || !cfg.isActive(time.Now()) {
-				next.ServeHTTP(w, r)
-				return
-			}
-			if cfg.ScheduledEnd != nil && time.Now().Before(*cfg.ScheduledEnd) {
-				if retryAfter := int(time.Until(*cfg.ScheduledEnd).Seconds()); retryAfter > 0 {
-					w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			for _, t := range tenants {
+				if t.Console {
+					continue
 				}
+				cfg := configCache.get(r.Context(), reader, t.ID)
+				if cfg == nil || !cfg.isActive(time.Now()) {
+					continue
+				}
+				if cfg.ScheduledEnd != nil && time.Now().Before(*cfg.ScheduledEnd) {
+					if retryAfter := int(time.Until(*cfg.ScheduledEnd).Seconds()); retryAfter > 0 {
+						w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+					}
+				}
+				resp.ErrorWithCode(w, http.StatusServiceUnavailable, "maintenance_mode", cfg.Message)
+				return
 			}
-			resp.ErrorWithCode(w, http.StatusServiceUnavailable, "maintenance_mode", cfg.Message)
+			next.ServeHTTP(w, r)
 		})
 	}
 }

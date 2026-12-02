@@ -28,16 +28,26 @@ func (s *stubIPReader) GetActiveIPRestrictions(_ context.Context, tenantID int64
 }
 
 type stubSlugResolver struct {
-	idBySlug map[string]int64
-	err      error
+	idBySlug   map[string]int64
+	idByClient map[string]int64
+	console    map[string]bool // client IDs that are the tenant's console client
+	err        error
 }
 
-func (s *stubSlugResolver) ResolveTenantIDBySlug(_ context.Context, slug string) (int64, bool, error) {
+func (s *stubSlugResolver) ResolveTenantBySlug(_ context.Context, slug string) (GateTenant, bool, error) {
 	if s.err != nil {
-		return 0, false, s.err
+		return GateTenant{}, false, s.err
 	}
 	id, ok := s.idBySlug[slug]
-	return id, ok, nil
+	return GateTenant{ID: id, Status: "active"}, ok, nil
+}
+
+func (s *stubSlugResolver) ResolveTenantByClientID(_ context.Context, clientID string) (GateTenant, bool, error) {
+	if s.err != nil {
+		return GateTenant{}, false, s.err
+	}
+	id, ok := s.idByClient[clientID]
+	return GateTenant{ID: id, Status: "active", Console: s.console[clientID]}, ok, nil
 }
 
 func authEndpointRequest(host string) *http.Request {
@@ -48,7 +58,7 @@ func authEndpointRequest(host string) *http.Request {
 	return r
 }
 
-func runAuthEndpoint(reader TenantIPRestrictionReader, resolver TenantSlugResolver, r *http.Request) (*httptest.ResponseRecorder, bool) {
+func runAuthEndpoint(reader TenantIPRestrictionReader, resolver TenantGateResolver, r *http.Request) (*httptest.ResponseRecorder, bool) {
 	nextCalled := false
 	h := AuthEndpointIPRestrictionMiddleware(reader, resolver)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		nextCalled = true
@@ -61,7 +71,7 @@ func runAuthEndpoint(reader TenantIPRestrictionReader, resolver TenantSlugResolv
 func TestAuthEndpointIPRestriction(t *testing.T) {
 	withTenantBases(t)
 
-	t.Run("unrecognized host: nothing to enforce, allowed through", func(t *testing.T) {
+	t.Run("no client and unrecognized host: nothing to enforce, allowed through", func(t *testing.T) {
 		reader := &stubIPReader{}
 		resolver := &stubSlugResolver{idBySlug: map[string]int64{"acme": 1}}
 		_, next := runAuthEndpoint(reader, resolver, authEndpointRequest("random.other.com"))

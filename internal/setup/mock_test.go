@@ -251,6 +251,7 @@ func (m *mockTenantRepo) SetStatusByUUID(id uuid.UUID, status string) error {
 	}
 	return nil
 }
+func (m *mockTenantRepo) PolicyReferencesSlug(string) (bool, error) { return false, nil }
 func (m *mockTenantRepo) SetSystemStatusByUUID(id uuid.UUID, isSystem bool) error {
 	if m.setSystemStatusByUUIDFn != nil {
 		return m.setSystemStatusByUUIDFn(id, isSystem)

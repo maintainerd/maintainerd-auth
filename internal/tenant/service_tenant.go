@@ -2,6 +2,7 @@ package tenant
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -196,6 +197,9 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 		if existingTenant != nil {
 			return apperror.NewConflict(name + " tenant already exists")
 		}
+		if err := refuseSlugNamedByPolicies(txTenantRepo, name); err != nil {
+			return err
+		}
 
 		// A tenant becomes complete only after its first owner is assigned.
 		// The baseline is seeded here, but ownership is a separate privileged
@@ -299,6 +303,16 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 			}
 			if existingTenant != nil {
 				return apperror.NewConflict(name + " tenant already exists")
+			}
+			if err := refuseSlugNamedByPolicies(txTenantRepo, name); err != nil {
+				return err
+			}
+			// Its own MRN grants name the old slug; a rename would orphan them,
+			// and a later tenant taking the old slug would inherit them.
+			if named, err := txTenantRepo.PolicyReferencesSlug(tenant.Name); err != nil {
+				return err
+			} else if named {
+				return apperror.NewValidation("policies grant MRN resources of tenant " + strconv.Quote(tenant.Name) + "; update or remove them before renaming the tenant")
 			}
 		}
 
@@ -548,4 +562,18 @@ func validateTenantAccessByID(actor AccessActor, targetTenantID int64) error {
 	}
 
 	return apperror.NewForbidden("access denied: user does not have access to this tenant")
+}
+
+// refuseSlugNamedByPolicies refuses a slug that existing MRN policy grants
+// already name (IAM-015). Grants are stored and matched by slug, so a tenant
+// taking it would inherit grants written about another tenant.
+func refuseSlugNamedByPolicies(repo TenantRepository, slug string) error {
+	named, err := repo.PolicyReferencesSlug(slug)
+	if err != nil {
+		return err
+	}
+	if named {
+		return apperror.NewConflict("tenant name " + strconv.Quote(slug) + " is named by existing policy grants and cannot be used")
+	}
+	return nil
 }

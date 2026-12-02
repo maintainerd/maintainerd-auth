@@ -82,7 +82,7 @@ SAML SP-initiated and IdP-honoring **Single Logout** is also implemented — `GE
 3. **Registration policy.** New-account creation also honors the tenant registration policy: `blocked_email_domains` is a hard block, and a closed directory (`self_registration_enabled = false`) refuses social/federated creation. (The self-signup *allowlist* is deliberately not applied — federation is a separate admin-configured trust path.)
 4. A new `User` (status active) is created with a stable **built-in system identity** (keyed to the tenant's system IdP, not the provider string) plus the external `user_identities` row (`provisioning_source = "jit"`), and the tenant default role is assigned.
 
-**Email-verified trust** (`resolveFederatedEmailVerified`): an explicit upstream `email_verified` is honored verbatim; when omitted, the email is trusted only for `enterprise` and `saml` provider types (admin-configured single-org trust anchors), never for social providers. For SAML specifically, an asserted email is treated as verified only when its domain is on the provider's configured `email_domains` allow-list (`HandleSAMLResponse` / `samlEmailDomainAllowed`).
+**Email-verified trust** (`resolveFederatedEmailVerified`): an explicit upstream `email_verified` is honored verbatim; when omitted, the email is trusted only for `enterprise` providers (admin-configured single-org trust anchors), never for social or Microsoft providers. For SAML, an asserted email is treated as verified only when its domain is on the provider's configured `email_domains` allow-list (`HandleSAMLResponse` / `samlEmailDomainAllowed`).
 
 ### Account linking
 

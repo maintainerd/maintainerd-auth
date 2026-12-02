@@ -172,7 +172,9 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 		if domErr != nil {
 			return nil, apperror.NewInternal("email domain lookup failed", domErr)
 		}
-		meta.EmailVerified = samlEmailDomainAllowed(email, allowed)
+		// Present: the allow-list is the whole answer for SAML, never the
+		// provider-type fallback in resolveFederatedEmailVerified (IDP-010).
+		meta.EmailVerified, meta.EmailVerifiedPresent = samlEmailDomainAllowed(email, allowed), true
 	}
 
 	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(rs.ClientID, idp.Identifier)

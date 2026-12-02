@@ -2892,11 +2892,17 @@ func TestResolveFederatedEmailVerified(t *testing.T) {
 		IdentityMetadata{Email: "u@x.com", EmailVerified: false, EmailVerifiedPresent: true}),
 		"explicit email_verified=false must be respected even for enterprise")
 
-	// Omitted claim (Entra/Okta/SAML): trust enterprise + SAML, not social.
+	// Omitted claim (Entra/Okta): trust enterprise, not social.
 	assert.True(t, resolveFederatedEmailVerified(enterprise, "u@x.com",
 		IdentityMetadata{Email: "u@x.com"}), "enterprise provider that omits the claim → trust the email")
-	assert.True(t, resolveFederatedEmailVerified(saml, "u@x.com",
-		IdentityMetadata{Email: "u@x.com"}), "SAML provider that omits the claim → trust the email")
+	// IDP-010: SAML trust comes only from the email_domains allow-list, which
+	// HandleSAMLResponse records as an explicit answer.
+	assert.False(t, resolveFederatedEmailVerified(saml, "u@x.com",
+		IdentityMetadata{Email: "u@x.com"}), "SAML with no allow-list answer → do NOT trust")
+	assert.False(t, resolveFederatedEmailVerified(saml, "u@x.com",
+		IdentityMetadata{Email: "u@x.com", EmailVerified: false, EmailVerifiedPresent: true}), "SAML domain off the allow-list → not verified")
+	assert.True(t, resolveFederatedEmailVerified(saml, "u@corp.example",
+		IdentityMetadata{Email: "u@corp.example", EmailVerified: true, EmailVerifiedPresent: true}), "SAML allow-listed domain → verified")
 	assert.False(t, resolveFederatedEmailVerified(social, "u@x.com",
 		IdentityMetadata{Email: "u@x.com"}), "social provider that omits the claim → do NOT auto-trust")
 

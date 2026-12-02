@@ -87,10 +87,8 @@ const (
 	IDPTypeIdentity = IDPTypeEnterprise
 
 	// IP restriction rule types (IPRestrictionRule.Type)
-	IPRuleTypeAllow     = "allow"
-	IPRuleTypeDeny      = "deny"
-	IPRuleTypeWhitelist = "whitelist"
-	IPRuleTypeBlacklist = "blacklist"
+	IPRuleTypeAllow = "allow"
+	IPRuleTypeDeny  = "deny"
 
 	// Login template styles (LoginTemplate.Template)
 	LoginTemplateModern    = "modern"

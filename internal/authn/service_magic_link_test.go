@@ -150,10 +150,10 @@ func TestSendMagicLink(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("user not found returns an explicit error", func(t *testing.T) {
+	t.Run("user not found returns the generic success", func(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
-		mock.ExpectRollback()
+		mock.ExpectCommit()
 
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
@@ -177,9 +177,10 @@ func TestSendMagicLink(t *testing.T) {
 		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{})
 		resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
-		require.Error(t, err)
-		assert.Nil(t, resp)
-		assert.Contains(t, err.Error(), "no account found with that email address")
+		// AUN-006: an unknown address gets the generic success, not a 404.
+		require.NoError(t, err)
+		require.NotNil(t, resp)
+		assert.True(t, resp.Success)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

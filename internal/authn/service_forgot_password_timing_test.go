@@ -25,6 +25,9 @@ import (
 // below restore the real dispatcher for the cases that are actually about it.
 func init() {
 	forgotPasswordDispatch = func(fn func()) { fn() }
+	// The floor is asserted by the timing tests, which set it themselves; the
+	// rest of the suite (forgot password and magic link) should not sleep.
+	forgotPasswordMinDuration = 0
 }
 
 func withRealForgotPasswordDispatch(t *testing.T) {

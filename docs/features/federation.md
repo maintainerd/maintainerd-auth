@@ -67,7 +67,7 @@ The full redirect login is driven by the OAuth authorization server in `internal
 | Exchange | `POST /federation/saml/exchange` | Redeem the one-time code for the full `LoginResponseDTO` (tokens never ride in the URL). |
 | Metadata | `GET /federation/saml/metadata/{provider_identifier}` | SP metadata XML for the IdP to import. |
 
-SAML SP-initiated and IdP-honoring **Single Logout** is also implemented — `GET/POST /federation/saml/logout` (SP-initiated) and `GET/POST /federation/saml/slo/{provider_identifier}` (consumes the IdP `LogoutResponse`, honors IdP-initiated `LogoutRequest`). Both directions require a valid IdP XML signature. See `service_saml_slo.go` / `saml_slo.go`.
+SAML SP-initiated and IdP-honoring **Single Logout** is also implemented — `GET/POST /federation/saml/logout` (SP-initiated) and `GET/POST /federation/saml/slo/{provider_identifier}` (consumes the IdP `LogoutResponse`, honors IdP-initiated `LogoutRequest`). Both directions require a valid IdP XML signature. SP-initiated logout requires `client_id`; the `id_token_hint` must be addressed (`aud`) to that client, which must be connected to the provider (and so in its tenant). See `service_saml_slo.go` / `saml_slo.go`.
 
 ### 5. Direct token federation for API access (resource-server)
 

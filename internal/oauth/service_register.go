@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -117,17 +118,33 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		responseTypes = []string{"code"}
 	}
 
-	// Reject dangerous redirect schemes BEFORE anything is written. Registration
-	// is what makes a redirect target trusted for the rest of the flow, so the
-	// scheme check has to happen here and not only at /authorize.
+	tokenEndpointAuthMethod := req.TokenEndpointAuthMethod
+	if tokenEndpointAuthMethod == "" {
+		tokenEndpointAuthMethod = TokenAuthMethodSecretBasic
+	}
+
+	// client_type must be one of the four values chk_clients_client_type admits.
+	// The old code wrote "public"/"confidential", which are not in that set, so
+	// every registration violated the constraint and 500'd — the endpoint had
+	// never actually worked.
+	clientType := shared.ClientTypeTraditional
+	if tokenEndpointAuthMethod == TokenAuthMethodNone {
+		clientType = shared.ClientTypeSPA
+	}
+
+	// Validate redirect URIs BEFORE anything is written, with the console's
+	// rule: absolute, https (http only on loopback), no fragment or userinfo,
+	// custom schemes only for native apps (OAU-034). Registration is what makes
+	// a redirect target trusted for the rest of the flow.
 	redirectURIs := make([]string, 0, len(req.RedirectURIs))
 	for _, uri := range req.RedirectURIs {
 		safeURI := security.SanitizeInput(uri)
 		if safeURI == "" {
 			continue
 		}
-		if err := security.ValidateRedirectURI(safeURI); err != nil {
-			return nil, apperror.NewOAuthInvalidRequest("redirect_uri uses a forbidden scheme: " + safeURI)
+		if err := clientpkg.ValidateRegisteredRedirectURI(clientType, safeURI); err != nil {
+			// RFC 7591 §3.2.2.
+			return nil, &apperror.OAuthError{Code: "invalid_redirect_uri", Description: err.Error(), StatusCode: http.StatusBadRequest}
 		}
 		redirectURIs = append(redirectURIs, safeURI)
 	}
@@ -144,20 +161,6 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	clientName := security.SanitizeInput(req.ClientName)
 	if clientName == "" {
 		clientName = "Registered Client"
-	}
-
-	tokenEndpointAuthMethod := req.TokenEndpointAuthMethod
-	if tokenEndpointAuthMethod == "" {
-		tokenEndpointAuthMethod = TokenAuthMethodSecretBasic
-	}
-
-	// client_type must be one of the four values chk_clients_client_type admits.
-	// The old code wrote "public"/"confidential", which are not in that set, so
-	// every registration violated the constraint and 500'd — the endpoint had
-	// never actually worked.
-	clientType := shared.ClientTypeTraditional
-	if tokenEndpointAuthMethod == TokenAuthMethodNone {
-		clientType = shared.ClientTypeSPA
 	}
 
 	// RFC 7591 `scope` becomes the client's allowed_scopes. It is load-bearing for
@@ -192,14 +195,18 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 			span.RecordError(herr)
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 		}
-		secretEncrypted, encErr := crypto.EncryptAtRest(rawSecret)
-		if encErr != nil {
-			span.RecordError(encErr)
-			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
-		}
 		clientSecret = rawSecret
 		client.SecretHash = ptr.Ptr(secretHash)
-		client.SecretEncrypted = ptr.Ptr(secretEncrypted)
+		// Only client_secret_jwt needs the plaintext back (to verify the HMAC),
+		// as on the console path; every other method keeps the hash alone.
+		if tokenEndpointAuthMethod == TokenAuthMethodClientSecretJWT {
+			secretEncrypted, encErr := crypto.EncryptAtRest(rawSecret)
+			if encErr != nil {
+				span.RecordError(encErr)
+				return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+			}
+			client.SecretEncrypted = ptr.Ptr(secretEncrypted)
+		}
 	}
 
 	// The same client-type / auth-method / grant matrix the console write path
@@ -218,24 +225,31 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		return nil, apperror.NewOAuthInvalidRequest(err.Error())
 	}
 
-	createdClient, err := s.clientRepo.Create(client)
-	if err != nil {
+	// The client and its redirect URIs are one write: a URI that fails to insert
+	// must not leave a client nobody can redirect to (OAU-034).
+	var createdClient *Client
+	if err := s.db.Transaction(func(tx *gorm.DB) error {
+		created, err := s.clientRepo.WithTx(tx).Create(client)
+		if err != nil {
+			return err
+		}
+		createdClient = created
+		uriRepo := s.clientURIRepo.WithTx(tx)
+		for _, safeURI := range redirectURIs {
+			if _, err := uriRepo.Create(&ClientURI{
+				TenantID: tenantID,
+				ClientID: created.ClientID,
+				URI:      safeURI,
+				Type:     shared.ClientURITypeRedirect,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "client creation failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
-	}
-
-	// Register redirect URIs.
-	for _, safeURI := range redirectURIs {
-		clientURI := &ClientURI{
-			TenantID: tenantID,
-			ClientID: createdClient.ClientID,
-			URI:      safeURI,
-			Type:     shared.ClientURITypeRedirect,
-		}
-		if _, uerr := s.clientURIRepo.Create(clientURI); uerr != nil {
-			span.RecordError(uerr)
-		}
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{

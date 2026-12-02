@@ -33,6 +33,10 @@ var reservedClaims = map[string]struct{}{
 	// are stamped by the issuer and read back by middleware; `act` is the RFC 8693
 	// delegation chain, which must record who actually delegated.
 	"svc": {}, "provider_id": {}, "token_type": {}, "act": {}, "token_use": {},
+	// The gRPC acting user: the interceptor resolves it into the principal that
+	// audit and the tenant/escalation guards run against, so a mapper (or a WIF
+	// attribute_mapping) writing it would choose who the call acts as.
+	"on_behalf_of": {},
 }
 
 // IsReservedClaim reports whether a claim name is protected from client-supplied

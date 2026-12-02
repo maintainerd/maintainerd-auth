@@ -19,6 +19,8 @@ func TestIsReservedClaim(t *testing.T) {
 		"scope", "scp", "client_id", "sub_type", "tenant_id", "permissions", "roles", "sid",
 		// Sender-constrained binding.
 		"cnf",
+		// gRPC acting user (IAM-019): a mapper writing it would pick the actor.
+		"on_behalf_of",
 	}
 	for _, name := range reserved {
 		assert.True(t, IsReservedClaim(name), name)

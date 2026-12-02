@@ -262,7 +262,7 @@ func TestSubjectPatternBreadth(t *testing.T) {
 // that silently does nothing.
 func TestAttributeMappingValidation(t *testing.T) {
 	t.Run("rejects a reserved destination claim", func(t *testing.T) {
-		for _, reserved := range []string{"sub", "client_id", "svc", "tenant_id", "permissions", "exp"} {
+		for _, reserved := range []string{"sub", "client_id", "svc", "tenant_id", "permissions", "exp", "on_behalf_of"} {
 			dto := baseCreateDTO()
 			dto.AttributeMapping = map[string]string{"repository": reserved}
 			err := dto.Validate()

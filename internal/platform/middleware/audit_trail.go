@@ -1,0 +1,66 @@
+package middleware
+
+import (
+	"context"
+	"sync"
+
+	"github.com/maintainerd/maintainerd-auth/internal/authctx"
+)
+
+// AuditTrail is a request-scoped note the management-audit backstop reads after
+// the handler returns (PLT-013): the principal the auth middleware resolved
+// (the backstop sits outside it and cannot see the inner context), and whether
+// the handler already wrote its own audit row.
+type AuditTrail struct {
+	mu      sync.Mutex
+	auth    *authctx.AuthContext
+	written bool
+}
+
+type auditTrailKey struct{}
+
+// WithAuditTrail attaches a fresh AuditTrail to ctx.
+func WithAuditTrail(ctx context.Context) (context.Context, *AuditTrail) {
+	t := &AuditTrail{}
+	return context.WithValue(ctx, auditTrailKey{}, t), t
+}
+
+// AuditTrailFromContext returns the request's AuditTrail, or nil.
+func AuditTrailFromContext(ctx context.Context) *AuditTrail {
+	t, _ := ctx.Value(auditTrailKey{}).(*AuditTrail)
+	return t
+}
+
+// SetAuth records the principal the auth middleware resolved.
+func (t *AuditTrail) SetAuth(auth *authctx.AuthContext) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	t.auth = auth
+	t.mu.Unlock()
+}
+
+// Auth returns the principal resolved for the request, or nil.
+func (t *AuditTrail) Auth() *authctx.AuthContext {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.auth
+}
+
+// MarkWritten records that a management audit row was written for the request.
+func (t *AuditTrail) MarkWritten() {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	t.written = true
+	t.mu.Unlock()
+}
+
+// Written reports whether a management audit row was written for the request.
+func (t *AuditTrail) Written() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.written
+}

@@ -65,6 +65,10 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			// requests pass through to their own auth rules.
 			api.Use(securityMiddleware.RequireManagementClient(application.ClientService))
 
+			// Audit floor (PLT-013): every authenticated mutation here gets a
+			// management_audit_log row, even when its handler does not audit.
+			api.Use(auditlog.Backstop(application.AuditLogger))
+
 			// Setup Routes (no authentication required)
 			setup.SetupRoute(api, h.setup)
 

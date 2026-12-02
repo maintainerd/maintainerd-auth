@@ -92,6 +92,7 @@ func UserContextMiddleware(
 				if !userStatusGrantsAccess(w, auth.User) {
 					return
 				}
+				AuditTrailFromContext(ctx).SetAuth(auth)
 				req := r.WithContext(context.WithValue(ctx, authKey{}, auth))
 				if !ValidateSessionFromRequest(w, req) {
 					return
@@ -126,6 +127,7 @@ func UserContextMiddleware(
 				Provider: uc.Provider,
 				Client:   uc.Client,
 			}
+			AuditTrailFromContext(ctx).SetAuth(auth)
 			req := r.WithContext(context.WithValue(ctx, authKey{}, auth))
 			if !ValidateSessionFromRequest(w, req) {
 				return

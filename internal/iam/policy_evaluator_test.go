@@ -2,6 +2,28 @@ package iam
 
 import "testing"
 
+// IAM-014: a deny on bucket/secret/* cannot be stepped around by another
+// spelling of the same object; every alternate spelling is refused as
+// malformed, so the universal allow beside it never applies.
+func TestEvaluate_DenyNotEvadedByNonCanonicalMRN(t *testing.T) {
+	docs := []PolicyDocument{{Version: "v1", Statement: []PolicyStatement{
+		{Effect: "allow", Action: []string{"storage:GetObject"}, Resource: []string{"*"}},
+		{Effect: "deny", Action: []string{"storage:GetObject"}, Resource: []string{"mrn:storage:acme::bucket/secret/*"}},
+	}}}
+	for _, res := range []string{
+		"MRN:storage:acme::bucket/secret/x",
+		"mrn:storage:acme::bucket//secret/x",
+		"mrn:storage:acme::bucket/./secret/x",
+		"mrn:storage:acme::bucket/public/../secret/x",
+		"mrn:storage:acme::bucket/%73ecret/x",
+	} {
+		d := Evaluate(docs, AuthzRequest{Action: "storage:GetObject", Resource: res})
+		if d.Allowed {
+			t.Errorf("%q allowed despite the deny on bucket/secret/*", res)
+		}
+	}
+}
+
 func TestEvaluate(t *testing.T) {
 	docs := []PolicyDocument{{
 		Version: "v1",

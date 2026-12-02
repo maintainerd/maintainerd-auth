@@ -15,7 +15,11 @@ type OAuthError struct {
 	Description string `json:"error_description,omitempty"`
 	URI         string `json:"error_uri,omitempty"`
 	RequestID   string `json:"request_id,omitempty"`
-	StatusCode  int    `json:"-"`
+	// RedirectTo, when set, is the client's redirect_uri carrying this error:
+	// the client and redirect_uri were validated, so the error is the client's
+	// to receive (RFC 6749 §4.1.2.1).
+	RedirectTo string `json:"redirect_to,omitempty"`
+	StatusCode int    `json:"-"`
 }
 
 // Error implements the error interface.

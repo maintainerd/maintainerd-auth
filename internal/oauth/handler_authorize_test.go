@@ -193,10 +193,13 @@ func TestOAuthAuthorizeHandler_Authorize_PromptNoneRejectsBrokerInteraction(t *t
 
 	h.Authorize(w, r)
 
-	assert.Equal(t, http.StatusForbidden, w.Code)
-	var body map[string]string
+	// OAU-013: the error is the client's, delivered at its redirect_uri.
+	assert.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data OAuthAuthorizeResponseDTO `json:"data"`
+	}
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
-	assert.Equal(t, "interaction_required", body["error"])
+	assert.Contains(t, body.Data.RedirectURI, "error=interaction_required")
 }
 
 // ---------------------------------------------------------------------------

@@ -96,7 +96,8 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 				oerr.WriteJSON(w)
 				return
 			}
-			apperror.NewOAuthInteractionRequired("the requested identity provider requires user interaction").WriteJSON(w)
+			interaction := apperror.NewOAuthInteractionRequired("the requested identity provider requires user interaction")
+			writeAuthorizeError(w, r, req, rpError(interaction, req))
 			return
 		}
 		result, oerr := h.authorizeService.StartBroker(r.Context(), req)
@@ -127,7 +128,10 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 			writeAuthorizeError(w, r, req, oerr)
 			return
 		}
-		apperror.NewOAuthLoginRequired("authentication required").WriteJSON(w)
+		// Client and redirect_uri are validated: prompt=none never shows a login
+		// page, it returns login_required to the client (OAU-013).
+		loginErr := apperror.NewOAuthLoginRequired("authentication required")
+		writeAuthorizeError(w, r, req, rpError(loginErr, req))
 		return
 	}
 
@@ -187,6 +191,12 @@ func (h *OAuthAuthorizeHandler) askForLoginAndResume(w http.ResponseWriter, r *h
 func writeAuthorizeError(w http.ResponseWriter, r *http.Request, req OAuthAuthorizeRequestDTO, oerr *apperror.OAuthError) {
 	if oerr.Description == clientNotForThisHost && oerr.URI != "" && req.Prompt != "none" && !r.URL.Query().Has("request_uri") {
 		resp.Success(w, OAuthAuthorizeResponseDTO{RedirectURI: oerr.URI + "?" + r.URL.RawQuery}, "Continue on the application's login host")
+		return
+	}
+	// An error addressed to the client (rpError): the hosted login navigates
+	// the browser to the client's redirect_uri with it (OAU-013).
+	if oerr.RedirectTo != "" {
+		resp.Success(w, OAuthAuthorizeResponseDTO{RedirectURI: oerr.RedirectTo}, "Returning the authorization error to the client")
 		return
 	}
 	oerr.WriteJSON(w)

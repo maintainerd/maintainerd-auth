@@ -1151,6 +1151,12 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	if permErr != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
+	// A consent-requiring (third-party) client carries only the permissions the
+	// user consented to, i.e. those granted as scopes, never everything the user
+	// can do on the API (OAU-027).
+	if client.RequireConsent {
+		perms = consentedPermissions(perms, scope)
+	}
 	if len(perms) > 0 {
 		if accessTokenOpts.ExtraClaims == nil {
 			accessTokenOpts.ExtraClaims = map[string]any{}
@@ -1493,6 +1499,17 @@ func parseScopes(scope string) []string {
 
 func hasOfflineAccess(scope string) bool {
 	return hasScope(scope, "offline_access")
+}
+
+// consentedPermissions keeps the permissions that were granted as scopes.
+func consentedPermissions(perms []string, scope string) []string {
+	var kept []string
+	for _, p := range perms {
+		if hasScope(scope, p) {
+			kept = append(kept, p)
+		}
+	}
+	return kept
 }
 
 func hasScope(scope, want string) bool {

@@ -157,8 +157,9 @@ func OAuthPublicRoute(
 			default:
 				// authorization_code (and other standard grants): deliver
 				// httpOnly session cookies when the client asks for cookie-based
-				// delivery (the admin console), in addition to the body tokens.
-				deliverAuthCookies(w, req, tokenHandler.Token)
+				// delivery (a first-party app such as the admin console) instead
+				// of the body tokens.
+				deliverAuthCookies(w, req, firstParty, tokenHandler.Token)
 			}
 		}
 		if tokenRateLimit != nil {

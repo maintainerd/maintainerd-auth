@@ -44,9 +44,6 @@ const (
 	wifClockSkewLeeway = 1 * time.Minute
 )
 
-// wifGenerateAccessToken is a package var so tests can stub token minting.
-var wifGenerateAccessToken = jwt.GenerateAccessTokenWithOptionsContext
-
 // WorkloadExchangeInput is the federation-native input for a workload token
 // exchange, mapped from the oauth token endpoint at the composition root.
 type WorkloadExchangeInput struct {
@@ -289,18 +286,16 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 		ExtraClaims:    extraClaims,
 	}
 
-	token, gerr := wifGenerateAccessToken(
-		ctx,
-		subject,
-		scopeStr,
-		jwt.TokenIssuer(""),
-		audience,
-		subject,
+	token, gerr := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
+		Subject:  subject,
+		Scope:    scopeStr,
+		ClientID: subject,
+		Audience: audience,
 		// Realm label for the provider_id claim. Uses the federation's PUBLIC UUID,
 		// never the internal tenant PK — only UUIDs may leave the service.
-		fmt.Sprintf("wif:%s", fed.WorkloadIdentityFederationUUID),
-		opts,
-	)
+		Realm:   fmt.Sprintf("wif:%s", fed.WorkloadIdentityFederationUUID),
+		Options: opts,
+	})
 	if gerr != nil {
 		span.RecordError(gerr)
 		span.SetStatus(codes.Error, "token generation failed")

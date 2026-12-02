@@ -252,14 +252,10 @@ func (s *oauthPARService) resolveAndAuthenticateClient(creds OAuthClientCredenti
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
-	// Verify client secret when the client has one.
-	if client.SecretHash != nil && *client.SecretHash != "" {
-		if !clientSecretMatches(&client, creds.ClientSecret) {
-			return nil, apperror.NewOAuthInvalidClient("client authentication failed")
-		}
-	}
-
-	return &client, nil
+	// The registered method, exactly as at the token endpoint: it used to check a
+	// secret only when one was stored, so a confidential client without a secret
+	// hash pushed requests unauthenticated (OAU-017).
+	return verifyClientCredentials(&client, creds)
 }
 
 // validateClientRedirectURI is the one redirect_uri check for /authorize and

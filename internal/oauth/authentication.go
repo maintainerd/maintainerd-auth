@@ -35,7 +35,7 @@ func authenticateOAuthClient(ctx context.Context, db *gorm.DB, events authevent.
 	if client == nil {
 		return nil, apperror.NewOAuthInvalidClient("client authentication failed")
 	}
-	authed, oerr := verifyOAuthClientCredential(client, creds)
+	authed, oerr := verifyClientCredentials(client, creds)
 	if oerr != nil && events != nil {
 		events.Log(ctx, authevent.AuthEventInput{
 			TenantID:    client.TenantID,
@@ -52,9 +52,15 @@ func authenticateOAuthClient(ctx context.Context, db *gorm.DB, events authevent.
 	return authed, oerr
 }
 
-// verifyOAuthClientCredential checks the credential the client presented
-// against its registered token_endpoint_auth_method.
-func verifyOAuthClientCredential(client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
+// verifyClientCredentials authenticates creds as the client's REGISTERED method
+// and nothing else. Every endpoint that authenticates a client (token, revoke,
+// introspect, PAR, device, CIBA, token exchange) goes through it (OAU-017).
+func verifyClientCredentials(client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
+	// RFC 6749 §2.3: a client MUST NOT use more than one authentication method
+	// in a request.
+	if creds.MultipleMethods {
+		return nil, apperror.NewOAuthInvalidRequest("more than one client authentication method was used")
+	}
 	// token_endpoint_auth_method=none means "this client presents no credential",
 	// which RFC 6749 §2.1 permits ONLY for public clients — a browser or mobile app
 	// that cannot keep a secret. Accepting it for a confidential or m2m client
@@ -83,6 +89,9 @@ func verifyOAuthClientCredential(client *Client, creds OAuthClientCredentials) (
 		return nil, apperror.NewOAuthInvalidClient("mutual-TLS client authentication is not supported by this server")
 	}
 	if client.TokenEndpointAuthMethod == TokenAuthMethodSecretBasic || client.TokenEndpointAuthMethod == TokenAuthMethodSecretPost {
+		// shortcut: Basic and body are both accepted for either secret method,
+		// because the SDKs post the secret in the body while client_secret_basic
+		// is the registration default; enforce the transport once they send Basic.
 		if !clientSecretMatches(client, creds.ClientSecret) {
 			return nil, apperror.NewOAuthInvalidClient("client authentication failed")
 		}

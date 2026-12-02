@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -218,22 +219,10 @@ func (h *OAuthTokenHandler) Introspect(w http.ResponseWriter, r *http.Request) {
 // Helpers
 // ──────────────────────────────────────────────────────────────────────────────
 
-// extractClientCredentials resolves client_id and client_secret from either
-// the HTTP Basic Authorization header (RFC 6749 §2.3.1) or the form body
-// (§2.3.1 alternative). HTTP Basic takes precedence.
+// extractClientCredentials is extractOAuthClientCredentials for the token,
+// revoke and introspect handlers.
 func extractClientCredentials(r *http.Request, req OAuthTokenRequestDTO) OAuthClientCredentials {
-	if username, password, ok := parseBasicAuth(r); ok {
-		return OAuthClientCredentials{
-			ClientID:     username,
-			ClientSecret: password,
-		}
-	}
-	return OAuthClientCredentials{
-		ClientID:            req.ClientID,
-		ClientSecret:        req.ClientSecret,
-		ClientAssertionType: req.ClientAssertionType,
-		ClientAssertion:     req.ClientAssertion,
-	}
+	return extractOAuthClientCredentials(r, req.ClientID, req.ClientSecret)
 }
 
 // parseBasicAuth extracts the username and password from an HTTP Basic
@@ -259,7 +248,17 @@ func parseBasicAuth(r *http.Request) (string, string, bool) {
 		return "", "", false
 	}
 
-	return parts[0], parts[1], true
+	// RFC 6749 §2.3.1: both halves are form-urlencoded before Basic encoding, so
+	// a secret containing %, +, or : must be decoded here (OAU-024).
+	id, err := url.QueryUnescape(parts[0])
+	if err != nil {
+		return "", "", false
+	}
+	secret, err := url.QueryUnescape(parts[1])
+	if err != nil {
+		return "", "", false
+	}
+	return id, secret, true
 }
 
 // writeTokenResponse writes the token response with the required OAuth 2.0

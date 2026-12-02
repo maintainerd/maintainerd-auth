@@ -1,0 +1,55 @@
+package oauth
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+)
+
+// registerTxDB is a sqlmock DB for DCR, whose client + URIs are written in one
+// transaction.
+func registerTxDB(t *testing.T) *gorm.DB {
+	db, mock := newMockDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	return db
+}
+
+// OAU-034: DCR ran only the dangerous-scheme check on redirect_uris, swallowed
+// URI insert errors, and stored a reversible copy of every secret.
+func TestRegister_RedirectURIsAndSecrets(t *testing.T) {
+	ctx := context.Background()
+	register := func(t *testing.T, uris []string, method string, uriErr error) (*Client, *OAuthClientRegistrationResponseDTO, string) {
+		t.Helper()
+		var created *Client
+		svc := newOAuthRegisterSvc(registerTxDB(t),
+			&mockClientRepo{createFn: func(c *Client) (*Client, error) { c.ClientID = 10; created = c; return c, nil }},
+			&mockClientURIRepo{createFn: func(u *ClientURI) (*ClientURI, error) { return u, uriErr }},
+			&mockTenantRepo{},
+			&mockAuthEventService{})
+		res, oerr := svc.Register(ctx, OAuthClientRegistrationRequestDTO{
+			ClientName: "App", RedirectURIs: uris, TokenEndpointAuthMethod: method,
+		}, 1)
+		if oerr != nil {
+			return created, nil, oerr.Code
+		}
+		return created, res, ""
+	}
+
+	for _, uri := range []string{"http://app.example.com/cb", "https://app.example.com/cb#frag", "https://user:pw@app.example.com/cb", "myapp:/cb"} {
+		_, _, code := register(t, []string{uri}, "client_secret_basic", nil)
+		assert.Equal(t, "invalid_redirect_uri", code, uri)
+	}
+
+	_, _, code := register(t, []string{"https://app.example.com/cb"}, "client_secret_basic", errors.New("insert failed"))
+	assert.Equal(t, "server_error", code, "a failing URI insert fails the registration")
+
+	created, _, code := register(t, []string{"https://app.example.com/cb"}, "client_secret_basic", nil)
+	require.Empty(t, code)
+	assert.Nil(t, created.SecretEncrypted, "only client_secret_jwt needs a reversible secret")
+	assert.NotNil(t, created.SecretHash)
+}

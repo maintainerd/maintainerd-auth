@@ -62,7 +62,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("duplicate redirect_uri (create error)", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(_ *Client) (*Client, error) {
 					return nil, errors.New("pq: duplicate key value violates unique constraint")
@@ -86,7 +86,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	})
 
 	t.Run("success", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					c.ClientID = 10
@@ -114,7 +114,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	})
 
 	t.Run("success with client secret", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					c.ClientID = 10
@@ -142,7 +142,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	})
 
 	t.Run("client_name validated already by handler", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					c.ClientID = 10
@@ -175,7 +175,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	// registration succeeds into the caller's own tenant.
 	t.Run("registration ignores the system tenant and uses the caller's", func(t *testing.T) {
 		var savedClient *Client
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					savedClient = c
@@ -202,7 +202,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 
 	t.Run("no caller tenant is refused", func(t *testing.T) {
 		created := false
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					created = true
@@ -223,7 +223,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	})
 
 	t.Run("no redirect_uris", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{},
 			&mockClientURIRepo{},
 			&mockTenantRepo{},
@@ -244,7 +244,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		}
 		var capturedURIs []capturedURI
 
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					c.ClientID = 10
@@ -278,7 +278,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 
 	t.Run("explicit grant_types and response_types", func(t *testing.T) {
 		var savedClient *Client
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					savedClient = c
@@ -316,7 +316,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	})
 
 	t.Run("a client_credentials registration with no scope is refused", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) { c.ClientID = 10; return c, nil },
 			},
@@ -334,8 +334,8 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		assert.Equal(t, "invalid_request", oerr.Code)
 	})
 
-	t.Run("client URI create error — registration succeeds", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+	t.Run("client URI create error — registration fails (OAU-034)", func(t *testing.T) {
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					c.ClientID = 10
@@ -354,21 +354,19 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 			},
 			&mockAuthEventService{})
 
-		result, oerr := svc.Register(ctx, OAuthClientRegistrationRequestDTO{
+		_, oerr := svc.Register(ctx, OAuthClientRegistrationRequestDTO{
 			ClientName:              "Test Client",
 			RedirectURIs:            []string{"https://example.com/callback"},
 			TokenEndpointAuthMethod: "none",
 		}, 1)
-		require.Nil(t, oerr)
-		require.NotNil(t, result)
-		assert.NotEmpty(t, result.ClientID)
-		assert.Equal(t, "Test Client", result.ClientName)
+		require.NotNil(t, oerr)
+		assert.Equal(t, "server_error", oerr.Code)
 	})
 
 	// INVERTED, same reason as above: a nil system tenant used to abort
 	// registration because the system tenant WAS the registration tenant.
 	t.Run("a nil system tenant no longer blocks registration", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					c.ClientID = 10
@@ -392,7 +390,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 
 	t.Run("a forbidden redirect scheme is refused before anything is written", func(t *testing.T) {
 		created := false
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					created = true
@@ -409,12 +407,12 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 			TokenEndpointAuthMethod: "none",
 		}, 1)
 		require.NotNil(t, oerr)
-		assert.Equal(t, "invalid_request", oerr.Code)
+		assert.Equal(t, "invalid_redirect_uri", oerr.Code)
 		assert.False(t, created)
 	})
 
 	t.Run("a grant type outside the dynamic-registration allowlist is refused", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{},
 			&mockClientURIRepo{},
 			&mockTenantRepo{},
@@ -432,7 +430,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 
 	t.Run("client_type is a value the CHECK constraint admits", func(t *testing.T) {
 		var savedClient *Client
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					savedClient = c
@@ -464,7 +462,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		defer func() { oauthRegisterGenerateRandomString = orig }()
 		oauthRegisterGenerateRandomString = func(int) (string, error) { return "", errors.New("rand failure") }
 
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{},
 			&mockClientURIRepo{},
 			&mockTenantRepo{
@@ -494,7 +492,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 			return "", errors.New("rand failure")
 		}
 
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{},
 			&mockClientURIRepo{},
 			&mockTenantRepo{
@@ -519,7 +517,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 			return "", errors.New("hash failure")
 		}
 
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{},
 			&mockClientURIRepo{},
 			&mockTenantRepo{
@@ -538,7 +536,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	})
 
 	t.Run("empty token_endpoint_auth_method defaults to secret", func(t *testing.T) {
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					c.ClientID = 10
@@ -565,7 +563,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 
 	t.Run("empty grant and response types use defaults", func(t *testing.T) {
 		var savedClient *Client
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					savedClient = c
@@ -600,7 +598,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		defer func() { crypto.EncryptAtRest = orig }()
 		crypto.EncryptAtRest = func(string) (string, error) { return "", errors.New("encrypt failure") }
 
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{},
 			&mockClientURIRepo{},
 			&mockTenantRepo{
@@ -613,7 +611,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		_, oerr := svc.Register(ctx, OAuthClientRegistrationRequestDTO{
 			ClientName:              "Secret Client",
 			RedirectURIs:            []string{"https://example.com/callback"},
-			TokenEndpointAuthMethod: "client_secret_basic",
+			TokenEndpointAuthMethod: "client_secret_jwt",
 		}, 1)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
@@ -621,7 +619,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 
 	t.Run("redirect URI sanitizes to empty is skipped", func(t *testing.T) {
 		var createdURIs []string
-		svc := newOAuthRegisterSvc(nil,
+		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{
 				createFn: func(c *Client) (*Client, error) {
 					c.ClientID = 10

@@ -22,7 +22,7 @@
 FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS console
 WORKDIR /app
 COPY web/console/package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 COPY web/console/ ./
 RUN npm run build
 
@@ -30,7 +30,7 @@ RUN npm run build
 FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS identity
 WORKDIR /app
 COPY web/identity/package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 COPY web/identity/ ./
 RUN npm run build
 
@@ -38,8 +38,10 @@ RUN npm run build
 # Build on the native BUILDPLATFORM and cross-compile via GOOS/GOARCH so multi-arch
 # builds never run this stage under QEMU emulation. The `embedassets` build tag
 # turns on the go:embed of the two dist trees copied in below.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2 AS backend
-ENV GOTOOLCHAIN=auto
+FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS backend
+# Build with the digest-pinned toolchain above, never a downloaded one. The
+# image's Go must stay >= go.mod's `go` line or this stage fails (PLT-027).
+ENV GOTOOLCHAIN=local
 
 RUN apk add --no-cache git ca-certificates
 WORKDIR /app

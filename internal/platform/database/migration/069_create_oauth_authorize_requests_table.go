@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS oauth_authorize_requests (
     binding_hash                 VARCHAR(64),
     audience                     VARCHAR(512),
     screen_hint                  VARCHAR(20),
+    -- OIDC prompt of the request; login/select_account require a login newer
+    -- than the request before it can be continued.
+    prompt                       VARCHAR(64),
     status                       VARCHAR(20)  NOT NULL DEFAULT 'pending',
     expires_at                   TIMESTAMPTZ  NOT NULL,
     consumed_at                  TIMESTAMPTZ,

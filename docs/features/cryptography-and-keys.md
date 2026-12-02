@@ -35,7 +35,7 @@ The token-*content* settings (clock-skew leeway config, extra-claim lists) are d
 
 1. Enforces the signing method: RSA methods must be RS256, RSA-PSS must be PS256; anything else (including `alg:none`, HMAC, or unexpected RSA variants) is rejected — this is the algorithm-confusion guard (`jwt.go:1094`).
 2. Resolves the verification key **by `kid`** via `keyStore.verificationKey` (`jwt.go:162`): the active key, or any retiring key still inside the window. A token with no `kid` falls back to the active key.
-3. Runs `validateTokenClaims` (`jwt.go:1153`): requires `sub`/`aud`/`iss`/`iat`/`exp`/`jti`, and matches `iss` against the accepted-issuer allowlist (`validateIssuerClaim`, `token_type.go:192`).
+3. Runs `validateTokenClaims` (`jwt.go:1153`): requires `sub`/`aud`/`iss`/`iat`/`exp`/`jti`, and requires `iss` to equal the one issuer, `APP_PUBLIC_HOSTNAME` (`validateIssuerClaim` → `IsSelfIssued`, `token_type.go`).
 4. Optionally consults a JTI denylist (`SetJTIChecker`) to reject explicitly revoked tokens.
 
 `ValidateAccessTokenWithContext` (`token_type.go:62`) layers a **token-type** check on top so an ID token cannot be replayed as a Bearer access token.

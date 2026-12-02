@@ -2043,10 +2043,7 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 		return nil, apperror.NewInternal("id token generation failed", err)
 	}
 
-	// Matches the access and ID tokens minted just above: `iss` identifies this
-	// authorization server, never the client's domain. Left raw, the refresh token
-	// was the only member of the set whose issuer depended on the legacy
-	// client-domain entries in the issuer allowlist still being present.
+	// Same issuer as the access and ID tokens above: this authorization server.
 	refreshToken, err := idpGenerateRefreshTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, federationTokenRealm(client))
 	if err != nil {
 		return nil, apperror.NewInternal("refresh token generation failed", err)

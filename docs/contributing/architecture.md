@@ -591,7 +591,7 @@ All cross-cutting infrastructure lives under `internal/platform/`. Domains impor
 | `platform/gen` | Generated code (protobuf → `platform/gen/go/...`) |
 | `platform/geoip` | IP geolocation lookups |
 | `platform/jsonutil` | JSON helpers |
-| `platform/jwt` | JWT signing/verification, JWK set, issuer allowlist |
+| `platform/jwt` | JWT signing/verification, JWK set, the token issuer (`APP_PUBLIC_HOSTNAME`) |
 | `platform/logging` | slog setup + PII redaction handler |
 | `platform/middleware` | Shared HTTP middleware (auth, CORS, rate limit, permissions, headers, …) |
 | `platform/model` | Shared low-level persistence primitives (not domain models) |
@@ -663,7 +663,6 @@ internal/app/
   repositories.go     construct all domain repositories, bound to the DB
   services.go         construct all domain services, injecting repos + platform helpers
   adapters_*.go       satisfy each domain's deps.go consumer interfaces (cross-domain glue)
-  issuer_allowlist.go seed the JWT issuer allowlist from config
   webhook_delivery.go wire the webhook dispatcher into the event path
   app.go              the App struct: service interfaces + DB + Redis + cache
   application.go      adapt App into the server.Application the transport host consumes
@@ -819,5 +818,5 @@ declares a narrow interface in its `deps.go`, and `internal/app` supplies the ad
 
 Session cookies are `HttpOnly` and `Secure`, with `SameSite=Lax` by default (configurable via
 `COOKIE_SAMESITE`). `Lax` — not `Strict` — is required so that federated SSO redirects back from
-an external IdP still carry the session cookie. JWTs are RSA-256 signed with a minimum 2048-bit
-key validated at startup, and the accepted-issuer allowlist is seeded from `APP_PUBLIC_HOSTNAME`.
+an external IdP still carry the session cookie. JWTs are signed RS256 or PS256 (per tenant) with a minimum 2048-bit
+key validated at startup, and every token's `iss` is `APP_PUBLIC_HOSTNAME`.

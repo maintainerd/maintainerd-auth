@@ -321,6 +321,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		})
 		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			ACR:         jwt.ACRLevel2,
+			AuthTime:    time.Now(),
 			Service:     "auth",
 			SubjectType: "service",
 		})
@@ -330,6 +331,31 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		authCtx, err := authenticateAndAuthorizeGRPC(ctx, &Application{}, newGRPCLimiter(2, time.Minute), method)
 		require.NoError(t, err)
 		assert.Equal(t, jwt.ACRLevel2, middleware.JWTClaimsFromContext(authCtx).ACR)
+	})
+
+	// AUN-021: acr=2 alone is not a step-up; the factor must be recent, measured
+	// from auth_time (refresh keeps acr=2 but mints a new iat).
+	t.Run("step-up denies elevated acr with stale or missing auth_time", func(t *testing.T) {
+		initServerTestJWTKeys(t)
+		const method = "/test.Service/NeedsStepUp"
+		grpcServicePermissions[method] = ""
+		grpcStepUpMethods[method] = struct{}{}
+		t.Cleanup(func() {
+			delete(grpcServicePermissions, method)
+			delete(grpcStepUpMethods, method)
+		})
+		for _, authTime := range []time.Time{{}, time.Now().Add(-time.Hour)} {
+			token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
+				ACR:         jwt.ACRLevel2,
+				AuthTime:    authTime,
+				Service:     "auth",
+				SubjectType: "service",
+			})
+			require.NoError(t, err)
+			ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
+			_, err = authenticateAndAuthorizeGRPC(ctx, &Application{}, newGRPCLimiter(2, time.Minute), method)
+			assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		}
 	})
 
 	t.Run("unknown method skips auth", func(t *testing.T) {

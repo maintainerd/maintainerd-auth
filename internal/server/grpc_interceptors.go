@@ -270,7 +270,7 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 	if claims.Service == "" && claims.SubjectType != "service" {
 		return ctx, status.Error(codes.PermissionDenied, "service account token required")
 	}
-	if _, requiresStepUp := grpcStepUpMethods[method]; requiresStepUp && claims.ACR != jwt.ACRLevel2 {
+	if _, requiresStepUp := grpcStepUpMethods[method]; requiresStepUp && (claims.ACR != jwt.ACRLevel2 || !middleware.StepUpIsFresh(claims, middleware.DefaultStepUpTTLSeconds)) {
 		return ctx, status.Error(codes.PermissionDenied, "step-up authentication required")
 	}
 	if permission != "" {
@@ -546,6 +546,7 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 
 	sub, _ := rawClaims["sub"].(string)
 	userUUID, _ := uuid.Parse(sub)
+	authTime, _ := rawClaims["auth_time"].(float64)
 	tenantUUIDStr := stringClaim(rawClaims, "tenant_id")
 	tenantUUID, _ := uuid.Parse(tenantUUIDStr)
 	claims := &middleware.JWTClaims{
@@ -561,6 +562,7 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 		ProviderID:  stringClaim(rawClaims, "provider_id"),
 		SessionID:   stringClaim(rawClaims, "sid"),
 		ACR:         stringClaim(rawClaims, "acr"),
+		AuthTime:    int64(authTime),
 		AMR:         stringSliceClaim(rawClaims["amr"]),
 		// This path builds JWTClaims by hand rather than through
 		// middleware.buildJWTClaims, so every claim it needs must be mapped here.

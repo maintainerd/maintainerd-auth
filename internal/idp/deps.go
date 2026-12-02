@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -226,6 +227,12 @@ type TokenAudienceResolver interface {
 	// PermissionNames is the `permissions` claim for an access token addressed
 	// to apiAudience.
 	PermissionNames(ctx context.Context, userID, tenantID int64, apiAudience string) ([]string, error)
+}
+
+// AccessTokenMinter issues the federated login's access token. It owns `iss`
+// and `aud`; wired in internal/app (ARC-022).
+type AccessTokenMinter interface {
+	MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error)
 }
 
 type ClientRepository interface {

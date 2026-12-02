@@ -294,7 +294,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// (home-realm discovery + create/update domain membership).
 	idpEmailDomainRepo := idp.NewIdentityProviderEmailDomainRepository(db)
 
-	federationSvc := idp.NewFederationService(db, idpUserRepo, idpUserIdentityRepo, r.idpRepo, idpEmailDomainRepo, idpClientRepo, idpUserRoleRepo, idpRoleRepo, authEventSvc, eventSvc, r.securitySettingRepo, appCache, sessionSvc)
+	federationSvc := idp.NewFederationService(db, idpUserRepo, idpUserIdentityRepo, r.idpRepo, idpEmailDomainRepo, idpClientRepo, idpUserRoleRepo, idpRoleRepo, authEventSvc, eventSvc, r.securitySettingRepo, appCache, tokenMinter, sessionSvc)
 	// Account linking parks its in-flight state in the OAuth broker-session
 	// table, discriminated by purpose. idp cannot import oauth, so the adapter
 	// is supplied here.

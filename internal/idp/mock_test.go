@@ -16,6 +16,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -726,3 +727,19 @@ func (m *mockRolePermissionNameReader) FindPermissionNamesByRoleID(roleID int64)
 	}
 	return nil, nil
 }
+
+// mockAccessTokenMinter delegates to the real minter unless mintFn is set.
+type mockAccessTokenMinter struct {
+	mintFn func(context.Context, jwt.AccessTokenRequest) (string, error)
+}
+
+func (m *mockAccessTokenMinter) MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error) {
+	if m.mintFn != nil {
+		return m.mintFn(ctx, req)
+	}
+	return jwt.Minter{}.MintAccessToken(ctx, req)
+}
+
+// testMinter is the minter every federationService under test is built with;
+// stubFederationTokenHooks and captureFederationTokens swap its mintFn.
+var testMinter = &mockAccessTokenMinter{}

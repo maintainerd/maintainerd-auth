@@ -106,14 +106,3 @@ export async function updatePermissionStatus(permissionId: string, data: UpdateP
 
   throw new Error(response.message || 'Failed to update permission status')
 }
-
-// Export as permission object
-export const permissionService = {
-  fetchPermissions,
-  fetchPermissionById,
-  createPermission,
-  updatePermission,
-  deletePermission,
-  updatePermissionStatus,
-}
-

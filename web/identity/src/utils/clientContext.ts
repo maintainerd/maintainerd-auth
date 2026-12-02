@@ -76,10 +76,6 @@ export function rememberPublicAuthContext(search: string): PublicAuthContext {
   }
 }
 
-export function rememberClientId(search: string): string | null {
-  return rememberPublicAuthContext(search).clientId ?? null
-}
-
 export function currentPublicAuthContext(): PublicAuthContext {
   return rememberPublicAuthContext(typeof window !== 'undefined' ? window.location.search : '')
 }
@@ -126,10 +122,4 @@ export function appendPublicAuthContext(params: URLSearchParams, context?: Publi
 
 export function publicAuthQuery(context?: PublicAuthContext): string {
   return appendPublicAuthContext(new URLSearchParams(), context).toString()
-}
-
-export function requireClientId(): string {
-  const clientId = resolvePublicAuthContext().clientId
-  if (!clientId) throw new Error('client_id is required')
-  return clientId
 }

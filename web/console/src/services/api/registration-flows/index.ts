@@ -206,17 +206,4 @@ export async function removeRegistrationFlowRole(
   throw new Error(response.message || 'Failed to remove role from registration flow')
 }
 
-// Export as registration flow object
-export const registrationFlowService = {
-  fetchRegistrationFlows,
-  fetchRegistrationFlow,
-  createRegistrationFlow,
-  updateRegistrationFlow,
-  deleteRegistrationFlow,
-  updateRegistrationFlowStatus,
-  fetchRegistrationFlowRoles,
-  assignRegistrationFlowRoles,
-  removeRegistrationFlowRole,
-}
-
 export type { RegistrationFlow, RegistrationFlowDetail }

@@ -160,14 +160,3 @@ export async function fetchPolicyHistoryVersion(policyId: string, version: numbe
   if (response.success && response.data) return response.data
   throw new Error(response.message || 'Failed to fetch policy version')
 }
-
-// Export as policy object
-export const policyService = {
-  fetchPolicies,
-  fetchPolicyById,
-  createPolicy,
-  updatePolicy,
-  deletePolicy,
-  updatePolicyStatus,
-  fetchServicesByPolicy,
-}

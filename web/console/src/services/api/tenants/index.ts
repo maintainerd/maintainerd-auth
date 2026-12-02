@@ -171,17 +171,3 @@ export async function fetchTenant(identifier?: string): Promise<TenantEntity> {
     return await fetchDefaultTenant()
   }
 }
-
-// Export functions as an object
-export const tenantService = {
-  fetchTenantBootstrap,
-  fetchTenantList,
-  fetchTenantById,
-  createTenant,
-  updateTenant,
-  updateTenantStatus,
-  deleteTenant,
-  fetchDefaultTenant,
-  fetchTenantByIdentifier,
-  fetchTenant
-}

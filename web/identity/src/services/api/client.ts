@@ -358,14 +358,3 @@ export async function patch<T>(endpoint: string, data?: unknown, config?: AxiosR
   const response = await axiosInstance.patch<T>(endpoint, data ?? {}, config)
   return response.data || ({ success: true, message: 'Request completed successfully' } as T)
 }
-
-
-
-// Export API functions as a convenient object (for backward compatibility)
-export const apiClient = {
-  get,
-  post,
-  put,
-  delete: deleteRequest,
-  patch,
-}

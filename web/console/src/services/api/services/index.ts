@@ -130,15 +130,3 @@ export async function removePolicyFromService(serviceId: string, policyId: strin
     throw new Error(response.message || 'Failed to remove policy from service')
   }
 }
-
-// Export as service object
-export const serviceService = {
-  fetchServices,
-  fetchServiceById,
-  createService,
-  updateService,
-  deleteService,
-  updateServiceStatus,
-  assignPolicyToService,
-  removePolicyFromService,
-}

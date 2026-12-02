@@ -362,24 +362,3 @@ export async function removeClientRole(clientId: string, roleUuid: string): Prom
   )
   if (!response.success) throw new Error(response.message || 'Failed to remove client role')
 }
-
-// Export as client object
-export const clientService = {
-  fetchClients,
-  fetchClientById,
-  createClient,
-  updateClient,
-  deleteClient,
-  updateClientStatus,
-  rotateClientSecret,
-  fetchClientConfig,
-  fetchClientUris,
-  createClientUri,
-  updateClientUri,
-  deleteClientUri,
-  fetchClientApis,
-  addClientApis,
-  removeClientApi,
-  addClientApiPermissions,
-  removeClientApiPermission,
-}

@@ -57,12 +57,42 @@ func (r *RecordConsentRequestDTO) Validate() error {
 	if r.PolicyVersion == "" {
 		return errPolicyVersionRequired
 	}
-	switch r.ConsentType {
-	case "terms_of_service", "privacy_policy", "data_processing":
-	default:
+	if len(r.PolicyVersion) > 50 { // user_consents.policy_version VARCHAR(50)
+		return errPolicyVersionTooLong
+	}
+	if !validConsentType(r.ConsentType) {
 		return errInvalidConsentType
 	}
 	return nil
+}
+
+func validConsentType(t string) bool {
+	switch t {
+	case "terms_of_service", "privacy_policy", "data_processing":
+		return true
+	}
+	return false
+}
+
+func consentDTOs(consents []UserConsent) []UserConsentResponseDTO {
+	dtos := make([]UserConsentResponseDTO, 0, len(consents))
+	for _, c := range consents {
+		dto := UserConsentResponseDTO{
+			UUID:          c.UserConsentUUID.String(),
+			ConsentType:   c.ConsentType,
+			PolicyVersion: c.PolicyVersion,
+			Accepted:      c.Accepted,
+			CreatedAt:     c.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		}
+		if c.IPAddress != nil {
+			dto.IPAddress = *c.IPAddress
+		}
+		if c.UserAgent != nil {
+			dto.UserAgent = *c.UserAgent
+		}
+		dtos = append(dtos, dto)
+	}
+	return dtos
 }
 
 type UserConsentResponseDTO struct {
@@ -154,24 +184,7 @@ func (h *UserConsentHandler) GetUserConsents(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	dtos := make([]UserConsentResponseDTO, 0, len(consents))
-	for _, c := range consents {
-		dto := UserConsentResponseDTO{
-			UUID:          c.UserConsentUUID.String(),
-			ConsentType:   c.ConsentType,
-			PolicyVersion: c.PolicyVersion,
-			Accepted:      c.Accepted,
-			CreatedAt:     c.CreatedAt.Format("2006-01-02T15:04:05Z"),
-		}
-		if c.IPAddress != nil {
-			dto.IPAddress = *c.IPAddress
-		}
-		if c.UserAgent != nil {
-			dto.UserAgent = *c.UserAgent
-		}
-		dtos = append(dtos, dto)
-	}
-
+	dtos := consentDTOs(consents)
 	resp.Success(w, dtos, "User consents fetched successfully")
 }
 
@@ -205,9 +218,7 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 		resp.ValidationError(w, err)
 		return
 	}
-	switch req.ConsentType {
-	case "terms_of_service", "privacy_policy", "data_processing":
-	default:
+	if !validConsentType(req.ConsentType) {
 		resp.Error(w, http.StatusBadRequest, "Invalid consent_type")
 		return
 	}
@@ -225,18 +236,65 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 
 	clientIP := middleware.ClientIPFromContext(r.Context())
 	userAgent := r.UserAgent()
-	if err := h.consentService.Withdraw(r.Context(), u.UserID, tenant.TenantID, req.ConsentType, clientIP, userAgent); err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to withdraw consent")
-		return
-	}
-
 	var actorUserID *int64
 	if authUser := middleware.AuthFromRequest(r).User; authUser != nil {
 		actorUserID = &authUser.UserID
+	}
+	// The admin is recorded as the actor, so the ledger shows who withdrew.
+	if err := h.consentService.Withdraw(r.Context(), u.UserID, tenant.TenantID, actorUserID, req.ConsentType, clientIP, userAgent); err != nil {
+		resp.Error(w, http.StatusInternalServerError, "Failed to withdraw consent")
+		return
 	}
 	changesJSON, _ := json.Marshal(map[string]any{"withdraw": map[string]any{"consent_type": req.ConsentType}})
 	userUUIDRef := u.UserUUID
 	h.logAudit(r, tenant.TenantID, actorUserID, "consent.withdraw", "user_consent", userUUID, &userUUIDRef, string(changesJSON), "success")
 
+	resp.Success(w, nil, "Consent withdrawn successfully")
+}
+
+// GetMyConsents lists the caller's own consent ledger (self-service).
+//
+// GET /account/consents
+func (h *UserConsentHandler) GetMyConsents(w http.ResponseWriter, r *http.Request) {
+	auth := middleware.AuthFromRequest(r)
+	if auth.User == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	consents, err := h.consentService.FindByUserID(r.Context(), auth.User.UserID)
+	if err != nil {
+		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve consents")
+		return
+	}
+	resp.Success(w, consentDTOs(consents), "Consents fetched successfully")
+}
+
+// WithdrawMyConsent withdraws one of the caller's own consents. Withdrawal
+// must be as easy as giving consent (GDPR Art. 7(3)), so it sits next to
+// POST /account/consent rather than behind an admin (IDP-031).
+//
+// POST /account/consents/withdraw
+func (h *UserConsentHandler) WithdrawMyConsent(w http.ResponseWriter, r *http.Request) {
+	auth := middleware.AuthFromRequest(r)
+	if auth.User == nil || auth.Tenant == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	var req WithdrawConsentRequestDTO
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if !validConsentType(req.ConsentType) {
+		resp.Error(w, http.StatusBadRequest, "Invalid consent_type")
+		return
+	}
+	clientIP := middleware.ClientIPFromContext(r.Context())
+	if err := h.consentService.Withdraw(r.Context(), auth.User.UserID, auth.Tenant.TenantID, nil, req.ConsentType, clientIP, r.UserAgent()); err != nil {
+		resp.Error(w, http.StatusInternalServerError, "Failed to withdraw consent")
+		return
+	}
+	changesJSON, _ := json.Marshal(map[string]any{"withdraw": map[string]any{"consent_type": req.ConsentType}})
+	h.logAudit(r, auth.Tenant.TenantID, &auth.User.UserID, "consent.withdraw", "user_consent", "", nil, string(changesJSON), "success")
 	resp.Success(w, nil, "Consent withdrawn successfully")
 }

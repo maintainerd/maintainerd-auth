@@ -61,10 +61,12 @@ func AccountRoute(
 			Post("/email/verify", accountHandler.VerifyEmailChange)
 
 		// Phone verification flow — the user proves ownership of their own phone
-		// number (like MFA SMS enroll, no step-up required).
-		r.With(middleware.PermissionMiddleware([]string{"account:user:update:self"})).
+		// number. The phone is an SMS sign-in identifier, so changing it is gated
+		// like the email change: a hijacked session must not be able to repoint
+		// SMS login at an attacker's number (IDP-022).
+		r.With(middleware.PermissionMiddleware([]string{"account:user:update:self"}), sensitiveActionStepUp).
 			Post("/phone/send-verification", accountHandler.SendPhoneVerification)
-		r.With(middleware.PermissionMiddleware([]string{"account:user:update:self"})).
+		r.With(middleware.PermissionMiddleware([]string{"account:user:update:self"}), sensitiveActionStepUp).
 			Post("/phone/verify", accountHandler.VerifyPhone)
 
 		// Username change.
@@ -121,10 +123,14 @@ func AccountRoute(
 		r.With(middleware.PermissionMiddleware([]string{"account:session:terminate:self"}), sensitiveActionStepUp).
 			Delete("/sessions/{session_uuid}", accountHandler.RevokeSession)
 
-		// Consent recording (self-service)
+		// Consent (self-service): record, list and withdraw your own.
 		if consentHandler != nil {
 			r.With(middleware.PermissionMiddleware([]string{"account:user:update:self"})).
 				Post("/consent", consentHandler.RecordConsent)
+			r.With(middleware.PermissionMiddleware([]string{"account:user:read:self"})).
+				Get("/consents", consentHandler.GetMyConsents)
+			r.With(middleware.PermissionMiddleware([]string{"account:user:update:self"})).
+				Post("/consents/withdraw", consentHandler.WithdrawMyConsent)
 		}
 	})
 }

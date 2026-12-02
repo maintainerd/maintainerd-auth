@@ -142,6 +142,18 @@ func TestUserRoute_UpdateRequiresStepUp(t *testing.T) {
 	assert.False(t, routeHasStepUp(t, r, "GET /users"))
 }
 
+// IDP-022: the phone is an SMS sign-in identifier, so its change carries the
+// same step-up as the email change.
+func TestAccountRoute_IdentifierChangesRequireStepUp(t *testing.T) {
+	r := chi.NewRouter()
+	AccountRoute(r, NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil), nil, nil, nil, nil)
+
+	assert.True(t, routeHasStepUp(t, r, "POST /account/email/change"))
+	assert.True(t, routeHasStepUp(t, r, "POST /account/phone/send-verification"))
+	assert.True(t, routeHasStepUp(t, r, "POST /account/phone/verify"))
+	assert.False(t, routeHasStepUp(t, r, "GET /account/export"))
+}
+
 // POST /me/erasure-request schedules an irreversible multi-table anonymisation
 // of the caller's own account. It used to carry only a permission check while
 // the strictly LESS destructive DELETE /account demanded step-up, so a hijacked

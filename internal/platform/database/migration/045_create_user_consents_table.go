@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS user_consents (
     accepted          BOOLEAN      NOT NULL,
     ip_address        INET,
     user_agent        TEXT,
+    -- Who wrote the row when it is not the subject (an admin withdrawal). NULL
+    -- means the subject. ip_address/user_agent are the writer's (IDP-031).
+    actor_user_id     BIGINT,
     created_at        TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT fk_user_consents_user FOREIGN KEY (tenant_id, user_id)
         REFERENCES users(tenant_id, user_id) ON DELETE CASCADE,

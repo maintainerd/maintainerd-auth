@@ -185,6 +185,13 @@ func TestCreateAdminRequestDto_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 
+	// IDP-013: an email-shaped username would capture that address's login.
+	t.Run("username with @ is rejected", func(t *testing.T) {
+		d := valid
+		d.Username = "admin@example.com"
+		require.Error(t, d.Validate())
+	})
+
 	t.Run("password too short", func(t *testing.T) {
 		d := valid
 		d.Password = "short"

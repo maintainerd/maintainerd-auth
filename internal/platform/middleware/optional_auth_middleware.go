@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"net/http"
 	"strings"
 
@@ -23,10 +24,8 @@ func bearerOrCookieTokenWithScheme(r *http.Request) (token, scheme string) {
 			}
 		}
 	}
-	for _, name := range []string{"access_token", "__Host-access_token", "__Secure-access_token"} {
-		if cookie, err := r.Cookie(name); err == nil && cookie.Value != "" {
-			return cookie.Value, "cookie"
-		}
+	if v := cookie.AccessTokenFromRequest(r); v != "" {
+		return v, "cookie"
 	}
 	return "", ""
 }
@@ -46,6 +45,13 @@ func bearerOrCookieTokenWithScheme(r *http.Request) (token, scheme string) {
 func OptionalUserContextMiddleware(userProvider UserContextProvider, appCache *cache.Cache, resolver FirstPartyClientResolver) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Only this middleware may authenticate the request. Whatever an
+			// earlier layer attached is dropped first — MultiIssuerAuthMiddleware
+			// leaves a federated principal for a foreign ID token, and every
+			// "proceed unauthenticated" branch below used to pass it on, so a
+			// foreign token drove /authorize with no login (TOK-005).
+			r = WithAuthContext(r.WithContext(ContextWithJWTClaims(r.Context(), nil)), &authctx.AuthContext{})
+
 			token, scheme := bearerOrCookieTokenWithScheme(r)
 			if token == "" {
 				next.ServeHTTP(w, r)

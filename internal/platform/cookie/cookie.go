@@ -116,6 +116,27 @@ func idTokenCookieName() string { return authCookiePrefix() + "id_token" }
 
 func refreshTokenCookieName() string { return "__Secure-refresh_token" }
 
+// AccessTokenFromRequest returns the access-token cookie this deployment
+// issues (__Host-, or __Secure- with COOKIE_DOMAIN) and nothing else. An
+// unprefixed or other-prefix cookie can be planted by any sibling subdomain;
+// reading it (first, as the readers used to) let that subdomain swap the victim
+// into the attacker's session (TOK-014).
+func AccessTokenFromRequest(r *http.Request) string {
+	if c, err := r.Cookie(accessTokenCookieName()); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+// RefreshTokenFromRequest returns the __Secure-refresh_token cookie only, for
+// the same reason as AccessTokenFromRequest.
+func RefreshTokenFromRequest(r *http.Request) string {
+	if c, err := r.Cookie(refreshTokenCookieName()); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
 // refreshTokenCookiePath scopes the refresh-token cookie to the refresh
 // endpoint only, so it is never sent on ordinary API requests. It must match the
 // mounted route path (POST /api/v1/refresh-token).

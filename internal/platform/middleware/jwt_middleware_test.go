@@ -87,7 +87,24 @@ func TestJWTAuthMiddleware(t *testing.T) {
 		{
 			name: "valid cookie token → 200",
 			setupRequest: func(r *http.Request) {
+				r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: validToken})
+			},
+			wantStatus: http.StatusOK,
+		},
+		// TOK-014: a sibling subdomain can plant an unprefixed cookie; it is
+		// never read, alone or ahead of the __Host- one.
+		{
+			name: "unprefixed cookie alone → 401",
+			setupRequest: func(r *http.Request) {
 				r.AddCookie(&http.Cookie{Name: "access_token", Value: validToken})
+			},
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name: "planted unprefixed cookie does not shadow __Host- → 200",
+			setupRequest: func(r *http.Request) {
+				r.AddCookie(&http.Cookie{Name: "access_token", Value: "planted.garbage.token"})
+				r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: validToken})
 			},
 			wantStatus: http.StatusOK,
 		},

@@ -57,13 +57,13 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 		{
 			name: "invalid token -> unauthenticated",
 			setup: func(r *http.Request) {
-				r.AddCookie(&http.Cookie{Name: "access_token", Value: "garbage.token"})
+				r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: "garbage.token"})
 			},
 		},
 		{
 			name: "valid cookie token + user found -> populated",
 			setup: func(r *http.Request) {
-				r.AddCookie(&http.Cookie{Name: "access_token", Value: validToken})
+				r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: validToken})
 			},
 			findFn:   resolvedUser,
 			wantUser: true,
@@ -79,7 +79,7 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 		{
 			name: "valid token + user not found -> unauthenticated",
 			setup: func(r *http.Request) {
-				r.AddCookie(&http.Cookie{Name: "access_token", Value: validToken})
+				r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: validToken})
 			},
 			findFn: func(_, _ string) (*authctx.UserContext, error) { return nil, nil },
 		},
@@ -93,7 +93,7 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 		{
 			name: "token a third-party client got from /oauth/token -> unauthenticated (cookie)",
 			setup: func(r *http.Request) {
-				r.AddCookie(&http.Cookie{Name: "access_token", Value: thirdPartyToken})
+				r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: thirdPartyToken})
 			},
 			findFn: resolvedUser,
 		},
@@ -107,7 +107,7 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 		{
 			name: "token the first-party identity app got from /oauth/token -> populated",
 			setup: func(r *http.Request) {
-				r.AddCookie(&http.Cookie{Name: "access_token", Value: firstPartyToken})
+				r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: firstPartyToken})
 			},
 			findFn:   resolvedUser,
 			wantUser: true,

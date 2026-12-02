@@ -54,19 +54,29 @@ func newMultiIssuerTokenCache(ttl time.Duration) *multiIssuerTokenCache {
 	}
 }
 
-func (c *multiIssuerTokenCache) get(iss string) *FederatedIDPRecord {
+// get reports the cached record for iss and whether there is a live entry. A
+// live entry with a nil record is a negative hit: the issuer is unknown or not
+// enabled for federation, so the request is refused without a lookup.
+func (c *multiIssuerTokenCache) get(iss string) (*FederatedIDPRecord, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry, ok := c.idpByIss[iss]
 	if !ok || time.Now().After(entry.expiry) {
-		return nil
+		return nil, false
 	}
-	return entry.idp
+	return entry.idp, true
 }
+
+// multiIssuerCacheMax caps the entries, since iss is caller-chosen: junk
+// issuers must not grow the map without bound. Past it, lookups just repeat.
+const multiIssuerCacheMax = 1024
 
 func (c *multiIssuerTokenCache) set(iss string, idp *FederatedIDPRecord) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if _, exists := c.idpByIss[iss]; !exists && len(c.idpByIss) >= multiIssuerCacheMax {
+		return
+	}
 	c.idpByIss[iss] = cachedFederatedIDP{idp: idp, expiry: time.Now().Add(c.ttl)}
 }
 
@@ -101,7 +111,7 @@ func MultiIssuerAuthMiddleware(
 			}
 
 			if iss := peekIss(rawToken); iss != "" && isFirstPartyIssuer(iss) {
-				claims, err := jwtlib.ValidateTokenWithContext(r.Context(), rawToken)
+				claims, err := jwtlib.ValidateAccessTokenWithContext(r.Context(), rawToken) // an ID token is not a bearer (TOK-005)
 				if err != nil {
 					w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
 					resp.Error(w, http.StatusUnauthorized, "Invalid or expired token")
@@ -110,8 +120,7 @@ func MultiIssuerAuthMiddleware(
 				// A token bound to a DPoP key needs its proof here too, or this path
 				// becomes the way around the binding.
 				if bindErr := enforceDPoPBinding(r, scheme, rawToken, claims); bindErr != nil {
-					w.Header().Set("WWW-Authenticate", `DPoP error="invalid_token"`)
-					resp.Error(w, http.StatusUnauthorized, "Invalid token", bindErr.Error())
+					writeInvalidToken(w, r, "dpop", bindErr)
 					return
 				}
 				next.ServeHTTP(w, r.WithContext(ContextWithJWTClaims(r.Context(), buildJWTClaims(r.Context(), claims))))
@@ -127,19 +136,25 @@ func MultiIssuerAuthMiddleware(
 				return
 			}
 
-			idp := cache.get(iss)
-			if idp == nil {
+			idp, cached := cache.get(iss)
+			if !cached {
 				found, err := idpLookup(iss)
-				if err != nil || found == nil {
+				if err != nil {
 					respError401(w, "Invalid token")
 					return
 				}
-				if found.Status != "active" || !found.AllowTokenFederation {
-					respError401(w, "Invalid token")
-					return
+				// Unknown or disabled issuers are cached too (TOK-005), so a stream
+				// of foreign tokens costs one lookup per issuer per TTL, not one
+				// per request. A lookup error is not cached.
+				if found != nil && (found.Status != "active" || !found.AllowTokenFederation) {
+					found = nil
 				}
 				idp = found
 				cache.set(iss, idp)
+			}
+			if idp == nil {
+				respError401(w, "Invalid token")
+				return
 			}
 
 			audiences, err := audienceLookup(idp.IdentityProviderID)
@@ -155,7 +170,7 @@ func MultiIssuerAuthMiddleware(
 			principal, err := resolvePrincipal(r.Context(), rawToken, idp.IdentityProviderID, func(aud string) bool {
 				return allowed[aud]
 			})
-			if err != nil {
+			if err != nil || principal == nil {
 				respError401(w, "Invalid token")
 				return
 			}

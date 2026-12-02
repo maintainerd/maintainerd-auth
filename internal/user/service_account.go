@@ -57,12 +57,8 @@ const phoneVerifyMaxFailed = 3
 const phoneVerifyChannel = "phone_verify"
 
 var (
-	accountGenerateAccessTokenWithContext = jwt.GenerateAccessTokenWithContext
-	// Options variant: recovery logins must stamp a `sid` so the token they
-	// return can be revoked like any other login's.
-	accountGenerateAccessTokenWithOptionsContext = jwt.GenerateAccessTokenWithOptionsContext
-	accountGenerateIDTokenWithContext            = jwt.GenerateIDTokenWithContext
-	accountGenerateRefreshTokenWithContext       = jwt.GenerateRefreshTokenWithContext
+	accountGenerateIDTokenWithContext      = jwt.GenerateIDTokenWithContext
+	accountGenerateRefreshTokenWithContext = jwt.GenerateRefreshTokenWithContext
 	// accountNewSMSProvider is the SMS provider factory. It is a package-level
 	// indirection over sms.NewProviderFromDB so tests can swap it out.
 	accountNewSMSProvider = sms.NewProviderFromDB
@@ -111,6 +107,7 @@ type accountService struct {
 	// a long-lived credential minted under the OLD password fully spendable.
 	// Nil disables it.
 	refreshRevoker RefreshTokenRevoker
+	minter         AccessTokenMinter
 	// sessionCreator binds recovery logins to a real session. Nil makes those
 	// logins fail closed rather than mint an unusable token.
 	sessionCreator SessionCreator
@@ -173,9 +170,11 @@ func NewAccountService(
 	passwordHistoryRepo UserPasswordHistoryRepository,
 	anonymizer UserAnonymizer,
 	sessionRepo SessionRevoker,
+	minter AccessTokenMinter,
 	refreshRevoker ...RefreshTokenRevoker,
 ) AccountService {
 	svc := &accountService{
+		minter:               minter,
 		passwordHistoryRepo:  passwordHistoryRepo,
 		anonymizer:           anonymizer,
 		sessionRepo:          sessionRepo,
@@ -1061,16 +1060,18 @@ func (s *accountService) generateTokenResponse(ctx context.Context, sub string, 
 	// SessionID is what makes the token revocable: logout, "sign out everywhere",
 	// and session revocation all operate on user_sessions, and the session
 	// middleware rejects a user token that carries no `sid`.
-	accessToken, err := accountGenerateAccessTokenWithOptionsContext(
-		ctx,
-		sub,
-		shared.DefaultTokenScope,
-		jwt.TokenIssuerPtr(client.Domain),
-		*client.Identifier,
-		*client.Identifier,
-		accountTokenRealm(client),
-		&jwt.AccessTokenOptions{SessionID: sessionID},
-	)
+	// shortcut: the account client projection has no tenant name, so these
+	// tokens carry the client identifier as realm, not jwt.TokenRealm like every
+	// other login; upgrade when the projection gets the tenant name (ARC-022).
+	realm := *client.Identifier
+	accessToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
+		Subject:      sub,
+		Scope:        shared.DefaultTokenScope,
+		ClientID:     *client.Identifier,
+		ClientDomain: client.Domain,
+		Realm:        realm,
+		Options:      &jwt.AccessTokenOptions{SessionID: sessionID},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1082,12 +1083,12 @@ func (s *accountService) generateTokenResponse(ctx context.Context, sub string, 
 		PhoneVerified: user.IsPhoneVerified,
 	}
 
-	idToken, err := accountGenerateIDTokenWithContext(ctx, sub, jwt.TokenIssuerPtr(client.Domain), *client.Identifier, accountTokenRealm(client), profile, "", nil)
+	idToken, err := accountGenerateIDTokenWithContext(ctx, sub, jwt.TokenIssuerPtr(client.Domain), *client.Identifier, realm, profile, "", nil)
 	if err != nil {
 		return nil, err
 	}
 
-	refreshToken, err := accountGenerateRefreshTokenWithContext(ctx, sub, jwt.TokenIssuerPtr(client.Domain), *client.Identifier, accountTokenRealm(client))
+	refreshToken, err := accountGenerateRefreshTokenWithContext(ctx, sub, jwt.TokenIssuerPtr(client.Domain), *client.Identifier, realm)
 	if err != nil {
 		return nil, err
 	}
@@ -1113,17 +1114,4 @@ func accountClientTenantID(client *Client) int64 {
 		return client.IdentityProvider.TenantID
 	}
 	return 0
-}
-
-func accountTokenRealm(client *Client) string {
-	if client == nil {
-		return ""
-	}
-	if client.IdentityProvider != nil && client.IdentityProvider.Identifier != "" {
-		return client.IdentityProvider.Identifier
-	}
-	if client.Identifier != nil {
-		return *client.Identifier
-	}
-	return ""
 }

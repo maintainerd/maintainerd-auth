@@ -47,6 +47,30 @@ func TestSuccess(t *testing.T) {
 	assert.NotEmpty(t, body.Data)
 }
 
+func TestWriteJSON_CacheControl(t *testing.T) {
+	t.Run("defaults to no-store on success, cookie and error responses", func(t *testing.T) {
+		for name, write := range map[string]func(http.ResponseWriter){
+			"Success": func(w http.ResponseWriter) { Success(w, nil, "ok") },
+			"SuccessWithCookies": func(w http.ResponseWriter) {
+				SuccessWithCookies(w, httptest.NewRequest(http.MethodPost, "/", nil), nil, "ok")
+			},
+			"Error": func(w http.ResponseWriter) { Error(w, http.StatusBadRequest, "bad") },
+		} {
+			rr := httptest.NewRecorder()
+			write(rr)
+			assert.Equal(t, "no-store", rr.Header().Get("Cache-Control"), name)
+			assert.Equal(t, "no-cache", rr.Header().Get("Pragma"), name)
+		}
+	})
+	t.Run("keeps a handler's own Cache-Control", func(t *testing.T) {
+		rr := httptest.NewRecorder()
+		rr.Header().Set("Cache-Control", "max-age=30")
+		Success(rr, nil, "ok")
+		assert.Equal(t, "max-age=30", rr.Header().Get("Cache-Control"))
+		assert.Empty(t, rr.Header().Get("Pragma"))
+	})
+}
+
 func TestCreated(t *testing.T) {
 	rr := httptest.NewRecorder()
 	Created(rr, map[string]string{"id": "1"}, "created")

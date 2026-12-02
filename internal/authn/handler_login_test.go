@@ -140,6 +140,7 @@ func TestLoginHandler_LoginPublic_Success(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.LoginPublic(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 }
 
 func TestLoginHandler_LoginPublic_MFARequired(t *testing.T) {

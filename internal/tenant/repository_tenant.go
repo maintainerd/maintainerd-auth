@@ -141,6 +141,23 @@ func revokeTenantSessions(db *gorm.DB, tenantID int64) error {
 		tenantID).Error
 }
 
+// deactivateRemovedMember ends a removed member's access to the tenant: their
+// tenant-local account (the copy made when they were added) is set inactive and
+// its sessions and OAuth refresh tokens are revoked. Deleting only the
+// membership row left that account able to sign in (TEN-019).
+func deactivateRemovedMember(db *gorm.DB, tenantID, userID int64) error {
+	if err := db.Exec(`UPDATE users SET status = ? WHERE tenant_id = ? AND user_id = ?`,
+		shared.StatusInactive, tenantID, userID).Error; err != nil {
+		return err
+	}
+	if err := db.Exec(`UPDATE user_sessions SET revoked_at = now(), revoked_reason = ? WHERE tenant_id = ? AND user_id = ? AND revoked_at IS NULL`,
+		shared.SessionRevokeAdmin, tenantID, userID).Error; err != nil {
+		return err
+	}
+	return db.Exec(`UPDATE oauth_refresh_tokens SET is_revoked = TRUE, revoked_at = now() WHERE tenant_id = ? AND user_id = ? AND is_revoked = FALSE`,
+		tenantID, userID).Error
+}
+
 // retargetSystemClientHosts moves a renamed tenant's system clients (console,
 // identity) from the old slug's hosted hosts to the new one. The seeder copies
 // those hosts into client_uris and clients.domain at creation, so without this a

@@ -510,6 +510,11 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 		if err := repo.DeleteByUUID(tenantMemberUUID); err != nil {
 			return err
 		}
+		if db := tx.Tx(); db != nil {
+			if err := deactivateRemovedMember(db, tenantID, tu.UserID); err != nil {
+				return err
+			}
+		}
 
 		if s.eventService != nil {
 			if _, emitErr := s.eventService.Emit(ctx, tx.Tx(), event.NewIntegrationEvent(

@@ -61,6 +61,7 @@ type oauthDeviceService struct {
 	refreshTokenRepo    OAuthRefreshTokenRepository // nil → no refresh token for offline_access
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
+	minter              AccessTokenMinter
 }
 
 // NewOAuthDeviceService creates a new OAuthDeviceService.
@@ -72,6 +73,7 @@ func NewOAuthDeviceService(
 	userIdentityRepo UserIdentityRepository,
 	refreshTokenRepo OAuthRefreshTokenRepository,
 	authEventService authevent.AuthEventService,
+	minter AccessTokenMinter,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthDeviceService {
 	var settings secpolicy.SecuritySettingRepository
@@ -87,6 +89,7 @@ func NewOAuthDeviceService(
 		refreshTokenRepo:    refreshTokenRepo,
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
+		minter:              minter,
 	}
 }
 
@@ -364,7 +367,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 	// stops session validation reading the missing `sid` as an unbound token.
 	// aud = the client (ARC-022); the device request carries no API audience yet.
 	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
-	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, sub, user, client,
+	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, s.minter, sub, user, client,
 		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeDevice, ACR: acr, AMR: amr})
 	if oerr != nil {
 		return nil, oerr

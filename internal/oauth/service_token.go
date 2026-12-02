@@ -33,10 +33,9 @@ const (
 )
 
 var (
-	oauthTokenGenerateRandomString                  = crypto.GenerateRandomString
-	oauthTokenGenerateAccessTokenWithOptionsContext = jwt.GenerateAccessTokenWithOptionsContext
-	oauthTokenGenerateIDTokenWithContext            = jwt.GenerateIDTokenWithContext
-	oauthTokenValidateTokenWithContext              = jwt.ValidateTokenWithContext
+	oauthTokenGenerateRandomString       = crypto.GenerateRandomString
+	oauthTokenGenerateIDTokenWithContext = jwt.GenerateIDTokenWithContext
+	oauthTokenValidateTokenWithContext   = jwt.ValidateTokenWithContext
 )
 
 // OAuthTokenService handles the OAuth 2.0 token endpoint logic.
@@ -92,6 +91,7 @@ type oauthTokenService struct {
 	permResolver        ClientPermissionResolver   // nil → M2M permission resolution disabled
 	sessionAuthResolver SessionAuthContextResolver // nil → fall back to pwd / acr=1
 	sessionValidator    SessionValidator           // nil → refresh does not check the session
+	minter              AccessTokenMinter
 }
 
 // NewOAuthTokenService creates a new OAuthTokenService.
@@ -104,6 +104,7 @@ func NewOAuthTokenService(
 	userIdentityRepo UserIdentityRepository,
 	authEventService authevent.AuthEventService,
 	jtiDenylist cache.JTIDenylister,
+	minter AccessTokenMinter,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthTokenService {
 	var settings secpolicy.SecuritySettingRepository
@@ -120,6 +121,7 @@ func NewOAuthTokenService(
 		authEventService:    authEventService,
 		jtiDenylist:         jtiDenylist,
 		securitySettingRepo: settings,
+		minter:              minter,
 	}
 }
 
@@ -672,19 +674,8 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 
 	// Client credentials grant only produces an access token — no refresh or
 	// ID token.
-	issuer := ""
-	audience := ""
-	identifier := ""
-	providerID := tokenRealm(client)
+	identifier := resolveClientIdentifier(client)
 	subjectType := "client"
-	// The issuer identifies the authorization server, not the client — see
-	// jwt.TokenIssuer. Stamping the client's domain made `iss` disagree with the
-	// `issuer` in the discovery document, which a compliant RP must reject.
-	issuer = jwt.TokenIssuerPtr(client.Domain)
-	if client.Identifier != nil {
-		audience = *client.Identifier
-		identifier = *client.Identifier
-	}
 	// RFC 8707: an m2m client naming a registered API gets a token addressed to
 	// that API instead of to itself, which is the only way an api_permissions-
 	// gated resource server can ever be handed a usable token.
@@ -692,9 +683,6 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	if oerr != nil {
 		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr
-	}
-	if apiAudience != "" {
-		audience = apiAudience
 	}
 	subject := identifier
 	serviceName := ""
@@ -730,16 +718,15 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 		}
 	}
 
-	accessToken, err := oauthTokenGenerateAccessTokenWithOptionsContext(
-		ctx,
-		subject,
-		scope,
-		issuer,
-		audience,
-		identifier,
-		providerID,
-		opts,
-	)
+	accessToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
+		Subject:      subject,
+		Scope:        scope,
+		ClientID:     identifier,
+		ClientDomain: client.Domain,
+		Audience:     apiAudience,
+		Realm:        tokenRealm(client),
+		Options:      opts,
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "access token generation failed")
@@ -1101,21 +1088,10 @@ func (s *oauthTokenService) resolveSessionAuthContext(ctx context.Context, sessi
 // CIBA, or a refresh of such a family): its sub_type and the authentication
 // facts recorded at approval replace the session's (OAU-009).
 func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user *User, client *Client, scope string, nonce *string, dpopThumbprint string, issueRefreshToken bool, sessionUUID *uuid.UUID, apiAudience string, sessionless *sessionlessGrant) (*OAuthTokenResult, *apperror.OAuthError) {
-	issuer := ""
-	audience := ""
-	identifier := ""
+	identifier := resolveClientIdentifier(client)
 	providerID := tokenRealm(client)
-	// The issuer identifies the authorization server, not the client — see
-	// jwt.TokenIssuer. Stamping the client's domain made `iss` disagree with the
-	// `issuer` in the discovery document, which a compliant RP must reject.
-	issuer = jwt.TokenIssuerPtr(client.Domain)
-	if client.Identifier != nil {
-		audience = *client.Identifier
-		identifier = *client.Identifier
-	}
-	if apiAudience != "" {
-		audience = apiAudience
-	}
+	// The ID token carries the issuer the minter stamps on the access token.
+	issuer := jwt.TokenIssuerPtr(client.Domain)
 
 	accessTokenOpts := s.clientAccessTokenOpts(client)
 	if dpopThumbprint != "" {
@@ -1164,7 +1140,15 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 		accessTokenOpts.ExtraClaims["permissions"] = perms
 	}
 
-	accessToken, err := oauthTokenGenerateAccessTokenWithOptionsContext(ctx, sub, scope, issuer, audience, identifier, providerID, accessTokenOpts)
+	accessToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
+		Subject:      sub,
+		Scope:        scope,
+		ClientID:     identifier,
+		ClientDomain: client.Domain,
+		Audience:     apiAudience,
+		Realm:        providerID,
+		Options:      accessTokenOpts,
+	})
 	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
@@ -1310,9 +1294,9 @@ type sessionlessGrant struct {
 // same path as the code grant: an ID token for openid, a refresh token for
 // offline_access, carrying the grant's sub_type and approval-time auth facts
 // (OAU-009). With no refresh repository wired no refresh token is issued.
-func issueSessionlessUserTokens(ctx context.Context, db *gorm.DB, refreshRepo OAuthRefreshTokenRepository, settings secpolicy.SecuritySettingRepository, sub string, user *User, client *Client, scope string, grant *sessionlessGrant) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
-	minter := &oauthTokenService{db: db, refreshTokenRepo: refreshRepo, securitySettingRepo: settings}
-	res, oerr := minter.generateTokens(ctx, sub, user, client, scope, nil, "", refreshRepo != nil, nil, "", grant)
+func issueSessionlessUserTokens(ctx context.Context, db *gorm.DB, refreshRepo OAuthRefreshTokenRepository, settings secpolicy.SecuritySettingRepository, minter AccessTokenMinter, sub string, user *User, client *Client, scope string, grant *sessionlessGrant) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
+	issuer := &oauthTokenService{db: db, refreshTokenRepo: refreshRepo, securitySettingRepo: settings, minter: minter}
+	res, oerr := issuer.generateTokens(ctx, sub, user, client, scope, nil, "", refreshRepo != nil, nil, "", grant)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -1372,14 +1356,16 @@ func findActiveClientByIdentifier(db *gorm.DB, identifier string) (*Client, erro
 	return &client, nil
 }
 
+// tokenRealm maps this package's client projection onto jwt.TokenRealm.
 func tokenRealm(client *Client) string {
 	if client == nil {
 		return ""
 	}
-	if client.Tenant != nil && strings.TrimSpace(client.Tenant.Identifier) != "" {
-		return client.Tenant.Identifier
+	name := ""
+	if client.Tenant != nil {
+		name = client.Tenant.Identifier
 	}
-	return fmt.Sprintf("tenant:%d", client.TenantID)
+	return jwt.TokenRealm(name, client.TenantID)
 }
 
 func (s *oauthTokenService) clientAccessTokenOpts(client *Client) *jwt.AccessTokenOptions {

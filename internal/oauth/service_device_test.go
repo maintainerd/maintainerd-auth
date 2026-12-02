@@ -29,6 +29,7 @@ func newOAuthDeviceSvc(
 	authEventSvc *mockAuthEventService,
 ) OAuthDeviceService {
 	return &oauthDeviceService{
+		minter:           jwt.Minter{},
 		db:               db,
 		clientRepo:       &mockClientRepo{},
 		deviceCodeRepo:   deviceCodeRepo,
@@ -359,7 +360,8 @@ func TestOAuthDeviceService_VerifyUserCode(t *testing.T) {
 	t.Run("not found", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return nil, nil
@@ -376,7 +378,8 @@ func TestOAuthDeviceService_VerifyUserCode(t *testing.T) {
 	t.Run("repo error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return nil, errors.New("db error")
@@ -393,7 +396,8 @@ func TestOAuthDeviceService_VerifyUserCode(t *testing.T) {
 	t.Run("expired", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return &OAuthDeviceCode{
@@ -415,7 +419,8 @@ func TestOAuthDeviceService_VerifyUserCode(t *testing.T) {
 	t.Run("update approval error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return &OAuthDeviceCode{
@@ -444,7 +449,8 @@ func TestOAuthDeviceService_VerifyUserCode(t *testing.T) {
 		var updatedUserID *int64
 
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return &OAuthDeviceCode{
@@ -480,7 +486,8 @@ func TestOAuthDeviceService_VerifyUserCode(t *testing.T) {
 		db, _ := newMockDB(t)
 		approved := false
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return &OAuthDeviceCode{
@@ -507,7 +514,8 @@ func TestOAuthDeviceService_VerifyUserCode(t *testing.T) {
 	t.Run("a denied device request cannot be re-approved", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return &OAuthDeviceCode{
@@ -531,7 +539,8 @@ func TestOAuthDeviceService_VerifyUserCode(t *testing.T) {
 		db, _ := newMockDB(t)
 		denied := false
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return &OAuthDeviceCode{
@@ -983,7 +992,8 @@ func TestOAuthDeviceService_DenyUserCode(t *testing.T) {
 	t.Run("not found", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return nil, nil
@@ -1000,7 +1010,8 @@ func TestOAuthDeviceService_DenyUserCode(t *testing.T) {
 	t.Run("repo error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return nil, errors.New("db error")
@@ -1017,7 +1028,8 @@ func TestOAuthDeviceService_DenyUserCode(t *testing.T) {
 	t.Run("update status error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return &OAuthDeviceCode{
@@ -1045,7 +1057,8 @@ func TestOAuthDeviceService_DenyUserCode(t *testing.T) {
 		var updatedStatus string
 
 		svc := &oauthDeviceService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{
 				findByUserCodeFn: func(_ string) (*OAuthDeviceCode, error) {
 					return &OAuthDeviceCode{

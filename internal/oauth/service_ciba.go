@@ -55,6 +55,7 @@ type oauthCIBAService struct {
 	refreshTokenRepo    OAuthRefreshTokenRepository // nil → no refresh token for offline_access
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
+	minter              AccessTokenMinter
 }
 
 // NewOAuthCIBAService creates a new OAuthCIBAService.
@@ -66,6 +67,7 @@ func NewOAuthCIBAService(
 	userIdentityRepo UserIdentityRepository,
 	refreshTokenRepo OAuthRefreshTokenRepository,
 	authEventService authevent.AuthEventService,
+	minter AccessTokenMinter,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthCIBAService {
 	var settings secpolicy.SecuritySettingRepository
@@ -81,6 +83,7 @@ func NewOAuthCIBAService(
 		refreshTokenRepo:    refreshTokenRepo,
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
+		minter:              minter,
 	}
 }
 
@@ -371,7 +374,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 	// The user consents out of band, so the token has no browser session behind
 	// it: sub_type ciba, as for the device grant. aud = the client (ARC-022).
 	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
-	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, sub, user, client,
+	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, s.minter, sub, user, client,
 		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeCIBA, ACR: acr, AMR: amr})
 	if oerr != nil {
 		return nil, oerr

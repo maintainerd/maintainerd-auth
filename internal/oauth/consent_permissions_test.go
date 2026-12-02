@@ -19,7 +19,7 @@ func TestGenerateTokens_ConsentClientGetsOnlyConsentedPermissions(t *testing.T) 
 	db, mock := newMockDB(t)
 	mock.ExpectQuery(`SELECT DISTINCT permissions\.name FROM "permissions"`).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("core:project:read").AddRow("core:tenant:delete"))
-	svc := &oauthTokenService{db: db}
+	svc := &oauthTokenService{minter: jwt.Minter{}, db: db}
 	client := &Client{ClientID: 10, TenantID: 1, Identifier: ptr.Ptr("third-party"), RequireConsent: true}
 
 	res, oerr := svc.generateTokens(context.Background(), "sub", &User{UserID: 42, UserUUID: uuid.New()}, client,

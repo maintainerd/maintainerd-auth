@@ -27,6 +27,7 @@ func newOAuthCIBASvc(
 	authEventSvc *mockAuthEventService,
 ) OAuthCIBAService {
 	return &oauthCIBAService{
+		minter:           jwt.Minter{},
 		db:               db,
 		clientRepo:       &mockClientRepo{},
 		cibaRepo:         cibaRepo,
@@ -801,6 +802,7 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 	t.Run("not found", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
+			minter:           jwt.Minter{},
 			db:               db,
 			cibaRepo:         &mockOAuthCIBARepo{},
 			authEventService: &mockAuthEventService{},
@@ -815,7 +817,8 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 	t.Run("repo error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return nil, errors.New("db error")
@@ -832,7 +835,8 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 	t.Run("already processed (expired)", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -857,7 +861,8 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 		var approvedUser int64
 
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -890,7 +895,8 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 		db, _ := newMockDB(t)
 		approved := false
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -918,7 +924,8 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 	t.Run("the hinted user in a different tenant cannot approve", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -941,7 +948,8 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 	t.Run("a request with no resolved user cannot be approved", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -963,7 +971,8 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 	t.Run("a denied request cannot be re-approved", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -987,7 +996,8 @@ func TestOAuthCIBAService_ApproveRequest(t *testing.T) {
 	t.Run("updateApprovalContext error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -1019,6 +1029,7 @@ func TestOAuthCIBAService_DenyRequest(t *testing.T) {
 	t.Run("not found", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
+			minter:           jwt.Minter{},
 			db:               db,
 			cibaRepo:         &mockOAuthCIBARepo{},
 			authEventService: &mockAuthEventService{},
@@ -1033,7 +1044,8 @@ func TestOAuthCIBAService_DenyRequest(t *testing.T) {
 	t.Run("repo error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return nil, errors.New("db error")
@@ -1050,7 +1062,8 @@ func TestOAuthCIBAService_DenyRequest(t *testing.T) {
 	t.Run("update status error", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -1078,7 +1091,8 @@ func TestOAuthCIBAService_DenyRequest(t *testing.T) {
 		var deniedID int64
 
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{
@@ -1108,7 +1122,8 @@ func TestOAuthCIBAService_DenyRequest(t *testing.T) {
 		db, _ := newMockDB(t)
 		denied := false
 		svc := &oauthCIBAService{
-			db: db,
+			minter: jwt.Minter{},
+			db:     db,
 			cibaRepo: &mockOAuthCIBARepo{
 				findCIBAReqByHashFn: func(_ string) (*OAuthCIBARequest, error) {
 					return &OAuthCIBARequest{

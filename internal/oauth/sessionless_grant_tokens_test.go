@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"strings"
 	"testing"
 	"time"
@@ -63,7 +64,8 @@ func TestSessionlessGrants_IDTokenAndRefreshToken(t *testing.T) {
 		expectDeviceClientLookup(mock)
 		var created *OAuthRefreshToken
 		svc := &oauthDeviceService{
-			db: db, clientRepo: &mockClientRepo{},
+			minter: jwt.Minter{},
+			db:     db, clientRepo: &mockClientRepo{},
 			deviceCodeRepo: &mockOAuthDeviceCodeRepo{findByDeviceCodeHashFn: func(string) (*OAuthDeviceCode, error) {
 				return &OAuthDeviceCode{OAuthDeviceCodeID: 1, ClientID: 10, TenantID: 1, UserID: &userID,
 					Scope: parseScopeFields("openid offline_access"), Status: DeviceCodeStatusApproved, Interval: 5,
@@ -83,7 +85,8 @@ func TestSessionlessGrants_IDTokenAndRefreshToken(t *testing.T) {
 		expectCIBAClientLookup(mock)
 		var created *OAuthRefreshToken
 		svc := &oauthCIBAService{
-			db: db, clientRepo: &mockClientRepo{},
+			minter: jwt.Minter{},
+			db:     db, clientRepo: &mockClientRepo{},
 			cibaRepo: &mockOAuthCIBARepo{findCIBAReqByHashFn: func(string) (*OAuthCIBARequest, error) {
 				return &OAuthCIBARequest{OAuthCIBARRequestID: 1, ClientID: 10, TenantID: 1, UserID: &userID,
 					Scope: parseScopeFields("openid offline_access"), Status: CIBAStatusApproved, Interval: 5,

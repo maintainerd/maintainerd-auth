@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"gorm.io/gorm"
 )
 
@@ -635,4 +636,20 @@ func (m *mockOAuthConnectionsService) ListConnections(_ context.Context, clientI
 		return m.listFn(clientID)
 	}
 	return &OAuthConnectionsResult{}, nil
+}
+
+// ---------------------------------------------------------------------------
+// Mock: AccessTokenMinter
+// ---------------------------------------------------------------------------
+
+// mockAccessTokenMinter delegates to the real minter unless mintFn is set.
+type mockAccessTokenMinter struct {
+	mintFn func(context.Context, jwt.AccessTokenRequest) (string, error)
+}
+
+func (m *mockAccessTokenMinter) MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error) {
+	if m.mintFn != nil {
+		return m.mintFn(ctx, req)
+	}
+	return jwt.Minter{}.MintAccessToken(ctx, req)
 }

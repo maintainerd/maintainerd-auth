@@ -140,7 +140,7 @@ func TestPolicyService_SetStatusByUUID_EmitsEvents(t *testing.T) {
 			},
 		}, &mockServiceRepo{}, &mockAPIRepo{}, integration, events)
 
-		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, "inactive")
+		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, "inactive", nil)
 
 		require.NoError(t, err)
 		require.Len(t, events.events, 1)
@@ -161,7 +161,7 @@ func TestPolicyService_SetStatusByUUID_EmitsEvents(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return active, nil },
 		}, &mockServiceRepo{}, &mockAPIRepo{}, integration)
 
-		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, "active")
+		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, "active", nil)
 
 		require.NoError(t, err)
 		require.Empty(t, integration.emitted)

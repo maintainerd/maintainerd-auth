@@ -168,7 +168,13 @@ func (h *PolicyGRPCHandler) SetPolicyStatus(ctx context.Context, req *authv1.Set
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
-	result, err := h.policyService.SetStatusByUUID(ctx, id, scope.TenantID, dto.Status)
+	// A delegated human is held to containment; a service principal's grant is
+	// the PDP decision on this RPC.
+	var actorUserID *int64
+	if auth := middleware.AuthFromContext(ctx); auth != nil && auth.User != nil {
+		actorUserID = &auth.User.UserID
+	}
+	result, err := h.policyService.SetStatusByUUID(ctx, id, scope.TenantID, dto.Status, actorUserID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}

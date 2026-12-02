@@ -452,7 +452,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 			},
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
-		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive)
+		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
 	})
@@ -465,7 +465,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
-		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive)
+		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -480,7 +480,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
-		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive)
+		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system policy")
 	})
@@ -497,7 +497,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 			},
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
-		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive)
+		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "status update failed")
 	})
@@ -518,7 +518,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 			},
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
-		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive)
+		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "re-fetch failed")
 	})
@@ -538,7 +538,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 			},
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
-		result, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive)
+		result, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.NoError(t, err)
 		assert.Equal(t, shared.StatusInactive, result.Status)
 	})
@@ -896,5 +896,47 @@ func TestPolicyService_Update_AttachedPolicyContainment(t *testing.T) {
 
 	t.Run("an unattached policy is not contained on edit", func(t *testing.T) {
 		require.NoError(t, run(t, 0, nil, true))
+	})
+}
+
+// IAM-002: reactivating an inactive attached policy re-grants it, so a human
+// is held to the same containment rule as on attachment.
+func TestPolicyService_SetStatus_ReactivationContainment(t *testing.T) {
+	policyUUID := uuid.New()
+	tenantID := int64(1)
+	actorUserID := int64(42)
+	doc := datatypes.JSON(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["orders"]}]}`)
+
+	run := func(t *testing.T, held []string, commit bool) error {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		if commit {
+			mock.ExpectCommit()
+		} else {
+			mock.ExpectRollback()
+		}
+		svc := NewPolicyService(db, &mockPolicyRepo{
+			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
+				return &Policy{PolicyID: 7, PolicyUUID: policyUUID, TenantID: tenantID, Name: "p", Version: "v1",
+					Status: shared.StatusInactive, Document: doc}, nil
+			},
+		}, &mockServiceRepo{
+			findServicesByPolicyUUIDFn: func(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
+				return &PaginationResult[Service]{Total: 1}, nil
+			},
+		}, &mockAPIRepo{}, nil)
+		SetPolicyUserRepository(svc, &mockUserRepo{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil }})
+		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusActive, &actorUserID)
+		return err
+	}
+
+	t.Run("reactivating past what the actor holds is refused", func(t *testing.T) {
+		err := run(t, []string{"policy:update"}, false)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), `"tenant:delete"`)
+	})
+
+	t.Run("actor holding the action may reactivate", func(t *testing.T) {
+		require.NoError(t, run(t, []string{"tenant:delete"}, true))
 	})
 }

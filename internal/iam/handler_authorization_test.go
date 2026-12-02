@@ -108,28 +108,37 @@ func TestAuthorizationHandler_Authorize(t *testing.T) {
 		}
 	})
 
-	t.Run("ignores a principal and tenant supplied in the body", func(t *testing.T) {
-		var got AuthzRequest
+	// IAM-009: a body naming another principal or tenant is refused, not
+	// silently answered about the caller (a confused deputy).
+	t.Run("refuses a principal or tenant in the body that is not the caller", func(t *testing.T) {
 		h := NewAuthorizationHandler(&mockAuthorizationService{
-			authorizeFn: func(req AuthzRequest) Decision {
-				got = req
-				return Decision{Allowed: true}
+			authorizeFn: func(AuthzRequest) Decision {
+				t.Fatal("a delegated question must not be evaluated about the caller")
+				return Decision{}
 			},
 		})
-		w := httptest.NewRecorder()
-		h.Authorize(w, authorizeReq(
-			`{"principal":"victim-service","tenant_id":99,"action":"a","resource":"r"}`,
-			&middleware.JWTClaims{Service: "serviceA", TenantID: 7},
-		))
+		for _, body := range []string{
+			`{"principal":"victim-service","action":"a","resource":"r"}`,
+			`{"tenant_id":99,"action":"a","resource":"r"}`,
+		} {
+			w := httptest.NewRecorder()
+			h.Authorize(w, authorizeReq(body, &middleware.JWTClaims{Service: "serviceA", TenantID: 7}))
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("%s: status = %d", body, w.Code)
+			}
+		}
+	})
 
-		if w.Code != http.StatusOK {
-			t.Fatalf("status = %d", w.Code)
-		}
-		if got.Principal != "serviceA" {
-			t.Fatalf("body overrode the principal: %q", got.Principal)
-		}
-		if got.TenantID != 7 {
-			t.Fatalf("body overrode the tenant: %d", got.TenantID)
+	t.Run("accepts the caller's own principal and tenant in the body", func(t *testing.T) {
+		var got AuthzRequest
+		h := NewAuthorizationHandler(&mockAuthorizationService{
+			authorizeFn: func(req AuthzRequest) Decision { got = req; return Decision{Allowed: true} },
+		})
+		w := httptest.NewRecorder()
+		h.Authorize(w, authorizeReq(`{"principal":"serviceA","tenant_id":7,"action":"a","resource":"r"}`,
+			&middleware.JWTClaims{Service: "serviceA", TenantID: 7}))
+		if w.Code != http.StatusOK || got.Principal != "serviceA" || got.TenantID != 7 {
+			t.Fatalf("status = %d got = %+v", w.Code, got)
 		}
 	})
 

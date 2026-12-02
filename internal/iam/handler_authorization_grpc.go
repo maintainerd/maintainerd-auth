@@ -36,6 +36,11 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	if principal == "" {
 		return nil, status.Error(codes.PermissionDenied, "this token has no principal to authorize")
 	}
+	// The PDP answers only for the caller (IAM-008). A request naming another
+	// principal is refused, not silently answered about the caller (IAM-009).
+	if p := strings.TrimSpace(req.GetPrincipal()); p != "" && p != principal {
+		return nil, status.Error(codes.InvalidArgument, errDelegatedDecision)
+	}
 	tenantID := claims.TenantID
 	if auth := middleware.AuthFromContext(ctx); auth != nil && auth.Tenant != nil {
 		tenantID = auth.Tenant.TenantID

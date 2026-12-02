@@ -9,6 +9,9 @@ service AuthorizationService {
 }
 
 message AuthorizeRequest {
+  // The decision is always about the calling principal (its token's svc).
+  // Leave empty; any other value is refused with INVALID_ARGUMENT, since
+  // delegated decisions are not supported.
   string principal = 1;
   string action = 2;
   string resource = 3;

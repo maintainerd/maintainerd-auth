@@ -19,7 +19,12 @@ CREATE TABLE IF NOT EXISTS tenant_settings (
     audit_config        JSONB NOT NULL DEFAULT '{"enabled":true,"retention_days":90,"pii_masking":true,"log_level":"info","event_types":[]}',
     maintenance_config  JSONB NOT NULL DEFAULT '{"enabled":false,"message":"The system is currently undergoing maintenance. Please try again later.","scheduled_start":null,"scheduled_end":null}',
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- DAT-016: an enum typo or a non-object config is rejected at write time,
+    -- not silently decoded to defaults later.
+    CONSTRAINT chk_tenant_settings_rate_limit_config_object CHECK (jsonb_typeof(rate_limit_config) = 'object'),
+    CONSTRAINT chk_tenant_settings_audit_config_object CHECK (jsonb_typeof(audit_config) = 'object'),
+    CONSTRAINT chk_tenant_settings_maintenance_config_object CHECK (jsonb_typeof(maintenance_config) = 'object')
 );
 
 -- ADD CONSTRAINTS

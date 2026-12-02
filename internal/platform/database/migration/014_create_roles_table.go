@@ -20,7 +20,10 @@ CREATE TABLE IF NOT EXISTS roles (
     updated_by  BIGINT,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    deleted_at  TIMESTAMPTZ
+    deleted_at  TIMESTAMPTZ,
+    -- DAT-016: an enum typo or a non-object config is rejected at write time,
+    -- not silently decoded to defaults later.
+    CONSTRAINT chk_roles_status CHECK (status IN ('active', 'inactive'))
 );
 
 -- ADD CONSTRAINTS (safe)

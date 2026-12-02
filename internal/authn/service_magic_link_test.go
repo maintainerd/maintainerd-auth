@@ -1360,7 +1360,7 @@ func TestLoginWithMagicLink_AlreadySpentByConcurrentRequest(t *testing.T) {
 	}
 	userTokenRepo := &mockUserTokenRepo{consumeByUUIDFn: func(uuid.UUID) (bool, error) { return false, nil }}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, userIdentityRepo, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, userIdentityRepo, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 	require.Error(t, err)

@@ -25,7 +25,6 @@ type UserRepositoryGetFilter struct {
 	Limit     int
 	SortBy    string
 	SortOrder string
-	Cursor    *int64
 }
 
 type GetUserRolesFilter struct {
@@ -337,23 +336,21 @@ func (r *userRepository) FindPaginated(filter UserRepositoryGetFilter) (*Paginat
 	// column was removed; without this the derived name is always empty.
 	query = query.Preload("Profile", "is_default = ?", true)
 
-	// Filter by user_identities fields (tenant, client). The join produces one
-	// row PER IDENTITY, and a user legitimately holds several (the system
-	// maintainerd identity plus each linked social/enterprise provider), so
-	// DISTINCT is required on EVERY identity-joined listing — not only the
-	// client filter. Without it, linking a provider makes the user appear once
-	// per identity in the listing.
+	// Filter by user_identities fields (tenant, client). A user holds several
+	// identities (the system maintainerd identity plus each linked provider), so
+	// a JOIN would list them once per identity. A semi-join (IN subquery) keeps
+	// one row per user and lets the page COUNT stay a plain count — DISTINCT
+	// users.* rendered as COUNT(DISTINCT("users"."*")), which Postgres rejects.
 	if filter.TenantID != nil || filter.ClientID != nil {
-		query = query.Distinct("users.*").
-			Joins("JOIN user_identities ON users.user_id = user_identities.user_id")
+		ids := r.DB().Table("user_identities").Select("user_identities.user_id")
 		if filter.TenantID != nil {
-			query = query.Where("user_identities.tenant_id = ?", *filter.TenantID)
+			ids = ids.Where("user_identities.tenant_id = ?", *filter.TenantID)
 		}
 		if filter.ClientID != nil {
 			// "Users of this client" = users holding an identity from a provider the
 			// client has an enabled connection to. Identities are not owned by a
 			// client, so there is no column to compare against.
-			query = query.
+			ids = ids.
 				Joins(`JOIN client_identity_providers cip
 					ON cip.identity_provider_id = user_identities.identity_provider_id
 					AND cip.tenant_id = user_identities.tenant_id
@@ -365,6 +362,7 @@ func (r *userRepository) FindPaginated(filter UserRepositoryGetFilter) (*Paginat
 					AND idp.status = ?`, shared.StatusActive).
 				Where("cip.client_id = ?", *filter.ClientID)
 		}
+		query = query.Where("users.user_id IN (?)", ids)
 	}
 
 	// Apply filters
@@ -398,21 +396,8 @@ func (r *userRepository) FindPaginated(filter UserRepositoryGetFilter) (*Paginat
 	// Apply sorting — protected against SQL injection via allowlist
 	query = query.Order(database.SanitizeOrderPrefixed("users.", filter.SortBy, filter.SortOrder, "users.created_at DESC"))
 
-	afterID := int64(0)
-	if filter.Cursor != nil {
-		afterID = *filter.Cursor
-	}
-	// Qualified: the tenant/client filters join user_identities, which also has a
-	// user_id column, so a bare "user_id" makes the keyset predicate ambiguous
-	// (42702) and every page after the first fails.
-	rows, nextCursor, err := database.PaginateKeyset[User](query, afterID, filter.Limit, "users.user_id", func(u User) int64 { return u.UserID })
-	if err != nil {
-		return nil, err
-	}
-
-	return &PaginationResult[User]{
-		Data:       rows,
-		Limit:      filter.Limit,
-		NextCursor: nextCursor,
-	}, nil
+	// Offset pagination with a total: the API and console page by `page` and
+	// show totals. A keyset version ignored `page` (no caller ever sent a
+	// cursor), so every request returned the first page with total 0 (IDP-023).
+	return database.PaginateQuery[User](query, filter.Page, filter.Limit)
 }

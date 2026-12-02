@@ -1138,10 +1138,11 @@ func (s *accountService) generateTokenResponse(ctx context.Context, sub string, 
 	// SessionID is what makes the token revocable: logout, "sign out everywhere",
 	// and session revocation all operate on user_sessions, and the session
 	// middleware rejects a user token that carries no `sid`.
-	// shortcut: the account client projection has no tenant name, so these
-	// tokens carry the client identifier as realm, not jwt.TokenRealm like every
-	// other login; upgrade when the projection gets the tenant name (ARC-022).
-	realm := *client.Identifier
+	tenantName := ""
+	if client.Tenant != nil {
+		tenantName = client.Tenant.Name
+	}
+	realm := jwt.TokenRealm(tenantName, accountClientTenantID(client))
 	accessToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
 		Subject:      sub,
 		Scope:        shared.DefaultTokenScope,

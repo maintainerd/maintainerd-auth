@@ -130,7 +130,7 @@ func TestOAuthUserInfoHandler_UserInfo_OpenIDOnly(t *testing.T) {
 func TestOAuthUserInfoHandler_UserInfo_NilProfileURL(t *testing.T) {
 	h := NewOAuthUserInfoHandler()
 	r := httptest.NewRequest(http.MethodGet, "/oauth/userinfo", nil)
-	r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Scope: "profile"})
+	r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Scope: "openid profile"})
 	r = middleware.WithAuthContext(r, &authctx.AuthContext{
 		User: &User{
 			UserUUID:  testUserUUID,
@@ -155,7 +155,7 @@ func TestOAuthUserInfoHandler_UserInfo_NilProfileURL(t *testing.T) {
 func TestOAuthUserInfoHandler_UserInfo_NoProfile(t *testing.T) {
 	h := NewOAuthUserInfoHandler()
 	r := httptest.NewRequest(http.MethodGet, "/oauth/userinfo", nil)
-	r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Scope: "profile"})
+	r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Scope: "openid profile"})
 	r = middleware.WithAuthContext(r, &authctx.AuthContext{
 		User: &User{
 			UserUUID:  testUserUUID,
@@ -205,7 +205,7 @@ func TestOAuthUserInfoHandler_UserInfo_WithProfileURL(t *testing.T) {
 	picURL := "https://example.com/pic.jpg"
 	h := NewOAuthUserInfoHandler()
 	r := httptest.NewRequest(http.MethodGet, "/oauth/userinfo", nil)
-	r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Scope: "profile"})
+	r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Scope: "openid profile"})
 	r = middleware.WithAuthContext(r, &authctx.AuthContext{
 		User: &User{
 			UserUUID:  testUserUUID,

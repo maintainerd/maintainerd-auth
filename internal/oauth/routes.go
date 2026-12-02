@@ -108,9 +108,17 @@ func OAuthPublicRoute(
 				r.Post("/ciba/approve", cibaHandler.ApproveRequest)
 				r.Post("/ciba/deny", cibaHandler.DenyRequest)
 			})
+		})
 
-			// UserInfo is a resource endpoint: any client's access token is valid.
+		// UserInfo is a resource endpoint: any client's access token is valid.
+		// OIDC Core §5.3.1: GET and POST; RFC 6750 §3: a 401 carries the challenge.
+		r.Group(func(r chi.Router) {
+			r.Use(bearerChallenge)
+			r.Use(middleware.JWTAuthMiddleware)
+			r.Use(middleware.UserContextMiddleware(userService, appCache))
+			r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
 			r.Get("/userinfo", userInfoHandler.UserInfo)
+			r.Post("/userinfo", userInfoHandler.UserInfo)
 		})
 
 		// RP-Initiated Logout is a browser navigation keyed on id_token_hint, not

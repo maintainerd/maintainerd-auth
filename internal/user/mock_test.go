@@ -951,6 +951,7 @@ type mockProfileService struct {
 	getProfilePictureFn      func(uuid.UUID) (*ProfilePicture, error)
 	getProfilePictureETagFn  func(uuid.UUID) (string, error)
 	ensureProfileOwnedByFn   func(uuid.UUID, int64) error
+	ensureProfileInTenantFn  func(uuid.UUID, int64) error
 }
 
 func (m *mockProfileService) CreateOrUpdateProfile(_ context.Context, userUUID uuid.UUID, firstName string, middleName, lastName, displayName *string, birthdate *time.Time, gender *string, email *string, timezone, language *string, profileURL *string, metadata map[string]any) (*ProfileServiceDataResult, error) {
@@ -1216,6 +1217,13 @@ func (m *mockProfileService) GetProfilePictureETag(_ context.Context, profileUUI
 		return m.getProfilePictureETagFn(profileUUID)
 	}
 	return "", apperror.NewNotFound("profile picture")
+}
+
+func (m *mockProfileService) EnsureProfileInTenant(_ context.Context, profileUUID uuid.UUID, tenantID int64) error {
+	if m.ensureProfileInTenantFn != nil {
+		return m.ensureProfileInTenantFn(profileUUID, tenantID)
+	}
+	return nil
 }
 
 func (m *mockProfileService) EnsureProfileOwnedBy(_ context.Context, profileUUID uuid.UUID, userID int64) error {

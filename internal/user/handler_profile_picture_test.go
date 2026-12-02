@@ -165,6 +165,31 @@ func TestGetPictureAccessScope(t *testing.T) {
 		assert.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 	})
 
+	// TEN-018: user:read is tenant-scoped; another tenant's avatar is not found.
+	t.Run("a user administrator cannot fetch another tenant's avatar", func(t *testing.T) {
+		var gotTenant int64
+		otherTenant := &mockProfileService{
+			ensureProfileInTenantFn: func(_ uuid.UUID, tenantID int64) error {
+				gotTenant = tenantID
+				return apperror.NewNotFound("profile")
+			},
+			getProfilePictureFn: func(uuid.UUID) (*ProfilePicture, error) {
+				t.Fatal("the picture must not be read for another tenant's profile")
+				return nil, nil
+			},
+		}
+		req := getRequest(&authctx.AuthUser{
+			UserID: 9,
+			Roles:  []authctx.AuthRole{{Name: "user-admin", Permissions: []authctx.AuthPermission{{Name: "user:read"}}}},
+		})
+		auth := middleware.AuthFromRequest(req)
+		auth.Tenant = &authctx.AuthTenant{TenantID: 3}
+		rec := httptest.NewRecorder()
+		NewProfileHandler(otherTenant).GetPicture(rec, req)
+		assert.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Equal(t, int64(3), gotTenant)
+	})
+
 	t.Run("the owner may fetch their own avatar", func(t *testing.T) {
 		owned := &mockProfileService{
 			ensureProfileOwnedByFn: func(uuid.UUID, int64) error { return nil },
@@ -176,4 +201,14 @@ func TestGetPictureAccessScope(t *testing.T) {
 		NewProfileHandler(owned).GetPicture(rec, getRequest(&authctx.AuthUser{UserID: 7}))
 		assert.Equal(t, http.StatusOK, rec.Code)
 	})
+}
+
+// TEN-018: a user administrator may read only their own tenant's avatars.
+func TestProfileService_EnsureProfileInTenant(t *testing.T) {
+	profiles := &mockProfileRepo{findByUUIDFn: func(any, ...string) (*Profile, error) { return &Profile{ProfileID: 1, UserID: 5}, nil }}
+	users := &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return &User{UserID: 5, TenantID: 2}, nil }}
+	svc := NewProfileService(nil, profiles, users)
+	assert.NoError(t, svc.EnsureProfileInTenant(context.Background(), uuid.New(), 2))
+	var notFound *apperror.NotFoundError
+	assert.ErrorAs(t, svc.EnsureProfileInTenant(context.Background(), uuid.New(), 3), &notFound)
 }

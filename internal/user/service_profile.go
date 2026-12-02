@@ -60,6 +60,9 @@ type ProfileService interface {
 	// EnsureProfileOwnedBy gates the avatar READ for callers who do not
 	// administer users.
 	EnsureProfileOwnedBy(ctx context.Context, profileUUID uuid.UUID, userID int64) error
+	// EnsureProfileInTenant gates the avatar READ for user administrators: they
+	// may see avatars of their own tenant's users only.
+	EnsureProfileInTenant(ctx context.Context, profileUUID uuid.UUID, tenantID int64) error
 	CreateOrUpdateProfile(
 		ctx context.Context,
 		userUUID uuid.UUID,

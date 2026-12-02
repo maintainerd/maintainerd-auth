@@ -389,6 +389,9 @@ type OAuthTokenExchangeRequestDTO struct {
 	Scope              string `json:"scope"`
 	ClientID           string `json:"client_id"`
 	ClientSecret       string `json:"client_secret"`
+	// DPoPThumbprint is the key thumbprint of a validated DPoP proof on the
+	// request, set by the handler (OAU-038).
+	DPoPThumbprint string `json:"-"`
 }
 
 // OAuthTokenExchangeResponseDTO is the response from a successful token exchange

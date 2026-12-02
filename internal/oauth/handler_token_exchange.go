@@ -4,12 +4,17 @@ import (
 	"net/http"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
 // OAuthTokenExchangeHandler handles the Token Exchange grant (RFC 8693).
 type OAuthTokenExchangeHandler struct {
 	tokenExchangeService OAuthTokenExchangeService
+	// dpopStore is the token endpoint's DPoP proof replay store, shared by route
+	// wiring (OAuthPublicRoute); nil skips the proof jti replay check.
+	dpopStore dpop.JTIStore
 }
 
 // NewOAuthTokenExchangeHandler creates a new OAuthTokenExchangeHandler.
@@ -85,6 +90,17 @@ func (h *OAuthTokenExchangeHandler) Exchange(w http.ResponseWriter, r *http.Requ
 	if err := req.Validate(); err != nil {
 		apperror.NewOAuthInvalidRequest(err.Error()).WriteJSON(w) // B4
 		return
+	}
+
+	// A DPoP proof, as at the token endpoint: it lets a DPoP-bound subject token
+	// be exchanged and binds the result to the same key (OAU-038).
+	if proof := r.Header.Get("DPoP"); proof != "" {
+		claims, err := dpop.ValidateProof(r.Context(), proof, "POST", config.AppPublicHostname+"/api/v1/oauth/token", "", h.dpopStore)
+		if err != nil {
+			(&apperror.OAuthError{Code: "invalid_dpop_proof", Description: err.Error(), StatusCode: http.StatusBadRequest}).WriteJSON(w)
+			return
+		}
+		req.DPoPThumbprint = claims.Thumbprint
 	}
 
 	result, oerr := h.tokenExchangeService.Exchange(r.Context(), req, creds)

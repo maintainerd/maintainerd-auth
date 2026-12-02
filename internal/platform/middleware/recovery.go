@@ -5,22 +5,25 @@ import (
 	"net/http"
 	"runtime/debug"
 
-	"github.com/go-chi/chi/v5/middleware"
+	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
+// RecoveryMiddleware turns a handler panic into a logged stack trace and a
+// JSON 500. It must run after SecurityContextMiddleware so the request ID is
+// in the context. Only the path is logged: query strings carry codes and tokens.
 func RecoveryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rvr := recover(); rvr != nil {
-				stack := debug.Stack()
+				requestID, _ := r.Context().Value(RequestIDKey).(string)
 				slog.Error("panic recovered",
 					"panic", rvr,
-					"stack", string(stack),
+					"stack", string(debug.Stack()),
 					"method", r.Method,
-					"url", r.URL.String(),
-					"request_id", middleware.GetReqID(r.Context()),
+					"path", r.URL.Path,
+					"request_id", requestID,
 				)
-				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				resp.Error(w, http.StatusInternalServerError, "Internal server error")
 			}
 		}()
 		next.ServeHTTP(w, r)

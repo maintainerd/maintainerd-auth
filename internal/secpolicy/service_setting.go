@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -353,8 +354,8 @@ func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int6
 			ChangeType:        "update_" + def.key + "_config",
 			OldConfig:         oldConfigJSON,
 			NewConfig:         newConfigJSON,
-			IPAddress:         ipAddress,
-			UserAgent:         userAgent,
+			IPAddress:         ptr.PtrOrNil(ipAddress),
+			UserAgent:         ptr.PtrOrNil(userAgent),
 			CreatedBy:         &updatedBy,
 		}
 		if _, err := txAuditRepo.Create(audit); err != nil {

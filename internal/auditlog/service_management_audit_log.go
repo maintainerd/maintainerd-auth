@@ -106,6 +106,8 @@ func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
 		)
 		return err
 	}
+	// Tells the backstop (Backstop) that this request has its own audit row.
+	middleware.AuditTrailFromContext(ctx).MarkWritten()
 
 	span.SetStatus(codes.Ok, "")
 	return nil

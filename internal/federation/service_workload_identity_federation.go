@@ -109,6 +109,7 @@ type workloadIdentityFederationService struct {
 	audiences ClientAudienceVerifier
 	perms     ClientPermissionResolver
 	lifetime  AccessTokenLifetime
+	minter    AccessTokenMinter
 	provider  *providerCache
 }
 
@@ -129,6 +130,7 @@ func NewWorkloadIdentityFederationService(
 	auditor ExchangeAuditor,
 	audiences ClientAudienceVerifier,
 	perms ClientPermissionResolver,
+	minter AccessTokenMinter,
 ) WorkloadIdentityFederationService {
 	return &workloadIdentityFederationService{
 		db:        db,
@@ -136,6 +138,7 @@ func NewWorkloadIdentityFederationService(
 		auditor:   auditor,
 		audiences: audiences,
 		perms:     perms,
+		minter:    minter,
 		provider:  newProviderCache(),
 	}
 }

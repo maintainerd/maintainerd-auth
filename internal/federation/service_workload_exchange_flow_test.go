@@ -73,12 +73,11 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 	withTenantRefResolver(t, map[int64]uuid.UUID{1: tenantUUID})
 
 	minted := 0
-	origMint := wifGenerateAccessToken
-	t.Cleanup(func() { wifGenerateAccessToken = origMint })
-	wifGenerateAccessToken = func(context.Context, string, string, string, string, string, string, *jwt.AccessTokenOptions) (string, error) {
+	stubMint := func(context.Context, jwt.AccessTokenRequest) (string, error) {
 		minted++
 		return "minted-token", nil
 	}
+	minter := &mockAccessTokenMinter{mintFn: stubMint}
 
 	subjectToken := sign(jwtlib.MapClaims{
 		"iss": issuer, "aud": "https://auth.example.com",
@@ -101,7 +100,7 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 			sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
 				AddRow(11, uuid.New(), clientTenant, "ci", "ci-client", "active"))
 
-		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, allowAudience{}, nil)
+		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, allowAudience{}, nil, minter)
 		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{SubjectToken: subjectToken})
 		if oerr != nil {
 			return res, oerr.Description
@@ -116,6 +115,26 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 		require.NotNil(t, res)
 		assert.Equal(t, "minted-token", res.AccessToken)
 		assert.Equal(t, 1, minted)
+	})
+
+	// ARC-022: the claims a real workload token carries.
+	t.Run("control: the minted token's claims", func(t *testing.T) {
+		initWIFTestKeys(t, "https://auth.example.com")
+		minter.mintFn = nil
+		t.Cleanup(func() { minter.mintFn = stubMint })
+
+		res, desc := exchange(t, 1)
+		require.Empty(t, desc)
+		require.NotNil(t, res)
+		claims, err := jwt.ValidateAccessTokenWithContext(context.Background(), res.AccessToken)
+		require.NoError(t, err)
+		assert.Equal(t, "https://auth.example.com", claims["iss"])
+		assert.Equal(t, "https://auth.example.com", claims["aud"])
+		assert.Equal(t, "ci-client", claims["sub"])
+		assert.Equal(t, "ci-client", claims["client_id"])
+		assert.Equal(t, "wif:"+fed.WorkloadIdentityFederationUUID.String(), claims["provider_id"])
+		assert.Equal(t, tenantUUID.String(), claims["tenant_id"])
+		assert.Equal(t, "service", claims["sub_type"])
 	})
 
 	t.Run("a client in another tenant is refused and nothing is minted", func(t *testing.T) {
@@ -140,11 +159,9 @@ func TestExchangeWorkloadToken_ClientIDSelectsTheTenant(t *testing.T) {
 	issuer, sign := workloadIssuer(t)
 	withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New(), 2: uuid.New()})
 
-	origMint := wifGenerateAccessToken
-	t.Cleanup(func() { wifGenerateAccessToken = origMint })
-	wifGenerateAccessToken = func(context.Context, string, string, string, string, string, string, *jwt.AccessTokenOptions) (string, error) {
+	minter := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
 		return "minted-token", nil
-	}
+	}}
 
 	subjectToken := sign(jwtlib.MapClaims{
 		"iss": issuer, "aud": "https://auth.example.com",
@@ -168,7 +185,7 @@ func TestExchangeWorkloadToken_ClientIDSelectsTheTenant(t *testing.T) {
 				sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
 					AddRow(11, uuid.New(), 1, "ci", "victim-ci", "active"))
 		}
-		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: feds}, nil, allowAudience{}, nil)
+		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: feds}, nil, allowAudience{}, nil, minter)
 		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{ClientID: clientID, SubjectToken: subjectToken})
 		if oerr != nil {
 			return res, oerr.Description

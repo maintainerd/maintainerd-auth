@@ -121,3 +121,12 @@ func TestGRPCServicePermissions_VerificationReadsStayServiceAccountOnly(t *testi
 		})
 	}
 }
+
+// TEN-008: the audit config can switch off or purge the evidence trail, so its
+// gRPC write needs step-up like SetTenantStatus; the operational settings do not.
+func TestGRPCStepUp_AuditConfigWrite(t *testing.T) {
+	_, gated := grpcStepUpMethods[grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateAuditConfig")]
+	assert.True(t, gated)
+	_, gated = grpcStepUpMethods[grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateRateLimitConfig")]
+	assert.False(t, gated)
+}

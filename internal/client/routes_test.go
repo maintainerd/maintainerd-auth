@@ -3,9 +3,11 @@ package client
 import (
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -71,4 +73,24 @@ func TestClientRoute_HasNoSecretReadRoute(t *testing.T) {
 
 	assert.False(t, registered["GET /clients/{client_uuid}/secret"], "the secret-read route must not come back")
 	assert.True(t, registered["POST /clients/{client_uuid}/rotate-secret"], "rotation is the only secret surface")
+}
+
+// TEN-008: creating a client returns its plaintext secret, so POST /clients
+// carries the same step-up as rotate-secret.
+func TestClientRoute_CreateRequiresStepUp(t *testing.T) {
+	router := chi.NewRouter()
+	ClientRoute(router, NewClientHandler(&mockClientService{}), nil, nil)
+
+	want := reflect.ValueOf(middleware.RequireStepUp).Pointer()
+	gated := map[string]bool{}
+	require.NoError(t, chi.Walk(router, func(method, route string, _ http.Handler, mws ...func(http.Handler) http.Handler) error {
+		for _, mw := range mws {
+			if reflect.ValueOf(mw).Pointer() == want {
+				gated[method+" "+route] = true
+			}
+		}
+		return nil
+	}))
+	assert.True(t, gated["POST /clients/"], "POST /clients must require step-up")
+	assert.True(t, gated["POST /clients/{client_uuid}/rotate-secret"])
 }

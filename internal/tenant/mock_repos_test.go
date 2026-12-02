@@ -19,9 +19,16 @@ type mockTenantRepo struct {
 	createOrUpdateFn  func(e *Tenant) (*Tenant, error)
 	setStatusByUUIDFn func(tenantUUID uuid.UUID, status string) error
 	deleteByUUIDFn    func(id any) error
+	slugNamedFn       func(slug string) (bool, error)
 }
 
 func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
+func (m *mockTenantRepo) PolicyReferencesSlug(slug string) (bool, error) {
+	if m.slugNamedFn != nil {
+		return m.slugNamedFn(slug)
+	}
+	return false, nil
+}
 func (m *mockTenantRepo) Create(e *Tenant) (*Tenant, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

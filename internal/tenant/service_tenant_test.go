@@ -542,6 +542,70 @@ func TestTenantService_Create(t *testing.T) {
 	})
 }
 
+// IAM-015: MRN grants are stored by slug, so a slug they name can be neither
+// taken by a new tenant (it would inherit them) nor renamed away from (its
+// grants would be orphaned and the slug freed for reuse).
+func TestTenantService_SlugNamedByPolicies(t *testing.T) {
+	tenantUUID := uuid.New()
+	named := func(slugs ...string) func(string) (bool, error) {
+		return func(s string) (bool, error) {
+			for _, n := range slugs {
+				if n == s {
+					return true, nil
+				}
+			}
+			return false, nil
+		}
+	}
+	run := func(t *testing.T, repo *mockTenantRepo, fn func(TenantService) error) error {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		repo.createOrUpdateFn = func(*Tenant) (*Tenant, error) {
+			t.Fatal("tenant must not be saved")
+			return nil, nil
+		}
+		return fn(NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil))
+	}
+
+	t.Run("create with a slug other tenants' grants name", func(t *testing.T) {
+		err := run(t, &mockTenantRepo{slugNamedFn: named("acme")}, func(s TenantService) error {
+			_, err := s.Create(context.Background(), "acme", "Acme", "d", "active")
+			return err
+		})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "named by existing policy grants")
+	})
+
+	t.Run("rename to a slug grants name", func(t *testing.T) {
+		err := run(t, &mockTenantRepo{
+			slugNamedFn: named("acme"),
+			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+				return &Tenant{TenantID: 2, TenantUUID: tenantUUID, Name: "other", Status: "active"}, nil
+			},
+		}, func(s TenantService) error {
+			_, err := s.Update(context.Background(), tenantUUID, "acme", "Acme", "d", "active")
+			return err
+		})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "named by existing policy grants")
+	})
+
+	t.Run("rename away from a slug its grants name", func(t *testing.T) {
+		err := run(t, &mockTenantRepo{
+			slugNamedFn: named("acme"),
+			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "acme", Status: "active"}, nil
+			},
+		}, func(s TenantService) error {
+			_, err := s.Update(context.Background(), tenantUUID, "acme-old", "Acme", "d", "active")
+			return err
+		})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "before renaming")
+	})
+}
+
 // ---------------------------------------------------------------------------
 // TenantService.Update
 // ---------------------------------------------------------------------------

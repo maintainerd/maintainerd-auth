@@ -37,10 +37,23 @@ type TenantRepository interface {
 	SetStatusByUUID(tenantUUID uuid.UUID, status string) error
 	SetSystemStatusByUUID(tenantUUID uuid.UUID, isSystem bool) error
 	DeleteCascade(ctx context.Context, tx *gorm.DB, tenantID int64, cascadeModels []any) error
+	// PolicyReferencesSlug reports whether any live policy names slug as the
+	// tenant segment of an MRN resource (IAM-015).
+	PolicyReferencesSlug(slug string) (bool, error)
 }
 
 type tenantRepository struct {
 	*BaseRepository[Tenant]
+}
+
+func (r *tenantRepository) PolicyReferencesSlug(slug string) (bool, error) {
+	// An MRN tenant segment sits after "mrn:<service>:"; service segments are
+	// [a-z0-9-] or "*", and a slug is [a-z0-9-], so it needs no escaping.
+	var n int64
+	err := r.DB().Table("policies").
+		Where("deleted_at IS NULL AND document::text ~ ?", "mrn:[a-z0-9*-]*:"+slug+":").
+		Count(&n).Error
+	return n > 0, err
 }
 
 func NewTenantRepository(db *gorm.DB) TenantRepository {

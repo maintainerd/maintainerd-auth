@@ -2,11 +2,10 @@ package client
 
 import (
 	"context"
-	"net/url"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
@@ -28,9 +27,20 @@ const corsOriginCacheTTL = 30 * time.Second
 // most one registry query per interval.
 const corsOriginMissRefreshInterval = time.Second
 
-// CORSOriginResolver answers whether an Origin has been registered as a
-// `cors_origin_uri` by an active OAuth client of an active tenant, anywhere in
-// this deployment.
+// CORSOriginResolver answers whether an Origin is allowed for an active OAuth
+// client of an active tenant, anywhere in this deployment. An origin is allowed
+// when it is registered as a `cors_origin_uri`, or when it is the origin of one
+// of the client's `redirect_uri`s (any client type except m2m).
+//
+// Redirect URI origins count because a redirect URI is where this service sends
+// the authorization code, so its origin is by definition the origin the app runs
+// on and exchanges the code from (the Auth0 / Keycloak "+" model; setup's
+// EnsureConsoleClient derives the same way). Before, an operator who registered
+// only redirect URIs got a working authorize leg and a silently blocked token
+// exchange (TEN-012). `cors_origin_uri` stays as the list of EXTRA origins.
+// Legacy `origin_uri` ("Allowed Origins") rows are honoured as extra origins too:
+// the API no longer accepts that type (TEN-022), and existing rows must not stop
+// working or become silently inert.
 //
 // It exists because the client registry has always accepted a `cors_origin_uri`
 // URI type — it is in the table's CHECK constraint, write validation accepts it,
@@ -59,9 +69,9 @@ const corsOriginMissRefreshInterval = time.Second
 // origins (see middleware.CORSMiddleware): the origin is reflected so a PKCE SPA
 // can read its own BEARER-authenticated responses, but no cookie is ever exposed,
 // so there is no cross-tenant primitive to prevent and no need to know the tenant
-// at request time. First-party surfaces keep credentialed CORS through the
-// separate tenant-host branch. This is the Google/Auth0 model: per-app authorized
-// origins, honored on the shared token host, bearer-only.
+// at request time. There is no credentialed tier for anyone. This is the
+// Google/Auth0 model: per-app authorized origins, honored on the shared token
+// host, bearer-only.
 //
 // The active-client / active-tenant filters in refresh() remain — a suspended
 // client or tenant must not keep a live origin — because that is a real control
@@ -83,8 +93,8 @@ func NewCORSOriginResolver(db *gorm.DB) *CORSOriginResolver {
 	return &CORSOriginResolver{db: db}
 }
 
-// IsAllowedCORSOrigin reports whether origin was registered as a `cors_origin_uri`
-// by a currently-active client of an active tenant, anywhere in this deployment.
+// IsAllowedCORSOrigin reports whether origin is allowed for a currently-active
+// client of an active tenant, anywhere in this deployment (see the type doc).
 // Fails CLOSED: an unparseable origin or any lookup error denies.
 //
 // The ctx is accepted for the DB call only; the decision is NOT scoped to the
@@ -148,7 +158,9 @@ func (r *CORSOriginResolver) refresh(ctx context.Context) map[string]bool {
 		Select("client_uris.uri AS uri").
 		Joins("JOIN clients ON clients.client_id = client_uris.client_id").
 		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id").
-		Where("client_uris.type = ?", shared.ClientURITypeCORSOrigin).
+		Where("(client_uris.type IN ? OR (client_uris.type = ? AND clients.client_type <> ?))",
+			[]string{shared.ClientURITypeCORSOrigin, shared.ClientURITypeOrigin},
+			shared.ClientURITypeRedirect, shared.ClientTypeM2M).
 		Where("client_uris.deleted_at IS NULL").
 		// The clients side is joined with a raw string, so GORM's soft-delete scope
 		// covers client_uris only. Without this predicate a soft-deleted client's
@@ -181,26 +193,6 @@ func (r *CORSOriginResolver) refresh(ctx context.Context) map[string]bool {
 	return set
 }
 
-// normalizeOrigin reduces a URL to the scheme://host[:port] form a browser puts
-// in the Origin header, so a registration stored with a trailing slash, a path,
-// or mixed-case host still matches. Returns "" for anything that is not an
-// absolute http(s) URL — notably the literal "null" origin, which sandboxed
-// iframes and some file:// contexts send and which must never be allowed.
-func normalizeOrigin(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || strings.EqualFold(trimmed, "null") {
-		return ""
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil {
-		return ""
-	}
-	scheme := strings.ToLower(u.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return ""
-	}
-	if u.Host == "" {
-		return ""
-	}
-	return scheme + "://" + strings.ToLower(u.Host)
-}
+// normalizeOrigin is the one origin normalizer the CORS middleware also uses for
+// the env allow-list, so both sides agree on default ports and casing.
+var normalizeOrigin = middleware.NormalizeOrigin

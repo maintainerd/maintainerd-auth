@@ -28,6 +28,16 @@ func TestNormalizeOrigin(t *testing.T) {
 		}
 	})
 
+	// TOK-017 / TEN-012: an explicit default port is not part of the browser's
+	// Origin, so https://app.example:443 must equal https://app.example.
+	t.Run("default ports are dropped", func(t *testing.T) {
+		assert.Equal(t, "https://app.example", normalizeOrigin("https://app.example:443"))
+		assert.Equal(t, "http://app.example", normalizeOrigin("http://app.example:80/cb"))
+		assert.Equal(t, "https://[::1]", normalizeOrigin("https://[::1]:443"))
+		// A non-default port for the scheme is kept.
+		assert.Equal(t, "http://app.example:443", normalizeOrigin("http://app.example:443"))
+	})
+
 	t.Run("port and scheme are part of the origin", func(t *testing.T) {
 		assert.Equal(t, "https://app.example:8443", normalizeOrigin("https://app.example:8443"))
 		// Different scheme and different port are different origins — collapsing
@@ -56,6 +66,23 @@ func TestNormalizeOrigin(t *testing.T) {
 			assert.Empty(t, normalizeOrigin(in), "input %q must be rejected", in)
 		}
 	})
+}
+
+// TEN-012: registering only a redirect URI must be enough for a browser app's
+// token exchange. The registry read includes redirect_uri rows of every client
+// type except m2m (plus explicit and legacy origin rows), and a redirect URI's
+// origin is then allowed.
+func TestCORSOriginResolver_DerivesOriginsFromRedirectURIs(t *testing.T) {
+	gormDB, mock := newMockGormDBRegex(t)
+	mock.ExpectQuery(`client_uris\.type IN .* OR \(client_uris\.type = .* AND clients\.client_type <> `).
+		WithArgs("cors_origin_uri", "origin_uri", "redirect_uri", "m2m", "active", "active").
+		WillReturnRows(corsOriginRows("https://app.example.com/callback", "com.example.app:/oauth"))
+
+	r := NewCORSOriginResolver(gormDB)
+	assert.True(t, r.IsAllowedCORSOrigin(context.Background(), "https://app.example.com"),
+		"the origin of a registered redirect URI must be allowed")
+	assert.True(t, r.IsAllowedCORSOrigin(context.Background(), "https://app.example.com:443"))
+	require.NoError(t, mock.ExpectationsWereMet())
 }
 
 func TestCORSOriginResolver_FailsClosed(t *testing.T) {

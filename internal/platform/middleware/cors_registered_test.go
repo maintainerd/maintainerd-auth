@@ -90,3 +90,53 @@ func TestCORSMiddleware_RegisteredClientOrigins(t *testing.T) {
 		assert.Zero(t, stub.calls, "same-origin traffic must not pay for a registry lookup")
 	})
 }
+
+// TOK-017: the internal control plane accepts only auth-console tokens and is
+// reached same-origin, so it must not reflect client-registered origins. The env
+// allow-list still applies there.
+func TestInternalCORSMiddleware_IgnoresTheClientRegistry(t *testing.T) {
+	t.Cleanup(func() { SetCORSOriginResolver(nil) })
+	stub := &stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}}
+	SetCORSOriginResolver(stub)
+
+	call := func(origin string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodOptions, "/api/v1/clients", nil)
+		r.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		InternalCORSMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		return w
+	}
+
+	t.Setenv("CORS_ALLOWED_ORIGINS", "https://ops.example.com")
+	assert.Empty(t, call("https://app.thirdparty.example").Header().Get("Access-Control-Allow-Origin"))
+	assert.Zero(t, stub.calls, "the registry must not be consulted on the internal plane")
+	assert.Equal(t, "https://ops.example.com", call("https://ops.example.com").Header().Get("Access-Control-Allow-Origin"))
+}
+
+// TOK-017: an env entry with an explicit default port or trailing slash is the
+// same origin the browser sends without them.
+func TestCORSMiddleware_EnvOriginsCompareNormalized(t *testing.T) {
+	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.example.com:443/, null")
+	call := func(origin string) string {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		CORSMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		return w.Header().Get("Access-Control-Allow-Origin")
+	}
+	assert.Equal(t, "https://app.example.com", call("https://app.example.com"))
+	assert.Empty(t, call("null"), "the opaque null origin is never allowed, even if listed")
+}
+
+// TOK-012: a browser SPA sends its DPoP proof in a DPoP header and must read the
+// DPoP-Nonce challenge, so preflight must allow the one and expose the other.
+func TestCORSMiddleware_AllowsDPoP(t *testing.T) {
+	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.example.com")
+	r := httptest.NewRequest(http.MethodOptions, "/api/v1/oauth/token", nil)
+	r.Header.Set("Origin", "https://app.example.com")
+	r.Header.Set("Access-Control-Request-Headers", "dpop")
+	w := httptest.NewRecorder()
+	CORSMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+	assert.Contains(t, w.Header().Get("Access-Control-Allow-Headers"), "DPoP")
+	assert.Contains(t, w.Header().Get("Access-Control-Expose-Headers"), "DPoP-Nonce")
+}

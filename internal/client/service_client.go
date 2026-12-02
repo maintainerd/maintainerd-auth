@@ -311,8 +311,8 @@ func (s *clientService) IsManagementClient(_ context.Context, clientIdentifier s
 // to sign in with an app must never hand it the keys to the account itself.
 //
 // First-party is decided by DOMAIN, not by a flag on the row: a client is
-// first-party when its registered domain shares a registrable domain (eTLD+1)
-// with this deployment's own public hostname.
+// first-party when its registered domain AND every registered redirect URI share
+// a registrable domain (eTLD+1) with this deployment's own public hostname.
 //
 // That is not a naming convention, it is the actual security boundary being
 // defended. This guard exists because a browser will attach the auth session
@@ -349,7 +349,24 @@ func (s *clientService) IsFirstPartyClient(_ context.Context, clientIdentifier s
 		// A client with no registered domain cannot be shown to be same-site.
 		return false
 	}
-	return shared.SameRegistrableDomain(*c.Domain, config.AppPublicHostname)
+	if !shared.SameRegistrableDomain(*c.Domain, config.AppPublicHostname) {
+		return false
+	}
+	// The domain is typed by an operator and never verified, so it cannot be the
+	// whole answer (TEN-014): the client's tokens go wherever its redirect URIs
+	// point. It is first-party only when it has redirect URIs and every one of
+	// them is same-site too — a same-site domain with a partner.example callback
+	// is a third party.
+	redirects, err := s.clientURIRepo.FindByClientIDAndType(c.ClientID, shared.ClientURITypeRedirect, c.TenantID)
+	if err != nil || len(redirects) == 0 {
+		return false
+	}
+	for _, r := range redirects {
+		if !shared.SameRegistrableDomain(r.URI, config.AppPublicHostname) {
+			return false
+		}
+	}
+	return true
 }
 
 var (
@@ -1526,14 +1543,8 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
 
-		// Registration-time validation is stricter than the runtime denylist: it
-		// requires an absolute https URI (or http loopback, or a private-use scheme
-		// for a native client) with no fragment and no embedded credentials.
-		// Client type matters — only a mobile client may register com.example.app:/…
-		if uriType == shared.ClientURITypeRedirect || uriType == shared.ClientURITypeLogout || uriType == shared.ClientURITypeLogin {
-			if err := ValidateRegisteredRedirectURI(Client.ClientType, uri); err != nil {
-				return apperror.NewValidation(err.Error())
-			}
+		if err := validateClientURIWrite(Client, uriType, uri); err != nil {
+			return err
 		}
 
 		// Create the URI entry
@@ -1579,6 +1590,40 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		Description: ptr.Ptr(fmt.Sprintf("URI added to client: %s (%s)", uri, uriType)),
 	})
 	return ToClientServiceDataResult(createdClient), nil
+}
+
+// errSystemClientURIs is returned for any URI write on a seeded system client
+// (auth-console, auth-identity). Their redirect URIs decide where a consent-less
+// management-plane authorization code is delivered, so anyone able to add one
+// could phish the console (TEN-006). The seeder and setup write these rows
+// through the repository, never through this service, so they are unaffected.
+const errSystemClientURIs = "system client URIs are managed by setup and cannot be changed"
+
+// validateClientURIWrite is the registration-time check shared by CreateURI and
+// UpdateURI (REST and gRPC): system clients are read-only, and each type gets the
+// validation its runtime consumer needs.
+func validateClientURIWrite(c *Client, uriType, uri string) error {
+	if c.IsSystem {
+		return apperror.NewValidation(errSystemClientURIs)
+	}
+	switch uriType {
+	case shared.ClientURITypeRedirect, shared.ClientURITypeLogout:
+		// Stricter than the runtime denylist: an absolute https URI (or http
+		// loopback/localhost, or a private-use scheme for a native client) with no
+		// fragment and no embedded credentials.
+		if err := ValidateRegisteredRedirectURI(c.ClientType, uri); err != nil {
+			return apperror.NewValidation(err.Error())
+		}
+	case shared.ClientURITypeCORSOrigin:
+		if err := ValidateRegisteredCORSOrigin(uri); err != nil {
+			return apperror.NewValidation(err.Error())
+		}
+	default:
+		// origin_uri and login_uri had no runtime effect (TEN-022); the gRPC path
+		// has no DTO, so this is where they are refused for both transports.
+		return apperror.NewValidation("type must be one of: redirect_uri, logout_uri, cors_origin_uri")
+	}
+	return nil
 }
 
 func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, ClientURIUUID uuid.UUID, uri string, uriType string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
@@ -1632,15 +1677,8 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 			return apperror.NewValidation("URI does not belong to the specified auth client")
 		}
 
-		// Reject dangerous schemes on redirect/logout/login URIs
-		// Registration-time validation is stricter than the runtime denylist: it
-		// requires an absolute https URI (or http loopback, or a private-use scheme
-		// for a native client) with no fragment and no embedded credentials.
-		// Client type matters — only a mobile client may register com.example.app:/…
-		if uriType == shared.ClientURITypeRedirect || uriType == shared.ClientURITypeLogout || uriType == shared.ClientURITypeLogin {
-			if err := ValidateRegisteredRedirectURI(Client.ClientType, uri); err != nil {
-				return apperror.NewValidation(err.Error())
-			}
+		if err := validateClientURIWrite(Client, uriType, uri); err != nil {
+			return err
 		}
 
 		// Set new values
@@ -1723,6 +1761,10 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Validate tenant ownership
 		if Client.TenantID != tenantID {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+		}
+
+		if Client.IsSystem {
+			return apperror.NewValidation(errSystemClientURIs)
 		}
 
 		// Find the URI entry by UUID and tenant

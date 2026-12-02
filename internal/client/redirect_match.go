@@ -80,6 +80,22 @@ func isLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// allowsPlainHTTP is the one rule for where plain http may be registered (redirect
+// URIs, CORS origins, and setup's console client): a loopback IP literal, or the
+// name "localhost" for anything but a native app. Hosts are compared parsed and
+// exact, so "localhost.attacker.example" or "127.0.0.1.nip.io" never qualify.
+//
+// "localhost" follows common practice (Auth0, Google, Cognito accept it) for
+// browser dev servers; RFC 8252 §8.3 discourages the name for NATIVE apps, which
+// keep the IP-literal-only rule. A localhost redirect is matched exactly — the
+// port-agnostic loopback match (RFC 8252 §7.3) stays IP-literal-only.
+func allowsPlainHTTP(clientType, host string) bool {
+	if isLoopbackHost(host) {
+		return true
+	}
+	return clientType != shared.ClientTypeMobile && strings.EqualFold(host, "localhost")
+}
+
 // ValidateRegisteredRedirectURI checks a redirect URI at REGISTRATION time, where
 // the rules can be strict because a developer is choosing the value.
 //
@@ -124,8 +140,11 @@ func ValidateRegisteredRedirectURI(clientType, raw string) error {
 	case "http":
 		// Loopback only. Plain http to a routable host would expose the
 		// authorization code on the wire.
-		if !isLoopbackHost(parsed.Hostname()) {
-			return fmt.Errorf("redirect_uri must use https (http is only allowed for 127.0.0.1 and [::1])")
+		if !allowsPlainHTTP(clientType, parsed.Hostname()) {
+			if clientType == shared.ClientTypeMobile {
+				return fmt.Errorf("redirect_uri must use https (http is only allowed for 127.0.0.1 and [::1])")
+			}
+			return fmt.Errorf("redirect_uri must use https (http is only allowed for localhost, 127.0.0.1 and [::1])")
 		}
 		return nil
 	default:
@@ -140,4 +159,26 @@ func ValidateRegisteredRedirectURI(clientType, raw string) error {
 		}
 		return nil
 	}
+}
+
+// ValidateRegisteredCORSOrigin checks a cors_origin_uri at registration time. The
+// value is compared with the browser's Origin header, so anything that is not an
+// origin would be stored and then silently never match — reject it instead.
+func ValidateRegisteredCORSOrigin(raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if strings.Contains(trimmed, "*") {
+		return fmt.Errorf("cors_origin_uri must not contain wildcards")
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || normalizeOrigin(trimmed) == "" {
+		return fmt.Errorf("cors_origin_uri must be an absolute http(s) origin such as https://app.example.com")
+	}
+	if parsed.User != nil || (parsed.Path != "" && parsed.Path != "/") ||
+		parsed.RawQuery != "" || parsed.ForceQuery || strings.Contains(trimmed, "#") {
+		return fmt.Errorf("cors_origin_uri must be an origin (scheme://host[:port]) with no path, query or fragment")
+	}
+	if strings.EqualFold(parsed.Scheme, "http") && !allowsPlainHTTP("", parsed.Hostname()) {
+		return fmt.Errorf("cors_origin_uri must use https (http is only allowed for localhost, 127.0.0.1 and [::1])")
+	}
+	return nil
 }

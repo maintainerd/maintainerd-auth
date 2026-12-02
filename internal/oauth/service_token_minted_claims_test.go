@@ -84,9 +84,13 @@ func TestIntrospect_TokenOfAnotherTenantsClientIsInactive(t *testing.T) {
 		t.Helper()
 		db, mock := newMockDB(t)
 		expectClientLookup(mock, introspectCallerRows(t)) // the caller: my-client, tenant 1
-		expectClientLookup(mock, sqlmock.NewRows([]string{
+		// The token's client and its Tenant preload, both in tokenClientTenant (a
+		// preload row for another tenant would fail the lookup and hide the check).
+		mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{
 			"client_id", "client_uuid", "tenant_id", "client_type", "identifier", "status", "token_endpoint_auth_method",
 		}).AddRow(20, uuid.New(), tokenClientTenant, "spa", "other-client", "active", "none"))
+		mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "identifier", "status"}).
+			AddRow(tokenClientTenant, uuid.New(), "t", "t", "active"))
 		tok, err := jwt.GenerateAccessToken("victim-sub", "openid admin", "https://auth.example.com", "other-client", "other-client", "default-provider")
 		require.NoError(t, err)
 		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{},

@@ -17,11 +17,14 @@ type DataErasureRequestRepository interface {
 	// a user (used to make erasure requests idempotent). Returns nil, nil when
 	// none exists.
 	FindActiveByUserID(userID int64) (*DataErasureRequest, error)
-	// FindDueForProcessing returns pending requests whose scheduled_at has passed
-	// and which are not under legal hold, up to limit rows.
-	FindDueForProcessing(now time.Time, limit int) ([]DataErasureRequest, error)
-	// MarkInProgress flips a request to in_progress and records started_at.
-	MarkInProgress(id int64, startedAt time.Time) error
+	// FindDueForProcessing returns requests not under legal hold whose
+	// scheduled_at has passed and that are pending, or in_progress with a
+	// started_at before staleBefore (a worker died mid-run), up to limit rows.
+	FindDueForProcessing(now, staleBefore time.Time, limit int) ([]DataErasureRequest, error)
+	// MarkInProgress claims a request with a compare-and-set: it flips a pending
+	// (or stale in_progress) row to in_progress and reports the rows changed.
+	// 0 means another worker holds it (IDP-019).
+	MarkInProgress(id int64, startedAt, staleBefore time.Time) (int64, error)
 	// MarkCompleted flips a request to completed and records completed_at.
 	MarkCompleted(id int64, completedAt time.Time) error
 	// MarkPending reverts a request to pending (used when processing fails so the
@@ -63,10 +66,11 @@ func (r *dataErasureRequestRepository) FindActiveByUserID(userID int64) (*DataEr
 	return &req, nil
 }
 
-func (r *dataErasureRequestRepository) FindDueForProcessing(now time.Time, limit int) ([]DataErasureRequest, error) {
+func (r *dataErasureRequestRepository) FindDueForProcessing(now, staleBefore time.Time, limit int) ([]DataErasureRequest, error) {
 	var requests []DataErasureRequest
 	err := r.DB().
-		Where("status = ? AND scheduled_at <= ? AND legal_hold = ?", "pending", now, false).
+		Where("(status = ? OR (status = ? AND started_at < ?)) AND scheduled_at <= ? AND legal_hold = ?",
+			"pending", "in_progress", staleBefore, now, false).
 		Order("scheduled_at ASC").
 		Limit(limit).
 		Find(&requests).Error
@@ -76,10 +80,12 @@ func (r *dataErasureRequestRepository) FindDueForProcessing(now time.Time, limit
 	return requests, nil
 }
 
-func (r *dataErasureRequestRepository) MarkInProgress(id int64, startedAt time.Time) error {
-	return r.DB().Model(&DataErasureRequest{}).
-		Where("data_erasure_request_id = ?", id).
-		Updates(map[string]any{"status": "in_progress", "started_at": startedAt}).Error
+func (r *dataErasureRequestRepository) MarkInProgress(id int64, startedAt, staleBefore time.Time) (int64, error) {
+	res := r.DB().Model(&DataErasureRequest{}).
+		Where("data_erasure_request_id = ? AND (status = ? OR (status = ? AND started_at < ?))",
+			id, "pending", "in_progress", staleBefore).
+		Updates(map[string]any{"status": "in_progress", "started_at": startedAt})
+	return res.RowsAffected, res.Error
 }
 
 func (r *dataErasureRequestRepository) MarkCompleted(id int64, completedAt time.Time) error {

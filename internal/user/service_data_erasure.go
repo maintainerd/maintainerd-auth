@@ -18,6 +18,10 @@ const (
 	erasureRetentionDays = 30
 	// erasureBatchSize bounds how many due requests the worker processes per tick.
 	erasureBatchSize = 10
+	// erasureLease is how long a claimed request may stay in_progress before
+	// another worker may take it over: a crash mid-run used to leave it stuck,
+	// blocking every new request for that user (IDP-019).
+	erasureLease = 30 * time.Minute
 )
 
 // UserAnonymizer is the narrow capability the erasure worker needs from the
@@ -119,15 +123,22 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 // because erasure is a complex multi-table anonymization, not a simple DELETE.
 func (s *dataErasureService) ProcessPendingErasureRequests(ctx context.Context) error {
 	now := time.Now()
-	due, err := s.repo.FindDueForProcessing(now, erasureBatchSize)
+	staleBefore := now.Add(-erasureLease)
+	due, err := s.repo.FindDueForProcessing(now, staleBefore, erasureBatchSize)
 	if err != nil {
 		return err
 	}
 
 	for i := range due {
 		req := due[i]
-		if e := s.repo.MarkInProgress(req.DataErasureRequestID, time.Now()); e != nil {
+		// Compare-and-set claim: two replicas ticking together both see the
+		// request, and only the one whose update lands may anonymize.
+		claimed, e := s.repo.MarkInProgress(req.DataErasureRequestID, time.Now(), staleBefore)
+		if e != nil {
 			slog.Warn("erasure worker: mark in_progress failed", "request_id", req.DataErasureRequestID, "err", e)
+			continue
+		}
+		if claimed == 0 {
 			continue
 		}
 		if e := s.anonymizer.AnonymizeUser(ctx, req.UserID); e != nil {

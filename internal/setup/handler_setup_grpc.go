@@ -43,12 +43,17 @@ func (h *SetupGRPCHandler) CreateTenant(ctx context.Context, req *authv1.CreateT
 }
 
 func (h *SetupGRPCHandler) createTenant(ctx context.Context, req *authv1.CreateTenantRequest) (*authv1.CreateTenantResponse, error) {
-	resp, err := h.setupService.CreateTenant(ctx, CreateTenantRequestDTO{
+	// Same DTO validation as the REST handler (TEN-020).
+	dto := CreateTenantRequestDTO{
 		Name:        req.GetName(),
 		DisplayName: req.GetDisplayName(),
 		Description: optionalString(req.GetDescription()),
 		Metadata:    tenantMetadataDTO(req.GetMetadata()),
-	})
+	}
+	if err := dto.Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
+	resp, err := h.setupService.CreateTenant(ctx, dto)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -66,13 +71,17 @@ func (h *SetupGRPCHandler) CreateAdmin(ctx context.Context, req *authv1.CreateAd
 }
 
 func (h *SetupGRPCHandler) createAdmin(ctx context.Context, req *authv1.CreateAdminRequest) (*authv1.CreateAdminResponse, error) {
-	resp, err := h.setupService.CreateAdmin(ctx, CreateAdminRequestDTO{
+	dto := CreateAdminRequestDTO{
 		Username:            req.GetUsername(),
 		Fullname:            func() *string { s := req.GetFullname(); return &s }(),
 		Password:            req.GetPassword(),
 		Email:               req.GetEmail(),
 		AdditionalRoleNames: req.GetAdditionalRoleNames(),
-	})
+	}
+	if err := dto.Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
+	resp, err := h.setupService.CreateAdmin(ctx, dto)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -128,14 +137,18 @@ func (h *SetupGRPCHandler) createProfile(ctx context.Context, req *authv1.Create
 }
 
 func (h *SetupGRPCHandler) RegisterControlService(ctx context.Context, req *authv1.RegisterControlServiceRequest) (*authv1.RegisterControlServiceResponse, error) {
-	resp, err := h.setupService.RegisterControlService(ctx, RegisterControlServiceRequestDTO{
+	dto := RegisterControlServiceRequestDTO{
 		Name:           req.GetName(),
 		DisplayName:    req.GetDisplayName(),
 		Description:    optionalString(req.GetDescription()),
 		Version:        req.GetVersion(),
 		AllowedActions: req.GetAllowedActions(),
 		PolicyName:     req.GetPolicyName(),
-	})
+	}
+	if err := dto.Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
+	resp, err := h.setupService.RegisterControlService(ctx, dto)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}

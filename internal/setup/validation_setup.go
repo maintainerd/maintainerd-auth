@@ -7,6 +7,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 )
 
 func (dto TenantMetadataDTO) Validate() error {
@@ -76,6 +77,12 @@ func (dto CreateTenantRequestDTO) Validate() error {
 			validation.Required.Error("Tenant name is required"),
 			validation.Length(3, 63).Error("Tenant name must be between 3 and 63 characters"),
 			validation.Match(tenantSlugPattern).Error("Tenant name must be a DNS-safe slug: lowercase letters, numbers, and hyphens, starting and ending with an alphanumeric"),
+			validation.By(func(value any) error {
+				if name, _ := value.(string); tenant.IsReservedSlug(name) {
+					return validation.NewError("validation_reserved_slug", "Tenant name is reserved and cannot be used")
+				}
+				return nil
+			}),
 		),
 		validation.Field(&dto.DisplayName,
 			validation.Required.Error("Display name is required"),

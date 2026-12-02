@@ -1,9 +1,11 @@
 package mfa
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"gorm.io/gorm"
 )
 
@@ -23,6 +25,12 @@ type User struct {
 }
 
 func (User) TableName() string { return "users" }
+
+// AccessTokenMinter issues the elevated step-up access token. It owns `iss`
+// and `aud`; wired in internal/app (ARC-022).
+type AccessTokenMinter interface {
+	MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error)
+}
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]

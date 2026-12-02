@@ -273,7 +273,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	// Built before the login service so login can verify the MFA second step
 	// (acr=2 elevation) via the MFAFactorAuthenticator interface.
-	mfaSvc := mfa.NewMFAService(db, mfaUserRepo, r.totpSecretRepo, r.mfaWebAuthnCredRepo, webAuthnSvc, r.userBackupCodeRepo, r.mfaPhoneRepo, r.emailOTPRepo, r.smsOtpRepo, r.securitySettingRepo, authEventSvc)
+	mfaSvc := mfa.NewMFAService(db, mfaUserRepo, r.totpSecretRepo, r.mfaWebAuthnCredRepo, webAuthnSvc, r.userBackupCodeRepo, r.mfaPhoneRepo, r.emailOTPRepo, r.smsOtpRepo, r.securitySettingRepo, authEventSvc, tokenMinter)
 	// Trusted-device geolocation uses a local MaxMind GeoLite2 DB (GEOIP_DB_PATH),
 	// so no client IP leaves the server. Disabled (no-op) when unset/unreadable.
 	if geoResolver, geoErr := geoip.New(config.GetEnvOrDefault("GEOIP_DB_PATH", "")); geoErr != nil {

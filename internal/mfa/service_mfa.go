@@ -17,7 +17,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/geoip"
@@ -56,7 +55,6 @@ var (
 	hashBackupCodePassword       = bcrypt.GenerateFromPassword
 	generateStepUpChallengeToken = jwt.GenerateStepUpChallengeTokenWithContext
 	validateStepUpChallengeToken = jwt.ValidateStepUpChallengeToken
-	generateStepUpAccessToken    = jwt.GenerateAccessTokenWithOptionsContext
 	checkMFARateLimit            = security.CheckRateLimit
 	recordMFARateLimitAttempt    = security.RecordFailedAttempt
 )
@@ -182,6 +180,7 @@ type mfaService struct {
 	smsOtpRepo          notifier.UserOTPRepository
 	secSettingRepo      secpolicy.SecuritySettingRepository
 	authEventService    authevent.AuthEventService
+	minter              AccessTokenMinter
 	geo                 geoip.Resolver
 }
 
@@ -228,6 +227,7 @@ func NewMFAService(
 	smsOtpRepo notifier.UserOTPRepository,
 	secSettingRepo secpolicy.SecuritySettingRepository,
 	authEventService authevent.AuthEventService,
+	minter AccessTokenMinter,
 ) MFAService {
 	return &mfaService{
 		db:                  db,
@@ -241,6 +241,7 @@ func NewMFAService(
 		smsOtpRepo:          smsOtpRepo,
 		secSettingRepo:      secSettingRepo,
 		authEventService:    authEventService,
+		minter:              minter,
 	}
 }
 
@@ -1579,23 +1580,22 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 		sub = user.UserUUID.String()
 	}
 
-	issuer := config.AppPublicHostname
-	// Bind aud to the client_id, not the issuer. Access tokens minted by this
-	// server set aud == client_id, and the management-API guard rejects any token
-	// whose aud != client_id. Passing the issuer as the audience made the elevated
-	// step-up token fail that guard ("token is not valid for the management API"),
-	// so a sensitive admin action never succeeded even after a successful step-up.
-	accessToken, err := generateStepUpAccessToken(
-		ctx,
-		sub, scope, issuer, clientID, clientID, providerID,
-		&jwt.AccessTokenOptions{
+	// No Audience: the elevated token stays addressed to the client, as the
+	// management-API guard requires (aud == client_id). The realm is the one the
+	// session's token already carries.
+	accessToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
+		Subject:  sub,
+		Scope:    scope,
+		ClientID: clientID,
+		Realm:    providerID,
+		Options: &jwt.AccessTokenOptions{
 			AMR:       amr,
 			ACR:       jwt.ACRLevel2,
 			SessionID: sessionID,
 			// The factor was proven just now; this is what step-up gates read.
 			AuthTime: time.Now(),
 		},
-	)
+	})
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("token generation failed", err)

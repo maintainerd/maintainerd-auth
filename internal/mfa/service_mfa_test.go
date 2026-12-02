@@ -426,7 +426,7 @@ func TestMFAService_SensitiveActionStepUpRequired(t *testing.T) {
 
 func TestNewMFAService(t *testing.T) {
 	db, _ := newMockGormDB(t)
-	svc := NewMFAService(db, &mockUserRepo{}, &mockMFATOTPSecretRepo{}, &mockMFAWebAuthnCredentialRepo{}, &mockWebAuthnService{}, &mockMFABackupCodeRepo{}, &mockMFAPhoneRepo{}, &mockMFAEmailRepo{}, &mockSMSOtpRepo{}, &mockSecuritySettingRepo{}, &mockAuthEventService{})
+	svc := NewMFAService(db, &mockUserRepo{}, &mockMFATOTPSecretRepo{}, &mockMFAWebAuthnCredentialRepo{}, &mockWebAuthnService{}, &mockMFABackupCodeRepo{}, &mockMFAPhoneRepo{}, &mockMFAEmailRepo{}, &mockSMSOtpRepo{}, &mockSecuritySettingRepo{}, &mockAuthEventService{}, authjwt.Minter{})
 	require.NotNil(t, svc)
 	assert.IsType(t, &mfaService{}, svc)
 }
@@ -1180,21 +1180,21 @@ func TestMFAService_StepUp(t *testing.T) {
 		hash, err := bcrypt.GenerateFromPassword([]byte("backup-code"), bcrypt.DefaultCost)
 		require.NoError(t, err)
 		originalValidate := validateStepUpChallengeToken
-		originalAccess := generateStepUpAccessToken
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
-			generateStepUpAccessToken = originalAccess
 		})
 		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
 		var issued *authjwt.AccessTokenOptions
-		generateStepUpAccessToken = func(_ context.Context, _, _, _, _, _, _ string, opts *authjwt.AccessTokenOptions) (string, error) {
+		stepUpMint := &mockAccessTokenMinter{mintFn: func(_ context.Context, req authjwt.AccessTokenRequest) (string, error) {
+			opts := req.Options
 			issued = opts
 			return "access", nil
-		}
+		}}
 		events := &mockAuthEventService{}
 		svc := &mfaService{
+			minter:            stepUpMint,
 			userRepo:          &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{findUnused: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: string(hash)}}},
 			authEventService:  events,
@@ -1248,18 +1248,17 @@ func TestMFAService_StepUp(t *testing.T) {
 		code, err := totp.GenerateCode(secret, time.Now())
 		require.NoError(t, err)
 		originalValidate := validateStepUpChallengeToken
-		originalAccess := generateStepUpAccessToken
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
-			generateStepUpAccessToken = originalAccess
 		})
 		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
 		}
-		generateStepUpAccessToken = func(context.Context, string, string, string, string, string, string, *authjwt.AccessTokenOptions) (string, error) {
+		stepUpMint := &mockAccessTokenMinter{mintFn: func(_ context.Context, _ authjwt.AccessTokenRequest) (string, error) {
 			return "access", nil
-		}
+		}}
 		svc := &mfaService{
+			minter:           stepUpMint,
 			userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 			mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, markAccepted: true},
 			authEventService: &mockAuthEventService{},
@@ -1323,10 +1322,8 @@ func TestMFAService_StepUp(t *testing.T) {
 		hash, err := bcrypt.GenerateFromPassword([]byte("backup-code"), bcrypt.DefaultCost)
 		require.NoError(t, err)
 		originalValidate := validateStepUpChallengeToken
-		originalAccess := generateStepUpAccessToken
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
-			generateStepUpAccessToken = originalAccess
 		})
 		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
@@ -1340,9 +1337,9 @@ func TestMFAService_StepUp(t *testing.T) {
 		assert.Contains(t, err.Error(), "user lookup failed")
 
 		svc.userRepo = &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}}
-		generateStepUpAccessToken = func(context.Context, string, string, string, string, string, string, *authjwt.AccessTokenOptions) (string, error) {
+		svc.minter = &mockAccessTokenMinter{mintFn: func(_ context.Context, _ authjwt.AccessTokenRequest) (string, error) {
 			return "", errors.New("jwt down")
-		}
+		}}
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "backup-code"}, mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "token generation failed")
@@ -1383,23 +1380,27 @@ func TestMFAService_StepUp(t *testing.T) {
 		code, err := totp.GenerateCode(secret, time.Now())
 		require.NoError(t, err)
 		originalValidate := validateStepUpChallengeToken
-		originalAccess := generateStepUpAccessToken
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
-			generateStepUpAccessToken = originalAccess
 		})
 		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
 		}
 		var gotSub, gotClient, gotProvider, gotScope, gotSession string
-		generateStepUpAccessToken = func(_ context.Context, sub, scope, _, _, clientID, providerID string, opts *authjwt.AccessTokenOptions) (string, error) {
+		stepUpMint := &mockAccessTokenMinter{mintFn: func(_ context.Context, req authjwt.AccessTokenRequest) (string, error) {
+			sub := req.Subject
+			scope := req.Scope
+			clientID := req.ClientID
+			providerID := req.Realm
+			opts := req.Options
 			gotSub, gotClient, gotProvider, gotScope = sub, clientID, providerID, scope
 			if opts != nil {
 				gotSession = opts.SessionID
 			}
 			return "access", nil
-		}
+		}}
 		svc := &mfaService{
+			minter:           stepUpMint,
 			userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 			mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, markAccepted: true},
 			authEventService: &mockAuthEventService{},
@@ -1426,11 +1427,9 @@ func TestMFAService_StepUp(t *testing.T) {
 
 	t.Run("verify webauthn step-up success and amr mapping", func(t *testing.T) {
 		originalValidate := validateStepUpChallengeToken
-		originalAccess := generateStepUpAccessToken
 		originalParse := parseWebAuthnRequestResponse
 		t.Cleanup(func() {
 			validateStepUpChallengeToken = originalValidate
-			generateStepUpAccessToken = originalAccess
 			parseWebAuthnRequestResponse = originalParse
 		})
 		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
@@ -1440,15 +1439,17 @@ func TestMFAService_StepUp(t *testing.T) {
 			return &protocol.ParsedCredentialAssertionData{}, nil
 		}
 		var gotAMR []string
-		generateStepUpAccessToken = func(_ context.Context, _, _, _, _, _, _ string, opts *authjwt.AccessTokenOptions) (string, error) {
+		stepUpMint := &mockAccessTokenMinter{mintFn: func(_ context.Context, req authjwt.AccessTokenRequest) (string, error) {
+			opts := req.Options
 			if opts != nil {
 				gotAMR = opts.AMR
 			}
 			return "access", nil
-		}
+		}}
 
 		// Backup-eligible (synced) passkey → software key (swk).
 		svc := &mfaService{
+			minter:   stepUpMint,
 			userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 			webAuthnSvc: &mockWebAuthnService{finishAuthenticationFn: func(context.Context, int64, *protocol.ParsedCredentialAssertionData) (*UserMFAWebAuthnCredential, error) {
 				return &UserMFAWebAuthnCredential{IsBackupEligible: true}, nil
@@ -1691,3 +1692,41 @@ func (m *mockMFAEmailRepo) FindByUserID(int64) (*UserMFAEmail, error) {
 func (m *mockMFAEmailRepo) Create(r *UserMFAEmail) (*UserMFAEmail, error) { return r, nil }
 func (m *mockMFAEmailRepo) Save(*UserMFAEmail) error                      { return nil }
 func (m *mockMFAEmailRepo) DeleteByUserID(int64) error                    { return m.deleteErr }
+
+// ARC-022: the elevated step-up token, minted for real, keeps the session's
+// subject, client, realm, scope and sid, is addressed to the client and is
+// issued by this server at acr=2.
+func TestMFAService_VerifyStepUp_MintedClaims(t *testing.T) {
+	initMFATestKeys(t, "https://auth.example.com")
+	secret := "JBSWY3DPEHPK3PXP"
+	code, err := totp.GenerateCode(secret, time.Now())
+	require.NoError(t, err)
+	originalValidate := validateStepUpChallengeToken
+	t.Cleanup(func() { validateStepUpChallengeToken = originalValidate })
+	validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
+	}
+	svc := &mfaService{
+		minter:           authjwt.Minter{},
+		userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+		mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, markAccepted: true},
+		authEventService: &mockAuthEventService{},
+	}
+	ctx := middleware.ContextWithJWTClaims(t.Context(), &middleware.JWTClaims{
+		Sub: "identity-sub-001", ClientID: "client-123", ProviderID: "acme", Scope: "openid profile", SessionID: "session-789",
+	})
+
+	got, err := svc.VerifyStepUp(ctx, StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "totp", Code: code}, mfaTestUserID)
+	require.NoError(t, err)
+	claims, err := authjwt.ValidateAccessTokenWithContext(context.Background(), got.AccessToken)
+	require.NoError(t, err)
+	assert.Equal(t, "https://auth.example.com", claims["iss"])
+	assert.Equal(t, "client-123", claims["aud"])
+	assert.Equal(t, "client-123", claims["client_id"])
+	assert.Equal(t, "identity-sub-001", claims["sub"])
+	assert.Equal(t, "acme", claims["provider_id"])
+	assert.Equal(t, "openid profile", claims["scope"])
+	assert.Equal(t, "session-789", claims["sid"])
+	assert.Equal(t, authjwt.ACRLevel2, claims["acr"])
+	assert.NotNil(t, claims["auth_time"])
+}

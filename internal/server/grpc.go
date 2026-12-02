@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -51,11 +52,21 @@ func StartGRPCServer(ctx context.Context, application *Application) error {
 	return startGRPCServerOn(ctx, application, shared.DefaultGRPCAddr)
 }
 
+// grpcDown is set when an enabled gRPC listener failed to start or stopped
+// serving; /readyz then reports grpc "down" with 503.
+var grpcDown atomic.Bool
+
 // startGRPCServerOn takes the bind address as a parameter so the opt-in gate can
 // be tested against an address the test controls. Proving the listener is NOT
 // bound means observing that an already-occupied address produces no error, and
 // that is only deterministic on an address the test owns.
-func startGRPCServerOn(ctx context.Context, application *Application, addr string) error {
+func startGRPCServerOn(ctx context.Context, application *Application, addr string) (err error) {
+	defer func() {
+		if err != nil {
+			// REST keeps running, so readiness must say gRPC is gone (PLT-029).
+			grpcDown.Store(true)
+		}
+	}()
 	if !config.GRPCEnabled {
 		// Said once, at startup, because the other way an operator learns this is a
 		// caller failing with connection refused against a healthy instance.

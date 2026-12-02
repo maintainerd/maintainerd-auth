@@ -19,6 +19,7 @@ type dependencyStatus struct {
 	Database string `json:"database"`
 	Redis    string `json:"redis"`
 	JWKS     string `json:"jwks"`
+	GRPC     string `json:"grpc,omitempty"` // only when GRPC_ENABLED
 }
 
 func handleHealth(w http.ResponseWriter, _ *http.Request) {
@@ -65,6 +66,14 @@ func handleReady(application *Application, detail bool) http.HandlerFunc {
 		if jwt.GetPublicKey() == nil {
 			deps.JWKS = "not loaded"
 			allOk = false
+		}
+
+		if config.GRPCEnabled {
+			deps.GRPC = "ok"
+			if grpcDown.Load() {
+				deps.GRPC = "down"
+				allOk = false
+			}
 		}
 
 		status := "ready"

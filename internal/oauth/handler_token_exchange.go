@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
@@ -48,6 +49,8 @@ func (h *OAuthTokenExchangeHandler) Exchange(w http.ResponseWriter, r *http.Requ
 		}
 
 		wifResult, oerr := workloadIdentityExchanger.ExchangeWorkloadToken(r.Context(), WorkloadTokenExchangeInput{
+			// Public, optional: names the tenant the exchange is for (IAM-017).
+			ClientID:     strings.TrimSpace(r.PostFormValue("client_id")),
 			SubjectToken: subjectToken,
 			Scope:        r.PostFormValue("scope"),
 			Audience:     wifTarget,

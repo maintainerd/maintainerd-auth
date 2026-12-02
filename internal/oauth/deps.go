@@ -334,6 +334,7 @@ type DPoPRequirementResolver interface {
 // WorkloadTokenExchangeInput carries the parameters for a workload identity
 // federation token exchange, parsed from the /oauth/token form body.
 type WorkloadTokenExchangeInput struct {
+	ClientID     string
 	SubjectToken string
 	Scope        string
 	Audience     string

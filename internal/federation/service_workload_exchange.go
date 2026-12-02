@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -19,6 +20,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"gorm.io/gorm"
 )
 
 const (
@@ -48,6 +50,10 @@ var wifGenerateAccessToken = jwt.GenerateAccessTokenWithOptionsContext
 // WorkloadExchangeInput is the federation-native input for a workload token
 // exchange, mapped from the oauth token endpoint at the composition root.
 type WorkloadExchangeInput struct {
+	// ClientID is the optional public client_id naming the client (and so the
+	// tenant) the exchange is for. When given, only that client's federations
+	// are considered, so another tenant's overlapping rule cannot block it.
+	ClientID     string
 	SubjectToken string
 	Scope        string // requested scope (space-delimited, OAuth form)
 	Audience     string
@@ -144,6 +150,18 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 	if len(feds) == 0 {
 		// No federation trusts this issuer — fall back to standard exchange.
 		return nil, nil
+	}
+	// A named client is the tenant signal the keyless request otherwise lacks
+	// (IAM-017): only its own federations count.
+	if in.ClientID != "" {
+		feds, err = s.federationsForClient(feds, in.ClientID)
+		if err != nil {
+			span.RecordError(err)
+			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+		}
+		if len(feds) == 0 {
+			return nil, apperror.NewOAuthInvalidGrant("no workload identity federation of this client trusts the token's issuer")
+		}
 	}
 
 	// A federation trusts this issuer, so this IS a workload exchange attempt.
@@ -321,6 +339,26 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 		ExpiresIn:       ttlSeconds,
 		Scope:           scopeStr,
 	}, nil
+}
+
+// federationsForClient keeps the federations that map to the client whose
+// public identifier is clientIdentifier.
+func (s *workloadIdentityFederationService) federationsForClient(feds []WorkloadIdentityFederation, clientIdentifier string) ([]WorkloadIdentityFederation, error) {
+	var client Client
+	err := s.db.Where("identifier = ?", clientIdentifier).First(&client).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []WorkloadIdentityFederation
+	for _, fed := range feds {
+		if fed.ClientID == client.ClientID {
+			out = append(out, fed)
+		}
+	}
+	return out, nil
 }
 
 // workloadTokenTTL is the issued token's lifetime in seconds (IAM-018): the

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
 // cookieDeliveryRecorder buffers a wrapped handler's status code and body so
@@ -42,8 +43,15 @@ func (rec *cookieDeliveryRecorder) Write(b []byte) (int, error) {
 // browser session from the OAuth token endpoint, which otherwise only returns
 // body tokens. Body-token API clients (which never send the header) are
 // unaffected: next runs and its response passes straight through.
-func deliverAuthCookies(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
-	if r.Header.Get("X-Token-Delivery") != "cookie" {
+//
+// The cookies are the IdP's own session (`__Host-` on this host), so only a
+// first-party client may have its tokens put there: a third-party client
+// asking for cookie mode would otherwise overwrite the user's console session
+// with its own token (ECO-014). Its header is ignored and it gets the usual
+// body. When the cookies are set, the body no longer carries the tokens.
+func deliverAuthCookies(w http.ResponseWriter, r *http.Request, firstParty middleware.FirstPartyClientResolver, next http.HandlerFunc) {
+	if r.Header.Get("X-Token-Delivery") != "cookie" || firstParty == nil ||
+		!firstParty.IsFirstPartyClient(r.Context(), extractOAuthClientCredentials(r, r.PostFormValue("client_id"), "").ClientID) {
 		next(w, r)
 		return
 	}
@@ -68,6 +76,13 @@ func deliverAuthCookies(w http.ResponseWriter, r *http.Request, next http.Handle
 					tokens["expires_in"] = int64(ei)
 				}
 				cookie.SetAuthCookies(w, tokens)
+				for _, k := range []string{"access_token", "id_token", "refresh_token"} {
+					delete(tokens, k)
+				}
+				if body, err := json.Marshal(payload); err == nil {
+					rec.body.Reset()
+					rec.body.Write(body)
+				}
 			}
 		}
 	}

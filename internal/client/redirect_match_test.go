@@ -160,3 +160,62 @@ func TestValidateRegisteredRedirectURI(t *testing.T) {
 		assert.Contains(t, err.Error(), "reverse-domain")
 	})
 }
+
+// TEN-024: a browser app's dev server is http://localhost:<port>, which Auth0,
+// Google and Cognito accept. It registers for browser client types, matches
+// exactly (no loopback port wildcard), and stays rejected for native apps, which
+// RFC 8252 §8.3 steers to IP literals.
+func TestValidateRegisteredRedirectURI_Localhost(t *testing.T) {
+	for _, ct := range []string{shared.ClientTypeSPA, shared.ClientTypeTraditional} {
+		assert.NoError(t, ValidateRegisteredRedirectURI(ct, "http://localhost:3000/callback"), ct)
+		assert.NoError(t, ValidateRegisteredRedirectURI(ct, "http://LOCALHOST:5173/cb"), ct)
+	}
+	err := ValidateRegisteredRedirectURI(shared.ClientTypeMobile, "http://localhost:3000/callback")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "must use https")
+
+	// Parsed host, never a prefix (TEN-026).
+	for _, uri := range []string{
+		"http://localhost.attacker.example/cb",
+		"http://127.0.0.1.nip.io/cb",
+		"http://localhost@attacker.example/cb",
+	} {
+		assert.Error(t, ValidateRegisteredRedirectURI(shared.ClientTypeSPA, uri), uri)
+	}
+
+	reg := []RedirectURIMatch{{URI: "http://localhost:5173/cb", Type: shared.ClientURITypeRedirect}}
+	assert.NoError(t, MatchClientRedirectURI(reg, "http://localhost:5173/cb"))
+	assert.Error(t, MatchClientRedirectURI(reg, "http://localhost:9999/cb"), "localhost is matched exactly")
+}
+
+// TEN-012: a cors_origin_uri is compared with the browser's Origin header, so a
+// value that is not an origin must be refused at write time rather than stored
+// and silently never matched.
+func TestValidateRegisteredCORSOrigin(t *testing.T) {
+	for _, ok := range []string{
+		"https://app.example.com",
+		"https://app.example.com/",
+		"https://app.example.com:8443",
+		"https://app.example.com:443",
+		"http://localhost:3000",
+		"http://127.0.0.1:3000",
+		"http://[::1]:3000",
+	} {
+		assert.NoError(t, ValidateRegisteredCORSOrigin(ok), ok)
+	}
+	for _, bad := range []string{
+		"null",
+		"*",
+		"https://*.example.com",
+		"https://app.example.com/callback",
+		"https://app.example.com?x=1",
+		"https://app.example.com#frag",
+		"https://user@app.example.com",
+		"http://app.example.com",
+		"http://localhost.attacker.example",
+		"app.example.com",
+		"ftp://app.example.com",
+	} {
+		assert.Error(t, ValidateRegisteredCORSOrigin(bad), bad)
+	}
+}

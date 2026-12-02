@@ -10,29 +10,29 @@ interface ClientUrisProps {
   client: ClientResponse
 }
 
+// login_uri and origin_uri are legacy types the API no longer accepts; stored
+// rows are still listed so nothing disappears silently.
 const URI_LABELS: Record<ClientUriType, string> = {
-  "login_uri": "Login URI",
+  "login_uri": "Login URI (unused)",
   "redirect_uri": "Redirect URIs",
-  "origin_uri": "Allowed Origins",
+  "origin_uri": "Allowed Origins (legacy)",
   "logout_uri": "Allowed Logout URLs",
-  "cors_origin_uri": "CORS Origins",
+  "cors_origin_uri": "Allowed Web Origins",
 }
 
 const URI_DESCRIPTIONS: Record<ClientUriType, string> = {
-  "login_uri": "Where users are directed to begin login.",
-  "redirect_uri": "Where users return after authentication.",
-  "origin_uri": "Browser origins allowed to call this client.",
+  "login_uri": "Not used by the server. Safe to remove.",
+  "redirect_uri": "Where users return after authentication. Their origins are allowed for cross-origin calls automatically.",
+  "origin_uri": "Still honoured as extra web origins. Saving the client moves them to Allowed Web Origins.",
   "logout_uri": "Where users can return after logout.",
-  "cors_origin_uri": "Origins allowed for cross-origin authentication.",
+  "cors_origin_uri": "Extra browser origins allowed to call the API, in addition to the redirect URI origins.",
 }
 
 export function ClientUris({ client }: ClientUrisProps) {
   const uris = client.uris ?? []
   const capability = getClientTypeCapability(client.client_type)
   const orderedTypes: ClientUriType[] = [
-    ...(capability.showLoginUri ? ["login_uri" as ClientUriType] : []),
     ...(capability.showRedirectUris ? ["redirect_uri" as ClientUriType] : []),
-    ...(capability.showAllowedOrigins ? ["origin_uri" as ClientUriType] : []),
     ...(capability.showLogoutUrls ? ["logout_uri" as ClientUriType] : []),
     ...(capability.showCors ? ["cors_origin_uri" as ClientUriType] : []),
   ]
@@ -44,7 +44,7 @@ export function ClientUris({ client }: ClientUrisProps) {
   return (
     <InformationCard
       title="URIs & Origins"
-      description="Application redirects, browser origins, login/logout targets, and CORS origins returned by the backend."
+      description="Application redirects, logout targets, and extra web origins returned by the backend."
       icon={Link2}
     >
       {uris.length > 0 ? (

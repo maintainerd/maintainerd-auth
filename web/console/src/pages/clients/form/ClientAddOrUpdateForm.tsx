@@ -128,7 +128,6 @@ export default function ClientAddOrUpdateForm() {
   const updateClientUriMutation = useUpdateClientUri()
 
   // Application URIs state (with IDs for tracking existing URIs)
-  const [loginUri, setLoginUri] = useState<UriEntry>({ uri: "" })
   const [redirectUris, setRedirectUris] = useState<UriEntry[]>([{ uri: "" }])
   // The one-time plaintext credentials from creation. Held so the operator can copy
   // them before leaving; the secret is unrecoverable afterwards.
@@ -138,11 +137,9 @@ export default function ClientAddOrUpdateForm() {
   const originalUriIds = useRef<Record<ClientUriType, string[]>>({
     redirect_uri: [], login_uri: [], origin_uri: [], logout_uri: [], cors_origin_uri: [],
   })
-  const [allowedOrigins, setAllowedOrigins] = useState<UriEntry[]>([{ uri: "" }])
   const [allowedLogoutUrls, setAllowedLogoutUrls] = useState<UriEntry[]>([{ uri: "" }])
 
-  // Cross Origin Authentication state (with IDs for tracking existing URIs)
-  const [corsEnabled, setCorsEnabled] = useState<boolean>(false)
+  // Extra web origins (with IDs for tracking existing URIs)
   const [corsAllowedOrigins, setCorsAllowedOrigins] = useState<UriEntry[]>([{ uri: "" }])
 
   // OAuth and token configuration state
@@ -298,11 +295,6 @@ export default function ClientAddOrUpdateForm() {
     if (isEditing && clientData?.uris) {
       const uris = clientData.uris
 
-      const loginUriData = uris.find(u => u.type === 'login_uri')
-      if (loginUriData) {
-        setLoginUri({ uri: loginUriData.uri, id: loginUriData.uri_id })
-      }
-
       // Snapshot the server's ids so removals can be detected on save.
       for (const type of ['redirect_uri', 'login_uri', 'origin_uri', 'logout_uri', 'cors_origin_uri'] as ClientUriType[]) {
         originalUriIds.current[type] = uris
@@ -316,17 +308,14 @@ export default function ClientAddOrUpdateForm() {
         setRedirectUris(redirectUrisData.map(u => ({ uri: u.uri, id: u.uri_id })))
       }
 
-      const allowedOriginsData = uris.filter(u => u.type === 'origin_uri')
-      if (allowedOriginsData.length > 0) {
-        setAllowedOrigins(allowedOriginsData.map(u => ({ uri: u.uri, id: u.uri_id })))
-      }
-
       const allowedLogoutUrlsData = uris.filter(u => u.type === 'logout_uri')
       if (allowedLogoutUrlsData.length > 0) {
         setAllowedLogoutUrls(allowedLogoutUrlsData.map(u => ({ uri: u.uri, id: u.uri_id })))
       }
 
-      const corsAllowedOriginsData = uris.filter(u => u.type === 'cors_origin_uri')
+      // Legacy origin_uri ("Allowed Origins") rows are the same thing as
+      // cors_origin_uri; listing them here means saving converts them.
+      const corsAllowedOriginsData = uris.filter(u => u.type === 'cors_origin_uri' || u.type === 'origin_uri')
       if (corsAllowedOriginsData.length > 0) {
         setCorsAllowedOrigins(corsAllowedOriginsData.map(u => ({ uri: u.uri, id: u.uri_id })))
       }
@@ -358,10 +347,6 @@ export default function ClientAddOrUpdateForm() {
       setPkceRequired(
         parseBooleanConfigValue(config.require_pkce ?? config.pkce_required, true)
       )
-
-      if (config.cors_enabled !== undefined) {
-        setCorsEnabled(parseBooleanConfigValue(config.cors_enabled))
-      }
 
       if (config.access_token_lifetime) {
         setAccessTokenLifetime(parseNumberConfigValue(config.access_token_lifetime, 3600))
@@ -430,7 +415,6 @@ export default function ClientAddOrUpdateForm() {
   })
 
   const redirectUriHandlers = makeUriListHandlers(redirectUris, setRedirectUris)
-  const allowedOriginHandlers = makeUriListHandlers(allowedOrigins, setAllowedOrigins)
   const allowedLogoutHandlers = makeUriListHandlers(allowedLogoutUrls, setAllowedLogoutUrls)
   const corsOriginHandlers = makeUriListHandlers(corsAllowedOrigins, setCorsAllowedOrigins)
 
@@ -514,8 +498,6 @@ export default function ClientAddOrUpdateForm() {
       // allowlist in place, so the last scope could never be removed. An empty list
       // means "every scope", which the matrix refuses for client_credentials.
       config.allowed_scopes = normalizedScopes
-
-      config.cors_enabled = capability.showCors ? corsEnabled : false
 
       config.access_token_lifetime = accessTokenLifetime
       config.refresh_token_lifetime = refreshTokenLifetime
@@ -636,25 +618,20 @@ export default function ClientAddOrUpdateForm() {
           }
         }
 
-        if (capability.showLoginUri) {
-          await manageUris([loginUri], 'login_uri')
-          await deleteRemovedUris([loginUri], originalUriIds.current.login_uri)
-        }
         if (capability.showRedirectUris) {
           await manageUris(redirectUris, 'redirect_uri')
           await deleteRemovedUris(redirectUris, originalUriIds.current.redirect_uri)
-        }
-        if (capability.showAllowedOrigins) {
-          await manageUris(allowedOrigins, 'origin_uri')
-          await deleteRemovedUris(allowedOrigins, originalUriIds.current.origin_uri)
         }
         if (capability.showLogoutUrls) {
           await manageUris(allowedLogoutUrls, 'logout_uri')
           await deleteRemovedUris(allowedLogoutUrls, originalUriIds.current.logout_uri)
         }
-        if (capability.showCors && corsEnabled) {
+        if (capability.showCors) {
           await manageUris(corsAllowedOrigins, 'cors_origin_uri')
-          await deleteRemovedUris(corsAllowedOrigins, originalUriIds.current.cors_origin_uri)
+          await deleteRemovedUris(corsAllowedOrigins, [
+            ...originalUriIds.current.cors_origin_uri,
+            ...originalUriIds.current.origin_uri,
+          ])
         }
       }
 
@@ -1268,38 +1245,15 @@ export default function ClientAddOrUpdateForm() {
                 </p>
               </CardHeader>
               <CardContent className="space-y-6">
-                {capability.showLoginUri && (
-                  <FormUrlField
-                    label="Login URI"
-                    placeholder="https://your-app.com/login"
-                    description="The URL where users will be directed to log in"
-                    value={loginUri.uri}
-                    onChange={(e) => { markDirty(); setLoginUri({ ...loginUri, uri: e.target.value }) }}
-                    disabled={isLoading}
-                  />
-                )}
-
                 {capability.showRedirectUris && (
                   <UriListField
                     label="Redirect URIs"
-                    description="URLs where users will be redirected after authentication"
+                    description="URLs where users will be redirected after authentication. Their origins are allowed for cross-origin calls automatically."
                     placeholder="https://your-app.com/callback"
                     addLabel="Add Redirect URI"
                     items={redirectUris}
-                    disabled={isLoading}
+                    disabled={isSystemClient || isLoading}
                     {...redirectUriHandlers}
-                  />
-                )}
-
-                {capability.showAllowedOrigins && (
-                  <UriListField
-                    label="Allowed Origins"
-                    description="Origins allowed to make requests to this client"
-                    placeholder="https://your-app.com"
-                    addLabel="Add Origin"
-                    items={allowedOrigins}
-                    disabled={isLoading}
-                    {...allowedOriginHandlers}
                   />
                 )}
 
@@ -1310,7 +1264,7 @@ export default function ClientAddOrUpdateForm() {
                     placeholder="https://your-app.com/logout"
                     addLabel="Add Logout URL"
                     items={allowedLogoutUrls}
-                    disabled={isLoading}
+                    disabled={isSystemClient || isLoading}
                     {...allowedLogoutHandlers}
                   />
                 )}
@@ -1318,36 +1272,26 @@ export default function ClientAddOrUpdateForm() {
             </Card>
           )}
 
-          {/* Cross Origin Authentication */}
+          {/* Extra web origins. Redirect URI origins are allowed by the server
+              without being listed here. */}
           {capability.showCors && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Cross Origin Authentication</CardTitle>
+                <CardTitle className="text-base">Allowed Web Origins</CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Configure CORS settings for cross-origin authentication.
+                  The origins of your redirect URIs are allowed automatically. Add other origins only if the app calls the API from them.
                 </p>
               </CardHeader>
               <CardContent className="space-y-6">
-                <FormSwitchSubContainer
-                  id="corsEnabled"
-                  label="Enable Cross-Origin Authentication"
-                  description="Allow browser-based authentication calls from configured origins"
-                  checked={corsEnabled}
-                  onCheckedChange={(checked) => { markDirty(); setCorsEnabled(checked) }}
-                  disabled={isLoading}
+                <UriListField
+                  label="Additional Web Origins"
+                  description="Origins only, such as https://your-app.com (no path)"
+                  placeholder="https://your-app.com"
+                  addLabel="Add Origin"
+                  items={corsAllowedOrigins}
+                  disabled={isSystemClient || isLoading}
+                  {...corsOriginHandlers}
                 />
-
-                {corsEnabled && (
-                  <UriListField
-                    label="Allowed Origins (CORS)"
-                    description="Origins allowed for cross-origin authentication requests"
-                    placeholder="https://your-app.com"
-                    addLabel="Add CORS Origin"
-                    items={corsAllowedOrigins}
-                    disabled={isLoading}
-                    {...corsOriginHandlers}
-                  />
-                )}
               </CardContent>
             </Card>
           )}

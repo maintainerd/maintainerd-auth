@@ -138,11 +138,14 @@ func (r ClientURICreateOrUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.URI,
 			validation.Required.Error("URI is required"),
-			validation.Length(5, 200).Error("URI must be between 5 and 200 characters"),
+			// Matches the VARCHAR(2048) column; long redirect URIs are legitimate.
+			validation.Length(5, 2048).Error("URI must be between 5 and 2048 characters"),
 		),
 		validation.Field(&r.Type,
 			validation.Required.Error("Type is required"),
-			validation.In(shared.ClientURITypeRedirect, shared.ClientURITypeOrigin, shared.ClientURITypeLogout, shared.ClientURITypeLogin, shared.ClientURITypeCORSOrigin).Error("Type must be one of: redirect_uri, origin_uri, logout_uri, login_uri, cors_origin_uri"),
+			// origin_uri and login_uri are no longer writable (TEN-022): origin_uri
+			// duplicated cors_origin_uri, login_uri was never read.
+			validation.In(shared.ClientURITypeRedirect, shared.ClientURITypeLogout, shared.ClientURITypeCORSOrigin).Error("Type must be one of: redirect_uri, logout_uri, cors_origin_uri"),
 		),
 	)
 }

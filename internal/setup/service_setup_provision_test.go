@@ -90,6 +90,20 @@ func TestValidateHTTPSURIs(t *testing.T) {
 		assert.Error(t, err)
 	})
 
+	// TEN-026: loopback is decided on the parsed host, not a string prefix.
+	t.Run("rejects prefix look-alikes, fragments and userinfo", func(t *testing.T) {
+		for _, uri := range []string{
+			"http://localhost.attacker.example/cb",
+			"http://127.0.0.1.nip.io/cb",
+			"http://localhost@attacker.example/cb",
+			"https://console.example.com/cb#frag",
+			"https://user:pw@console.example.com/cb",
+		} {
+			_, err := validateHTTPSURIs([]string{uri}, "redirect_uris")
+			assert.Error(t, err, uri)
+		}
+	})
+
 	t.Run("rejects a relative path", func(t *testing.T) {
 		_, err := validateHTTPSURIs([]string{"/callback"}, "redirect_uris")
 		assert.Error(t, err)

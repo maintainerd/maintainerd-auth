@@ -38,7 +38,7 @@ describe("ClientUris", () => {
     renderWithProviders(<ClientUris client={makeClient({ uris })} />)
 
     expect(screen.getByText("Redirect URIs")).toBeInTheDocument()
-    expect(screen.getByText("Login URI")).toBeInTheDocument()
+    expect(screen.getByText("Login URI (unused)")).toBeInTheDocument()
     expect(screen.getByText("https://app.example.com/callback")).toBeInTheDocument()
     expect(screen.getByText("https://app.example.com/login")).toBeInTheDocument()
     expect(screen.getByText("u1")).toBeInTheDocument()

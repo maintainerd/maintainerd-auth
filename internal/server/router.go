@@ -39,7 +39,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 		application.TenantSettingService,
 	)
 
-	mountCommonMiddleware(r)
+	mountCommonMiddleware(r, securityMiddleware.InternalCORSMiddleware)
 
 	// Health / readiness probes (no auth, no rate-limit)
 	r.Get("/health", handleHealth)
@@ -145,7 +145,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 // and machine-readable specs. It should be bound to a private management port.
 func buildManagementRouter(application *Application) http.Handler {
 	r := chi.NewRouter()
-	mountCommonMiddleware(r)
+	mountCommonMiddleware(r, securityMiddleware.InternalCORSMiddleware)
 
 	r.Get("/health", handleHealth)
 	r.Get("/healthz", handleHealthz)
@@ -202,7 +202,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 		application.TenantGateResolver,
 	)
 
-	mountCommonMiddleware(r)
+	mountCommonMiddleware(r, securityMiddleware.CORSMiddleware)
 
 	// Global IP rate limit — 100 req/min per IP on the public port
 	r.Use(securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 100, time.Minute))
@@ -323,7 +323,9 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	return r
 }
 
-func mountCommonMiddleware(r chi.Router) {
+// cors differs per plane: the public plane honours client-registered origins,
+// the internal and management planes only the env allow-list (TOK-017).
+func mountCommonMiddleware(r chi.Router, cors func(http.Handler) http.Handler) {
 	// Recovery middleware — logs panics with structured logging and stack traces.
 	r.Use(securityMiddleware.RecoveryMiddleware)
 
@@ -340,7 +342,7 @@ func mountCommonMiddleware(r chi.Router) {
 	r.Use(securityMiddleware.TimeoutMiddleware(60 * time.Second))          // 60s global timeout
 
 	// CORS allow-list and Content-Type enforcement
-	r.Use(securityMiddleware.CORSMiddleware)
+	r.Use(cors)
 	r.Use(securityMiddleware.EnforceJSONContentType)
 }
 

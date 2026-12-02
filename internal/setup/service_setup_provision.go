@@ -872,8 +872,13 @@ func ensureConsoleIdentityProviderLink(tx *gorm.DB, tenantID, clientID int64) er
 //
 // A redirect URI is where this service sends an authorization code, so a
 // relative or non-https value is an open redirect with a credential attached.
-// http://localhost is allowed because a native or local development client has
-// no other option and the loopback interface is not on the network.
+// http://localhost (and loopback IPs) is allowed because a local development
+// client has no other option and the loopback interface is not on the network.
+//
+// It is the management API's registration rule for a browser client, applied to
+// the parsed host — never a string prefix, which let
+// http://localhost.attacker.example through as "loopback" (TEN-026) — plus a
+// wildcard ban.
 func validateHTTPSURIs(uris []string, field string) ([]string, error) {
 	out := make([]string, 0, len(uris))
 	for _, raw := range uris {
@@ -881,15 +886,13 @@ func validateHTTPSURIs(uris []string, field string) ([]string, error) {
 		if uri == "" {
 			continue
 		}
-		lower := strings.ToLower(uri)
-		isLoopback := strings.HasPrefix(lower, "http://localhost") || strings.HasPrefix(lower, "http://127.0.0.1")
-		if !strings.HasPrefix(lower, "https://") && !isLoopback {
-			return nil, apperror.NewValidation(fmt.Sprintf("%s must be absolute https URLs (http is permitted only for loopback): %q", field, uri))
-		}
 		if strings.Contains(uri, "*") {
 			// A wildcard redirect matches hosts the operator never enumerated, which
 			// is how authorization codes end up delivered to an attacker's origin.
 			return nil, apperror.NewValidation(fmt.Sprintf("%s must not contain wildcards: %q", field, uri))
+		}
+		if err := clientmodel.ValidateRegisteredRedirectURI(shared.ClientTypeSPA, uri); err != nil {
+			return nil, apperror.NewValidation(fmt.Sprintf("%s: %v: %q", field, err, uri))
 		}
 		out = append(out, uri)
 	}

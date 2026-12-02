@@ -38,9 +38,8 @@ export interface ClientTypeCapability {
   defaultAuthMethod: string
   /** Which Application URI sections apply to this type. */
   showRedirectUris: boolean
-  showLoginUri: boolean
   showLogoutUrls: boolean
-  showAllowedOrigins: boolean
+  /** Extra web origins. Redirect URI origins are always allowed by the server. */
   showCors: boolean
 }
 
@@ -73,9 +72,7 @@ export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> 
     authMethodOptions: PUBLIC_AUTH_METHODS,
     defaultAuthMethod: "none",
     showRedirectUris: true,
-    showLoginUri: true,
     showLogoutUrls: true,
-    showAllowedOrigins: true,
     showCors: true,
   },
 
@@ -92,9 +89,7 @@ export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> 
     authMethodOptions: CONFIDENTIAL_AUTH_METHODS,
     defaultAuthMethod: "client_secret_basic",
     showRedirectUris: true,
-    showLoginUri: true,
     showLogoutUrls: true,
-    showAllowedOrigins: false,
     showCors: false,
   },
 
@@ -111,9 +106,7 @@ export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> 
     authMethodOptions: PUBLIC_AUTH_METHODS,
     defaultAuthMethod: "none",
     showRedirectUris: true,
-    showLoginUri: false,
     showLogoutUrls: true,
-    showAllowedOrigins: false,
     showCors: false,
   },
 
@@ -130,9 +123,7 @@ export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> 
     authMethodOptions: CONFIDENTIAL_AUTH_METHODS,
     defaultAuthMethod: "client_secret_basic",
     showRedirectUris: false,
-    showLoginUri: false,
     showLogoutUrls: false,
-    showAllowedOrigins: false,
     showCors: false,
   },
 }
@@ -150,5 +141,5 @@ export function getClientTypeCapability(type: ClientType): ClientTypeCapability 
 
 /** Whether any Application URI section is relevant for the given type. */
 export function hasApplicationUris(cap: ClientTypeCapability): boolean {
-  return cap.showRedirectUris || cap.showLoginUri || cap.showLogoutUrls || cap.showAllowedOrigins
+  return cap.showRedirectUris || cap.showLogoutUrls
 }

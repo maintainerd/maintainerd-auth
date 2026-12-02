@@ -1380,5 +1380,8 @@ func GenerateLogoutToken(issuer, audience, subject, sessionID string) (string, e
 	}
 	token := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, claims)
 	token.Header["kid"] = kid
+	// Back-Channel Logout §2.4 recommends explicit typing, so an RP can tell a
+	// logout token from an ID or access token by its header (TOK-008).
+	token.Header["typ"] = "logout+jwt"
 	return token.SignedString(priv)
 }

@@ -26,4 +26,9 @@ func TestAccessTokenHeaderTypIsAtJWT(t *testing.T) {
 	id, err := GenerateIDTokenWithContext(context.Background(), "user-uuid", "https://auth.example.com", "client-1", "provider-1", nil, "", nil)
 	require.NoError(t, err)
 	assert.NotEqual(t, "at+jwt", header(id)["typ"])
+
+	// TOK-008: logout tokens are explicitly typed too.
+	lt, err := GenerateLogoutToken("https://auth.example.com", "client-1", "user-uuid", "sid-1")
+	require.NoError(t, err)
+	assert.Equal(t, "logout+jwt", header(lt)["typ"])
 }

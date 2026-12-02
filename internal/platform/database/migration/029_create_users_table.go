@@ -12,7 +12,10 @@ CREATE TABLE IF NOT EXISTS users (
     user_id                     BIGSERIAL PRIMARY KEY,
     user_uuid                   UUID NOT NULL UNIQUE,
     tenant_id                   BIGINT NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
-    username                    VARCHAR(255) NOT NULL,
+    -- No '@': password login resolves the username column before email, so an
+    -- email-shaped username would capture that address's login (IDP-013).
+    username                    VARCHAR(255) NOT NULL
+        CONSTRAINT chk_users_username_no_at CHECK (position('@' in username) = 0),
     email                       VARCHAR(255),
     phone                       VARCHAR(20),
     password                    TEXT,

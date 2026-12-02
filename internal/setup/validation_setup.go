@@ -137,7 +137,8 @@ func (dto CreateAdminRequestDTO) Validate() error {
 		validation.Field(&dto.Username,
 			validation.Required.Error("Username is required"),
 			validation.Length(3, 50).Error("Username must be between 3 and 50 characters"),
-			validation.Match(regexp.MustCompile(`^[a-zA-Z0-9_\-\.@]+$`)).Error("Username contains invalid characters"),
+			// No '@': users.username carries chk_users_username_no_at (IDP-013).
+			validation.Match(regexp.MustCompile(`^[a-zA-Z0-9_\-\.]+$`)).Error("Username contains invalid characters"),
 		),
 		validation.Field(&dto.Password,
 			validation.Required.Error("Password is required"),

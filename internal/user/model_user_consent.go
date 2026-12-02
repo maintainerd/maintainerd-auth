@@ -17,7 +17,10 @@ type UserConsent struct {
 	Accepted        bool      `gorm:"column:accepted;not null"`
 	IPAddress       *string   `gorm:"column:ip_address"`
 	UserAgent       *string   `gorm:"column:user_agent"`
-	CreatedAt       time.Time `gorm:"column:created_at;not null;autoCreateTime"`
+	// ActorUserID is who wrote the row when it is not the subject (an admin
+	// withdrawal); IPAddress/UserAgent are then the actor's. Nil = the subject.
+	ActorUserID *int64    `gorm:"column:actor_user_id"`
+	CreatedAt   time.Time `gorm:"column:created_at;not null;autoCreateTime"`
 }
 
 func (UserConsent) TableName() string {

@@ -359,6 +359,12 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 	_, span := otel.Tracer("service").Start(ctx, "user.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.username", username))
+	// The admin and gRPC create paths apply the same username rule as
+	// registration and rename, so no path can mint an email-shaped username
+	// that captures someone's email login (IDP-013).
+	if err := validateUsernameCharset(username); err != nil {
+		return nil, apperror.NewValidation(err.Error())
+	}
 
 	var createdUser *User
 	var capturedTenantID, capturedActorID int64
@@ -605,6 +611,11 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 
 		// Check if username is taken by another user in the same tenant
 		if username != user.Username {
+			// A rename follows the registration rule (IDP-013); an unchanged
+			// legacy name is left alone so the rest of the row stays editable.
+			if err := validateUsernameCharset(username); err != nil {
+				return apperror.NewValidation(err.Error())
+			}
 			existingUser, err := txUserRepo.FindByUsernameAndTenantID(username, user.TenantID)
 			if err != nil {
 				return err
@@ -1156,7 +1167,8 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	placeholder := fmt.Sprintf("deleted_%s@erased", uuid.NewString())
+	erasedID := uuid.NewString()
+	placeholder := fmt.Sprintf("deleted_%s@erased", erasedID)
 
 	// The cached user context is keyed by identity sub; read the subs before the
 	// identities are deleted so the cache can be dropped after commit (IDP-019).
@@ -1171,7 +1183,7 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 		if e := tx.Model(&User{}).Where("user_id = ?", userID).Updates(map[string]any{
 			"status":              shared.StatusInactive,
 			"email":               placeholder,
-			"username":            placeholder,
+			"username":            "deleted_" + erasedID, // no '@': chk_users_username_no_at
 			"phone":               nil,
 			"password":            nil,
 			"is_email_verified":   false,

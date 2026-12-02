@@ -38,8 +38,10 @@ export function buildUserSchema(cfg?: PasswordConfigPublic) {
       .min(3, 'Username must be at least 3 characters')
       .max(50, 'Username must not exceed 50 characters')
       .matches(
-        /^[a-zA-Z0-9._@-]+$/,
-        'Username must contain only letters, numbers, dots, underscores, @ and hyphens'
+        // No @: the server refuses email-shaped usernames (they would capture
+        // that address's login).
+        /^[a-zA-Z0-9._-]+$/,
+        'Username must contain only letters, numbers, dots, underscores and hyphens'
       ),
     email: yup
       .string()

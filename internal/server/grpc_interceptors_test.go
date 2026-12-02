@@ -227,6 +227,27 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	})
 
+	// IAM-023: a PDP that could not read the bundle is an outage (retryable),
+	// not a policy deny.
+	t.Run("authz outage is Unavailable", func(t *testing.T) {
+		initServerTestJWTKeys(t)
+		tenantUUID := uuid.New()
+		shared.SetTenantRefResolver(staticServerTenantRef{id: 1, id2uuid: tenantUUID})
+		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
+			Service:     "auth",
+			SubjectType: "service",
+			ExtraClaims: map[string]any{"tenant_id": tenantUUID.String()},
+		})
+		require.NoError(t, err)
+		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
+		grpcServicePermissions["/test.Service/NeedsPermission"] = "tenant:read"
+		t.Cleanup(func() { delete(grpcServicePermissions, "/test.Service/NeedsPermission") })
+
+		_, err = authenticateAndAuthorizeGRPC(ctx, &Application{AuthorizationService: mockGRPCAuthz{unavailable: true}}, newGRPCLimiter(2, time.Minute), "/test.Service/NeedsPermission")
+		assert.Equal(t, codes.Unavailable, status.Code(err))
+	})
+
 	t.Run("authz allows protected permission", func(t *testing.T) {
 		initServerTestJWTKeys(t)
 		// The tenant_id claim VALUE is the tenant's opaque UUID; the parse layer
@@ -765,7 +786,8 @@ func initServerTestJWTKeys(t *testing.T) {
 }
 
 type mockGRPCAuthz struct {
-	allowed bool
+	allowed     bool
+	unavailable bool
 }
 
 func (m mockGRPCAuthz) PolicyBundle(context.Context, iam.ServiceIdentity) (*iam.PolicyBundle, string, error) {
@@ -775,6 +797,9 @@ func (m mockGRPCAuthz) PolicyBundle(context.Context, iam.ServiceIdentity) (*iam.
 func (m mockGRPCAuthz) Authorize(context.Context, iam.AuthzRequest) iam.Decision {
 	if m.allowed {
 		return iam.Decision{Allowed: true, Reason: "matched allow"}
+	}
+	if m.unavailable {
+		return iam.Decision{Reason: "principal bundle unavailable", Unavailable: true}
 	}
 	return iam.Decision{Allowed: false, Reason: "no matching allow"}
 }

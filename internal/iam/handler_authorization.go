@@ -88,6 +88,10 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 	}
 
 	decision := h.service.Authorize(r.Context(), req)
+	if decision.Unavailable {
+		resp.Error(w, http.StatusServiceUnavailable, "Authorization decision could not be evaluated")
+		return
+	}
 	resp.Success(w, decision, "Authorization decision evaluated")
 }
 

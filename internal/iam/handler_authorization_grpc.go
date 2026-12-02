@@ -61,5 +61,8 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 		Resource:  req.GetResource(),
 		TenantID:  tenantID,
 	})
+	if decision.Unavailable {
+		return nil, status.Error(codes.Unavailable, "authorization decision could not be evaluated")
+	}
 	return &authv1.AuthorizeResponse{Allowed: decision.Allowed, Reason: decision.Reason}, nil
 }

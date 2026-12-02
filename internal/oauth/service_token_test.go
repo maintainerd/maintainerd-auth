@@ -1550,6 +1550,40 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 		assert.Empty(t, result.IDToken)
 	})
 
+	// IAM-023: a failure to READ the client's grants is an outage. Issuing a token
+	// without `permissions` hid it for the token's whole TTL.
+	t.Run("permission resolver error is server_error", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		db, mock := newMockDB(t)
+		rows := sqlmock.NewRows([]string{
+			"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "display_name",
+			"client_type", "domain", "identifier", "secret_hash", "status",
+			"is_default", "is_system", "token_endpoint_auth_method",
+			"grant_types", "response_types", "access_token_ttl", "refresh_token_ttl",
+			"require_consent", "created_at", "updated_at",
+		}).AddRow(
+			10, uuid.New(), 1, int64(100), "m2m-client", "M2M Client",
+			"m2m", "https://auth.example.com", "m2m-client", testM2MSecretHash(t), "active",
+			false, false, "client_secret_basic",
+			`{client_credentials}`, `{}`, nil, nil,
+			false, time.Now(), time.Now(),
+		)
+		expectClientLookup(mock, rows)
+
+		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
+			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
+			&mockAuthEventService{})
+		svc.(interface {
+			SetClientPermissionResolver(ClientPermissionResolver)
+		}).SetClientPermissionResolver(failingPermResolver{})
+
+		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
+			GrantType: "client_credentials",
+		}, OAuthClientCredentials{ClientID: "m2m-client", ClientSecret: testM2MSecret})
+		require.NotNil(t, oerr)
+		assert.Equal(t, "server_error", oerr.Code)
+	})
+
 	t.Run("success with linked service principal", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
@@ -2865,4 +2899,10 @@ func TestAuthenticateClient(t *testing.T) {
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
 	})
+}
+
+type failingPermResolver struct{}
+
+func (failingPermResolver) ResolvePermissions(context.Context, int64, string) ([]string, error) {
+	return nil, errors.New("db down")
 }

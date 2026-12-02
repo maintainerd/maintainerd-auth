@@ -115,6 +115,18 @@ func TestServiceAuthorizationService_Authorize(t *testing.T) {
 	if denied.Allowed || denied.Reason != "principal bundle unavailable" {
 		t.Fatalf("Authorize() denied = %+v", denied)
 	}
+	// IAM-023: a store failure is an outage, not a policy deny, so callers can
+	// retry instead of reading it as misconfiguration.
+	if !denied.Unavailable {
+		t.Fatalf("a repository error must mark the decision Unavailable: %+v", denied)
+	}
+
+	unknown := NewServiceAuthorizationService(&mockServiceRepo{findByNameAndTenantIDFn: func(string, int64) (*Service, error) {
+		return nil, nil
+	}}, &mockServicePolicyRepo{}).Authorize(context.Background(), AuthzRequest{Principal: "ghost", Action: "x:y", Resource: "z:q", TenantID: 1})
+	if unknown.Allowed || unknown.Unavailable {
+		t.Fatalf("an unknown principal is a plain deny: %+v", unknown)
+	}
 }
 
 // A principal with no tenant used to fall back to an unscoped FindByName, whose

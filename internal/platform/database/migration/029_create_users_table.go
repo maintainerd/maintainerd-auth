@@ -52,7 +52,9 @@ CREATE TABLE IF NOT EXISTS users (
 -- ADD INDEXES
 -- Tenant-scoped uniqueness: users are isolated per tenant, so the same email
 -- or username may exist independently in different tenants ("separate worlds").
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, username) WHERE deleted_at IS NULL;
+-- Email and username are unique and matched case-insensitively (PLT-016):
+-- Alice@x.io and alice@x.io are one account. Lookups use lower(...) to hit these.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, lower(username)) WHERE deleted_at IS NULL;
 -- '' means "no email" too: the Go models write it for a missing address, and
 -- without excluding it a tenant could hold only one email-less user (DAT-007).
 -- lower(): mailbox addresses are matched case-insensitively (AUN-005); the

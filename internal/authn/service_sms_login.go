@@ -104,7 +104,10 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 	_, span := otel.Tracer("service").Start(ctx, "smsLogin.sendOTP")
 	defer span.End()
 
-	if err := security.CheckRateLimit("sms-otp:send:" + phone); err != nil {
+	// CheckRateLimit only reads the counter, so book this send against it too;
+	// recorded before the user lookup so the throttle cannot reveal who exists.
+	sendKey := "sms-otp:send:" + phone
+	if err := security.CheckRateLimit(sendKey); err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "sms_otp_rate_limited",
 			UserID:    phone,
@@ -113,6 +116,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 		})
 		return apperror.NewTooManyRequests(err.Error())
 	}
+	security.RecordFailedAttempt(sendKey)
 
 	client, err := resolveClientForContext(ctx, s.clientRepo, clientID, tenantID)
 	if err != nil {
@@ -141,16 +145,6 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 	if threatDecision.Blocked {
 		span.SetStatus(codes.Ok, "")
 		return nil // fail silently to avoid enumeration
-	}
-
-	if err := security.CheckAndRecordSMSDailyBudget(ctx, "global", smsDailySendLimit(s.db, 0)); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
-			EventType: "sms_otp_budget_exceeded",
-			UserID:    phone,
-			Timestamp: time.Now(),
-			Details:   err.Error(),
-		})
-		return apperror.NewValidation("SMS send budget exceeded")
 	}
 
 	// Generate OTP and hash it for storage.
@@ -245,6 +239,8 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		// Verify hash.
 		expectedHash := crypto.HashAuthorizationCode(otp)
 		if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(expectedHash)) != 1 {
+			// Feeds the per-phone verify throttle checked above (read-only gate).
+			security.RecordFailedAttempt("sms-otp:verify:" + phone)
 			if txErr := txSmsOtpRepo.RecordFailure(otpRecord.UserOTPID, smsOTPMaxFailedAttempts); txErr != nil {
 				return apperror.NewInternal("failed to record OTP attempt", txErr)
 			}
@@ -347,20 +343,4 @@ func (s *smsLoginService) generateSMSTokenResponse(ctx context.Context, sub stri
 		resp.SessionID = &sessionID
 	}
 	return resp, nil
-}
-
-var smsDailySendLimit = smsDailySendLimitFromDB
-
-func smsDailySendLimitFromDB(db *gorm.DB, tenantID int64) int {
-	if db == nil {
-		return 1000
-	}
-	var limit int
-	if err := db.Table("sms_config").
-		Select("daily_send_limit").
-		Where("tenant_id = ? AND status = 'active' AND deleted_at IS NULL", tenantID).
-		Scan(&limit).Error; err != nil || limit == 0 {
-		return 0
-	}
-	return limit
 }

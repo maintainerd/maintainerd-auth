@@ -6,22 +6,25 @@ import (
 	"log/slog"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
 
 func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provider, error) {
 	var cfg struct {
+		TenantID           int64
 		Provider           string
 		AccountSID         string
 		AuthTokenEncrypted string
 		FromNumber         string
 		Status             string
+		DailySendLimit     int
 	}
 
 	err := db.WithContext(ctx).
 		Table("sms_config").
-		Select("provider, account_sid, auth_token_encrypted, from_number, status").
+		Select("tenant_id, provider, account_sid, auth_token_encrypted, from_number, status, daily_send_limit").
 		Where("tenant_id = ? AND status = ? AND deleted_at IS NULL", tenantID, shared.StatusActive).
 		First(&cfg).Error
 
@@ -31,7 +34,7 @@ func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provid
 		}
 		err = db.WithContext(ctx).
 			Table("sms_config sc").
-			Select("sc.provider, sc.account_sid, sc.auth_token_encrypted, sc.from_number, sc.status").
+			Select("sc.tenant_id, sc.provider, sc.account_sid, sc.auth_token_encrypted, sc.from_number, sc.status, sc.daily_send_limit").
 			Joins("JOIN tenants t ON sc.tenant_id = t.tenant_id").
 			Where("t.is_system = true AND sc.status = ? AND sc.deleted_at IS NULL", shared.StatusActive).
 			First(&cfg).Error
@@ -55,12 +58,37 @@ func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provid
 		token = decrypted
 	}
 
-	return NewProvider(ctx, ProviderConfig{
+	p, err := NewProvider(ctx, ProviderConfig{
 		Provider:    cfg.Provider,
 		TwilioSID:   cfg.AccountSID,
 		TwilioToken: token,
 		TwilioFrom:  cfg.FromNumber,
 	})
+	if err != nil {
+		return nil, err
+	}
+	// Every SMS path (login, MFA, phone verification) builds its provider here,
+	// so the paying config's daily_send_limit is enforced in one place (PLT-003).
+	return &budgetedProvider{
+		Provider: p,
+		scope:    fmt.Sprintf("tenant:%d", cfg.TenantID),
+		limit:    cfg.DailySendLimit,
+	}, nil
+}
+
+// budgetedProvider books each send against the daily budget of the sms_config
+// that pays for it; a tenant without its own config shares the system budget.
+type budgetedProvider struct {
+	Provider
+	scope string
+	limit int
+}
+
+func (b *budgetedProvider) Send(ctx context.Context, to, body string) error {
+	if err := security.CheckAndRecordSMSDailyBudget(ctx, b.scope, b.limit); err != nil {
+		return err
+	}
+	return b.Provider.Send(ctx, to, body)
 }
 
 func NewProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {

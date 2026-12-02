@@ -317,6 +317,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 		// SMS login (unauthenticated, client-scoped) — a credential entry point,
 		// so IP-restricted per the request's subdomain tenant.
 		api.Group(func(sms chi.Router) {
+			sms.Use(authRateLimit) // unauthenticated, billable sends (PLT-003)
 			sms.Use(authEndpointIPRestriction)
 			sms.Use(authEndpointMaintenance)
 			sms.Use(authEndpointTenantStatus)

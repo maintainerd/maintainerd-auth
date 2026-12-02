@@ -180,17 +180,11 @@ func RoleRoute(
 func ServiceRoute(
 	r chi.Router,
 	serviceHandler *ServiceHandler,
-	authorizationHandler *AuthorizationHandler,
 	userService middleware.UserContextProvider,
 	appCache *cache.Cache,
 	rateLimitMiddleware ...middleware.Middleware,
 ) {
 	r.Route("/services", func(r chi.Router) {
-		r.Group(func(r chi.Router) {
-			r.Use(middleware.JWTAuthMiddleware)
-			r.Get("/me/policy-bundle", authorizationHandler.PolicyBundle)
-		})
-
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuthMiddleware)
 			r.Use(middleware.UserContextMiddleware(userService, appCache))
@@ -231,9 +225,14 @@ func ServiceRoute(
 	})
 }
 
-func AuthorizationRoute(r chi.Router, authorizationHandler *AuthorizationHandler) {
-	r.Route("/authorize", func(r chi.Router) {
-		r.Use(middleware.JWTAuthMiddleware)
-		r.Post("/", authorizationHandler.Authorize)
+// PDPRoute mounts the service-facing decision point: the policy bundle and the
+// authorize check. Its callers are services holding their own client_credentials
+// token, so it must be mounted OUTSIDE the management-client guard that fronts
+// console CRUD (which admits only the auth-console client).
+func PDPRoute(r chi.Router, authorizationHandler *AuthorizationHandler) {
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.JWTAuthMiddleware, requireSelfAudience)
+		r.Get("/services/me/policy-bundle", authorizationHandler.PolicyBundle)
+		r.Post("/authorize", authorizationHandler.Authorize)
 	})
 }

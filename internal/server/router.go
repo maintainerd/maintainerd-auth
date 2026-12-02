@@ -51,92 +51,98 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 	// OpenAPI 3.1 spec — internal port only
 	r.Get("/openapi.json", ServeOpenAPISpec)
 
-	r.Route("/api/v1", func(api chi.Router) {
-		// Audience guard: the internal API is the first-party management surface.
-		// Reject any presented JWT that wasn't minted for the management
-		// (auth-console) client, so a token issued to some other public client
-		// can't be replayed here. Token-less (setup, public tenant reads)
-		// requests pass through to their own auth rules.
-		api.Use(securityMiddleware.RequireManagementClient(application.ClientService))
+	r.Route("/api/v1", func(v1 chi.Router) {
+		// The service-facing PDP (policy bundle + authorize) is called with a
+		// service's own client_credentials token, so it sits outside the
+		// management-client guard below (IAM-007).
+		iam.PDPRoute(v1, h.authorization)
 
-		// Setup Routes (no authentication required)
-		setup.SetupRoute(api, h.setup)
+		v1.Group(func(api chi.Router) {
+			// Audience guard: the internal API is the first-party management surface.
+			// Reject any presented JWT that wasn't minted for the management
+			// (auth-console) client, so a token issued to some other public client
+			// can't be replayed here. Token-less (setup, public tenant reads)
+			// requests pass through to their own auth rules.
+			api.Use(securityMiddleware.RequireManagementClient(application.ClientService))
 
-		// Interactive authentication is public-only. The console now starts an
-		// OAuth flow through the hosted identity app instead of posting
-		// credentials to the internal API.
-		//
-		// Read-only: the console displays the signed-in admin and other users'
-		// avatars, but it does not manage anyone's own account — that lives
-		// entirely in the identity app. UserSettingRoute is gone from this
-		// surface for the same reason; nothing on the console called it.
-		user.ProfileSelfReadRoute(api, h.profile, userProvider, application.Cache, tenantRateLimit)
+			// Setup Routes (no authentication required)
+			setup.SetupRoute(api, h.setup)
 
-		// Management Routes (internal access only)
-		tenant.TenantRoute(api, h.tenant, userProvider, application.Cache, tenantRateLimit)
-		iam.ServiceRoute(api, h.service, h.authorization, userProvider, application.Cache, tenantRateLimit)
-		iam.APIRoute(api, h.api, userProvider, application.Cache, tenantRateLimit)
-		iam.PermissionRoute(api, h.permission, userProvider, application.Cache, tenantRateLimit)
-		iam.PolicyRoute(api, h.policy, h.policyHistory, userProvider, application.Cache, tenantRateLimit)
-		idp.IdentityProviderRoute(api, h.identityProvider, h.federation, userProvider, application.Cache, tenantRateLimit)
-		client.ClientRoute(api, h.client, userProvider, application.Cache, tenantRateLimit)
-		iam.RoleRoute(api, h.role, userProvider, application.Cache, tenantRateLimit)
-		user.UserRoute(api, h.user, h.profile, h.userTrustedDevice, h.userConsent, userProvider, application.Cache, tenantRateLimit)
-		user.UserTrustedDeviceRoute(api, h.userTrustedDevice, userProvider, application.Cache, tenantRateLimit)
-		// Admin erasure only. Erasing your OWN account is self-service and is
-		// mounted on the public surface for the identity app.
-		user.DataErasureAdminRoute(api, h.dataErasure, userProvider, application.Cache, tenantRateLimit)
-		invite.InviteRoute(api, h.invite, userProvider, application.Cache, tenantRateLimit)
-		idp.RegistrationFlowRoute(api, h.registrationFlow, userProvider, application.Cache, tenantRateLimit)
-		secpolicy.SecuritySettingRoute(api, h.securitySetting, userProvider, application.Cache, tenantRateLimit)
-		secpolicy.IPRestrictionRuleRoute(api, h.ipRestrictionRule, userProvider, application.Cache, tenantRateLimit)
-		branding.EmailTemplateRoute(api, h.emailTemplate, userProvider, application.Cache, tenantRateLimit)
-		branding.SMSTemplateRoute(api, h.smsTemplate, userProvider, application.Cache, tenantRateLimit)
-		branding.BrandingRoute(api, h.branding, userProvider, application.Cache, tenantRateLimit)
-		tenant.TenantSettingRoute(api, h.tenantSetting, userProvider, application.Cache, tenantRateLimit)
-		notifier.EmailConfigRoute(api, h.emailConfig, userProvider, application.Cache, tenantRateLimit)
-		notifier.SMSConfigRoute(api, h.smsConfig, userProvider, application.Cache, tenantRateLimit)
-		deliveryHistoryHandler := webhook.NewDeliveryHistoryHandler(
-			webhook.NewDeliveryHistoryRepository(application.DB),
-			application.WebhookEndpointRepo,
-		)
-		webhook.WebhookEndpointRoute(api, h.webhookEndpoint, application.WebhookReplayHandler, application.WebhookSubscriptionHandler, deliveryHistoryHandler, application.WebhookEndpointRepo, userProvider, application.Cache, tenantRateLimit)
-		authevent.AuthEventRoute(api, h.authEvent, userProvider, application.Cache, tenantRateLimit)
-		event.ConfigRoute(api, h.eventConfig, h.eventManagement, userProvider, application.Cache, tenantRateLimit)
-		// The full variant, not OAuthInternalRoute: that one passes nil for both
-		// the signing-key and the registration handler, and since Dynamic Client
-		// Registration is deliberately withheld from the public plane, mounting the
-		// short variant here left RFC 7591/7592 and the whole key lifecycle
-		// reachable on no port at all.
-		oauth.OAuthInternalRouteWithRegistration(api, h.oauthToken, h.oauthSigningKey, h.oauthRegister, userProvider, application.Cache, tenantRateLimit)
-		iam.AuthorizationRoute(api, h.authorization)
-		auditlog.ManagementAuditLogRoute(api, h.auditLog, userProvider, application.Cache, tenantRateLimit)
-		federation.WorkloadIdentityFederationRoute(api, h.wif, userProvider, application.Cache, tenantRateLimit)
-		dashboard.DashboardRoute(api, h.dashboard, userProvider, application.Cache, tenantRateLimit)
+			// Interactive authentication is public-only. The console now starts an
+			// OAuth flow through the hosted identity app instead of posting
+			// credentials to the internal API.
+			//
+			// Read-only: the console displays the signed-in admin and other users'
+			// avatars, but it does not manage anyone's own account — that lives
+			// entirely in the identity app. UserSettingRoute is gone from this
+			// surface for the same reason; nothing on the console called it.
+			user.ProfileSelfReadRoute(api, h.profile, userProvider, application.Cache, tenantRateLimit)
 
-		// "Signed in as" only. Account MANAGEMENT — email, phone, username,
-		// password, deletion, export, sessions, consent — is the identity app's,
-		// and the console links out to it rather than carrying its own copy.
-		user.AccountSelfReadRoute(api, h.account, userProvider, application.Cache, tenantRateLimit)
-		// Internal MFA routes (authenticated): the step-up ceremony the console
-		// needs to satisfy its own sensitive actions, plus admin remediation.
-		// Self-service factor enrollment is the identity app's.
-		mfa.MFAInternalRoute(api, h.mfa, userProvider, application.Cache, tenantRateLimit)
-		//
-		// FederationIdentityRoute (self-service identity link/unlink) is NOT
-		// mounted here: linking your own upstream identity is account management,
-		// so it lives on the public surface with the rest of it. The console never
-		// called it.
-		//
-		// FederationPublicRoute is likewise absent, for a different and stronger
-		// reason. It carries interactive authentication and TOKEN ISSUANCE —
-		// /federation/token, /federation/oauth2/callback and
-		// /federation/saml/exchange all mint an end-user JWT from an upstream
-		// credential — which is data-plane work, not management. Minting user
-		// sessions is a privilege boundary the management surface should not
-		// cross, and the callers are browsers and upstream IdPs (a SAML ACS POST
-		// arrives from the IdP) which can neither present a management client nor
-		// reach this port once it is VPN-only.
+			// Management Routes (internal access only)
+			tenant.TenantRoute(api, h.tenant, userProvider, application.Cache, tenantRateLimit)
+			iam.ServiceRoute(api, h.service, userProvider, application.Cache, tenantRateLimit)
+			iam.APIRoute(api, h.api, userProvider, application.Cache, tenantRateLimit)
+			iam.PermissionRoute(api, h.permission, userProvider, application.Cache, tenantRateLimit)
+			iam.PolicyRoute(api, h.policy, h.policyHistory, userProvider, application.Cache, tenantRateLimit)
+			idp.IdentityProviderRoute(api, h.identityProvider, h.federation, userProvider, application.Cache, tenantRateLimit)
+			client.ClientRoute(api, h.client, userProvider, application.Cache, tenantRateLimit)
+			iam.RoleRoute(api, h.role, userProvider, application.Cache, tenantRateLimit)
+			user.UserRoute(api, h.user, h.profile, h.userTrustedDevice, h.userConsent, userProvider, application.Cache, tenantRateLimit)
+			user.UserTrustedDeviceRoute(api, h.userTrustedDevice, userProvider, application.Cache, tenantRateLimit)
+			// Admin erasure only. Erasing your OWN account is self-service and is
+			// mounted on the public surface for the identity app.
+			user.DataErasureAdminRoute(api, h.dataErasure, userProvider, application.Cache, tenantRateLimit)
+			invite.InviteRoute(api, h.invite, userProvider, application.Cache, tenantRateLimit)
+			idp.RegistrationFlowRoute(api, h.registrationFlow, userProvider, application.Cache, tenantRateLimit)
+			secpolicy.SecuritySettingRoute(api, h.securitySetting, userProvider, application.Cache, tenantRateLimit)
+			secpolicy.IPRestrictionRuleRoute(api, h.ipRestrictionRule, userProvider, application.Cache, tenantRateLimit)
+			branding.EmailTemplateRoute(api, h.emailTemplate, userProvider, application.Cache, tenantRateLimit)
+			branding.SMSTemplateRoute(api, h.smsTemplate, userProvider, application.Cache, tenantRateLimit)
+			branding.BrandingRoute(api, h.branding, userProvider, application.Cache, tenantRateLimit)
+			tenant.TenantSettingRoute(api, h.tenantSetting, userProvider, application.Cache, tenantRateLimit)
+			notifier.EmailConfigRoute(api, h.emailConfig, userProvider, application.Cache, tenantRateLimit)
+			notifier.SMSConfigRoute(api, h.smsConfig, userProvider, application.Cache, tenantRateLimit)
+			deliveryHistoryHandler := webhook.NewDeliveryHistoryHandler(
+				webhook.NewDeliveryHistoryRepository(application.DB),
+				application.WebhookEndpointRepo,
+			)
+			webhook.WebhookEndpointRoute(api, h.webhookEndpoint, application.WebhookReplayHandler, application.WebhookSubscriptionHandler, deliveryHistoryHandler, application.WebhookEndpointRepo, userProvider, application.Cache, tenantRateLimit)
+			authevent.AuthEventRoute(api, h.authEvent, userProvider, application.Cache, tenantRateLimit)
+			event.ConfigRoute(api, h.eventConfig, h.eventManagement, userProvider, application.Cache, tenantRateLimit)
+			// The full variant, not OAuthInternalRoute: that one passes nil for both
+			// the signing-key and the registration handler, and since Dynamic Client
+			// Registration is deliberately withheld from the public plane, mounting the
+			// short variant here left RFC 7591/7592 and the whole key lifecycle
+			// reachable on no port at all.
+			oauth.OAuthInternalRouteWithRegistration(api, h.oauthToken, h.oauthSigningKey, h.oauthRegister, userProvider, application.Cache, tenantRateLimit)
+			auditlog.ManagementAuditLogRoute(api, h.auditLog, userProvider, application.Cache, tenantRateLimit)
+			federation.WorkloadIdentityFederationRoute(api, h.wif, userProvider, application.Cache, tenantRateLimit)
+			dashboard.DashboardRoute(api, h.dashboard, userProvider, application.Cache, tenantRateLimit)
+
+			// "Signed in as" only. Account MANAGEMENT — email, phone, username,
+			// password, deletion, export, sessions, consent — is the identity app's,
+			// and the console links out to it rather than carrying its own copy.
+			user.AccountSelfReadRoute(api, h.account, userProvider, application.Cache, tenantRateLimit)
+			// Internal MFA routes (authenticated): the step-up ceremony the console
+			// needs to satisfy its own sensitive actions, plus admin remediation.
+			// Self-service factor enrollment is the identity app's.
+			mfa.MFAInternalRoute(api, h.mfa, userProvider, application.Cache, tenantRateLimit)
+			//
+			// FederationIdentityRoute (self-service identity link/unlink) is NOT
+			// mounted here: linking your own upstream identity is account management,
+			// so it lives on the public surface with the rest of it. The console never
+			// called it.
+			//
+			// FederationPublicRoute is likewise absent, for a different and stronger
+			// reason. It carries interactive authentication and TOKEN ISSUANCE —
+			// /federation/token, /federation/oauth2/callback and
+			// /federation/saml/exchange all mint an end-user JWT from an upstream
+			// credential — which is data-plane work, not management. Minting user
+			// sessions is a privilege boundary the management surface should not
+			// cross, and the callers are browsers and upstream IdPs (a SAML ACS POST
+			// arrives from the IdP) which can neither present a management client nor
+			// reach this port once it is VPN-only.
+		})
 	})
 	return r
 }

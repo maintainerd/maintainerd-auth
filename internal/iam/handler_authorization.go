@@ -91,6 +91,20 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 	resp.Success(w, decision, "Authorization decision evaluated")
 }
 
+// requireSelfAudience admits only a token the client asked for itself
+// (aud == client_id). A token minted for another API (RFC 8707) is that API's
+// credential; accepting it here would let the API replay it as the caller.
+// Same rule as the gRPC surface and RequireManagementClient.
+func requireSelfAudience(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c := middleware.JWTClaimsFromRequest(r); c == nil || c.Audience == "" || c.Audience != c.ClientID {
+			resp.Error(w, http.StatusUnauthorized, "This token was issued for another audience")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // authorizationPrincipal derives the principal name from the token: the service
 // claim, or the subject when the token represents a service.
 func authorizationPrincipal(claims *middleware.JWTClaims) string {

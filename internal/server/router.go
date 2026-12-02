@@ -329,9 +329,6 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 // cors differs per plane: the public plane honours client-registered origins,
 // the internal and management planes only the env allow-list (TOK-017).
 func mountCommonMiddleware(r chi.Router, cors func(http.Handler) http.Handler) {
-	// Recovery middleware — logs panics with structured logging and stack traces.
-	r.Use(securityMiddleware.RecoveryMiddleware)
-
 	// Global security middleware for SOC2/ISO27001 compliance
 	r.Use(securityMiddleware.SecurityHeadersMiddleware)
 	r.Use(securityMiddleware.SecurityContextMiddleware)
@@ -339,6 +336,10 @@ func mountCommonMiddleware(r chi.Router, cors func(http.Handler) http.Handler) {
 	// Structured JSON access logging — must follow SecurityContextMiddleware
 	// so that request_id is available for log correlation.
 	r.Use(securityMiddleware.LoggingMiddleware)
+
+	// Recovery — after the request ID is set (panic logs correlate) and inside
+	// the access log (which then records the 500) (PLT-014).
+	r.Use(securityMiddleware.RecoveryMiddleware)
 
 	// Global DoS protection with reasonable limits
 	r.Use(securityMiddleware.RequestSizeLimitMiddleware(10 * 1024 * 1024)) // 10MB global limit

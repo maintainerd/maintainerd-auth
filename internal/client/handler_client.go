@@ -277,6 +277,13 @@ func (h *ClientHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Binding to a service grants its policy bundle, so it needs step-up like
+	// every other client grant (IAM-025). The route cannot see the body, so the
+	// same gate runs here; an unbound client keeps the plain client:create route.
+	if req.ServiceUUID != nil && *req.ServiceUUID != "" && !passesStepUp(w, r) {
+		return
+	}
+
 	result, err := h.ClientService.Create(r.Context(), tenant.TenantID, req.Name, req.DisplayName, req.ClientType, req.Domain, req.Config, req.Status, req.IdentityProviderUUID, parseOptionalUUID(req.BrandingUUID), boolValue(req.AllowRegistration, true), req.BackchannelLogoutURI, req.FrontchannelLogoutURI, req.BackchannelLogoutSessionRequired, req.DPoPRequired, UserActor(user.UserUUID), req.ServiceUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to create auth client", err)
@@ -1388,4 +1395,12 @@ func findCreatedURI(uris *[]ClientURIServiceDataResult, uri, uriType string) *Cl
 		}
 	}
 	return nil
+}
+
+// passesStepUp runs middleware.RequireStepUp inline for a request whose need for
+// step-up depends on its body. It writes the refusal itself and reports false.
+func passesStepUp(w http.ResponseWriter, r *http.Request) bool {
+	passed := false
+	middleware.RequireStepUp(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { passed = true })).ServeHTTP(w, r)
+	return passed
 }

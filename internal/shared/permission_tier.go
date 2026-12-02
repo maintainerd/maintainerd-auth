@@ -1,6 +1,9 @@
 package shared
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // Permission namespace prefixes. These mirror the three tiers documented in
 // internal/setup/seeder/004_permission.go:
@@ -95,4 +98,37 @@ func FirstUnheldElevatedPermission(granting []string, held []string) string {
 		}
 	}
 	return ""
+}
+
+// PolicyAllowActions returns every action named by an allow statement in the
+// given policy documents.
+//
+// Attaching a policy to a service, or binding a client to a service, hands the
+// principal every one of these actions, so both edges feed the result to
+// FirstUnheldElevatedPermission. Because that comparison is literal, a wildcard
+// action ("user:*", "*") counts as held only when the actor holds that exact
+// pattern: the actor cannot be shown to hold every action it would ever match.
+// Deny statements only narrow a grant and are ignored.
+func PolicyAllowActions(documents ...[]byte) ([]string, error) {
+	var actions []string
+	for _, raw := range documents {
+		if len(raw) == 0 {
+			continue
+		}
+		var doc struct {
+			Statement []struct {
+				Effect string   `json:"effect"`
+				Action []string `json:"action"`
+			} `json:"statement"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return nil, err
+		}
+		for _, stmt := range doc.Statement {
+			if strings.EqualFold(stmt.Effect, "allow") {
+				actions = append(actions, stmt.Action...)
+			}
+		}
+	}
+	return actions, nil
 }

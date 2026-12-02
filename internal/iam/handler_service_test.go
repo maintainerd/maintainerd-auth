@@ -365,6 +365,17 @@ func TestServiceHandler_AssignPolicy_InvalidPolicyUUID(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
+// The acting user is what the containment check is measured against (IAM-002).
+func TestServiceHandler_AssignPolicy_NoUser(t *testing.T) {
+	called := false
+	h := NewServiceHandler(&mockServiceService{assignPolicyFn: func(uuid.UUID, uuid.UUID, int64) error { called = true; return nil }})
+	r := withTenant(withChiParam(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
+	w := httptest.NewRecorder()
+	h.AssignPolicy(w, r)
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+	assert.False(t, called)
+}
+
 func TestServiceHandler_AssignPolicy_ServiceError(t *testing.T) {
 	svc := &mockServiceService{
 		assignPolicyFn: func(svcID, polID uuid.UUID, tid int64) error {
@@ -372,7 +383,7 @@ func TestServiceHandler_AssignPolicy_ServiceError(t *testing.T) {
 		},
 	}
 	h := NewServiceHandler(svc)
-	r := withTenant(withChiParam(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
+	r := withTenantAndUser(withChiParam(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
 	w := httptest.NewRecorder()
 	h.AssignPolicy(w, r)
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
@@ -383,7 +394,7 @@ func TestServiceHandler_AssignPolicy_Success(t *testing.T) {
 		assignPolicyFn: func(svcID, polID uuid.UUID, tid int64) error { return nil },
 	}
 	h := NewServiceHandler(svc)
-	r := withTenant(withChiParam(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
+	r := withTenantAndUser(withChiParam(withChiParam(httptest.NewRequest(http.MethodPost, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
 	w := httptest.NewRecorder()
 	h.AssignPolicy(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)

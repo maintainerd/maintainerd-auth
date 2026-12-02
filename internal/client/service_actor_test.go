@@ -396,3 +396,63 @@ func TestClientService_Update_HumanUnbindsWithEmptyString(t *testing.T) {
 	require.NotNil(t, saved)
 	assert.Nil(t, saved.ServiceID, "an explicit empty string must clear the binding")
 }
+
+// IAM-025: binding a client to a service hands it the service's whole policy
+// bundle, so a human may only bind to a non-system service whose allow actions
+// they already hold. Service principals are covered by the PDP (tests above).
+func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
+	const tenantID = int64(1)
+	serviceUUID := uuid.New()
+	actorUUID := uuid.New()
+
+	newSvc := func(t *testing.T, held []string, docs [][]byte) (ClientService, sqlmock.Sqlmock) {
+		gormDB, mock := newMockGormDB(t)
+		svc := NewClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
+			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
+			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+		return withGrantAuthority(svc, &mockGrantAuthorityRepo{
+			actorPermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil },
+			servicePolicyDocsFn:    func(int64) ([][]byte, error) { return docs, nil },
+		}), mock
+	}
+	expectService := func(mock sqlmock.Sqlmock, isSystem bool) {
+		mock.ExpectBegin()
+		mock.ExpectQuery(`SELECT \* FROM "services" WHERE service_uuid = \$1 AND tenant_id = \$2 AND deleted_at IS NULL`).
+			WithArgs(serviceUUID, tenantID, 1).
+			WillReturnRows(sqlmock.NewRows([]string{"service_id", "service_uuid", "tenant_id", "name", "status", "is_system"}).
+				AddRow(int64(7), serviceUUID, tenantID, "core", shared.StatusActive, isSystem))
+		mock.ExpectRollback()
+	}
+	create := func(svc ClientService) error {
+		id := serviceUUID.String()
+		_, err := svc.Create(context.Background(), tenantID, "minted", "Minted", shared.ClientTypeM2M, "svc.example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), &id)
+		return err
+	}
+
+	t.Run("refuses a system service such as the control service", func(t *testing.T) {
+		svc, mock := newSvc(t, nil, nil)
+		expectService(mock, true)
+		err := create(svc)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "system service")
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("refuses a service whose policy allows an action the actor lacks", func(t *testing.T) {
+		svc, mock := newSvc(t, []string{"client:create"},
+			[][]byte{[]byte(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["*"]}]}`)})
+		expectService(mock, false)
+		err := create(svc)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), `"tenant:delete"`)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("allows a service whose policy the actor already holds", func(t *testing.T) {
+		svc, _ := newSvc(t, []string{"tenant:delete"},
+			[][]byte{[]byte(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["*"]}]}`)})
+		actorID := int64(9)
+		err := svc.(*clientService).assertServiceBindingWithinActorAuthority(nil, &actorID, tenantID, &boundService{ServiceID: 7})
+		require.NoError(t, err)
+	})
+}

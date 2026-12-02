@@ -2,6 +2,7 @@ package iam
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -58,7 +60,9 @@ type ServiceService interface {
 	Update(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, name string, displayName string, description string, version string, isSystem bool, status string) (*ServiceServiceDataResult, error)
 	SetStatusByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, status string) (*ServiceServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*ServiceServiceDataResult, error)
-	AssignPolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64) error
+	// actorUserID is the human making the change, or nil for a service principal
+	// (whose grant is the PDP decision on the RPC itself).
+	AssignPolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error
 	RemovePolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64) error
 }
 
@@ -68,6 +72,7 @@ type serviceService struct {
 	apiRepo           APIRepository
 	servicePolicyRepo ServicePolicyRepository
 	policyRepo        PolicyRepository
+	userRepo          UserRepository // nil → a human may attach no elevated action (fail closed)
 	authEventService  authevent.AuthEventService
 	eventService      event.EventService
 }
@@ -99,6 +104,14 @@ func NewServiceService(
 func SetServiceEventService(svc ServiceService, es event.EventService) {
 	if impl, ok := svc.(*serviceService); ok {
 		impl.eventService = es
+	}
+}
+
+// SetServiceUserRepository wires the actor-permission lookup behind the
+// AssignPolicy containment check.
+func SetServiceUserRepository(svc ServiceService, users UserRepository) {
+	if impl, ok := svc.(*serviceService); ok {
+		impl.userRepo = users
 	}
 }
 
@@ -501,7 +514,7 @@ func (s *serviceService) toServiceServiceDataResult(service *Service, tenantID i
 	}
 }
 
-func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64) error {
+func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error {
 	_, span := otel.Tracer("service").Start(ctx, "assignPolicy")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -541,6 +554,15 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		if existing != nil {
 			// Assignment already exists, return success for idempotency
 			return nil
+		}
+		// System services and policies stay attachable on purpose (ff16c7ca: core's
+		// steward attaches catalog policies to setup-created system services, and
+		// the console lists system policies). The escalation is closed instead by
+		// requiring a human to hold everything the policy grants (IAM-002).
+		if actorUserID != nil {
+			if err := assertPolicyWithinActorAuthority(s.userRepo, *actorUserID, tenantID, policy.Document); err != nil {
+				return err
+			}
 		}
 
 		// Create new service-policy assignment
@@ -656,5 +678,33 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("Service policy removed"),
 	})
+	return nil
+}
+
+// assertPolicyWithinActorAuthority refuses to hand a principal a policy whose
+// allow actions the acting human does not hold themselves — the same
+// containment rule role→permission and client→permission grants apply
+// (shared.FirstUnheldElevatedPermission). A policy attached to a service is a
+// grant to every client bound to it, so without this an admin holding only
+// service:policy:assign could mint a machine credential with tenant:* (IAM-002).
+func assertPolicyWithinActorAuthority(users UserRepository, actorUserID, tenantID int64, documents ...[]byte) error {
+	actions, err := shared.PolicyAllowActions(documents...)
+	if err != nil {
+		return apperror.NewValidation("policy document must be valid JSON: " + err.Error())
+	}
+	if shared.FirstElevatedPermission(actions) == "" {
+		return nil
+	}
+	if users == nil {
+		return apperror.NewInternal("could not resolve the acting user's permissions", nil)
+	}
+	held, err := users.EffectivePermissionNames(actorUserID, tenantID)
+	if err != nil {
+		// Fail CLOSED: an unreadable permission set is not "holds everything".
+		return apperror.NewInternal("could not resolve the acting user's permissions", err)
+	}
+	if unheld := shared.FirstUnheldElevatedPermission(actions, held); unheld != "" {
+		return apperror.NewForbidden(fmt.Sprintf("you cannot grant %q because you do not hold it", unheld))
+	}
 	return nil
 }

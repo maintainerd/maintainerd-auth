@@ -20,6 +20,9 @@ type GrantAuthorityRepository interface {
 	ActorPermissionNames(userID, tenantID int64) ([]string, error)
 	// RolePermissionNames returns the permission names a role would confer.
 	RolePermissionNames(roleID int64) ([]string, error)
+	// ServicePolicyDocuments returns the documents of every policy attached to a
+	// service: what binding a client to that service would confer.
+	ServicePolicyDocuments(serviceID int64) ([][]byte, error)
 }
 
 type grantAuthorityRepository struct {
@@ -76,4 +79,22 @@ func (r *grantAuthorityRepository) RolePermissionNames(roleID int64) ([]string, 
 		Distinct().
 		Pluck("permissions.name", &names).Error
 	return names, err
+}
+
+// ServicePolicyDocuments deliberately ignores policies.status, for the same
+// reason RolePermissionNames ignores permissions.status: a parked policy is still
+// attached and reactivating it is a flip on another endpoint. Only a
+// soft-deleted policy is gone.
+func (r *grantAuthorityRepository) ServicePolicyDocuments(serviceID int64) ([][]byte, error) {
+	var docs []string
+	err := r.db.
+		Table("service_policies").
+		Joins("JOIN policies ON policies.policy_id = service_policies.policy_id").
+		Where("service_policies.service_id = ? AND policies.deleted_at IS NULL", serviceID).
+		Pluck("policies.document", &docs).Error
+	out := make([][]byte, len(docs))
+	for i, d := range docs {
+		out[i] = []byte(d)
+	}
+	return out, err
 }

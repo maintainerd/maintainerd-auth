@@ -15,6 +15,7 @@ type boundService struct {
 	TenantID    int64     `gorm:"column:tenant_id"`
 	Name        string    `gorm:"column:name"`
 	Status      string    `gorm:"column:status"`
+	IsSystem    bool      `gorm:"column:is_system"`
 }
 
 func (boundService) TableName() string { return "services" }
@@ -36,8 +37,9 @@ func (boundService) TableName() string { return "services" }
 //     machine principal.
 //
 // Returns (nil, nil) when no binding was requested, and (nil, nil) for an explicit
-// empty string, which means "unbind".
-func resolveServiceBinding(tx *gorm.DB, tenantID int64, clientType string, serviceUUID *string) (*int64, error) {
+// empty string, which means "unbind". What the ACTOR may bind is checked
+// separately by assertServiceBindingWithinActorAuthority.
+func resolveServiceBinding(tx *gorm.DB, tenantID int64, clientType string, serviceUUID *string) (*boundService, error) {
 	if serviceUUID == nil || *serviceUUID == "" {
 		return nil, nil
 	}
@@ -67,7 +69,7 @@ func resolveServiceBinding(tx *gorm.DB, tenantID int64, clientType string, servi
 		return nil, apperror.NewValidation("the service is not active")
 	}
 
-	return &service.ServiceID, nil
+	return &service, nil
 }
 
 // serviceUUIDForClient renders the bound service as its public UUID for responses.

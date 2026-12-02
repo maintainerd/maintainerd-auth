@@ -140,6 +140,7 @@ type policyService struct {
 	eventService     event.EventService
 	historyRepo      PolicyVersionHistoryRepository // nil → policy version history disabled
 	tenantDirectory  PolicyTenantDirectory          // nil → MRN resources are refused (fail closed)
+	userRepo         UserRepository                 // nil → a human may not widen an attached policy (fail closed)
 }
 
 // PolicyTenantDirectory resolves tenants for the MRN tenant-boundary check on
@@ -158,6 +159,14 @@ type PolicyTenantDirectory interface {
 func SetPolicyTenantDirectory(svc PolicyService, dir PolicyTenantDirectory) {
 	if s, ok := svc.(*policyService); ok {
 		s.tenantDirectory = dir
+	}
+}
+
+// SetPolicyUserRepository wires the actor-permission lookup behind the
+// containment check on document updates to attached policies (IAM-002).
+func SetPolicyUserRepository(svc PolicyService, users UserRepository) {
+	if s, ok := svc.(*policyService); ok {
+		s.userRepo = users
 	}
 }
 
@@ -434,6 +443,20 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		// Check if policy is a system record (critical for app functionality)
 		if policy.IsSystem {
 			return apperror.NewValidation("system policy cannot be updated")
+		}
+
+		// Editing an attached policy re-grants it to every service holding it, so a
+		// human may only write actions they hold — the same rule as AssignPolicy.
+		if change.ActorUserID != nil && string(policy.Document) != string(document) {
+			attached, err := s.serviceRepo.FindServicesByPolicyUUID(policyUUID, ServiceRepositoryGetFilter{TenantID: &tenantID, Page: 1, Limit: 1})
+			if err != nil {
+				return err
+			}
+			if attached != nil && attached.Total > 0 {
+				if err := assertPolicyWithinActorAuthority(s.userRepo, *change.ActorUserID, tenantID, document); err != nil {
+					return err
+				}
+			}
 		}
 
 		// Check if another policy with same name and version exists (excluding current policy)

@@ -76,3 +76,25 @@ func TestFirstElevatedPermission(t *testing.T) {
 		assert.Empty(t, FirstElevatedPermission([]string{}))
 	})
 }
+
+func TestPolicyAllowActions(t *testing.T) {
+	t.Run("collects allow actions across documents and skips deny", func(t *testing.T) {
+		got, err := PolicyAllowActions(
+			[]byte(`{"version":"v1","statement":[{"effect":"allow","action":["user:read","tenant:*"]},{"effect":"deny","action":["user:delete"]}]}`),
+			nil,
+			[]byte(`{"version":"v1","statement":[{"effect":"Allow","action":["client:create"]}]}`),
+		)
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"user:read", "tenant:*", "client:create"}, got)
+	})
+
+	t.Run("malformed document is an error", func(t *testing.T) {
+		_, err := PolicyAllowActions([]byte(`{`))
+		assert.Error(t, err)
+	})
+
+	t.Run("a wildcard is held only when the exact pattern is held", func(t *testing.T) {
+		assert.Equal(t, "tenant:*", FirstUnheldElevatedPermission([]string{"tenant:*"}, []string{"tenant:create", "tenant:delete"}))
+		assert.Empty(t, FirstUnheldElevatedPermission([]string{"public:*"}, nil))
+	})
+}

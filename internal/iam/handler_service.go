@@ -428,8 +428,15 @@ func (h *ServiceHandler) AssignPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The acting human must hold what the policy grants (IAM-002).
+	user := middleware.AuthFromRequest(r).User
+	if user == nil {
+		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		return
+	}
+
 	// Assign policy to service (service validates tenant ownership)
-	err = h.service.AssignPolicy(r.Context(), serviceUUID, policyUUID, tenant.TenantID)
+	err = h.service.AssignPolicy(r.Context(), serviceUUID, policyUUID, tenant.TenantID, &user.UserID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to assign policy to service", err)
 		return

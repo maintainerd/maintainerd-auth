@@ -833,3 +833,59 @@ func TestValidateTenantAccessByID(t *testing.T) {
 		})
 	}
 }
+
+// TEN-004: the system tenant's status is the setup lock and its name is the
+// platform host slug, so neither may change through REST or gRPC. Its display
+// name and description stay editable.
+func TestTenantService_SystemTenantImmutable(t *testing.T) {
+	tenantUUID := uuid.New()
+	systemTenant := func() *Tenant {
+		return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "maintainerd", Status: shared.StatusActive, IsSystem: true}
+	}
+
+	t.Run("SetStatusByUUID refuses the system tenant", func(t *testing.T) {
+		written := false
+		repo := &mockTenantRepo{
+			findByUUIDFn:      func(_ any, _ ...string) (*Tenant, error) { return systemTenant(), nil },
+			setStatusByUUIDFn: func(uuid.UUID, string) error { written = true; return nil },
+		}
+		_, err := NewTenantService(repo, nil, nil).SetStatusByUUID(context.Background(), tenantUUID, shared.StatusSuspended)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "system tenant")
+		assert.False(t, written, "status must be left unchanged")
+	})
+
+	for name, args := range map[string][2]string{
+		"Update refuses a status change": {"maintainerd", shared.StatusInactive},
+		"Update refuses a rename":        {"renamed", shared.StatusActive},
+	} {
+		t.Run(name, func(t *testing.T) {
+			saved := false
+			repo := &mockTenantRepo{
+				findByUUIDFn:     func(_ any, _ ...string) (*Tenant, error) { return systemTenant(), nil },
+				createOrUpdateFn: func(tn *Tenant) (*Tenant, error) { saved = true; return tn, nil },
+			}
+			db, mock := newMockGormDB(t)
+			mock.ExpectBegin()
+			mock.ExpectRollback()
+			svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+			_, err := svc.Update(context.Background(), tenantUUID, args[0], "Maintainerd", "desc", args[1])
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "system tenant")
+			assert.False(t, saved)
+		})
+	}
+
+	t.Run("Update still allows display name and description", func(t *testing.T) {
+		repo := &mockTenantRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return systemTenant(), nil },
+		}
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		res, err := svc.Update(context.Background(), tenantUUID, "maintainerd", "New Display", "new desc", shared.StatusActive)
+		require.NoError(t, err)
+		assert.Equal(t, "New Display", res.DisplayName)
+	})
+}

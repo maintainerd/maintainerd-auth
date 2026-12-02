@@ -840,3 +840,51 @@ func TestPolicyService_Update_MRNTenantBoundary(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not this policy's own tenant")
 }
+
+// IAM-002: editing an ATTACHED policy re-grants it to every service holding it,
+// so a human may only write actions they hold. An unattached draft is not a
+// grant yet; AssignPolicy contains it when it is attached.
+func TestPolicyService_Update_AttachedPolicyContainment(t *testing.T) {
+	policyUUID := uuid.New()
+	tenantID := int64(1)
+	actorUserID := int64(42)
+	widened := datatypes.JSON(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["orders"]}]}`)
+
+	run := func(t *testing.T, attachedServices int64, held []string, commit bool) error {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		if commit {
+			mock.ExpectCommit()
+		} else {
+			mock.ExpectRollback()
+		}
+		svc := NewPolicyService(db, &mockPolicyRepo{
+			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
+				return &Policy{PolicyID: 7, PolicyUUID: policyUUID, TenantID: tenantID, Name: "p", Version: "v1",
+					Document: datatypes.JSON(`{"version":"v1","statement":[]}`)}, nil
+			},
+		}, &mockServiceRepo{
+			findServicesByPolicyUUIDFn: func(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
+				return &PaginationResult[Service]{Total: attachedServices}, nil
+			},
+		}, &mockAPIRepo{}, nil)
+		SetPolicyUserRepository(svc, &mockUserRepo{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil }})
+		_, err := svc.Update(context.Background(), policyUUID, tenantID, "p", nil, widened, "v1", "active",
+			PolicyChangeContext{ActorUserID: &actorUserID})
+		return err
+	}
+
+	t.Run("widening an attached policy past what the actor holds is refused", func(t *testing.T) {
+		err := run(t, 1, []string{"policy:update"}, false)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), `"tenant:delete"`)
+	})
+
+	t.Run("actor holding the action may widen it", func(t *testing.T) {
+		require.NoError(t, run(t, 1, []string{"tenant:delete"}, true))
+	})
+
+	t.Run("an unattached policy is not contained on edit", func(t *testing.T) {
+		require.NoError(t, run(t, 0, nil, true))
+	})
+}

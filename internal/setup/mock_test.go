@@ -824,6 +824,8 @@ func (m *mockUserRepo) EffectivePermissionNames(userID, tenantID int64) ([]strin
 	return nil, nil
 }
 
+func (m *mockUserRepo) IsTenantOwner(userID, tenantID int64) (bool, error) { return false, nil }
+
 // The orchestrator-provisioning RPCs. Default to a zero response so a test that
 // does not exercise them still satisfies the SetupService interface.
 

@@ -279,6 +279,12 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 			return apperror.NewNotFound("tenant not found")
 		}
 
+		// The system tenant's name is its host slug and its status is the setup
+		// lock (TEN-004): neither may change. Display name and description may.
+		if tenant.IsSystem && (tenant.Name != name || tenant.Status != status) {
+			return apperror.NewValidation("cannot change the system tenant's name or status")
+		}
+
 		// Check if tenant name is taken by another tenant
 		if tenant.Name != name {
 			existingTenant, err := txTenantRepo.FindByName(name)
@@ -354,6 +360,9 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 		}
 		if tenant == nil {
 			return apperror.NewNotFound("tenant not found")
+		}
+		if tenant.IsSystem {
+			return apperror.NewValidation("cannot change the system tenant's status")
 		}
 
 		if err := txTenantRepo.SetStatusByUUID(tenantUUID, status); err != nil {

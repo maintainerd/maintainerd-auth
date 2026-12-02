@@ -7,8 +7,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"gorm.io/datatypes"
 )
@@ -1067,5 +1070,52 @@ func TestClientHandler_RemoveConnection(t *testing.T) {
 		w := httptest.NewRecorder()
 		NewClientHandler(svc).RemoveConnection(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
+	})
+}
+
+// IAM-025: binding a new client to a service grants the service's policy bundle,
+// so it needs step-up like every other client grant. An unbound client does not.
+func TestClientHandler_Create_ServiceBindingRequiresStepUp(t *testing.T) {
+	boundBody := func() map[string]any {
+		b := validClientBody()
+		b["client_type"] = "m2m"
+		b["service_id"] = uuid.NewString()
+		return b
+	}
+	newHandler := func(called *bool) *ClientHandler {
+		return NewClientHandler(&mockClientService{createFn: func(tid int64, n, dn, ct, d string, cfg datatypes.JSON, s string, idpUUID string, brandingUUID *uuid.UUID, allowRegistration bool, _ *string, _ *string, _ *bool, _ *bool, actor ClientActor, _ *string) (*ClientCreateServiceResult, error) {
+			*called = true
+			return &ClientCreateServiceResult{Client: &ClientServiceDataResult{Name: n}}, nil
+		}})
+	}
+
+	t.Run("bound client without step-up is refused", func(t *testing.T) {
+		called := false
+		r := middleware.WithJWTClaims(withTenantAndUser(jsonReq(t, http.MethodPost, "/clients", boundBody())),
+			&middleware.JWTClaims{ACR: jwt.ACRLevel1, AuthTime: time.Now().Unix()})
+		w := httptest.NewRecorder()
+		newHandler(&called).Create(w, r)
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Contains(t, w.Body.String(), "step_up_required")
+		assert.False(t, called)
+	})
+
+	t.Run("bound client with fresh step-up is created", func(t *testing.T) {
+		called := false
+		r := middleware.WithJWTClaims(withTenantAndUser(jsonReq(t, http.MethodPost, "/clients", boundBody())),
+			&middleware.JWTClaims{ACR: jwt.ACRLevel2, AuthTime: time.Now().Unix()})
+		w := httptest.NewRecorder()
+		newHandler(&called).Create(w, r)
+		assert.Equal(t, http.StatusCreated, w.Code)
+		assert.True(t, called)
+	})
+
+	t.Run("unbound client needs no step-up", func(t *testing.T) {
+		called := false
+		r := withTenantAndUser(jsonReq(t, http.MethodPost, "/clients", validClientBody()))
+		w := httptest.NewRecorder()
+		newHandler(&called).Create(w, r)
+		assert.Equal(t, http.StatusCreated, w.Code)
+		assert.True(t, called)
 	})
 }

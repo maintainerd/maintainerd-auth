@@ -8,6 +8,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -2319,4 +2320,37 @@ func TestUserService_GetUserMFA(t *testing.T) {
 		assert.Nil(t, res.FirstMFAEnrolledAt)
 		assert.Empty(t, res.WebAuthnKeys)
 	})
+}
+
+// TEN-009: a same-email row in the target tenant is adopted only when it is
+// active and has verified the address; an unverified self-registration is a
+// conflict, never silently made the member.
+func TestUserService_EnsureUserInTenant_AdoptsOnlyVerifiedSameEmailRow(t *testing.T) {
+	source := &User{UserID: 1, UserUUID: uuid.New(), Email: "a@x.com", Username: "alice"}
+	for _, tc := range []struct {
+		name     string
+		existing *User
+		wantID   int64
+	}{
+		{"verified active row is adopted", &User{UserID: 9, IsEmailVerified: true, Status: "active"}, 9},
+		{"unverified row is refused", &User{UserID: 9, IsEmailVerified: false, Status: "active"}, 0},
+		{"inactive row is refused", &User{UserID: 9, IsEmailVerified: true, Status: "pending"}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			userRepo := &mockUserRepo{
+				findByUUIDFn:             func(any, ...string) (*User, error) { return source, nil },
+				findByEmailAndTenantIDFn: func(string, int64) (*User, error) { return tc.existing, nil },
+			}
+			_, svc := fullUserSvc(t, userRepo, &mockUserIdentityRepo{}, &mockUserRoleRepo{}, &mockRoleRepo{}, &mockTenantRepo{}, &mockIdentityProviderRepo{}, &mockClientRepo{})
+			id, err := svc.EnsureUserInTenant(context.Background(), source.UserUUID, 7)
+			if tc.wantID == 0 {
+				require.Error(t, err)
+				var conflict *apperror.ConflictError
+				assert.ErrorAs(t, err, &conflict)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantID, id)
+		})
+	}
 }

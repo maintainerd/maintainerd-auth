@@ -2523,6 +2523,14 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 		return 0, apperror.NewInternal("failed to check user existence", err)
 	}
 	if existing != nil {
+		// A same-email row is adopted only when it has proven the mailbox and is
+		// active. Anyone can self-register the address unverified in the target
+		// tenant; adopting that row would hand them the membership, and for an
+		// owner the tenant's super-admin role (TEN-009).
+		if !existing.IsEmailVerified || existing.Status != shared.StatusActive {
+			span.SetStatus(codes.Error, "unverified same-email account in target tenant")
+			return 0, apperror.NewConflict("an unverified or inactive account with this email already exists in the target tenant; verify or remove it first")
+		}
 		span.SetStatus(codes.Ok, "")
 		return existing.UserID, nil
 	}

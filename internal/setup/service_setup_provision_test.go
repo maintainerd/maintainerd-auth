@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -213,4 +214,41 @@ func TestEnsureConsoleClientRefusesSeededNames(t *testing.T) {
 		assert.ErrorAs(t, err, &validation, name)
 		assert.Contains(t, err.Error(), want, name)
 	}
+}
+
+// IAM-003: permission names are unique per service, so a product API may define
+// a name another service (core) already uses. EnsureResourceAPI looks the name
+// up within the service being provisioned, not tenant-wide.
+func TestEnsureResourceAPI_PermissionNameIsServiceScoped(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	var scopedTo int64 = -1
+	svc := NewSetupService(db, &mockUserRepo{},
+		&mockTenantRepo{findSystemFn: func() (*Tenant, error) {
+			return &Tenant{TenantID: 1, Status: shared.StatusPending}, nil
+		}},
+		&mockTenantMemberRepo{}, &mockClientRepo{}, &mockRoleRepo{}, &mockUserRoleRepo{},
+		&mockUserIdentityRepo{}, &mockProfileRepo{},
+		ControlRegistrationDeps{
+			ServiceRepo: &mockServiceRepo{}, PolicyRepo: &mockPolicyRepo{}, ServicePolicyRepo: &mockServicePolicyRepo{},
+			APIRepo: &mockAPIRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, ClientURIRepo: &mockClientURIRepo{},
+			PermissionRepo: &mockPermissionRepo{
+				// core's own users:read:all, under another API and service.
+				findByNameFn: func(string, int64) (*Permission, error) { return &Permission{PermissionID: 5, APIID: 99}, nil },
+				findByNameAndServiceIDFn: func(_ string, _ int64, serviceID int64) (*Permission, error) {
+					scopedTo = serviceID
+					return nil, nil
+				},
+			},
+		},
+	)
+	out, err := svc.EnsureResourceAPI(context.Background(), EnsureResourceAPIRequestDTO{
+		ServiceName: "storage", Name: "storage-api", Identifier: "https://storage.example.com",
+		Permissions: []EnsureResourceAPIPermissionDTO{{Name: "users:read:all"}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"users:read:all"}, out.PermissionNames)
+	assert.NoError(t, mock.ExpectationsWereMet())
+	assert.NotEqual(t, int64(-1), scopedTo, "the lookup must be scoped to the provisioned service")
 }

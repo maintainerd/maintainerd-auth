@@ -315,7 +315,9 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 			if permName == "" {
 				continue
 			}
-			existing, err := txPermissionRepo.FindByName(permName, sysTenant.TenantID)
+			// Within the service being provisioned: names are unique per service
+			// (IAM-003), so another service's same name is not a conflict.
+			existing, err := txPermissionRepo.FindByNameAndServiceID(permName, sysTenant.TenantID, service.ServiceID)
 			if err != nil {
 				return err
 			}

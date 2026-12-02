@@ -566,6 +566,34 @@ func TestAPIService_Update(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	// IAM-003: names are unique per service, so moving an API whose permission
+	// name the target service already defines is refused.
+	t.Run("moving into a service that defines a same-named permission → conflict", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		api := newAPI(1, "old", tenantID)
+		api.ServiceID = 5
+		var gotService int64
+		apiRepo := &mockAPIRepo{
+			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) { return api, nil },
+			countCollisionsFn:       func(_, serviceID int64) (int64, error) { gotService = serviceID; return 1, nil },
+			createOrUpdateFn: func(*API) (*API, error) {
+				t.Fatal("the move must not be written")
+				return nil, nil
+			},
+		}
+		svcRepo := &mockServiceRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+				return &Service{ServiceID: 9, TenantID: tenantID}, nil
+			},
+		}
+		_, err := NewAPIService(db, apiRepo, svcRepo).Update(context.Background(), apiUUID, tenantID, "old", "d", "desc", "active", serviceUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "already defines a permission")
+		assert.Equal(t, int64(9), gotService)
+	})
+
 	// Reassigning an API moved only the FK; api.Service still held the association
 	// preloaded before the change, and the handler serialises it — so a successful
 	// reassignment answered 200 describing the OLD service.

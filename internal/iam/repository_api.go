@@ -34,10 +34,24 @@ type APIRepository interface {
 	CountByServiceID(serviceID int64, tenantID int64) (int64, error)
 	CountByServiceIDs(serviceIDs []int64, tenantID int64) (map[int64]int64, error)
 	DeleteByUUIDAndTenantID(apiUUID uuid.UUID, tenantID int64) error
+	// CountPermissionNameCollisions counts the API's permissions whose name an
+	// API of serviceID already defines: moving the API there would make the
+	// name ambiguous inside that service (IAM-003).
+	CountPermissionNameCollisions(apiID int64, serviceID int64) (int64, error)
 }
 
 type apiRepository struct {
 	*BaseRepository[API]
+}
+
+func (r *apiRepository) CountPermissionNameCollisions(apiID int64, serviceID int64) (int64, error) {
+	var n int64
+	err := r.DB().Table("permissions AS p").
+		Joins("JOIN permissions q ON q.name = p.name AND q.tenant_id = p.tenant_id AND q.api_id <> p.api_id AND q.deleted_at IS NULL").
+		Joins("JOIN apis a ON a.api_id = q.api_id AND a.deleted_at IS NULL").
+		Where("p.api_id = ? AND p.deleted_at IS NULL AND a.service_id = ?", apiID, serviceID).
+		Count(&n).Error
+	return n, err
 }
 
 func NewAPIRepository(db *gorm.DB) APIRepository {

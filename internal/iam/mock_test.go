@@ -122,9 +122,16 @@ type mockAPIRepo struct {
 	deleteByUUIDAndTenantIDFn func(uuid.UUID, int64) error
 	createOrUpdateFn          func(*API) (*API, error)
 	deleteByUUIDFn            func(any) error
+	countCollisionsFn         func(int64, int64) (int64, error)
 }
 
 func (m *mockAPIRepo) WithTx(_ *gorm.DB) APIRepository { return m }
+func (m *mockAPIRepo) CountPermissionNameCollisions(apiID, serviceID int64) (int64, error) {
+	if m.countCollisionsFn != nil {
+		return m.countCollisionsFn(apiID, serviceID)
+	}
+	return 0, nil
+}
 func (m *mockAPIRepo) FindByUUID(id any, p ...string) (*API, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)

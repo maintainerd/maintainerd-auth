@@ -75,6 +75,10 @@ CREATE INDEX IF NOT EXISTS idx_permissions_tenant_created_at ON permissions (ten
 -- api_id. Left non-partial so the cascade (which touches soft-deleted rows) is served.
 CREATE INDEX IF NOT EXISTS idx_permissions_api_id ON permissions (api_id);
 
+-- IAM-003: a name is unique inside its API (per-service uniqueness spans APIs and
+-- is checked by the service layer; this is the race-free backstop).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_permissions_api_name ON permissions (api_id, name) WHERE deleted_at IS NULL;
+
 -- Permission names are resolved by name during token issuance.
 CREATE INDEX IF NOT EXISTS idx_permissions_tenant_name ON permissions (tenant_id, name) WHERE deleted_at IS NULL;
 

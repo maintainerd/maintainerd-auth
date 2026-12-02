@@ -311,6 +311,18 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 			}
 		}
 
+		// Permission names are unique per service (IAM-003); moving the API must
+		// not bring a name the target service already defines.
+		if api.ServiceID != service.ServiceID {
+			collisions, err := txAPIRepo.CountPermissionNameCollisions(api.APIID, service.ServiceID)
+			if err != nil {
+				return err
+			}
+			if collisions > 0 {
+				return apperror.NewConflict("the target service already defines a permission with the same name as one of this api's permissions")
+			}
+		}
+
 		// Set values
 		api.Name = name
 		api.DisplayName = displayName

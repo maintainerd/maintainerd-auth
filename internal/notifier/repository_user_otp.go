@@ -100,19 +100,8 @@ func (r *userOTPRepository) MarkUsed(id int64) error {
 }
 
 func (r *userOTPRepository) DeleteExpired(before time.Time) (int64, error) {
-	var total int64
-	for {
-		result := r.DB().
-			Where("expires_at < ?", before).
-			Limit(10000).
-			Delete(&UserOTP{})
-		if result.Error != nil {
-			return total, result.Error
-		}
-		if result.RowsAffected == 0 {
-			break
-		}
-		total += result.RowsAffected
-	}
-	return total, nil
+	// GORM drops LIMIT on a Postgres DELETE, so the old loop was one unbounded
+	// statement; batch through a primary-key subquery instead (DAT-008).
+	return database.DeleteInBatches(r.DB(), &UserOTP{}, "user_otp_id", database.CleanupBatchSize,
+		"expires_at < ?", before)
 }

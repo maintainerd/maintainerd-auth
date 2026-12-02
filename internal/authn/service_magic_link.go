@@ -83,6 +83,9 @@ func (s *magicLinkService) SendMagicLink(ctx context.Context, emailAddr string, 
 func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, clientID, tenantID *string, isInternal bool) (*SendMagicLinkResponseDTO, error) {
 	_, span := otel.Tracer("service").Start(ctx, "magicLink.send")
 	defer span.End()
+	// Same timing floor as forgot password: an unknown address must not answer
+	// faster than a known one (AUN-006).
+	defer padToMinDuration(time.Now())
 
 	var user *User
 	var Client *Client
@@ -115,15 +118,15 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 			return apperror.NewForbidden("magic-link sign-in is not enabled for this application")
 		}
 
-		// Find the user by email within the resolved tenant. This interactive
-		// passwordless flow intentionally reports an unknown address so the login
-		// page can tell the requester that no account exists.
+		// Find the user by email within the resolved tenant. An unknown address
+		// gets the same generic answer as a known one, so this public endpoint is
+		// not an account-existence oracle (AUN-006).
 		user, txErr = txUserRepo.FindByEmailAndTenantID(emailAddr, clientTenantID(Client))
 		if txErr != nil {
 			return apperror.NewInternal("failed to find user", txErr)
 		}
 		if user == nil {
-			return apperror.NewNotFound("no account found with that email address")
+			return nil
 		}
 
 		// Skip if user is inactive — don't reveal status.
@@ -171,15 +174,21 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 	}
 
 	if user != nil && token != "" && Client != nil {
-		if err := s.sendMagicLinkEmail(ctx, user.Email, token, Client, isInternal, linkTenantID); err != nil {
-			security.LogSecurityEvent(security.SecurityEvent{
-				EventType: "magic_link_send_failure",
-				UserID:    user.UserUUID.String(),
-				Details:   fmt.Sprintf("Failed to send magic link email: %v", err),
-				Severity:  "HIGH",
-				Timestamp: time.Now(),
-			})
-		}
+		// Off the request path, like forgot password: SMTP time would otherwise
+		// reveal that the address exists.
+		sendCtx := context.WithoutCancel(ctx)
+		toEmail, userUUID := user.Email, user.UserUUID.String()
+		forgotPasswordDispatch(func() {
+			if err := s.sendMagicLinkEmail(sendCtx, toEmail, token, Client, isInternal, linkTenantID); err != nil {
+				security.LogSecurityEvent(security.SecurityEvent{
+					EventType: "magic_link_send_failure",
+					UserID:    userUUID,
+					Details:   fmt.Sprintf("Failed to send magic link email: %v", err),
+					Severity:  "HIGH",
+					Timestamp: time.Now(),
+				})
+			}
+		})
 	}
 
 	span.SetStatus(codes.Ok, "")

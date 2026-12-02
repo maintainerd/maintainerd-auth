@@ -49,3 +49,16 @@ nginx/
 **/dist/
 **/.env
 web/**/coverage/
+
+# Local artifacts and tool state: none of it belongs in the build context
+# (PLT-026). Key material never enters the context either.
+/server
+*.test
+coverage*
+graphify-out/
+.claude/
+.codex/
+.opencode/
+.agents/
+*.pem
+*.key

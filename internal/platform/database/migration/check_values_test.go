@@ -54,6 +54,13 @@ func TestCheckConstraintsAcceptWrittenValues(t *testing.T) {
 	} {
 		cases = append(cases, struct{ constraint, value, writer string }{"chk_user_sessions_revoked_reason", reason, "shared.SessionRevoke*"})
 	}
+	// DAT-016: tenant and role statuses the validators accept.
+	for _, s := range []string{shared.StatusActive, shared.StatusInactive, shared.StatusPending, shared.StatusSuspended} {
+		cases = append(cases, struct{ constraint, value, writer string }{"chk_tenants_status", s, "tenant/validation_tenant.go, setup"})
+	}
+	for _, s := range []string{shared.StatusActive, shared.StatusInactive} {
+		cases = append(cases, struct{ constraint, value, writer string }{"chk_roles_status", s, "iam/validation_role.go"})
+	}
 	for _, c := range cases {
 		if !checkAllows(t, c.constraint, c.value) {
 			t.Errorf("%s rejects %q, which %s writes", c.constraint, c.value, c.writer)

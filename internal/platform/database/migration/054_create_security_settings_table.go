@@ -26,7 +26,16 @@ CREATE TABLE IF NOT EXISTS security_settings (
     created_by              BIGINT,
     updated_by              BIGINT,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- DAT-016: an enum typo or a non-object config is rejected at write time,
+    -- not silently decoded to defaults later.
+    CONSTRAINT chk_security_settings_mfa_config_object CHECK (jsonb_typeof(mfa_config) = 'object'),
+    CONSTRAINT chk_security_settings_password_config_object CHECK (jsonb_typeof(password_config) = 'object'),
+    CONSTRAINT chk_security_settings_session_config_object CHECK (jsonb_typeof(session_config) = 'object'),
+    CONSTRAINT chk_security_settings_threat_config_object CHECK (jsonb_typeof(threat_config) = 'object'),
+    CONSTRAINT chk_security_settings_lockout_config_object CHECK (jsonb_typeof(lockout_config) = 'object'),
+    CONSTRAINT chk_security_settings_registration_config_object CHECK (jsonb_typeof(registration_config) = 'object'),
+    CONSTRAINT chk_security_settings_token_config_object CHECK (jsonb_typeof(token_config) = 'object')
 );
 
 -- ADD CONSTRAINTS

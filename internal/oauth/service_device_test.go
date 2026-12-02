@@ -824,6 +824,10 @@ func TestOAuthDeviceService_ExchangeToken(t *testing.T) {
 		// OAU-009: the per-client identity sub, as the code grant issues, not the
 		// user UUID that no user lookup resolves.
 		assert.Equal(t, "identity-sub", accessTokenSubject(t, result.AccessToken))
+		// TST-028: a resource server accepts it (own issuer, access type).
+		claims := mintedAccessClaims(t, result.AccessToken)
+		assert.Equal(t, "https://auth.example.com", claims["iss"])
+		assert.Equal(t, "my-client", claims["client_id"])
 		assert.Equal(t, "Bearer", result.TokenType)
 		assert.Equal(t, "openid", result.Scope)
 	})

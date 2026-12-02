@@ -36,6 +36,15 @@ func (r *idpUserRepo) WithTx(tx *gorm.DB) idp.UserRepository {
 	return &idpUserRepo{r.BaseRepository.WithTx(tx)}
 }
 
+func (r *idpUserRepo) FindByUsernameAndTenantID(username string, tenantID int64) (*idp.User, error) {
+	var u idp.User
+	// Same scope as uq_users_tenant_username.
+	if err := r.DB().Where("username = ? AND tenant_id = ? AND deleted_at IS NULL", username, tenantID).First(&u).Error; err != nil {
+		return nil, firstOrNil(err)
+	}
+	return &u, nil
+}
+
 func (r *idpUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*idp.User, error) {
 	// An empty email means "no email"; it must never match another user (DAT-007).
 	if email == "" {

@@ -1600,7 +1600,10 @@ func (s *federationService) provisionUser(
 		// explicitly — otherwise the insert writes a zero UUID / empty status /
 		// NULL metadata and fails the metadata NOT NULL constraint. A user vouched
 		// for by a configured, admin-enabled IdP is provisioned active.
-		username := deriveUsername(meta, email)
+		username, err := availableUsername(txUserRepo, deriveUsername(meta, email), idp.TenantID)
+		if err != nil {
+			return nil, false, err
+		}
 		newUser := &User{
 			UserUUID:        uuid.New(),
 			TenantID:        idp.TenantID,
@@ -1619,6 +1622,11 @@ func (s *federationService) provisionUser(
 			// than an opaque "failed to provision user" — the caller turns it into an
 			// account-link request / conflict, never a silent merge.
 			if errors.Is(err, gorm.ErrDuplicatedKey) {
+				if email == "" {
+					// No email, so the username index fired: a concurrent JIT took
+					// the name. Never look up '' — it matched a stranger's account.
+					return nil, false, apperror.NewConflict("could not allocate a username; try again")
+				}
 				existing, lookupErr := txUserRepo.FindByEmailAndTenantID(email, idp.TenantID)
 				if lookupErr == nil && existing != nil && resolveFederatedEmailVerified(idp, email, meta) {
 					return nil, false, &errEmailCollision{
@@ -2185,15 +2193,62 @@ func extractMetadata(claims map[string]interface{}, mapping map[string]string) I
 	}
 }
 
+// Username rule shared with registration and rename (authn
+// validation_register.go): 3–50 chars of [A-Za-z0-9._-]. Above all no `@`:
+// password login resolves the username column first, so a JIT user named
+// "alice@corp.com" would capture Alice's email login (IDP-013).
+const (
+	minUsernameLen = 3
+	maxUsernameLen = 50
+)
+
+// deriveUsername turns the upstream display name (or the email local part) into
+// a username that obeys that rule. The upstream controls the input, so anything
+// outside the allow-list is dropped, not trusted.
 func deriveUsername(meta IdentityMetadata, email string) string {
-	if meta.Name != "" {
-		return strings.ReplaceAll(strings.ToLower(meta.Name), " ", "_")
+	local, _, _ := strings.Cut(email, "@")
+	for _, candidate := range []string{meta.Name, local} {
+		if u := sanitizeUsername(candidate); len(u) >= minUsernameLen {
+			return u
+		}
 	}
-	if email != "" {
-		parts := strings.SplitN(email, "@", 2)
-		return parts[0]
+	return randomUsername()
+}
+
+func sanitizeUsername(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		case r == ' ':
+			b.WriteRune('_')
+		}
+		if b.Len() == maxUsernameLen {
+			break
+		}
 	}
-	return "user_" + uuid.New().String()[:8]
+	return b.String()
+}
+
+func randomUsername() string { return "user_" + uuid.New().String()[:8] }
+
+// availableUsername returns base, or base with a short random suffix when it is
+// taken, so two "John Smith"s can both be provisioned. Checked before the insert
+// because a failed insert aborts the surrounding transaction.
+func availableUsername(repo UserRepository, base string, tenantID int64) (string, error) {
+	candidate := base
+	for range 5 {
+		taken, err := repo.FindByUsernameAndTenantID(candidate, tenantID)
+		if err != nil {
+			return "", apperror.NewInternal("username lookup failed", err)
+		}
+		if taken == nil {
+			return candidate, nil
+		}
+		candidate = base[:min(len(base), maxUsernameLen-7)] + "_" + uuid.New().String()[:6]
+	}
+	return randomUsername(), nil
 }
 
 func emailDomain(email string) string {

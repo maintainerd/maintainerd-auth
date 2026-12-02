@@ -99,7 +99,7 @@ func (r *userRepository) FindByEmailAndTenantID(email string, tenantID int64) (*
 	}
 	var user User
 	err := r.DB().
-		Where("email = ? AND tenant_id = ?", email, tenantID).
+		Where("lower(email) = lower(?) AND tenant_id = ?", email, tenantID).
 		First(&user).Error
 
 	if err != nil {

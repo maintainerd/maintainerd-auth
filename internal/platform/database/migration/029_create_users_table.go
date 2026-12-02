@@ -57,7 +57,9 @@ CREATE INDEX IF NOT EXISTS idx_users_tenant_id ON users (tenant_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, username) WHERE deleted_at IS NULL;
 -- '' means "no email" too: the Go models write it for a missing address, and
 -- without excluding it a tenant could hold only one email-less user (DAT-007).
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, email) WHERE deleted_at IS NULL AND email IS NOT NULL AND email <> '';
+-- lower(): mailbox addresses are matched case-insensitively (AUN-005); the
+-- FindByEmailAndTenantID lookups use the same expression, so they hit this index.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, lower(email)) WHERE deleted_at IS NULL AND email IS NOT NULL AND email <> '';
 CREATE INDEX IF NOT EXISTS idx_users_tenant_phone ON users (tenant_id, phone) WHERE deleted_at IS NULL AND phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at);
 CREATE INDEX IF NOT EXISTS idx_users_deleted_at ON users (deleted_at) WHERE deleted_at IS NULL;

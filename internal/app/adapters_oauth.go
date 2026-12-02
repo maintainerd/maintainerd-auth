@@ -141,7 +141,7 @@ func (r *oauthUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*o
 		return nil, nil
 	}
 	var u user.User
-	err := userWithRolesQuery(r.DB()).Where("email = ? AND tenant_id = ?", email, tenantID).First(&u).Error
+	err := userWithRolesQuery(r.DB()).Where("lower(email) = lower(?) AND tenant_id = ?", email, tenantID).First(&u).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}

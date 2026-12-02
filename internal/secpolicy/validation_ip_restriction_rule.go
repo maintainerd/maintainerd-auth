@@ -1,10 +1,25 @@
 package secpolicy
 
 import (
+	"net"
+
 	validation "github.com/go-ozzo/ozzo-validation/v4"
-	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
+
+// ipOrCIDR accepts what the INET column stores and the matcher evaluates: an
+// IPv4 or IPv6 address, or a CIDR range (TEN-021). The DTO used to take only a
+// single IPv4 address, so office ranges and IPv6 clients could not be expressed.
+func ipOrCIDR(value any) error {
+	s, _ := value.(string)
+	if s == "" || net.ParseIP(s) != nil {
+		return nil
+	}
+	if _, _, err := net.ParseCIDR(s); err == nil {
+		return nil
+	}
+	return validation.NewError("validation_ip_or_cidr", "IP address must be an IPv4/IPv6 address or CIDR range")
+}
 
 // Validate validates the IP restriction rule create request.
 func (r IPRestrictionRuleCreateRequestDTO) Validate() error {
@@ -14,11 +29,11 @@ func (r IPRestrictionRuleCreateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.Type,
 			validation.Required.Error("Type is required"),
-			validation.In(shared.IPRuleTypeAllow, shared.IPRuleTypeDeny, shared.IPRuleTypeWhitelist, shared.IPRuleTypeBlacklist).Error("Type must be 'allow', 'deny', 'whitelist', or 'blacklist'"),
+			validation.In(shared.IPRuleTypeAllow, shared.IPRuleTypeDeny).Error("Type must be 'allow' or 'deny'"),
 		),
 		validation.Field(&r.IPAddress,
 			validation.Required.Error("IP address is required"),
-			is.IPv4.Error("Invalid IPv4 address format"),
+			validation.By(ipOrCIDR),
 			validation.Length(1, 50).Error("IP address must be between 1 and 50 characters"),
 		),
 		validation.Field(&r.Status,
@@ -35,11 +50,11 @@ func (r IPRestrictionRuleUpdateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.Type,
 			validation.Required.Error("Type is required"),
-			validation.In(shared.IPRuleTypeAllow, shared.IPRuleTypeDeny, shared.IPRuleTypeWhitelist, shared.IPRuleTypeBlacklist).Error("Type must be 'allow', 'deny', 'whitelist', or 'blacklist'"),
+			validation.In(shared.IPRuleTypeAllow, shared.IPRuleTypeDeny).Error("Type must be 'allow' or 'deny'"),
 		),
 		validation.Field(&r.IPAddress,
 			validation.Required.Error("IP address is required"),
-			is.IPv4.Error("Invalid IPv4 address format"),
+			validation.By(ipOrCIDR),
 			validation.Length(1, 50).Error("IP address must be between 1 and 50 characters"),
 		),
 		validation.Field(&r.Status,
@@ -62,7 +77,7 @@ func (r IPRestrictionRuleUpdateStatusRequestDTO) Validate() error {
 func (f IPRestrictionRuleFilterDTO) Validate() error {
 	return validation.ValidateStruct(&f,
 		validation.Field(&f.Type,
-			validation.When(f.Type != nil, validation.In(shared.IPRuleTypeAllow, shared.IPRuleTypeDeny, shared.IPRuleTypeWhitelist, shared.IPRuleTypeBlacklist).Error("Type must be 'allow', 'deny', 'whitelist', or 'blacklist'")),
+			validation.When(f.Type != nil, validation.In(shared.IPRuleTypeAllow, shared.IPRuleTypeDeny).Error("Type must be 'allow' or 'deny'")),
 		),
 		validation.Field(&f.PaginationRequestDTO),
 	)

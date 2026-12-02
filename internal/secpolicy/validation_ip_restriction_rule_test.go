@@ -21,16 +21,29 @@ func TestIPRestrictionRuleCreateRequestDto_Validate(t *testing.T) {
 	})
 
 	t.Run("valid all types", func(t *testing.T) {
-		types := []string{
-			shared.IPRuleTypeAllow,
-			shared.IPRuleTypeDeny,
-			shared.IPRuleTypeWhitelist,
-			shared.IPRuleTypeBlacklist,
-		}
-		for _, ruleType := range types {
+		for _, ruleType := range []string{shared.IPRuleTypeAllow, shared.IPRuleTypeDeny} {
 			d := validIPRuleCreate()
 			d.Type = ruleType
 			assert.NoError(t, d.Validate(), "type: %s", ruleType)
+		}
+	})
+
+	// TEN-021: the table CHECKs type IN ('allow','deny') and stores INET, so the
+	// DTO matches it: legacy type names are refused up front (not a DB 500) and
+	// IPv6 addresses and CIDR ranges are accepted.
+	t.Run("legacy whitelist/blacklist types rejected", func(t *testing.T) {
+		for _, ruleType := range []string{"whitelist", "blacklist"} {
+			d := validIPRuleCreate()
+			d.Type = ruleType
+			require.Error(t, d.Validate(), ruleType)
+		}
+	})
+
+	t.Run("ipv6 and CIDR accepted", func(t *testing.T) {
+		for _, ip := range []string{"2001:db8::1", "203.0.113.0/24", "2001:db8::/32"} {
+			d := validIPRuleCreate()
+			d.IPAddress = ip
+			assert.NoError(t, d.Validate(), ip)
 		}
 	})
 
@@ -61,12 +74,6 @@ func TestIPRestrictionRuleCreateRequestDto_Validate(t *testing.T) {
 	t.Run("invalid ip_address format", func(t *testing.T) {
 		d := validIPRuleCreate()
 		d.IPAddress = "not-an-ip"
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("ipv6 address rejected", func(t *testing.T) {
-		d := validIPRuleCreate()
-		d.IPAddress = "2001:db8::1"
 		require.Error(t, d.Validate())
 	})
 

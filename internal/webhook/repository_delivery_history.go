@@ -132,8 +132,10 @@ func (r *deliveryHistoryRepository) UpdateAttempt(deliveryHistoryID int64, attem
 }
 
 func (r *deliveryHistoryRepository) DeleteOlderThan(cutoff time.Time) (int64, error) {
-	result := r.DB().Where("created_at < ? AND final_status IN ?", cutoff, []string{"success", "dead_letter"}).Delete(&DeliveryHistory{})
-	return result.RowsAffected, result.Error
+	// Every status ages out: retries end long before the retention window, and
+	// keeping failed or abandoned pending rows grew the table forever (DAT-010).
+	return database.DeleteInBatches(r.DB(), &DeliveryHistory{}, "delivery_history_id", database.CleanupBatchSize,
+		"created_at < ?", cutoff)
 }
 
 func (r *deliveryHistoryRepository) DeleteBySubjectUUID(subjectUUID uuid.UUID) (int64, error) {

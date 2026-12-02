@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/app"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
@@ -18,6 +19,7 @@ import (
 var (
 	startRetentionRunner       = authevent.StartRetentionRunner
 	startTenantRetentionRunner = tenant.StartRetentionRunner
+	startHistoryRetention      = auditlog.StartHistoryRetentionRunner
 	startSigningKeySync        = oauth.StartSigningKeySync
 	startSecretRefreshRunner   = runner.StartSecretRefreshRunner
 	startCleanupRunner         = oauth.StartCleanupRunner
@@ -31,6 +33,8 @@ func startBackgroundWorkers(ctx context.Context, application *app.App, serverApp
 	// Retention runs periodically and exits when ctx is cancelled.
 	go startRetentionRunner(ctx, application.AuthEventService, application.DB, authevent.DefaultRetentionPeriod, authevent.DefaultRetentionInterval)
 	go startTenantRetentionRunner(ctx, application.DB, tenant.DefaultTenantRetentionPeriod, tenant.DefaultTenantRetentionInterval)
+	// Audit/history tables age out by each tenant's audit retention (DAT-010).
+	go startHistoryRetention(ctx, application.DB, auditlog.DefaultHistoryRetentionInterval)
 
 	// Ephemeral-row cleanup runs at 5-minute intervals to prevent unbounded
 	// growth of short-lived tables (OAuth codes, tokens, challenges, OTPs, etc.).

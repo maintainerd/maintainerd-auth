@@ -34,6 +34,10 @@ BEGIN
     IF COALESCE(current_setting('maintainerd.allow_oauth_token_exchange_delete', true), '') = 'tenant_delete' THEN
         RETURN COALESCE(NEW, OLD);
     END IF;
+    -- History retention (auditlog.PurgeExpiredHistory) may only DELETE (DAT-010).
+    IF TG_OP = 'DELETE' AND COALESCE(current_setting('maintainerd.allow_oauth_token_exchange_delete', true), '') = 'retention' THEN
+        RETURN OLD;
+    END IF;
     RAISE EXCEPTION 'oauth_token_exchanges rows are immutable';
 END;
 $$ LANGUAGE plpgsql;

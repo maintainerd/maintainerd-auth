@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -166,6 +167,14 @@ func (r *userLockoutRepository) ClearLockout(ctx context.Context, tenantID int64
 			"last_locked_at": nil,
 			"last_failed_at": nil,
 		}).Error
+}
+
+// DeleteStale hard-deletes rows that are not locked (permanently or by a
+// running timed lock) and were last written before the cutoff. Permanent locks
+// stay for an admin; recent rows keep their failure window and escalation level.
+func (r *userLockoutRepository) DeleteStale(before time.Time) (int64, error) {
+	return database.DeleteInBatches(r.db, &UserLockout{}, "user_lockout_id", database.CleanupBatchSize,
+		"locked = false AND (locked_until IS NULL OR locked_until < ?) AND updated_at < ?", before, before)
 }
 
 // ResetExpiredLockouts clears timed locks whose expiry has passed. Permanent

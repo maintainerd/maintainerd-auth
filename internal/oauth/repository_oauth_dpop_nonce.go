@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"time"
 
 	"gorm.io/gorm"
@@ -38,6 +39,8 @@ func (r *oauthDPoPNonceRepository) ConsumeNonce(nonce string) (bool, error) {
 }
 
 func (r *oauthDPoPNonceRepository) DeleteExpired() (int64, error) {
-	result := r.db.Where("expires_at < ?", time.Now()).Delete(&OAuthDPoPNonce{})
-	return result.RowsAffected, result.Error
+	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
+	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
+	return database.DeleteInBatches(r.db, &OAuthDPoPNonce{}, "oauth_dpop_nonce_id", database.CleanupBatchSize,
+		"expires_at < ?", time.Now())
 }

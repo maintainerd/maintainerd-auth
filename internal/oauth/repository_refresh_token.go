@@ -162,21 +162,10 @@ func (r *oauthRefreshTokenRepository) UpdateLastUsed(tokenID int64) error {
 // DeleteExpired removes refresh tokens that expired before the given cutoff.
 // Returns the number of rows deleted.
 func (r *oauthRefreshTokenRepository) DeleteExpired(before time.Time) (int64, error) {
-	var total int64
-	for {
-		result := r.DB().
-			Where("expires_at < ?", before).
-			Limit(10000).
-			Delete(&OAuthRefreshToken{})
-		if result.Error != nil {
-			return total, result.Error
-		}
-		if result.RowsAffected == 0 {
-			break
-		}
-		total += result.RowsAffected
-	}
-	return total, nil
+	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
+	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
+	return database.DeleteInBatches(r.DB(), &OAuthRefreshToken{}, "oauth_refresh_token_id", database.CleanupBatchSize,
+		"expires_at < ?", before)
 }
 
 // CountByUserAndClient returns the total number of active refresh tokens for

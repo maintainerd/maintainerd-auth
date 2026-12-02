@@ -35,6 +35,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_user_lockouts_tenant_identifier
     ON user_lockouts (tenant_id, identifier);
 CREATE INDEX IF NOT EXISTS idx_user_lockouts_user_id
     ON user_lockouts (user_id) WHERE user_id IS NOT NULL;
+-- Stale-row cleanup (authn DeleteStale, DAT-010) scans idle unlocked rows.
+CREATE INDEX IF NOT EXISTS idx_user_lockouts_stale
+    ON user_lockouts (updated_at) WHERE locked = false;
 CREATE INDEX IF NOT EXISTS idx_user_lockouts_locked_until
     ON user_lockouts (locked_until) WHERE locked_until IS NOT NULL;
 `).Error

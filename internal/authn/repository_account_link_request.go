@@ -26,6 +26,9 @@ type AccountLinkRequestRepository interface {
 	MarkUsed(id int64, at time.Time) (int64, error)
 	// ExpireStale marks pending requests whose expires_at has passed as expired.
 	ExpireStale(now time.Time) (int64, error)
+	// DeleteExpired hard-deletes requests (any status) that expired before
+	// the cutoff; they hold the upstream email and claims (DAT-010).
+	DeleteExpired(before time.Time) (int64, error)
 }
 
 type accountLinkRequestRepository struct {
@@ -63,6 +66,11 @@ func (r *accountLinkRequestRepository) ExpireStale(now time.Time) (int64, error)
 		Where("status = ? AND expires_at < ?", "pending", now).
 		Update("status", "expired")
 	return result.RowsAffected, result.Error
+}
+
+func (r *accountLinkRequestRepository) DeleteExpired(before time.Time) (int64, error) {
+	return database.DeleteInBatches(r.DB(), &AccountLinkRequest{}, "account_link_request_id", database.CleanupBatchSize,
+		"expires_at < ?", before)
 }
 
 func (r *accountLinkRequestRepository) MarkConfirmed(id int64, at time.Time) error {

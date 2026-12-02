@@ -413,6 +413,9 @@ type UserLockoutRepository interface {
 	IsLocked(ctx context.Context, tenantID int64, identifier string) (bool, error)
 	ClearLockout(ctx context.Context, tenantID int64, identifier string) error
 	ResetExpiredLockouts() (int64, error)
+	// DeleteStale removes unlocked rows untouched since before, so one row per
+	// identifier an attacker typed does not stay forever (DAT-010).
+	DeleteStale(before time.Time) (int64, error)
 }
 
 type RegistrationFlowRoleRepository interface {

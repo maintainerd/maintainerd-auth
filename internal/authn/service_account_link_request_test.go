@@ -54,6 +54,7 @@ func (m *mockAccountLinkRepo) MarkUsed(id int64, at time.Time) (int64, error) {
 	}
 	return 1, nil
 }
+func (m *mockAccountLinkRepo) DeleteExpired(time.Time) (int64, error) { return 0, nil }
 func (m *mockAccountLinkRepo) ExpireStale(now time.Time) (int64, error) {
 	if m.expireStaleFn != nil {
 		return m.expireStaleFn(now)

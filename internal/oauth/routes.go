@@ -58,6 +58,11 @@ func OAuthPublicRoute(
 	if authorizeHandler != nil && parHandler != nil {
 		authorizeHandler.AttachPARService(parHandler.parService)
 	}
+	// Token exchange is a grant of the same token endpoint: same DPoP proof
+	// replay store (OAU-038).
+	if tokenExchangeHandler != nil && tokenHandler != nil {
+		tokenExchangeHandler.dpopStore = tokenHandler.dpopStore
+	}
 
 	r.Route("/oauth", func(r chi.Router) {
 		r.Use(middleware.RequestSizeLimitMiddleware(1024 * 1024))

@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"crypto/subtle"
 	"time"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
@@ -219,6 +220,20 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		return nil, apperror.NewOAuthInvalidGrant("subject_token is invalid or expired")
 	}
 	accessTokenOpts.AccessTokenTTL = time.Duration(expiresIn) * time.Second
+	// A DPoP-bound subject token stays bound: the exchange needs a proof over the
+	// same key, and the new token is bound to it, or a stolen DPoP token could
+	// be laundered into a bearer one (OAU-038).
+	tokenType := "Bearer"
+	if cnf, ok := claims["cnf"].(map[string]any); ok {
+		if jkt, _ := cnf["jkt"].(string); jkt != "" {
+			if subtle.ConstantTimeCompare([]byte(jkt), []byte(req.DPoPThumbprint)) != 1 {
+				span.SetStatus(codes.Error, "dpop proof missing or for another key")
+				return nil, apperror.NewOAuthInvalidGrant("subject_token is bound to a DPoP key; a DPoP proof with that key is required")
+			}
+			accessTokenOpts.DPoPThumbprint = jkt
+			tokenType = "DPoP"
+		}
+	}
 	accessTokenOpts.AMR = amrClaimValues(claims["amr"])
 	if acr, ok := claims["acr"].(string); ok {
 		accessTokenOpts.ACR = acr
@@ -297,7 +312,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	return &OAuthTokenExchangeResponseDTO{
 		AccessToken:     newToken,
 		IssuedTokenType: issuedTokenType,
-		TokenType:       "Bearer",
+		TokenType:       tokenType,
 		ExpiresIn:       expiresIn,
 		Scope:           scope,
 	}, nil

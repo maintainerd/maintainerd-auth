@@ -26,7 +26,7 @@ func (TenantMember) TableName() string {
 
 func (t *TenantMember) BeforeCreate(_ *gorm.DB) error {
 	if t.TenantMemberUUID == uuid.Nil {
-		t.TenantMemberUUID = uuid.New()
+		t.TenantMemberUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

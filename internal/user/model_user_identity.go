@@ -34,7 +34,7 @@ func (UserIdentity) TableName() string {
 
 func (ui *UserIdentity) BeforeCreate(tx *gorm.DB) (err error) {
 	if ui.UserIdentityUUID == uuid.Nil {
-		ui.UserIdentityUUID = uuid.New()
+		ui.UserIdentityUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

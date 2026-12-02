@@ -28,7 +28,7 @@ func (UserMFATOTPSecret) TableName() string { return "user_mfa_totp_secrets" }
 
 func (s *UserMFATOTPSecret) BeforeCreate(tx *gorm.DB) error {
 	if s.TOTPSecretUUID == uuid.Nil {
-		s.TOTPSecretUUID = uuid.New()
+		s.TOTPSecretUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

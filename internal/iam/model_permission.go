@@ -32,7 +32,7 @@ func (Permission) TableName() string {
 
 func (p *Permission) BeforeCreate(_ *gorm.DB) error {
 	if p.PermissionUUID == uuid.Nil {
-		p.PermissionUUID = uuid.New()
+		p.PermissionUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

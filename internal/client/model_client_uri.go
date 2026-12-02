@@ -30,7 +30,7 @@ func (ClientURI) TableName() string {
 
 func (acu *ClientURI) BeforeCreate(tx *gorm.DB) (err error) {
 	if acu.ClientURIUUID == uuid.Nil {
-		acu.ClientURIUUID = uuid.New()
+		acu.ClientURIUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

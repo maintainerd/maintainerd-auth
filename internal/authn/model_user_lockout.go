@@ -31,7 +31,7 @@ func (UserLockout) TableName() string { return "user_lockouts" }
 
 func (l *UserLockout) BeforeCreate(_ *gorm.DB) error {
 	if l.UserLockoutUUID == uuid.Nil {
-		l.UserLockoutUUID = uuid.New()
+		l.UserLockoutUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

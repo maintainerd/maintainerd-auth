@@ -44,7 +44,7 @@ func (RegistrationFlow) TableName() string {
 
 func (flow *RegistrationFlow) BeforeCreate(tx *gorm.DB) error {
 	if flow.RegistrationFlowUUID == uuid.Nil {
-		flow.RegistrationFlowUUID = uuid.New()
+		flow.RegistrationFlowUUID = uuid.Must(uuid.NewV7())
 	}
 	if flow.Status == "" {
 		flow.Status = shared.StatusActive

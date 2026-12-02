@@ -25,7 +25,7 @@ func (RolePermission) TableName() string {
 
 func (rp *RolePermission) BeforeCreate(tx *gorm.DB) (err error) {
 	if rp.RolePermissionUUID == uuid.Nil {
-		rp.RolePermissionUUID = uuid.New()
+		rp.RolePermissionUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

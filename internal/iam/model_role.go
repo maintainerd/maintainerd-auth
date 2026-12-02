@@ -32,7 +32,7 @@ func (Role) TableName() string {
 
 func (r *Role) BeforeCreate(_ *gorm.DB) error {
 	if r.RoleUUID == uuid.Nil {
-		r.RoleUUID = uuid.New()
+		r.RoleUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

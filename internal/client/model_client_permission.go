@@ -25,7 +25,7 @@ func (ClientPermission) TableName() string {
 
 func (acp *ClientPermission) BeforeCreate(tx *gorm.DB) (err error) {
 	if acp.ClientPermissionUUID == uuid.Nil {
-		acp.ClientPermissionUUID = uuid.New()
+		acp.ClientPermissionUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

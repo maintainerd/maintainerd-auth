@@ -23,7 +23,7 @@ func (EventRoute) TableName() string { return "event_routes" }
 
 func (er *EventRoute) BeforeCreate(tx *gorm.DB) error {
 	if er.EventRouteUUID == uuid.Nil {
-		er.EventRouteUUID = uuid.New()
+		er.EventRouteUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

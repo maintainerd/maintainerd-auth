@@ -26,7 +26,7 @@ func (OAuthTokenRevocation) TableName() string {
 
 func (r *OAuthTokenRevocation) BeforeCreate(tx *gorm.DB) (err error) {
 	if r.OAuthTokenRevocationUUID == uuid.Nil {
-		r.OAuthTokenRevocationUUID = uuid.New()
+		r.OAuthTokenRevocationUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

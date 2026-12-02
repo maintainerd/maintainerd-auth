@@ -40,7 +40,7 @@ func (Profile) TableName() string {
 
 func (p *Profile) BeforeCreate(tx *gorm.DB) (err error) {
 	if p.ProfileUUID == uuid.Nil {
-		p.ProfileUUID = uuid.New()
+		p.ProfileUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

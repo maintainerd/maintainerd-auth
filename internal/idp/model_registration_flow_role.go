@@ -23,7 +23,7 @@ func (RegistrationFlowRole) TableName() string {
 
 func (sfr *RegistrationFlowRole) BeforeCreate(tx *gorm.DB) error {
 	if sfr.RegistrationFlowRoleUUID == uuid.Nil {
-		sfr.RegistrationFlowRoleUUID = uuid.New()
+		sfr.RegistrationFlowRoleUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

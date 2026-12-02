@@ -56,7 +56,7 @@ func (User) TableName() string {
 
 func (u *User) BeforeCreate(tx *gorm.DB) (err error) {
 	if u.UserUUID == uuid.Nil {
-		u.UserUUID = uuid.New()
+		u.UserUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

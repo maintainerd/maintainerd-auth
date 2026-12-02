@@ -21,7 +21,7 @@ func (UserMFABackupCode) TableName() string { return "user_mfa_backup_codes" }
 
 func (b *UserMFABackupCode) BeforeCreate(tx *gorm.DB) error {
 	if b.BackupCodeUUID == uuid.Nil {
-		b.BackupCodeUUID = uuid.New()
+		b.BackupCodeUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

@@ -32,7 +32,7 @@ func (EmailTemplate) TableName() string {
 
 func (e *EmailTemplate) BeforeCreate(tx *gorm.DB) (err error) {
 	if e.EmailTemplateUUID == uuid.Nil {
-		e.EmailTemplateUUID = uuid.New()
+		e.EmailTemplateUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

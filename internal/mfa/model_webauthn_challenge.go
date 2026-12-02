@@ -26,7 +26,7 @@ func (WebAuthnChallenge) TableName() string {
 
 func (c *WebAuthnChallenge) BeforeCreate(tx *gorm.DB) (err error) {
 	if c.WebAuthnChallengeUUID == uuid.Nil {
-		c.WebAuthnChallengeUUID = uuid.New()
+		c.WebAuthnChallengeUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

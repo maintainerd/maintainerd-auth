@@ -31,7 +31,7 @@ func (SMSTemplate) TableName() string {
 
 func (s *SMSTemplate) BeforeCreate(tx *gorm.DB) (err error) {
 	if s.SMSTemplateUUID == uuid.Nil {
-		s.SMSTemplateUUID = uuid.New()
+		s.SMSTemplateUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

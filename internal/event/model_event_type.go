@@ -25,7 +25,7 @@ func (EventType) TableName() string { return "event_types" }
 
 func (e *EventType) BeforeCreate(tx *gorm.DB) error {
 	if e.EventTypeUUID == uuid.Nil {
-		e.EventTypeUUID = uuid.New()
+		e.EventTypeUUID = uuid.Must(uuid.NewV7())
 	}
 	return nil
 }

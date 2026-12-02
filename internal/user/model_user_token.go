@@ -42,7 +42,7 @@ func (UserToken) TableName() string {
 
 func (ut *UserToken) BeforeCreate(tx *gorm.DB) (err error) {
 	if ut.UserTokenUUID == uuid.Nil {
-		ut.UserTokenUUID = uuid.New()
+		ut.UserTokenUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

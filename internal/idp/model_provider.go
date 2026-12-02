@@ -109,7 +109,7 @@ func (IdentityProviderEmailDomain) TableName() string {
 
 func (d *IdentityProviderEmailDomain) BeforeCreate(tx *gorm.DB) (err error) {
 	if d.IdentityProviderEmailDomainUUID == uuid.Nil {
-		d.IdentityProviderEmailDomainUUID = uuid.New()
+		d.IdentityProviderEmailDomainUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }
@@ -130,14 +130,14 @@ func (IdentityProviderAllowedAudience) TableName() string {
 
 func (a *IdentityProviderAllowedAudience) BeforeCreate(tx *gorm.DB) (err error) {
 	if a.IdentityProviderAllowedAudienceUUID == uuid.Nil {
-		a.IdentityProviderAllowedAudienceUUID = uuid.New()
+		a.IdentityProviderAllowedAudienceUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }
 
 func (ip *IdentityProvider) BeforeCreate(tx *gorm.DB) (err error) {
 	if ip.IdentityProviderUUID == uuid.Nil {
-		ip.IdentityProviderUUID = uuid.New()
+		ip.IdentityProviderUUID = uuid.Must(uuid.NewV7())
 	}
 	return
 }

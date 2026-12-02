@@ -42,7 +42,7 @@ func (ManagementAuditLog) TableName() string {
 
 func (m *ManagementAuditLog) BeforeCreate(_ *gorm.DB) error {
 	if m.ManagementAuditLogUUID == uuid.Nil {
-		m.ManagementAuditLogUUID = uuid.New()
+		m.ManagementAuditLogUUID = uuid.Must(uuid.NewV7())
 	}
 	if len(m.Changes) == 0 {
 		m.Changes = datatypes.JSON("{}")

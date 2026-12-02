@@ -83,15 +83,29 @@ type OAuthClientCredentials struct {
 	ClientSecret        string
 	ClientAssertionType string
 	ClientAssertion     string
+	// MultipleMethods is true when the request used more than one client
+	// authentication method; RFC 6749 §2.3 forbids it.
+	MultipleMethods bool
 }
 
-// extractOAuthClientCredentials resolves client_id / client_secret from either
-// HTTP Basic auth (RFC 6749 §2.3.1) or the request body form fields.
+// extractOAuthClientCredentials is the one place every endpoint reads client
+// credentials from: HTTP Basic (RFC 6749 §2.3.1), the body client_id /
+// client_secret, or a client_assertion (RFC 7523) — all of them, so a
+// private_key_jwt client can use every endpoint (OAU-017).
 func extractOAuthClientCredentials(r *http.Request, clientID, clientSecret string) OAuthClientCredentials {
-	if id, secret, ok := r.BasicAuth(); ok {
-		return OAuthClientCredentials{ClientID: id, ClientSecret: secret}
+	creds := OAuthClientCredentials{
+		ClientID:            clientID,
+		ClientSecret:        clientSecret,
+		ClientAssertionType: r.FormValue("client_assertion_type"),
+		ClientAssertion:     r.FormValue("client_assertion"),
 	}
-	return OAuthClientCredentials{ClientID: clientID, ClientSecret: clientSecret}
+	if id, secret, ok := parseBasicAuth(r); ok {
+		creds.MultipleMethods = clientSecret != "" || creds.ClientAssertion != ""
+		creds.ClientID, creds.ClientSecret = id, secret
+		return creds
+	}
+	creds.MultipleMethods = clientSecret != "" && creds.ClientAssertion != ""
+	return creds
 }
 
 // writeOAuthValidationError answers a parameter failure on a protocol endpoint

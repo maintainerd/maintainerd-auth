@@ -132,3 +132,60 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 type allowAudience struct{}
 
 func (allowAudience) VerifyClientAudience(int64, int64, string) error { return nil }
+
+// IAM-017: tenant 2 registers a rule overlapping tenant 1's. Without a tenant
+// signal the exchange is refused as ambiguous; naming tenant 1's client_id
+// considers only that client's federations, so tenant 2's rule is ignored.
+func TestExchangeWorkloadToken_ClientIDSelectsTheTenant(t *testing.T) {
+	issuer, sign := workloadIssuer(t)
+	withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New(), 2: uuid.New()})
+
+	origMint := wifGenerateAccessToken
+	t.Cleanup(func() { wifGenerateAccessToken = origMint })
+	wifGenerateAccessToken = func(context.Context, string, string, string, string, string, string, *jwt.AccessTokenOptions) (string, error) {
+		return "minted-token", nil
+	}
+
+	subjectToken := sign(jwtlib.MapClaims{
+		"iss": issuer, "aud": "https://auth.example.com",
+		"sub": "repo:victim-org/app:ref:refs/heads/main",
+		"iat": time.Now().Unix(), "exp": time.Now().Add(5 * time.Minute).Unix(),
+	})
+	feds := []WorkloadIdentityFederation{
+		{WorkloadIdentityFederationID: 1, WorkloadIdentityFederationUUID: uuid.New(), TenantID: 1, ClientID: 11,
+			IssuerURL: issuer, Audience: "https://auth.example.com", SubjectClaim: "sub", SubjectPattern: "repo:victim-org/app:*"},
+		{WorkloadIdentityFederationID: 2, WorkloadIdentityFederationUUID: uuid.New(), TenantID: 2, ClientID: 22,
+			IssuerURL: issuer, Audience: "https://auth.example.com", SubjectClaim: "sub", SubjectPattern: "repo:victim-org/*"},
+	}
+	exchange := func(t *testing.T, clientID string, queries int) (*WorkloadExchangeResult, string) {
+		t.Helper()
+		sqlDB, mock, err := sqlmock.New()
+		require.NoError(t, err)
+		db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+		require.NoError(t, err)
+		for i := 0; i < queries; i++ {
+			mock.ExpectQuery(`SELECT .* FROM "clients"`).WillReturnRows(
+				sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
+					AddRow(11, uuid.New(), 1, "ci", "victim-ci", "active"))
+		}
+		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: feds}, nil, allowAudience{}, nil)
+		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{ClientID: clientID, SubjectToken: subjectToken})
+		if oerr != nil {
+			return res, oerr.Description
+		}
+		return res, ""
+	}
+
+	t.Run("no client_id: ambiguous across tenants, refused", func(t *testing.T) {
+		res, desc := exchange(t, "", 0)
+		assert.Nil(t, res)
+		assert.Contains(t, desc, "more than one tenant")
+	})
+
+	t.Run("client_id names tenant 1: the other tenant's rule is ignored", func(t *testing.T) {
+		res, desc := exchange(t, "victim-ci", 2)
+		require.Empty(t, desc)
+		require.NotNil(t, res)
+		assert.Equal(t, "minted-token", res.AccessToken)
+	})
+}

@@ -96,6 +96,7 @@ func newOAuthWorkloadIdentityExchanger(service federation.WorkloadIdentityFedera
 
 func (a *oauthWorkloadIdentityExchanger) ExchangeWorkloadToken(ctx context.Context, in oauth.WorkloadTokenExchangeInput) (*oauth.WorkloadTokenExchangeResult, *apperror.OAuthError) {
 	result, oerr := a.service.ExchangeWorkloadToken(ctx, federation.WorkloadExchangeInput{
+		ClientID:     in.ClientID,
 		SubjectToken: in.SubjectToken,
 		Scope:        in.Scope,
 		Audience:     in.Audience,

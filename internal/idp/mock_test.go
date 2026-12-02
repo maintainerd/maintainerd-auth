@@ -445,9 +445,16 @@ type mockUserRepo struct {
 	findByEmailFn            func(string) (*User, error)
 	findByEmailAndTenantIDFn func(string, int64) (*User, error)
 	createFn                 func(*User) (*User, error)
+	findByUsernameFn         func(string, int64) (*User, error)
 }
 
 func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
+func (m *mockUserRepo) FindByUsernameAndTenantID(username string, tenantID int64) (*User, error) {
+	if m.findByUsernameFn != nil {
+		return m.findByUsernameFn(username, tenantID)
+	}
+	return nil, nil
+}
 func (m *mockUserRepo) Create(e *User) (*User, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

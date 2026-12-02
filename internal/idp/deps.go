@@ -57,12 +57,15 @@ type UserIdentity struct {
 func (UserIdentity) TableName() string { return "user_identities" }
 
 type User struct {
-	UserID          int64 `gorm:"column:user_id;primaryKey"`
-	UserUUID        uuid.UUID
-	TenantID        int64
-	Username        string
-	Fullname        string `gorm:"-"`
-	Email           string
+	UserID   int64 `gorm:"column:user_id;primaryKey"`
+	UserUUID uuid.UUID
+	TenantID int64
+	Username string
+	Fullname string `gorm:"-"`
+	// An upstream with no email is stored as NULL, not '': uq_users_tenant_email
+	// only exempts NULL, so '' made the second emailless JIT user collide with
+	// the first (IDP-013).
+	Email           string `gorm:"default:null"`
 	Phone           string
 	Password        *string
 	IsEmailVerified bool
@@ -178,6 +181,9 @@ type UserRepository interface {
 	FindByUUID(uuid any, preloads ...string) (*User, error)
 	FindByID(id any, preloads ...string) (*User, error)
 	FindByEmailAndTenantID(email string, tenantID int64) (*User, error)
+	// FindByUsernameAndTenantID returns the user holding username in the
+	// tenant, or nil.
+	FindByUsernameAndTenantID(username string, tenantID int64) (*User, error)
 }
 
 type UserIdentityRepository interface {

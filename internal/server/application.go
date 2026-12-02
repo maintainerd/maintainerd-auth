@@ -15,6 +15,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -107,4 +108,7 @@ type Application struct {
 	AccountLinkService                authn.AccountLinkRequestService
 	OAuthDPoPNonceRepo                oauth.OAuthDPoPNonceRepository
 	DPoPRequirementResolver           oauth.DPoPRequirementResolver
+	// TenantGateResolver keys the pre-auth IP, maintenance and status gates on
+	// the tenant a request authenticates against (TEN-001).
+	TenantGateResolver middleware.TenantGateResolver
 }

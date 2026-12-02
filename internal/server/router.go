@@ -173,33 +173,33 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	// an authorize flow or keep using its account pages, not merely be stopped at
 	// the login form.
 	tenantStatusGate := securityMiddleware.AuthEndpointTenantStatusMiddleware(
-		&tenantSlugResolverAdapter{svc: application.TenantService},
+		application.TenantGateResolver,
 	)
 	tenantRuntimeMiddleware := []securityMiddleware.Middleware{tenantMaintenance, tenantIPRestriction, tenantRateLimit, tenantStatusGate}
 
 	// Pre-auth IP restriction for the credential surface (login, register,
-	// password reset, SMS, magic link). Keyed on the request's subdomain tenant
-	// (never the request body), so a tenant's "authenticate only from these IPs"
-	// policy is actually enforced at the point of authentication. Fails closed
-	// per-tenant when a resolved tenant's rules cannot be loaded.
+	// password reset, SMS, magic link, recovery, OAuth). Keyed on the tenant the
+	// request authenticates against (its client_id) and its subdomain tenant, so
+	// a tenant's "authenticate only from these IPs" policy holds from any host
+	// (TEN-001). Fails closed when a tenant or its rules cannot be loaded.
 	authEndpointIPRestriction := securityMiddleware.AuthEndpointIPRestrictionMiddleware(
 		&ipRestrictionAdapter{repo: application.IPRestrictionRuleRepo},
-		&tenantSlugResolverAdapter{svc: application.TenantService},
+		application.TenantGateResolver,
 	)
 
 	// Pre-auth maintenance gate for the credential surface: an end-user cannot
-	// authenticate while their tenant is in a maintenance window (keyed on the
-	// subdomain tenant; identity surface only, so console/admin logins stay open).
+	// authenticate while their tenant is in a maintenance window (keyed like the
+	// IP gate; the console client and console host stay open for operators).
 	authEndpointMaintenance := securityMiddleware.AuthEndpointMaintenanceMiddleware(
 		application.TenantSettingService,
-		&tenantSlugResolverAdapter{svc: application.TenantService},
+		application.TenantGateResolver,
 	)
 
 	// Pre-auth tenant lifecycle gate: a suspended/inactive tenant cannot mint a
-	// session. Same scoping as the maintenance gate (identity surface only) so
-	// operators keep console access to the tenant they need to reactivate.
+	// session. Same scoping as the maintenance gate so operators keep console
+	// access to the tenant they need to reactivate.
 	authEndpointTenantStatus := securityMiddleware.AuthEndpointTenantStatusMiddleware(
-		&tenantSlugResolverAdapter{svc: application.TenantService},
+		application.TenantGateResolver,
 	)
 
 	mountCommonMiddleware(r)
@@ -294,7 +294,17 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			authn.AccountLinkConfirmRoute(cookieAuth, h.accountLink, userProvider, application.Cache, tenantRuntimeMiddleware...)
 		})
 
-		oauth.OAuthPublicRoute(api, h.oauthAuthorize, h.oauthConnections, h.oauthToken, h.oauthTokenExchange, h.oauthConsent, h.oauthUserInfo, h.oauthPAR, h.oauthDevice, h.oauthSession, h.oauthCIBA, h.oauthRegister, userProvider, application.Cache, application.ClientService, authRateLimit, tenantRuntimeMiddleware...)
+		// The OAuth surface mints and refreshes tokens on its own (token, PAR,
+		// device authorization, CIBA, authorize), so it sits behind the same
+		// pre-auth tenant gates as the login group. Before, /oauth/token and its
+		// siblings had none, and a suspended or IP-restricted tenant kept issuing
+		// and refreshing tokens (TEN-001).
+		api.Group(func(oa chi.Router) {
+			oa.Use(authEndpointIPRestriction)
+			oa.Use(authEndpointMaintenance)
+			oa.Use(authEndpointTenantStatus)
+			oauth.OAuthPublicRoute(oa, h.oauthAuthorize, h.oauthConnections, h.oauthToken, h.oauthTokenExchange, h.oauthConsent, h.oauthUserInfo, h.oauthPAR, h.oauthDevice, h.oauthSession, h.oauthCIBA, h.oauthRegister, userProvider, application.Cache, application.ClientService, authRateLimit, tenantRuntimeMiddleware...)
+		})
 
 		// Federation HRD (public, no cookie auth)
 		idp.FederationPublicRoute(api, h.federation)
@@ -355,44 +365,6 @@ func (a *stepUpTTLAdapter) StepUpTTLSecondsByTenant(ctx context.Context, tenantI
 
 type ipRestrictionAdapter struct {
 	repo secpolicy.IPRestrictionRuleRepository
-}
-
-// tenantSlugResolverAdapter resolves a subdomain slug to its tenant ID for the
-// pre-auth IP-restriction middleware. It returns ok=false (not an error) when
-// the slug names no tenant, so the middleware treats "unknown tenant" as
-// "nothing to enforce" rather than a load failure.
-type tenantSlugResolverAdapter struct {
-	svc tenant.TenantService
-}
-
-func (a *tenantSlugResolverAdapter) ResolveTenantIDBySlug(ctx context.Context, slug string) (int64, bool, error) {
-	if a.svc == nil || slug == "" {
-		return 0, false, nil
-	}
-	res, err := a.svc.GetByName(ctx, slug)
-	if err != nil {
-		return 0, false, err
-	}
-	if res == nil {
-		return 0, false, nil
-	}
-	return res.TenantID, true, nil
-}
-
-// ResolveTenantStatusBySlug backs the pre-auth tenant-status gate. Same
-// ok=false-for-unknown-slug contract as ResolveTenantIDBySlug.
-func (a *tenantSlugResolverAdapter) ResolveTenantStatusBySlug(ctx context.Context, slug string) (string, bool, error) {
-	if a.svc == nil || slug == "" {
-		return "", false, nil
-	}
-	res, err := a.svc.GetByName(ctx, slug)
-	if err != nil {
-		return "", false, err
-	}
-	if res == nil {
-		return "", false, nil
-	}
-	return res.Status, true, nil
 }
 
 func (a *ipRestrictionAdapter) GetActiveIPRestrictions(ctx context.Context, tenantID int64) ([]securityMiddleware.IPRestriction, error) {

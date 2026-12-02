@@ -18,6 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -108,6 +109,7 @@ type App struct {
 	AccountLinkService                authn.AccountLinkRequestService
 	OAuthDPoPNonceRepo                oauth.OAuthDPoPNonceRepository
 	DPoPRequirementResolver           oauth.DPoPRequirementResolver
+	TenantGateResolver                middleware.TenantGateResolver
 }
 
 // NewApp wires the full dependency graph in two focused steps:
@@ -203,5 +205,6 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		AccountLinkService:                s.accountLinkService,
 		OAuthDPoPNonceRepo:                r.oauthDPoPNonceRepo,
 		DPoPRequirementResolver:           newOAuthDPoPRequirementResolver(db),
+		TenantGateResolver:                newTenantGateResolver(db),
 	}, nil
 }

@@ -1,9 +1,13 @@
 package middleware
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -83,6 +87,103 @@ func ResolveRequestTenantTrusted(r *http.Request) RequestTenant {
 		}
 	}
 	return RequestTenant{}
+}
+
+// GateTenant is one tenant whose policy a pre-auth gate (IP restriction,
+// maintenance, status) enforces for a request.
+type GateTenant struct {
+	ID     int64
+	Status string
+	// Console marks the operator path: the tenant's seeded console client, or
+	// the console host. Status and maintenance never block it, so an operator can
+	// always reach the console to lift them. IP rules still apply.
+	Console bool
+}
+
+// TenantGateResolver maps the tenant identities a request presents to tenants.
+// ok is false when the identity names no tenant. err is a lookup failure, which
+// every gate treats as fail-closed.
+type TenantGateResolver interface {
+	ResolveTenantBySlug(ctx context.Context, slug string) (GateTenant, bool, error)
+	ResolveTenantByClientID(ctx context.Context, clientID string) (GateTenant, bool, error)
+}
+
+type gateTenantsKey struct{}
+
+// gateTenants returns every tenant whose policy governs r: the tenant of each
+// client the request names, plus the tenant of the request host.
+//
+// The tenant a credential endpoint authenticates against comes from the
+// client_id, not the host, so keying the gates on the host alone let any caller
+// off the tenant's subdomain skip them (TEN-001). Handlers read the client_id
+// from different places (HTTP Basic, form body, query, signed-URL query, JSON
+// body), so every candidate is collected and every one is gated: whichever the
+// handler uses is always among them, and naming extra clients can only add
+// policy, never remove it.
+//
+// The result is memoised on the returned request so the next gate does not look
+// it up again.
+func gateTenants(r *http.Request, resolver TenantGateResolver) (*http.Request, []GateTenant, error) {
+	if cached, ok := r.Context().Value(gateTenantsKey{}).([]GateTenant); ok {
+		return r, cached, nil
+	}
+	ctx := r.Context()
+	var tenants []GateTenant
+	for _, id := range requestClientIDs(r) {
+		t, ok, err := resolver.ResolveTenantByClientID(ctx, id)
+		if err != nil {
+			return r, nil, err
+		}
+		if ok {
+			tenants = append(tenants, t)
+		}
+	}
+	if rt := ResolveRequestTenantTrusted(r); rt.OK {
+		t, ok, err := resolver.ResolveTenantBySlug(ctx, rt.Slug)
+		if err != nil {
+			return r, nil, err
+		}
+		if ok {
+			t.Console = rt.Surface == shared.FrontendSurfaceConsole
+			tenants = append(tenants, t)
+		}
+	}
+	return r.WithContext(context.WithValue(ctx, gateTenantsKey{}, tenants)), tenants, nil
+}
+
+// requestClientIDs collects every client_id the request carries, read the same
+// way the handlers read it: HTTP Basic username, query and form values (what
+// r.FormValue / PostFormValue / URL.Query see), and a JSON body's "client_id"
+// (backup-code recovery). The JSON body is restored for the handler.
+func requestClientIDs(r *http.Request) []string {
+	var ids []string
+	if id, _, ok := r.BasicAuth(); ok {
+		ids = append(ids, id)
+	}
+	if r.Body != nil && strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		if b, err := io.ReadAll(r.Body); err == nil {
+			r.Body = io.NopCloser(bytes.NewReader(b))
+			var body struct {
+				ClientID string `json:"client_id"`
+			}
+			// Same decoder the handlers use, so it settles on the same value.
+			if json.NewDecoder(bytes.NewReader(b)).Decode(&body) == nil {
+				ids = append(ids, body.ClientID)
+			}
+		}
+	}
+	// Mirrors r.FormValue (32 MB, as net/http's default); a body that fails to
+	// parse here fails in the handler too.
+	_ = r.ParseMultipartForm(32 << 20)
+	ids = append(ids, r.Form["client_id"]...)
+
+	out := ids[:0]
+	for _, id := range ids {
+		if id = strings.TrimSpace(id); id != "" {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // hostFromOrigin extracts the host component from an Origin header value

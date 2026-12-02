@@ -261,5 +261,9 @@ func TestOAuthTokenExchangeService_Audience(t *testing.T) {
 		claims, err := jwt.ValidateToken(result.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, "https://orders.example.com", claims["aud"])
+		// TST-028: the exchanged token is a resource-server-acceptable access token.
+		access := mintedAccessClaims(t, result.AccessToken)
+		assert.Equal(t, "https://auth.example.com", access["iss"])
+		assert.NotEmpty(t, access["sub"])
 	})
 }

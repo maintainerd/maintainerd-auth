@@ -88,11 +88,15 @@ func mockClientRows() *sqlmock.Rows {
 // with token_endpoint_auth_method "none", and a public client is now required to
 // use PKCE — so it can no longer stand in for flows that legitimately run
 // without a code_challenge.
+//
+// The secret goes in "secret_hash" (Client.SecretHash). It used to be "secret",
+// which maps to no field, so this client could never authenticate and every
+// test using it stopped at invalid_client.
 func mockConfidentialClientRows(t *testing.T) *sqlmock.Rows {
 	t.Helper()
 	return sqlmock.NewRows([]string{
 		"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "display_name",
-		"client_type", "domain", "identifier", "secret", "status",
+		"client_type", "domain", "identifier", "secret_hash", "status",
 		"is_default", "is_system", "token_endpoint_auth_method",
 		"grant_types", "response_types", "access_token_ttl", "refresh_token_ttl",
 		"require_consent", "created_at", "updated_at",
@@ -217,30 +221,39 @@ func TestOAuthTokenService_Exchange(t *testing.T) {
 			&mockOAuthAuthCodeRepo{
 				findByCodeHashFn: func(string) (*OAuthAuthorizationCode, error) {
 					return &OAuthAuthorizationCode{
-						ClientID:    10,
-						TenantID:    1,
-						RedirectURI: "https://example.com/callback",
-						ExpiresAt:   time.Now().Add(time.Minute),
+						OAuthAuthorizationCodeID: 1,
+						ClientID:                 10,
+						UserID:                   1,
+						TenantID:                 1,
+						RedirectURI:              "https://example.com/callback",
+						Scope:                    parseScopeFields("openid offline_access"),
+						ExpiresAt:                time.Now().Add(time.Minute),
 						// No PKCE was used for this authorization.
 					}, nil
 				},
 			},
-			&mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
-			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
+			&mockOAuthRefreshTokenRepo{},
+			&mockUserRepo{findByIDFn: func(_ any, _ ...string) (*User, error) {
+				return &User{UserID: 1, UserUUID: uuid.New(), Email: "test@example.com"}, nil
+			}},
+			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) {
+				return &UserIdentity{Sub: "user-sub"}, nil
+			}},
 			&mockAuthEventService{})
+		initTestJWTKeysService(t)
 
-		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
+		// TST-002 case 7: this used to assert only `if oerr != nil {…}`, and the
+		// fixture could not authenticate, so it never reached the PKCE logic.
+		result, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
 			GrantType:    "authorization_code",
 			Code:         "code123",
 			RedirectURI:  "https://example.com/callback",
 			ClientSecret: testM2MSecret,
 		}, OAuthClientCredentials{ClientID: "my-client", ClientSecret: testM2MSecret})
-		// It may still fail further down on unrelated mock plumbing; it must just
-		// not fail on a missing PKCE verifier.
-		if oerr != nil {
-			assert.NotContains(t, oerr.Description, "code_verifier")
-			assert.NotContains(t, oerr.Description, "PKCE")
-		}
+		require.Nil(t, oerr)
+		assert.NotEmpty(t, result.AccessToken)
+		assert.NotEmpty(t, result.IDToken)
+		assert.NotEmpty(t, result.RefreshToken)
 	})
 
 	// A public client presents no credential at this endpoint, so without PKCE
@@ -1549,6 +1562,12 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 		assert.Equal(t, "Bearer", result.TokenType)
 		assert.Empty(t, result.RefreshToken) // client_credentials grant has no refresh token
 		assert.Empty(t, result.IDToken)
+		// TST-028: the client is the subject and, with no API named, the audience.
+		claims := mintedAccessClaims(t, result.AccessToken)
+		assert.Equal(t, "m2m-client", claims["sub"])
+		assert.Equal(t, "m2m-client", claims["aud"])
+		assert.Equal(t, "m2m-client", claims["client_id"])
+		assert.Equal(t, "https://auth.example.com", claims["iss"])
 	})
 
 	// IAM-023: a failure to READ the client's grants is an outage. Issuing a token

@@ -114,7 +114,7 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 		// the identity app to log the user in.
 		if req.ScreenHint == "signup" {
 			if oerr := h.authorizeService.PrepareAuthorize(r.Context(), req); oerr != nil {
-				oerr.WriteJSON(w)
+				writeAuthorizeError(w, r, req, oerr)
 				return
 			}
 			requestID, bindingSecret, oerr := h.authorizeService.PrepareAuthorizeSignup(r.Context(), req)
@@ -131,7 +131,7 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if oerr := h.authorizeService.PrepareAuthorize(r.Context(), req); oerr != nil {
-			oerr.WriteJSON(w)
+			writeAuthorizeError(w, r, req, oerr)
 			return
 		}
 		apperror.NewOAuthLoginRequired("authentication required").WriteJSON(w)
@@ -140,7 +140,7 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 
 	result, oerr := h.authorizeService.Authorize(r.Context(), req, auth.User.UserID, auth.Tenant.TenantID)
 	if oerr != nil {
-		oerr.WriteJSON(w)
+		writeAuthorizeError(w, r, req, oerr)
 		return
 	}
 
@@ -154,6 +154,20 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 	resp.Success(w, OAuthAuthorizeResponseDTO{
 		RedirectURI: result.RedirectURI,
 	}, "Authorization successful")
+}
+
+// writeAuthorizeError writes oerr, except for a client of another tenant than
+// this login host whose redirect_uri is registered (error_uri set by
+// wrongTenantHost): the hosted login navigates to any redirect_uri it is
+// answered with, so it gets the same request on the client tenant's login host
+// (ECO-002). No code is issued here; the tenant binding still holds. A silent
+// (prompt=none) check and an already consumed PAR request_uri keep the error.
+func writeAuthorizeError(w http.ResponseWriter, r *http.Request, req OAuthAuthorizeRequestDTO, oerr *apperror.OAuthError) {
+	if oerr.Description == clientNotForThisHost && oerr.URI != "" && req.Prompt != "none" && !r.URL.Query().Has("request_uri") {
+		resp.Success(w, OAuthAuthorizeResponseDTO{RedirectURI: oerr.URI + "?" + r.URL.RawQuery}, "Continue on the application's login host")
+		return
+	}
+	oerr.WriteJSON(w)
 }
 
 // resolvePushedRequest consumes an RFC 9126 request_uri and returns the

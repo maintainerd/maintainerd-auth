@@ -30,8 +30,9 @@ func NewOAuthDiscoveryHandler(keySvc KeyRotationService) *OAuthDiscoveryHandler 
 // browser to the advertised URL, so it must be the SPA page, which then calls the
 // API itself (OAU-002).
 //
-// shortcut: always the system-tenant identity host; a non-system tenant's client
-// still needs {tenant}.identity… until discovery can express it (ECO-002).
+// It is the system-tenant identity host for every tenant: the authorize API
+// sends a client of another tenant on to its own {tenant}.identity host
+// (writeAuthorizeError), so one issuer and one discovery document suffice (ECO-002).
 func hostedLoginURL(path string) string {
 	return shared.FrontendURL(shared.FrontendSurfaceIdentity, "", true, path)
 }

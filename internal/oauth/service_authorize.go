@@ -234,6 +234,19 @@ func NewOAuthAuthorizeService(
 // points the integrator at the {tenant}.identity host instead of at a typo.
 const clientNotForThisHost = "client_id is not registered for the tenant of this login host"
 
+// wrongTenantHost refuses a client_id from another tenant than the login host.
+// When redirect_uri is registered for the client, error_uri carries the client
+// tenant's own authorize page, so the hosted login can send the browser there
+// (ECO-002): one issuer and one discovery document serve every tenant, and the
+// RP never needs to know the {tenant}.identity host.
+func wrongTenantHost(client *Client, redirectURI string) *apperror.OAuthError {
+	oerr := apperror.NewOAuthInvalidRequest(clientNotForThisHost)
+	if client.Tenant != nil && validateClientRedirectURI(client, redirectURI) == nil {
+		oerr.URI = shared.FrontendURL(shared.FrontendSurfaceIdentity, client.Tenant.Name, client.Tenant.IsSystem, "/oauth/authorize")
+	}
+	return oerr
+}
+
 // Authorize implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthorizeRequestDTO, userID int64, tenantID int64) (*OAuthAuthorizeResult, *apperror.OAuthError) {
 	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.authorize")
@@ -271,7 +284,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	if requestTenantID, ok := resolveRequestTenantID(ctx); ok {
 		if client.TenantID != requestTenantID {
 			span.SetStatus(codes.Error, "client request-tenant mismatch")
-			return nil, apperror.NewOAuthInvalidRequest(clientNotForThisHost)
+			return nil, wrongTenantHost(client, req.RedirectURI)
 		}
 	} else if client.TenantID != tenantID {
 		span.SetStatus(codes.Error, "client tenant mismatch")
@@ -504,7 +517,7 @@ func (s *oauthAuthorizeService) PrepareAuthorize(ctx context.Context, req OAuthA
 	if requestTenantID, ok := resolveRequestTenantID(ctx); ok {
 		if client.TenantID != requestTenantID {
 			span.SetStatus(codes.Error, "client request-tenant mismatch")
-			return apperror.NewOAuthInvalidRequest(clientNotForThisHost)
+			return wrongTenantHost(client, req.RedirectURI)
 		}
 	}
 	if oerr := s.validateRedirectURI(client, req.RedirectURI); oerr != nil {

@@ -26,10 +26,12 @@ type TenantResponseDTO struct {
 // It includes password policy, registration config, and active branding needed by
 // the login/register/reset-password pages for client-side validation and theming.
 type TenantPublicResponseDTO struct {
-	Name               string                    `json:"name"`
-	DisplayName        string                    `json:"display_name"`
-	Description        string                    `json:"description"`
-	Status             string                    `json:"status"`
+	Name        string `json:"name"`
+	DisplayName string `json:"display_name"`
+	Description string `json:"description"`
+	// No status: the pre-auth gate deliberately answers every unavailable
+	// tenant alike, and an anonymous caller must not learn which tenants are
+	// suspended or inactive from this endpoint either (TEN-025).
 	IsSystem           bool                      `json:"is_system"`
 	IsDefault          bool                      `json:"is_default"`
 	PasswordConfig     *PasswordConfigPublic     `json:"password_config,omitempty"`
@@ -83,7 +85,6 @@ type TenantBootstrapTenantDTO struct {
 	Name        string    `json:"name"`
 	DisplayName string    `json:"display_name"`
 	Description string    `json:"description"`
-	Status      string    `json:"status"`
 	IsSystem    bool      `json:"is_system"`
 }
 

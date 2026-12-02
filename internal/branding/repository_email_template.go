@@ -62,10 +62,13 @@ func (r *emailTemplateRepository) FindByUUIDAndTenantID(emailTemplateUUID uuid.U
 }
 
 // FindByName retrieves an active email template by its name
+// FindByName returns the platform default: the system tenant's active template
+// with that name. It used to match any tenant's row, so a tenant without its own
+// template was mailed another tenant's content (TEN-011).
 func (r *emailTemplateRepository) FindByName(name string) (*EmailTemplate, error) {
 	var template EmailTemplate
 	err := r.DB().
-		Where("name = ? AND status = ?", name, shared.StatusActive).
+		Where("name = ? AND status = ? AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system = true AND deleted_at IS NULL LIMIT 1)", name, shared.StatusActive).
 		First(&template).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

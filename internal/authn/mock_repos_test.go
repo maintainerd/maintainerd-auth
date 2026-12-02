@@ -145,7 +145,8 @@ func (m *mockInviteRepo) MarkAsUsed(id uuid.UUID) error {
 // ---------------------------------------------------------------------------
 
 type mockEmailTemplateRepo struct {
-	findByNameFn func(string) (*branding.EmailTemplate, error)
+	findByNameFn            func(string) (*branding.EmailTemplate, error)
+	findByNameAndTenantIDFn func(string, int64) (*branding.EmailTemplate, error)
 }
 
 func (m *mockEmailTemplateRepo) Create(e *branding.EmailTemplate) (*branding.EmailTemplate, error) {
@@ -187,6 +188,9 @@ func (m *mockEmailTemplateRepo) FindByName(name string) (*branding.EmailTemplate
 	return nil, nil
 }
 func (m *mockEmailTemplateRepo) FindByNameAndTenantID(name string, tenantID int64) (*branding.EmailTemplate, error) {
+	if m.findByNameAndTenantIDFn != nil {
+		return m.findByNameAndTenantIDFn(name, tenantID)
+	}
 	if m.findByNameFn != nil {
 		return m.findByNameFn(name)
 	}

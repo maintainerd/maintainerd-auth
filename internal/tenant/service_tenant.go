@@ -284,6 +284,11 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 		if tenant.IsSystem && (tenant.Name != name || tenant.Status != status) {
 			return apperror.NewValidation("cannot change the system tenant's name or status")
 		}
+		// Lifecycle changes go only through SetStatusByUUID, whose transports
+		// carry the human-actor gate; gRPC UpdateTenant has none (TEN-007).
+		if tenant.Status != status {
+			return apperror.NewValidation("change a tenant's status through the status endpoint")
+		}
 
 		// Check if tenant name is taken by another tenant
 		if tenant.Name != name {

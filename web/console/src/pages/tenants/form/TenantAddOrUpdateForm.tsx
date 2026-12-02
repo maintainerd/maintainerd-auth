@@ -308,7 +308,7 @@ export default function TenantAddOrUpdateForm() {
                       options={STATUS_OPTIONS}
                       value={field.value}
                       onValueChange={field.onChange}
-                      disabled={isLoading}
+                      disabled={isLoading || isEditing}
                       error={errors.status?.message}
                       required
                     />

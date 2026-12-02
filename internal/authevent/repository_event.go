@@ -138,7 +138,9 @@ func (r *authEventRepository) FindPaginated(filter AuthEventRepositoryGetFilter)
 		query = query.Where("created_at <= ?", *filter.DateTo)
 	}
 
-	query = query.Order(database.SanitizeOrder(filter.SortBy, filter.SortOrder, "created_at DESC"))
+	// No caller-chosen ORDER BY: keyset pages by auth_event_id DESC (newest
+	// first, as created_at DESC was), and any other leading sort made the
+	// cursor skip or repeat rows (DAT-011). sort_by/sort_order are ignored here.
 
 	// Exact, TENANT-SCOPED total, counted before keyset pagination adds its
 	// cursor/limit conditions (Count-then-paginate is GORM-safe, mirroring
@@ -212,35 +214,41 @@ func (r *authEventRepository) DeleteOlderThan(cutoff time.Time) (int64, error) {
 // tenant_settings.audit_config.retention_days value. Missing/invalid values use
 // the provided default retention.
 func (r *authEventRepository) DeleteExpiredByAuditConfig(now time.Time, defaultRetentionDays int) (int64, error) {
-	var rowsAffected int64
-	err := r.DB().Transaction(func(tx *gorm.DB) error {
-		if err := allowAuthEventDelete(tx, "retention"); err != nil {
-			return err
-		}
-		result := tx.Exec(`
+	// Bounded batches, one short transaction each: a single DELETE over every
+	// partition held one huge transaction for hours on a big table (DAT-011).
+	// The created_at < now - 1 day floor lets the planner skip the newest
+	// partition, since no tenant keeps less than a day.
+	var total int64
+	for {
+		var n int64
+		err := r.DB().Transaction(func(tx *gorm.DB) error {
+			if err := allowAuthEventDelete(tx, "retention"); err != nil {
+				return err
+			}
+			result := tx.Exec(`
 			DELETE FROM auth_events
-			WHERE auth_events.created_at < ? - (
-				  GREATEST(
-					  COALESCE(
-						  (
-							  SELECT CASE
-								  WHEN tenant_settings.audit_config->>'retention_days' ~ '^[0-9]+$'
-									  THEN (tenant_settings.audit_config->>'retention_days')::integer
-								  ELSE NULL
-							  END
-							  FROM tenant_settings
-							  WHERE tenant_settings.tenant_id = auth_events.tenant_id
-						  ),
-						  ?
-					  ),
-					  1
-				  ) * INTERVAL '1 day'
-			  )
-		`, now, defaultRetentionDays)
-		rowsAffected = result.RowsAffected
-		return result.Error
-	})
-	return rowsAffected, err
+			WHERE (auth_event_id, created_at) IN (
+				SELECT e.auth_event_id, e.created_at
+				FROM auth_events e
+				LEFT JOIN tenant_settings ts ON ts.tenant_id = e.tenant_id
+				WHERE e.created_at < ?::timestamptz - INTERVAL '1 day'
+				  AND e.created_at < ?::timestamptz - GREATEST(COALESCE(
+					  CASE WHEN ts.audit_config->>'retention_days' ~ '^[0-9]{1,5}$'
+						  THEN (ts.audit_config->>'retention_days')::integer END,
+					  ?), 1) * INTERVAL '1 day'
+				LIMIT ?)
+		`, now, now, defaultRetentionDays, database.CleanupBatchSize)
+			n = result.RowsAffected
+			return result.Error
+		})
+		total += n
+		if err != nil {
+			return total, err
+		}
+		if n < int64(database.CleanupBatchSize) {
+			return total, nil
+		}
+	}
 }
 
 func allowAuthEventDelete(tx *gorm.DB, reason string) error {

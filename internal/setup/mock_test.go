@@ -209,6 +209,12 @@ type mockTenantRepo struct {
 }
 
 func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
+
+// AnyExists follows findAllFn so the existing setup cases drive both.
+func (m *mockTenantRepo) AnyExists() (bool, error) {
+	tenants, err := m.FindAll()
+	return len(tenants) > 0, err
+}
 func (m *mockTenantRepo) FindAll(p ...string) ([]Tenant, error) {
 	if m.findAllFn != nil {
 		return m.findAllFn(p...)

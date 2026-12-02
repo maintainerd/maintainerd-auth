@@ -116,12 +116,11 @@ func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponse
 	_, span := otel.Tracer("service").Start(ctx, "setup.getStatus")
 	defer span.End()
 
-	// Check if tenant exists
-	tenants, err := s.tenantRepo.FindAll()
+	// Check if tenant exists. Public endpoint: an EXISTS, never the whole table (DAT-011).
+	isTenantSetup, err := s.tenantRepo.AnyExists()
 	if err != nil {
 		return nil, err
 	}
-	isTenantSetup := len(tenants) > 0
 
 	// Check if admin user exists (super-admin role in default tenant)
 	isAdminSetup := false
@@ -169,11 +168,11 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 	}
 
 	// Check if tenant already exists
-	tenants, err := s.tenantRepo.FindAll()
+	tenantExists, err := s.tenantRepo.AnyExists()
 	if err != nil {
 		return nil, err
 	}
-	if len(tenants) > 0 {
+	if tenantExists {
 		return nil, apperror.NewConflict("tenant already exists: setup can only be run once")
 	}
 
@@ -268,11 +267,11 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 	}
 
 	// Check if tenant exists
-	tenants, err := s.tenantRepo.FindAll()
+	tenantExists, err := s.tenantRepo.AnyExists()
 	if err != nil {
 		return nil, err
 	}
-	if len(tenants) == 0 {
+	if !tenantExists {
 		return nil, apperror.NewValidation("tenant must be created first")
 	}
 

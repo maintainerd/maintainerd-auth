@@ -29,6 +29,8 @@ type TenantRepository interface {
 	FindByUUID(uuid any, preloads ...string) (*Tenant, error)
 	FindByID(id any, preloads ...string) (*Tenant, error)
 	FindAll(preloads ...string) ([]Tenant, error)
+	// AnyExists reports whether any live tenant exists without loading rows.
+	AnyExists() (bool, error)
 	DeleteByUUID(uuid any) error
 	WithTx(tx *gorm.DB) TenantRepository
 	FindByName(name string) (*Tenant, error)
@@ -78,6 +80,12 @@ func (r *tenantRepository) FindByName(name string) (*Tenant, error) {
 		return nil, err
 	}
 	return &tenant, nil
+}
+
+func (r *tenantRepository) AnyExists() (bool, error) {
+	var exists bool
+	err := r.DB().Raw(`SELECT EXISTS (SELECT 1 FROM tenants WHERE deleted_at IS NULL)`).Scan(&exists).Error
+	return exists, err
 }
 
 // FindSystem returns the unique system tenant (is_system = true).

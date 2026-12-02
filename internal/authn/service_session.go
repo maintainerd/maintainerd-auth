@@ -316,12 +316,26 @@ func (s *sessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.
 		return apperror.NewUnauthorized("session has expired due to inactivity")
 	}
 
-	if err := s.sessionRepo.Touch(sess.UserSessionID, now); err != nil {
-		span.RecordError(err)
+	// Write last_active_at at most once per touch interval: it is an indexed
+	// column, and an UPDATE on every request is a non-HOT write (DAT-011).
+	if idleSince >= sessionTouchInterval(sess.IdleTimeoutSeconds) {
+		if err := s.sessionRepo.Touch(sess.UserSessionID, now); err != nil {
+			span.RecordError(err)
+		}
 	}
 
 	span.SetStatus(codes.Ok, "")
 	return nil
+}
+
+// sessionTouchInterval is 60 s, or half the idle timeout when that is shorter,
+// so skipping touches can never let an active session idle out.
+func sessionTouchInterval(idleTimeoutSeconds int) time.Duration {
+	interval := time.Minute
+	if half := time.Duration(idleTimeoutSeconds) * time.Second / 2; half < interval {
+		interval = half
+	}
+	return interval
 }
 
 func defaultEffectiveSessionPolicy() secpolicy.EffectiveSessionPolicy {

@@ -55,6 +55,7 @@ func (m *mockTenantRepo) UpdateByUUID(id, data any) (*Tenant, error)      { retu
 func (m *mockTenantRepo) UpdateByID(id, data any) (*Tenant, error)        { return nil, nil }
 func (m *mockTenantRepo) DeleteByID(id any) error                         { return nil }
 func (m *mockTenantRepo) SetSystemStatusByUUID(_ uuid.UUID, _ bool) error { return nil }
+func (m *mockTenantRepo) AnyExists() (bool, error)                        { return false, nil }
 func (m *mockTenantRepo) Paginate(_ map[string]any, _, _ int, _ ...string) (*PaginationResult[Tenant], error) {
 	return nil, nil
 }

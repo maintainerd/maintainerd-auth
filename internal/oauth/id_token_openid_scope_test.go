@@ -18,12 +18,12 @@ func TestGenerateTokens_IDTokenOnlyForOpenID(t *testing.T) {
 	user := &User{UserUUID: uuid.New(), Email: "a@b.com"}
 	svc := &oauthTokenService{}
 
-	plain, oerr := svc.generateTokens(context.Background(), "sub", user, client, "api:read", nil, "", false, nil, "")
+	plain, oerr := svc.generateTokens(context.Background(), "sub", user, client, "api:read", nil, "", false, nil, "", nil)
 	require.Nil(t, oerr)
 	assert.NotEmpty(t, plain.AccessToken)
 	assert.Empty(t, plain.IDToken)
 
-	oidc, oerr := svc.generateTokens(context.Background(), "sub", user, client, "openid api:read", nil, "", false, nil, "")
+	oidc, oerr := svc.generateTokens(context.Background(), "sub", user, client, "openid api:read", nil, "", false, nil, "", nil)
 	require.Nil(t, oerr)
 	assert.NotEmpty(t, oidc.IDToken)
 }

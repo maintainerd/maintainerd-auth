@@ -9,7 +9,6 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -59,6 +58,7 @@ type oauthDeviceService struct {
 	deviceCodeRepo      OAuthDeviceCodeRepository
 	userRepo            UserRepository
 	userIdentityRepo    UserIdentityRepository
+	refreshTokenRepo    OAuthRefreshTokenRepository // nil → no refresh token for offline_access
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
 }
@@ -70,6 +70,7 @@ func NewOAuthDeviceService(
 	deviceCodeRepo OAuthDeviceCodeRepository,
 	userRepo UserRepository,
 	userIdentityRepo UserIdentityRepository,
+	refreshTokenRepo OAuthRefreshTokenRepository,
 	authEventService authevent.AuthEventService,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthDeviceService {
@@ -83,6 +84,7 @@ func NewOAuthDeviceService(
 		deviceCodeRepo:      deviceCodeRepo,
 		userRepo:            userRepo,
 		userIdentityRepo:    userIdentityRepo,
+		refreshTokenRepo:    refreshTokenRepo,
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
 	}
@@ -357,29 +359,15 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 		return nil, apperror.NewOAuthInvalidGrant("the user has no identity reachable by this client")
 	}
 
-	// Look up the user identity for this client's identity provider.
-	providerID := tokenRealm(record.Client)
-
-	issuer := config.AppPublicHostname
-	clientIdentifier := resolveClientIdentifier(record.Client)
-
-	accessToken, err := jwt.GenerateAccessTokenWithOptionsContext(
-		ctx,
-		sub,
-		strings.Join([]string(record.Scope), " "),
-		issuer,
-		// aud = the client, the rule every user grant follows when no API was
-		// requested. It was the issuer, so a resource server checking aud
-		// rejected device tokens (ARC-022). The device request does not carry an
-		// API audience yet, so there is nothing to prefer over the client.
-		clientIdentifier,
-		clientIdentifier,
-		providerID,
-		deviceAccessTokenOpts(s.securitySettingRepo, record),
-	)
-	if err != nil {
-		span.RecordError(err)
-		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	// RFC 8628: the user approves on a second device, so the token goes to a
+	// consumption device that was never in a browser session: sub_type device
+	// stops session validation reading the missing `sid` as an unbound token.
+	// aud = the client (ARC-022); the device request carries no API audience yet.
+	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
+	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, sub, user, client,
+		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeDevice, ACR: acr, AMR: amr})
+	if oerr != nil {
+		return nil, oerr
 	}
 
 	_ = s.sendDeviceApprovalEmail(ctx, user, record.Client)
@@ -397,12 +385,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 	})
 
 	span.SetStatus(codes.Ok, "")
-	return &OAuthTokenResponseDTO{
-		AccessToken: accessToken,
-		TokenType:   "Bearer",
-		ExpiresIn:   oauthAccessTokenExpiresIn(s.securitySettingRepo, record.Client),
-		Scope:       strings.Join([]string(record.Scope), " "),
-	}, nil
+	return result, nil
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -446,19 +429,6 @@ func authContextFromContext(ctx context.Context) (string, []string) {
 		amr = []string{jwt.AMRPassword}
 	}
 	return acr, amr
-}
-
-func deviceAccessTokenOpts(repo secpolicy.SecuritySettingRepository, record *OAuthDeviceCode) *jwt.AccessTokenOptions {
-	opts := oauthAccessTokenOptions(repo, record.Client)
-	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
-	opts.ACR = acr
-	opts.AMR = amr
-	// RFC 8628: the user approves on a second device, so this token is delivered
-	// to a consumption device that was never in a browser session and legitimately
-	// carries no `sid`. Labelling the subject type is what stops session
-	// validation treating that absence as an unbound token and rejecting it.
-	opts.SubjectType = subjectTypeDevice
-	return opts
 }
 
 func persistedAuthContext(acr string, raw []byte) (string, []string) {

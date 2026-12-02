@@ -45,7 +45,11 @@ type OAuthRefreshToken struct {
 	// rotated (OAU-026). Set once at family creation and copied on rotation; nil
 	// only on rows minted before it existed.
 	AbsoluteExpiresAt *time.Time `gorm:"column:absolute_expires_at"`
-	CreatedAt         time.Time  `gorm:"column:created_at;autoCreateTime;not null"`
+	// SubjectType is the sub_type of a family with no browser session behind it
+	// ("device", "ciba"), so refreshed tokens keep it (OAU-009). Nil for a
+	// family minted from a login session.
+	SubjectType *string   `gorm:"column:subject_type"`
+	CreatedAt   time.Time `gorm:"column:created_at;autoCreateTime;not null"`
 
 	// Relationships
 	Client *Client `gorm:"foreignKey:ClientID;references:ClientID"`

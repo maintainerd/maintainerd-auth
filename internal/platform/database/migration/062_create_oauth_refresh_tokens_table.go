@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS oauth_refresh_tokens (
     -- When the whole family ends, however often it is rotated: set at family
     -- creation from the session policy's absolute timeout, copied on rotation.
     absolute_expires_at      TIMESTAMPTZ,
+    -- sub_type of a family with no browser session (device, ciba), carried to
+    -- refreshed tokens. NULL for a family minted from a login session.
+    subject_type             TEXT,
     created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
     CONSTRAINT chk_oauth_refresh_revoked CHECK (

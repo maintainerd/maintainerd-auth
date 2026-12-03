@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // OAuthAuthorizeHandler handles the OAuth 2.0 authorization and consent
@@ -113,7 +114,8 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 	}
 
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		// No session: validate the client + redirect_uri so we never render a
 		// login page for an unknown client or an unregistered redirect, then ask
 		// the identity app to log the user in.
@@ -146,7 +148,7 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	result, oerr := h.authorizeService.Authorize(r.Context(), req, auth.User.UserID, auth.Tenant.TenantID)
+	result, oerr := h.authorizeService.Authorize(r.Context(), req, auth.User.UserID, tenant.TenantID)
 	if oerr != nil {
 		writeAuthorizeError(w, r, req, oerr)
 		return
@@ -291,7 +293,8 @@ type ContinueAuthorizeRequestDTO struct {
 
 func (h *OAuthAuthorizeHandler) ContinueAuthorize(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
@@ -313,7 +316,7 @@ func (h *OAuthAuthorizeHandler) ContinueAuthorize(w http.ResponseWriter, r *http
 	// The browser-binding secret set at prepare time must accompany the request_id;
 	// the service verifies it against the stored hash before issuing a code.
 	bindingSecret := cookie.AuthorizeBindingValue(r)
-	redirectURI, oerr := h.authorizeService.ContinueAuthorize(r.Context(), req.RequestID, bindingSecret, auth.User.UserID, auth.Tenant.TenantID)
+	redirectURI, oerr := h.authorizeService.ContinueAuthorize(r.Context(), req.RequestID, bindingSecret, auth.User.UserID, tenant.TenantID)
 	if oerr != nil {
 		oerr.WriteJSON(w)
 		return

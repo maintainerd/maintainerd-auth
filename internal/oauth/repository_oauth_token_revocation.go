@@ -24,7 +24,7 @@ func (r *oauthTokenRevocationRepository) Revoke(revocation *OAuthTokenRevocation
 func (r *oauthTokenRevocationRepository) IsRevoked(tenantID int64, jti string) (bool, error) {
 	var count int64
 	err := r.DB().Model(&OAuthTokenRevocation{}).
-		Where("tenant_id = ? AND jti = ? AND expires_at > ?", tenantID, jti, time.Now()).
+		Where("jti = ? AND expires_at > ?", jti, time.Now()).Scopes(database.TenantScope(tenantID)).
 		Count(&count).Error
 	return count > 0, err
 }

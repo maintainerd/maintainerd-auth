@@ -6,6 +6,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // OAuthCIBAHandler handles Client-Initiated Backchannel Authentication.
@@ -86,7 +87,8 @@ func (h *OAuthCIBAHandler) ApproveRequest(w http.ResponseWriter, r *http.Request
 	auth := middleware.AuthFromRequest(r)
 	// The tenant is as load-bearing as the user: the service binds the request to
 	// (user, tenant), so a caller with no resolved tenant cannot be authorized.
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
@@ -103,7 +105,7 @@ func (h *OAuthCIBAHandler) ApproveRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if oerr := h.cibaService.ApproveRequest(r.Context(), authReqID, user.UserID, auth.Tenant.TenantID); oerr != nil {
+	if oerr := h.cibaService.ApproveRequest(r.Context(), authReqID, user.UserID, tenant.TenantID); oerr != nil {
 		oerr.WriteJSON(w)
 		return
 	}
@@ -114,7 +116,8 @@ func (h *OAuthCIBAHandler) ApproveRequest(w http.ResponseWriter, r *http.Request
 // DenyRequest handles POST /oauth/ciba/deny (authenticated user denies).
 func (h *OAuthCIBAHandler) DenyRequest(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
@@ -131,7 +134,7 @@ func (h *OAuthCIBAHandler) DenyRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if oerr := h.cibaService.DenyRequest(r.Context(), authReqID, user.UserID, auth.Tenant.TenantID); oerr != nil {
+	if oerr := h.cibaService.DenyRequest(r.Context(), authReqID, user.UserID, tenant.TenantID); oerr != nil {
 		oerr.WriteJSON(w)
 		return
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // HandleBrokerCallback handles GET /oauth/callback/{idp_identifier} — the
@@ -78,7 +79,8 @@ type BrokerResumeResponseDTO struct {
 // authorization code for the linked user, and returns the downstream redirect URL.
 func (h *OAuthAuthorizeHandler) BrokerResume(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -93,7 +95,7 @@ func (h *OAuthAuthorizeHandler) BrokerResume(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	result, oerr := h.authorizeService.BrokerResume(r.Context(), body, auth.User.UserID, auth.Tenant.TenantID)
+	result, oerr := h.authorizeService.BrokerResume(r.Context(), body, auth.User.UserID, tenant.TenantID)
 	if oerr != nil {
 		oerr.WriteJSON(w)
 		return

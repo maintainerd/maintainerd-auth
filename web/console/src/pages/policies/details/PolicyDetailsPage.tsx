@@ -33,7 +33,7 @@ export default function PolicyDetailsPage() {
     : "statements"
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: policy, isLoading, isError } = usePolicy(policyId || "")
+  const { data: policy, isLoading, isError, error } = usePolicy(policyId || "")
 
   const { data: servicesData } = useServicesByPolicy({
     policyId: policyId || "",
@@ -46,6 +46,7 @@ export default function PolicyDetailsPage() {
       backLabel={backLabel}
       onBack={() => navigate(backTo)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !policy}
       notFoundTitle="Policy not found"
       notFoundDescription="The policy you're looking for doesn't exist or may have been removed."

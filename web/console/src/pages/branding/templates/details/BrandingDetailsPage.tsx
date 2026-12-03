@@ -52,13 +52,14 @@ export default function BrandingDetailsPage() {
     : "overview"
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: branding, isLoading, isError } = useBranding(brandingId)
+  const { data: branding, isLoading, isError, error } = useBranding(brandingId)
 
   return (
     <DetailLayout
       backLabel={backLabel}
       onBack={() => navigate(backTo)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !branding}
       notFoundTitle="Branding not found"
       notFoundDescription="The branding template you're looking for doesn't exist or may have been removed."

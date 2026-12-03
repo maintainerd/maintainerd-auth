@@ -1,4 +1,5 @@
-import axios from 'axios'
+import axios, { type AxiosError } from 'axios'
+import { ApiError } from '../client'
 import { API_CONFIG, TOKEN_DELIVERY_HEADER } from '../config'
 import { storeOAuthSession } from '../oauth-session'
 import { buildConsoleAuthorizeUrl, consumePendingOAuthFlow, discardPendingOAuthFlow } from '@/utils/oauthFlow'
@@ -147,10 +148,21 @@ export async function exchangeAuthorizationCode(params: {
   // and `withCredentials` lets the browser store them. The tokens are therefore
   // NEVER persisted in localStorage — only a non-secret client marker is.
   // The backend sets those cookies on this grant (internal/oauth/cookie_delivery.go).
-  await axios.post<OAuthTokenResponse>(`${API_CONFIG.PUBLIC_BASE_URL}/oauth/token`, form, {
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...TOKEN_DELIVERY_HEADER },
-    withCredentials: true,
-  })
+  try {
+    await axios.post<OAuthTokenResponse>(`${API_CONFIG.PUBLIC_BASE_URL}/oauth/token`, form, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...TOKEN_DELIVERY_HEADER },
+      withCredentials: true,
+    })
+  } catch (error) {
+    // The token endpoint answers in the RFC 6749 shape; surface its
+    // error_description instead of a bare axios error (UIX-005).
+    const response = (error as AxiosError<{ error?: string; error_description?: string }>).response
+    throw new ApiError({
+      message: response?.data?.error_description || 'The sign-in could not be completed.',
+      status: response?.status ?? 0,
+      code: response?.data?.error ?? 'NETWORK_ERROR',
+    })
+  }
 
   // Persist only the non-secret client id (needed for RP-initiated logout). The
   // body carries no id_token in cookie mode, so there is no logout hint to keep.

@@ -21,7 +21,7 @@ export default function AuthEventDetailsPage() {
   const { eventId } = useParams<{ eventId: string }>()
   const navigate = useNavigate()
 
-  const { data: event, isLoading, isError } = useAuthEvent(eventId || "")
+  const { data: event, isLoading, isError, error } = useAuthEvent(eventId || "")
 
   const attributes: DetailAttribute[] = [
     { icon: Activity, label: "Category", value: event?.category ?? "" },
@@ -36,6 +36,7 @@ export default function AuthEventDetailsPage() {
       backLabel="Back to Monitoring"
       onBack={() => navigate(`/monitoring?tab=logs`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !event}
       notFoundTitle="Event not found"
       notFoundDescription="The auth event you're looking for doesn't exist or may have been removed."

@@ -37,13 +37,14 @@ export default function WebhookDetailsPage() {
     setSearchParams({ tab })
   }
 
-  const { data: webhook, isLoading, isError } = useWebhook(webhookId || "")
+  const { data: webhook, isLoading, isError, error } = useWebhook(webhookId || "")
 
   return (
     <DetailLayout
       backLabel={backLabel}
       onBack={() => navigate(backTo)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !webhook}
       notFoundTitle="Webhook not found"
       notFoundDescription="The webhook you're looking for doesn't exist or may have been removed."

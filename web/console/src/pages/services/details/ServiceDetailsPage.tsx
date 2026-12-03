@@ -33,13 +33,14 @@ export default function ServiceDetailsPage() {
     : "apis"
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: service, isLoading, isError } = useService(serviceId || "")
+  const { data: service, isLoading, isError, error } = useService(serviceId || "")
 
   return (
     <DetailLayout
       backLabel={backLabel}
       onBack={() => navigate(backTo)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !service}
       notFoundTitle="Service not found"
       notFoundDescription="The service you're looking for doesn't exist or may have been removed."

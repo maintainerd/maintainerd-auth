@@ -32,13 +32,14 @@ export default function ApiDetailsPage() {
     : "permissions"
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: api, isLoading, isError } = useApi(apiId || "")
+  const { data: api, isLoading, isError, error } = useApi(apiId || "")
 
   return (
     <DetailLayout
       backLabel={backLabel}
       onBack={() => navigate(backTo)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !api}
       notFoundTitle="API not found"
       notFoundDescription="The API you're looking for doesn't exist or may have been removed."

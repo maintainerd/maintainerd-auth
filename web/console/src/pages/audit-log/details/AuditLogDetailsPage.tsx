@@ -12,7 +12,7 @@ export default function AuditLogDetailsPage() {
   const { uuid } = useParams<{ uuid: string }>()
   const navigate = useNavigate()
 
-  const { data: entry, isLoading, isError } = useAuditLogEntry(uuid || "")
+  const { data: entry, isLoading, isError, error } = useAuditLogEntry(uuid || "")
   const actor = entry ? formatAuditActor(entry) : null
 
   const attributes: DetailAttribute[] = entry
@@ -33,6 +33,7 @@ export default function AuditLogDetailsPage() {
       backLabel="Back to Audit Log"
       onBack={() => navigate(`/monitoring?tab=audit`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !entry}
       notFoundTitle="Audit entry not found"
       notFoundDescription="The audit log entry you're looking for doesn't exist or may have been removed."

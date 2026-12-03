@@ -11,7 +11,6 @@ const (
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
 	"internal/authn/handler_account_link.go: Confirm",
-	"internal/dashboard/handler.go: GetSummary",
 	"internal/event/handler_config.go: GetTenantEventTypes",
 	"internal/event/handler_config.go: ListEventTypes",
 	"internal/event/handler_config.go: SetTenantEventType",

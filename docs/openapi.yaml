@@ -5904,20 +5904,6 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
-  /public/branding:
-    servers:
-      - url: http://localhost:8081/api/v1
-        description: Data plane (public identity API)
-    get:
-      tags: [Branding]
-      summary: Get Public (Branding)
-      operationId: brandingBrandingGetPublic
-      security: []
-      responses:
-        '2XX':
-          description: Success
-        default:
-          description: Error envelope (see the error schemas)
   /public/branding/{branding_id}/logo:
     servers:
       - url: http://localhost:8081/api/v1

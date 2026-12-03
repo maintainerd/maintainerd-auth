@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -105,24 +104,6 @@ func (h *BrandingHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp.Success(w, toBrandingResponseDTO(result), "Branding created successfully")
-}
-
-// GetPublic returns the active branding for unauthenticated access.
-//
-// GET /public/branding?tenant_id=<id>&client_id=<identifier>
-func (h *BrandingHandler) GetPublic(w http.ResponseWriter, r *http.Request) {
-	tenantID := int64(0)
-	if v := r.URL.Query().Get("tenant_id"); v != "" {
-		if tid, err := strconv.ParseInt(v, 10, 64); err == nil {
-			tenantID = tid
-		}
-	}
-	result, err := h.brandingService.GetPublic(r.Context(), tenantID)
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to get public branding", err)
-		return
-	}
-	resp.Success(w, toBrandingResponseDTO(result), "Branding retrieved successfully")
 }
 
 // ServeLogo streams the stored logo bytes for a branding record.

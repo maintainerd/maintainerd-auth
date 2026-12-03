@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Implemented (branding themes, email templates, SMS templates). Partial: email/SMS `Create`+`Delete` exist in the service/handler layer but are **not routed**; `login_templates` has DTOs/constants only — **no table, model, service, handler, or route**. |
 | **Code** | `internal/branding` (models, services, handlers, routes, client resolver); `internal/platform/templates/emailtemplate` (seed HTML bodies); `internal/platform/email` + `internal/platform/sms` (`template.go` renderers); `internal/shared/branding_theme_defaults.go` (seeded theme palettes) |
-| **Endpoints** | Control API (`:8080`, VPN-only, base `/api/v1`): `GET/POST /branding`, `PUT/PATCH/DELETE /branding/{branding_uuid}...`, `GET/PUT/PATCH /email_templates...`, `GET/PUT/PATCH /sms_templates...`. Public API (`:8081`, base `/api/v1`, no auth): `GET /public/branding`, `GET /public/branding/{branding_id}/logo` |
+| **Endpoints** | Control API (`:8080`, VPN-only, base `/api/v1`): `GET/POST /branding`, `PUT/PATCH/DELETE /branding/{branding_uuid}...`, `GET/PUT/PATCH /email_templates...`, `GET/PUT/PATCH /sms_templates...`. Public API (`:8081`, base `/api/v1`, no auth): `GET /public/branding/{branding_id}/logo`. Public branding by tenant comes from the tenant bootstrap (`GET /tenant?domain=`) and `GET /tenant/{name}` |
 | **Storage** | Tables `branding` (migration `002_create_branding_table.go`), `email_templates` (`058_...`), `sms_templates` (`059_...`). Redis for logo + rendered-template caches |
 | **Config** | No dedicated env vars. Redis (`RedisClient` in the `email`/`sms` packages) enables template caching when present; degrades to direct DB reads when nil. All theming/template data is **per-tenant rows**, seeded on tenant creation |
 
@@ -90,7 +90,6 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | PATCH | `/branding/{branding_uuid}/restore` | `branding:update` | `RestoreSystem` |
 | PATCH | `/branding/{branding_uuid}/activate` | `branding:activate` | `Activate` |
 | DELETE | `/branding/{branding_uuid}` | `branding:delete` | `Delete` |
-| GET | `/public/branding` | none (public `:8081`) | `GetPublic` (`?tenant_id=`) |
 | GET | `/public/branding/{branding_id}/logo` | none (public `:8081`) | `ServeLogo` |
 
 > Caveat: `FindPublicByID` (`repository_branding.go:57`) selects a `settings` column that does not exist on the table (the column is `metadata`); its only service caller `GetPublicByID` is not wired to any route, so the defect is latent.
@@ -154,7 +153,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 ## Security considerations
 
 - **Tenant isolation**: every service method scopes by `tenant_id`; cross-tenant UUIDs resolve to `not found`. Management routes require JWT auth, tenant-context middleware, and granular permissions (`branding:*`, `email-template:*`, `sms-template:*`).
-- **Public surface is intentionally minimal**: `GET /public/branding` returns colors, layout, logo/favicon URLs, and legal URLs only — never logo bytes, `created_by`, or internal IDs beyond the UUID. Logo bytes are served from a separate cached endpoint.
+- **Public surface is intentionally minimal**: there is no `GET /public/branding`; it selected a tenant by internal id, which let anyone enumerate every tenant (MTN-016). The bootstrap's `branding` returns colors, layout, logo/favicon URLs, and legal URLs only — never logo bytes, `created_by`, or internal IDs beyond the UUID. Logo bytes are served from a separate cached endpoint.
 - **Logo upload hardening**: content-type allowlist (PNG/JPEG/WebP) and a 256 KB size cap block oversized or script-bearing uploads; bytes are stored in Postgres, not on a filesystem/URL fetch, avoiding SSRF from remote logo URLs.
 - **URL validation**: logo/favicon/support/privacy/terms URLs must parse as `http`/`https` with a host (`validation_branding.go`), and are length-capped at 2048.
 - **Template injection surface**: email bodies render through `html/template` (contextual auto-escaping). **SMS bodies render through `text/template` with no escaping** — acceptable for plain-text SMS, but template authors control the body and interpolated `data` comes from server-side flow structs, not raw end-user input.

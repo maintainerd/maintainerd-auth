@@ -89,12 +89,6 @@ func TestCrossSiteSPA_DPoP(t *testing.T) {
 	}
 
 	t.Run("a fresh proof from the bound key is accepted", func(t *testing.T) {
-		// The public router runs MultiIssuerAuthMiddleware on every route and
-		// JWTAuthMiddleware after it; both call enforceDPoPBinding, which records
-		// the proof's jti, so the second check sees the first one's write as a
-		// replay ("DPoP proof JTI has already been used"). A DPoP-bound access
-		// token can therefore never be used at userinfo or the account API.
-		t.Skip("BUG: the DPoP proof is checked twice per public request (MultiIssuerAuthMiddleware then JWTAuthMiddleware); the second check rejects it as a replay")
 		assert.Equal(t, http.StatusOK, userinfo("DPoP", key.proof(t, http.MethodGet, userinfoURL, ts.AccessToken)))
 		p := key.proof(t, http.MethodGet, userinfoURL, ts.AccessToken)
 		require.Equal(t, http.StatusOK, userinfo("DPoP", p))

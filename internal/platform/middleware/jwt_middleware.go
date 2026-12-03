@@ -128,7 +128,8 @@ func JWTAuthMiddleware(next http.Handler) http.Handler {
 
 		// A token carrying cnf.jkt is bound to a key and is only valid alongside a
 		// proof of possession of that key.
-		if err := enforceDPoPBinding(r, scheme, token, rawClaims); err != nil {
+		r, err = enforceDPoPBinding(r, scheme, token, rawClaims)
+		if err != nil {
 			writeInvalidToken(w, r, "dpop", err)
 			return
 		}

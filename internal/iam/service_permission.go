@@ -390,8 +390,8 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 		// Set status
 		permission.Status = status
 
-		// Update
-		_, err = txPermissionRepo.CreateOrUpdate(permission)
+		// Status only: a full-row save would revert a concurrent edit (DAT-013).
+		_, err = txPermissionRepo.UpdateByID(permission.PermissionID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}

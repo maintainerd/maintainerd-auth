@@ -414,7 +414,8 @@ func TestServiceService_SetStatusByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
 				return &Service{ServiceUUID: id, Status: "active", TenantID: tid}, nil
 			},
-			createOrUpdateFn: func(_ *Service) (*Service, error) {
+			updateByIDFn: func(_, data any) (*Service, error) {
+				assert.Equal(t, map[string]any{"status": "inactive"}, data, "status only (DAT-013)")
 				return nil, errors.New("save failed")
 			},
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})

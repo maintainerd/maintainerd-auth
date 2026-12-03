@@ -1325,7 +1325,7 @@ func TestRegistrationFlowService_SetStatus(t *testing.T) {
 		m := newRFSvcMocks()
 		flow := buildRegistrationFlow()
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return flow, nil }
-		m.flowRepo.createOrUpdateFn = func(*RegistrationFlow) (*RegistrationFlow, error) { return nil, errors.New("save err") }
+		m.flowRepo.updateByIDFn = func(_, _ any) (*RegistrationFlow, error) { return nil, errors.New("save err") }
 		_, err := m.svc(db).SetStatus(context.Background(), flow.RegistrationFlowUUID, tenantID, testUserUUID, shared.StatusInactive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save err")
@@ -1340,15 +1340,17 @@ func TestRegistrationFlowService_SetStatus(t *testing.T) {
 		m := newRFSvcMocks()
 		flow := buildRegistrationFlow()
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return flow, nil }
-		var saved *RegistrationFlow
-		m.flowRepo.createOrUpdateFn = func(e *RegistrationFlow) (*RegistrationFlow, error) { saved = e; return e, nil }
+		var gotID, gotData any
+		m.flowRepo.createOrUpdateFn = func(*RegistrationFlow) (*RegistrationFlow, error) {
+			t.Fatal("a status change must not save the whole row (DAT-013)")
+			return nil, nil
+		}
+		m.flowRepo.updateByIDFn = func(id, data any) (*RegistrationFlow, error) { gotID, gotData = id, data; return nil, nil }
 		res, err := m.svc(db).SetStatus(context.Background(), flow.RegistrationFlowUUID, tenantID, testUserUUID, shared.StatusInactive)
 		require.NoError(t, err)
 		require.NotNil(t, res)
-		require.NotNil(t, saved)
-		assert.Equal(t, shared.StatusInactive, saved.Status)
-		require.NotNil(t, saved.UpdatedBy)
-		assert.Equal(t, testActorUserID, *saved.UpdatedBy)
+		assert.Equal(t, flow.RegistrationFlowID, gotID)
+		assert.Equal(t, map[string]any{"status": shared.StatusInactive, "updated_by": testActorUserID}, gotData)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

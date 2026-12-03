@@ -360,7 +360,8 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 
 		service.Status = status
 
-		_, err = txServiceRepo.CreateOrUpdate(service)
+		// Status only: a full-row save would revert a concurrent edit (DAT-013).
+		_, err = txServiceRepo.UpdateByID(service.ServiceID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}

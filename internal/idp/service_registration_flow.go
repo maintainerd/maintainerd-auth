@@ -550,10 +550,14 @@ func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlo
 		registrationFlow.Status = status
 		registrationFlow.UpdatedBy = &actorUser.UserID
 
-		updated, err := txRegistrationFlowRepo.CreateOrUpdate(registrationFlow)
+		// Status only: a full-row save would revert a concurrent edit (DAT-013).
+		_, err = txRegistrationFlowRepo.UpdateByID(registrationFlow.RegistrationFlowID, map[string]any{
+			"status": status, "updated_by": actorUser.UserID,
+		})
 		if err != nil {
 			return err
 		}
+		updated := registrationFlow
 
 		updatedRegistrationFlow = updated
 		return nil

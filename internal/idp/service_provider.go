@@ -590,7 +590,8 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 		// Set status
 		idp.Status = status
 
-		if _, err := txIdpRepo.CreateOrUpdate(idp); err != nil {
+		// Status only: a full-row save would revert a concurrent edit (DAT-013).
+		if _, err := txIdpRepo.UpdateByID(idp.IdentityProviderID, map[string]any{"status": status}); err != nil {
 			return err
 		}
 

@@ -122,6 +122,7 @@ type mockAPIRepo struct {
 	countByServiceIDsFn       func([]int64, int64) (map[int64]int64, error)
 	deleteByUUIDAndTenantIDFn func(uuid.UUID, int64) error
 	createOrUpdateFn          func(*API) (*API, error)
+	updateByIDFn              func(id, data any) (*API, error)
 	deleteByUUIDFn            func(any) error
 	countCollisionsFn         func(int64, int64) (int64, error)
 }
@@ -136,6 +137,12 @@ func (m *mockAPIRepo) CountPermissionNameCollisions(apiID, serviceID int64) (int
 func (m *mockAPIRepo) FindByUUID(id any, p ...string) (*API, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
+	}
+	return nil, nil
+}
+func (m *mockAPIRepo) UpdateByID(id, data any) (*API, error) {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(id, data)
 	}
 	return nil, nil
 }
@@ -210,6 +217,7 @@ type mockPermissionRepo struct {
 	findPaginatedFn           func(PermissionRepositoryGetFilter) (*PaginationResult[Permission], error)
 	deleteByUUIDAndTenantIDFn func(uuid.UUID, int64) error
 	createOrUpdateFn          func(*Permission) (*Permission, error)
+	updateByIDFn              func(id, data any) (*Permission, error)
 }
 
 func (m *mockPermissionRepo) WithTx(_ *gorm.DB) PermissionRepository { return m }
@@ -227,6 +235,12 @@ func (m *mockPermissionRepo) FindByUUIDs(ids []string, p ...string) ([]Permissio
 }
 func (m *mockPermissionRepo) FindByUUIDsAndTenantID(uuids []string, tenantID int64) ([]Permission, error) {
 	return m.FindByUUIDs(uuids)
+}
+func (m *mockPermissionRepo) UpdateByID(id, data any) (*Permission, error) {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(id, data)
+	}
+	return nil, nil
 }
 func (m *mockPermissionRepo) CreateOrUpdate(e *Permission) (*Permission, error) {
 	if m.createOrUpdateFn != nil {
@@ -353,6 +367,7 @@ type mockRoleRepo struct {
 	findRegisteredRoleForSetupFn func(int64) (*Role, error)
 	findSuperAdminRoleForSetupFn func(int64) (*Role, error)
 	createOrUpdateFn             func(*Role) (*Role, error)
+	updateByIDFn                 func(id, data any) (*Role, error)
 	deleteByUUIDFn               func(any) error
 }
 
@@ -360,6 +375,12 @@ func (m *mockRoleRepo) WithTx(_ *gorm.DB) RoleRepository { return m }
 func (m *mockRoleRepo) FindByUUID(id any, p ...string) (*Role, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
+	}
+	return nil, nil
+}
+func (m *mockRoleRepo) UpdateByID(id, data any) (*Role, error) {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(id, data)
 	}
 	return nil, nil
 }
@@ -491,6 +512,7 @@ type mockServiceRepo struct {
 	countPoliciesByServiceIDFn  func(int64) (int64, error)
 	countPoliciesByServiceIDsFn func([]int64) (map[int64]int64, error)
 	createOrUpdateFn            func(*Service) (*Service, error)
+	updateByIDFn                func(id, data any) (*Service, error)
 	deleteByUUIDFn              func(any) error
 }
 
@@ -498,6 +520,12 @@ func (m *mockServiceRepo) WithTx(_ *gorm.DB) ServiceRepository { return m }
 func (m *mockServiceRepo) FindByUUID(id any, p ...string) (*Service, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
+	}
+	return nil, nil
+}
+func (m *mockServiceRepo) UpdateByID(id, data any) (*Service, error) {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(id, data)
 	}
 	return nil, nil
 }

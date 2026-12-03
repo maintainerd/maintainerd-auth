@@ -29,6 +29,7 @@ type PermissionRepository interface {
 	FindByUUID(uuid any, preloads ...string) (*Permission, error)
 	FindByUUIDs(uuids []string, preloads ...string) ([]Permission, error)
 	WithTx(tx *gorm.DB) PermissionRepository
+	UpdateByID(id any, updatedData any) (*Permission, error)
 	FindByUUIDAndTenantID(permissionUUID uuid.UUID, tenantID int64) (*Permission, error)
 	FindByUUIDsAndTenantID(uuids []string, tenantID int64) ([]Permission, error)
 	FindByName(name string, tenantID int64) (*Permission, error)

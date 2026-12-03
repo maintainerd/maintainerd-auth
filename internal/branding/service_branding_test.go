@@ -146,12 +146,38 @@ func TestBrandingService_Update(t *testing.T) {
 		require.Error(t, err)
 	})
 
-	t.Run("CreateOrUpdate error", func(t *testing.T) {
+	// DAT-013: an edit writes only the theme fields it was given; a concurrent
+	// logo upload or activation is not reverted by a stale full-row save.
+	t.Run("writes only the edited columns", func(t *testing.T) {
+		var got map[string]any
+		svc := newBrandingSvc(&mockBrandingRepo{
+			findByTenantIDFn: func(_ int64) (*Branding, error) {
+				return &Branding{BrandingID: 3, TenantID: 1, LogoData: []byte("stale"), IsActive: true}, nil
+			},
+			createOrUpdateFn: func(*Branding) (*Branding, error) {
+				t.Fatal("an edit must not save the whole row")
+				return nil, nil
+			},
+			updateByIDFn: func(id, data any) (*Branding, error) {
+				assert.Equal(t, int64(3), id)
+				got = data.(map[string]any)
+				return nil, nil
+			},
+		})
+		_, err := svc.Update(context.Background(), 1, "n", "c", "", "", datatypes.JSON(nil), "", "", "")
+		require.NoError(t, err)
+		assert.Equal(t, "n", got["name"])
+		for _, col := range []string{"logo_data", "logo_content_type", "is_active", "is_system", "metadata"} {
+			assert.NotContains(t, got, col)
+		}
+	})
+
+	t.Run("update error", func(t *testing.T) {
 		svc := newBrandingSvc(&mockBrandingRepo{
 			findByTenantIDFn: func(_ int64) (*Branding, error) {
 				return &Branding{BrandingUUID: uuid.New(), TenantID: 1}, nil
 			},
-			createOrUpdateFn: func(_ *Branding) (*Branding, error) {
+			updateByIDFn: func(_, _ any) (*Branding, error) {
 				return nil, errors.New("save err")
 			},
 		})
@@ -301,24 +327,17 @@ func TestBrandingService_RestoreSystem(t *testing.T) {
 					Metadata:         testBrandingMetadata(map[string]any{BrandingMetadataLayout: "split", BrandingMetadataLogoLabel: "Changed"}),
 				}, nil
 			},
-			createOrUpdateFn: func(e *Branding) (*Branding, error) {
-				assert.Equal(t, "centered", metadataString(e.Metadata, BrandingMetadataLayout))
-				assert.Equal(t, "Maintainerd", e.CompanyName)
-				assert.Equal(t, "Maintainerd-Auth", metadataString(e.Metadata, BrandingMetadataLogoLabel))
-				assert.Equal(t, "Identity and Access Management", metadataString(e.Metadata, BrandingMetadataLogoDetail))
-				assert.Equal(t, "Maintainerd", metadataString(e.Metadata, BrandingMetadataIdentityLogoLabel))
-				assert.True(t, metadataBool(e.Metadata, BrandingMetadataShowLogoLabel, false))
-				assert.True(t, metadataBool(e.Metadata, BrandingMetadataIdentityShowLogoLabel, false))
-				assert.Empty(t, e.LogoURL)
-				assert.Empty(t, e.LogoData)
-				assert.Empty(t, e.LogoContentType)
-				assert.Empty(t, e.FaviconURL)
-				assert.Empty(t, e.SupportURL)
-				assert.Empty(t, e.PrivacyPolicyURL)
-				assert.True(t, e.IsActive)
-				assert.Contains(t, string(e.Metadata), `"authPageBackground"`)
-				assert.NotContains(t, string(e.Metadata), `"dropdownMenu"`)
-				return e, nil
+			updateByIDFn: func(_, data any) (*Branding, error) {
+				cols := data.(map[string]any)
+				assert.Nil(t, cols["logo_data"])
+				assert.Contains(t, cols, "logo_data")
+				assert.Equal(t, "", cols["logo_content_type"])
+				assert.Equal(t, "", cols["logo_url"])
+				assert.Equal(t, "Maintainerd", cols["company_name"])
+				assert.NotContains(t, cols, "name", "a system theme keeps its name")
+				assert.NotContains(t, cols, "is_active", "restore never touches activation")
+				assert.Contains(t, string(cols["metadata"].(datatypes.JSON)), `"authPageBackground"`)
+				return nil, nil
 			},
 		})
 

@@ -1048,7 +1048,8 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		idp := newIDP(tenantID, "local")
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
-			createOrUpdateFn: func(_ *IdentityProvider) (*IdentityProvider, error) {
+			updateByIDFn: func(_, data any) (*IdentityProvider, error) {
+				assert.Equal(t, map[string]any{"status": "active"}, data, "status only (DAT-013)")
 				return nil, errors.New("save err")
 			},
 		}

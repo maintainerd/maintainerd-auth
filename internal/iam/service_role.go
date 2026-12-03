@@ -717,22 +717,22 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 // Only elevated (management-plane) permissions are gated: account:…:self and
 // public:… confer nothing beyond the holder's own account.
 func (s *roleService) assertNoPrivilegeEscalation(actorUserID, tenantID int64, granting []Permission) error {
-	names := make([]string, 0, len(granting))
+	refs := make([]shared.PermissionRef, 0, len(granting))
 	for _, p := range granting {
-		names = append(names, p.Name)
+		refs = append(refs, shared.PermissionRef{ID: p.PermissionID, Name: p.Name})
 	}
-	if shared.FirstElevatedPermission(names) == "" {
+	if shared.FirstElevatedPermission(shared.PermissionNames(refs)) == "" {
 		return nil
 	}
 
-	held, err := s.userRepo.EffectivePermissionNames(actorUserID, tenantID)
+	held, err := s.userRepo.EffectivePermissions(actorUserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable actor permission set must not be read as
 		// "holds everything".
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)
 	}
 
-	if unheld := shared.FirstUnheldElevatedPermission(names, held); unheld != "" {
+	if unheld := shared.FirstUnheldElevatedPermissionRef(refs, held); unheld != "" {
 		return apperror.NewForbidden(fmt.Sprintf(
 			"you cannot grant %q because you do not hold it", unheld))
 	}

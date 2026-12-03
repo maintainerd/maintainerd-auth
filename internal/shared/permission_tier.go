@@ -100,6 +100,42 @@ func FirstUnheldElevatedPermission(granting []string, held []string) string {
 	return ""
 }
 
+// PermissionRef is one permission row. Names are unique only per API/service
+// (IAM-003), so containment between rows compares the row, not the bare name.
+type PermissionRef struct {
+	ID   int64
+	Name string
+}
+
+// PermissionNames returns the names of refs, for comparisons against policy
+// actions, which are names by nature.
+func PermissionNames(refs []PermissionRef) []string {
+	names := make([]string, len(refs))
+	for i, r := range refs {
+		names[i] = r.Name
+	}
+	return names
+}
+
+// FirstUnheldElevatedPermissionRef is FirstUnheldElevatedPermission over rows:
+// holding one API's "users:read" does not satisfy granting another API's. It
+// returns the name of the first elevated row in granting that held lacks.
+func FirstUnheldElevatedPermissionRef(granting, held []PermissionRef) string {
+	heldSet := make(map[PermissionRef]struct{}, len(held))
+	for _, r := range held {
+		heldSet[r] = struct{}{}
+	}
+	for _, r := range granting {
+		if !IsElevatedPermission(r.Name) {
+			continue
+		}
+		if _, ok := heldSet[r]; !ok {
+			return r.Name
+		}
+	}
+	return ""
+}
+
 // PolicyAllowActions returns every action named by an allow statement in the
 // given policy documents.
 //

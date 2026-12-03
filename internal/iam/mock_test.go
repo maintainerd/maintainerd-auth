@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -620,6 +621,7 @@ type mockUserRepo struct {
 	mockBaseRepo[User]
 	findByUUIDFn               func(any, ...string) (*User, error)
 	effectivePermissionNamesFn func(int64, int64) ([]string, error)
+	effectivePermissionsFn     func(int64, int64) ([]shared.PermissionRef, error)
 }
 
 func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
@@ -627,9 +629,15 @@ func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
 // Defaults to an empty set, i.e. the actor holds nothing, so the escalation
 // guard fails CLOSED unless a test states what the actor holds. A test that
 // grants an elevated permission has to say so — which is the point.
-func (m *mockUserRepo) EffectivePermissionNames(userID, tenantID int64) ([]string, error) {
+// The fn names what the actor holds; the rows carry ID 0, which matches a
+// granted row only when the test leaves its ID unset too.
+func (m *mockUserRepo) EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
+	if m.effectivePermissionsFn != nil {
+		return m.effectivePermissionsFn(userID, tenantID)
+	}
 	if m.effectivePermissionNamesFn != nil {
-		return m.effectivePermissionNamesFn(userID, tenantID)
+		names, err := m.effectivePermissionNamesFn(userID, tenantID)
+		return namedRefs(names), err
 	}
 	return nil, nil
 }
@@ -993,3 +1001,12 @@ func (m *mockAuthorizationService) Authorize(_ context.Context, req AuthzRequest
 }
 
 var _ = datatypes.JSON{}
+
+// namedRefs turns the names a test says the actor holds into rows with ID 0.
+func namedRefs(names []string) []shared.PermissionRef {
+	refs := make([]shared.PermissionRef, len(names))
+	for i, n := range names {
+		refs[i] = shared.PermissionRef{Name: n}
+	}
+	return refs
+}

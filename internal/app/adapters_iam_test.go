@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
 
 	"github.com/maintainerd/maintainerd-auth/internal/user"
@@ -9,14 +10,14 @@ import (
 	"gorm.io/gorm"
 )
 
-// permsUserRepo answers EffectivePermissionNames and records WithTx.
+// permsUserRepo answers EffectivePermissions and records WithTx.
 type permsUserRepo struct {
 	user.UserRepository
-	names []string
+	names []shared.PermissionRef
 	inTx  bool
 }
 
-func (r *permsUserRepo) EffectivePermissionNames(int64, int64) ([]string, error) {
+func (r *permsUserRepo) EffectivePermissions(int64, int64) ([]shared.PermissionRef, error) {
 	return r.names, nil
 }
 
@@ -26,18 +27,18 @@ func (r *permsUserRepo) WithTx(*gorm.DB) user.UserRepository {
 
 // ARC-005: iam's escalation guard reads the same effective-permissions query as
 // the user package, in and out of a transaction.
-func TestIAMUserRepo_EffectivePermissionNamesIsTheUserRepositorys(t *testing.T) {
-	users := &permsUserRepo{names: []string{"role:create"}}
+func TestIAMUserRepo_EffectivePermissionsIsTheUserRepositorys(t *testing.T) {
+	users := &permsUserRepo{names: []shared.PermissionRef{{ID: 7, Name: "role:create"}}}
 	repo := newIAMUserRepo(&gorm.DB{}, users)
 
-	got, err := repo.EffectivePermissionNames(1, 2)
+	got, err := repo.EffectivePermissions(1, 2)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"role:create"}, got)
+	assert.Equal(t, users.names, got)
 
 	txRepo, ok := repo.WithTx(&gorm.DB{}).(*iamUserRepo)
 	require.True(t, ok)
 	assert.True(t, txRepo.perms.(*permsUserRepo).inTx, "a transaction must reach the permission query too")
-	got, err = txRepo.EffectivePermissionNames(1, 2)
+	got, err = txRepo.EffectivePermissions(1, 2)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"role:create"}, got)
+	assert.Equal(t, users.names, got)
 }

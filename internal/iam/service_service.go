@@ -713,12 +713,13 @@ func assertPolicyWithinActorAuthority(users UserRepository, actorUserID, tenantI
 	if users == nil {
 		return apperror.NewInternal("could not resolve the acting user's permissions", nil)
 	}
-	held, err := users.EffectivePermissionNames(actorUserID, tenantID)
+	held, err := users.EffectivePermissions(actorUserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable permission set is not "holds everything".
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)
 	}
-	if unheld := shared.FirstUnheldElevatedPermission(actions, held); unheld != "" {
+	// Policy actions are names, so this edge compares names.
+	if unheld := shared.FirstUnheldElevatedPermission(actions, shared.PermissionNames(held)); unheld != "" {
 		return apperror.NewForbidden(fmt.Sprintf("you cannot grant %q because you do not hold it", unheld))
 	}
 	return nil

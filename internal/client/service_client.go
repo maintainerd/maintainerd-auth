@@ -2518,7 +2518,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		// escalation guard has to see every name that is about to be granted, and
 		// a partially applied batch would leave the client holding some of them.
 		resolved := make([]*Permission, 0, len(permissionUUIDs))
-		granting := make([]string, 0, len(permissionUUIDs))
+		granting := make([]shared.PermissionRef, 0, len(permissionUUIDs))
 		for _, permissionUUID := range permissionUUIDs {
 			// Get permission
 			permission, err := permissionRepo.FindByUUID(permissionUUID)
@@ -2546,7 +2546,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 			}
 
 			resolved = append(resolved, permission)
-			granting = append(granting, permission.Name)
+			granting = append(granting, shared.PermissionRef{ID: permission.PermissionID, Name: permission.Name})
 		}
 
 		if err := s.assertClientGrantWithinActorAuthority(tx, actorID, tenantID, granting); err != nil {
@@ -2751,27 +2751,37 @@ func ValidateTenantAccess(actor *User, target *Tenant) error {
 //
 // Only elevated (management-plane) permissions are gated: account:…:self and
 // public:… confer nothing beyond the holder's own account.
-func (s *clientService) assertClientGrantWithinActorAuthority(tx *gorm.DB, actorUserID, tenantID int64, granting []string) error {
-	if shared.FirstElevatedPermission(granting) == "" {
+func (s *clientService) assertClientGrantWithinActorAuthority(tx *gorm.DB, actorUserID, tenantID int64, granting []shared.PermissionRef) error {
+	if shared.FirstElevatedPermission(shared.PermissionNames(granting)) == "" {
 		return nil
 	}
-
-	if s.grantAuthorityRepo == nil {
-		// Fail CLOSED: with no way to read the actor's permissions there is no way
-		// to tell an escalation from a legitimate grant.
-		return apperror.NewInternal("could not resolve the acting user's permissions", nil)
-	}
-	held, err := s.grantAuthorityRepo.WithTx(tx).ActorPermissionNames(actorUserID, tenantID)
+	held, err := s.actorPermissions(tx, actorUserID, tenantID)
 	if err != nil {
-		// Fail CLOSED: an unreadable actor permission set must not be read as
-		// "holds everything".
-		return apperror.NewInternal("could not resolve the acting user's permissions", err)
+		return err
 	}
-	if unheld := shared.FirstUnheldElevatedPermission(granting, held); unheld != "" {
-		return apperror.NewForbidden(fmt.Sprintf(
-			"you cannot grant %q to a client because you do not hold it", unheld))
+	if unheld := shared.FirstUnheldElevatedPermissionRef(granting, held); unheld != "" {
+		return clientGrantForbidden(unheld)
 	}
 	return nil
+}
+
+// actorPermissions reads what the actor holds, failing CLOSED: with no way to
+// read it, or an unreadable set, there is no telling an escalation from a
+// legitimate grant.
+func (s *clientService) actorPermissions(tx *gorm.DB, actorUserID, tenantID int64) ([]shared.PermissionRef, error) {
+	if s.grantAuthorityRepo == nil {
+		return nil, apperror.NewInternal("could not resolve the acting user's permissions", nil)
+	}
+	held, err := s.grantAuthorityRepo.WithTx(tx).ActorPermissions(actorUserID, tenantID)
+	if err != nil {
+		return nil, apperror.NewInternal("could not resolve the acting user's permissions", err)
+	}
+	return held, nil
+}
+
+func clientGrantForbidden(unheld string) error {
+	return apperror.NewForbidden(fmt.Sprintf(
+		"you cannot grant %q to a client because you do not hold it", unheld))
 }
 
 // assertServiceBindingWithinActorAuthority applies the containment rule to the
@@ -2801,7 +2811,18 @@ func (s *clientService) assertServiceBindingWithinActorAuthority(tx *gorm.DB, ac
 	if err != nil {
 		return apperror.NewInternal("could not read a policy attached to this service", err)
 	}
-	return s.assertClientGrantWithinActorAuthority(tx, *actorUserID, tenantID, actions)
+	if shared.FirstElevatedPermission(actions) == "" {
+		return nil
+	}
+	held, err := s.actorPermissions(tx, *actorUserID, tenantID)
+	if err != nil {
+		return err
+	}
+	// Policy actions are names, so this edge compares names.
+	if unheld := shared.FirstUnheldElevatedPermission(actions, shared.PermissionNames(held)); unheld != "" {
+		return clientGrantForbidden(unheld)
+	}
+	return nil
 }
 
 func boundServiceIDOf(bound *boundService) *int64 {
@@ -2841,7 +2862,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 	if s.grantAuthorityRepo == nil {
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", nil)
 	}
-	conferred, err := s.grantAuthorityRepo.RolePermissionNames(role.RoleID)
+	conferred, err := s.grantAuthorityRepo.RolePermissions(role.RoleID)
 	if err != nil {
 		// Fail CLOSED: an unreadable role must not be treated as an empty one.
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", err)

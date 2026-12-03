@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/gorm"
 )
@@ -46,8 +47,8 @@ func (r *iamUserRepo) WithTx(tx *gorm.DB) iam.UserRepository {
 	return &iamUserRepo{r.BaseRepository.WithTx(tx), r.perms.WithTx(tx)}
 }
 
-// EffectivePermissionNames resolves what the user can actually do in a tenant
-// right now; see user.UserRepository.EffectivePermissionNames.
-func (r *iamUserRepo) EffectivePermissionNames(userID, tenantID int64) ([]string, error) {
-	return r.perms.EffectivePermissionNames(userID, tenantID)
+// EffectivePermissions resolves what the user can actually do in a tenant
+// right now; see user.UserRepository.EffectivePermissions.
+func (r *iamUserRepo) EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
+	return r.perms.EffectivePermissions(userID, tenantID)
 }

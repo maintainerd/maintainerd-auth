@@ -127,6 +127,8 @@ export type RegistrationRequiredField = 'fullname' | 'email' | 'phone'
 
 
 export type RegisterResponse = ApiResponse<{
+  // Set when the account was created pending: no session or tokens were issued.
+  email_verification_required?: boolean
   user_id: string
   username: string
   email: string

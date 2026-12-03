@@ -70,7 +70,7 @@ const RegisterForm = () => {
     setRegisterError(null)
     try {
       const requestId = getRequestId(searchParams)
-      await registerUser({
+      const { data: registered } = await registerUser({
         email: data.email,
         password: data.password,
         fullname: data.fullname,
@@ -81,6 +81,13 @@ const RegisterForm = () => {
       // Pre-fill the profile step from the name already collected here.
       if (data.fullname?.trim()) sessionStorage.setItem('register_fullname', data.fullname.trim())
       showSuccess('Account created successfully!')
+
+      // The tenant requires a verified email: no session was issued, so verify
+      // the address first and then sign in (the same route login uses).
+      if (registered?.email_verification_required) {
+        navigate({ pathname: '/email-verification', search: searchParams.toString() }, { replace: true })
+        return
+      }
 
       // Registration issues an httpOnly session cookie, so sync the auth state
       // and apply the single shared continuation rule: route to the next required

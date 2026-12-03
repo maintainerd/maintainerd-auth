@@ -619,6 +619,11 @@ func (s *registerService) RegisterPublic(
 	}
 
 	span.SetStatus(codes.Ok, "")
+	// An account the policy left pending may not authenticate (login refuses it
+	// too), so it gets no session or tokens until the address is verified.
+	if createdUser.Status == shared.StatusPending {
+		return &RegisterResponseDTO{EmailVerificationRequired: true}, nil
+	}
 	return s.generateTokenResponse(ctx, userIdentitySub, createdUser, Client)
 }
 

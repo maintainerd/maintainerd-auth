@@ -153,15 +153,18 @@ type RegisterInviteQueryDTO struct {
 
 // RegisterResponseDTO is the response structure for registration operations
 type RegisterResponseDTO struct {
-	AccessToken  string `json:"access_token"`
-	IDToken      string `json:"id_token"`
+	AccessToken  string `json:"access_token,omitempty"`
+	IDToken      string `json:"id_token,omitempty"`
 	RefreshToken string `json:"refresh_token,omitempty"`
+	// EmailVerificationRequired: the account was created pending; no session or
+	// tokens were issued. The user verifies the address, then signs in.
+	EmailVerificationRequired bool `json:"email_verification_required,omitempty"`
 	// SessionID mirrors LoginResponseDTO. Registration signs the user in and now
 	// creates a real session, so it reports the same thing login does.
 	SessionID               *string `json:"session_id,omitempty"`
-	ExpiresIn               int64   `json:"expires_in"`
-	TokenType               string  `json:"token_type"`
-	IssuedAt                int64   `json:"issued_at"`
+	ExpiresIn               int64   `json:"expires_in,omitempty"`
+	TokenType               string  `json:"token_type,omitempty"`
+	IssuedAt                int64   `json:"issued_at,omitempty"`
 	CookieSecure            *bool   `json:"-"`
 	CookieHTTPOnly          *bool   `json:"-"`
 	CookieSameSite          string  `json:"-"`

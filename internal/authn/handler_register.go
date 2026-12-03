@@ -146,6 +146,11 @@ func (h *RegisterHandler) RegisterPublic(w http.ResponseWriter, r *http.Request)
 	// registration service inside its transaction — see RegisterService.RegisterPublic.
 	// Sending it here as well would issue a second OTP and revoke the first.
 
+	if tokenResponse.EmailVerificationRequired {
+		resp.Created(w, tokenResponse, "Registration successful; verify your email address, then sign in")
+		return
+	}
+
 	// Response with optional cookie delivery based on X-Token-Delivery header
 	resp.CreatedWithCookies(w, r, tokenResponse, "Registration successful")
 }

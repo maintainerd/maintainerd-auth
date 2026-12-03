@@ -542,7 +542,7 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 			return u, nil
 		}
 		svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
-			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
+			m.userIdentity, m.role, m.invite, m.idp, registrationPolicyRepo(`{"require_email_verification":false}`), nil, nil, jwt.Minter{})
 		email := "test@example.com"
 		phone := "+1234567890"
 		resp, err := svc.RegisterPublic(context.Background(), "u", "Full Name", "vault-crimson-ledger-92", &email, &phone, &cid, nil, "")
@@ -1674,4 +1674,34 @@ func TestWarnCaptchaUnenforceable_OncePerTenant(t *testing.T) {
 
 	assert.Equal(t, 1, strings.Count(logged.String(), "tenant_id=90001"))
 	assert.Equal(t, 1, strings.Count(logged.String(), "tenant_id=90002"))
+}
+
+// AUN-007: when the policy leaves the new account pending (email verification
+// required), registration issues no tokens and no session.
+func TestRegisterService_RegisterPublic_PendingAccountGetsNoTokens(t *testing.T) {
+	initTestJWTKeysService(t)
+	cid := "c"
+	email := "new@example.com"
+
+	gormDB, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	m := defaultRegPublicMocks()
+	var status string
+	m.user.createFn = func(u *User) (*User, error) {
+		u.UserID, u.UserUUID, status = 1, uuid.New(), u.Status
+		return u, nil
+	}
+	secRepo := registrationPolicyRepo(`{"require_email_verification":true}`)
+	svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
+		m.userIdentity, m.role, m.invite, m.idp, secRepo, nil, nil, jwt.Minter{})
+	resp, err := svc.RegisterPublic(context.Background(), "u", "Full Name", "vault-crimson-ledger-92", &email, nil, &cid, nil, "")
+	require.NoError(t, err)
+	assert.Equal(t, "pending", status)
+	assert.True(t, resp.EmailVerificationRequired)
+	assert.Empty(t, resp.AccessToken)
+	assert.Empty(t, resp.IDToken)
+	assert.Empty(t, resp.RefreshToken)
+	assert.Nil(t, resp.SessionID)
+	assert.NoError(t, mock.ExpectationsWereMet())
 }

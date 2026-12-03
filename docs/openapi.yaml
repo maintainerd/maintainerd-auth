@@ -8,10 +8,12 @@ info:
     OAuth 2.0 flows, and OpenID Connect discovery. Paths without their own `servers`
     are on the control plane.
 
-    PARTIAL: this spec covers a subset of the routes (the core admin resources,
-    login, OAuth/OIDC, webhooks, auth events, profile and part of MFA). The route
-    table in each package's `routes.go` is authoritative; every path listed here is
-    checked against it by `internal/server/openapi_routes_test.go`.
+    Every routed path is listed, on the plane(s) that serve it, and
+    `internal/server/openapi_routes_test.go` checks both directions against the
+    routers. The core admin resources, login, OAuth/OIDC, webhooks, auth events,
+    profile and part of MFA have full request/response schemas; the entries in the
+    "Generated from the router" block give the route, plane, authentication and
+    step-up requirement only.
   version: 0.1.0
   contact:
     name: Reyco Seguma
@@ -1408,9 +1410,26 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+    post:
+      tags: [OAuth 2.0]
+      summary: OpenID Connect UserInfo endpoint (form POST, OIDC Core §5.3.1)
+      operationId: oauthUserInfoPost
+      responses:
+        '200':
+          description: UserInfo claims
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthUserInfoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /oauth/introspect:
-    servers: *dataPlane
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
     post:
       tags: [OAuth 2.0]
       summary: Token introspection (RFC 7662) — confidential client of the token's tenant
@@ -1519,6 +1538,7 @@ paths:
       tags: [OAuth 2.0]
       summary: RP-Initiated Logout (OIDC Session Management 1.0)
       operationId: oauthEndSession
+      security: []
       parameters:
         - name: id_token_hint
           in: query
@@ -1542,10 +1562,18 @@ paths:
           description: Redirect to post_logout_redirect_uri
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+    post:
+      tags: [OAuth 2.0]
+      summary: RP-Initiated Logout by form POST (same parameters as GET, form-encoded)
+      operationId: oauthEndSessionPost
+      security: []
+      responses:
+        '302':
+          description: Redirect to post_logout_redirect_uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
 
   /oauth/consent:
     servers: *dataPlane
@@ -2152,7 +2180,11 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /mfa/webauthn/auth/begin:
-    servers: *dataPlane
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
     post:
       tags: [MFA]
       summary: Begin WebAuthn authentication challenge
@@ -2173,7 +2205,11 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   /mfa/webauthn/auth/finish:
-    servers: *dataPlane
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
     post:
       tags: [MFA]
       summary: Complete WebAuthn authentication
@@ -2196,6 +2232,3759 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  # ============================================================
+  # Generated from the router (chi.Walk) — route, plane, auth and step-up are
+  # exact; request/response bodies are not described yet.
+  # ============================================================
+  /account/:
+    get:
+      tags: [Users]
+      summary: Get Account (Account)
+      operationId: userAccountGetAccount
+      servers:
+        - url: http://localhost:8080/api/v1
+          description: Control plane (internal management API)
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Delete Account (Account)
+      operationId: userAccountDeleteAccount
+      description: Requires a step-up (acr 2) session.
+      servers:
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /apis/:
+    post:
+      tags: [IAM]
+      summary: Create (API)
+      operationId: iamAPICreate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [IAM]
+      summary: Get (API)
+      operationId: iamAPIGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /apis/{api_uuid}:
+    parameters:
+      - name: api_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [IAM]
+      summary: Update (API)
+      operationId: iamAPIUpdate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [IAM]
+      summary: Delete (API)
+      operationId: iamAPIDelete
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [IAM]
+      summary: Get By UUID (API)
+      operationId: iamAPIGetByUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /apis/{api_uuid}/status:
+    parameters:
+      - name: api_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [IAM]
+      summary: Set Status (API)
+      operationId: iamAPISetStatus
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /auth-events/:
+    get:
+      tags: [Auth Events]
+      summary: Get All (Auth Event)
+      operationId: autheventAuthEventGetAll
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /auth-events/export:
+    get:
+      tags: [Auth Events]
+      summary: Export (Auth Event)
+      operationId: autheventAuthEventExport
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /branding/:
+    get:
+      tags: [Branding]
+      summary: List (Branding)
+      operationId: brandingBrandingList
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Branding]
+      summary: Create (Branding)
+      operationId: brandingBrandingCreate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /branding/{branding_uuid}:
+    parameters:
+      - name: branding_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Branding]
+      summary: Update (Branding)
+      operationId: brandingBrandingUpdate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Branding]
+      summary: Delete (Branding)
+      operationId: brandingBrandingDelete
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /branding/{branding_uuid}/activate:
+    parameters:
+      - name: branding_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Branding]
+      summary: Activate (Branding)
+      operationId: brandingBrandingActivate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /branding/{branding_uuid}/restore:
+    parameters:
+      - name: branding_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Branding]
+      summary: Restore System (Branding)
+      operationId: brandingBrandingRestoreSystem
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/:
+    get:
+      tags: [Clients]
+      summary: Get (Client)
+      operationId: clientClientGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Clients]
+      summary: Create (Client)
+      operationId: clientClientCreate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/apis:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Clients]
+      summary: Get AP Is (Client)
+      operationId: clientClientGetAPIs
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Clients]
+      summary: Add AP Is (Client)
+      operationId: clientClientAddAPIs
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/apis/{api_uuid}:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: api_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Clients]
+      summary: Remove API (Client)
+      operationId: clientClientRemoveAPI
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/apis/{api_uuid}/permissions:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: api_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Clients]
+      summary: Get API Permissions (Client)
+      operationId: clientClientGetAPIPermissions
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Clients]
+      summary: Add API Permissions (Client)
+      operationId: clientClientAddAPIPermissions
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/apis/{api_uuid}/permissions/{permission_uuid}:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: api_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: permission_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Clients]
+      summary: Remove API Permission (Client)
+      operationId: clientClientRemoveAPIPermission
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/config:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Clients]
+      summary: Get Config By UUID (Client)
+      operationId: clientClientGetConfigByUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/identity_providers:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Clients]
+      summary: Get Connections (Client)
+      operationId: clientClientGetConnections
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Clients]
+      summary: Add Connection (Client)
+      operationId: clientClientAddConnection
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/identity_providers/{client_identity_provider_uuid}:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: client_identity_provider_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Clients]
+      summary: Update Connection (Client)
+      operationId: clientClientUpdateConnection
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Clients]
+      summary: Remove Connection (Client)
+      operationId: clientClientRemoveConnection
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/roles:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Clients]
+      summary: List Roles (Client)
+      operationId: clientClientListRoles
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Clients]
+      summary: Assign Role (Client)
+      operationId: clientClientAssignRole
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/roles/{role_uuid}:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: role_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Clients]
+      summary: Remove Role (Client)
+      operationId: clientClientRemoveRole
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /clients/{client_uuid}/rotate-secret:
+    parameters:
+      - name: client_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Clients]
+      summary: Rotate Secret (Client)
+      operationId: clientClientRotateSecret
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      summary: Get Summary ()
+      operationId: dashboardGetSummary
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /email-config/:
+    get:
+      tags: [Notifications]
+      summary: Get (Email Config)
+      operationId: notifierEmailConfigGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Notifications]
+      summary: Update (Email Config)
+      operationId: notifierEmailConfigUpdate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /email-config/status:
+    get:
+      tags: [Notifications]
+      summary: Status (Email Config)
+      operationId: notifierEmailConfigStatus
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /email_templates/:
+    get:
+      tags: [Branding]
+      summary: Get All (Email Template)
+      operationId: brandingEmailTemplateGetAll
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /email_templates/{email_template_uuid}:
+    parameters:
+      - name: email_template_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Branding]
+      summary: Get (Email Template)
+      operationId: brandingEmailTemplateGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Branding]
+      summary: Update (Email Template)
+      operationId: brandingEmailTemplateUpdate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /email_templates/{email_template_uuid}/status:
+    parameters:
+      - name: email_template_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Branding]
+      summary: Update Status (Email Template)
+      operationId: brandingEmailTemplateUpdateStatus
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /event-routes/:
+    get:
+      tags: [Events]
+      summary: List Event Routes (Management)
+      operationId: eventManagementListEventRoutes
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Events]
+      summary: Create Event Route (Management)
+      operationId: eventManagementCreateEventRoute
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /event-routes/{event_route_uuid}:
+    parameters:
+      - name: event_route_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Events]
+      summary: Update Event Route (Management)
+      operationId: eventManagementUpdateEventRoute
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Events]
+      summary: Delete Event Route (Management)
+      operationId: eventManagementDeleteEventRoute
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Events]
+      summary: Get Event Route (Management)
+      operationId: eventManagementGetEventRoute
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /event-types/:
+    get:
+      tags: [Events]
+      summary: List Event Types (Config)
+      operationId: eventConfigListEventTypes
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /identity_providers/:
+    post:
+      tags: [Identity Providers]
+      summary: Create (Identity Provider)
+      operationId: idpIdentityProviderCreate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Identity Providers]
+      summary: Get (Identity Provider)
+      operationId: idpIdentityProviderGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /identity_providers/test:
+    post:
+      tags: [Identity Providers]
+      summary: Test Connection (Federation)
+      operationId: idpFederationTestConnection
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /identity_providers/{identity_provider_uuid}/status:
+    parameters:
+      - name: identity_provider_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Identity Providers]
+      summary: Set Status (Identity Provider)
+      operationId: idpIdentityProviderSetStatus
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /invite/:
+    get:
+      tags: [Invites]
+      summary: List (Invite)
+      operationId: inviteInviteList
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Invites]
+      summary: Send (Invite)
+      operationId: inviteInviteSend
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /invite/{invite_uuid}:
+    parameters:
+      - name: invite_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Invites]
+      summary: Get (Invite)
+      operationId: inviteInviteGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Invites]
+      summary: Revoke (Invite)
+      operationId: inviteInviteRevoke
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /invite/{invite_uuid}/resend:
+    parameters:
+      - name: invite_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Invites]
+      summary: Resend (Invite)
+      operationId: inviteInviteResend
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /ip-restriction-rules/:
+    get:
+      tags: [Security Settings]
+      summary: Get All (IP Restriction Rule)
+      operationId: secpolicyIPRestrictionRuleGetAll
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Security Settings]
+      summary: Create (IP Restriction Rule)
+      operationId: secpolicyIPRestrictionRuleCreate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /ip-restriction-rules/{ip_restriction_rule_uuid}:
+    parameters:
+      - name: ip_restriction_rule_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Security Settings]
+      summary: Get (IP Restriction Rule)
+      operationId: secpolicyIPRestrictionRuleGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Security Settings]
+      summary: Update (IP Restriction Rule)
+      operationId: secpolicyIPRestrictionRuleUpdate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Security Settings]
+      summary: Delete (IP Restriction Rule)
+      operationId: secpolicyIPRestrictionRuleDelete
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /ip-restriction-rules/{ip_restriction_rule_uuid}/status:
+    parameters:
+      - name: ip_restriction_rule_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Security Settings]
+      summary: Update Status (IP Restriction Rule)
+      operationId: secpolicyIPRestrictionRuleUpdateStatus
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /management-audit-log/:
+    get:
+      tags: [Audit Log]
+      summary: List (Management Audit Log)
+      operationId: auditlogManagementAuditLogList
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /management-audit-log/{audit_log_uuid}:
+    parameters:
+      - name: audit_log_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Audit Log]
+      summary: Get (Management Audit Log)
+      operationId: auditlogManagementAuditLogGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /me/devices:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Users]
+      summary: List My Devices (User Trusted Device)
+      operationId: userUserTrustedDeviceListMyDevices
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /me/devices/{device_uuid}:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: device_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Users]
+      summary: Delete My Device (User Trusted Device)
+      operationId: userUserTrustedDeviceDeleteMyDevice
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/admin/users/{user_uuid}/reset:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [MFA]
+      summary: Admin Reset MFA (MFA)
+      operationId: mfaMFAAdminResetMFA
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/admin/users/{user_uuid}/reset/{method}:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: method
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [MFA]
+      summary: Admin Reset MFA Method (MFA)
+      operationId: mfaMFAAdminResetMFAMethod
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/status:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [MFA]
+      summary: Get Status (MFA)
+      operationId: mfaMFAGetStatus
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/step-up/challenge:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Issue Step Up Challenge (MFA)
+      operationId: mfaMFAIssueStepUpChallenge
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/step-up/send-email-otp:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Send Step Up Email OTP (MFA)
+      operationId: mfaMFASendStepUpEmailOTP
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/step-up/send-sms:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Send Step Up SMS (MFA)
+      operationId: mfaMFASendStepUpSMS
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/step-up/verify:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Verify Step Up (MFA)
+      operationId: mfaMFAVerifyStepUp
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/register/{client_id}:
+    parameters:
+      - name: client_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [OAuth 2.0]
+      summary: Read (O Auth Register)
+      operationId: oauthOAuthRegisterRead
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/signing-keys:
+    get:
+      tags: [OAuth 2.0]
+      summary: List Keys (O Auth Signing Key)
+      operationId: oauthOAuthSigningKeyListKeys
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/signing-keys/rotate:
+    post:
+      tags: [OAuth 2.0]
+      summary: Rotate (O Auth Signing Key)
+      operationId: oauthOAuthSigningKeyRotate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/signing-keys/{kid}/compromise:
+    parameters:
+      - name: kid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [OAuth 2.0]
+      summary: Mark Compromised (O Auth Signing Key)
+      operationId: oauthOAuthSigningKeyMarkCompromised
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/signing-keys/{kid}/retire:
+    parameters:
+      - name: kid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [OAuth 2.0]
+      summary: Retire (O Auth Signing Key)
+      operationId: oauthOAuthSigningKeyRetire
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /permissions/:
+    get:
+      tags: [IAM]
+      summary: Get (Permission)
+      operationId: iamPermissionGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [IAM]
+      summary: Create (Permission)
+      operationId: iamPermissionCreate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /permissions/{permission_uuid}:
+    parameters:
+      - name: permission_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [IAM]
+      summary: Get By UUID (Permission)
+      operationId: iamPermissionGetByUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [IAM]
+      summary: Update (Permission)
+      operationId: iamPermissionUpdate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [IAM]
+      summary: Delete (Permission)
+      operationId: iamPermissionDelete
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /permissions/{permission_uuid}/status:
+    parameters:
+      - name: permission_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [IAM]
+      summary: Set Status (Permission)
+      operationId: iamPermissionSetStatus
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /policies/:
+    post:
+      tags: [IAM]
+      summary: Create (Policy)
+      operationId: iamPolicyCreate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [IAM]
+      summary: Get (Policy)
+      operationId: iamPolicyGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /policies/{policy_uuid}:
+    parameters:
+      - name: policy_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [IAM]
+      summary: Update (Policy)
+      operationId: iamPolicyUpdate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [IAM]
+      summary: Delete (Policy)
+      operationId: iamPolicyDelete
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [IAM]
+      summary: Get By UUID (Policy)
+      operationId: iamPolicyGetByUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /policies/{policy_uuid}/history:
+    parameters:
+      - name: policy_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [IAM]
+      summary: List History (Policy History)
+      operationId: iamPolicyHistoryListHistory
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /policies/{policy_uuid}/history/{version_number}:
+    parameters:
+      - name: policy_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version_number
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [IAM]
+      summary: Get History Version (Policy History)
+      operationId: iamPolicyHistoryGetHistoryVersion
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /policies/{policy_uuid}/services:
+    parameters:
+      - name: policy_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [IAM]
+      summary: Get Services By Policy UUID (Policy)
+      operationId: iamPolicyGetServicesByPolicyUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /policies/{policy_uuid}/status:
+    parameters:
+      - name: policy_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [IAM]
+      summary: Update Status (Policy)
+      operationId: iamPolicyUpdateStatus
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /profile/:
+    get:
+      tags: [Users]
+      summary: Get (Profile)
+      operationId: userProfileGet
+      servers:
+        - url: http://localhost:8080/api/v1
+          description: Control plane (internal management API)
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Users]
+      summary: Create Or Update (Profile)
+      operationId: userProfileCreateOrUpdate
+      servers:
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Users]
+      summary: Create Or Update (Profile)
+      operationId: userProfileCreateOrUpdate2
+      servers:
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Delete (Profile)
+      operationId: userProfileDelete
+      servers:
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /profiles/{profile_uuid}/picture:
+    parameters:
+      - name: profile_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Users]
+      summary: Get Picture (Profile)
+      operationId: userProfileGetPicture
+      servers:
+        - url: http://localhost:8080/api/v1
+          description: Control plane (internal management API)
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Users]
+      summary: Upload Picture (Profile)
+      operationId: userProfileUploadPicture
+      servers:
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Delete Picture (Profile)
+      operationId: userProfileDeletePicture
+      servers:
+        - url: http://localhost:8081/api/v1
+          description: Data plane (public identity API)
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /registration_flows/:
+    post:
+      tags: [Identity Providers]
+      summary: Create (Registration Flow)
+      operationId: idpRegistrationFlowCreate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Identity Providers]
+      summary: Get (Registration Flow)
+      operationId: idpRegistrationFlowGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /registration_flows/{registration_flow_uuid}:
+    parameters:
+      - name: registration_flow_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Identity Providers]
+      summary: Update (Registration Flow)
+      operationId: idpRegistrationFlowUpdate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Identity Providers]
+      summary: Delete (Registration Flow)
+      operationId: idpRegistrationFlowDelete
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Identity Providers]
+      summary: Get By UUID (Registration Flow)
+      operationId: idpRegistrationFlowGetByUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /registration_flows/{registration_flow_uuid}/roles/:
+    parameters:
+      - name: registration_flow_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Identity Providers]
+      summary: Assign Roles (Registration Flow)
+      operationId: idpRegistrationFlowAssignRoles
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Identity Providers]
+      summary: Get Roles (Registration Flow)
+      operationId: idpRegistrationFlowGetRoles
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /registration_flows/{registration_flow_uuid}/roles/{role_uuid}:
+    parameters:
+      - name: registration_flow_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: role_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Identity Providers]
+      summary: Remove Role (Registration Flow)
+      operationId: idpRegistrationFlowRemoveRole
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /registration_flows/{registration_flow_uuid}/status:
+    parameters:
+      - name: registration_flow_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Identity Providers]
+      summary: Set Status (Registration Flow)
+      operationId: idpRegistrationFlowSetStatus
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /roles/:
+    post:
+      tags: [IAM]
+      summary: Create (Role)
+      operationId: iamRoleCreate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [IAM]
+      summary: Get (Role)
+      operationId: iamRoleGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /security-settings/lockout:
+    get:
+      tags: [Security Settings]
+      summary: Get Lockout Config (Security Setting)
+      operationId: secpolicySecuritySettingGetLockoutConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Security Settings]
+      summary: Update Lockout Config (Security Setting)
+      operationId: secpolicySecuritySettingUpdateLockoutConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /security-settings/mfa:
+    get:
+      tags: [Security Settings]
+      summary: Get MFA Config (Security Setting)
+      operationId: secpolicySecuritySettingGetMFAConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Security Settings]
+      summary: Update MFA Config (Security Setting)
+      operationId: secpolicySecuritySettingUpdateMFAConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /security-settings/password:
+    get:
+      tags: [Security Settings]
+      summary: Get Password Config (Security Setting)
+      operationId: secpolicySecuritySettingGetPasswordConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Security Settings]
+      summary: Update Password Config (Security Setting)
+      operationId: secpolicySecuritySettingUpdatePasswordConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /security-settings/registration:
+    get:
+      tags: [Security Settings]
+      summary: Get Registration Config (Security Setting)
+      operationId: secpolicySecuritySettingGetRegistrationConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Security Settings]
+      summary: Update Registration Config (Security Setting)
+      operationId: secpolicySecuritySettingUpdateRegistrationConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /security-settings/session:
+    get:
+      tags: [Security Settings]
+      summary: Get Session Config (Security Setting)
+      operationId: secpolicySecuritySettingGetSessionConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Security Settings]
+      summary: Update Session Config (Security Setting)
+      operationId: secpolicySecuritySettingUpdateSessionConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /security-settings/threat:
+    put:
+      tags: [Security Settings]
+      summary: Update Threat Config (Security Setting)
+      operationId: secpolicySecuritySettingUpdateThreatConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Security Settings]
+      summary: Get Threat Config (Security Setting)
+      operationId: secpolicySecuritySettingGetThreatConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /security-settings/token:
+    get:
+      tags: [Security Settings]
+      summary: Get Token Config (Security Setting)
+      operationId: secpolicySecuritySettingGetTokenConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Security Settings]
+      summary: Update Token Config (Security Setting)
+      operationId: secpolicySecuritySettingUpdateTokenConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /services/:
+    get:
+      tags: [IAM]
+      summary: Get (Service)
+      operationId: iamServiceGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [IAM]
+      summary: Create (Service)
+      operationId: iamServiceCreate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /services/{service_uuid}:
+    parameters:
+      - name: service_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [IAM]
+      summary: Update (Service)
+      operationId: iamServiceUpdate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [IAM]
+      summary: Delete (Service)
+      operationId: iamServiceDelete
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [IAM]
+      summary: Get By UUID (Service)
+      operationId: iamServiceGetByUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /services/{service_uuid}/policies/{policy_uuid}:
+    parameters:
+      - name: service_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: policy_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [IAM]
+      summary: Remove Policy (Service)
+      operationId: iamServiceRemovePolicy
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [IAM]
+      summary: Assign Policy (Service)
+      operationId: iamServiceAssignPolicy
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /services/{service_uuid}/status:
+    parameters:
+      - name: service_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [IAM]
+      summary: Set Status (Service)
+      operationId: iamServiceSetStatus
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /setup/complete:
+    post:
+      tags: [Setup]
+      summary: Complete Setup (Setup)
+      operationId: setupSetupCompleteSetup
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /setup/create_admin:
+    post:
+      tags: [Setup]
+      summary: Create Admin (Setup)
+      operationId: setupSetupCreateAdmin
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /setup/create_profile:
+    post:
+      tags: [Setup]
+      summary: Create Profile (Setup)
+      operationId: setupSetupCreateProfile
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /setup/create_tenant:
+    post:
+      tags: [Setup]
+      summary: Create Tenant (Setup)
+      operationId: setupSetupCreateTenant
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /setup/register-control-service:
+    post:
+      tags: [Setup]
+      summary: Register Control Service (Setup)
+      operationId: setupSetupRegisterControlService
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /setup/status:
+    get:
+      tags: [Setup]
+      summary: Get Setup Status (Setup)
+      operationId: setupSetupGetSetupStatus
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /sms-config/:
+    get:
+      tags: [Notifications]
+      summary: Get (SMS Config)
+      operationId: notifierSMSConfigGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Notifications]
+      summary: Update (SMS Config)
+      operationId: notifierSMSConfigUpdate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /sms-config/status:
+    get:
+      tags: [Notifications]
+      summary: Status (SMS Config)
+      operationId: notifierSMSConfigStatus
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /sms_templates/:
+    get:
+      tags: [Branding]
+      summary: Get All (SMS Template)
+      operationId: brandingSMSTemplateGetAll
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /sms_templates/{sms_template_uuid}:
+    parameters:
+      - name: sms_template_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Branding]
+      summary: Update (SMS Template)
+      operationId: brandingSMSTemplateUpdate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Branding]
+      summary: Get (SMS Template)
+      operationId: brandingSMSTemplateGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /sms_templates/{sms_template_uuid}/status:
+    parameters:
+      - name: sms_template_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Branding]
+      summary: Update Status (SMS Template)
+      operationId: brandingSMSTemplateUpdateStatus
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenant-event-types/:
+    get:
+      tags: [Events]
+      summary: Get Tenant Event Types (Config)
+      operationId: eventConfigGetTenantEventTypes
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Events]
+      summary: Set Tenant Event Type (Config)
+      operationId: eventConfigSetTenantEventType
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenant-settings/audit:
+    get:
+      tags: [Tenants]
+      summary: Get Audit Config (Tenant Setting)
+      operationId: tenantTenantSettingGetAuditConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Tenants]
+      summary: Update Audit Config (Tenant Setting)
+      operationId: tenantTenantSettingUpdateAuditConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenant-settings/maintenance:
+    get:
+      tags: [Tenants]
+      summary: Get Maintenance Config (Tenant Setting)
+      operationId: tenantTenantSettingGetMaintenanceConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Tenants]
+      summary: Update Maintenance Config (Tenant Setting)
+      operationId: tenantTenantSettingUpdateMaintenanceConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenant-settings/rate-limit:
+    get:
+      tags: [Tenants]
+      summary: Get Rate Limit Config (Tenant Setting)
+      operationId: tenantTenantSettingGetRateLimitConfig
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Tenants]
+      summary: Update Rate Limit Config (Tenant Setting)
+      operationId: tenantTenantSettingUpdateRateLimitConfig
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenant/:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Tenants]
+      summary: Get Default (Tenant)
+      operationId: tenantTenantGetDefault
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenant/{name}:
+    servers:
+      - url: http://localhost:8080/api/v1
+        description: Control plane (internal management API)
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Tenants]
+      summary: Get By Name (Tenant)
+      operationId: tenantTenantGetByName
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenants/:
+    post:
+      tags: [Tenants]
+      summary: Create (Tenant)
+      operationId: tenantTenantCreate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Tenants]
+      summary: Get (Tenant)
+      operationId: tenantTenantGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenants/{tenant_uuid}/members/:
+    parameters:
+      - name: tenant_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Tenants]
+      summary: Add Member (Tenant)
+      operationId: tenantTenantAddMember
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Tenants]
+      summary: Get Members (Tenant)
+      operationId: tenantTenantGetMembers
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenants/{tenant_uuid}/members/{tenant_member_uuid}:
+    parameters:
+      - name: tenant_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tenant_member_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Tenants]
+      summary: Remove Member (Tenant)
+      operationId: tenantTenantRemoveMember
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /tenants/{tenant_uuid}/members/{tenant_member_uuid}/role:
+    parameters:
+      - name: tenant_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tenant_member_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Tenants]
+      summary: Update Member Role (Tenant)
+      operationId: tenantTenantUpdateMemberRole
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/erasure-requests:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Users]
+      summary: Request Admin (Data Erasure)
+      operationId: userDataErasureRequestAdmin
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/:
+    get:
+      tags: [Users]
+      summary: Get Users (User)
+      operationId: userUserGetUsers
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Users]
+      summary: Create User (User)
+      operationId: userUserCreateUser
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/membership-candidates:
+    get:
+      tags: [Users]
+      summary: List Membership Candidates (User)
+      operationId: userUserListMembershipCandidates
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/consents:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Users]
+      summary: Get User Consents (User Consent)
+      operationId: userUserConsentGetUserConsents
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/consents/withdraw:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Users]
+      summary: Withdraw User Consent (User Consent)
+      operationId: userUserConsentWithdrawUserConsent
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/devices:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Users]
+      summary: Get User Devices (User Trusted Device)
+      operationId: userUserTrustedDeviceGetUserDevices
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/devices/{device_uuid}:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: device_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Users]
+      summary: Delete User Device (User Trusted Device)
+      operationId: userUserTrustedDeviceDeleteUserDevice
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/force-password-change:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Users]
+      summary: Force Password Change (User)
+      operationId: userUserForcePasswordChange
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/identities:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Users]
+      summary: Get User Identities (User)
+      operationId: userUserGetUserIdentities
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Users]
+      summary: Link User Identity (User)
+      operationId: userUserLinkUserIdentity
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/identities/{identity_uuid}:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: identity_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Users]
+      summary: Unlink User Identity (User)
+      operationId: userUserUnlinkUserIdentity
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/mfa:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Users]
+      summary: Get User MFA (User)
+      operationId: userUserGetUserMFA
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/password:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Users]
+      summary: Set User Password (User)
+      operationId: userUserSetUserPassword
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/profiles:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Users]
+      summary: Admin Create Profile (Profile)
+      operationId: userProfileAdminCreateProfile
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Users]
+      summary: Admin Get All Profiles (Profile)
+      operationId: userProfileAdminGetAllProfiles
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/profiles/{profile_uuid}:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profile_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Users]
+      summary: Admin Update Profile (Profile)
+      operationId: userProfileAdminUpdateProfile
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Admin Delete Profile (Profile)
+      operationId: userProfileAdminDeleteProfile
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Users]
+      summary: Admin Get Profile (Profile)
+      operationId: userProfileAdminGetProfile
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/sessions:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Users]
+      summary: Get User Sessions (User)
+      operationId: userUserGetUserSessions
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Revoke All User Sessions (User)
+      operationId: userUserRevokeAllUserSessions
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/sessions/{session_uuid}:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: session_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Users]
+      summary: Revoke User Session (User)
+      operationId: userUserRevokeUserSession
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/unlock:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Users]
+      summary: Unlock User (User)
+      operationId: userUserUnlockUser
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/verify-email:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Users]
+      summary: Verify Email (User)
+      operationId: userUserVerifyEmail
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /users/{user_uuid}/verify-phone:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Users]
+      summary: Verify Phone (User)
+      operationId: userUserVerifyPhone
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /webhook-endpoints/:
+    get:
+      tags: [Webhook Endpoints]
+      summary: Get All (Webhook Endpoint)
+      operationId: webhookWebhookEndpointGetAll
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Webhook Endpoints]
+      summary: Create (Webhook Endpoint)
+      operationId: webhookWebhookEndpointCreate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /webhook-endpoints/{webhook_endpoint_uuid}/deliveries:
+    parameters:
+      - name: webhook_endpoint_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Webhook Endpoints]
+      summary: Get Deliveries (Delivery History)
+      operationId: webhookDeliveryHistoryGetDeliveries
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /webhook-endpoints/{webhook_endpoint_uuid}/subscriptions:
+    parameters:
+      - name: webhook_endpoint_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Webhook Endpoints]
+      summary: Add Subscription (Subscription)
+      operationId: webhookSubscriptionAddSubscription
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Webhook Endpoints]
+      summary: Remove Subscription (Subscription)
+      operationId: webhookSubscriptionRemoveSubscription
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Webhook Endpoints]
+      summary: List Subscriptions (Subscription)
+      operationId: webhookSubscriptionListSubscriptions
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /webhook-replay/:
+    post:
+      tags: [Webhook Endpoints]
+      summary: Replay Delivery (Replay)
+      operationId: webhookReplayReplayDelivery
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /workload-identity-federations/:
+    get:
+      tags: [Federation]
+      summary: Get All (Workload Identity Federation)
+      operationId: federationWorkloadIdentityFederationGetAll
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Federation]
+      summary: Create (Workload Identity Federation)
+      operationId: federationWorkloadIdentityFederationCreate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /workload-identity-federations/{workload_identity_federation_uuid}:
+    parameters:
+      - name: workload_identity_federation_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Federation]
+      summary: Get (Workload Identity Federation)
+      operationId: federationWorkloadIdentityFederationGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Federation]
+      summary: Update (Workload Identity Federation)
+      operationId: federationWorkloadIdentityFederationUpdate
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Federation]
+      summary: Delete (Workload Identity Federation)
+      operationId: federationWorkloadIdentityFederationDelete
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /health:
+    servers:
+      - url: http://localhost:8080
+        description: Control plane, root (probes, spec)
+      - url: http://localhost:8081
+        description: Data plane, root (well-known documents, probes)
+      - url: http://localhost:8082
+        description: Management port (probes, metrics, spec)
+    get:
+      tags: [Operations]
+      summary: Health
+      operationId: health
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /healthz:
+    servers:
+      - url: http://localhost:8080
+        description: Control plane, root (probes, spec)
+      - url: http://localhost:8081
+        description: Data plane, root (well-known documents, probes)
+      - url: http://localhost:8082
+        description: Management port (probes, metrics, spec)
+    get:
+      tags: [Operations]
+      summary: Healthz
+      operationId: healthz
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /livez:
+    servers:
+      - url: http://localhost:8080
+        description: Control plane, root (probes, spec)
+      - url: http://localhost:8081
+        description: Data plane, root (well-known documents, probes)
+      - url: http://localhost:8082
+        description: Management port (probes, metrics, spec)
+    get:
+      tags: [Operations]
+      summary: Livez
+      operationId: livez
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /openapi.json:
+    servers:
+      - url: http://localhost:8080
+        description: Control plane, root (probes, spec)
+      - url: http://localhost:8082
+        description: Management port (probes, metrics, spec)
+    get:
+      tags: [Operations]
+      summary: Serve Open API Spec
+      operationId: serveOpenAPISpec
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /ready:
+    servers:
+      - url: http://localhost:8080
+        description: Control plane, root (probes, spec)
+      - url: http://localhost:8081
+        description: Data plane, root (well-known documents, probes)
+      - url: http://localhost:8082
+        description: Management port (probes, metrics, spec)
+    get:
+      tags: [Operations]
+      summary: GET /ready
+      operationId: getReady
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /readyz:
+    servers:
+      - url: http://localhost:8080
+        description: Control plane, root (probes, spec)
+      - url: http://localhost:8081
+        description: Data plane, root (well-known documents, probes)
+      - url: http://localhost:8082
+        description: Management port (probes, metrics, spec)
+    get:
+      tags: [Operations]
+      summary: GET /readyz
+      operationId: getReadyz
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account-link/{token}/confirm:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Auth]
+      summary: Confirm (Account Link)
+      operationId: authnAccountLinkConfirm
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/identities/:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Identity Providers]
+      summary: Get Identities (Federation)
+      operationId: idpFederationGetIdentities
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/identities/link:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Identity Providers]
+      summary: Link Identity (Federation)
+      operationId: idpFederationLinkIdentity
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/identities/link/callback:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Identity Providers]
+      summary: Complete Identity Link (Federation)
+      operationId: idpFederationCompleteIdentityLink
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/identities/link/start:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Identity Providers]
+      summary: Start Identity Link (Federation)
+      operationId: idpFederationStartIdentityLink
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/identities/{identity_uuid}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: identity_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Identity Providers]
+      summary: Unlink Identity (Federation)
+      operationId: idpFederationUnlinkIdentity
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/consent:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Record Consent (User Consent)
+      operationId: userUserConsentRecordConsent
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/consents:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Users]
+      summary: Get My Consents (User Consent)
+      operationId: userUserConsentGetMyConsents
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/consents/withdraw:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Withdraw My Consent (User Consent)
+      operationId: userUserConsentWithdrawMyConsent
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/email/change:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Initiate Email Change (Account)
+      operationId: userAccountInitiateEmailChange
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/email/verify:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Verify Email Change (Account)
+      operationId: userAccountVerifyEmailChange
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/export:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Users]
+      summary: Export Account Data (Account)
+      operationId: userAccountExportAccountData
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/password:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    put:
+      tags: [Users]
+      summary: Change Password (Account)
+      operationId: userAccountChangePassword
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/phone/send-verification:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Send Phone Verification (Account)
+      operationId: userAccountSendPhoneVerification
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/phone/verify:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Verify Phone (Account)
+      operationId: userAccountVerifyPhone
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/sessions:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Users]
+      summary: List Sessions (Account)
+      operationId: userAccountListSessions
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Revoke All Sessions (Account)
+      operationId: userAccountRevokeAllSessions
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/sessions/others:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    delete:
+      tags: [Users]
+      summary: Revoke Other Sessions (Account)
+      operationId: userAccountRevokeOtherSessions
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/sessions/{session_uuid}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: session_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Users]
+      summary: Revoke Session (Account)
+      operationId: userAccountRevokeSession
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/username:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    put:
+      tags: [Users]
+      summary: Change Username (Account)
+      operationId: userAccountChangeUsername
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /client/console:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Clients]
+      summary: Get Public Console (Client)
+      operationId: clientClientGetPublicConsole
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /email-verification/send:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: Send Verification Email Public (Email Verification)
+      operationId: authnEmailVerificationSendVerificationEmailPublic
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /federation/hrd:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Identity Providers]
+      summary: Home Realm Discovery (Federation)
+      operationId: idpFederationHomeRealmDiscovery
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /federation/saml/acs/{provider_identifier}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: provider_identifier
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Identity Providers]
+      summary: SAML Callback (Federation)
+      operationId: idpFederationSAMLCallback
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /federation/saml/exchange:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Identity Providers]
+      summary: Exchange SAML Code (Federation)
+      operationId: idpFederationExchangeSAMLCode
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /federation/saml/initiate:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Identity Providers]
+      summary: Initiate SAML (Federation)
+      operationId: idpFederationInitiateSAML
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /federation/saml/logout:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Identity Providers]
+      summary: Initiate SAML Logout (Federation)
+      operationId: idpFederationInitiateSAMLLogout
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Identity Providers]
+      summary: Initiate SAML Logout (Federation)
+      operationId: idpFederationInitiateSAMLLogout2
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /federation/saml/metadata/{provider_identifier}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: provider_identifier
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Identity Providers]
+      summary: SAML Metadata (Federation)
+      operationId: idpFederationSAMLMetadata
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /federation/saml/slo/{provider_identifier}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: provider_identifier
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Identity Providers]
+      summary: SAML Single Logout (Federation)
+      operationId: idpFederationSAMLSingleLogout
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    post:
+      tags: [Identity Providers]
+      summary: SAML Single Logout (Federation)
+      operationId: idpFederationSAMLSingleLogout2
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /federation/token:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Identity Providers]
+      summary: Exchange External Token (Federation)
+      operationId: idpFederationExchangeExternalToken
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /invite:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Invites]
+      summary: Get Invite Context (Invite)
+      operationId: inviteInviteGetInviteContext
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /login/mfa/send-email-otp:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: MFA Login Send Email OTP Public (Login)
+      operationId: authnLoginMFALoginSendEmailOTPPublic
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /login/mfa/send-sms:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: MFA Login Send SMS Public (Login)
+      operationId: authnLoginMFALoginSendSMSPublic
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /login/mfa/verify:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: MFA Login Verify Public (Login)
+      operationId: authnLoginMFALoginVerifyPublic
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /login/mfa/webauthn/begin:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: MFA Login Web Authn Begin Public (Login)
+      operationId: authnLoginMFALoginWebAuthnBeginPublic
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /logout:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: Logout (Login)
+      operationId: authnLoginLogout
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /me/erasure-request:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Request Self (Data Erasure)
+      operationId: userDataErasureRequestSelf
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/backup-codes/count:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [MFA]
+      summary: Get Backup Codes Count (MFA)
+      operationId: mfaMFAGetBackupCodesCount
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/backup-codes/regenerate:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Regenerate Backup Codes (MFA)
+      operationId: mfaMFARegenerateBackupCodes
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/email-otp:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    delete:
+      tags: [MFA]
+      summary: Disable Email OTP (MFA)
+      operationId: mfaMFADisableEmailOTP
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/email-otp/enroll:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Enroll Email OTP (MFA)
+      operationId: mfaMFAEnrollEmailOTP
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/email-otp/verify:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Verify Email OTP (MFA)
+      operationId: mfaMFAVerifyEmailOTP
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/reset:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Self Reset MFA (MFA)
+      operationId: mfaMFASelfResetMFA
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/sms:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    delete:
+      tags: [MFA]
+      summary: Disable SMS (MFA)
+      operationId: mfaMFADisableSMS
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/sms/enroll:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Enroll SMS (MFA)
+      operationId: mfaMFAEnrollSMS
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/sms/verify:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [MFA]
+      summary: Verify SMS (MFA)
+      operationId: mfaMFAVerifySMS
+      description: Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/webauthn/{credential_uuid}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: credential_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [MFA]
+      summary: Web Authn Delete Credential (MFA)
+      operationId: mfaMFAWebAuthnDeleteCredential
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /mfa/webauthn/{credential_uuid}/download:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: credential_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [MFA]
+      summary: Web Authn Download Credential (MFA)
+      operationId: mfaMFAWebAuthnDownloadCredential
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/authorize/continue:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [OAuth 2.0]
+      summary: Continue Authorize (O Auth Authorize)
+      operationId: oauthOAuthAuthorizeContinueAuthorize
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/broker/resume:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [OAuth 2.0]
+      summary: Broker Resume (O Auth Authorize)
+      operationId: oauthOAuthAuthorizeBrokerResume
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/callback/{idp_identifier}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: idp_identifier
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [OAuth 2.0]
+      summary: Handle Broker Callback (O Auth Authorize)
+      operationId: oauthOAuthAuthorizeHandleBrokerCallback
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/ciba:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [OAuth 2.0]
+      summary: Initiate (O Auth CIBA)
+      operationId: oauthOAuthCIBAInitiate
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/ciba/approve:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [OAuth 2.0]
+      summary: Approve Request (O Auth CIBA)
+      operationId: oauthOAuthCIBAApproveRequest
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/ciba/deny:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [OAuth 2.0]
+      summary: Deny Request (O Auth CIBA)
+      operationId: oauthOAuthCIBADenyRequest
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/connections:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [OAuth 2.0]
+      summary: List Connections (O Auth Connections)
+      operationId: oauthOAuthConnectionsListConnections
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/device:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [OAuth 2.0]
+      summary: Verify User Code (O Auth Device)
+      operationId: oauthOAuthDeviceVerifyUserCode
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/device/deny:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [OAuth 2.0]
+      summary: Deny User Code (O Auth Device)
+      operationId: oauthOAuthDeviceDenyUserCode
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/logout/backchannel:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [OAuth 2.0]
+      summary: Backchannel Logout (O Auth Session)
+      operationId: oauthOAuthSessionBackchannelLogout
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /profiles/:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Create Profile (Profile)
+      operationId: userProfileCreateProfile
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Users]
+      summary: Get All (Profile)
+      operationId: userProfileGetAll
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /profiles/{profile_uuid}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: profile_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Users]
+      summary: Delete By UUID (Profile)
+      operationId: userProfileDeleteByUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Users]
+      summary: Get By UUID (Profile)
+      operationId: userProfileGetByUUID
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    put:
+      tags: [Users]
+      summary: Update Profile (Profile)
+      operationId: userProfileUpdateProfile
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /profiles/{profile_uuid}/set-default:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: profile_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Users]
+      summary: Set Default Profile (Profile)
+      operationId: userProfileSetDefaultProfile
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /public/branding:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Branding]
+      summary: Get Public (Branding)
+      operationId: brandingBrandingGetPublic
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /public/branding/{branding_id}/logo:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: branding_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Branding]
+      summary: Serve Logo (Branding)
+      operationId: brandingBrandingServeLogo
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /recovery/backup-code:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Verify Backup Code (Account)
+      operationId: userAccountVerifyBackupCode
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /refresh-token:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: Refresh Token (Login)
+      operationId: authnLoginRefreshToken
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /register/invite:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: Register Invite Public (Register)
+      operationId: authnRegisterRegisterInvitePublic
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /registration_context:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [Auth]
+      summary: Get Public (Registration Context)
+      operationId: authnRegistrationContextGetPublic
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /user-settings/:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Create Or Update (User Setting)
+      operationId: userUserSettingCreateOrUpdate
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    get:
+      tags: [Users]
+      summary: Get (User Setting)
+      operationId: userUserSettingGet
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+    delete:
+      tags: [Users]
+      summary: Delete (User Setting)
+      operationId: userUserSettingDelete
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /metrics:
+    servers:
+      - url: http://localhost:8082
+        description: Management port (probes, metrics, spec)
+    get:
+      tags: [Operations]
+      summary: GET /metrics
+      operationId: getMetrics
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Components

@@ -97,7 +97,7 @@ The image serves each surface on its own port so browser origins stay isolated a
 | [Environment Variables](docs/contributing/environment-variables.md) | Every configuration variable, with defaults |
 | [Operator Runbook](docs/operations/operator-runbook.md) | Install, first-run bootstrap, backups, and upgrades |
 | [Architecture](docs/contributing/architecture.md) | System design, code layout, and data flow |
-| [API Reference](docs/openapi.yaml) | OpenAPI 3.1 spec — **partial** (a subset of routes; each listed path is tested against the router). Served at `/openapi.json` on the internal ports 8080 and 8082 only |
+| [API Reference](docs/openapi.yaml) | OpenAPI 3.1 spec — every routed path, tested against the routers in both directions; request/response schemas for the core resources only. Served at `/openapi.json` on the internal ports 8080 and 8082 only |
 | [Getting Started (contributors)](docs/contributing/getting-started.md) | Local development environment |
 
 ---

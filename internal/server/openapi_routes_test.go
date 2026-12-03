@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -10,15 +11,20 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Every path in docs/openapi.yaml must be a registered route on the plane its
-// `servers` entry names: the top-level server (control plane, 8080) unless the
-// path overrides it with the public plane (8081).
-func TestOpenAPISpecPathsAreRegisteredRoutes(t *testing.T) {
-	type server struct {
-		URL string `yaml:"url"`
-	}
+var openAPIMethods = map[string]string{"get": http.MethodGet, "post": http.MethodPost, "put": http.MethodPut, "patch": http.MethodPatch, "delete": http.MethodDelete}
+
+type openAPIServer struct {
+	URL string `yaml:"url"`
+}
+
+// documentedRoutes parses docs/openapi.yaml into "port METHOD /full/route"
+// entries. An operation's servers are its own `servers`, else its path's,
+// else the top-level server (control plane, 8080). Path parameter names are
+// dropped so `{id}` and `{user_uuid}` compare equal.
+func documentedRoutes(t *testing.T) map[string]bool {
+	t.Helper()
 	var spec struct {
-		Servers []server                  `yaml:"servers"`
+		Servers []openAPIServer           `yaml:"servers"`
 		Paths   map[string]map[string]any `yaml:"paths"`
 	}
 	if err := yaml.Unmarshal(docs.OpenAPISpec, &spec); err != nil {
@@ -27,37 +33,97 @@ func TestOpenAPISpecPathsAreRegisteredRoutes(t *testing.T) {
 	if len(spec.Servers) == 0 {
 		t.Fatal("spec has no top-level servers")
 	}
-
-	application := &Application{}
-	handlers := initHandlers(application)
-	routers := map[string]*chi.Mux{
-		":8080": buildInternalRouter(handlers, application).(*chi.Mux),
-		":8081": buildPublicRouter(handlers, application).(*chi.Mux),
-	}
-	// "http://localhost:8081/api/v1" → router for :8081, prefix "/api/v1".
-	resolve := func(url string) (*chi.Mux, string) {
-		for port, mux := range routers {
-			if i := strings.Index(url, port); i >= 0 {
-				return mux, url[i+len(port):]
-			}
+	urls := func(v any, fallback []string) []string {
+		raw, ok := v.([]any)
+		if !ok || len(raw) == 0 {
+			return fallback
 		}
-		t.Fatalf("server %q names no known plane", url)
-		return nil, ""
+		out := make([]string, 0, len(raw))
+		for _, s := range raw {
+			u, _ := s.(map[string]any)["url"].(string)
+			out = append(out, u)
+		}
+		return out
 	}
-
-	methods := map[string]string{"get": http.MethodGet, "post": http.MethodPost, "put": http.MethodPut, "patch": http.MethodPatch, "delete": http.MethodDelete}
+	out := map[string]bool{}
 	for path, item := range spec.Paths {
-		url := spec.Servers[0].URL
-		if raw, ok := item["servers"].([]any); ok && len(raw) > 0 {
-			url, _ = raw[0].(map[string]any)["url"].(string)
-		}
-		mux, prefix := resolve(url)
-		for key, method := range methods {
-			if _, ok := item[key]; !ok {
+		pathServers := urls(item["servers"], []string{spec.Servers[0].URL})
+		for key, method := range openAPIMethods {
+			op, ok := item[key].(map[string]any)
+			if !ok {
 				continue
 			}
-			if !mux.Match(chi.NewRouteContext(), method, prefix+path) {
-				t.Errorf("%s %s%s (server %s) is not a registered route", method, prefix, path, url)
+			for _, url := range urls(op["servers"], pathServers) {
+				i := strings.LastIndex(url, ":")
+				port, prefix, _ := strings.Cut(url[i:], "/")
+				if prefix != "" {
+					prefix = "/" + prefix
+				}
+				out[port+" "+method+" "+openAPIParamPattern.ReplaceAllString(prefix+path, "{}")] = true
+			}
+		}
+	}
+	return out
+}
+
+var openAPIParamPattern = regexp.MustCompile(`\{[^}]*\}`)
+
+func openAPITestRouters() map[string]*chi.Mux {
+	application := &Application{}
+	handlers := initHandlers(application)
+	return map[string]*chi.Mux{
+		":8080": buildInternalRouter(handlers, application).(*chi.Mux),
+		":8081": buildPublicRouter(handlers, application).(*chi.Mux),
+		":8082": buildManagementRouter(application).(*chi.Mux),
+	}
+}
+
+// Every operation in docs/openapi.yaml must be a registered route on each
+// plane its servers name.
+func TestOpenAPISpecPathsAreRegisteredRoutes(t *testing.T) {
+	routers := openAPITestRouters()
+	for entry := range documentedRoutes(t) {
+		parts := strings.SplitN(entry, " ", 3)
+		mux, ok := routers[parts[0]]
+		if !ok {
+			t.Errorf("%s: server names no known plane", entry)
+			continue
+		}
+		// Parameter placeholders match any segment.
+		if !mux.Match(chi.NewRouteContext(), parts[1], strings.ReplaceAll(parts[2], "{}", "x")) {
+			t.Errorf("%s is not a registered route", entry)
+		}
+	}
+}
+
+// Every route registered on the three routers must be documented in
+// docs/openapi.yaml, on the plane that serves it (HYG-002). A route mounted
+// for every method (r.Handle, e.g. /metrics) needs only its GET documented.
+func TestEveryRegisteredRouteIsDocumented(t *testing.T) {
+	documented := documentedRoutes(t)
+	for port, mux := range openAPITestRouters() {
+		methods := map[string]map[string]bool{}
+		_ = chi.Walk(mux, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+			if methods[route] == nil {
+				methods[route] = map[string]bool{}
+			}
+			methods[route][method] = true
+			return nil
+		})
+		for route, set := range methods {
+			for method := range set {
+				if set[http.MethodConnect] && method != http.MethodGet {
+					continue
+				}
+				switch method {
+				case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+				default:
+					continue
+				}
+				entry := port + " " + method + " " + openAPIParamPattern.ReplaceAllString(route, "{}")
+				if !documented[entry] {
+					t.Errorf("%s is routed but missing from docs/openapi.yaml", entry)
+				}
 			}
 		}
 	}

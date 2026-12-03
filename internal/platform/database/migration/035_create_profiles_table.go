@@ -91,6 +91,11 @@ END$$;
 CREATE INDEX IF NOT EXISTS idx_profiles_user_id ON profiles (user_id);
 CREATE INDEX IF NOT EXISTS idx_profiles_first_last_name ON profiles (first_name, last_name) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_profiles_display_name ON profiles (display_name);
+-- Substring search on names in the users list (pg_trgm, created by the users
+-- migration; DAT-011).
+CREATE INDEX IF NOT EXISTS idx_profiles_first_name_trgm ON profiles USING gin (lower(first_name) gin_trgm_ops) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_profiles_last_name_trgm ON profiles USING gin (lower(last_name) gin_trgm_ops) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_profiles_display_name_trgm ON profiles USING gin (lower(display_name) gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_profiles_created_at ON profiles (created_at);
 -- At most one default profile per user, enforced at the DB level. The partial
 -- predicate scopes uniqueness to live rows, so soft-deleting a default frees the

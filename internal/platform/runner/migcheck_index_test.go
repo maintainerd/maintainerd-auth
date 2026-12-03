@@ -8,6 +8,14 @@ import (
 // failure without saying why it is needed.
 var indexDebt = map[string]string{
 	"gin:idx_policies_document": "documented for 'which policies grant action X' (008)",
+	// DAT-011: trigram indexes for the users list's LOWER(col) LIKE '%x%' filters
+	// (user/repository_user.go FindPaginated).
+	"gin:idx_users_username_trgm":        "users list username filter",
+	"gin:idx_users_email_trgm":           "users list email filter",
+	"gin:idx_users_phone_trgm":           "users list phone filter",
+	"gin:idx_profiles_first_name_trgm":   "users list name filter",
+	"gin:idx_profiles_last_name_trgm":    "users list name filter",
+	"gin:idx_profiles_display_name_trgm": "users list name filter",
 }
 
 // TestIndexHygiene reads the migrated catalog (DAT-014, DAT-015). It fails on:

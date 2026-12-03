@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
@@ -78,6 +79,51 @@ func TestSendEndpoints_ThrottlePerAddress(t *testing.T) {
 	}
 }
 
+// MTN-015: emails are unique only within a tenant. Exhausting an address's
+// send budget through tenant 1's client must leave tenant 2's budget for the
+// same address untouched; the key used to carry no tenant at all.
+func TestSendEndpoints_ThrottleIsPerTenant(t *testing.T) {
+	inTenant := func(r *http.Request, tenantID int64) *http.Request {
+		return r.WithContext(middleware.WithGateClientTenants(r.Context(), map[string]int64{"app": tenantID}))
+	}
+	cases := map[string]func(tenantID int64) int{
+		"forgot password": func(tenantID int64) int {
+			h := NewForgotPasswordHandler(&mockForgotPasswordService{sendPasswordResetEmailFn: func(string, *string, *string, bool) (*ForgotPasswordResponseDTO, error) {
+				return &ForgotPasswordResponseDTO{Success: true}, nil
+			}})
+			w := httptest.NewRecorder()
+			h.ForgotPasswordPublic(w, inTenant(fpRequest(t, "/public/forgot-password?client_id=app", map[string]string{"email": "a@x.com"}), tenantID))
+			return w.Code
+		},
+		"magic link": func(tenantID int64) int {
+			h := NewMagicLinkHandler(&mockMagicLinkService{sendMagicLinkFn: func(string, *string, *string, bool) (*SendMagicLinkResponseDTO, error) {
+				return &SendMagicLinkResponseDTO{}, nil
+			}})
+			w := httptest.NewRecorder()
+			h.SendMagicLinkPublic(w, inTenant(withSecurityCtx(magicLinkJSONReq(t, http.MethodPost, "/magic-link/send?client_id=app", map[string]string{"email": "a@x.com"})), tenantID))
+			return w.Code
+		},
+		"email verification": func(tenantID int64) int {
+			h := NewEmailVerificationHandler(&mockEmailVerificationService{sendVerificationEmailFn: func(context.Context, string, *string, *string) (*SendEmailVerificationResponseDTO, error) {
+				return &SendEmailVerificationResponseDTO{Success: true}, nil
+			}})
+			w := httptest.NewRecorder()
+			h.SendVerificationEmailPublic(w, inTenant(withSecurityCtx(evJSONReq(t, http.MethodPost, "/email-verification/send?client_id=app", map[string]string{"email": "a@x.com"})), tenantID))
+			return w.Code
+		},
+	}
+	for name, send := range cases {
+		t.Run(name, func(t *testing.T) {
+			freshRateLimiter(t)
+			for i := 0; i < 20 && send(1) != http.StatusTooManyRequests; i++ {
+			}
+			require.Equal(t, http.StatusTooManyRequests, send(1), "tenant 1 exhausted its budget")
+			assert.Equal(t, http.StatusOK, send(2), "tenant 2's budget for the address is its own")
+			assert.Equal(t, http.StatusTooManyRequests, send(1), "and tenant 1 is still throttled")
+		})
+	}
+}
+
 func TestVerifyEmail_ThrottlesWrongCodesAndResetsOnSuccess(t *testing.T) {
 	mr := freshRateLimiter(t)
 	fail := true
@@ -95,10 +141,10 @@ func TestVerifyEmail_ThrottlesWrongCodesAndResetsOnSuccess(t *testing.T) {
 
 	fail = false
 	for i := 0; i < security.MaxLoginAttempts-1; i++ {
-		mr.Incr("rl:count:"+emailThrottleKey("email-verification:verify", "a@x.com"), 1)
+		mr.Incr("rl:count:"+emailThrottleKey(0, "email-verification:verify", "a@x.com"), 1)
 	}
 	require.Equal(t, http.StatusOK, verify())
-	assert.False(t, mr.Exists("rl:count:"+emailThrottleKey("email-verification:verify", "a@x.com")), "success resets the counter")
+	assert.False(t, mr.Exists("rl:count:"+emailThrottleKey(0, "email-verification:verify", "a@x.com")), "success resets the counter")
 
 	fail = true
 	for i := 0; i < security.MaxLoginAttempts; i++ {

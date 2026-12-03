@@ -410,8 +410,11 @@ func (s *registerService) RegisterPublic(
 		span.SetAttributes(attribute.String("tenant.id", *tenantID))
 	}
 
-	// Rate limiting check to prevent registration abuse
-	if err := security.CheckRateLimit(username); err != nil {
+	// Rate limiting check to prevent registration abuse. Usernames are unique only
+	// within a tenant, so the budget is the client tenant's, as the pre-auth gates
+	// resolved it (MTN-015).
+	throttleKey := identifierThrottleKey(publicClientTenant(ctx, clientID), "register", username)
+	if err := security.CheckRateLimit(throttleKey); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "register public failed")
 		return nil, loginRateLimitError(err, nil)
@@ -608,12 +611,12 @@ func (s *registerService) RegisterPublic(
 	})
 
 	if err != nil {
-		security.RecordFailedAttempt(username)
+		security.RecordFailedAttempt(throttleKey)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "register public failed")
 		return nil, err
 	}
-	security.ResetFailedAttempts(username)
+	security.ResetFailedAttempts(throttleKey)
 
 	if email != nil && *email != "" && needEmailVerification && s.emailVerificationSvc != nil {
 		if _, err := s.emailVerificationSvc.SendVerificationEmail(ctx, *email, clientID, tenantID); err != nil {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -259,7 +261,7 @@ func lockedRateLimiterReg(t *testing.T, identifier string) func() {
 
 func TestRegisterPublic_RateLimited(t *testing.T) {
 	cid := "c"
-	cleanup := lockedRateLimiterReg(t, "ratelimited-user")
+	cleanup := lockedRateLimiterReg(t, identifierThrottleKey(1, "register", "ratelimited-user"))
 	defer cleanup()
 
 	gormDB, mock := newMockGormDB(t)
@@ -267,10 +269,16 @@ func TestRegisterPublic_RateLimited(t *testing.T) {
 	m := defaultRegPublicMocks()
 	svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
 		m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
-	resp, err := svc.RegisterPublic(context.Background(), "ratelimited-user", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
+	ctx := middleware.WithGateClientTenants(context.Background(), map[string]int64{"c": 1})
+	resp, err := svc.RegisterPublic(ctx, "ratelimited-user", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 	require.Error(t, err)
 	assert.Nil(t, resp)
 	assert.Contains(t, err.Error(), "locked")
+
+	// MTN-015: the same username through another tenant's client is not locked.
+	other := middleware.WithGateClientTenants(context.Background(), map[string]int64{"c": 2})
+	_, err = svc.RegisterPublic(other, "ratelimited-user", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
+	assert.NotContains(t, fmt.Sprint(err), "locked")
 }
 
 // ---------------------------------------------------------------------------

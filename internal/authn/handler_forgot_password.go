@@ -79,7 +79,7 @@ func (h *ForgotPasswordHandler) ForgotPasswordPublic(w http.ResponseWriter, r *h
 	}
 
 	// Rate limiting check to prevent abuse
-	throttleKey := emailThrottleKey("forgot-password", req.Email)
+	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "forgot-password", req.Email)
 	if err := security.CheckRateLimit(throttleKey); err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "forgot_password_rate_limited",

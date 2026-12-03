@@ -110,9 +110,20 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 	_, span := otel.Tracer("service").Start(ctx, "smsLogin.sendOTP")
 	defer span.End()
 
+	client, err := resolveClientForContext(ctx, s.tenants, s.clientRepo, clientID, tenantID)
+	if err != nil {
+		return apperror.NewInternal("failed to find auth client", err)
+	}
+	if client == nil {
+		span.SetStatus(codes.Ok, "")
+		return nil
+	}
+	tenantIDVal := clientTenantID(client)
+
 	// CheckRateLimit only reads the counter, so book this send against it too;
 	// recorded before the user lookup so the throttle cannot reveal who exists.
-	sendKey := "sms-otp:send:" + phone
+	// Keyed per tenant: the phone is unique only within one (MTN-015).
+	sendKey := identifierThrottleKey(tenantIDVal, "sms-otp:send", phone)
 	if err := security.CheckRateLimit(sendKey); err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "sms_otp_rate_limited",
@@ -123,16 +134,6 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 		return apperror.NewTooManyRequests(err.Error())
 	}
 	security.RecordFailedAttempt(sendKey)
-
-	client, err := resolveClientForContext(ctx, s.tenants, s.clientRepo, clientID, tenantID)
-	if err != nil {
-		return apperror.NewInternal("failed to find auth client", err)
-	}
-	if client == nil {
-		span.SetStatus(codes.Ok, "")
-		return nil
-	}
-	tenantIDVal := clientTenantID(client)
 
 	// Look up user by phone within the tenant — respond generically so we don't
 	// leak user existence.
@@ -196,22 +197,13 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	_, span := otel.Tracer("service").Start(ctx, "smsLogin.verifyOTP")
 	defer span.End()
 
-	if err := security.CheckRateLimit("sms-otp:verify:" + phone); err != nil {
-		security.LogSecurityEvent(security.SecurityEvent{
-			EventType: "sms_otp_verify_rate_limited",
-			UserID:    phone,
-			Timestamp: time.Now(),
-			Details:   err.Error(),
-		})
-		return nil, apperror.NewTooManyRequests(err.Error())
-	}
-
 	var user *User
 	var client *Client
 	var userIdentitySub string
 	// A wrong code's attempt is counted outside the transaction: the error that
 	// follows rolls the transaction back and would undo the count (DAT-005).
 	var failedOTPID int64
+	var verifyKey string
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -225,6 +217,18 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 			client.Status != shared.StatusActive ||
 			client.Domain == nil || *client.Domain == "" {
 			return apperror.NewUnauthorized("authentication failed")
+		}
+
+		// Read-only gate, keyed per tenant (MTN-015); wrong codes feed it below.
+		verifyKey = identifierThrottleKey(clientTenantID(client), "sms-otp:verify", phone)
+		if err := security.CheckRateLimit(verifyKey); err != nil {
+			security.LogSecurityEvent(security.SecurityEvent{
+				EventType: "sms_otp_verify_rate_limited",
+				UserID:    phone,
+				Timestamp: time.Now(),
+				Details:   err.Error(),
+			})
+			return apperror.NewTooManyRequests(err.Error())
 		}
 
 		// Find user by phone, scoped to the resolved tenant.
@@ -249,7 +253,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		expectedHash := crypto.HashAuthorizationCode(otp)
 		if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(expectedHash)) != 1 {
 			// Feeds the per-phone verify throttle checked above (read-only gate).
-			security.RecordFailedAttempt("sms-otp:verify:" + phone)
+			security.RecordFailedAttempt(verifyKey)
 			failedOTPID = otpRecord.UserOTPID
 			return apperror.NewUnauthorized("invalid or expired OTP")
 		}

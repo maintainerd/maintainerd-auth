@@ -111,6 +111,25 @@ type TenantGateResolver interface {
 
 type gateTenantsKey struct{}
 
+type gateClientTenantsKey struct{}
+
+// GateClientTenantID returns the tenant that owns clientID, as the pre-auth
+// gates resolved it for this request, or 0 when no gate ran or the client is
+// unknown. Identifier throttles on the credential surface (SMS, email sends,
+// registration) key on it so one tenant cannot lock an address out of another
+// (MTN-015). 0 keeps the old global budget, which is no regression; the
+// credential routes all sit behind the gates (server/router.go).
+func GateClientTenantID(ctx context.Context, clientID string) int64 {
+	m, _ := ctx.Value(gateClientTenantsKey{}).(map[string]int64)
+	return m[clientID]
+}
+
+// WithGateClientTenants stores what the gates would have resolved (client
+// identifier to tenant id). It is intended for use in tests.
+func WithGateClientTenants(ctx context.Context, byClient map[string]int64) context.Context {
+	return context.WithValue(ctx, gateClientTenantsKey{}, byClient)
+}
+
 // gateTenants returns every tenant whose policy governs r: the tenant of each
 // client the request names, plus the tenant of the request host.
 //
@@ -130,6 +149,7 @@ func gateTenants(r *http.Request, resolver TenantGateResolver) (*http.Request, [
 	}
 	ctx := r.Context()
 	var tenants []GateTenant
+	byClient := map[string]int64{}
 	for _, id := range requestClientIDs(r) {
 		t, ok, err := resolver.ResolveTenantByClientID(ctx, id)
 		if err != nil {
@@ -137,8 +157,10 @@ func gateTenants(r *http.Request, resolver TenantGateResolver) (*http.Request, [
 		}
 		if ok {
 			tenants = append(tenants, t)
+			byClient[id] = t.ID
 		}
 	}
+	ctx = WithGateClientTenants(ctx, byClient)
 	if rt := ResolveRequestTenantTrusted(r); rt.OK {
 		t, ok, err := resolver.ResolveTenantBySlug(ctx, rt.Slug)
 		if err != nil {

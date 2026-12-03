@@ -92,7 +92,7 @@ func (h *MagicLinkHandler) handleSendMagicLink(
 		return
 	}
 
-	throttleKey := emailThrottleKey("magic-link", req.Email)
+	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "magic-link", req.Email)
 	if err := security.CheckRateLimit(throttleKey); err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "magic_link_rate_limited",

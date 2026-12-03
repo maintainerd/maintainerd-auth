@@ -47,6 +47,7 @@ type LoginService interface {
 	SetUserLockoutRepository(r UserLockoutRepository)
 	SetTokenRevoker(r AccessTokenRevoker)
 	MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
+	FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*LoginResponseDTO, error)
 	IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error)
 	IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error)
 	EnforcePhoneVerification(ctx context.Context, user *User, tenantID int64) error
@@ -921,7 +922,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 func (s *loginService) MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error) {
 	// email_otp is excluded: it reuses the same mailbox the magic link arrived
 	// in, so it proves no distinct second factor.
-	return s.passwordlessMFAChallenge(ctx, user, client, "email_otp", platformjwt.AMRMagicLink)
+	return s.passwordlessMFAChallenge(ctx, user, client, "email_otp", platformjwt.AMRMagicLink, false)
 }
 
 // SMSMFAChallenge applies the tenant's login MFA policy after an SMS one-time
@@ -934,7 +935,24 @@ func (s *loginService) SMSMFAChallenge(ctx context.Context, user *User, client *
 	// sms is excluded: it reuses the same phone the OTP arrived on, so offering
 	// it as the "second" factor proves nothing new (same reasoning as email_otp
 	// on the magic-link path).
-	return s.passwordlessMFAChallenge(ctx, user, client, "sms", platformjwt.AMRSMS)
+	return s.passwordlessMFAChallenge(ctx, user, client, "sms", platformjwt.AMRSMS, false)
+}
+
+// FederatedMFAChallenge runs the login second step after an external provider
+// signed the user in, for a tenant or client that requires MFA (OAU-006). The
+// upstream login is the first factor and no local channel was used, so none is
+// excluded. As in Auth0 and Keycloak, the IdP's MFA follows the social login
+// instead of refusing it.
+func (s *loginService) FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*LoginResponseDTO, error) {
+	user, err := s.userRepo.FindByID(userID)
+	if err != nil || user == nil || user.Status != shared.StatusActive {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	client, err := s.clientRepo.FindByUUIDAndTenantID(clientUUID, tenantID)
+	if err != nil || client == nil {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	return s.passwordlessMFAChallenge(ctx, user, client, "", platformjwt.AMRFederated, true)
 }
 
 // passwordlessMFAChallenge is the shared MFA-policy gate for passwordless
@@ -944,18 +962,21 @@ func (s *loginService) SMSMFAChallenge(ctx context.Context, user *User, client *
 //
 // excludedMethod is the channel already used as the first factor, dropped from
 // the allowed methods so it cannot masquerade as a distinct second factor.
-func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User, client *Client, excludedMethod, primaryAMR string) (*LoginResponseDTO, error) {
+// required forces the challenge even when the tenant mode is not enforced (a
+// client whose policy requires acr 2).
+func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User, client *Client, excludedMethod, primaryAMR string, required bool) (*LoginResponseDTO, error) {
 	if user == nil || client == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
 	tenantID := clientTenantID(client)
 
 	policy := secpolicy.LoadMFAPolicy(s.securitySettingRepo, tenantID)
-	if policy == nil || policy.Mode == "disabled" {
+	required = required || (policy != nil && policy.Mode == "enforced")
+	if !required && (policy == nil || policy.Mode == "disabled") {
 		return nil, nil
 	}
 	if s.mfaAuthenticator == nil {
-		if policy.Mode == "enforced" {
+		if required {
 			return nil, apperror.NewUnauthorized("MFA is required but no supported factors are enrolled")
 		}
 		return nil, nil
@@ -967,13 +988,18 @@ func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User,
 	}
 
 	registeredPrimaryFactor := hasPrimaryMFAFactor(enrolled)
-	if policy.Mode != "enforced" && !registeredPrimaryFactor {
+	if !required && !registeredPrimaryFactor {
 		return nil, nil
 	}
 
-	allowedMethods := filterMFAMethodsByPolicy(enrolled, normalizeLoginMFAPolicyMethods(policy.AllowedMethods))
+	var policyMethods []string
+	var preferredMethod string
+	if policy != nil {
+		policyMethods, preferredMethod = policy.AllowedMethods, policy.PreferredMethod
+	}
+	allowedMethods := filterMFAMethodsByPolicy(enrolled, normalizeLoginMFAPolicyMethods(policyMethods))
 	allowedMethods = removeMFAMethod(allowedMethods, excludedMethod)
-	allowedMethods = preferLoginMFAMethodFirst(allowedMethods, policy.PreferredMethod)
+	allowedMethods = preferLoginMFAMethodFirst(allowedMethods, preferredMethod)
 	if len(allowedMethods) == 0 {
 		return nil, apperror.NewUnauthorized("MFA is required but no supported second factor is enrolled")
 	}

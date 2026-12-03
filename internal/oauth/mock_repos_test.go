@@ -617,12 +617,12 @@ func (m *mockBrokerProviderResolver) ResolveBrokerProvider(ctx context.Context, 
 }
 
 type mockBrokerCallbackResolver struct {
-	resolveFn func(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error)
+	resolveFn func(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error)
 }
 
-func (m *mockBrokerCallbackResolver) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error) {
+func (m *mockBrokerCallbackResolver) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error) {
 	if m.resolveFn != nil {
-		return m.resolveFn(ctx, idpID, code, pkceVerifier, nonce, redirectURI, clientID)
+		return m.resolveFn(ctx, idpID, code, pkceVerifier, nonce, redirectURI, clientID, mfaPending)
 	}
 	return &BrokerResolvedUser{UserID: 10, UserUUID: uuid.New(), IdentitySub: "broker-sub", SessionID: uuid.NewString()}, nil
 }

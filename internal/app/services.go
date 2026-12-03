@@ -421,6 +421,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Wire the broker callback resolver so the oauth broker flow can exchange an
 	// upstream provider code and resolve/provision the user.
 	oauth.SetBrokerCallbackResolver(&oauthBrokerCallbackResolver{federation: s.federationService})
+	// A tenant or client that requires MFA gets the login MFA step after a
+	// federated sign-in (OAU-006).
+	oauth.SetBrokerMFAChallenger(&oauthBrokerMFAChallenger{login: s.loginService})
 
 	// Inject the account-link service so the federation provisioning path can
 	// create a confirmation request on email collision instead of silently merging.

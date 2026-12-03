@@ -5,8 +5,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
@@ -20,6 +22,17 @@ type mfaModeSettings struct {
 
 func (m mfaModeSettings) FindByTenantID(int64) (*secpolicy.SecuritySetting, error) {
 	return &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON(`{"mode":"` + m.mode + `"}`)}, nil
+}
+
+// recordingSessionService records whether any session was created.
+type recordingSessionService struct {
+	mockSessionService
+	created bool
+}
+
+func (r *recordingSessionService) CreateSession(ctx context.Context, userID, tenantID int64, ip, ua string) (*authn.UserSession, error) {
+	r.created = true
+	return r.mockSessionService.CreateSession(ctx, userID, tenantID, ip, ua)
 }
 
 // OAU-006: federated sign-in mints an acr=1 session with no second factor, so a
@@ -39,9 +52,38 @@ func TestFederationService_MFAEnforcedTenantRefusesFederatedLogin(t *testing.T) 
 			securitySettingRepo: mfaModeSettings{mode: "enforced"},
 			sessionService:      sessions,
 		}
-		resolved, err := svc.ResolveBrokerUser(context.Background(), 1, "code", "", "", "https://example.com/cb", 10)
+		resolved, err := svc.ResolveBrokerUser(context.Background(), 1, "code", "", "", "https://example.com/cb", 10, false)
 		assertMFARefusal(t, err)
 		assert.Nil(t, resolved)
+	})
+
+	t.Run("broker callback with the MFA step pending resolves the user without a session", func(t *testing.T) {
+		stubOAuth2Userinfo(t, `{"id":"external-sub"}`)
+		idp := activeOIDCProvider("idp-1")
+		idp.Provider = shared.IDPProviderFacebook
+		setIDPConfigJSON(idp, datatypes.JSON(`{"issuer":"https://auth.example.com","client_id":"test-client","client_secret":"secret","userinfo_endpoint":"https://auth.example.com/userinfo","token_endpoint":"https://auth.example.com/token"}`))
+		gdb, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		userUUID := uuid.New()
+		sessions := &recordingSessionService{}
+		svc := &federationService{
+			samlStore:        newFakeSAMLStore(),
+			db:               gdb,
+			idpRepo:          &mockIdentityProviderRepo{findByIDFn: func(any, ...string) (*IdentityProvider, error) { return idp, nil }},
+			userIdentityRepo: identityRows{{UserIdentityID: 1, TenantID: 1, UserID: 30, IdentityProviderID: 1, Provider: "facebook", Sub: "external-sub"}}.repo(),
+			userRepo: &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) {
+				return &User{UserID: 30, UserUUID: userUUID, Status: "active"}, nil
+			}},
+			securitySettingRepo: mfaModeSettings{mode: "enforced"},
+			sessionService:      sessions,
+		}
+		resolved, err := svc.ResolveBrokerUser(context.Background(), 1, "code", "", "", "https://example.com/cb", 10, true)
+		require.NoError(t, err)
+		assert.Equal(t, int64(30), resolved.UserID)
+		assert.Empty(t, resolved.SessionID)
+		assert.False(t, sessions.created, "the MFA step creates the session, not the federated leg")
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("token-issuing paths (OAuth2 code, external token, SAML) mint nothing", func(t *testing.T) {

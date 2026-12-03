@@ -4,9 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/idp"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
 // oauthBrokerProviderResolver bridges idp.FederationService.ResolveBrokerProvider
@@ -33,8 +35,8 @@ type oauthBrokerCallbackResolver struct {
 	federation idp.FederationService
 }
 
-func (r *oauthBrokerCallbackResolver) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64) (*oauth.BrokerResolvedUser, error) {
-	info, err := r.federation.ResolveBrokerUser(ctx, idpID, code, pkceVerifier, nonce, redirectURI, clientID)
+func (r *oauthBrokerCallbackResolver) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*oauth.BrokerResolvedUser, error) {
+	info, err := r.federation.ResolveBrokerUser(ctx, idpID, code, pkceVerifier, nonce, redirectURI, clientID, mfaPending)
 	if err != nil {
 		return nil, err
 	}
@@ -46,6 +48,27 @@ func (r *oauthBrokerCallbackResolver) ResolveBrokerUser(ctx context.Context, idp
 		AccountLinkToken:    info.AccountLinkToken,
 		AccountLinkProvider: info.AccountLinkProvider,
 		AccountLinkEmail:    info.AccountLinkEmail,
+	}, nil
+}
+
+// oauthBrokerMFAChallenger bridges authn.LoginService.FederatedMFAChallenge to
+// the oauth.BrokerMFAChallenger consumer interface (OAU-006).
+type oauthBrokerMFAChallenger struct {
+	login authn.LoginService
+}
+
+func (c *oauthBrokerMFAChallenger) FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*oauth.BrokerMFAChallenge, error) {
+	resp, err := c.login.FederatedMFAChallenge(ctx, userID, clientUUID, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if resp == nil || resp.MFAChallengeToken == nil {
+		return nil, apperror.NewInternal("federated MFA challenge was not issued", nil)
+	}
+	return &oauth.BrokerMFAChallenge{
+		Token:          *resp.MFAChallengeToken,
+		AllowedMethods: resp.MFAAllowedMethods,
+		TOTPDigits:     resp.MFATOTPDigits,
 	}, nil
 }
 

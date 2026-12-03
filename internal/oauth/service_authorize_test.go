@@ -279,7 +279,7 @@ func TestOAuthAuthorizeService_HandleCallback(t *testing.T) {
 		federatedSessionUUID := uuid.New()
 		origResolver := brokerCallbackResolver
 		brokerCallbackResolver = &mockBrokerCallbackResolver{
-			resolveFn: func(_ context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error) {
+			resolveFn: func(_ context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, _ bool) (*BrokerResolvedUser, error) {
 				assert.Equal(t, int64(100), idpID)
 				assert.Equal(t, "provider-code", code)
 				assert.Equal(t, "pkce-verifier", pkceVerifier)
@@ -345,7 +345,7 @@ func TestOAuthAuthorizeService_HandleCallback(t *testing.T) {
 		federatedSessionUUID := uuid.New()
 		origResolver := brokerCallbackResolver
 		brokerCallbackResolver = &mockBrokerCallbackResolver{
-			resolveFn: func(_ context.Context, _ int64, _, _, _, _ string, _ int64) (*BrokerResolvedUser, error) {
+			resolveFn: func(_ context.Context, _ int64, _, _, _, _ string, _ int64, _ bool) (*BrokerResolvedUser, error) {
 				return &BrokerResolvedUser{UserID: 50, UserUUID: uuid.New(), IdentitySub: "cognito-sub", SessionID: federatedSessionUUID.String()}, nil
 			},
 		}

@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -34,13 +35,12 @@ func TestOAuthAuthorizeService_StartBroker_Policy(t *testing.T) {
 		return oerr.Code
 	}
 
-	t.Run("client requiring MFA refuses federated sign-in", func(t *testing.T) {
+	t.Run("client without the authorization_code grant is refused", func(t *testing.T) {
 		client := activeClient()
-		acr := "2"
-		client.RequiredACR = &acr
+		client.GrantTypes = nil
 		req := validAuthorizeRequest()
 		req.IdpHint = "google"
-		assert.Equal(t, "access_denied", start(t, client, req, nil))
+		assert.Equal(t, "unauthorized_client", start(t, client, req, nil))
 	})
 
 	t.Run("public client without PKCE is refused", func(t *testing.T) {
@@ -84,7 +84,7 @@ func TestOAuthAuthorizeService_HandleCallback_CarriesAudience(t *testing.T) {
 
 	origResolver := brokerCallbackResolver
 	brokerCallbackResolver = &mockBrokerCallbackResolver{
-		resolveFn: func(context.Context, int64, string, string, string, string, int64) (*BrokerResolvedUser, error) {
+		resolveFn: func(context.Context, int64, string, string, string, string, int64, bool) (*BrokerResolvedUser, error) {
 			return &BrokerResolvedUser{UserID: 50, SessionID: uuid.New().String()}, nil
 		},
 	}
@@ -102,5 +102,115 @@ func TestOAuthAuthorizeService_HandleCallback_CarriesAudience(t *testing.T) {
 	require.NotNil(t, created)
 	require.NotNil(t, created.Audience)
 	assert.Equal(t, "https://api.example.com", *created.Audience)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// OAU-006: a client that asks consent never gets a code from the broker leg
+// without a grant covering the scopes.
+func TestOAuthAuthorizeService_HandleCallback_ConsentRequiredFailsClosed(t *testing.T) {
+	db, mock := newMockDB(t)
+	mock.ExpectQuery(`SELECT \* FROM "oauth_broker_sessions" WHERE idp_state = .*consumed_at IS NULL`).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"oauth_broker_session_id", "oauth_broker_session_uuid", "tenant_id", "client_id",
+			"identity_provider_id", "identity_provider_identifier", "app_redirect_uri", "app_state", "app_scope",
+			"idp_state", "expires_at",
+		}).AddRow(
+			int64(1), uuid.New(), int64(1), int64(10),
+			int64(100), "google", "https://example.com/callback", "app-state", pq.StringArray{"openid"},
+			"state-1", time.Now().Add(time.Minute),
+		))
+
+	origResolver := brokerCallbackResolver
+	brokerCallbackResolver = &mockBrokerCallbackResolver{}
+	t.Cleanup(func() { brokerCallbackResolver = origResolver })
+
+	codeIssued := false
+	svc := newOAuthAuthorizeSvc(db,
+		&mockClientRepo{findByIDFn: func(any, ...string) (*Client, error) { return activeClientWithConsent(), nil }},
+		&mockClientURIRepo{},
+		&mockOAuthAuthCodeRepo{createFn: func(c *OAuthAuthorizationCode) (*OAuthAuthorizationCode, error) { codeIssued = true; return c, nil }},
+		&mockOAuthConsentGrantRepo{}, &mockOAuthConsentChallRepo{}, &mockAuthEventService{})
+
+	_, _, oerr := svc.HandleCallback(context.Background(), "google", "provider-code", "state-1")
+	require.NotNil(t, oerr)
+	assert.Equal(t, "consent_required", oerr.Code)
+	assert.False(t, codeIssued)
+}
+
+type mockBrokerMFAChallenger struct {
+	fn func(userID int64, clientUUID uuid.UUID, tenantID int64) (*BrokerMFAChallenge, error)
+}
+
+func (m *mockBrokerMFAChallenger) FederatedMFAChallenge(_ context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*BrokerMFAChallenge, error) {
+	return m.fn(userID, clientUUID, tenantID)
+}
+
+// OAU-006: a client or tenant that requires MFA no longer refuses social
+// sign-in; the callback sends the user to the login MFA step instead of
+// issuing a code, and the app resumes the original authorize afterwards.
+func TestOAuthAuthorizeService_HandleCallback_MFARequiredRunsMFAStep(t *testing.T) {
+	db, mock := newMockDB(t)
+	mock.ExpectQuery(`SELECT \* FROM "oauth_broker_sessions" WHERE idp_state = .*consumed_at IS NULL`).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"oauth_broker_session_id", "oauth_broker_session_uuid", "tenant_id", "client_id",
+			"identity_provider_id", "identity_provider_identifier", "app_redirect_uri", "app_state", "app_scope",
+			"app_code_challenge", "app_code_challenge_method", "app_audience", "idp_state", "idp_pkce_verifier",
+			"expires_at",
+		}).AddRow(
+			int64(1), uuid.New(), int64(1), int64(10),
+			int64(100), "google", "https://example.com/callback", "app-state", pq.StringArray{"openid"},
+			strings.Repeat("A", 43), "S256", "https://api.example.com", "state-1", "pkce-verifier",
+			time.Now().Add(time.Minute),
+		))
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE "oauth_broker_sessions" SET "consumed_at"`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	mock.ExpectQuery(`SELECT "name","is_system" FROM "tenants"`).
+		WillReturnRows(sqlmock.NewRows([]string{"name", "is_system"}).AddRow("acme", false))
+
+	var gotPending bool
+	origResolver, origChallenger := brokerCallbackResolver, brokerMFAChallenger
+	brokerCallbackResolver = &mockBrokerCallbackResolver{
+		resolveFn: func(_ context.Context, _ int64, _, _, _, _ string, _ int64, mfaPending bool) (*BrokerResolvedUser, error) {
+			gotPending = mfaPending
+			return &BrokerResolvedUser{UserID: 50}, nil
+		},
+	}
+	client := activeClient()
+	identifier := "app-client"
+	client.Identifier = &identifier
+	acr := "2"
+	client.RequiredACR = &acr
+	brokerMFAChallenger = &mockBrokerMFAChallenger{fn: func(userID int64, clientUUID uuid.UUID, _ int64) (*BrokerMFAChallenge, error) {
+		assert.Equal(t, int64(50), userID)
+		assert.Equal(t, client.ClientUUID, clientUUID)
+		return &BrokerMFAChallenge{Token: "challenge-token", AllowedMethods: []string{"totp", "webauthn"}, TOTPDigits: 6}, nil
+	}}
+	t.Cleanup(func() { brokerCallbackResolver, brokerMFAChallenger = origResolver, origChallenger })
+
+	codeIssued := false
+	svc := newOAuthAuthorizeSvc(db,
+		&mockClientRepo{findByIDFn: func(any, ...string) (*Client, error) { return client, nil }},
+		&mockClientURIRepo{},
+		&mockOAuthAuthCodeRepo{createFn: func(c *OAuthAuthorizationCode) (*OAuthAuthorizationCode, error) { codeIssued = true; return c, nil }},
+		&mockOAuthConsentGrantRepo{}, &mockOAuthConsentChallRepo{}, &mockAuthEventService{})
+
+	redirectURL, _, oerr := svc.HandleCallback(context.Background(), "google", "provider-code", "state-1")
+	require.Nil(t, oerr)
+	assert.True(t, gotPending, "no federated session is created before the second factor")
+	assert.False(t, codeIssued)
+	u, err := url.Parse(redirectURL)
+	require.NoError(t, err)
+	assert.Equal(t, "/login", u.Path)
+	q := u.Query()
+	assert.Equal(t, "challenge-token", q.Get("mfa_challenge"))
+	assert.Equal(t, "totp,webauthn", q.Get("mfa_methods"))
+	assert.Equal(t, "app-client", q.Get("client_id"))
+	returnTo, err := url.Parse(q.Get("return_to"))
+	require.NoError(t, err)
+	assert.Equal(t, "/oauth/authorize", returnTo.Path)
+	assert.Equal(t, "https://example.com/callback", returnTo.Query().Get("redirect_uri"))
+	assert.Equal(t, "app-state", returnTo.Query().Get("state"))
+	assert.Equal(t, "https://api.example.com", returnTo.Query().Get("audience"))
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

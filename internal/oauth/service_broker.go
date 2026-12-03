@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,6 +43,16 @@ var brokerCallbackResolver BrokerCallbackResolver
 // app startup before serving requests.
 func SetBrokerCallbackResolver(r BrokerCallbackResolver) {
 	brokerCallbackResolver = r
+}
+
+// brokerMFAChallenger issues the login MFA challenge after a federated sign-in
+// of a tenant or client that requires MFA. Set once at startup.
+var brokerMFAChallenger BrokerMFAChallenger
+
+// SetBrokerMFAChallenger installs the challenger. Call once during app startup
+// before serving requests.
+func SetBrokerMFAChallenger(c BrokerMFAChallenger) {
+	brokerMFAChallenger = c
 }
 
 // brokerAccountLinkVerifier checks whether a confirmation token has been
@@ -83,11 +94,19 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(s.securitySettingRepo, client).RequirePKCE); oerr != nil {
 		return nil, oerr
 	}
-	// A federated sign-in creates an acr=1 session with no second factor, so it
-	// cannot satisfy a client or tenant that requires MFA (OAU-006).
-	if oauthEffectiveSessionPolicy(s.securitySettingRepo, client).RequiredACR == "2" {
-		return nil, apperror.NewOAuthAccessDenied("this application requires multi-factor authentication, which external sign-in cannot provide")
+	// The same client checks as Authorize, so the broker leg cannot issue a
+	// code /authorize would refuse (OAU-006).
+	if !clientHasGrant(client, GrantTypeAuthorizationCode) {
+		return nil, apperror.NewOAuthUnauthorizedClient("client is not authorized for authorization_code grant")
 	}
+	if !s.clientSupportsResponseType(client, req.ResponseType) {
+		return nil, apperror.NewOAuthUnsupportedResponseType("response_type 'code' is not enabled for this client")
+	}
+	if oerr := validateClientAllowedScopes(client, req.Scope); oerr != nil {
+		return nil, oerr
+	}
+	// A client or tenant that requires MFA is not refused here: the callback
+	// runs the login MFA step after the upstream sign-in (OAU-006).
 	// Resolve the requested API now and carry it to the callback, which has
 	// only the broker session to rebuild the request from.
 	audience, oerr := s.resolveAuthorizeAudience(client, req)
@@ -350,44 +369,33 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	if session.IdpNonce != nil {
 		nonce = *session.IdpNonce
 	}
+	// Load the downstream app client from the broker session: its policy decides
+	// whether the MFA step follows the upstream sign-in.
+	appClient, cerr := s.clientRepo.FindByID(session.ClientID)
+	if cerr != nil || appClient == nil {
+		span.RecordError(cerr)
+		span.SetStatus(codes.Error, "app client lookup failed")
+		return "", "", apperror.NewOAuthInvalidRequest("unknown client context")
+	}
+	if appClient.TenantID != session.TenantID {
+		return "", "", apperror.NewOAuthInvalidRequest("broker session tenant does not match the client")
+	}
+	// A federated sign-in is one factor. A tenant or client that requires acr 2
+	// gets the login MFA step next, as in Auth0 and Keycloak (OAU-006).
+	mfaPending := oauthEffectiveSessionPolicy(s.securitySettingRepo, appClient).RequiredACR == "2"
+
 	callbackURL := buildBrokerCallbackURL(idpIdentifier)
-	resolved, perr := brokerCallbackResolver.ResolveBrokerUser(ctx, session.IdentityProviderID, code, session.IdpPKCEVerifier, nonce, callbackURL, session.ClientID)
+	resolved, perr := brokerCallbackResolver.ResolveBrokerUser(ctx, session.IdentityProviderID, code, session.IdpPKCEVerifier, nonce, callbackURL, session.ClientID, mfaPending)
 	if perr != nil {
 		span.RecordError(perr)
 		span.SetStatus(codes.Error, "provider user resolution failed")
-		// User-actionable refusals (JIT provisioning disabled, registration
-		// closed, unverifiable identity, already-linked conflicts) surface with
-		// their reason so the login page can say WHY the sign-in was refused —
-		// a bare server_error reads as an outage and gives the user nothing to
-		// act on. Internal failures stay opaque.
-		var unauth *apperror.UnauthorizedError
-		var validation *apperror.ValidationError
-		var conflict *apperror.ConflictError
-		switch {
-		case errors.As(perr, &unauth):
-			return "", "", apperror.NewOAuthAccessDenied(unauth.Reason)
-		case errors.As(perr, &validation):
-			return "", "", apperror.NewOAuthAccessDenied(validation.Reason)
-		case errors.As(perr, &conflict):
-			return "", "", apperror.NewOAuthAccessDenied(conflict.Reason)
-		}
-		return "", "", apperror.NewOAuthServerError("failed to authenticate with identity provider")
+		return "", "", brokerUserError(perr)
 	}
 
 	// Account link required: the broker resolved a collision. Redirect to the
 	// identity app for explicit user confirmation instead of issuing an auth code.
 	if resolved.AccountLinkToken != "" {
-		// Derive the identity frontend host for the session's tenant. A regular
-		// tenant links accounts on its own subdomain; the system tenant uses the
-		// bare host. This must distinguish system vs regular to pick the subdomain.
-		linkTenantName := ""
-		linkTenantIsSystem := true
-		var linkTenant Tenant
-		if err := s.db.Select("name", "is_system").Where("tenant_id = ?", session.TenantID).First(&linkTenant).Error; err == nil {
-			linkTenantName = linkTenant.Name
-			linkTenantIsSystem = linkTenant.IsSystem
-		}
-		linkURL := shared.FrontendURL(shared.FrontendSurfaceIdentity, linkTenantName, linkTenantIsSystem, "/account-link") +
+		linkURL := s.identityFrontendURL(session.TenantID, "/account-link") +
 			"?token=" + url.QueryEscape(resolved.AccountLinkToken) +
 			"&provider=" + url.QueryEscape(resolved.AccountLinkProvider) +
 			"&email=" + url.QueryEscape(resolved.AccountLinkEmail) +
@@ -408,15 +416,28 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		Audience:            ptrOrEmpty(session.AppAudience),
 	}
 
-	// Load the downstream app client from the broker session.
-	appClient, cerr := s.clientRepo.FindByID(session.ClientID)
-	if cerr != nil || appClient == nil {
-		span.RecordError(cerr)
-		span.SetStatus(codes.Error, "app client lookup failed")
-		return "", "", apperror.NewOAuthInvalidRequest("unknown client context")
+	if mfaPending {
+		mfaURL, oerr := s.brokerMFARedirect(ctx, sessionRepo, session, appClient, resolved.UserID, req)
+		if oerr != nil {
+			span.SetStatus(codes.Error, "federated MFA challenge failed")
+			return "", "", oerr
+		}
+		span.SetStatus(codes.Ok, "mfa_required")
+		return mfaURL, "", nil
 	}
-	if appClient.TenantID != session.TenantID {
-		return "", "", apperror.NewOAuthInvalidRequest("broker session tenant does not match the client")
+
+	// Never issue a code without the consent /authorize would ask for. The
+	// identity app routes a third-party idp_hint through its own broker and then
+	// /authorize, which shows consent; only a direct API call lands here, and it
+	// fails closed (OAU-006).
+	needConsent, cerr := s.needsConsent(appClient, resolved.UserID, req.Scope)
+	if cerr != nil {
+		span.RecordError(cerr)
+		return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if needConsent {
+		span.SetStatus(codes.Error, "consent required")
+		return "", "", apperror.NewOAuthConsentRequired("this application needs your consent; start the sign-in from the application again")
 	}
 
 	// The broker just authenticated this user and created a real user_sessions
@@ -474,6 +495,83 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// — so it is deliberately not done.
 	span.SetStatus(codes.Ok, "")
 	return redirectURL, "", nil
+}
+
+// brokerUserError maps a broker user-resolution failure to an OAuth error.
+// User-actionable refusals (JIT provisioning disabled, registration closed,
+// unverifiable identity, already-linked conflicts, no second factor) surface
+// with their reason so the login page can say WHY the sign-in was refused — a
+// bare server_error reads as an outage. Internal failures stay opaque.
+func brokerUserError(err error) *apperror.OAuthError {
+	var unauth *apperror.UnauthorizedError
+	var validation *apperror.ValidationError
+	var conflict *apperror.ConflictError
+	switch {
+	case errors.As(err, &unauth):
+		return apperror.NewOAuthAccessDenied(unauth.Reason)
+	case errors.As(err, &validation):
+		return apperror.NewOAuthAccessDenied(validation.Reason)
+	case errors.As(err, &conflict):
+		return apperror.NewOAuthAccessDenied(conflict.Reason)
+	}
+	return apperror.NewOAuthServerError("failed to authenticate with identity provider")
+}
+
+// identityFrontendURL is the identity app URL for a tenant: a regular tenant
+// on its own subdomain, the system tenant on the bare host.
+func (s *oauthAuthorizeService) identityFrontendURL(tenantID int64, path string) string {
+	name, isSystem := "", true
+	var t Tenant
+	if err := s.db.Select("name", "is_system").Where("tenant_id = ?", tenantID).First(&t).Error; err == nil {
+		name, isSystem = t.Name, t.IsSystem
+	}
+	return shared.FrontendURL(shared.FrontendSurfaceIdentity, name, isSystem, path)
+}
+
+// brokerMFARedirect sends the browser to the identity app's login MFA step
+// after a federated sign-in of a tenant or client that requires MFA (OAU-006).
+// The broker session is consumed. Once the second factor is verified, the app
+// resumes the original authorize request (return_to) from its new acr=2
+// session, so consent, step-up and audience run through the normal pipeline.
+func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRepo OAuthBrokerSessionRepository, session *OAuthBrokerSession, appClient *Client, userID int64, req OAuthAuthorizeRequestDTO) (string, *apperror.OAuthError) {
+	if brokerMFAChallenger == nil {
+		return "", apperror.NewOAuthServerError("federated MFA is not configured")
+	}
+	if err := sessionRepo.Consume(session.OAuthBrokerSessionID, time.Now()); err != nil {
+		if errors.Is(err, ErrAlreadyConsumed) {
+			return "", apperror.NewOAuthInvalidRequest("broker session has already been used")
+		}
+		return "", apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	challenge, err := brokerMFAChallenger.FederatedMFAChallenge(ctx, userID, appClient.ClientUUID, appClient.TenantID)
+	if err != nil {
+		return "", brokerUserError(err)
+	}
+
+	clientID := ptrOrEmpty(appClient.Identifier)
+	authorize := url.Values{}
+	authorize.Set("response_type", "code")
+	authorize.Set("client_id", clientID)
+	for key, value := range map[string]string{
+		"redirect_uri":          req.RedirectURI,
+		"state":                 req.State,
+		"scope":                 req.Scope,
+		"nonce":                 req.Nonce,
+		"code_challenge":        req.CodeChallenge,
+		"code_challenge_method": req.CodeChallengeMethod,
+		"audience":              req.Audience,
+	} {
+		if value != "" {
+			authorize.Set(key, value)
+		}
+	}
+	q := url.Values{}
+	q.Set("client_id", clientID)
+	q.Set("mfa_challenge", challenge.Token)
+	q.Set("mfa_methods", strings.Join(challenge.AllowedMethods, ","))
+	q.Set("mfa_totp_digits", strconv.Itoa(challenge.TOTPDigits))
+	q.Set("return_to", "/oauth/authorize?"+authorize.Encode())
+	return s.identityFrontendURL(session.TenantID, "/login") + "?" + q.Encode(), nil
 }
 
 // BrokerResume implements OAuthAuthorizeService.

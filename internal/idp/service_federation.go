@@ -190,7 +190,7 @@ type FederationService interface {
 	// maintainerd user and their identity sub. It does NOT mint tokens — the
 	// caller (the broker flow) uses the resolved user to issue its own
 	// authorization code.
-	ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error)
+	ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error)
 
 	// TestConnection probes the unsaved IdP configuration: OIDC discovery and
 	// JWKS endpoint validation. Reuses the SSRF-safe idpHTTPClient so external
@@ -1150,7 +1150,9 @@ func (s *federationService) fetchUserinfoClaims(
 }
 
 // ResolveBrokerUser implements FederationService.
-func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error) {
+// mfaPending means the caller runs the login MFA step next (OAU-006): no
+// session is created here, the MFA step creates the acr=2 one.
+func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error) {
 	idp, err := s.idpRepo.FindByID(idpID)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
@@ -1158,10 +1160,12 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 	if idp.Status != "active" {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
-	// Refuse before the upstream exchange, so no account is provisioned for a
-	// sign-in that cannot complete.
-	if err := s.refuseWhenMFAEnforced(idp.TenantID); err != nil {
-		return nil, err
+	// Without the MFA step, refuse before the upstream exchange, so no account
+	// is provisioned for a sign-in that cannot complete.
+	if !mfaPending {
+		if err := s.refuseWhenMFAEnforced(idp.TenantID); err != nil {
+			return nil, err
+		}
 	}
 
 	cfg, err := buildOIDCConfig(idp)
@@ -1263,6 +1267,9 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 	}
 	if err != nil {
 		return nil, err
+	}
+	if mfaPending {
+		return &BrokerResolvedUser{UserID: user.UserID, UserUUID: user.UserUUID, IdentitySub: identitySub}, nil
 	}
 	// Record the upstream session: idp_session_id is how an upstream provider's
 	// back-channel logout locates the session it just ended. The column and its

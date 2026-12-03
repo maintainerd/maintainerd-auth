@@ -65,6 +65,10 @@ func SeedTenant(db *gorm.DB, tenantID int64, appVersion string) error {
 		return fmt.Errorf("seed role permissions: %w", err)
 	}
 
+	if err := SeedRootTenantAdministration(db, tenantID, roles["super-admin"]); err != nil {
+		return fmt.Errorf("seed root tenant administration: %w", err)
+	}
+
 	if err := SeedRegistrationFlows(db, tenantID); err != nil {
 		return fmt.Errorf("seed registration flows: %w", err)
 	}

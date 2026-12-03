@@ -58,19 +58,7 @@ func checkAccountPasswordThrottle(w http.ResponseWriter, userUUID uuid.UUID) boo
 }
 
 func (h *AccountHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	if h.auditLogger == nil {
-		return
-	}
-	_ = h.auditLogger.Log(r.Context(), auditlog.LogEntry{
-		TenantID:     tenantID,
-		ActorUserID:  actorUserID,
-		Action:       action,
-		ResourceType: resourceType,
-		ResourceID:   resourceID,
-		ResourceUUID: resourceUUID,
-		Changes:      changes,
-		Outcome:      outcome,
-	})
+	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 // GetAccount returns consolidated user information: profile, roles, permissions, tenant.

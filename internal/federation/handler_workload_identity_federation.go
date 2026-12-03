@@ -44,19 +44,7 @@ func (h *WorkloadIdentityFederationHandler) logAudit(
 	resourceUUID *uuid.UUID,
 	changes, outcome string,
 ) {
-	if h.auditLogger == nil {
-		return
-	}
-	_ = h.auditLogger.Log(r.Context(), auditlog.LogEntry{
-		TenantID:     tenantID,
-		ActorUserID:  actorUserID,
-		Action:       action,
-		ResourceType: "workload_identity_federation",
-		ResourceID:   resourceID,
-		ResourceUUID: resourceUUID,
-		Changes:      changes,
-		Outcome:      outcome,
-	})
+	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, "workload_identity_federation", resourceID, resourceUUID, changes, outcome)
 }
 
 // auditChanges renders the security-relevant fields of a federation for the audit

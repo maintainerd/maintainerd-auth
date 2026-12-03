@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -1633,6 +1634,8 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 		return nil, apperror.NewInternal("token generation failed", err)
 	}
 
+	s.elevateSession(ctx, userID, sessionID, amr)
+
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		ActorUserID: &userID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
@@ -1649,6 +1652,27 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 		AccessToken: accessToken,
 		ExpiresIn:   int64(jwt.AccessTokenTTL.Seconds()),
 	}, nil
+}
+
+// elevateSession records a completed step-up on the browser session row: acr 2,
+// the session's amr plus the factor just proven, and auth_time now. OAuth codes
+// minted from this session then assert what the user really proved, so an
+// authorize request with acr_values=2 or a step-up client gets acr 2 after the
+// hosted login's step-up (UIX-103). Best effort: the elevated token is valid
+// either way; a failure only leaves the session at its old level.
+func (s *mfaService) elevateSession(ctx context.Context, userID int64, sessionID string, amr []string) {
+	sessionUUID, err := uuid.Parse(sessionID)
+	if s.db == nil || err != nil {
+		return
+	}
+	if err := s.db.WithContext(ctx).Exec(
+		`UPDATE user_sessions SET acr = ?, auth_time = ?,
+		   amr = ARRAY(SELECT DISTINCT unnest(amr || ?::text[]))
+		 WHERE user_session_uuid = ? AND user_id = ? AND revoked_at IS NULL`,
+		jwt.ACRLevel2, time.Now(), pq.StringArray(amr), sessionUUID, userID,
+	).Error; err != nil {
+		slog.WarnContext(ctx, "step-up: could not elevate the session", "error", err)
+	}
 }
 
 // verifyFactor verifies a single MFA factor (TOTP, backup code, SMS OTP, or a

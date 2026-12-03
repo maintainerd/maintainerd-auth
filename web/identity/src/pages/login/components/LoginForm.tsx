@@ -65,7 +65,7 @@ function providerButtonLabel(connection: OAuthConnection): string {
 const LoginForm = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { login } = useAuth()
+  const { login, account } = useAuth()
   const { getCurrentTenant, bootstrap } = useTenant()
   const { showSuccess } = useToast()
   const [loginError, setLoginError] = useState<string | null>(null)
@@ -178,7 +178,11 @@ const LoginForm = () => {
   } = useForm<LoginFormData>({
     resolver: yupResolver(loginSchema),
     defaultValues: {
-      email: "",
+      // OIDC login_hint pre-fills the identifier; a forced re-authentication
+      // over a live session (prompt=login, max_age) continues as that user.
+      email: searchParams.get('login_hint')?.trim()
+        || (searchParams.get('prompt')?.split(' ').includes('login') ? account?.email : undefined)
+        || "",
       password: ""
     },
     mode: 'onSubmit',

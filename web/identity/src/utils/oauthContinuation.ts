@@ -139,7 +139,7 @@ export async function resumeOAuthContinuation(
   }
 
   const returnTo = consumeOAuthReturnTo()
-  if (returnTo) {
+  if (returnTo && !resumedMomentsAgo(returnTo)) {
     navigate(returnTo, { replace: true })
     return true
   }
@@ -151,6 +151,27 @@ export async function resumeOAuthContinuation(
   }
 
   return false
+}
+
+const LAST_RESUME_KEY = 'maintainerd_auth_last_resume'
+const RESUME_LOOP_WINDOW_MS = 10_000
+
+/**
+ * Loop breaker (UIX-103): resuming the same authorize request twice within a
+ * few seconds means the server keeps answering "sign in" to a session it was
+ * just given. Stop, so the user lands on their account instead of spinning.
+ */
+function resumedMomentsAgo(target: string): boolean {
+  const now = Date.now()
+  let last: { target?: string; at?: number } = {}
+  try {
+    last = JSON.parse(sessionStorage.getItem(LAST_RESUME_KEY) ?? '{}')
+  } catch {
+    last = {}
+  }
+  const loop = last.target === target && typeof last.at === 'number' && now - last.at < RESUME_LOOP_WINDOW_MS
+  sessionStorage.setItem(LAST_RESUME_KEY, JSON.stringify({ target, at: now }))
+  return loop
 }
 
 /** Convenience terminal destination for a finished user with nothing to resume. */

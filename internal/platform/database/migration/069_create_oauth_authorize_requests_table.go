@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS oauth_authorize_requests (
     -- OIDC prompt of the request; login/select_account require a login newer
     -- than the request before it can be continued.
     prompt                       VARCHAR(64),
+    -- OIDC acr_values and max_age, enforced again when the request resumes.
+    acr_values                   VARCHAR(255),
+    max_age                      BIGINT,
     status                       VARCHAR(20)  NOT NULL DEFAULT 'pending',
     expires_at                   TIMESTAMPTZ  NOT NULL,
     consumed_at                  TIMESTAMPTZ,

@@ -155,4 +155,15 @@ describe('resumeOAuthContinuation', () => {
     expect(handled).toBe(false)
     expect(navigate).not.toHaveBeenCalled()
   })
+
+  // UIX-103 loop breaker: the same authorize request resumed twice within a few
+  // seconds means the server keeps asking for a login; stop instead of spinning.
+  it('refuses to resume the same return_to twice in a row', async () => {
+    const navigate = vi.fn()
+    rememberOAuthReturnTo('/oauth/authorize?client_id=app&max_age=0')
+    expect(await resumeOAuthContinuation(undefined, navigate)).toBe(true)
+    rememberOAuthReturnTo('/oauth/authorize?client_id=app&max_age=0')
+    expect(await resumeOAuthContinuation(undefined, navigate)).toBe(false)
+    expect(navigate).toHaveBeenCalledTimes(1)
+  })
 })

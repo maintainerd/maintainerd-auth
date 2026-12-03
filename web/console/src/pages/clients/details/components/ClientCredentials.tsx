@@ -10,6 +10,8 @@ import { CopyableCode } from "@/components/inputs"
 import { authMethodRequiresSecret } from "@/lib/validations"
 import { useRotateClientSecret } from "@/hooks/useClients"
 import type { ClientResponse } from "@/services/api/clients/types"
+import { useAppSelector } from "@/store/hooks"
+import { API_CONFIG } from "@/services/api/config"
 
 interface ClientCredentialsProps {
   client: ClientResponse
@@ -34,6 +36,15 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
   // are configured with the seeded value — the backend refuses it outright.
   const canRotate = shouldUseSecret && !client.is_system
   const credentialModel = shouldUseSecret ? "Confidential client" : "Public client"
+
+  // ECO-002: one issuer serves every tenant, but each tenant logs in on its own
+  // host. The tenant bootstrap knows that host; the env origin is the fallback.
+  const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
+  const identityUrl = (tenantIdentityUrl || API_CONFIG.IDENTITY_BASE_URL || "").replace(/\/$/, "")
+  const loginUrl =
+    identityUrl && client.identifier
+      ? `${identityUrl}/oauth/authorize?client_id=${encodeURIComponent(client.identifier)}`
+      : null
 
   const copy = async (value: string, label: string) => {
     await navigator.clipboard.writeText(value)
@@ -70,6 +81,14 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
         }
       >
         <div className="space-y-5">
+          {loginUrl && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-muted-foreground">
+                Login URL <span className="font-normal">(this tenant's authorization endpoint; use it, not the global discovery one, for this application)</span>
+              </p>
+              <CopyableCode value={loginUrl} label="Login URL" variant="block" />
+            </div>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             {client.identifier && (
               <div className="space-y-1">

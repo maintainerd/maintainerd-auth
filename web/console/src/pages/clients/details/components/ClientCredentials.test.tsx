@@ -19,6 +19,11 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: showSuccessMock, showError: showErrorMock }),
 }))
 
+vi.mock("@/store/hooks", () => ({
+  useAppSelector: (selector: (state: never) => unknown) =>
+    selector({ tenant: { identityUrl: "https://acme.identity.example.com/" } } as never),
+}))
+
 function makeClient(overrides: Partial<ClientResponse> = {}): ClientResponse {
   return {
     client_id: "c1", name: "console", display_name: "Console",
@@ -46,6 +51,14 @@ describe("ClientCredentials", () => {
     expect(screen.getByText("Public client")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /rotate secret/i })).not.toBeInTheDocument()
     expect(screen.getByText(/does not use a client secret/i)).toBeInTheDocument()
+  })
+
+  // ECO-002: the tenant's own login host, not the global discovery one.
+  it("shows the tenant login URL for the client", () => {
+    renderWithProviders(<ClientCredentials client={makeClient({ identifier: "app-123" })} />)
+    expect(
+      screen.getByText("https://acme.identity.example.com/oauth/authorize?client_id=app-123"),
+    ).toBeInTheDocument()
   })
 
   it("copies the client UUID to the clipboard", async () => {

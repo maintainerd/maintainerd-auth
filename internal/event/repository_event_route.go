@@ -35,19 +35,19 @@ func (r *eventRouteRepository) WithTx(tx *gorm.DB) EventRouteRepository {
 
 func (r *eventRouteRepository) FindByTenantID(tenantID int64) ([]EventRoute, error) {
 	var routes []EventRoute
-	err := r.DB().Where("tenant_id = ?", tenantID).Order("created_at ASC").Find(&routes).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).Order("created_at ASC").Find(&routes).Error
 	return routes, err
 }
 
 func (r *eventRouteRepository) FindEnabledByTenantID(tenantID int64) ([]EventRoute, error) {
 	var routes []EventRoute
-	err := r.DB().Where("tenant_id = ? AND enabled = ?", tenantID, true).Find(&routes).Error
+	err := r.DB().Where("enabled = ?", true).Scopes(database.TenantScope(tenantID)).Find(&routes).Error
 	return routes, err
 }
 
 func (r *eventRouteRepository) FindByTenantIDAndEventTypeID(tenantID, eventTypeID int64) (*EventRoute, error) {
 	var route EventRoute
-	err := r.DB().Where("tenant_id = ? AND event_type_id = ?", tenantID, eventTypeID).First(&route).Error
+	err := r.DB().Where("event_type_id = ?", eventTypeID).Scopes(database.TenantScope(tenantID)).First(&route).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil

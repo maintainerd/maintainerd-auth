@@ -78,7 +78,7 @@ func (r *outboxRepository) ClaimUnpublished(batchSize int) ([]Outbox, error) {
 
 func (r *outboxRepository) FindByTenantID(tenantID int64) ([]Outbox, error) {
 	var rows []Outbox
-	err := r.DB().Where("tenant_id = ?", tenantID).
+	err := r.DB().Scopes(database.TenantScope(tenantID)).
 		Order("created_at ASC").
 		Find(&rows).Error
 	return rows, err

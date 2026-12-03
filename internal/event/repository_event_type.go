@@ -49,7 +49,7 @@ func (r *eventTypeRepository) FindAllActive() ([]EventType, error) {
 
 func (r *eventTypeRepository) FindActiveByTenantID(tenantID int64) ([]EventType, error) {
 	var types []EventType
-	err := r.DB().Where("is_active = ? AND tenant_id = ?", true, tenantID).Order("key ASC").Find(&types).Error
+	err := r.DB().Where("is_active = ?", true).Scopes(database.TenantScope(tenantID)).Order("key ASC").Find(&types).Error
 	return types, err
 }
 
@@ -67,7 +67,7 @@ func (r *eventTypeRepository) FindByKey(key string) (*EventType, error) {
 
 func (r *eventTypeRepository) FindByKeyAndTenantID(key string, tenantID int64) (*EventType, error) {
 	var et EventType
-	err := r.DB().Where("key = ? AND tenant_id = ?", key, tenantID).First(&et).Error
+	err := r.DB().Where("key = ?", key).Scopes(database.TenantScope(tenantID)).First(&et).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil

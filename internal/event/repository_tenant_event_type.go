@@ -34,13 +34,13 @@ func (r *tenantEventTypeRepository) WithTx(tx *gorm.DB) TenantEventTypeRepositor
 
 func (r *tenantEventTypeRepository) FindByTenantID(tenantID int64) ([]TenantEventType, error) {
 	var types []TenantEventType
-	err := r.DB().Where("tenant_id = ?", tenantID).Find(&types).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).Find(&types).Error
 	return types, err
 }
 
 func (r *tenantEventTypeRepository) FindByTenantIDAndEventTypeID(tenantID, eventTypeID int64) (*TenantEventType, error) {
 	var tet TenantEventType
-	err := r.DB().Where("tenant_id = ? AND event_type_id = ?", tenantID, eventTypeID).First(&tet).Error
+	err := r.DB().Where("event_type_id = ?", eventTypeID).Scopes(database.TenantScope(tenantID)).First(&tet).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -52,7 +52,7 @@ func (r *tenantEventTypeRepository) FindByTenantIDAndEventTypeID(tenantID, event
 
 func (r *tenantEventTypeRepository) FindDisabledByTenantID(tenantID int64) ([]TenantEventType, error) {
 	var types []TenantEventType
-	err := r.DB().Where("tenant_id = ? AND enabled = ?", tenantID, false).Find(&types).Error
+	err := r.DB().Where("enabled = ?", false).Scopes(database.TenantScope(tenantID)).Find(&types).Error
 	return types, err
 }
 
@@ -61,7 +61,7 @@ func (r *tenantEventTypeRepository) FindDisabledKeysByTenantID(tenantID int64) (
 	err := r.DB().Table("tenant_event_types").
 		Select("event_types.key").
 		Joins("JOIN event_types ON event_types.event_type_id = tenant_event_types.event_type_id").
-		Where("tenant_event_types.tenant_id = ? AND tenant_event_types.enabled = ?", tenantID, false).
+		Where("tenant_event_types.enabled = ?", false).Scopes(database.TenantScopeOn("tenant_event_types", tenantID)).
 		Pluck("event_types.key", &keys).Error
 	return keys, err
 }

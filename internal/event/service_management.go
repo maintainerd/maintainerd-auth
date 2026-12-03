@@ -9,8 +9,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -256,7 +256,7 @@ type eventRouteResponseDTO struct {
 //
 // GET /event-routes
 func (h *ManagementHandler) ListEventRoutes(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -288,7 +288,7 @@ func (h *ManagementHandler) ListEventRoutes(w http.ResponseWriter, r *http.Reque
 //
 // GET /event-routes/{event_route_uuid}
 func (h *ManagementHandler) GetEventRoute(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -322,7 +322,7 @@ func (h *ManagementHandler) GetEventRoute(w http.ResponseWriter, r *http.Request
 //
 // POST /event-routes
 func (h *ManagementHandler) CreateEventRoute(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -364,7 +364,7 @@ func (h *ManagementHandler) CreateEventRoute(w http.ResponseWriter, r *http.Requ
 //
 // PUT /event-routes/{event_route_uuid}
 func (h *ManagementHandler) UpdateEventRoute(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -413,7 +413,7 @@ func (h *ManagementHandler) UpdateEventRoute(w http.ResponseWriter, r *http.Requ
 //
 // DELETE /event-routes/{event_route_uuid}
 func (h *ManagementHandler) DeleteEventRoute(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

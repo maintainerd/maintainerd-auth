@@ -259,13 +259,6 @@ func TestRouteAuthz_PrivilegeMutationsNeedStepUp(t *testing.T) {
 		"POST /api/v1/roles/":       true,
 		"POST /api/v1/permissions/": true,
 		"POST /api/v1/policies/":    true,
-		// OPEN (owner): signing-key operations and the roles a self-signup
-		// registration flow grants are not step-up gated.
-		"POST /api/v1/oauth/signing-keys/rotate":                                       true,
-		"POST /api/v1/oauth/signing-keys/{kid}/compromise":                             true,
-		"POST /api/v1/oauth/signing-keys/{kid}/retire":                                 true,
-		"POST /api/v1/registration_flows/{registration_flow_uuid}/roles/":              true,
-		"DELETE /api/v1/registration_flows/{registration_flow_uuid}/roles/{role_uuid}": true,
 	}
 	for _, e := range walkRoutes(t) {
 		if e.router != "internal" || e.method == http.MethodGet || !privileged.MatchString(e.path) {

@@ -15,7 +15,27 @@ vi.mock('@/services', async () => {
   return { ...actual, login: loginMock, verifyMFALogin: verifyMFALoginMock, fetchAccount: fetchAccountMock }
 })
 
-import { completeMFALoginAsync, loginAsync } from './actions'
+import { completeMFALoginAsync, initializeAuthAsync, loginAsync } from './actions'
+import reducer from './slice'
+
+// UIX-101: the reducers must not read "fulfilled" as "signed in". With no
+// account the guard redirected away before the change step could render.
+describe('auth reducer: no-session login outcomes stay anonymous', () => {
+  const payload = { data: null, passwordChangeRequired: true, passwordChangeParams: { token: 't', expires: '1', sig: 's' } }
+  const anonymous = () => reducer(reducer(undefined, { type: '@@INIT' }), initializeAuthAsync.fulfilled(null, '', undefined))
+
+  it('loginAsync with passwordChangeRequired', () => {
+    const state = reducer(anonymous(), loginAsync.fulfilled(payload, '', { username: 'u', password: 'p' }))
+    expect(state.status).toBe('anonymous')
+    expect(state.isAuthenticated).toBe(false)
+  })
+
+  it('completeMFALoginAsync with passwordChangeRequired', () => {
+    const state = reducer(anonymous(), completeMFALoginAsync.fulfilled(payload, '', { mfa_challenge_token: 'c', method: 'totp' }))
+    expect(state.status).toBe('anonymous')
+    expect(state.isAuthenticated).toBe(false)
+  })
+})
 
 describe('loginAsync forced password change', () => {
   it('returns the reset ticket instead of fetching the account', async () => {

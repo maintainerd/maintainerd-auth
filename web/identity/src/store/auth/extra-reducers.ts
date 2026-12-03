@@ -44,9 +44,10 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
     .addCase(loginAsync.fulfilled, (state, action) => {
       state.isLoading = false
       state.error = null
-      // MFA pending: the session is not yet established — stay unauthenticated
-      // until the second step (completeMFALoginAsync) completes.
-      if (action.payload.mfaRequired) {
+      // No account means no session yet: MFA pending, or a forced password
+      // change. Marking that "signed in" let the guard redirect away before the
+      // next step could render (UIX-101).
+      if (!action.payload.data) {
         return
       }
       populateAccount(state, action.payload.data)
@@ -64,6 +65,10 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
     .addCase(completeMFALoginAsync.fulfilled, (state, action) => {
       state.isLoading = false
       state.error = null
+      // A forced password change comes after MFA, still with no session.
+      if (!action.payload.data) {
+        return
+      }
       populateAccount(state, action.payload.data)
       setAuthed(state, true)
     })

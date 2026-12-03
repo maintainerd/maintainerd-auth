@@ -234,6 +234,14 @@ type mockLoginService struct {
 	refreshTokenFn     func(refreshToken, sessionID string) (*LoginResponseDTO, error)
 	getUserByEmailFn   func(ctx context.Context, email string, tenantID int64) (*User, error)
 	logoutFn           func(ctx context.Context, accessToken string) error
+	issuePwChangeFn    func(userUUID uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error)
+}
+
+func (m *mockLoginService) IssuePasswordChangeSession(_ context.Context, userUUID uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error) {
+	if m.issuePwChangeFn != nil {
+		return m.issuePwChangeFn(userUUID, clientID, amr)
+	}
+	return nil, nil
 }
 
 func (m *mockLoginService) CompleteMFALogin(_ context.Context, challengeToken, method, code string, assertion []byte, clientID, tenantID *string) (*LoginResponseDTO, error) {

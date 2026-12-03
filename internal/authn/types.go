@@ -1,6 +1,10 @@
 package authn
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/google/uuid"
+)
 
 // MFALoginVerifyRequestDTO completes the login MFA second step. `code` carries
 // the typed proof (totp/sms/backup_code); `assertion` carries the raw WebAuthn
@@ -182,6 +186,9 @@ type ResetPasswordRequestDTO struct {
 type ResetPasswordResponseDTO struct {
 	Message string `json:"message" example:"Password has been reset successfully"`
 	Success bool   `json:"success" example:"true"`
+	// UserUUID is the account whose password changed, for the forced-change
+	// sign-in; never serialized.
+	UserUUID uuid.UUID `json:"-"`
 }
 
 // ResetPasswordQueryDTO represents query parameters for signed URL validation.

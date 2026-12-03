@@ -338,7 +338,8 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 
 	span.SetStatus(codes.Ok, "")
 	return &ResetPasswordResponseDTO{
-		Message: "Password has been reset successfully. You can now log in with your new password.",
-		Success: true,
+		Message:  "Password has been reset successfully. You can now log in with your new password.",
+		Success:  true,
+		UserUUID: user.UserUUID,
 	}, nil
 }

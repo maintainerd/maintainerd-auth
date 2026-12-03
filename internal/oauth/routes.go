@@ -176,8 +176,13 @@ func OAuthPublicRoute(
 
 		// RFC 7662 introspection for resource servers, authenticated by client
 		// authentication alone (TOK-007). The control-plane mount needs a console
-		// user's token, which no resource server has.
-		r.Post("/introspect", tokenHandler.Introspect)
+		// user's token, which no resource server has. It has its own per-client
+		// bucket in the same limiter (keyed by endpoint).
+		if tokenRateLimit != nil {
+			r.With(tokenRateLimit).Post("/introspect", tokenHandler.Introspect)
+		} else {
+			r.Post("/introspect", tokenHandler.Introspect)
+		}
 
 		// Login-page connections (public, unauthenticated): the enabled login
 		// providers for a client, used by the hosted identity app to render login.

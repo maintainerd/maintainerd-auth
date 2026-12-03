@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -77,14 +78,16 @@ func IPRateLimitMiddleware(rdb *redis.Client, limit int, window time.Duration) f
 
 // ClientRateLimitMiddleware limits requests per client across every path: one
 // ceiling per client however many routes or 404 paths it spreads over (PLT-011).
-func ClientRateLimitMiddleware(rdb *redis.Client, limit int, window time.Duration) func(http.Handler) http.Handler {
-	return ipRateLimit(rdb, limit, window, false)
+// exemptPaths (exact paths) skip it: they carry a dedicated limiter of their own
+// (the per-client token and introspection buckets, OAU-008/TOK-007).
+func ClientRateLimitMiddleware(rdb *redis.Client, limit int, window time.Duration, exemptPaths ...string) func(http.Handler) http.Handler {
+	return ipRateLimit(rdb, limit, window, false, exemptPaths...)
 }
 
-func ipRateLimit(rdb *redis.Client, limit int, window time.Duration, perRoute bool) func(http.Handler) http.Handler {
+func ipRateLimit(rdb *redis.Client, limit int, window time.Duration, perRoute bool, exemptPaths ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if rdb == nil {
+			if rdb == nil || slices.Contains(exemptPaths, r.URL.Path) {
 				next.ServeHTTP(w, r)
 				return
 			}

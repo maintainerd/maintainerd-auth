@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"path"
 	"strconv"
 	"time"
 
@@ -25,6 +26,10 @@ import (
 //     authorization_pending by design and are already paced by interval /
 //     slow_down, so only their 401s count.
 //
+// The buckets are per endpoint (TOK-007): mounted on /oauth/introspect too, a
+// resource server's introspection calls get their own budget and never spend
+// the client's token budget.
+//
 // Throttled requests get an RFC 6749 §5.2 JSON error with Retry-After.
 // A nil rdb disables the limiter; a Redis error fails open like the rest of
 // this file.
@@ -37,10 +42,11 @@ func OAuthTokenRateLimitMiddleware(rdb *redis.Client, failLimit, clientLimit int
 			}
 			ctx := context.Background()
 			ip := extractClientIP(r)
-			failKey := "rl:oauth_token:fail:ip:" + ip
+			bucket := "rl:oauth_" + path.Base(r.URL.Path)
+			failKey := bucket + ":fail:ip:" + ip
 			clientKey := ""
 			if clientID := tokenRequestClientID(r); clientID != "" {
-				clientKey = "rl:oauth_token:client:" + clientID
+				clientKey = bucket + ":client:" + clientID
 			}
 
 			if retry, limited := tokenBucketExceeded(ctx, rdb, failKey, failLimit); limited {

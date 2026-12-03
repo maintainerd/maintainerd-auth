@@ -41,6 +41,16 @@ func TestIPRateLimit_KeysByClientAndRoutePattern(t *testing.T) {
 		assert.Equal(t, http.StatusTooManyRequests, send(global, "/random-99", "203.0.113.5:1"))
 	})
 
+	t.Run("paths with a dedicated limiter skip the global budget (TOK-007)", func(t *testing.T) {
+		mr.FlushAll()
+		global := ClientRateLimitMiddleware(rdb, 1, time.Minute, "/api/v1/oauth/introspect")(ok)
+		for i := 0; i < 5; i++ {
+			assert.Equal(t, http.StatusOK, send(global, "/api/v1/oauth/introspect", "203.0.113.9:1"))
+		}
+		assert.Equal(t, http.StatusOK, send(global, "/other", "203.0.113.9:1"))
+		assert.Equal(t, http.StatusTooManyRequests, send(global, "/other", "203.0.113.9:1"))
+	})
+
 	t.Run("one IPv6 /64 shares a budget", func(t *testing.T) {
 		mr.FlushAll()
 		global := ClientRateLimitMiddleware(rdb, 2, time.Minute)(ok)

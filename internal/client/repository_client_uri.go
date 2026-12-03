@@ -34,7 +34,7 @@ func (r *clientURIRepository) WithTx(tx *gorm.DB) ClientURIRepository {
 
 func (r *clientURIRepository) FindByUUIDAndTenantID(uuid string, tenantID int64) (*ClientURI, error) {
 	var clientURI ClientURI
-	err := r.DB().Where("client_uri_uuid = ? AND tenant_id = ?", uuid, tenantID).First(&clientURI).Error
+	err := r.DB().Where("client_uri_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).First(&clientURI).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -48,7 +48,7 @@ func (r *clientURIRepository) FindByUUIDAndTenantID(uuid string, tenantID int64)
 
 func (r *clientURIRepository) FindByURIAndType(uri string, uriType string, clientID int64, tenantID int64) (*ClientURI, error) {
 	var clientURI ClientURI
-	err := r.DB().Where("uri = ? AND type = ? AND client_id = ? AND tenant_id = ?", uri, uriType, clientID, tenantID).First(&clientURI).Error
+	err := r.DB().Where("uri = ? AND type = ? AND client_id = ?", uri, uriType, clientID).Scopes(database.TenantScope(tenantID)).First(&clientURI).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -62,7 +62,7 @@ func (r *clientURIRepository) FindByURIAndType(uri string, uriType string, clien
 
 func (r *clientURIRepository) FindByClientIDAndType(clientID int64, uriType string, tenantID int64) ([]ClientURI, error) {
 	var clientURIs []ClientURI
-	err := r.DB().Where("client_id = ? AND type = ? AND tenant_id = ?", clientID, uriType, tenantID).Find(&clientURIs).Error
+	err := r.DB().Where("client_id = ? AND type = ?", clientID, uriType).Scopes(database.TenantScope(tenantID)).Find(&clientURIs).Error
 
 	if err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (r *clientURIRepository) FindByClientIDAndType(clientID int64, uriType stri
 }
 
 func (r *clientURIRepository) DeleteByUUIDAndTenantID(uuid string, tenantID int64) error {
-	result := r.DB().Where("client_uri_uuid = ? AND tenant_id = ?", uuid, tenantID).Delete(&ClientURI{})
+	result := r.DB().Where("client_uri_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).Delete(&ClientURI{})
 	if result.Error != nil {
 		return result.Error
 	}

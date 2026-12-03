@@ -37,7 +37,7 @@ func (r *clientIdentityProviderRepository) FindByUUIDAndTenantID(uuid string, te
 	var connection ClientIdentityProvider
 	err := r.DB().
 		Preload("IdentityProvider").
-		Where("client_identity_provider_uuid = ? AND tenant_id = ?", uuid, tenantID).
+		Where("client_identity_provider_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).
 		First(&connection).Error
 
 	if err != nil {
@@ -93,7 +93,7 @@ func (r *clientIdentityProviderRepository) UnsetDefaultForClient(clientID int64,
 }
 
 func (r *clientIdentityProviderRepository) DeleteByUUIDAndTenantID(uuid string, tenantID int64) error {
-	result := r.DB().Where("client_identity_provider_uuid = ? AND tenant_id = ?", uuid, tenantID).Delete(&ClientIdentityProvider{})
+	result := r.DB().Where("client_identity_provider_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).Delete(&ClientIdentityProvider{})
 	if result.Error != nil {
 		return result.Error
 	}

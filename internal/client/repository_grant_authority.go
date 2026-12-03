@@ -1,6 +1,7 @@
 package client
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
@@ -52,7 +53,7 @@ func (r *grantAuthorityRepository) ActorPermissions(userID, tenantID int64) ([]s
 		Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
 		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
 		Where("user_roles.user_id = ?", userID).
-		Where("roles.tenant_id = ? AND roles.deleted_at IS NULL AND roles.status = ?", tenantID, shared.StatusActive).
+		Where("roles.deleted_at IS NULL AND roles.status = ?", shared.StatusActive).Scopes(database.TenantScopeOn("roles", tenantID)).
 		Where("permissions.deleted_at IS NULL AND permissions.status = ?", shared.StatusActive).
 		Distinct("permissions.permission_id AS id", "permissions.name AS name").
 		Scan(&held).Error

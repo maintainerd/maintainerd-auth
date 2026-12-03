@@ -98,6 +98,21 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		resp.Error(w, http.StatusNotFound, "User not found")
 		return
 	}
+	// Erasing an account is the most destructive admin action: the same rule
+	// as every other admin change to a user applies (IDP-005).
+	if auth.User == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	actor, err := h.userRepo.FindByID(auth.User.UserID)
+	if err != nil || actor == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	if err := assertCanManageUser(h.userRepo, actor, target, tenantID); err != nil {
+		resp.HandleServiceError(w, r, "Failed to create erasure request", err)
+		return
+	}
 
 	var body ErasureRequestDTO
 	// Empty body is fine — a default request is created.

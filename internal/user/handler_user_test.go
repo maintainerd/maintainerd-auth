@@ -873,6 +873,28 @@ func TestUserHandler_UnlinkUserIdentity(t *testing.T) {
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
+	// 7. Business rule (IDP-005): no unlinking an identity of a user the actor
+	// may not manage; nothing is unlinked.
+	t.Run("more privileged target returns 403", func(t *testing.T) {
+		unlinked := false
+		unlinker := &mockIdentityUnlinker{
+			adminUnlinkIdentityFn: func(context.Context, int64, int64, uuid.UUID, string) error { unlinked = true; return nil },
+		}
+		svc := &mockUserService{assertCanManageFn: func(uuid.UUID, int64, uuid.UUID) error {
+			return errForbidden
+		}}
+		r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()), 42)
+		w := httptest.NewRecorder()
+		NewUserHandler(svc, unlinker).UnlinkUserIdentity(w, r)
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.False(t, unlinked)
+
+		// The same guard fronts admin session revocation.
+		w = httptest.NewRecorder()
+		NewUserHandler(svc).RevokeAllUserSessions(w, withChiParam(withTenantAndActor(httptest.NewRequest(http.MethodDelete, "/", nil), 42), "user_uuid", testResourceUUID.String()))
+		assert.Equal(t, http.StatusForbidden, w.Code)
+	})
+
 	// 8. Service error mapping.
 	t.Run("service not-found returns 404", func(t *testing.T) {
 		unlinker := &mockIdentityUnlinker{

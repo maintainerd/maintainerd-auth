@@ -122,6 +122,10 @@ type UserService interface {
 	GetUserSessions(ctx context.Context, userUUID uuid.UUID, tenantID int64) ([]*SessionDataResult, error)
 	RevokeUserSession(ctx context.Context, userUUID uuid.UUID, tenantID int64, sessionUUID uuid.UUID) error
 	RevokeAllUserSessions(ctx context.Context, userUUID uuid.UUID, tenantID int64) error
+	// AssertCanManage applies the IDP-005 rule (self, owner-only-by-owner, no
+	// unheld elevated permission) for admin actions that live outside this
+	// service: identity unlink, session revocation and erasure requests.
+	AssertCanManage(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error
 	// FindBySubAndClientID resolves a user from a JWT sub claim and client ID.
 	// Used by UserContextMiddleware to populate the request context.
 	FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*User, error)
@@ -1352,6 +1356,15 @@ func (s *userService) assertCanGrantRoles(repo UserRepository, actorUserUUID uui
 // reached the same place. So: the tenant owner can be managed only by the owner,
 // and any other target holding an elevated permission the actor does not hold
 // is refused. Acting on yourself is not an escalation.
+// AssertCanManage implements UserService.
+func (s *userService) AssertCanManage(_ context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
+	target, err := s.userRepo.FindByUUID(userUUID, "UserIdentities.Tenant")
+	if err != nil || target == nil || !userHasTenantAccess(target, tenantID) {
+		return apperror.NewNotFoundWithReason("user not found or access denied")
+	}
+	return s.assertActorCanManageUser(actorUserUUID, target, tenantID)
+}
+
 // assertActorCanManageUser resolves the actor, checks it shares the target's
 // tenant, then applies assertCanManageUser.
 func (s *userService) assertActorCanManageUser(actorUserUUID uuid.UUID, target *User, tenantID int64) error {

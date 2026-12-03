@@ -744,6 +744,7 @@ func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(userID, roleID int64) error {
 }
 
 type mockUserService struct {
+	assertCanManageFn          func(uuid.UUID, int64, uuid.UUID) error
 	listMembershipCandidatesFn func(*string, int, int) ([]MembershipCandidateDTO, int64, error)
 	getFn                      func(UserServiceGetFilter) (*UserServiceGetResult, error)
 	getByUUIDFn                func(uuid.UUID, int64) (*UserServiceDataResult, error)
@@ -874,6 +875,12 @@ func (m *mockUserService) RevokeUserSession(_ context.Context, _ uuid.UUID, _ in
 	return nil
 }
 func (m *mockUserService) RevokeAllUserSessions(_ context.Context, _ uuid.UUID, _ int64) error {
+	return nil
+}
+func (m *mockUserService) AssertCanManage(_ context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
+	if m.assertCanManageFn != nil {
+		return m.assertCanManageFn(userUUID, tenantID, actorUserUUID)
+	}
 	return nil
 }
 func (m *mockUserService) FindBySubAndClientID(_ context.Context, sub string, clientID string) (*User, error) {

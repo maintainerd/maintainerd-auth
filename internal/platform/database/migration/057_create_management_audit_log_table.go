@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS management_audit_log (
     tenant_id                 BIGINT,
     actor_user_id             BIGINT,
     actor_client_id           BIGINT,
+    -- The actor's own tenant when it differs from tenant_id: root IT acting on
+    -- another tenant (MTN-013). It names the tenant that resolves the actor's
+    -- name. No FK: the actor's tenant is the root, which is never purged.
+    actor_tenant_id           BIGINT,
     action                    VARCHAR(100) NOT NULL,
     resource_type             VARCHAR(100) NOT NULL,
     resource_id               VARCHAR(255) NOT NULL,

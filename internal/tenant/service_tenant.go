@@ -2,6 +2,7 @@ package tenant
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -254,12 +255,10 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 		}
 
 		// Emit tenant.created inside the transaction
-		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx.Tx(), event.NewIntegrationEvent(
-				event.EventTypeTenantCreated, 1, createdTenant.TenantID,
-			).SetSubject(&createdTenant.TenantUUID, "tenant")); emitErr != nil {
-				return emitErr
-			}
+		if err := emitTenantEvent(ctx, s.eventService, tx, createdTenant.TenantID, func(id int64) *event.IntegrationEvent {
+			return event.NewIntegrationEvent(event.EventTypeTenantCreated, 1, id).SetSubject(&createdTenant.TenantUUID, "tenant")
+		}); err != nil {
+			return err
 		}
 
 		return nil
@@ -372,12 +371,12 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 		}
 
 		// Emit tenant.updated inside the transaction
-		if s.eventService != nil && len(changed) > 0 {
-			if _, emitErr := s.eventService.Emit(ctx, tx.Tx(), event.NewIntegrationEvent(
-				event.EventTypeTenantUpdated, 1, updatedTenant.TenantID,
-			).SetSubject(&updatedTenant.TenantUUID, "tenant").
-				SetChangedFields(changed...)); emitErr != nil {
-				return emitErr
+		if len(changed) > 0 {
+			if err := emitTenantEvent(ctx, s.eventService, tx, updatedTenant.TenantID, func(id int64) *event.IntegrationEvent {
+				return event.NewIntegrationEvent(event.EventTypeTenantUpdated, 1, id).SetSubject(&updatedTenant.TenantUUID, "tenant").
+					SetChangedFields(changed...)
+			}); err != nil {
+				return err
 			}
 		}
 
@@ -441,13 +440,11 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 		}
 
 		// Emit tenant.status_changed inside the transaction.
-		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx.Tx(), event.NewIntegrationEvent(
-				event.EventTypeTenantStatusChanged, 1, updatedTenant.TenantID,
-			).SetSubject(&updatedTenant.TenantUUID, "tenant").
-				SetChangedFields("status")); emitErr != nil {
-				return emitErr
-			}
+		if err := emitTenantEvent(ctx, s.eventService, tx, updatedTenant.TenantID, func(id int64) *event.IntegrationEvent {
+			return event.NewIntegrationEvent(event.EventTypeTenantStatusChanged, 1, id).SetSubject(&updatedTenant.TenantUUID, "tenant").
+				SetChangedFields("status")
+		}); err != nil {
+			return err
 		}
 		return nil
 	})
@@ -486,21 +483,20 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 		result = toTenantServiceDataResult(tenant)
 		id := tenant.TenantID
 
+		// tenant.deleted goes out before the cascade removes the tenant's
+		// webhook endpoints, and to the root tenant (MTN-013).
+		if err := emitTenantEvent(ctx, s.eventService, tx, id, func(tid int64) *event.IntegrationEvent {
+			return event.NewIntegrationEvent(event.EventTypeTenantDeleted, 1, tid).SetSubject(&tenant.TenantUUID, "tenant")
+		}); err != nil {
+			return err
+		}
+
 		if err := tx.DeleteTenantCascade(ctx, id); err != nil {
 			return err
 		}
 
 		if err := txTenantRepo.DeleteByUUID(tenantUUID); err != nil {
 			return err
-		}
-
-		// Emit tenant.deleted inside the transaction
-		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx.Tx(), event.NewIntegrationEvent(
-				event.EventTypeTenantDeleted, 1, tenant.TenantID,
-			).SetSubject(&tenant.TenantUUID, "tenant")); emitErr != nil {
-				return emitErr
-			}
 		}
 
 		return nil
@@ -515,6 +511,37 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 	s.invalidateTenantCache(ctx, result.TenantID)
 	span.SetStatus(codes.Ok, "")
 	return result, nil
+}
+
+// emitTenantEvent writes a tenant lifecycle or membership event to the tenant
+// and a copy to the root tenant, which runs the platform and receives every
+// tenant's lifecycle (MTN-013). The copy's payload names the tenant. An event
+// about the root itself is written once.
+func emitTenantEvent(ctx context.Context, es event.EventService, tx Transaction, tenantID int64, build func(tenantID int64) *event.IntegrationEvent) error {
+	if es == nil {
+		return nil
+	}
+	if _, err := es.Emit(ctx, tx.Tx(), build(tenantID)); err != nil {
+		return err
+	}
+	root, err := tx.TenantRepository().FindSystem()
+	if err != nil {
+		return err
+	}
+	if root == nil || root.TenantID == tenantID {
+		return nil
+	}
+	t, err := tx.TenantRepository().FindByID(tenantID)
+	if err != nil {
+		return err
+	}
+	ev := build(root.TenantID)
+	if t != nil {
+		payload, _ := json.Marshal(map[string]string{"tenant_uuid": t.TenantUUID.String()})
+		ev.SetPayload(payload)
+	}
+	_, err = es.Emit(ctx, tx.Tx(), ev)
+	return err
 }
 
 func toTenantServiceDataResult(tenant *Tenant) *TenantServiceDataResult {

@@ -45,14 +45,19 @@ func Backstop(logger ManagementAuditLogger) func(http.Handler) http.Handler {
 				outcome = "failure"
 			}
 			userID := auth.User.UserID
+			tenantID := auth.Tenant.TenantID
+			if target := trail.Target(); target != 0 {
+				tenantID = target // a granted cross-tenant call (MTN-013)
+			}
 			_ = logger.Log(ctx, LogEntry{
-				TenantID:     auth.Tenant.TenantID,
-				ActorUserID:  &userID,
-				Action:       "http." + strings.ToLower(r.Method),
-				ResourceType: "route",
-				ResourceID:   route,
-				Changes:      fmt.Sprintf(`{"status":%d}`, sw.status),
-				Outcome:      outcome,
+				TenantID:      tenantID,
+				ActorTenantID: auth.Tenant.TenantID,
+				ActorUserID:   &userID,
+				Action:        "http." + strings.ToLower(r.Method),
+				ResourceType:  "route",
+				ResourceID:    route,
+				Changes:       fmt.Sprintf(`{"status":%d}`, sw.status),
+				Outcome:       outcome,
 			})
 		})
 	}

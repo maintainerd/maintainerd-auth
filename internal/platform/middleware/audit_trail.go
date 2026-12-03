@@ -15,6 +15,7 @@ type AuditTrail struct {
 	mu      sync.Mutex
 	auth    *authctx.AuthContext
 	written bool
+	target  int64
 }
 
 type auditTrailKey struct{}
@@ -63,4 +64,25 @@ func (t *AuditTrail) Written() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.written
+}
+
+// SetTarget records the tenant a cross-tenant call was granted on, so an audit
+// writer outside the handler logs the action there too (MTN-013).
+func (t *AuditTrail) SetTarget(tenantID int64) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	t.target = tenantID
+	t.mu.Unlock()
+}
+
+// Target returns the tenant a cross-tenant call was granted on, or 0.
+func (t *AuditTrail) Target() int64 {
+	if t == nil {
+		return 0
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.target
 }

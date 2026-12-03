@@ -30,6 +30,9 @@ func grpcAuditUnaryInterceptor(application *Application) grpc.UnaryServerInterce
 		info *grpc.UnaryServerInfo,
 		handler grpc.UnaryHandler,
 	) (any, error) {
+		// The trail learns the target tenant when the cross-tenant rule grants
+		// the call on another tenant (MTN-013).
+		ctx, trail := middleware.WithAuditTrail(ctx)
 		resp, err := handler(ctx, req)
 
 		if application == nil || application.AuditLogger == nil {
@@ -43,11 +46,14 @@ func grpcAuditUnaryInterceptor(application *Application) grpc.UnaryServerInterce
 		}
 
 		claims := middleware.JWTClaimsFromContext(ctx)
-		var tenantID int64
+		var tenantID, actorTenantID int64
 		var principal string
 		switch {
 		case claims != nil:
-			tenantID = claims.TenantID
+			tenantID, actorTenantID = claims.TenantID, claims.TenantID
+			if target := trail.Target(); target != 0 {
+				tenantID = target
+			}
 			principal = grpcAuditPrincipal(claims)
 		default:
 			// No JWT. The one legitimate way to reach a handler without claims is
@@ -77,9 +83,10 @@ func grpcAuditUnaryInterceptor(application *Application) grpc.UnaryServerInterce
 		}
 
 		_ = application.AuditLogger.Log(ctx, auditlog.LogEntry{
-			TenantID:     tenantID,
-			Action:       action,
-			ResourceType: resourceType,
+			TenantID:      tenantID,
+			ActorTenantID: actorTenantID,
+			Action:        action,
+			ResourceType:  resourceType,
 			// The calling principal, as carried by the token (or the mTLS peer on
 			// setup RPCs). The internal actor_client_id is not resolvable here
 			// without a lookup per call, so the principal is recorded in the change

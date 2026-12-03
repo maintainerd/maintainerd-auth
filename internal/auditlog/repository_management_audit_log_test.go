@@ -66,7 +66,7 @@ func TestManagementAuditLogRepository_FindByUUIDAndTenantIDIncludesActorLabels(t
 	db, mock := newAuditLogMockGormDB(t)
 	entryUUID := uuid.New()
 
-	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)+`(?s).*actor_user_name.*actor_client_name.*FROM "management_audit_log".*LEFT JOIN users.*LEFT JOIN profiles.*LEFT JOIN clients.*WHERE.*management_audit_log_uuid.*tenant_id.*ORDER BY.*LIMIT`).
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)+`(?s).*actor_user_name.*actor_client_name.*FROM "management_audit_log".*LEFT JOIN users.*users\.tenant_id = COALESCE\(management_audit_log\.actor_tenant_id, management_audit_log\.tenant_id\).*LEFT JOIN profiles.*LEFT JOIN clients.*WHERE.*management_audit_log_uuid.*tenant_id.*ORDER BY.*LIMIT`).
 		WithArgs(entryUUID, int64(42), 1).
 		WillReturnRows(auditLogRows(entryUUID, "Jane Admin", ""))
 

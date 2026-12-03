@@ -15,9 +15,12 @@ type ManagementAuditLog struct {
 	// any tenant exists (the first of them is what creates the system tenant),
 	// and those mutations must still be auditable. NULL means "outside any
 	// tenant"; a non-NULL value is FK-checked against tenants exactly as before.
-	TenantID      *int64         `gorm:"column:tenant_id"`
-	ActorUserID   *int64         `gorm:"column:actor_user_id"`
-	ActorClientID *int64         `gorm:"column:actor_client_id"`
+	TenantID      *int64 `gorm:"column:tenant_id"`
+	ActorUserID   *int64 `gorm:"column:actor_user_id"`
+	ActorClientID *int64 `gorm:"column:actor_client_id"`
+	// ActorTenantID is the actor's own tenant when it is not TenantID (root IT
+	// acting on another tenant, MTN-013).
+	ActorTenantID *int64         `gorm:"column:actor_tenant_id"`
 	Action        string         `gorm:"column:action;type:varchar(100);not null"`
 	ResourceType  string         `gorm:"column:resource_type;type:varchar(100);not null"`
 	ResourceID    string         `gorm:"column:resource_id;type:varchar(255);not null"`

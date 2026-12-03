@@ -131,6 +131,7 @@ func AuthorizeCrossTenant(ctx context.Context, action string, targetTenantID int
 	if auth.User != nil && in.mutating && (claims == nil || claims.ACR != jwt.ACRLevel2 || !StepUpIsFresh(claims, DefaultStepUpTTLSeconds)) {
 		return ctx, apperror.NewForbidden("step-up authentication required")
 	}
+	AuditTrailFromContext(ctx).SetTarget(targetTenantID)
 	return tenancy.With(ctx, &tenancy.Scope{
 		TenantID:    targetTenantID,
 		TenantUUID:  shared.TenantUUIDByID(ctx, targetTenantID),

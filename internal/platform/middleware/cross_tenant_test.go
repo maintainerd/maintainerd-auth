@@ -131,6 +131,15 @@ func TestAuthorizeCrossTenant(t *testing.T) {
 	})
 }
 
+// MTN-013: a granted cross-tenant call names its target on the audit trail, so
+// the gRPC audit interceptor and the REST backstop log it in that tenant.
+func TestAuthorizeCrossTenant_NamesTheTargetOnTheAuditTrail(t *testing.T) {
+	ctx, trail := WithAuditTrail(caller(ctRoot, nil, &JWTClaims{Service: "core"}, recordingCrossTenantPolicy{root: ctRoot}, false))
+	_, err := AuthorizeCrossTenant(ctx, "tenant:update", ctA)
+	require.NoError(t, err)
+	assert.Equal(t, ctA, trail.Target())
+}
+
 func TestRootITOn(t *testing.T) {
 	allow := recordingCrossTenantPolicy{root: ctRoot}
 	granted, err := AuthorizeCrossTenant(caller(ctRoot, nil, &JWTClaims{Service: "core"}, allow, false), "tenant:update", ctA)

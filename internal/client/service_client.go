@@ -717,7 +717,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			Name:        name,
 			DisplayName: displayName,
 			ClientType:  clientType,
-			Domain:      &domain,
+			Domain:      ptr.PtrOrNil(strings.TrimSpace(domain)),
 			Identifier:  &clientID,
 			SecretHash:  secretHashPtr,
 			Config:      config,
@@ -1191,7 +1191,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		Client.Name = name
 		Client.DisplayName = displayName
 		Client.ClientType = clientType
-		Client.Domain = &domain
+		Client.Domain = ptr.PtrOrNil(strings.TrimSpace(domain))
 		// A nil config means "unchanged". config JSONB is NOT NULL, so assigning nil
 		// unconditionally would violate the column on any caller that omits it.
 		if config != nil {

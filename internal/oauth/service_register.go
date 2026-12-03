@@ -184,8 +184,8 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 
 	requirePKCE := true
 	client := &Client{
-		// Login refuses a client with no domain; the registry's convention is
-		// the app's host, so take it from the first redirect URI (TEN-013).
+		// The domain is optional (TEN-014); the registry's convention is the
+		// app's host, so take it from the first redirect URI (TEN-013).
 		Domain: ptr.Ptr(registeredClientDomain(redirectURIs[0])),
 		// A dynamically registered client is third-party: the user consents
 		// before it gets a token (Keycloak's anonymous-DCR default).

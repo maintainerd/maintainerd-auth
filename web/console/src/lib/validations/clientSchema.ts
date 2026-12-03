@@ -159,9 +159,12 @@ export const clientSchema = yup.object({
     .string()
     .required('Client type is required')
     .oneOf(CLIENT_TYPES, 'Invalid client type'),
+  // Optional (TEN-014): the app's host. Tokens are issued by the platform, not
+  // by this value, and sign-in works without it.
   domain: yup
     .string()
-    .required('Domain is required')
+    .transform((v: string) => (v === '' ? undefined : v))
+    .optional()
     .min(3, 'Domain must be at least 3 characters')
     // 253 and a host pattern, matching the column and clientDomainPattern. The
     // domain becomes the token issuer, so free text here is load-bearing.

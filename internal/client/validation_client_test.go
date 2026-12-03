@@ -51,9 +51,15 @@ func TestClientCreateRequestDto_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 
-	t.Run("missing domain", func(t *testing.T) {
+	t.Run("domain is optional (TEN-014)", func(t *testing.T) {
 		d := validClientCreate()
 		d.Domain = ""
+		require.NoError(t, d.Validate())
+	})
+
+	t.Run("a set domain must be a host or https URL", func(t *testing.T) {
+		d := validClientCreate()
+		d.Domain = "not a host"
 		require.Error(t, d.Validate())
 	})
 

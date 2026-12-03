@@ -953,8 +953,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 
 		client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(req.ClientID, req.ProviderID)
 		if txErr != nil || client == nil ||
-			client.Status != shared.StatusActive ||
-			client.Domain == nil || *client.Domain == "" {
+			client.Status != shared.StatusActive {
 			return apperror.NewUnauthorized("authentication failed")
 		}
 

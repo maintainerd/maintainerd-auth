@@ -607,6 +607,42 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /roles/{role_uuid}/policies/{policy_uuid}:
+    parameters:
+      - $ref: '#/components/parameters/role_uuid'
+      - name: policy_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Roles]
+      summary: Attach a policy to a role (its members become policy principals)
+      operationId: attachRolePolicy
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Roles]
+      summary: Detach a policy from a role
+      operationId: detachRolePolicy
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # ============================================================
   # Clients
   # ============================================================

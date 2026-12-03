@@ -1693,7 +1693,7 @@ func TestRegisterService_RegisterPublic_PendingAccountGetsNoTokens(t *testing.T)
 		return u, nil
 	}
 	secRepo := registrationPolicyRepo(`{"require_email_verification":true}`)
-	svc := NewRegistrationService(gormDB, m.client, m.user, m.userRole, m.userToken,
+	svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
 		m.userIdentity, m.role, m.invite, m.idp, secRepo, nil, nil, jwt.Minter{})
 	resp, err := svc.RegisterPublic(context.Background(), "u", "Full Name", "vault-crimson-ledger-92", &email, nil, &cid, nil, "")
 	require.NoError(t, err)

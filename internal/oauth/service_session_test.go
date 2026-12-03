@@ -135,7 +135,9 @@ func TestOAuthSessionService_EndSession(t *testing.T) {
 		assert.Empty(t, redirect)
 	})
 
-	t.Run("id_token_hint valid no client match no revoke", func(t *testing.T) {
+	// OAU-007: a client_id that is not the hint's audience is refused, not
+	// silently ignored (RP-Initiated Logout 1.0 §2).
+	t.Run("id_token_hint for another client is refused", func(t *testing.T) {
 		initTestJWTKeysService(t)
 
 		token, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub-456", "https://auth.example.com", "other-client", "default-provider", &jwt.UserProfile{}, "", nil)
@@ -154,7 +156,8 @@ func TestOAuthSessionService_EndSession(t *testing.T) {
 			IDTokenHint: token,
 			ClientID:    "my-client",
 		})
-		require.Nil(t, oerr)
+		require.NotNil(t, oerr)
+		assert.Equal(t, "invalid_request", oerr.Code)
 		assert.Empty(t, redirect)
 	})
 }

@@ -172,6 +172,14 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 		// credential clients and APIs hold for the user, and must not log them
 		// out (OAU-007).
 		if err == nil && claims["token_type"] == jwt.TokenTypeID {
+			// The hint names its client (the ID token's aud). client_id may be
+			// omitted; if given it must be that client (RP-Initiated Logout §2).
+			hintClient := idTokenAudience(claims)
+			if req.ClientID == "" {
+				req.ClientID = hintClient
+			} else if hintClient != "" && req.ClientID != hintClient {
+				return "", apperror.NewOAuthInvalidRequest("client_id does not match the id_token_hint audience")
+			}
 			if sub, ok := claims["sub"].(string); ok && sub != "" {
 				user, _ := s.userRepo.FindBySubAndClientID(sub, req.ClientID)
 				if user != nil {
@@ -373,4 +381,19 @@ func appendLogoutState(redirectURI, state string) string {
 	q.Set("state", state)
 	u.RawQuery = q.Encode()
 	return u.String()
+}
+
+// idTokenAudience returns the client an ID token was issued to: its aud, which
+// OIDC Core §2 allows as a string or a single-element array.
+func idTokenAudience(claims map[string]any) string {
+	switch aud := claims["aud"].(type) {
+	case string:
+		return aud
+	case []any:
+		if len(aud) == 1 {
+			s, _ := aud[0].(string)
+			return s
+		}
+	}
+	return ""
 }

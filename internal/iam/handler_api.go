@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type APIHandler struct {
@@ -34,7 +35,7 @@ func (h *APIHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int6
 // GetAll APIs with pagination
 func (h *APIHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -140,7 +141,7 @@ func (h *APIHandler) Get(w http.ResponseWriter, r *http.Request) {
 // Get API by UUID
 func (h *APIHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -166,7 +167,7 @@ func (h *APIHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 // Create API
 func (h *APIHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -202,7 +203,7 @@ func (h *APIHandler) Create(w http.ResponseWriter, r *http.Request) {
 // Update API
 func (h *APIHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -244,7 +245,7 @@ func (h *APIHandler) Update(w http.ResponseWriter, r *http.Request) {
 // Set API status
 func (h *APIHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -288,7 +289,7 @@ func (h *APIHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 // Delete API
 func (h *APIHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

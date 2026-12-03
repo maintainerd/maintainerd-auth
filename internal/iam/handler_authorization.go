@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // errDelegatedDecision answers a decision request about another tenant.
@@ -88,8 +89,8 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 	bodyPrincipal, bodyTenantID := strings.TrimSpace(req.Principal), req.TenantID
 	req.Principal = authorizationPrincipal(claims)
 	req.TenantID = claims.TenantID
-	if auth := middleware.AuthFromRequest(r); auth != nil && auth.Tenant != nil {
-		req.TenantID = auth.Tenant.TenantID
+	if scope := tenancy.FromContext(r.Context()); scope != nil {
+		req.TenantID = scope.TenantID
 	}
 	// Another tenant is never answerable (IAM-009); the question stays in the
 	// caller's tenant.
@@ -233,8 +234,8 @@ func serviceIdentityFromRequest(r *http.Request) (ServiceIdentity, bool) {
 	// UserContextMiddleware, so AuthFromRequest().Tenant is nil here and relying on
 	// it left the tenant at 0 — which selected the unscoped principal lookup.
 	identity.TenantID = claims.TenantID
-	if auth := middleware.AuthFromRequest(r); auth != nil && auth.Tenant != nil {
-		identity.TenantID = auth.Tenant.TenantID
+	if scope := tenancy.FromContext(r.Context()); scope != nil {
+		identity.TenantID = scope.TenantID
 	}
 	return identity, true
 }

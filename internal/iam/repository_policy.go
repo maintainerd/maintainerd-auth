@@ -52,7 +52,7 @@ func (r *policyRepository) WithTx(tx *gorm.DB) PolicyRepository {
 
 func (r *policyRepository) FindByUUIDAndTenantID(policyUUID uuid.UUID, tenantID int64) (*Policy, error) {
 	var policy Policy
-	err := r.DB().Where("policy_uuid = ? AND tenant_id = ?", policyUUID, tenantID).First(&policy).Error
+	err := r.DB().Where("policy_uuid = ?", policyUUID).Scopes(database.TenantScope(tenantID)).First(&policy).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -66,7 +66,7 @@ func (r *policyRepository) FindByUUIDAndTenantID(policyUUID uuid.UUID, tenantID 
 
 func (r *policyRepository) FindByName(policyName string, tenantID int64) (*Policy, error) {
 	var policy Policy
-	err := r.DB().Where("name = ? AND tenant_id = ?", policyName, tenantID).First(&policy).Error
+	err := r.DB().Where("name = ?", policyName).Scopes(database.TenantScope(tenantID)).First(&policy).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -80,7 +80,7 @@ func (r *policyRepository) FindByName(policyName string, tenantID int64) (*Polic
 
 func (r *policyRepository) FindByNameAndVersion(policyName string, version string, tenantID int64) (*Policy, error) {
 	var policy Policy
-	err := r.DB().Where("name = ? AND version = ? AND tenant_id = ?", policyName, version, tenantID).First(&policy).Error
+	err := r.DB().Where("name = ? AND version = ?", policyName, version).Scopes(database.TenantScope(tenantID)).First(&policy).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -97,7 +97,7 @@ func (r *policyRepository) FindByNameAndVersion(policyName string, version strin
 // for it should not sit in the interface until something actually needs one.
 func (r *policyRepository) SetStatusByUUID(policyUUID uuid.UUID, tenantID int64, status string) error {
 	return r.DB().Model(&Policy{}).
-		Where("policy_uuid = ? AND tenant_id = ?", policyUUID, tenantID).
+		Where("policy_uuid = ?", policyUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
 
@@ -117,7 +117,7 @@ func (r *policyRepository) FindPaginated(filter PolicyRepositoryGetFilter) (*Pag
 	// `services`, which also has tenant_id, name, description, status and is_system —
 	// so an unqualified predicate becomes "column reference is ambiguous" (42702) and
 	// GET /policies?service_id=… was an unconditional 500.
-	query = query.Where("policies.tenant_id = ?", filter.TenantID)
+	query = query.Scopes(database.TenantScopeOn("policies", filter.TenantID))
 
 	query = database.ApplyILike(query, "policies.name", filter.Name)
 	query = database.ApplyILike(query, "policies.description", filter.Description)
@@ -142,5 +142,5 @@ func (r *policyRepository) FindPaginated(filter PolicyRepositoryGetFilter) (*Pag
 }
 
 func (r *policyRepository) DeleteByUUIDAndTenantID(policyUUID uuid.UUID, tenantID int64) error {
-	return r.DB().Where("policy_uuid = ? AND tenant_id = ?", policyUUID, tenantID).Delete(&Policy{}).Error
+	return r.DB().Where("policy_uuid = ?", policyUUID).Scopes(database.TenantScope(tenantID)).Delete(&Policy{}).Error
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // RoleHandler handles HTTP requests for role management.
@@ -40,7 +41,7 @@ func (h *RoleHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int
 // The service layer filters roles by tenant_id to ensure data isolation.
 func (h *RoleHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -134,7 +135,7 @@ func (h *RoleHandler) Get(w http.ResponseWriter, r *http.Request) {
 // The service layer verifies the role belongs to the tenant.
 func (h *RoleHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -162,7 +163,7 @@ func (h *RoleHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 // The role is automatically associated with the tenant from context.
 func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -206,7 +207,7 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 // The service layer verifies the role belongs to the tenant before updating.
 func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -257,7 +258,7 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 // The service layer verifies the role belongs to the tenant before updating status.
 func (h *RoleHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -306,7 +307,7 @@ func (h *RoleHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 // The service layer verifies the role belongs to the tenant before deletion.
 func (h *RoleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -344,7 +345,7 @@ func (h *RoleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 // The service layer verifies the role belongs to the tenant.
 func (h *RoleHandler) GetPermissions(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -440,7 +441,7 @@ func (h *RoleHandler) GetPermissions(w http.ResponseWriter, r *http.Request) {
 // The service layer verifies the role belongs to the tenant before adding permissions.
 func (h *RoleHandler) AddPermissions(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -491,7 +492,7 @@ func (h *RoleHandler) AddPermissions(w http.ResponseWriter, r *http.Request) {
 // The service layer verifies the role belongs to the tenant before removing the permission.
 func (h *RoleHandler) RemovePermission(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -544,7 +545,8 @@ func (h *RoleHandler) DetachPolicy(w http.ResponseWriter, r *http.Request) {
 
 func (h *RoleHandler) changePolicy(w http.ResponseWriter, r *http.Request, attach bool) {
 	auth := middleware.AuthFromRequest(r)
-	if auth == nil || auth.Tenant == nil || auth.User == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth == nil || tenant == nil || auth.User == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant or user not found in context")
 		return
 	}
@@ -563,12 +565,12 @@ func (h *RoleHandler) changePolicy(w http.ResponseWriter, r *http.Request, attac
 	if !attach {
 		action, change, msg = "role.detach_policy", h.service.DetachPolicy, "Policy detached from role successfully"
 	}
-	if err := change(r.Context(), roleUUID, policyUUID, auth.Tenant.TenantID, auth.User.UserID); err != nil {
+	if err := change(r.Context(), roleUUID, policyUUID, tenant.TenantID, auth.User.UserID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to change role policy", err)
 		return
 	}
 	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"role_id": roleUUID.String(), "policy_id": policyUUID.String()}})
-	h.logAudit(r, auth.Tenant.TenantID, &auth.User.UserID, action, "role", roleUUID.String(), &roleUUID, string(changesJSON), "success")
+	h.logAudit(r, tenant.TenantID, &auth.User.UserID, action, "role", roleUUID.String(), &roleUUID, string(changesJSON), "success")
 	resp.Success(w, nil, msg)
 }
 

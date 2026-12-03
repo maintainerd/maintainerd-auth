@@ -67,7 +67,7 @@ func (r *permissionRepository) FindByUUIDAndTenantID(permissionUUID uuid.UUID, t
 	var permission Permission
 	err := r.DB().
 		Preload("API").
-		Where("permission_uuid = ? AND tenant_id = ?", permissionUUID, tenantID).
+		Where("permission_uuid = ?", permissionUUID).Scopes(database.TenantScope(tenantID)).
 		First(&permission).Error
 
 	if err != nil {
@@ -83,7 +83,7 @@ func (r *permissionRepository) FindByUUIDAndTenantID(permissionUUID uuid.UUID, t
 func (r *permissionRepository) FindByUUIDsAndTenantID(uuids []string, tenantID int64) ([]Permission, error) {
 	var permissions []Permission
 	err := r.DB().
-		Where("permission_uuid IN ? AND tenant_id = ?", uuids, tenantID).
+		Where("permission_uuid IN ?", uuids).Scopes(database.TenantScope(tenantID)).
 		Find(&permissions).Error
 	return permissions, err
 }
@@ -93,7 +93,7 @@ func (r *permissionRepository) FindByUUIDsAndTenantID(uuids []string, tenantID i
 // ambiguous rather than resolved to whichever row sorts first.
 func (r *permissionRepository) FindByName(name string, tenantID int64) (*Permission, error) {
 	var permissions []Permission
-	if err := r.DB().Where("name = ? AND tenant_id = ?", name, tenantID).Order("permission_id").Limit(2).Find(&permissions).Error; err != nil {
+	if err := r.DB().Where("name = ?", name).Scopes(database.TenantScope(tenantID)).Order("permission_id").Limit(2).Find(&permissions).Error; err != nil {
 		return nil, err
 	}
 	switch len(permissions) {
@@ -110,7 +110,7 @@ func (r *permissionRepository) FindByNameAndServiceID(name string, tenantID int6
 	var permission Permission
 	err := r.DB().
 		Joins("JOIN apis ON apis.api_id = permissions.api_id AND apis.deleted_at IS NULL").
-		Where("permissions.name = ? AND permissions.tenant_id = ? AND apis.service_id = ?", name, tenantID, serviceID).
+		Where("permissions.name = ? AND apis.service_id = ?", name, serviceID).Scopes(database.TenantScopeOn("permissions", tenantID)).
 		Preload("API").
 		First(&permission).Error
 
@@ -125,7 +125,7 @@ func (r *permissionRepository) FindByNameAndServiceID(name string, tenantID int6
 }
 
 func (r *permissionRepository) FindPaginated(filter PermissionRepositoryGetFilter) (*PaginationResult[Permission], error) {
-	query := r.DB().Model(&Permission{}).Where("tenant_id = ?", filter.TenantID)
+	query := r.DB().Model(&Permission{}).Scopes(database.TenantScope(filter.TenantID))
 
 	// Filters with LIKE
 	query = database.ApplyILike(query, "name", filter.Name)
@@ -156,7 +156,7 @@ func (r *permissionRepository) FindPaginated(filter PermissionRepositoryGetFilte
 }
 
 func (r *permissionRepository) DeleteByUUIDAndTenantID(permissionUUID uuid.UUID, tenantID int64) error {
-	result := r.DB().Where("permission_uuid = ? AND tenant_id = ?", permissionUUID, tenantID).Delete(&Permission{})
+	result := r.DB().Where("permission_uuid = ?", permissionUUID).Scopes(database.TenantScope(tenantID)).Delete(&Permission{})
 	if result.Error != nil {
 		return result.Error
 	}

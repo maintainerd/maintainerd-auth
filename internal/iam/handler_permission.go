@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type PermissionHandler struct {
@@ -33,7 +34,7 @@ func (h *PermissionHandler) logAudit(r *http.Request, tenantID int64, actorUserI
 // Get permissions with pagination
 func (h *PermissionHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -115,7 +116,7 @@ func (h *PermissionHandler) Get(w http.ResponseWriter, r *http.Request) {
 // Get permission by UUID
 func (h *PermissionHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -141,7 +142,7 @@ func (h *PermissionHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 // Create permission
 func (h *PermissionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -177,7 +178,7 @@ func (h *PermissionHandler) Create(w http.ResponseWriter, r *http.Request) {
 // Update permission
 func (h *PermissionHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -219,7 +220,7 @@ func (h *PermissionHandler) Update(w http.ResponseWriter, r *http.Request) {
 // Set permission status
 func (h *PermissionHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -261,7 +262,7 @@ func (h *PermissionHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 // Delete permission
 func (h *PermissionHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

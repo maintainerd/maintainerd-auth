@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // PolicyHistoryHandler handles policy version history read endpoints on the
@@ -50,7 +50,7 @@ type PolicyHistoryDetailResponseDTO struct {
 //
 // GET /policies/{policy_uuid}/history
 func (h *PolicyHistoryHandler) ListHistory(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -102,7 +102,7 @@ func (h *PolicyHistoryHandler) ListHistory(w http.ResponseWriter, r *http.Reques
 //
 // GET /policies/{policy_uuid}/history/{version}
 func (h *PolicyHistoryHandler) GetHistoryVersion(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

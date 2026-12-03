@@ -88,8 +88,8 @@ func (a idpTokenAudienceResolver) ResolveAudience(tenantID, clientID int64, audi
 	return oauth.ResolveClientAudience(a.db, tenantID, clientID, audience, resource)
 }
 
-func (a idpTokenAudienceResolver) PermissionNames(ctx context.Context, userID, tenantID int64, apiAudience string) ([]string, error) {
-	return oauth.PermissionNamesForAudience(ctx, a.db, userID, tenantID, apiAudience)
+func (a idpTokenAudienceResolver) PermissionNames(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
+	return oauth.PermissionNamesForAudience(ctx, a.db, userID, tenantID, clientID, apiAudience)
 }
 
 func (r *idpUserIdentityRepo) FindByUserID(userID int64) ([]idp.UserIdentity, error) {

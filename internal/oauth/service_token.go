@@ -710,6 +710,11 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 			slog.ErrorContext(ctx, "client_credentials: resolving client permissions failed", "client_id", client.ClientID, "error", err)
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 		}
+		// Only an explicit request narrows; an omitted scope keeps every grant.
+		perms = scopedPermissions(perms, strings.TrimSpace(req.Scope))
+		if len(perms) > maxPermissionsClaim {
+			return nil, tooManyPermissions()
+		}
 		if len(perms) > 0 {
 			if opts.ExtraClaims == nil {
 				opts.ExtraClaims = map[string]any{}
@@ -1132,6 +1137,11 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	// can do on the API (OAU-027).
 	if client.RequireConsent {
 		perms = consentedPermissions(perms, scope)
+	} else {
+		perms = scopedPermissions(perms, scope)
+	}
+	if len(perms) > maxPermissionsClaim {
+		return nil, tooManyPermissions()
 	}
 	if len(perms) > 0 {
 		if accessTokenOpts.ExtraClaims == nil {
@@ -1501,6 +1511,24 @@ func consentedPermissions(perms []string, scope string) []string {
 	return kept
 }
 
+// maxPermissionsClaim caps the `permissions` claim; past it the token is
+// refused, so the caller must name a narrower scope or audience (IAM-011).
+const maxPermissionsClaim = 256
+
+func tooManyPermissions() *apperror.OAuthError {
+	return apperror.NewOAuthInvalidTarget("the token would carry too many permissions; request a narrower scope")
+}
+
+// scopedPermissions narrows perms to the permissions a requested scope names
+// (RFC 6749 §3.3, "narrower"). Permission names always contain ':' and OIDC
+// scopes never do, so a scope with no ':' token leaves perms as they are.
+func scopedPermissions(perms []string, scope string) []string {
+	if !strings.Contains(scope, ":") {
+		return perms
+	}
+	return consentedPermissions(perms, scope)
+}
+
 func hasScope(scope, want string) bool {
 	for _, s := range parseScopes(scope) {
 		if s == want {
@@ -1525,14 +1553,16 @@ func (s *oauthTokenService) permissionNamesForAudience(ctx context.Context, user
 	if s == nil || user == nil || client == nil {
 		return nil, nil
 	}
-	return PermissionNamesForAudience(ctx, s.db, user.UserID, client.TenantID, apiAudience)
+	return PermissionNamesForAudience(ctx, s.db, user.UserID, client.TenantID, client.ClientID, apiAudience)
 }
 
 // PermissionNamesForAudience is the `permissions` claim of a user's access token
 // addressed to apiAudience: the user's role permissions on that API in the
-// tenant. Exported so the federation token endpoints (internal/idp, through an
-// internal/app adapter) stamp the same claim as this package's token endpoint.
-func PermissionNamesForAudience(ctx context.Context, db *gorm.DB, userID, tenantID int64, apiAudience string) ([]string, error) {
+// tenant, limited to the client's client_permissions on that API when it has
+// any (IAM-012). Exported so the federation token endpoints (internal/idp,
+// through an internal/app adapter) stamp the same claim as this package's
+// token endpoint.
+func PermissionNamesForAudience(ctx context.Context, db *gorm.DB, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
 	apiAudience = strings.TrimSpace(apiAudience)
 	if db == nil || userID == 0 || tenantID == 0 || apiAudience == "" {
 		return nil, nil
@@ -1541,6 +1571,9 @@ func PermissionNamesForAudience(ctx context.Context, db *gorm.DB, userID, tenant
 	var rows []struct {
 		Name string
 	}
+	// A client granted part of the API passes on only that part; a client with
+	// no client_permissions on it is not limited.
+	const clientGrants = "SELECT 1 FROM client_permissions cp JOIN client_apis ca ON ca.client_api_id = cp.client_api_id WHERE ca.client_id = ? AND ca.api_id = apis.api_id"
 	err := db.WithContext(ctx).
 		Table("permissions").
 		Select("DISTINCT permissions.name").
@@ -1553,6 +1586,7 @@ func PermissionNamesForAudience(ctx context.Context, db *gorm.DB, userID, tenant
 		Where("apis.identifier = ?", apiAudience).
 		Where("permissions.deleted_at IS NULL AND apis.deleted_at IS NULL AND roles.deleted_at IS NULL").
 		Where("permissions.status = ? AND roles.status = ? AND apis.status = ?", shared.StatusActive, shared.StatusActive, shared.StatusActive).
+		Where("(NOT EXISTS ("+clientGrants+") OR EXISTS ("+clientGrants+" AND cp.permission_id = permissions.permission_id))", clientID, clientID).
 		Order("permissions.name ASC").
 		Scan(&rows).Error
 	if err != nil {

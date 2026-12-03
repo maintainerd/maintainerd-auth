@@ -2496,7 +2496,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 		}
 		coreAudience := "https://core.maintainerd.local"
 		mock.ExpectQuery(`SELECT DISTINCT permissions\.name FROM "permissions"`).
-			WithArgs(int64(42), int64(1), int64(1), int64(1), coreAudience, shared.StatusActive, shared.StatusActive, shared.StatusActive).
+			WithArgs(int64(42), int64(1), int64(1), int64(1), coreAudience, shared.StatusActive, shared.StatusActive, shared.StatusActive, int64(10), int64(10)).
 			WillReturnRows(sqlmock.NewRows([]string{"name"}).
 				AddRow("core:project:read").
 				AddRow("core:tenant:read"))

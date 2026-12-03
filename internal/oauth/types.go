@@ -271,6 +271,8 @@ type OAuthUserInfoResponseDTO struct {
 	Phone         string `json:"phone_number,omitempty"`
 	PhoneVerified bool   `json:"phone_number_verified,omitempty"`
 	Name          string `json:"name,omitempty"`
+	GivenName     string `json:"given_name,omitempty"`
+	FamilyName    string `json:"family_name,omitempty"`
 	Picture       string `json:"picture,omitempty"`
 	UpdatedAt     int64  `json:"updated_at,omitempty"`
 }

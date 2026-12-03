@@ -86,7 +86,7 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 			"sub", "iss", "aud", "exp", "iat", "nbf", "jti", "auth_time",
 			"nonce", "acr", "amr", "sid", "scope", "client_id",
 			"email", "email_verified", "phone_number", "phone_number_verified",
-			"name", "picture", "updated_at",
+			"name", "given_name", "family_name", "picture", "updated_at",
 		},
 		CodeChallengeMethods: []string{"S256"},
 		// Request objects are not implemented, by value (`request`) or by an

@@ -567,10 +567,12 @@ func TestMFAHandler_JSONBodyEndpoints(t *testing.T) {
 				assert.Equal(t, "challenge", req.ChallengeToken)
 				assert.Equal(t, "totp", req.Method)
 				assert.Equal(t, "123456", req.Code)
-				return &StepUpVerifyResponseDTO{AccessToken: "elevated", ExpiresIn: 300}, nil
+				return &StepUpVerifyResponseDTO{AccessToken: "elevated", ExpiresIn: 900}, nil
 			}},
-			wantStatus:   http.StatusOK,
-			wantContains: "elevated",
+			wantStatus: http.StatusOK,
+			// The reuse window is the step-up TTL (default 300 s), not the
+			// 900 s token lifetime (UIX-002).
+			wantContains: `"step_up_expires_in":300`,
 		},
 	}
 

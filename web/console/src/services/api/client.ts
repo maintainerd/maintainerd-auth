@@ -6,7 +6,7 @@
 import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { API_CONFIG, API_ENDPOINTS } from './config'
 import { clearOAuthSession } from './oauth-session'
-import { requestStepUp } from './stepUp'
+import { clearElevatedToken, getElevatedToken, requestStepUp, StepUpCancelledError } from './stepUp'
 
 // Debug helpers are development-only — never ship them in a production bundle.
 if (import.meta.env.DEV) {
@@ -31,6 +31,15 @@ export class ApiError extends Error {
     this.code = code
     this.retryAfter = retryAfter
   }
+}
+
+// Error code for a step-up the user cancelled. Nothing was changed and the
+// user knows why, so no toast is shown for it.
+export const STEP_UP_CANCELLED = 'step_up_cancelled'
+
+/** True for errors the user caused on purpose and needs no message for. */
+export function isSilentError(error: unknown): boolean {
+  return (error as { code?: string } | null | undefined)?.code === STEP_UP_CANCELLED
 }
 
 // Maps an HTTP status to a distinct, user-facing message. Never surface the raw
@@ -99,6 +108,12 @@ axiosInstance.interceptors.request.use((config) => {
   if (CSRF_SAFE_METHODS.has((config.method ?? 'get').toLowerCase())) return config
   const token = readCsrfToken()
   if (token) config.headers.set(CSRF_HEADER_NAME, token)
+  // Reuse a fresh step-up elevation for management writes, so a save inside
+  // the step-up window does not prompt again (UIX-002).
+  const elevated = getElevatedToken()
+  if (elevated && config.baseURL === API_CONFIG.BASE_URL && !config.headers.has('Authorization')) {
+    config.headers.set('Authorization', `Bearer ${elevated}`)
+  }
   return config
 })
 
@@ -243,6 +258,7 @@ axiosInstance.interceptors.response.use(
     const requestUrl = original?.url || ''
     const isAuthEndpoint = NO_REAUTH_ENDPOINTS.some((endpoint) => requestUrl.includes(endpoint))
 
+    if (error.response?.status === 401) clearElevatedToken()
     if (error.response?.status === 401 && original && !original._retry && !isAuthEndpoint) {
       original._retry = true
       // Nothing acted on this before: the request 401'd, the (always-doomed)
@@ -262,13 +278,20 @@ axiosInstance.interceptors.response.use(
     const stepUpCode = (error.response?.data as { code?: string } | undefined)?.code
     if (error.response?.status === 403 && stepUpCode === 'step_up_required' && original && !original._stepUpRetry) {
       original._stepUpRetry = true
+      // A reused elevation the server no longer accepts (its window is over):
+      // forget it and prompt once.
+      clearElevatedToken()
       try {
         const elevatedToken = await requestStepUp()
         original.headers = original.headers ?? {}
         original.headers.Authorization = `Bearer ${elevatedToken}`
         return axiosInstance(original)
-      } catch {
-        // User cancelled or step-up unavailable — fall through to error handling.
+      } catch (err) {
+        // The user chose to cancel: fail quietly, the error layer shows nothing.
+        if (err instanceof StepUpCancelledError) {
+          throw new ApiError({ message: 'Verification was cancelled. Nothing was changed.', status: 403, code: STEP_UP_CANCELLED })
+        }
+        // Step-up unavailable — fall through to error handling.
       }
     }
 

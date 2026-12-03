@@ -257,7 +257,7 @@ func RequireStepUp(next http.Handler) http.Handler {
 			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication required")
 			return
 		}
-		if !StepUpIsFresh(claims, stepUpTTL(r)) {
+		if !StepUpIsFresh(claims, StepUpTTLSeconds(r)) {
 			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
 			return
 		}
@@ -265,8 +265,8 @@ func RequireStepUp(next http.Handler) http.Handler {
 	})
 }
 
-// stepUpTTL is the tenant's step-up freshness window in seconds.
-func stepUpTTL(r *http.Request) int64 {
+// StepUpTTLSeconds is the tenant's step-up freshness window in seconds.
+func StepUpTTLSeconds(r *http.Request) int64 {
 	ttl := int64(DefaultStepUpTTLSeconds)
 	if stepUpTTLReader != nil {
 		if auth := AuthFromRequest(r); auth != nil && auth.Tenant != nil {
@@ -294,7 +294,7 @@ func RequireRecentAuthentication(next http.Handler) http.Handler {
 			resp.Error(w, http.StatusUnauthorized, "No valid authentication found")
 			return
 		}
-		if !StepUpIsFresh(claims, stepUpTTL(r)) {
+		if !StepUpIsFresh(claims, StepUpTTLSeconds(r)) {
 			if claims.ACR == jwt.ACRLevel2 {
 				resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
 				return

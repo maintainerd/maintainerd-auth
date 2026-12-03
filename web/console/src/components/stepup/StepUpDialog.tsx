@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ShieldCheck } from "lucide-react"
+import { ExternalLink, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -8,14 +8,16 @@ import { cn } from "@/lib/utils"
 import { getAssertion } from "@/lib/webauthn"
 import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
-import { beginWebAuthnAuthentication, issueStepUpChallenge, sendStepUpSMS, sendStepUpEmailOtp, verifyStepUp, fetchMFAStatus } from "@/services/api/mfa"
+import { useAppSelector } from "@/store/hooks"
+import { openIdentityAccount } from "@/lib/identityAccountUrl"
+import { beginWebAuthnAuthentication, issueStepUpChallenge, sendStepUpSMS, sendStepUpEmailOtp, verifyStepUp, fetchMFAStatus, type StepUpVerifyResult } from "@/services/api/mfa"
 import { useMutation, useQuery } from "@tanstack/react-query"
 
 interface StepUpDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Called with an elevated (acr=2) access token once verification succeeds. */
-  onVerified: (accessToken: string) => void
+  /** Called with the elevated (acr=2) credential once verification succeeds. */
+  onVerified: (credential: StepUpVerifyResult) => void
   /** Called when the user dismisses the dialog without verifying. */
   onCancel?: () => void
   title?: string
@@ -30,6 +32,7 @@ interface StepUpDialogProps {
  */
 export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, description }: StepUpDialogProps) {
   const { showError } = useToast()
+  const identityUrl = useAppSelector((state) => state.tenant.identityUrl)
   const [challengeToken, setChallengeToken] = useState("")
   const [methods, setMethods] = useState<string[]>([])
   const [method, setMethod] = useState("")
@@ -69,7 +72,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
       }
       return verifyStepUp(challengeToken, method, { code: extractMFACode(method, code) })
     },
-    onSuccess: (res) => { onVerified(res.access_token); onOpenChange(false) },
+    onSuccess: (res) => { onVerified(res); onOpenChange(false) },
     onError: (e) => showError(e),
   })
 
@@ -126,9 +129,15 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
         {challengeMutation.isPending ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Preparing verification…</p>
         ) : methods.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No second factor is available on your account. Set up MFA first to perform this action.
-          </p>
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <p className="text-sm text-muted-foreground">
+              No second factor is available on your account. Set one up to perform this action.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => openIdentityAccount(identityUrl, "mfa")}>
+              Set up a second factor
+              <ExternalLink className="ml-2 size-3.5" />
+            </Button>
+          </div>
         ) : (
           <div className="space-y-4">
             {methods.length > 1 && (

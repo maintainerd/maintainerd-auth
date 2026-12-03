@@ -45,14 +45,19 @@ func (a recoveryLoginAdapter) IssueRecoveryCodeSession(ctx context.Context, sub 
 		return nil, err
 	}
 	return &user.LoginResponseDTO{
-		AccessToken:           r.AccessToken,
-		IDToken:               r.IDToken,
-		RefreshToken:          r.RefreshToken,
-		ExpiresIn:             r.ExpiresIn,
-		TokenType:             r.TokenType,
-		IssuedAt:              r.IssuedAt,
-		RequirePasswordChange: r.RequirePasswordChange,
-		SessionID:             r.SessionID,
+		AccessToken:             r.AccessToken,
+		IDToken:                 r.IDToken,
+		RefreshToken:            r.RefreshToken,
+		ExpiresIn:               r.ExpiresIn,
+		TokenType:               r.TokenType,
+		IssuedAt:                r.IssuedAt,
+		RequirePasswordChange:   r.RequirePasswordChange,
+		SessionID:               r.SessionID,
+		CookieSecure:            r.CookieSecure,
+		CookieHTTPOnly:          r.CookieHTTPOnly,
+		CookieSameSite:          r.CookieSameSite,
+		RefreshTokenMaxAge:      r.RefreshTokenMaxAge,
+		AccessTokenCookieMaxAge: r.AccessTokenCookieMaxAge,
 	}, nil
 }
 

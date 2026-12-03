@@ -1,13 +1,14 @@
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { useNavigate, Link, useSearchParams } from "react-router-dom"
 import { AlertCircle, KeyRound, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FormCodeField, FormEmailField } from "@/components/inputs"
+import { FormPasswordField } from "@/components/form"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { useAuth } from "@/hooks/useAuth"
-import { useToast } from "@/hooks/useToast"
+import { useFinishSignIn } from "@/hooks/useFinishSignIn"
 import { post } from "@/services/api/client"
-import { API_ENDPOINTS } from "@/services/api/config"
+import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from "@/services/api/config"
 import { isRateLimitError, rateLimitMessage } from "@/services/api/rateLimit"
 import { resolvePublicAuthContext } from "@/utils/clientContext"
 
@@ -44,27 +45,28 @@ export default function BackupCodeRecoveryPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { refreshAccount } = useAuth()
-  const { showError } = useToast()
+  const finishSignIn = useFinishSignIn()
 
   const [email, setEmail] = useState(searchParams.get("email")?.trim() ?? "")
+  const [password, setPassword] = useState("")
   const [code, setCode] = useState("")
+  const [error, setError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [recoveredWithoutSession, setRecoveredWithoutSession] = useState(false)
   const [throttled, setThrottled] = useState<string | null>(null)
 
-  // user.VerifyBackupCodeDTO requires all four of email / code / client_id /
-  // provider_id, each validation.Required. The page used to send
-  // { backup_code, client_id, tenant_id }: three of the four names were wrong or
-  // absent, so every submission failed validation before a code was ever
-  // checked, and the two fields the user has to supply — their email address and
-  // the provider the account lives on — were never collected at all.
+  // user.VerifyBackupCodeDTO requires email, password (the first factor; the
+  // code is the second), code and client_id. provider_id is optional: the
+  // client_id identifies the client, so the lockout page's plain /recovery link
+  // works (UIX-102); older links that carry it still send it.
   const clientId = resolvePublicAuthContext({
     clientId: searchParams.get("client_id")?.trim() || undefined,
   }).clientId
   const providerId = searchParams.get("provider_id")?.trim() || undefined
 
-  const handleRecover = async () => {
+  const handleRecover = async (e: FormEvent) => {
+    e.preventDefault()
     const trimmedEmail = email.trim()
     if (!EMAIL_PATTERN.test(trimmedEmail)) {
       setEmailError("Enter the email address on your account.")
@@ -72,27 +74,29 @@ export default function BackupCodeRecoveryPage() {
     }
     setEmailError(null)
     setThrottled(null)
-    if (!code.trim() || !clientId || !providerId) return
+    setError(null)
+    if (!password || !code.trim() || !clientId) return
 
     setLoading(true)
     try {
+      // Cookie delivery like every other sign-in (UIX-102).
       await post(API_ENDPOINTS.AUTH.RECOVERY_BACKUP_CODE, {
         email: trimmedEmail,
+        password,
         code: code.trim(),
         client_id: clientId,
-        provider_id: providerId,
-      })
+        ...(providerId ? { provider_id: providerId } : {}),
+      }, { headers: TOKEN_DELIVERY_HEADER })
 
-      // The handler returns tokens in the response body rather than as cookies,
-      // so a 200 does not by itself mean this browser has a session. Confirm one
-      // exists before routing anywhere — navigating to "/" without it just
-      // bounces back to login and reads as "my code didn't work".
+      // The code is spent now; confirm this browser holds the session before
+      // routing, so a failure reads as "sign in with your password", not as
+      // "my code didn't work".
       const account = await refreshAccount()
       if (!account) {
         setRecoveredWithoutSession(true)
         return
       }
-      navigate("/", { replace: true })
+      finishSignIn(account)
     } catch (e: unknown) {
       // The recovery throttle answers 403, not 429, so without this the user is
       // told "You don't have permission to perform this action." for a code that
@@ -101,22 +105,22 @@ export default function BackupCodeRecoveryPage() {
         setThrottled(rateLimitMessage(e))
         return
       }
-      showError(e, "Recovery failed")
+      setError(e instanceof Error ? e.message : "Recovery failed")
     } finally {
       setLoading(false)
     }
   }
 
   const backToLogin = (
-    <Link to="/login" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <Link to={{ pathname: "/login", search: searchParams.toString() }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
       <ArrowLeft className="h-3 w-3" /> Back to login
     </Link>
   )
 
-  // Without a client and provider the request cannot pass validation, so say so
-  // up front instead of letting the user type a single-use backup code into a
-  // form that is guaranteed to reject it.
-  if (!clientId || !providerId) {
+  // Without a client the request cannot pass validation, so say so up front
+  // instead of letting the user type a single-use backup code into a form that
+  // is guaranteed to reject it.
+  if (!clientId) {
     return (
       <LoginLayout>
         <div className="space-y-6 w-full max-w-sm">
@@ -161,17 +165,17 @@ export default function BackupCodeRecoveryPage() {
           </div>
           <h1 className="text-2xl font-bold">Backup Code Recovery</h1>
           <p className="text-muted-foreground">
-            Enter your email address and one of your saved backup codes to regain access to your account.
+            Enter your email address, your password and one of your saved backup codes to regain access to your account.
           </p>
         </div>
 
-        <div className="space-y-3">
-          {throttled && (
+        <form className="space-y-3" onSubmit={handleRecover} noValidate>
+          {(throttled || error) && (
             <p
               role="alert"
               className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
             >
-              {throttled}
+              {throttled ?? error}
             </p>
           )}
 
@@ -183,6 +187,14 @@ export default function BackupCodeRecoveryPage() {
             autoComplete="username"
           />
 
+          <FormPasswordField
+            label="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+
           <FormCodeField
             label="Backup code"
             value={code}
@@ -191,10 +203,10 @@ export default function BackupCodeRecoveryPage() {
             autoComplete="off"
           />
 
-          <Button className="w-full" onClick={handleRecover} disabled={loading || !code.trim()}>
+          <Button type="submit" className="w-full" disabled={loading || !password || !code.trim()}>
             {loading ? "Verifying…" : "Recover Account"}
           </Button>
-        </div>
+        </form>
       </div>
     </LoginLayout>
   )

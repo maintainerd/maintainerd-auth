@@ -556,6 +556,7 @@ type mockClientRepo struct {
 	findByIDFn                          func(any, ...string) (*Client, error)
 	findDefaultByTenantIDFn             func(int64) (*Client, error)
 	findByClientIDAndIdentityProviderFn func(string, string) (*Client, error)
+	findByIdentifierFn                  func(string) (*Client, error)
 }
 
 func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
@@ -583,7 +584,12 @@ func (m *mockClientRepo) FindByClientIDAndIdentityProvider(clientID, idpIdentifi
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindByIdentifier(identifier string) (*Client, error) { return nil, nil }
+func (m *mockClientRepo) FindByIdentifier(identifier string) (*Client, error) {
+	if m.findByIdentifierFn != nil {
+		return m.findByIdentifierFn(identifier)
+	}
+	return nil, nil
+}
 func (m *mockClientRepo) FindSystemByTenantIdentifier(tenantIdentifier string) (*Client, error) {
 	return nil, nil
 }

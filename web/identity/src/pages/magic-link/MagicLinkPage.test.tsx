@@ -22,10 +22,11 @@ vi.mock('@/hooks/useTenant', () => ({
 }))
 
 vi.mock('@/pages/login/components/LoginMFAStep', () => ({
-  LoginMFAStep: ({ allowedMethods, clientId }: { allowedMethods: string[]; clientId?: string }) => (
+  LoginMFAStep: ({ allowedMethods, clientId, totpDigits }: { allowedMethods: string[]; clientId?: string; totpDigits?: number }) => (
     <div>
       <span>Methods: {allowedMethods.join(',')}</span>
       <span>Client: {clientId}</span>
+      <span>Digits: {totpDigits}</span>
     </div>
   ),
 }))
@@ -44,6 +45,7 @@ describe('MagicLinkPage MFA routing', () => {
         mfa_required: true,
         mfa_challenge_token: 'challenge-token',
         mfa_allowed_methods: ['email_otp', 'totp', 'webauthn'],
+        mfa_totp_digits: 8,
       },
     })
 
@@ -52,6 +54,8 @@ describe('MagicLinkPage MFA routing', () => {
     expect(await screen.findByRole('heading', { name: 'Two-step verification' })).toBeInTheDocument()
     expect(screen.getByText('Methods: totp,webauthn')).toBeInTheDocument()
     expect(screen.getByText('Client: identity')).toBeInTheDocument()
+    // UIX-102: an 8-digit authenticator tenant must be able to finish.
+    expect(screen.getByText('Digits: 8')).toBeInTheDocument()
     expect(fetchAccountMock).not.toHaveBeenCalled()
   })
 

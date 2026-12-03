@@ -405,6 +405,25 @@ func TestAccountHandler_VerifyBackupCode(t *testing.T) {
 		NewAccountHandler(svc, &mockSessionService{}, nil).VerifyBackupCode(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
+
+	// UIX-102: recovery sign-in from the identity app leaves a cookie session and
+	// no bearer values in the body, like password login.
+	t.Run("cookie delivery sets cookies and strips bearer values", func(t *testing.T) {
+		svc := &mockAccountService{
+			verifyBackupCodeFn: func(req VerifyBackupCodeDTO) (*LoginResponseDTO, error) {
+				return &LoginResponseDTO{AccessToken: "at-secret", RefreshToken: "rt-secret", IDToken: "id-secret", ExpiresIn: 60}, nil
+			},
+		}
+		r := jsonReq(t, http.MethodPost, "/recovery/backup-code", map[string]string{
+			"email": "user@example.com", "password": "pw", "code": "abc12345", "client_id": "app", "provider_id": "idp",
+		})
+		r.Header.Set("X-Token-Delivery", "cookie")
+		w := httptest.NewRecorder()
+		NewAccountHandler(svc, &mockSessionService{}, nil).VerifyBackupCode(w, r)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.NotEmpty(t, w.Result().Cookies())
+		assert.NotContains(t, w.Body.String(), "secret")
+	})
 }
 
 func TestAccountHandler_ListSessions(t *testing.T) {

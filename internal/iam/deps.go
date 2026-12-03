@@ -39,7 +39,7 @@ type User struct {
 	UserID         int64
 	UserUUID       uuid.UUID
 	Username       string
-	Email          string
+	Email          string `gorm:"column:email;serializer:nullempty"`
 	Status         string
 	UserIdentities []UserIdentity `gorm:"foreignKey:UserID;references:UserID"`
 	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).

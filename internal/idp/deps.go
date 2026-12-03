@@ -65,11 +65,11 @@ type User struct {
 	TenantID int64
 	Username string
 	Fullname string `gorm:"-"`
-	// An upstream with no email is stored as NULL, not '': uq_users_tenant_email
-	// only exempts NULL, so '' made the second emailless JIT user collide with
-	// the first (IDP-013).
-	Email           string `gorm:"default:null"`
-	Phone           string
+	// An upstream with no email is stored as NULL, not '' (nullempty serializer):
+	// '' made the second emailless JIT user collide with the first (IDP-013),
+	// and chk_users_email_not_blank now rejects it (DAT-007).
+	Email           string `gorm:"column:email;serializer:nullempty"`
+	Phone           string `gorm:"column:phone;serializer:nullempty"`
 	Password        *string
 	IsEmailVerified bool
 	IsPhoneVerified bool

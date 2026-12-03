@@ -98,7 +98,7 @@ type User struct {
 	UserID         int64          `gorm:"primaryKey"`
 	UserUUID       uuid.UUID      `gorm:"column:user_uuid"`
 	Username       string         `gorm:"column:username"`
-	Email          string         `gorm:"column:email"`
+	Email          string         `gorm:"column:email;serializer:nullempty"`
 	UserIdentities []UserIdentity `gorm:"foreignKey:UserID;references:UserID"`
 	DeletedAt      gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }

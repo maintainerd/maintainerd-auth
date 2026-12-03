@@ -5,7 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/maintainerd/maintainerd-auth/internal/user"
+	"gorm.io/gorm/clause"
 )
 
 // unconstrainedTenantRefs are references from a tenant-owned row to another
@@ -181,8 +184,9 @@ func TestCrossTenantReferencesAreRejected(t *testing.T) {
 	}
 }
 
-// TestEmaillessUsersCoexist: a user without an email is stored with ” by the
-// Go models, so the per-tenant email key must ignore it (DAT-007).
+// TestEmaillessUsersCoexist: a user without an email or phone is written by the
+// Go model as NULL (nullempty serializer), so any number of them fit in one
+// tenant, and an empty string is rejected as a second "absent" (DAT-007).
 func TestEmaillessUsersCoexist(t *testing.T) {
 	db := freshMigratedDB(t)
 	var tid int64
@@ -190,8 +194,31 @@ func TestEmaillessUsersCoexist(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"a", "b"} {
-		if err := db.Exec(`INSERT INTO users (user_uuid, tenant_id, username, email) VALUES (gen_random_uuid(), ?, ?, '')`, tid, name).Error; err != nil {
+		u := &user.User{UserUUID: uuid.New(), TenantID: tid, Username: name, Status: "active"}
+		if err := db.Create(u).Error; err != nil {
 			t.Fatalf("email-less user %s: %v", name, err)
+		}
+		u.Fullname = "saved again"
+		if err := db.Omit(clause.Associations).Save(u).Error; err != nil {
+			t.Fatalf("full-row save of email-less user %s: %v", name, err)
+		}
+	}
+	var blanks int64
+	if err := db.Raw(`SELECT count(*) FROM users WHERE tenant_id = ? AND (email IS NOT NULL OR phone IS NOT NULL)`, tid).Scan(&blanks).Error; err != nil {
+		t.Fatal(err)
+	}
+	if blanks != 0 {
+		t.Fatalf("%d email-less users stored a non-NULL email or phone", blanks)
+	}
+	var back user.User
+	if err := db.Where("tenant_id = ? AND username = 'a'", tid).First(&back).Error; err != nil || back.Email != "" || back.Phone != "" {
+		t.Fatalf("NULL must read back as \"\": %+v, %v", back.Email, err)
+	}
+	for _, col := range []string{"email", "phone"} {
+		err := db.Exec(`INSERT INTO users (user_uuid, tenant_id, username, `+col+`) VALUES (gen_random_uuid(), ?, 'blank', '')`, tid).Error
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+			t.Fatalf("blank %s: got %v, want a CHECK violation", col, err)
 		}
 	}
 	err := db.Exec(`INSERT INTO users (user_uuid, tenant_id, username, email) VALUES (gen_random_uuid(), ?, 'c', 'x@example.com'), (gen_random_uuid(), ?, 'd', 'x@example.com')`, tid, tid).Error

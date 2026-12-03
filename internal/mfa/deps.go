@@ -13,9 +13,9 @@ type User struct {
 	UserID             int64
 	UserUUID           uuid.UUID
 	TenantID           int64
-	Email              string
+	Email              string `gorm:"column:email;serializer:nullempty"`
 	Username           string
-	Phone              string `gorm:"column:phone"`
+	Phone              string `gorm:"column:phone;serializer:nullempty"`
 	IsPhoneVerified    bool   `gorm:"column:is_phone_verified"`
 	IsTOTPEnabled      bool
 	IsWebAuthnEnabled  bool       `gorm:"column:is_webauthn_enabled"`

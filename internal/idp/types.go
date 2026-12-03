@@ -15,6 +15,9 @@ type FederationTokenRequestDTO struct {
 	ExternalToken string `json:"external_token"`
 	// ClientID is our OAuth2 client identifier used to scope the issued tokens.
 	ClientID string `json:"client_id"`
+	// ClientSecret authenticates a confidential client (also accepted as HTTP
+	// Basic). Public clients send none (IDP-015).
+	ClientSecret string `json:"client_secret,omitempty"`
 	// Audience / Resource optionally name a registered API linked to the client
 	// (RFC 8693 `audience`, RFC 8707 `resource`), as at the OAuth token endpoint.
 	// The access token's `aud` is then that API and it carries the user's

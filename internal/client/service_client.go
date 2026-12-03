@@ -186,7 +186,7 @@ type ClientService interface {
 	// Auth Client identity provider connection methods
 	GetConnections(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientIdentityProviderServiceDataResult, error)
 	AddConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, identityProviderUUID uuid.UUID, isDefault bool, enabled bool, displayOrder int, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
-	UpdateConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, isDefault *bool, enabled *bool, displayOrder *int, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
+	UpdateConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, isDefault *bool, enabled *bool, displayOrder *int, allowTokenExchange *bool, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
 	RemoveConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
 
 	// Auth Client API methods
@@ -1952,7 +1952,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 
 // UpdateConnection changes the enabled/default/order fields of an existing
 // client→identity-provider connection.
-func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, isDefault *bool, enabled *bool, displayOrder *int, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
+func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, isDefault *bool, enabled *bool, displayOrder *int, allowTokenExchange *bool, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "client.updateConnection")
 	defer span.End()
 	span.SetAttributes(
@@ -2031,6 +2031,9 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 		connection.IsDefault = wantDefault
 		connection.Enabled = &wantEnabled
 		connection.DisplayOrder = wantOrder
+		if allowTokenExchange != nil {
+			connection.AllowTokenExchange = *allowTokenExchange
+		}
 		connection.UpdatedBy = &capturedActorID
 		if _, err := txConnectionRepo.CreateOrUpdate(connection); err != nil {
 			return err
@@ -2224,6 +2227,7 @@ func ToClientServiceDataResult(Client *Client) *ClientServiceDataResult {
 				IsDefault:                  connection.IsDefault,
 				Enabled:                    boolValue(connection.Enabled, true),
 				DisplayOrder:               connection.DisplayOrder,
+				AllowTokenExchange:         connection.AllowTokenExchange,
 				CreatedAt:                  connection.CreatedAt,
 				UpdatedAt:                  connection.UpdatedAt,
 			})

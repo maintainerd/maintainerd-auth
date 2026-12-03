@@ -208,7 +208,7 @@ func (m *mockClientService) AddConnection(_ context.Context, id uuid.UUID, tid i
 	}
 	return nil, nil
 }
-func (m *mockClientService) UpdateConnection(_ context.Context, id uuid.UUID, tid int64, connID uuid.UUID, isDefault, enabled *bool, displayOrder *int, actor uuid.UUID) (*ClientServiceDataResult, error) {
+func (m *mockClientService) UpdateConnection(_ context.Context, id uuid.UUID, tid int64, connID uuid.UUID, isDefault, enabled *bool, displayOrder *int, _ *bool, actor uuid.UUID) (*ClientServiceDataResult, error) {
 	if m.updateConnectionFn != nil {
 		return m.updateConnectionFn(id, tid, connID, isDefault, enabled, displayOrder, actor)
 	}
@@ -283,7 +283,7 @@ func expectClientIdentityProviderConnectionInsert(mock sqlmock.Sqlmock) {
 		WithArgs(int64(1), int64(1), 1).
 		WillReturnError(gorm.ErrRecordNotFound)
 	mock.ExpectQuery(`INSERT INTO "client_identity_providers"`).
-		WithArgs(sqlmock.AnyArg(), int64(1), int64(1), int64(1), true, true, 0, int64(1), int64(1), sqlmock.AnyArg(), sqlmock.AnyArg(), nil).
+		WithArgs(sqlmock.AnyArg(), int64(1), int64(1), int64(1), true, true, 0, false, int64(1), int64(1), sqlmock.AnyArg(), sqlmock.AnyArg(), nil).
 		WillReturnRows(sqlmock.NewRows([]string{"client_identity_provider_id"}).AddRow(int64(1)))
 }
 

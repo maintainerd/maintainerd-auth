@@ -107,7 +107,7 @@ func (m *testClientService) AddConnection(ctx context.Context, clientUUID uuid.U
 	}
 	return nil, nil
 }
-func (m *testClientService) UpdateConnection(ctx context.Context, clientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, isDefault, enabled *bool, displayOrder *int, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
+func (m *testClientService) UpdateConnection(ctx context.Context, clientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, isDefault, enabled *bool, displayOrder *int, _ *bool, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
 	if m.updateConnectionFn != nil {
 		return m.updateConnectionFn(ctx, clientUUID, tenantID, connectionUUID, isDefault, enabled, displayOrder, actorUserUUID)
 	}

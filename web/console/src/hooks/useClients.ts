@@ -183,7 +183,7 @@ export function useUpdateClientIdentityProvider() {
     mutationFn: ({ clientId, connectionId, data }: {
       clientId: string
       connectionId: string
-      data: { is_default?: boolean; enabled?: boolean; display_order?: number }
+      data: { is_default?: boolean; enabled?: boolean; display_order?: number; allow_token_exchange?: boolean }
     }) => updateClientIdentityProvider(clientId, connectionId, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: clientKeys.detail(variables.clientId) })

@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS client_identity_providers (
     identity_provider_id          BIGINT NOT NULL,
     is_default                    BOOLEAN NOT NULL DEFAULT FALSE,
     enabled                       BOOLEAN NOT NULL DEFAULT TRUE,
+    -- This client may exchange this provider's tokens at /federation/token
+    -- (IDP-015; Keycloak's per-client token-exchange permission). Off by default.
+    allow_token_exchange          BOOLEAN NOT NULL DEFAULT FALSE,
     display_order                 INTEGER NOT NULL DEFAULT 0,
     created_by                    BIGINT,
     updated_by                    BIGINT,

@@ -26,6 +26,7 @@ import (
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
@@ -413,6 +414,19 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 		if found == nil {
 			return nil, apperror.NewNotFound("client not found for this provider")
 		}
+		// The connection must allow this client to exchange the provider's
+		// tokens, and a confidential client must prove it is that client
+		// (IDP-015, Keycloak's per-client token-exchange permission).
+		grant, grantErr := s.clientRepo.FindTokenExchangeGrant(req.ClientID, req.ProviderIdentifier)
+		if grantErr != nil {
+			return nil, apperror.NewInternal("client lookup failed", grantErr)
+		}
+		if grant == nil || !grant.AllowTokenExchange {
+			return nil, apperror.NewForbidden("this client may not exchange tokens from this identity provider")
+		}
+		if !grant.authenticates(req.ClientSecret, time.Now()) {
+			return nil, apperror.NewUnauthorized("client authentication failed")
+		}
 		client = found
 		return client, nil
 	}
@@ -587,6 +601,25 @@ func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID i
 	meta := extractMetadata(claims, cfg.AttributeMapping)
 	span.SetStatus(codes.Ok, "")
 	return s.attachResolvedIdentity(ctx, userID, idp, externalSub, meta)
+}
+
+// authenticates reports whether secret proves the caller is the client: a
+// public client (auth method none) has no secret to prove; every other client
+// must present its current secret, or the previous one while it is still in its
+// rotation grace period. A client that authenticates only with a key
+// (private_key_jwt) cannot use this endpoint.
+func (g *TokenExchangeGrant) authenticates(secret string, now time.Time) bool {
+	if g.TokenEndpointAuthMethod == "none" {
+		return true
+	}
+	if secret == "" {
+		return false
+	}
+	if g.SecretHash != nil && security.CompareClientSecret(secret, *g.SecretHash) {
+		return true
+	}
+	return g.PreviousSecretHash != nil && g.PreviousSecretExpiresAt != nil && now.Before(*g.PreviousSecretExpiresAt) &&
+		security.CompareClientSecret(secret, *g.PreviousSecretHash)
 }
 
 // attachResolvedIdentity attaches an already-resolved external identity

@@ -50,7 +50,7 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
     setEditingId(editingId === id ? null : id)
   }
 
-  const updateConnection = async (connection: ClientIdentityProviderConnection, data: { is_default?: boolean; enabled?: boolean; display_order?: number }) => {
+  const updateConnection = async (connection: ClientIdentityProviderConnection, data: { is_default?: boolean; enabled?: boolean; display_order?: number; allow_token_exchange?: boolean }) => {
     if (!clientId) return
     try {
       await updateConnectionMutation.mutateAsync({
@@ -180,6 +180,15 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
                         onCheckedChange={(v) => updateConnection(connection, { enabled: v })}
                       />
                     </div>
+                    {!connection.identity_provider.is_system && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium" title="This application may exchange this provider's tokens at /federation/token">Allow token exchange</span>
+                        <Switch
+                          checked={!!connection.allow_token_exchange}
+                          onCheckedChange={(v) => updateConnection(connection, { allow_token_exchange: v })}
+                        />
+                      </div>
+                    )}
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium">Display Order</span>
                       <Input

@@ -66,6 +66,8 @@ export type ClientIdentityProviderConnection = {
   is_default: boolean
   enabled: boolean
   display_order: number
+  /** This client may exchange the provider's tokens at /federation/token (IDP-015). */
+  allow_token_exchange?: boolean
   created_at: string
   updated_at: string
 }

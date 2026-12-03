@@ -127,6 +127,7 @@ type ClientIdentityProviderDTO struct {
 	IsDefault                  bool                        `json:"is_default"`
 	Enabled                    bool                        `json:"enabled"`
 	DisplayOrder               int                         `json:"display_order"`
+	AllowTokenExchange         bool                        `json:"allow_token_exchange"`
 	CreatedAt                  time.Time                   `json:"created_at"`
 	UpdatedAt                  time.Time                   `json:"updated_at"`
 }
@@ -156,6 +157,9 @@ type UpdateClientIdentityProviderRequestDTO struct {
 	IsDefault    *bool `json:"is_default"`
 	Enabled      *bool `json:"enabled"`
 	DisplayOrder *int  `json:"display_order"`
+	// AllowTokenExchange: this client may exchange the provider's tokens at
+	// /federation/token (IDP-015).
+	AllowTokenExchange *bool `json:"allow_token_exchange"`
 }
 
 // Create auth client request DTO

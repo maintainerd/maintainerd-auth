@@ -144,6 +144,7 @@ export interface UpdateClientIdentityProviderRequest {
   is_default?: boolean
   enabled?: boolean
   display_order?: number
+  allow_token_exchange?: boolean
 }
 
 export async function updateClientIdentityProvider(

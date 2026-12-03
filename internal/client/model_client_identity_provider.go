@@ -21,13 +21,16 @@ type ClientIdentityProvider struct {
 	// a `default:` tag, GORM omitted the zero value on INSERT and the DB default
 	// (TRUE) won — so a connection staged as disabled came up live, making an
 	// untested federated login path an accepted login method immediately.
-	Enabled      *bool     `gorm:"column:enabled;default:true"`
-	DisplayOrder int       `gorm:"column:display_order;default:0"`
-	CreatedBy    *int64    `gorm:"column:created_by"`
-	UpdatedBy    *int64    `gorm:"column:updated_by"`
-	CreatedAt    time.Time `gorm:"column:created_at;not null;autoCreateTime"`
-	UpdatedAt    time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
-	DeletedAt    gorm.DeletedAt
+	Enabled      *bool `gorm:"column:enabled;default:true"`
+	DisplayOrder int   `gorm:"column:display_order;default:0"`
+	// AllowTokenExchange lets this client exchange this provider's tokens at
+	// /federation/token (IDP-015). Off by default.
+	AllowTokenExchange bool      `gorm:"column:allow_token_exchange;not null;default:false"`
+	CreatedBy          *int64    `gorm:"column:created_by"`
+	UpdatedBy          *int64    `gorm:"column:updated_by"`
+	CreatedAt          time.Time `gorm:"column:created_at;not null;autoCreateTime"`
+	UpdatedAt          time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
+	DeletedAt          gorm.DeletedAt
 
 	Client           *Client           `gorm:"foreignKey:ClientID;references:ClientID"`
 	IdentityProvider *IdentityProvider `gorm:"foreignKey:IdentityProviderID;references:IdentityProviderID"`

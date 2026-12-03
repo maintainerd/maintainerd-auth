@@ -1,0 +1,64 @@
+name: Nightly
+
+# Long-running test tiers that are too slow for every PR (TST-023 case 10).
+# The seed corpora of every fuzz target already run on each PR as ordinary
+# tests (`go test ./...`); here each target gets real fuzzing time.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Fuzz — one target per job (TST-019 case 13). A crasher fails the job and is
+  # uploaded; commit it under the package's testdata/fuzz/<Target>/ as a
+  # regression seed together with the fix.
+  # ─────────────────────────────────────────────────────────────────────────────
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: FuzzMRNParse, pkg: ./internal/platform/mrn }
+          - { target: FuzzRedirectMatch, pkg: ./internal/client }
+          - { target: FuzzValidateRegisteredRedirectURI, pkg: ./internal/client }
+          - { target: FuzzNormalizeOrigin, pkg: ./internal/client }
+          - { target: FuzzValidateJWT, pkg: ./internal/platform/jwt }
+          - { target: FuzzSAMLResponse, pkg: ./internal/idp }
+          - { target: FuzzScopeParse, pkg: ./internal/oauth }
+          - { target: FuzzDPoPProof, pkg: ./internal/platform/dpop }
+          - { target: FuzzSignedURL, pkg: ./internal/platform/signedurl }
+          - { target: FuzzPKCEVerifier, pkg: ./internal/platform/crypto }
+          - { target: FuzzWildcardMatch, pkg: ./internal/iam }
+          - { target: FuzzSafeDial, pkg: ./internal/platform/security }
+          - { target: FuzzRPIDFromHostname, pkg: ./internal/mfa }
+          - { target: FuzzValidators, pkg: ./internal/platform/valid }
+          - { target: FuzzLogSafe, pkg: ./internal/authn }
+          - { target: FuzzResolveTenantHost, pkg: ./internal/shared }
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fuzz for 10 minutes
+        run: go test -run='^$' -fuzz='^${{ matrix.target }}$' -fuzztime=10m ${{ matrix.pkg }}
+
+      - name: Upload crashers
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fuzz-crasher-${{ matrix.target }}
+          path: "**/testdata/fuzz/${{ matrix.target }}/"

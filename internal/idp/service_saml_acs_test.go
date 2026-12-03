@@ -58,11 +58,17 @@ type acsFixture struct {
 
 func newACSFixture(t *testing.T) *acsFixture {
 	t.Helper()
+	return newACSFixtureWithSigner(t, newSAMLTestIdP(t))
+}
+
+// newACSFixtureWithSigner trusts signer as the IdP; the fuzz target reuses one
+// key across iterations instead of generating RSA keys per input.
+func newACSFixtureWithSigner(t *testing.T, signer *samlTestIdP) *acsFixture {
+	t.Helper()
 	prevHost := config.AppPublicHostname
 	config.AppPublicHostname = acsTestHostname
 	t.Cleanup(func() { config.AppPublicHostname = prevHost })
 
-	signer := newSAMLTestIdP(t)
 	cfg, err := json.Marshal(SAMLProviderConfig{
 		EntityID: acsTestIdPEntity, SSOURL: "https://idp.acs.test/sso", Certificate: signer.certPEM,
 	})

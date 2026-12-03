@@ -256,16 +256,49 @@ func RequireStepUp(next http.Handler) http.Handler {
 			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication required")
 			return
 		}
-		ttl := int64(DefaultStepUpTTLSeconds)
-		if stepUpTTLReader != nil {
-			if auth := AuthFromRequest(r); auth != nil && auth.Tenant != nil {
-				if tenantTTL := stepUpTTLReader.StepUpTTLSecondsByTenant(r.Context(), auth.Tenant.TenantID); tenantTTL > 0 {
-					ttl = tenantTTL
-				}
+		if !StepUpIsFresh(claims, stepUpTTL(r)) {
+			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// stepUpTTL is the tenant's step-up freshness window in seconds.
+func stepUpTTL(r *http.Request) int64 {
+	ttl := int64(DefaultStepUpTTLSeconds)
+	if stepUpTTLReader != nil {
+		if auth := AuthFromRequest(r); auth != nil && auth.Tenant != nil {
+			if tenantTTL := stepUpTTLReader.StepUpTTLSecondsByTenant(r.Context(), auth.Tenant.TenantID); tenantTTL > 0 {
+				ttl = tenantTTL
 			}
 		}
-		if !StepUpIsFresh(claims, ttl) {
-			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
+	}
+	return ttl
+}
+
+// RequireRecentAuthentication requires the user to have authenticated within
+// the step-up window, at any acr (IDP-020). It gates actions every account must
+// be able to take — deleting the account, requesting erasure — including
+// accounts with no second factor (password-only, federated), which can never
+// pass RequireStepUp. Keycloak gates account deletion the same way.
+//
+// A stale acr=2 session answers step_up_required (the user has a factor; the
+// step-up dialog refreshes auth_time); any other stale session answers
+// reauthentication_required, and the user signs in again.
+func RequireRecentAuthentication(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		claims := JWTClaimsFromRequest(r)
+		if claims == nil {
+			resp.Error(w, http.StatusUnauthorized, "No valid authentication found")
+			return
+		}
+		if !StepUpIsFresh(claims, stepUpTTL(r)) {
+			if claims.ACR == jwt.ACRLevel2 {
+				resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
+				return
+			}
+			resp.ErrorWithCode(w, http.StatusForbidden, "reauthentication_required", "Sign in again to continue")
 			return
 		}
 		next.ServeHTTP(w, r)

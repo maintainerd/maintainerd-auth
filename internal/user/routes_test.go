@@ -116,7 +116,8 @@ func routeHasStepUp(t *testing.T, r chi.Routes, methodAndPattern string) bool {
 			return nil
 		}
 		for _, mw := range mws {
-			if reflect.ValueOf(mw).Pointer() == reflect.ValueOf(middleware.RequireStepUp).Pointer() {
+			// RequireRecentAuthentication is the account-deletion gate (IDP-020).
+			if p := reflect.ValueOf(mw).Pointer(); p == reflect.ValueOf(middleware.RequireStepUp).Pointer() || p == reflect.ValueOf(middleware.RequireRecentAuthentication).Pointer() {
 				found = true
 			}
 		}

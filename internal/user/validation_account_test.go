@@ -93,7 +93,9 @@ func TestAccountDeleteDTO_Validate(t *testing.T) {
 		wantErr         string
 	}{
 		{"valid", "pass", ""},
-		{"missing password", "", "current_password"},
+		// A password-less account sends none (IDP-020); the service decides.
+		{"empty password is allowed", "", ""},
+		{"overlong password", strings.Repeat("a", 1025), "current_password"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

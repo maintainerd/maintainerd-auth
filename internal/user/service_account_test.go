@@ -552,15 +552,17 @@ func TestAccountService_DeleteAccount(t *testing.T) {
 		assert.Contains(t, err.Error(), "not found")
 	})
 
-	t.Run("no password set", func(t *testing.T) {
+	// IDP-020: a password-less (federated) account can delete itself; the
+	// route's recent-authentication gate is its proof.
+	t.Run("password-less account is deleted without a password", func(t *testing.T) {
+		var erased int64
 		svc := newAccountSvc(&mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
-		})
-		err := svc.DeleteAccount(context.Background(), userID, "pass")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "no password set")
+		}, &mockAnonymizer{fn: func(id int64) error { erased = id; return nil }})
+		require.NoError(t, svc.DeleteAccount(context.Background(), userID, ""))
+		assert.Equal(t, userID, erased)
 	})
 
 	t.Run("invalid current password", func(t *testing.T) {

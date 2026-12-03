@@ -94,7 +94,7 @@ func AccountRoute(
 			Put("/password", accountHandler.ChangePassword)
 
 		// Account deletion
-		r.With(middleware.PermissionMiddleware([]string{"account:user:delete:self"}), middleware.RequireStepUp).
+		r.With(middleware.PermissionMiddleware([]string{"account:user:delete:self"}), middleware.RequireRecentAuthentication).
 			Delete("/", accountHandler.DeleteAccount)
 
 		// Account data export (GDPR / data portability)
@@ -497,7 +497,7 @@ func DataErasureSelfRoute(
 		// account; carrying a weaker gate than the strictly less destructive
 		// DELETE /account meant a hijacked acr=1 session could permanently destroy
 		// the victim's account with a single unauthenticated-strength request.
-		r.With(middleware.PermissionMiddleware([]string{"account:user:delete:self"}), middleware.RequireStepUp).
+		r.With(middleware.PermissionMiddleware([]string{"account:user:delete:self"}), middleware.RequireRecentAuthentication).
 			Post("/me/erasure-request", handler.RequestSelf)
 	})
 }

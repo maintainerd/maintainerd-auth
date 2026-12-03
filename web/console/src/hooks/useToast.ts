@@ -5,6 +5,7 @@
 
 import { useCallback } from "react"
 import { toast } from "react-toastify"
+import { isSilentError } from "@/services/api/client"
 
 export interface UseToastOptions {
   defaultErrorTitle?: string
@@ -27,6 +28,7 @@ export function useToast(options: UseToastOptions = {}) {
     _title?: string,
     description?: string
   ) => {
+    if (isSilentError(error)) return
     let errorMessage = description || defaultErrorDescription
 
     // Extract error message from different error types

@@ -614,6 +614,7 @@ func (h *MFAHandler) VerifyStepUp(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Step-up verification failed", err)
 		return
 	}
+	result.StepUpExpiresIn = min(result.ExpiresIn, middleware.StepUpTTLSeconds(r))
 
 	resp.Success(w, result, "Step-up authentication succeeded")
 }

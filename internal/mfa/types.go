@@ -129,6 +129,10 @@ type StepUpVerifyRequestDTO struct {
 type StepUpVerifyResponseDTO struct {
 	AccessToken string `json:"access_token"` // New token with elevated acr
 	ExpiresIn   int64  `json:"expires_in"`
+	// StepUpExpiresIn is how long the token passes step-up gates: the tenant's
+	// step-up window, capped by the token lifetime. A client reuses the token
+	// for gated writes until then instead of prompting on every write (UIX-002).
+	StepUpExpiresIn int64 `json:"step_up_expires_in"`
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@
 
 import { QueryCache, QueryClient, MutationCache } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
+import { isSilentError } from '@/services/api/client'
 
 // Statuses that represent a definitive client-side outcome — retrying them just
 // wastes a round-trip and delays the error the user needs to see.
@@ -24,6 +25,7 @@ function messageOf(error: unknown): string {
 // Module-level error surface for queries/mutations that don't handle their own
 // errors. Deduped by message so a burst of identical failures shows one toast.
 function showError(error: unknown): void {
+  if (isSilentError(error)) return
   const message = messageOf(error)
   toast.error(message, { toastId: message })
 }

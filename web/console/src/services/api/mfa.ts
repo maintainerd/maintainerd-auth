@@ -80,6 +80,8 @@ export interface StepUpChallenge {
 export interface StepUpVerifyResult {
   access_token: string
   expires_in: number
+  /** Seconds the token passes step-up gates; the console reuses it until then. */
+  step_up_expires_in?: number
 }
 
 export async function issueStepUpChallenge(): Promise<StepUpChallenge> {

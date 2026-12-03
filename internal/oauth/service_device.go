@@ -116,6 +116,12 @@ func (s *oauthDeviceService) Authorize(ctx context.Context, req OAuthDeviceAutho
 		return nil, oerr
 	}
 
+	apiAudience, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	if oerr != nil {
+		span.SetStatus(codes.Error, "audience not allowed")
+		return nil, oerr
+	}
+
 	rawDeviceCode, err := crypto.GenerateRandomString(deviceCodeLength)
 	if err != nil {
 		span.RecordError(err)
@@ -135,6 +141,7 @@ func (s *oauthDeviceService) Authorize(ctx context.Context, req OAuthDeviceAutho
 		ClientID:       client.ClientID,
 		TenantID:       client.TenantID,
 		Scope:          parseScopeFields(req.Scope),
+		Audience:       ptr.PtrOrNil(apiAudience),
 		Status:         DeviceCodeStatusPending,
 		Interval:       devicePollInterval,
 		ExpiresAt:      time.Now().Add(deviceCodeTTL),
@@ -374,10 +381,10 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 	// RFC 8628: the user approves on a second device, so the token goes to a
 	// consumption device that was never in a browser session: sub_type device
 	// stops session validation reading the missing `sid` as an unbound token.
-	// aud = the client (ARC-022); the device request carries no API audience yet.
+	// aud = the API verified at initiation, else the client (ARC-022).
 	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
 	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, s.minter, sub, user, client,
-		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeDevice, ACR: acr, AMR: amr})
+		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeDevice, ACR: acr, AMR: amr}, derefAudience(record.Audience))
 	if oerr != nil {
 		return nil, oerr
 	}

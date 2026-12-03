@@ -90,6 +90,14 @@ func resolveRequestedAudience(db *gorm.DB, client *Client, audience, resource st
 	return target, nil
 }
 
+// derefAudience reads a stored, already-verified audience; nil is the client.
+func derefAudience(a *string) string {
+	if a == nil {
+		return ""
+	}
+	return *a
+}
+
 // ResolveClientAudience is resolveRequestedAudience for the federation token
 // endpoints (internal/idp, through an internal/app adapter), so both token
 // builders apply one audience rule. It returns "" when nothing was requested.

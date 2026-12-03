@@ -96,18 +96,6 @@ func generateTokenSetWithAuthContext(ctx context.Context, minter AccessTokenMint
 	}
 	if len(authCtx.ExtraAccessClaims) > 0 {
 		accessOpts.ExtraClaims = authCtx.ExtraAccessClaims
-		// The policy layer requests the tenant_id claim with a placeholder
-		// (tokenAuthContextWithPolicy has no client/tenant context). Stamp the
-		// tenant's opaque UUID here — NEVER the internal PK (least-disclosure per
-		// RFC 9068, consistent with the dual-key design). The JWT parse layer
-		// resolves it back to the internal id. Mirrors the OAuth token path.
-		if _, ok := accessOpts.ExtraClaims["tenant_id"]; ok {
-			if s := shared.TenantUUIDStringByID(ctx, clientTenantID(client)); s != "" {
-				accessOpts.ExtraClaims["tenant_id"] = s
-			} else {
-				delete(accessOpts.ExtraClaims, "tenant_id")
-			}
-		}
 		// The policy layer requests `roles` with a placeholder too; stamp the
 		// user's role names, as the OAuth path and the ID token do (TOK-022).
 		if _, ok := accessOpts.ExtraClaims["roles"]; ok {
@@ -131,6 +119,7 @@ func generateTokenSetWithAuthContext(ctx context.Context, minter AccessTokenMint
 		ClientID:     *client.Identifier,
 		ClientDomain: client.Domain,
 		Realm:        realm,
+		TenantUUID:   shared.TenantUUIDStringByID(ctx, clientTenantID(client)),
 		Options:      accessOpts,
 	})
 	if err != nil {

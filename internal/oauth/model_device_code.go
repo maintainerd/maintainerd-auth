@@ -30,6 +30,8 @@ type OAuthDeviceCode struct {
 	ClientID            int64          `gorm:"column:client_id;not null"`
 	TenantID            int64          `gorm:"column:tenant_id;not null"`
 	Scope               pq.StringArray `gorm:"column:scope;type:text[];not null;default:'{}'"`
+	// Audience is the API the token is for (RFC 8707), verified at initiation.
+	Audience *string `gorm:"column:audience"`
 	// UserID is set once the user approves the request at the verification URI.
 	UserID   *int64         `gorm:"column:user_id"`
 	AuthACR  string         `gorm:"column:auth_acr"`

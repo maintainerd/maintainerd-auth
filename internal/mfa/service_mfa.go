@@ -1568,13 +1568,16 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 	// is the login subject — not necessarily the user UUID — so substituting the
 	// UUID makes the retried request fail user lookup (401). client_id/provider_id
 	// must also be carried (the generator rejects empty values).
-	var sub, clientID, providerID, scope, sessionID string
+	var sub, clientID, providerID, scope, sessionID, tenantUUID string
 	if claims := middleware.JWTClaimsFromContext(ctx); claims != nil {
 		sub = claims.Sub
 		clientID = claims.ClientID
 		providerID = claims.ProviderID
 		scope = claims.Scope
 		sessionID = claims.SessionID
+		if claims.TenantUUID != uuid.Nil {
+			tenantUUID = claims.TenantUUID.String()
+		}
 	}
 	if sub == "" {
 		sub = user.UserUUID.String()
@@ -1584,10 +1587,11 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 	// management-API guard requires (aud == client_id). The realm is the one the
 	// session's token already carries.
 	accessToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
-		Subject:  sub,
-		Scope:    scope,
-		ClientID: clientID,
-		Realm:    providerID,
+		Subject:    sub,
+		Scope:      scope,
+		ClientID:   clientID,
+		Realm:      providerID,
+		TenantUUID: tenantUUID,
 		Options: &jwt.AccessTokenOptions{
 			AMR:       amr,
 			ACR:       jwt.ACRLevel2,

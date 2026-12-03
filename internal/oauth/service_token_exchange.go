@@ -278,12 +278,13 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	}
 
 	newToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
-		Subject:  issuedSub,
-		Scope:    scope,
-		ClientID: clientIdentifier,
-		Audience: audience,
-		Realm:    tokenRealm(client),
-		Options:  accessTokenOpts,
+		Subject:    issuedSub,
+		Scope:      scope,
+		ClientID:   clientIdentifier,
+		Audience:   audience,
+		Realm:      tokenRealm(client),
+		TenantUUID: tokenTenantUUID(ctx, client),
+		Options:    accessTokenOpts,
 	})
 	if err != nil {
 		span.RecordError(err)

@@ -29,15 +29,17 @@ type OAuthCIBARequest struct {
 	TenantID             int64          `gorm:"column:tenant_id;not null"`
 	UserID               *int64         `gorm:"column:user_id"`
 	Scope                pq.StringArray `gorm:"column:scope;type:text[];not null;default:'{}'"`
-	BindingMessage       *string        `gorm:"column:binding_message"`
-	AuthACR              string         `gorm:"column:auth_acr"`
-	AuthAMR              datatypes.JSON `gorm:"column:auth_amr;type:jsonb;default:'[]'"`
-	Status               string         `gorm:"column:status;not null;default:'pending'"`
-	Interval             int            `gorm:"column:interval;not null;default:5"`
-	LastPollAt           *time.Time     `gorm:"column:last_poll_at"`
-	NotificationSentAt   *time.Time     `gorm:"column:notification_sent_at"`
-	ExpiresAt            time.Time      `gorm:"column:expires_at;not null"`
-	CreatedAt            time.Time      `gorm:"column:created_at;autoCreateTime;not null"`
+	// Audience is the API the token is for (RFC 8707), verified at initiation.
+	Audience           *string        `gorm:"column:audience"`
+	BindingMessage     *string        `gorm:"column:binding_message"`
+	AuthACR            string         `gorm:"column:auth_acr"`
+	AuthAMR            datatypes.JSON `gorm:"column:auth_amr;type:jsonb;default:'[]'"`
+	Status             string         `gorm:"column:status;not null;default:'pending'"`
+	Interval           int            `gorm:"column:interval;not null;default:5"`
+	LastPollAt         *time.Time     `gorm:"column:last_poll_at"`
+	NotificationSentAt *time.Time     `gorm:"column:notification_sent_at"`
+	ExpiresAt          time.Time      `gorm:"column:expires_at;not null"`
+	CreatedAt          time.Time      `gorm:"column:created_at;autoCreateTime;not null"`
 
 	// Relationships
 	Client *Client `gorm:"foreignKey:ClientID;references:ClientID"`

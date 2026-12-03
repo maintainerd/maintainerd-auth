@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS oauth_device_codes (
     auth_acr               VARCHAR(32),
     auth_amr               JSONB        NOT NULL DEFAULT '[]'::jsonb,
     scope                  TEXT[]       NOT NULL DEFAULT '{}',
+    -- The API identifier (RFC 8707) verified at initiation; NULL means the client.
+    audience               TEXT,
     status                 VARCHAR(20)  NOT NULL DEFAULT 'pending',
     interval               SMALLINT     NOT NULL DEFAULT 5,
     last_poll_at           TIMESTAMPTZ,

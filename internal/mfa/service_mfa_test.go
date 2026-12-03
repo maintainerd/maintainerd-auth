@@ -1713,8 +1713,9 @@ func TestMFAService_VerifyStepUp_MintedClaims(t *testing.T) {
 		mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
 		authEventService: &mockAuthEventService{},
 	}
+	stepUpTenant := uuid.New()
 	ctx := middleware.ContextWithJWTClaims(t.Context(), &middleware.JWTClaims{
-		Sub: "identity-sub-001", ClientID: "client-123", ProviderID: "acme", Scope: "openid profile", SessionID: "session-789",
+		Sub: "identity-sub-001", ClientID: "client-123", ProviderID: "acme", Scope: "openid profile", SessionID: "session-789", TenantUUID: stepUpTenant,
 	})
 
 	got, err := svc.VerifyStepUp(ctx, StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "totp", Code: code}, mfaTestUserID)
@@ -1730,4 +1731,6 @@ func TestMFAService_VerifyStepUp_MintedClaims(t *testing.T) {
 	assert.Equal(t, "session-789", claims["sid"])
 	assert.Equal(t, authjwt.ACRLevel2, claims["acr"])
 	assert.NotNil(t, claims["auth_time"])
+	// ARC-022: the elevated token keeps the session token's tenant.
+	assert.Equal(t, stepUpTenant.String(), claims["tenant_id"])
 }

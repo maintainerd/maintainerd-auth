@@ -93,6 +93,12 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
     expect(resolveGuardRedirect({ ...authenticated, pathname: '/login' })).toBe('/account/profile')
   })
 
+  it('shows the login form over a session when the authorize request asked prompt=login (OAU-014)', () => {
+    expect(resolveGuardRedirect({ ...authenticated, pathname: '/login', search: '?prompt=login&request_id=r1' })).toBeNull()
+    expect(resolveGuardRedirect({ ...authenticated, pathname: '/login', search: '?prompt=select_account' })).toBeNull()
+    expect(resolveGuardRedirect({ ...authenticated, pathname: '/login', search: '?mfa_challenge=t' })).toBeNull()
+  })
+
   it('redirects the deleted account overview page to the account profile', () => {
     expect(resolveGuardRedirect({ ...authenticated, pathname: '/account' })).toBe('/account/profile')
   })

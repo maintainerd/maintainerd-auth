@@ -607,6 +607,14 @@ func (m *mockOAuthAuthorizeService) BrokerResume(_ context.Context, _ BrokerResu
 
 type mockBrokerProviderResolver struct {
 	resolveFn func(ctx context.Context, idpIdentifier string) (*BrokerProvider, error)
+	samlFn    func(ctx context.Context, idpIdentifier, brokerState string) (string, error)
+}
+
+func (m *mockBrokerProviderResolver) BrokerSAMLRequestURL(ctx context.Context, idpIdentifier, brokerState string) (string, error) {
+	if m.samlFn != nil {
+		return m.samlFn(ctx, idpIdentifier, brokerState)
+	}
+	return "https://idp.example.com/saml/sso?SAMLRequest=x&RelayState=" + brokerState, nil
 }
 
 func (m *mockBrokerProviderResolver) ResolveBrokerProvider(ctx context.Context, idpIdentifier string) (*BrokerProvider, error) {

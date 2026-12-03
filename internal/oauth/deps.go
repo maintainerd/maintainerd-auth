@@ -202,6 +202,10 @@ type BrokerProvider struct {
 // imports the idp domain or handles provider secrets.
 type BrokerProviderResolver interface {
 	ResolveBrokerProvider(ctx context.Context, idpIdentifier string) (*BrokerProvider, error)
+	// BrokerSAMLRequestURL returns the SAML AuthnRequest redirect for a SAML
+	// connection; its RelayState carries brokerState back to the broker
+	// callback (IDP-017).
+	BrokerSAMLRequestURL(ctx context.Context, idpIdentifier, brokerState string) (string, error)
 }
 
 // BrokerResolvedUser is the maintainerd user resolved after exchanging an

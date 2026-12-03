@@ -6,12 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	crewsaml "github.com/crewjam/saml"
 	"github.com/google/uuid"
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"gorm.io/gorm"
 )
@@ -126,72 +129,35 @@ func (s *federationService) validateSAMLRedirectURI(clientID int64, redirectURI 
 // or authenticates the user, stores a short-lived exchange code, and returns
 // the redirect URI with the code appended as a query parameter.
 func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Request, relayState string) (*SAMLCallbackResult, error) {
-	rs, err := verifyRelayStateForPurpose(relayState, samlRelayPurposeSSO)
-	if err != nil {
+	rs, err := verifyRelayState(relayState)
+	if err != nil || (rs.Purpose != samlRelayPurposeSSO && rs.Purpose != samlRelayPurposeBroker) {
 		return nil, apperror.NewUnauthorized("invalid or expired relay state")
 	}
 
-	idp, err := s.idpRepo.FindByIdentifier(rs.ProviderIdentifier)
-	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
-	}
-	if idp.Status != "active" {
-		return nil, apperror.NewValidation("identity provider is not active")
-	}
-
-	cfg, err := parseSAMLConfig(idp)
+	idp, cfg, assertion, err := s.validateSAMLResponse(ctx, r, rs)
 	if err != nil {
-		return nil, apperror.NewValidation(err.Error())
-	}
-
-	entityID, acsURL, metadataURL, sloURL := samlSPURLs(rs.ProviderIdentifier)
-	sp, err := buildSAMLServiceProvider(cfg, entityID, acsURL, metadataURL, sloURL)
-	if err != nil {
-		return nil, apperror.NewInternal("failed to build SAML SP", err)
-	}
-
-	// Parse and validate the SAML response. We bind the Response to the exact
-	// AuthnRequest we issued by passing its ID as the only accepted InResponseTo
-	// value. Combined with AllowIDPInitiated=false this rejects unsolicited or
-	// mismatched (injected/replayed cross-session) responses. The IdP assertion
-	// conditions (audience, NotBefore, NotOnOrAfter, recipient) still apply.
-	assertion, err := sp.ParseResponse(r, []string{rs.RequestID})
-	if err != nil {
-		return nil, apperror.NewUnauthorized("SAML response validation failed: " + err.Error())
-	}
-
-	// Enforce single-use of the RelayState so a captured (still-valid) SAML
-	// Response + RelayState pair cannot be replayed within the assertion window.
-	// Burned only once the Response validates, so a stranger who saw the
-	// RelayState cannot cancel the login with a junk POST (IDP-027).
-	if err := s.enforceRelayStateSingleUse(ctx, rs.Nonce); err != nil {
 		return nil, err
 	}
-
-	if assertion.Subject == nil || assertion.Subject.NameID == nil {
-		return nil, apperror.NewUnauthorized("SAML assertion missing subject NameID")
-	}
 	externalSub := assertion.Subject.NameID.Value
-	if externalSub == "" {
-		return nil, apperror.NewUnauthorized("SAML assertion NameID is empty")
+	meta, err := s.samlIdentityMetadata(idp, cfg, assertion)
+	if err != nil {
+		return nil, err
 	}
-
-	meta := extractSAMLClaims(assertion, cfg.AttributeMapping)
 	email := meta.Email
 
-	// F2: a SAML-asserted email is only treated as verified (and thus eligible to
-	// merge into an existing local account) when its domain is on the provider's
-	// configured email_domains allow-list. Otherwise EmailVerified stays false so
-	// provisionUser can never silently merge on an unproven email; JIT creation of
-	// a brand-new user still works.
-	if email != "" {
-		allowed, domErr := s.emailDomainRepo.FindByProviderID(idp.IdentityProviderID)
-		if domErr != nil {
-			return nil, apperror.NewInternal("email domain lookup failed", domErr)
+	// Started by /authorize?idp_hint: hand the verified identity to the OAuth
+	// broker callback, which resolves the user and finishes with consent, the
+	// MFA step, audience and an authorization code, as for OIDC (IDP-017).
+	if rs.Purpose == samlRelayPurposeBroker {
+		code := uuid.New().String()
+		hand := samlBrokerAssertion{ProviderIdentifier: idp.Identifier, ExternalSub: externalSub, Meta: meta, SessionIndex: samlSessionIndex(assertion), EmailVerifiedPresent: meta.EmailVerifiedPresent}
+		if err := s.samlStore.SetSession(ctx, samlBrokerKeyPrefix+code, hand, samlExchangeCodeTTL); err != nil {
+			return nil, apperror.NewInternal("failed to store SAML broker assertion", err)
 		}
-		// Present: the allow-list is the whole answer for SAML, never the
-		// provider-type fallback in resolveFederatedEmailVerified (IDP-010).
-		meta.EmailVerified, meta.EmailVerifiedPresent = samlEmailDomainAllowed(email, allowed), true
+		return &SAMLCallbackResult{
+			RedirectURI: samlBrokerCallbackURL(idp.Identifier) + "?code=" + url.QueryEscape(code) + "&state=" + url.QueryEscape(rs.BrokerState),
+			Code:        code,
+		}, nil
 	}
 
 	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(rs.ClientID, idp.Identifier)
@@ -207,7 +173,84 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 	if err := s.validateSAMLRedirectURI(client.ClientID, rs.RedirectURI); err != nil {
 		return nil, err
 	}
+	return s.finishSAMLSSO(ctx, idp, client, rs, externalSub, email, meta)
+}
 
+// validateSAMLResponse verifies the IdP's Response for the AuthnRequest the
+// RelayState names, burns the RelayState and returns the assertion.
+func (s *federationService) validateSAMLResponse(ctx context.Context, r *http.Request, rs *samlRelayState) (*IdentityProvider, *SAMLProviderConfig, *crewsaml.Assertion, error) {
+	idp, err := s.idpRepo.FindByIdentifier(rs.ProviderIdentifier)
+	if err != nil || idp == nil {
+		return nil, nil, nil, apperror.NewNotFound("identity provider not found")
+	}
+	if idp.Status != "active" {
+		return nil, nil, nil, apperror.NewValidation("identity provider is not active")
+	}
+
+	cfg, err := parseSAMLConfig(idp)
+	if err != nil {
+		return nil, nil, nil, apperror.NewValidation(err.Error())
+	}
+
+	entityID, acsURL, metadataURL, sloURL := samlSPURLs(rs.ProviderIdentifier)
+	sp, err := buildSAMLServiceProvider(cfg, entityID, acsURL, metadataURL, sloURL)
+	if err != nil {
+		return nil, nil, nil, apperror.NewInternal("failed to build SAML SP", err)
+	}
+
+	// Parse and validate the SAML response. We bind the Response to the exact
+	// AuthnRequest we issued by passing its ID as the only accepted InResponseTo
+	// value. Combined with AllowIDPInitiated=false this rejects unsolicited or
+	// mismatched (injected/replayed cross-session) responses. The IdP assertion
+	// conditions (audience, NotBefore, NotOnOrAfter, recipient) still apply.
+	assertion, err := sp.ParseResponse(r, []string{rs.RequestID})
+	if err != nil {
+		return nil, nil, nil, apperror.NewUnauthorized("SAML response validation failed: " + err.Error())
+	}
+
+	// Enforce single-use of the RelayState so a captured (still-valid) SAML
+	// Response + RelayState pair cannot be replayed within the assertion window.
+	// Burned only once the Response validates, so a stranger who saw the
+	// RelayState cannot cancel the login with a junk POST (IDP-027).
+	if err := s.enforceRelayStateSingleUse(ctx, rs.Nonce); err != nil {
+		return nil, nil, nil, err
+	}
+
+	if assertion.Subject == nil || assertion.Subject.NameID == nil {
+		return nil, nil, nil, apperror.NewUnauthorized("SAML assertion missing subject NameID")
+	}
+	if assertion.Subject.NameID.Value == "" {
+		return nil, nil, nil, apperror.NewUnauthorized("SAML assertion NameID is empty")
+	}
+	return idp, cfg, assertion, nil
+}
+
+// samlIdentityMetadata maps the assertion's attributes and decides whether its
+// email counts as verified.
+func (s *federationService) samlIdentityMetadata(idp *IdentityProvider, cfg *SAMLProviderConfig, assertion *crewsaml.Assertion) (IdentityMetadata, error) {
+	meta := extractSAMLClaims(assertion, cfg.AttributeMapping)
+	email := meta.Email
+
+	// F2: a SAML-asserted email is only treated as verified (and thus eligible to
+	// merge into an existing local account) when its domain is on the provider's
+	// configured email_domains allow-list. Otherwise EmailVerified stays false so
+	// provisionUser can never silently merge on an unproven email; JIT creation of
+	// a brand-new user still works.
+	if email != "" {
+		allowed, domErr := s.emailDomainRepo.FindByProviderID(idp.IdentityProviderID)
+		if domErr != nil {
+			return meta, apperror.NewInternal("email domain lookup failed", domErr)
+		}
+		// Present: the allow-list is the whole answer for SAML, never the
+		// provider-type fallback in resolveFederatedEmailVerified (IDP-010).
+		meta.EmailVerified, meta.EmailVerifiedPresent = samlEmailDomainAllowed(email, allowed), true
+	}
+	return meta, nil
+}
+
+// finishSAMLSSO is the exchange-code tail of the standalone SAML initiate flow.
+func (s *federationService) finishSAMLSSO(ctx context.Context, idp *IdentityProvider, client *Client, rs *samlRelayState, externalSub, email string, meta IdentityMetadata) (*SAMLCallbackResult, error) {
+	var err error
 	var user *User
 	var isNew bool
 
@@ -278,6 +321,90 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 		Code:        code,
 		IsNew:       isNew,
 	}, nil
+}
+
+// samlBrokerKeyPrefix holds a verified SAML identity between the ACS and the
+// OAuth broker callback (60 s, single use).
+const samlBrokerKeyPrefix = "saml:broker:"
+
+// samlBrokerAssertion is what the ACS hands the broker callback: only the
+// verified identity, never credentials.
+type samlBrokerAssertion struct {
+	ProviderIdentifier string           `json:"p"`
+	ExternalSub        string           `json:"s"`
+	Meta               IdentityMetadata `json:"m"`
+	SessionIndex       string           `json:"si,omitempty"`
+	// EmailVerifiedPresent is not serialised on IdentityMetadata.
+	EmailVerifiedPresent bool `json:"ep,omitempty"`
+}
+
+// samlBrokerCallbackURL is the OAuth broker callback (oauth.buildBrokerCallbackURL).
+func samlBrokerCallbackURL(providerIdentifier string) string {
+	return strings.TrimRight(config.AppPublicHostname, "/") + "/api/v1/oauth/callback/" + url.PathEscape(providerIdentifier)
+}
+
+// samlSessionIndex is the IdP's session for this sign-in, recorded like an
+// OIDC upstream sid.
+func samlSessionIndex(a *crewsaml.Assertion) string {
+	for _, st := range a.AuthnStatements {
+		if st.SessionIndex != "" {
+			return st.SessionIndex
+		}
+	}
+	return ""
+}
+
+// BrokerSAMLRequestURL starts the SAML leg of an /authorize?idp_hint sign-in:
+// an AuthnRequest whose RelayState carries the broker session's state, so the
+// ACS can finish at the OAuth broker callback (IDP-017).
+func (s *federationService) BrokerSAMLRequestURL(ctx context.Context, providerIdentifier, brokerState string) (string, error) {
+	idp, err := s.idpRepo.FindByIdentifier(providerIdentifier)
+	if err != nil || idp == nil {
+		return "", apperror.NewNotFound("identity provider not found")
+	}
+	if idp.Status != "active" {
+		return "", apperror.NewValidation("identity provider is not active")
+	}
+	cfg, err := parseSAMLConfig(idp)
+	if err != nil {
+		return "", apperror.NewValidation(err.Error())
+	}
+	entityID, acsURL, metadataURL, sloURL := samlSPURLs(providerIdentifier)
+	sp, err := buildSAMLServiceProvider(cfg, entityID, acsURL, metadataURL, sloURL)
+	if err != nil {
+		return "", apperror.NewInternal("failed to build SAML SP", err)
+	}
+	authnReq, err := sp.MakeAuthenticationRequest(sp.GetSSOBindingLocation(crewsaml.HTTPRedirectBinding), crewsaml.HTTPRedirectBinding, crewsaml.HTTPPostBinding)
+	if err != nil {
+		return "", apperror.NewInternal("failed to generate SAML AuthnRequest", err)
+	}
+	relay := &samlRelayState{
+		ProviderIdentifier: providerIdentifier,
+		RequestID:          authnReq.ID,
+		Nonce:              uuid.New().String(),
+		IssuedAt:           time.Now().Unix(),
+		Purpose:            samlRelayPurposeBroker,
+		BrokerState:        brokerState,
+	}
+	relayState, err := signRelayState(relay)
+	if err != nil {
+		return "", apperror.NewInternal("failed to generate relay state", err)
+	}
+	u, err := authnReq.Redirect(relayState, sp)
+	if err != nil {
+		return "", apperror.NewInternal("failed to generate SAML AuthnRequest", err)
+	}
+	return u.String(), nil
+}
+
+// takeSAMLBrokerAssertion redeems the ACS hand-off once, for this provider.
+func (s *federationService) takeSAMLBrokerAssertion(ctx context.Context, code, providerIdentifier string) (*samlBrokerAssertion, error) {
+	var a samlBrokerAssertion
+	if code == "" || s.samlStore.GetDelSession(ctx, samlBrokerKeyPrefix+code, &a) != nil || a.ProviderIdentifier != providerIdentifier {
+		return nil, apperror.NewUnauthorized("SAML sign-in not found or expired")
+	}
+	a.Meta.EmailVerifiedPresent = a.EmailVerifiedPresent
+	return &a, nil
 }
 
 // enforceRelayStateSingleUse rejects a RelayState nonce that has already been

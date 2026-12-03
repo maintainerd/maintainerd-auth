@@ -44,6 +44,10 @@ type samlRelayState struct {
 	// CodeChallenge is the app's PKCE S256 challenge from initiate; the ACS
 	// binds the exchange code to it. It is public by design (RFC 7636).
 	CodeChallenge string `json:"cc,omitempty"`
+	// BrokerState is the /authorize broker session's upstream state: a SAML
+	// sign-in started by idp_hint finishes at the OAuth broker callback with
+	// it (IDP-017).
+	BrokerState string `json:"bs,omitempty"`
 }
 
 // RelayState purposes. verifyRelayStateForPurpose rejects any mismatch, so a
@@ -51,6 +55,8 @@ type samlRelayState struct {
 const (
 	samlRelayPurposeSSO = "sso"
 	samlRelayPurposeSLO = "slo"
+	// samlRelayPurposeBroker: SSO started by /authorize?idp_hint (IDP-017).
+	samlRelayPurposeBroker = "broker"
 )
 
 // signRelayState encodes rs as JSON, computes HMAC-SHA256 over it with the

@@ -69,7 +69,7 @@ export default function LockoutViewPage({ standalone = true }: { standalone?: bo
                     <Badge
                       variant="secondary"
                       className={data.enabled
-                        ? "gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                        ? "gap-1 border-success/30 bg-success-subtle text-success-text"
                         : "gap-1"
                       }
                     >

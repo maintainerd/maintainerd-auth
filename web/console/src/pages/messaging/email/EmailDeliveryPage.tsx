@@ -97,7 +97,7 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
             <div className="flex items-center gap-2">
               <StatusBadge status={data.status || "active"} />
               {data.test_mode && (
-                <Badge variant="secondary" className="gap-1 border-amber-500/30 bg-amber-500/10 font-normal text-amber-600">
+                <Badge variant="secondary" className="gap-1 border-warning/30 bg-warning-subtle font-normal text-warning-text">
                   <FlaskConical className="size-3" />
                   Test mode
                 </Badge>

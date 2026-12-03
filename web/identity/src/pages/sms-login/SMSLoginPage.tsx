@@ -71,7 +71,7 @@ export default function SMSLoginPage() {
         </Link>
 
         {phoneVerificationRequired && (
-          <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-foreground">
+          <div className="rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm text-foreground">
             Your phone must be verified before you can sign in. Enter your number
             to receive a code — verifying it completes sign-in.
           </div>

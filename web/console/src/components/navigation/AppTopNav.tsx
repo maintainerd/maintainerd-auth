@@ -53,7 +53,7 @@ export function AppTopNav() {
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <SidebarTrigger
           data-console-top-control
-          className="size-10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white"
+          className="size-10 bg-white/5 text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white"
         />
         <img src={logoSrc} alt={logoLabel} className="h-7 w-auto shrink-0" />
         {showLogoLabel && (
@@ -65,7 +65,7 @@ export function AppTopNav() {
               {logoLabel}
             </div>
             {logoDetail && (
-              <div className="mt-1 truncate text-[11px] leading-none text-slate-400">
+              <div className="mt-1 truncate text-[11px] leading-none text-[var(--md-top-control-text,#cbd5e1)]/70">
                 {logoDetail}
               </div>
             )}
@@ -87,7 +87,7 @@ export function AppTopNav() {
               variant="ghost"
               size="icon"
               aria-label="Help & resources"
-              className="bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white"
+              className="bg-white/5 text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white"
             >
               <HelpCircle className="size-5" />
             </Button>
@@ -117,12 +117,12 @@ export function AppTopNav() {
             >
               <Avatar className="h-8 w-8 shrink-0">
                 <AvatarImage src={undefined} alt={displayName} />
-                <AvatarFallback className="bg-slate-700 text-xs text-white">
+                <AvatarFallback className="bg-white/10 text-xs text-white">
                   {initials}
                 </AvatarFallback>
               </Avatar>
               <span className="hidden max-w-40 truncate text-sm font-medium lg:inline">{displayName}</span>
-              <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" />
+              <ChevronDown className="hidden h-4 w-4 text-[var(--md-top-control-text,#cbd5e1)]/70 sm:block" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56" align="end">

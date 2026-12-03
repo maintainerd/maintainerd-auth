@@ -110,7 +110,7 @@ export default function ChangePasswordPage() {
       footer={
         <div className="border-t pt-4 text-sm text-muted-foreground">
           {resetSent ? (
-            <p role="status" className="text-emerald-600 dark:text-emerald-400">
+            <p role="status" className="text-success-text">
               Check your email for a password reset link.
             </p>
           ) : useResetLink && accountError ? (

@@ -47,6 +47,17 @@
   --color-primary-active: var(--primary-active);
   --color-destructive-hover: var(--destructive-hover);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-text: var(--destructive-text);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-text: var(--success-text);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-text: var(--warning-text);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-text: var(--info-text);
 }
 
 /*
@@ -92,6 +103,17 @@
   --primary-active: #1e40af;
   --destructive-hover: #a92321;
   --destructive-foreground: #ffffff;
+  --destructive-subtle: #fef2f1;
+  --destructive-text: #b72725;
+  --success: #2b9667;
+  --success-subtle: #e9f8ef;
+  --success-text: #1d6746;
+  --warning: #c97a26;
+  --warning-subtle: #fef4df;
+  --warning-text: #864e18;
+  --info: #2563eb;
+  --info-subtle: #eef4fe;
+  --info-text: #224bb2;
 }
 
 .dark {
@@ -132,6 +154,17 @@
   --primary-active: #6593eb;
   --destructive-hover: #f58b84;
   --destructive-foreground: #1d0c0b;
+  --destructive-subtle: #421c19;
+  --destructive-text: #f98f87;
+  --success: #50b584;
+  --success-subtle: #132c20;
+  --success-text: #73cd9f;
+  --warning: #e9b452;
+  --warning-subtle: #342611;
+  --warning-text: #f0be67;
+  --info: #77a4f6;
+  --info-subtle: #1b2942;
+  --info-text: #a8c5f9;
 }
 
 @layer base {

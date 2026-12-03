@@ -77,9 +77,9 @@ export default function VerifyPhonePage() {
         {isLoading ? (
           <p className="text-muted-foreground">Loading…</p>
         ) : alreadyVerified ? (
-          <Card className="border-green-500/40">
+          <Card className="border-success/30">
             <CardContent className="flex items-center gap-3 py-6" role="status">
-              <CheckCircle2 className="h-6 w-6 text-green-600" />
+              <CheckCircle2 className="h-6 w-6 text-success-text" />
               <div>
                 <p className="font-medium">Your phone is verified</p>
                 <p className="text-sm text-muted-foreground">{account?.phone}</p>

@@ -29,7 +29,7 @@ export function PasswordRequirements({ password, config, className }: PasswordRe
           key={rule.label}
           className={cn(
             'flex items-center gap-2 text-xs transition-colors',
-            rule.met ? 'text-emerald-600' : 'text-muted-foreground',
+            rule.met ? 'text-success-text' : 'text-muted-foreground',
           )}
         >
           {rule.met ? (

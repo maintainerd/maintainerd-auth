@@ -50,7 +50,7 @@ interface UserHeaderProps {
 /** A subtle verified / not-verified inline indicator (no pastel blocks). */
 function VerifiedMark({ verified }: { verified: boolean }) {
   return verified ? (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-success-text">
       <CheckCircle2 className="size-3.5" />
       Verified
     </span>
@@ -148,7 +148,7 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
     <>
       <DetailHeaderCard
         leading={
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-semibold text-white shadow-sm shadow-blue-500/20">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground shadow-sm shadow-blue-500/20">
             {initials}
           </div>
         }

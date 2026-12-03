@@ -138,7 +138,7 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
           )}
 
           {rotatedSecret && (
-            <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-4 text-amber-950">
+            <div className="space-y-2 rounded-md border border-warning/30 bg-warning-subtle p-4 text-warning-text">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm font-semibold">New Client Secret</p>

@@ -213,7 +213,7 @@ export default function TOTPSetupPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-3">
-                <ListingItemIcon className="size-10 text-emerald-600">
+                <ListingItemIcon className="size-10 text-success-text">
                   <ShieldCheck className="size-5" />
                 </ListingItemIcon>
                 <div>

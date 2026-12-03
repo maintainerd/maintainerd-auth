@@ -86,9 +86,9 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
                       variant="secondary"
                       className={
                         data.mode === "enforced"
-                          ? "gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                          ? "gap-1 border-success/30 bg-success-subtle text-success-text"
                           : data.mode === "optional"
-                            ? "gap-1 border-amber-500/30 bg-amber-500/10 text-amber-600"
+                            ? "gap-1 border-warning/30 bg-warning-subtle text-warning-text"
                             : "gap-1"
                       }
                     >

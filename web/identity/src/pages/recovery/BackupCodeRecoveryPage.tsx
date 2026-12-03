@@ -27,12 +27,12 @@ function RecoveryNotice({
     <div className="space-y-2 text-center">
       <div
         className={`mx-auto flex size-12 items-center justify-center rounded-full ${
-          tone === 'error' ? 'bg-destructive/10' : 'bg-emerald-500/10'
+          tone === 'error' ? 'bg-destructive/10' : 'bg-success-subtle'
         }`}
       >
         {tone === 'error'
           ? <AlertCircle className="size-6 text-destructive" />
-          : <KeyRound className="size-6 text-emerald-600" />}
+          : <KeyRound className="size-6 text-success-text" />}
       </div>
       <h1 className="text-2xl font-bold">{title}</h1>
       <p className="text-muted-foreground">{children}</p>

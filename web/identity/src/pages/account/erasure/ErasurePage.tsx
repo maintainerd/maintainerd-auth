@@ -25,7 +25,7 @@ export default function ErasurePage() {
     return (
       <LoginLayout>
         <div className="container mx-auto max-w-lg py-12 px-4 text-center">
-          <CheckCircle2 className="h-12 w-12 mx-auto mb-4 text-emerald-600" />
+          <CheckCircle2 className="h-12 w-12 mx-auto mb-4 text-success-text" />
           <h1 className="text-2xl font-bold mb-3">Request submitted</h1>
           <p className="text-muted-foreground mb-6">
             Your data will be anonymised within 30 days. You will continue to have access to your
@@ -53,7 +53,7 @@ export default function ErasurePage() {
         </Link>
 
         <div className="flex justify-center mb-6">
-          <div className="flex size-14 items-center justify-center rounded-xl bg-red-50 text-red-600">
+          <div className="flex size-14 items-center justify-center rounded-xl bg-destructive-subtle text-destructive-text">
             <Eraser className="h-7 w-7" />
           </div>
         </div>
@@ -63,11 +63,11 @@ export default function ErasurePage() {
           Under GDPR Article 17 you have the right to have your personal data erased.
         </p>
 
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 mb-6 flex gap-3">
-          <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-          <div className="text-sm text-amber-800 space-y-1">
+        <div className="rounded-lg border border-warning/30 bg-warning-subtle p-4 mb-6 flex gap-3">
+          <ShieldAlert className="h-5 w-5 text-warning-text shrink-0 mt-0.5" />
+          <div className="text-sm text-warning-text space-y-1">
             <p className="font-medium">Before you continue</p>
-            <ul className="list-disc list-inside space-y-0.5 text-amber-700">
+            <ul className="list-disc list-inside space-y-0.5 text-warning-text">
               <li>All your personal data will be permanently anonymised</li>
               <li>Your email, name, and profile info will be erased</li>
               <li>This process begins after a 30-day window</li>
@@ -80,7 +80,7 @@ export default function ErasurePage() {
           // IDP-020: deletion needs a recent sign-in. Accounts with no second
           // factor (password-only, social) prove it by signing in again.
           <div className="space-y-3 mb-4">
-            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm text-warning-text">
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
               <span>For your security, sign in again, then come back here to delete your data.</span>
             </div>

@@ -155,7 +155,7 @@ const RegisterForm = () => {
       {registrationContext.status === "unavailable" && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm"
+          className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-subtle p-3 text-sm"
         >
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span className="flex-1">

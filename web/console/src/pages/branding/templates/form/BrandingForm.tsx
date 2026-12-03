@@ -1461,7 +1461,7 @@ function TopPanelPreview({
           <span className="hidden max-w-28 truncate text-sm font-medium lg:inline">
             User
           </span>
-          <ChevronDown className="size-4 text-slate-400" />
+          <ChevronDown className="size-4 opacity-70" />
         </span>
       </div>
       <div className="flex h-14 min-w-[760px] items-center gap-3 px-4" style={topPanelStyle}>
@@ -1511,7 +1511,7 @@ function TopPanelPreview({
           <span className="hidden max-w-28 truncate text-sm font-medium lg:inline">
             User
           </span>
-          <ChevronDown className="size-4 text-slate-400" />
+          <ChevronDown className="size-4 opacity-70" />
         </span>
       </div>
     </div>
@@ -2946,7 +2946,7 @@ function InputPreviewField({
       {description && !error && (
         <p className="text-sm leading-normal text-muted-foreground">{description}</p>
       )}
-      {error && <p className="text-sm leading-normal text-red-600">{error}</p>}
+      {error && <p className="text-sm leading-normal text-destructive-text">{error}</p>}
     </div>
   )
 }

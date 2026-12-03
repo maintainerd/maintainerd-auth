@@ -40,16 +40,18 @@ const (
 	grpcAppServicePrefix = "/maintainerd.auth.v1."
 	// grpcSetupTokenKey carries the SETUP_BOOTSTRAP_TOKEN on bootstrap RPCs.
 	grpcSetupTokenKey = "x-setup-token"
-	// grpcOnBehalfOfClaim names the user a service principal is authorized to act
-	// for. It is a claim INSIDE the signed access token, so a caller can only
-	// assert an actor the issuer minted into its own token — unlike the request
-	// body actor_user_uuid it replaces, which every caller could set to any user
-	// in any tenant. A gRPC metadata header was rejected for the same reason: the
-	// caller controls it end to end, so it would only move the forgery one hop.
-	grpcOnBehalfOfClaim = "on_behalf_of"
+	// grpcActClaim is the RFC 8693 §4.1 delegation claim (IAM-019). A token
+	// minted by token exchange with the user's token as subject_token and the
+	// service's own token as actor_token carries sub = the user's UUID and
+	// act = {"sub": <actor client>}. Both are INSIDE the signed token, so a
+	// caller can only act for a user who handed it their token — unlike the
+	// request-body actor field and the custom on_behalf_of claim this replaces.
+	// A gRPC metadata header was rejected for the same reason: the caller
+	// controls it end to end.
+	grpcActClaim = "act"
 )
 
-// grpcActorPreloads are the associations an on-behalf-of actor needs: identities
+// grpcActorPreloads are the associations a delegating user needs: identities
 // (for the tenant-boundary check and the tenant itself), roles/permissions so the
 // AuthContext matches what the REST path builds, and the profile for attribution.
 var grpcActorPreloads = []string{
@@ -332,20 +334,27 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 	if err != nil {
 		return ctx, err
 	}
+	// A delegated token never exceeds its delegator (RFC 8693): the PDP above
+	// decided what the actor service may do, and the user must hold the same
+	// permission themselves.
+	if auth.User != nil && permission != "" && !middleware.UserHasPermission(auth.User, permission) {
+		return ctx, status.Errorf(codes.PermissionDenied,
+			"the delegating user does not hold %q, so the actor may not use it on their behalf", permission)
+	}
 	if _, requiresActor := grpcActorRequiredMethods[method]; requiresActor && auth.User == nil {
 		return ctx, status.Errorf(codes.PermissionDenied,
-			"%s changes state on behalf of a user, but this access token carries no %q claim, so the change has no actor to attribute it to or to check the tenant/escalation guards against; mint the service token with %q set to the acting user's UUID",
-			method, grpcOnBehalfOfClaim, grpcOnBehalfOfClaim)
+			"%s changes state on behalf of a user, but this access token carries no %q (delegation) claim, so the change has no actor to attribute it to or to check the tenant/escalation guards against; obtain a delegated token through RFC 8693 token exchange with the user's token as subject_token and this service's token as actor_token",
+			method, grpcActClaim)
 	}
 
 	return middleware.WithAuthContextValue(middleware.ContextWithJWTClaims(ctx, claims), auth), nil
 }
 
-// grpcOnBehalfOfResolver is the narrow slice of user.UserRepository needed to
-// turn an on-behalf-of subject into a full principal. Declared here rather than
+// grpcActorResolver is the narrow slice of user.UserRepository needed to
+// turn a delegating user into a full principal. Declared here rather than
 // taking the repository interface so the resolution is testable without a
 // database.
-type grpcOnBehalfOfResolver interface {
+type grpcActorResolver interface {
 	FindByUUID(uuid any, preloads ...string) (*user.User, error)
 }
 
@@ -355,12 +364,12 @@ type grpcOnBehalfOfResolver interface {
 // AssignUserRoles, tenant member management) saw a nil User and denied.
 //
 // Tenant always comes from the verified tenant_id claim. User is populated ONLY
-// from the signed on_behalf_of claim, and only after the named user is confirmed
+// from a delegated token (signed act claim, user UUID in sub), and only after the user is confirmed
 // to live in the CALLER's own tenant: the actor is both the audit attribution and
 // the subject of the handlers' membership/escalation guards, so a service token
 // for tenant B naming a user in tenant A would otherwise borrow that user's
 // standing — the cross-tenant takeover the request-body actor field allowed.
-func grpcAuthContext(resolver grpcOnBehalfOfResolver, caller *grpcCaller) (*authctx.AuthContext, error) {
+func grpcAuthContext(resolver grpcActorResolver, caller *grpcCaller) (*authctx.AuthContext, error) {
 	auth := &authctx.AuthContext{}
 	if caller.claims.TenantID != 0 {
 		auth.Tenant = &authctx.AuthTenant{
@@ -368,7 +377,7 @@ func grpcAuthContext(resolver grpcOnBehalfOfResolver, caller *grpcCaller) (*auth
 			TenantUUID: caller.claims.TenantUUID,
 		}
 	}
-	if caller.onBehalfOf == "" {
+	if caller.delegatedUser == "" {
 		return auth, nil
 	}
 
@@ -376,38 +385,38 @@ func grpcAuthContext(resolver grpcOnBehalfOfResolver, caller *grpcCaller) (*auth
 	// tenant has no boundary to enforce, so it may not name an actor either.
 	if caller.claims.TenantID == 0 {
 		return nil, status.Errorf(codes.PermissionDenied,
-			"the %q claim requires a tenant-bound token, and this token carries no tenant_id claim", grpcOnBehalfOfClaim)
+			"a delegated (%q) token must be tenant-bound, and this token carries no tenant_id claim", grpcActClaim)
 	}
-	actorUUID, err := uuid.Parse(caller.onBehalfOf)
+	actorUUID, err := uuid.Parse(caller.delegatedUser)
 	if err != nil || actorUUID == uuid.Nil {
 		return nil, status.Errorf(codes.PermissionDenied,
-			"the %q claim must be the acting user's UUID", grpcOnBehalfOfClaim)
+			"a delegated (%q) token must name the delegating user by UUID in sub", grpcActClaim)
 	}
 	if resolver == nil {
 		// Fail closed: the alternative is running the mutation with no actor, which
 		// is exactly the unattributable state this mechanism exists to prevent.
-		return nil, status.Errorf(codes.Internal,
-			"cannot resolve the %q user on this instance", grpcOnBehalfOfClaim)
+		return nil, status.Error(codes.Internal,
+			"cannot resolve the delegating user on this instance")
 	}
 	actor, err := resolver.FindByUUID(actorUUID, grpcActorPreloads...)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to resolve the %q user", grpcOnBehalfOfClaim)
+		return nil, status.Error(codes.Internal, "failed to resolve the delegating user")
 	}
 	if actor == nil {
-		return nil, status.Errorf(codes.PermissionDenied, "the %q user does not exist", grpcOnBehalfOfClaim)
+		return nil, status.Error(codes.PermissionDenied, "the delegating user does not exist")
 	}
 	// Tenant boundary. ValidateTenantAccess is the user package's own rule and
 	// grants no system-tenant override, so a control-plane token still may not
 	// impersonate a user it does not share a tenant with.
 	if err := user.ValidateTenantAccess(actor, &user.Tenant{TenantID: caller.claims.TenantID}); err != nil {
-		return nil, status.Errorf(codes.PermissionDenied,
-			"the %q user does not belong to this token's tenant", grpcOnBehalfOfClaim)
+		return nil, status.Error(codes.PermissionDenied,
+			"the delegating user does not belong to this token's tenant")
 	}
 	// A deactivated or suspended account is a revoked one. Without this, a token
 	// minted while an admin was active would keep acting as them after removal.
 	if actor.Status != shared.StatusActive {
-		return nil, status.Errorf(codes.PermissionDenied,
-			"the %q user is not active", grpcOnBehalfOfClaim)
+		return nil, status.Error(codes.PermissionDenied,
+			"the delegating user is not active")
 	}
 
 	resolved := toUserContextByTenant(actor, caller.claims.TenantID)
@@ -539,11 +548,10 @@ func grpcBootstrapCaller(ctx context.Context) string {
 }
 
 // grpcCaller is the verified principal behind a gRPC call: the shared JWT claims
-// plus the on-behalf-of subject, which is not a field on middleware.JWTClaims
-// because only this transport honours it.
+// plus, on a delegated token, the delegating user's UUID (the token's sub).
 type grpcCaller struct {
-	claims     *middleware.JWTClaims
-	onBehalfOf string
+	claims        *middleware.JWTClaims
+	delegatedUser string
 }
 
 func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
@@ -612,12 +620,21 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 		TenantUUID: tenantUUID,
 		TenantID:   shared.TenantIDByUUIDString(ctx, tenantUUIDStr),
 	}
-	return &grpcCaller{
-		claims: claims,
-		// Read straight off the VERIFIED claim set: the signature is what makes
-		// this actor unforgeable by the caller.
-		onBehalfOf: strings.TrimSpace(stringClaim(rawClaims, grpcOnBehalfOfClaim)),
-	}, nil
+	caller := &grpcCaller{claims: claims}
+	// Delegation is read straight off the VERIFIED claim set: the signature is
+	// what makes the delegating user unforgeable by the caller. The actor named
+	// in act must be the client presenting the token, or the token was minted
+	// for someone else's delegation (a WIF act names an external subject).
+	if raw, present := rawClaims[grpcActClaim]; present {
+		act, _ := raw.(map[string]any)
+		actor, _ := act["sub"].(string)
+		if actor == "" || actor != claims.ClientID {
+			return nil, status.Error(codes.Unauthenticated, "the act claim does not name the client presenting this token")
+		}
+		claims.Actor = actor
+		caller.delegatedUser = strings.TrimSpace(sub)
+	}
+	return caller, nil
 }
 
 func stringClaim(claims map[string]any, key string) string {

@@ -85,7 +85,9 @@ func (h *ServiceGRPCHandler) ListServices(ctx context.Context, req *authv1.ListS
 
 func serviceIdentityFromContext(ctx context.Context) (ServiceIdentity, bool) {
 	claims := middleware.JWTClaimsFromContext(ctx)
-	if claims == nil {
+	// A delegated token (act) is not the service's own identity: its authority is
+	// the service's policies bounded by the user, which a bundle cannot express.
+	if claims == nil || claims.Actor != "" {
 		return ServiceIdentity{}, false
 	}
 	serviceName := authorizationPrincipal(claims)

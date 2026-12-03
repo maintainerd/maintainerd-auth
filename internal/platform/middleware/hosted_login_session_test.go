@@ -64,3 +64,13 @@ func TestBuildJWTClaims_OAuthIssued(t *testing.T) {
 		t.Fatal("absent claim must read as not OAuth-issued")
 	}
 }
+
+// IAM-019: the RFC 8693 act.sub of a delegated token is surfaced as Actor.
+func TestBuildJWTClaims_Actor(t *testing.T) {
+	if c := buildJWTClaims(t.Context(), map[string]any{"act": map[string]any{"sub": "core-client"}}); c.Actor != "core-client" {
+		t.Fatalf("act.sub not mapped: %q", c.Actor)
+	}
+	if c := buildJWTClaims(t.Context(), map[string]any{}); c.Actor != "" {
+		t.Fatal("absent act must read as no actor")
+	}
+}

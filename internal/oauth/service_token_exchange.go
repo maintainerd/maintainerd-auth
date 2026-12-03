@@ -6,12 +6,14 @@ import (
 	"time"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -200,6 +202,20 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		return nil, oerr
 	}
 
+	// Delegation (RFC 8693 §1.1, IAM-019): the subject_token is a USER's token and
+	// the issued token names that user by their tenant-wide UUID. The subject's sub
+	// is pairwise to the client the user signed in to, and the issued token is
+	// addressed to the actor, so the pairwise value would resolve to nobody there.
+	issuedSub := subjectSub
+	if actorClaims != nil {
+		subjectUser, oerr := s.delegatingUser(claims, subjectSub)
+		if oerr != nil {
+			span.SetStatus(codes.Error, "subject is not an active user")
+			return nil, oerr
+		}
+		issuedSub = subjectUser.UserUUID.String()
+	}
+
 	// The exchanged token carries no roles: the subject's are not loaded here.
 	accessTokenOpts := oauthAccessTokenOptions(s.securitySettingRepo, client, nil)
 	// Never outlive the subject token, or chained exchanges launder a
@@ -232,6 +248,11 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	if acr, ok := claims["acr"].(string); ok {
 		accessTokenOpts.ACR = acr
 	}
+	// The subject's auth_time rides along so step-up freshness is measured from
+	// the user's real proof, never reset by the exchange.
+	if at, ok := claims["auth_time"].(float64); ok && at > 0 {
+		accessTokenOpts.AuthTime = time.Unix(int64(at), 0)
+	}
 	// Carry the subject token's session through the exchange. Stamping
 	// sub_type=exchange unconditionally made the issued token SESSIONLESS to the
 	// session middleware, so a client holding the token-exchange grant could
@@ -248,15 +269,16 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		if accessTokenOpts.ExtraClaims == nil {
 			accessTokenOpts.ExtraClaims = map[string]any{}
 		}
-		act := map[string]any{"sub": actorClaims.Sub}
-		if actorClaims.ClientID != "" {
-			act["client_id"] = actorClaims.ClientID
-		}
-		accessTokenOpts.ExtraClaims["act"] = act
+		// act.sub is the actor CLIENT (RFC 8693 §4.1): the party that
+		// authenticated here and presented its own token as actor_token.
+		accessTokenOpts.ExtraClaims["act"] = map[string]any{"sub": actorClaims.ClientID}
+		// The actor's service identity is what the PDP evaluates; the delegating
+		// user then bounds it (gRPC interceptor and Authorize).
+		accessTokenOpts.Service = actorClaims.Service
 	}
 
 	newToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
-		Subject:  subjectSub,
+		Subject:  issuedSub,
 		Scope:    scope,
 		ClientID: clientIdentifier,
 		Audience: audience,
@@ -338,10 +360,29 @@ func subjectTokenAddressedTo(db *gorm.DB, claims map[string]any, client *Client)
 	return err == nil && n > 0
 }
 
-// exchangeActor is the authenticated party a delegated token acts on behalf of.
+// exchangeActor is the authenticated party acting on the subject's behalf.
 type exchangeActor struct {
 	Sub      string
 	ClientID string
+	// Service is the actor token's svc claim ("" for a client with no service).
+	Service string
+}
+
+// delegatingUser resolves the subject_token of a delegation to an active user.
+// A service or other non-user subject cannot delegate.
+func (s *oauthTokenExchangeService) delegatingUser(claims jwtlib.MapClaims, subjectSub string) (*User, *apperror.OAuthError) {
+	subjectClientID, _ := claims["client_id"].(string)
+	if s.userRepo == nil || subjectClientID == "" {
+		return nil, apperror.NewOAuthInvalidGrant("delegation requires a user's subject_token")
+	}
+	u, err := s.userRepo.FindBySubAndClientID(subjectSub, subjectClientID)
+	if err != nil {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if u == nil || u.UserUUID == uuid.Nil || u.Status != shared.StatusActive {
+		return nil, apperror.NewOAuthInvalidGrant("delegation requires an active user's subject_token")
+	}
+	return u, nil
 }
 
 // validateActorToken verifies the RFC 8693 actor_token and binds it to the
@@ -382,7 +423,8 @@ func (s *oauthTokenExchangeService) validateActorToken(ctx context.Context, req 
 		return nil, apperror.NewOAuthInvalidGrant("actor_token was not issued to the authenticated client")
 	}
 
-	return &exchangeActor{Sub: actorSub, ClientID: actorClientID}, nil
+	actorService, _ := actorClaims["svc"].(string)
+	return &exchangeActor{Sub: actorSub, ClientID: actorClientID, Service: actorService}, nil
 }
 
 // assertSameTenantToken checks that a presented token was issued to the same

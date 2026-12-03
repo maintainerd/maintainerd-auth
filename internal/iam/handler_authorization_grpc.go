@@ -69,5 +69,14 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	if decision.Unavailable {
 		return nil, status.Error(codes.Unavailable, "authorization decision could not be evaluated")
 	}
+	// Delegated token (act, IAM-019): the actor service's policy decided above,
+	// and the delegating user must hold the action too. The interceptor resolved
+	// that user from the token; without one, deny.
+	if claims.Actor != "" && decision.Allowed {
+		auth := middleware.AuthFromContext(ctx)
+		if auth == nil || auth.User == nil || !middleware.UserHasPermission(auth.User, req.GetAction()) {
+			return &authv1.AuthorizeResponse{Allowed: false, Reason: "the delegating user does not hold this action"}, nil
+		}
+	}
 	return &authv1.AuthorizeResponse{Allowed: decision.Allowed, Reason: decision.Reason}, nil
 }

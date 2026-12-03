@@ -4,9 +4,11 @@ import (
 	"context"
 	"regexp"
 	"testing"
+	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -195,20 +197,37 @@ func TestOAuthTokenExchangeService_ActorToken(t *testing.T) {
 		assert.Equal(t, "invalid_grant", oerr.Code)
 	})
 
+	// IAM-019: delegation. subject_token = the user's token, actor_token = the
+	// calling service's own token. The issued token names the user by UUID,
+	// carries act={"sub": <actor client>}, the actor's svc for the PDP, and the
+	// user's acr and auth_time so step-up freshness is the user's.
+	userUUID := uuid.New()
+	activeUser := &mockUserRepo{findBySubAndClientIDFn: func(sub, clientID string) (*User, error) {
+		if sub == "user-sub" && clientID == "my-client" {
+			return &User{UserUUID: userUUID, Status: "active"}, nil
+		}
+		return nil, nil
+	}}
+	serviceActor := func(t *testing.T) string {
+		t.Helper()
+		actor, err := jwt.GenerateAccessTokenWithOptionsContext(ctx, "core", "openid",
+			"https://auth.example.com", "my-client", "my-client", testExchangeRealm,
+			&jwt.AccessTokenOptions{Service: "core", SubjectType: "service"})
+		require.NoError(t, err)
+		return actor
+	}
+
 	t.Run("a verified actor is recorded in the act claim", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		db, mock := newMockDB(t)
 		expectTokenExchangeClientLookup(mock)
 
-		actor, err := jwt.GenerateAccessToken("actor-sub", "openid",
-			"https://auth.example.com", "my-client", "my-client", testExchangeRealm)
-		require.NoError(t, err)
-
-		svc := newOAuthTokenExchangeSvc(db, &mockUserRepo{}, &mockAuthEventService{})
+		authTime := time.Now().Add(-time.Minute).Truncate(time.Second)
+		svc := newOAuthTokenExchangeSvc(db, activeUser, &mockAuthEventService{})
 		result, oerr := svc.Exchange(ctx, OAuthTokenExchangeRequestDTO{
-			SubjectToken:     exchangeSubjectToken(t, nil),
+			SubjectToken:     exchangeSubjectToken(t, &jwt.AccessTokenOptions{ACR: jwt.ACRLevel2, AuthTime: authTime}),
 			SubjectTokenType: tokenTypeAccessToken,
-			ActorToken:       actor,
+			ActorToken:       serviceActor(t),
 			ActorTokenType:   tokenTypeAccessToken,
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
@@ -217,7 +236,46 @@ func TestOAuthTokenExchangeService_ActorToken(t *testing.T) {
 		require.NoError(t, err)
 		act, ok := claims["act"].(map[string]any)
 		require.True(t, ok, "the issued token must carry an act claim")
-		assert.Equal(t, "actor-sub", act["sub"])
+		assert.Equal(t, "my-client", act["sub"])
+		assert.Equal(t, userUUID.String(), claims["sub"])
+		assert.Equal(t, "core", claims["svc"])
+		assert.Equal(t, jwt.ACRLevel2, claims["acr"])
+		assert.Equal(t, float64(authTime.Unix()), claims["auth_time"])
+	})
+
+	t.Run("a non-user subject cannot delegate", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		db, mock := newMockDB(t)
+		expectTokenExchangeClientLookup(mock)
+
+		svc := newOAuthTokenExchangeSvc(db, &mockUserRepo{}, &mockAuthEventService{})
+		_, oerr := svc.Exchange(ctx, OAuthTokenExchangeRequestDTO{
+			SubjectToken:     exchangeSubjectToken(t, nil),
+			SubjectTokenType: tokenTypeAccessToken,
+			ActorToken:       serviceActor(t),
+			ActorTokenType:   tokenTypeAccessToken,
+		}, OAuthClientCredentials{ClientID: "my-client"})
+		require.NotNil(t, oerr)
+		assert.Equal(t, "invalid_grant", oerr.Code)
+	})
+
+	t.Run("an inactive user cannot delegate", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		db, mock := newMockDB(t)
+		expectTokenExchangeClientLookup(mock)
+
+		inactive := &mockUserRepo{findBySubAndClientIDFn: func(string, string) (*User, error) {
+			return &User{UserUUID: userUUID, Status: "inactive"}, nil
+		}}
+		svc := newOAuthTokenExchangeSvc(db, inactive, &mockAuthEventService{})
+		_, oerr := svc.Exchange(ctx, OAuthTokenExchangeRequestDTO{
+			SubjectToken:     exchangeSubjectToken(t, nil),
+			SubjectTokenType: tokenTypeAccessToken,
+			ActorToken:       serviceActor(t),
+			ActorTokenType:   tokenTypeAccessToken,
+		}, OAuthClientCredentials{ClientID: "my-client"})
+		require.NotNil(t, oerr)
+		assert.Equal(t, "invalid_grant", oerr.Code)
 	})
 }
 

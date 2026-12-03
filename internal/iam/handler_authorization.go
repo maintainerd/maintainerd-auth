@@ -74,6 +74,12 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 		resp.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
+	// A delegated token's answer must be bounded by the delegating user, whom
+	// this route does not resolve; gRPC Authorize does (IAM-019).
+	if claims.Actor != "" {
+		resp.Error(w, http.StatusForbidden, "Delegated (act) tokens are decided by gRPC Authorize, which bounds the answer by the delegating user")
+		return
+	}
 	bodyPrincipal, bodyTenantID := strings.TrimSpace(req.Principal), req.TenantID
 	req.Principal = authorizationPrincipal(claims)
 	req.TenantID = claims.TenantID
@@ -129,7 +135,8 @@ func authorizationPrincipal(claims *middleware.JWTClaims) string {
 
 func serviceIdentityFromRequest(r *http.Request) (ServiceIdentity, bool) {
 	claims := middleware.JWTClaimsFromRequest(r)
-	if claims == nil {
+	// Delegated tokens (act) get no bundle; see serviceIdentityFromContext.
+	if claims == nil || claims.Actor != "" {
 		return ServiceIdentity{}, false
 	}
 	serviceName := authorizationPrincipal(claims)

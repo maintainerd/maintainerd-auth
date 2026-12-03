@@ -44,6 +44,9 @@ type JWTClaims struct {
 	// (see OAuthIssuedClaim). Such a token is that client's credential, not the
 	// user's login at this server.
 	OAuthIssued bool
+	// Actor is act.sub (RFC 8693 §4.1) on a delegated token: the client acting
+	// for the user named in sub. "" on an ordinary token.
+	Actor string
 	// TenantUUID is the tenant this token was issued for, taken verbatim from the
 	// `tenant_id` claim — whose VALUE is the tenant's opaque external UUID, never
 	// the internal PK (least-disclosure, RFC 9068). The issuer stamps it and it is
@@ -174,6 +177,8 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 	iat := numericDateClaim(rawClaims["iat"])
 	authTime := numericDateClaim(rawClaims["auth_time"])
 	oauthIssued, _ := rawClaims[OAuthIssuedClaim].(bool)
+	act, _ := rawClaims["act"].(map[string]any)
+	actor, _ := act["sub"].(string)
 
 	// The tenant_id claim VALUE is the tenant's opaque UUID; keep it as TenantUUID
 	// and resolve it back to the internal PK for TenantID (the id every scoping
@@ -198,6 +203,7 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 		Iat:         iat,
 		AuthTime:    authTime,
 		OAuthIssued: oauthIssued,
+		Actor:       actor,
 		TenantUUID:  tenantUUID,
 		TenantID:    shared.TenantIDByUUIDString(ctx, tenantUUIDStr),
 	}

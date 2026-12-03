@@ -21,8 +21,8 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// fakeActorRepo is the narrow grpcOnBehalfOfResolver slice of the user
-// repository, so the on-behalf-of rules can be exercised without a database.
+// fakeActorRepo is the narrow grpcActorResolver slice of the user
+// repository, so the delegation rules can be exercised without a database.
 type fakeActorRepo struct {
 	actor    *user.User
 	err      error
@@ -58,11 +58,11 @@ func actorUser(userID int64, userUUID uuid.UUID, identityTenantID int64, identit
 	}
 }
 
-func TestGRPCAuthContext_OnBehalfOf(t *testing.T) {
+func TestGRPCAuthContext_Delegation(t *testing.T) {
 	const callerTenantID = int64(7)
 	callerTenantUUID := uuid.New()
 
-	caller := func(onBehalfOf string, tenantID int64) *grpcCaller {
+	caller := func(delegatedUser string, tenantID int64) *grpcCaller {
 		return &grpcCaller{
 			claims: &middleware.JWTClaims{
 				Sub:         "svc-core",
@@ -71,11 +71,11 @@ func TestGRPCAuthContext_OnBehalfOf(t *testing.T) {
 				TenantID:    tenantID,
 				TenantUUID:  callerTenantUUID,
 			},
-			onBehalfOf: onBehalfOf,
+			delegatedUser: delegatedUser,
 		}
 	}
 
-	t.Run("no on_behalf_of still populates the tenant", func(t *testing.T) {
+	t.Run("no delegation still populates the tenant", func(t *testing.T) {
 		auth, err := grpcAuthContext(&fakeActorRepo{}, caller("", callerTenantID))
 		require.NoError(t, err)
 		require.NotNil(t, auth.Tenant)
@@ -129,7 +129,7 @@ func TestGRPCAuthContext_OnBehalfOf(t *testing.T) {
 		assert.Contains(t, status.Convert(err).Message(), "does not exist")
 	})
 
-	t.Run("a malformed on_behalf_of is refused", func(t *testing.T) {
+	t.Run("a delegated sub that is not a UUID is refused", func(t *testing.T) {
 		repo := &fakeActorRepo{}
 		_, err := grpcAuthContext(repo, caller("not-a-uuid", callerTenantID))
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
@@ -138,11 +138,11 @@ func TestGRPCAuthContext_OnBehalfOf(t *testing.T) {
 
 	// Without a tenant on the token there is no boundary to check the actor
 	// against, which is precisely the state the takeover exploited.
-	t.Run("an on_behalf_of on a tenant-less token is refused", func(t *testing.T) {
+	t.Run("a delegated tenant-less token is refused", func(t *testing.T) {
 		repo := &fakeActorRepo{}
 		_, err := grpcAuthContext(repo, caller(uuid.NewString(), 0))
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
-		assert.Contains(t, status.Convert(err).Message(), "tenant-bound token")
+		assert.Contains(t, status.Convert(err).Message(), "must be tenant-bound")
 		assert.Zero(t, repo.calls)
 	})
 
@@ -159,15 +159,18 @@ func TestGRPCAuthContext_OnBehalfOf(t *testing.T) {
 func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 	const callerTenantID = int64(7)
 
-	// serviceToken mints the control-plane's own credential, optionally carrying
-	// the signed on_behalf_of claim.
-	serviceToken := func(t *testing.T, tenantUUID uuid.UUID, onBehalfOf string) string {
+	// serviceToken mints the control-plane's own credential, or, with a user UUID,
+	// the RFC 8693 delegated token token exchange mints: sub = the user, act =
+	// {"sub": <actor client>}, svc = the actor service.
+	serviceToken := func(t *testing.T, tenantUUID uuid.UUID, delegatingUser string) string {
 		t.Helper()
 		extra := map[string]any{"tenant_id": tenantUUID.String()}
-		if onBehalfOf != "" {
-			extra[grpcOnBehalfOfClaim] = onBehalfOf
+		sub := "svc-core"
+		if delegatingUser != "" {
+			sub = delegatingUser
+			extra[grpcActClaim] = map[string]any{"sub": "client-1"}
 		}
-		token, err := jwt.GenerateAccessTokenWithOptions("svc-core", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
+		token, err := jwt.GenerateAccessTokenWithOptions(sub, "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "core",
 			SubjectType: "service",
 			ACR:         jwt.ACRLevel2,
@@ -208,7 +211,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 	// AddTenantMember is the probe: actor-required and not step-up gated, so the
 	// actor gate is what answers. (SetRoleStatus is actor-required too, but its
 	// step-up gate answers first since IAM-019.)
-	t.Run("an actor-required method names the missing on_behalf_of claim", func(t *testing.T) {
+	t.Run("an actor-required method names the missing act claim", func(t *testing.T) {
 		initServerTestJWTKeys(t)
 		// RoleService is core-provisioning, so the actor gate is only reachable on
 		// the ecosystem's system instance now; a regular instance refuses the RPC
@@ -224,7 +227,8 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 			&Application{AuthorizationService: mockGRPCAuthz{allowed: true}}, newGRPCLimiter(2, time.Minute), method)
 		require.Error(t, err)
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
-		assert.Contains(t, status.Convert(err).Message(), grpcOnBehalfOfClaim)
+		assert.Contains(t, status.Convert(err).Message(), grpcActClaim)
+		assert.Contains(t, status.Convert(err).Message(), "token exchange")
 		assert.Contains(t, status.Convert(err).Message(), method)
 	})
 
@@ -261,7 +265,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 		}
 	})
 
-	t.Run("on_behalf_of is read off the signed claims", func(t *testing.T) {
+	t.Run("the delegating user is read off the signed act token", func(t *testing.T) {
 		initServerTestJWTKeys(t)
 		tenantUUID := withTenantResolver(t)
 		actorUUID := uuid.NewString()
@@ -271,8 +275,37 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 
 		caller, err := grpcVerifiedCaller(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, actorUUID, caller.onBehalfOf)
+		assert.Equal(t, actorUUID, caller.delegatedUser)
+		assert.Equal(t, "client-1", caller.claims.Actor)
 		assert.Equal(t, callerTenantID, caller.claims.TenantID)
+	})
+
+	// The actor named in act must be the client presenting the token.
+	t.Run("an act naming another client is refused", func(t *testing.T) {
+		initServerTestJWTKeys(t)
+		tenantUUID := withTenantResolver(t)
+		token, err := jwt.GenerateAccessTokenWithOptions(uuid.NewString(), "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
+			Service: "core", SubjectType: "service",
+			ExtraClaims: map[string]any{"tenant_id": tenantUUID.String(), grpcActClaim: map[string]any{"sub": "someone-else"}},
+		})
+		require.NoError(t, err)
+		_, err = grpcVerifiedCaller(metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token)))
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
+	})
+
+	// IAM-019: the custom on_behalf_of claim is retired. A token carrying it is
+	// an ordinary service token with no human actor.
+	t.Run("a legacy on_behalf_of claim no longer names an actor", func(t *testing.T) {
+		initServerTestJWTKeys(t)
+		tenantUUID := withTenantResolver(t)
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-core", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
+			Service: "core", SubjectType: "service",
+			ExtraClaims: map[string]any{"tenant_id": tenantUUID.String(), "on_behalf_of": uuid.NewString()},
+		})
+		require.NoError(t, err)
+		caller, err := grpcVerifiedCaller(metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token)))
+		require.NoError(t, err)
+		assert.Empty(t, caller.delegatedUser)
 	})
 
 	// A metadata header is caller-controlled, so honouring one would just move
@@ -283,15 +316,57 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 
 		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs(
 			"authorization", "Bearer "+serviceToken(t, tenantUUID, ""),
-			grpcOnBehalfOfClaim, uuid.NewString(),
+			"on_behalf_of", uuid.NewString(),
 			"x-on-behalf-of", uuid.NewString(),
 		))
 
 		caller, err := grpcVerifiedCaller(ctx)
 		require.NoError(t, err)
-		assert.Empty(t, caller.onBehalfOf)
+		assert.Empty(t, caller.delegatedUser)
+	})
+
+	// RFC 8693: the delegated token never exceeds its delegator. The PDP allows
+	// the actor service; the user must also hold the method's permission.
+	t.Run("a delegated call is bounded by the delegating user's permissions", func(t *testing.T) {
+		initServerTestJWTKeys(t)
+		tenantUUID := withTenantResolver(t)
+		const method = "/test.Service/Delegated"
+		grpcServicePermissions[method] = "tenant:read"
+		t.Cleanup(func() { delete(grpcServicePermissions, method) })
+
+		userUUID := uuid.New()
+		withPerms := func(perms ...string) *user.User {
+			u := actorUser(42, userUUID, callerTenantID, tenantUUID, shared.StatusActive)
+			role := &user.Role{TenantID: callerTenantID, Status: shared.StatusActive}
+			for _, p := range perms {
+				role.RolePermissions = append(role.RolePermissions, user.RolePermission{Permission: user.Permission{Name: p, Status: shared.StatusActive}})
+			}
+			u.UserRoles = []user.UserRole{{Role: role}}
+			return u
+		}
+		call := func(u *user.User) error {
+			ctx := metadata.NewIncomingContext(context.Background(),
+				metadata.Pairs("authorization", "Bearer "+serviceToken(t, tenantUUID, userUUID.String())))
+			app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}, UserRepo: fakeUserRepository{actor: u}}
+			_, err := authenticateAndAuthorizeGRPC(ctx, app, newGRPCLimiter(5, time.Minute), method)
+			return err
+		}
+
+		err := call(withPerms("user:read"))
+		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Contains(t, status.Convert(err).Message(), "delegating user does not hold")
+		require.NoError(t, call(withPerms("tenant:read")))
 	})
 }
+
+// fakeUserRepository satisfies user.UserRepository for the interceptor; only
+// FindByUUID is used.
+type fakeUserRepository struct {
+	user.UserRepository
+	actor *user.User
+}
+
+func (f fakeUserRepository) FindByUUID(any, ...string) (*user.User, error) { return f.actor, nil }
 
 // A nil AuthorizationService used to SKIP the policy decision entirely and let
 // the RPC run, so a mis-wired instance served its whole permission-gated gRPC

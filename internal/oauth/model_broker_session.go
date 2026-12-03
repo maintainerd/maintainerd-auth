@@ -42,6 +42,8 @@ type OAuthBrokerSession struct {
 	AppAudience *string `gorm:"column:app_audience"`
 	// AppACRValues is the app's acr_values, carried to the callback (OAU-006).
 	AppACRValues *string `gorm:"column:app_acr_values"`
+	// AppPrompt is the app's prompt, so prompt=consent survives the broker leg (OAU-006).
+	AppPrompt *string `gorm:"column:app_prompt"`
 	// BrowserBindingHash is the SHA-256 of the binding cookie set at
 	// StartBroker; an account-link request this sign-in raises inherits it.
 	BrowserBindingHash *string `gorm:"column:browser_binding_hash"`

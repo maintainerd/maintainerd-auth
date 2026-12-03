@@ -1824,7 +1824,7 @@ func TestFederatedMFAChallenge(t *testing.T) {
 
 	t.Run("challenges with the federated first factor even when the tenant mode is optional", func(t *testing.T) {
 		initTestJWTKeysService(t)
-		resp, err := newSvc("optional", []string{"totp"}).FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1)
+		resp, err := newSvc("optional", []string{"totp"}).FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1, 7, "up-sid")
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 		assert.True(t, resp.MFARequired)
@@ -1835,7 +1835,7 @@ func TestFederatedMFAChallenge(t *testing.T) {
 	})
 
 	t.Run("refuses when the user has no second factor", func(t *testing.T) {
-		resp, err := newSvc("enforced", nil).FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1)
+		resp, err := newSvc("enforced", nil).FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1, 7, "up-sid")
 		require.Error(t, err)
 		assert.Nil(t, resp)
 	})
@@ -1843,7 +1843,7 @@ func TestFederatedMFAChallenge(t *testing.T) {
 	t.Run("unknown user is refused", func(t *testing.T) {
 		svc := newSvc("enforced", []string{"totp"})
 		svc.userRepo = &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return nil, nil }}
-		_, err := svc.FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1)
+		_, err := svc.FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1, 7, "up-sid")
 		require.Error(t, err)
 	})
 }

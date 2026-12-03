@@ -138,10 +138,13 @@ func TestOAuthAuthorizeService_HandleCallback_ConsentRequiredFailsClosed(t *test
 }
 
 type mockBrokerMFAChallenger struct {
-	fn func(userID int64, clientUUID uuid.UUID, tenantID int64) (*BrokerMFAChallenge, error)
+	fn    func(userID int64, clientUUID uuid.UUID, tenantID int64) (*BrokerMFAChallenge, error)
+	idpID int64
+	sid   string
 }
 
-func (m *mockBrokerMFAChallenger) FederatedMFAChallenge(_ context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*BrokerMFAChallenge, error) {
+func (m *mockBrokerMFAChallenger) FederatedMFAChallenge(_ context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, idpID int64, sid string) (*BrokerMFAChallenge, error) {
+	m.idpID, m.sid = idpID, sid
 	return m.fn(userID, clientUUID, tenantID)
 }
 

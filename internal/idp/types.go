@@ -210,6 +210,9 @@ type BrokerResolvedUser struct {
 	UserUUID    uuid.UUID
 	IdentitySub string
 	SessionID   string
+	// UpstreamSID is the provider's `sid`, returned when the MFA step is pending
+	// so the session it creates can record it (OAU-006).
+	UpstreamSID string
 	// Populated when a verified-email collision requires explicit confirmation.
 	AccountLinkToken    string
 	AccountLinkProvider string

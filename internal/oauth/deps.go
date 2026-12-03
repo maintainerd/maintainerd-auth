@@ -215,6 +215,8 @@ type BrokerResolvedUser struct {
 	UserUUID    uuid.UUID
 	IdentitySub string
 	SessionID   string
+	// UpstreamSID is the provider's `sid` when the MFA step is pending (OAU-006).
+	UpstreamSID string
 	// Populated when a verified-email collision requires explicit confirmation.
 	AccountLinkToken    string
 	AccountLinkProvider string
@@ -252,7 +254,7 @@ type BrokerMFAChallenge struct {
 // BrokerMFAChallenger issues that challenge, bound to the app client. Satisfied
 // by an adapter over the authn login service.
 type BrokerMFAChallenger interface {
-	FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*BrokerMFAChallenge, error)
+	FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, identityProviderID int64, upstreamSID string) (*BrokerMFAChallenge, error)
 }
 
 // AccessTokenMinter issues every access token this package hands out. It owns

@@ -1352,7 +1352,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 		return nil, err
 	}
 	if mfaPending {
-		return &BrokerResolvedUser{UserID: user.UserID, UserUUID: user.UserUUID, IdentitySub: identitySub}, nil
+		return &BrokerResolvedUser{UserID: user.UserID, UserUUID: user.UserUUID, IdentitySub: identitySub, UpstreamSID: strings.TrimSpace(upstreamSID)}, nil
 	}
 	// Record the upstream session: idp_session_id is how an upstream provider's
 	// back-channel logout locates the session it just ended. The column and its

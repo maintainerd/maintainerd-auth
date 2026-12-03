@@ -60,7 +60,8 @@ func startMockSMTP(t *testing.T) int {
 
 func TestSMTPProvider_Send_Success(t *testing.T) {
 	port := startMockSMTP(t)
-	cfg := ProviderConfig{Provider: "smtp", Host: "127.0.0.1", Port: port}
+	plaintextSMTPAllowed(t) // the mock speaks no TLS
+	cfg := ProviderConfig{Provider: "smtp", Host: "127.0.0.1", Port: port, Encryption: "none"}
 	p, err := NewProvider(context.Background(), cfg)
 	require.NoError(t, err)
 
@@ -72,7 +73,8 @@ func TestSMTPProvider_Send_Success(t *testing.T) {
 
 func TestSMTPProvider_Send_WithCustomFrom(t *testing.T) {
 	port := startMockSMTP(t)
-	cfg := ProviderConfig{Provider: "smtp", Host: "127.0.0.1", Port: port}
+	plaintextSMTPAllowed(t) // the mock speaks no TLS
+	cfg := ProviderConfig{Provider: "smtp", Host: "127.0.0.1", Port: port, Encryption: "none"}
 	p, err := NewProvider(context.Background(), cfg)
 	require.NoError(t, err)
 
@@ -84,7 +86,8 @@ func TestSMTPProvider_Send_WithCustomFrom(t *testing.T) {
 
 func TestSMTPProvider_Send_PlainText(t *testing.T) {
 	port := startMockSMTP(t)
-	cfg := ProviderConfig{Provider: "smtp", Host: "127.0.0.1", Port: port}
+	plaintextSMTPAllowed(t) // the mock speaks no TLS
+	cfg := ProviderConfig{Provider: "smtp", Host: "127.0.0.1", Port: port, Encryption: "none"}
 	p, err := NewProvider(context.Background(), cfg)
 	require.NoError(t, err)
 

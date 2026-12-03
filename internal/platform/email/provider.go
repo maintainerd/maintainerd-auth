@@ -31,6 +31,11 @@ type ProviderConfig struct {
 	Port     int
 	Username string
 	Password string
+	// Encryption is email_config.encryption: "ssl" (implicit TLS), "tls"
+	// (mandatory STARTTLS) or "none" (development only); "" picks ssl on port
+	// 465 and mandatory STARTTLS otherwise.
+	Encryption string
+	ReplyTo    string
 }
 
 // ResolveFrom returns the From header to use: the explicit per-send value when

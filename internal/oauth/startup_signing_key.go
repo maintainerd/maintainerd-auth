@@ -193,11 +193,16 @@ func rowPrivateKey(row *SigningKey) (*rsa.PrivateKey, error) {
 		if row.KeyEncryptionKeyID == kekMasterV1 { // written before PLT-018
 			decrypt = crypto.DecryptBytes
 		}
-		privPEM, err := decrypt(row.PrivateKeyEncrypted, config.AppEncryptionKey)
-		if err != nil {
-			return nil, fmt.Errorf("decrypt: %w", err)
+		// Retired keys too, so rotating APP_ENCRYPTION_KEY does not strand the
+		// signing keys sealed under the old one.
+		var err error
+		for _, kek := range append([][]byte{config.AppEncryptionKey}, config.AppEncryptionPreviousKeys...) {
+			var privPEM []byte
+			if privPEM, err = decrypt(row.PrivateKeyEncrypted, kek); err == nil {
+				return jwtplatform.ParseSigningKeyPEM(privPEM)
+			}
 		}
-		return jwtplatform.ParseSigningKeyPEM(privPEM)
+		return nil, fmt.Errorf("decrypt: %w", err)
 	default:
 		return jwtplatform.ParseSigningKeyPEM(row.PrivateKeyEncrypted)
 	}

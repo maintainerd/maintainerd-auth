@@ -34,6 +34,13 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 		CodeChallengeMethod: r.FormValue("code_challenge_method"),
 		Audience:            r.FormValue("audience"),
 		Resource:            r.FormValue("resource"),
+		Prompt:              r.FormValue("prompt"),
+		MaxAge:              r.FormValue("max_age"),
+		ACRValues:           r.FormValue("acr_values"),
+		LoginHint:           r.FormValue("login_hint"),
+		UILocales:           r.FormValue("ui_locales"),
+		IdpHint:             r.FormValue("idp_hint"),
+		ScreenHint:          r.FormValue("screen_hint"),
 	}
 
 	// Credentials first: a client_secret_basic client sends client_id only in the

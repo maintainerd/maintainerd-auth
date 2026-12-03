@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS oauth_par_requests (
     code_challenge         TEXT         NOT NULL,
     code_challenge_method  VARCHAR(10)  NOT NULL DEFAULT 'S256',
     audience               TEXT,
-    used                  BOOLEAN      NOT NULL DEFAULT FALSE,
+    extra_params           JSONB        NOT NULL DEFAULT '{}',
+    used                 BOOLEAN      NOT NULL DEFAULT FALSE,
     expires_at             TIMESTAMPTZ  NOT NULL,
     created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 

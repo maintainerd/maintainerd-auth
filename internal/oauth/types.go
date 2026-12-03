@@ -340,6 +340,13 @@ type OAuthPARRequestDTO struct {
 	CodeChallengeMethod string `json:"code_challenge_method"`
 	Audience            string `json:"audience"`
 	Resource            string `json:"resource"`
+	Prompt              string `json:"prompt"`
+	MaxAge              string `json:"max_age"`
+	ACRValues           string `json:"acr_values"`
+	LoginHint           string `json:"login_hint"`
+	UILocales           string `json:"ui_locales"`
+	IdpHint             string `json:"idp_hint"`
+	ScreenHint          string `json:"screen_hint"`
 	// Client credentials (from body when token_endpoint_auth_method=client_secret_post)
 	ClientSecret string `json:"client_secret"`
 }

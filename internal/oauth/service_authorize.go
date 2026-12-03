@@ -347,7 +347,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	}
 
 	// Validate response_type against client configuration.
-	if !s.clientSupportsResponseType(client, req.ResponseType) {
+	if !clientSupportsResponseType(client, req.ResponseType) {
 		span.SetStatus(codes.Error, "response type not supported")
 		return nil, apperror.NewOAuthUnsupportedResponseType("response_type 'code' is not enabled for this client")
 	}
@@ -868,7 +868,7 @@ func (s *oauthAuthorizeService) findClientByIdentifier(identifier string) (*Clie
 
 // clientSupportsResponseType checks whether the client has the given
 // response_type in its configuration.
-func (s *oauthAuthorizeService) clientSupportsResponseType(client *Client, responseType string) bool {
+func clientSupportsResponseType(client *Client, responseType string) bool {
 	for _, rt := range client.ResponseTypes {
 		if rt == responseType {
 			return true

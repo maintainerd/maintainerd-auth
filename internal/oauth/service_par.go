@@ -91,6 +91,11 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 		span.SetStatus(codes.Error, "grant not allowed")
 		return nil, apperror.NewOAuthUnauthorizedClient("client is not authorized for authorization_code grant")
 	}
+	// Refused at push, as /authorize would, not after the user has signed in.
+	if !clientSupportsResponseType(client, req.ResponseType) {
+		span.SetStatus(codes.Error, "response type not supported")
+		return nil, apperror.NewOAuthUnsupportedResponseType("response_type is not enabled for this client")
+	}
 
 	if oerr := validateClientAllowedScopes(client, req.Scope); oerr != nil {
 		span.SetStatus(codes.Error, "scope not allowed")
@@ -141,7 +146,17 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 		CodeChallenge:       req.CodeChallenge,
 		CodeChallengeMethod: req.CodeChallengeMethod,
 		Audience:            ptr.PtrOrNil(audience),
+		ExtraParams:         map[string]string{},
 		ExpiresAt:           time.Now().Add(parRequestTTL),
+	}
+	for key, value := range map[string]string{
+		"prompt": req.Prompt, "max_age": req.MaxAge, "acr_values": req.ACRValues,
+		"login_hint": req.LoginHint, "ui_locales": req.UILocales,
+		"idp_hint": req.IdpHint, "screen_hint": req.ScreenHint,
+	} {
+		if value != "" {
+			parReq.ExtraParams[key] = value
+		}
 	}
 	if req.State != "" {
 		parReq.State = &req.State
@@ -231,6 +246,13 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 		CodeChallenge:       parReq.CodeChallenge,
 		CodeChallengeMethod: parReq.CodeChallengeMethod,
 		Audience:            ptrOrEmpty(parReq.Audience),
+		Prompt:              parReq.ExtraParams["prompt"],
+		MaxAge:              parReq.ExtraParams["max_age"],
+		ACRValues:           parReq.ExtraParams["acr_values"],
+		LoginHint:           parReq.ExtraParams["login_hint"],
+		UILocales:           parReq.ExtraParams["ui_locales"],
+		IdpHint:             parReq.ExtraParams["idp_hint"],
+		ScreenHint:          parReq.ExtraParams["screen_hint"],
 	}, nil
 }
 

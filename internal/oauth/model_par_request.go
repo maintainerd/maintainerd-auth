@@ -27,10 +27,14 @@ type OAuthPARRequest struct {
 	CodeChallenge       string         `gorm:"column:code_challenge;not null"`
 	CodeChallengeMethod string         `gorm:"column:code_challenge_method;not null;default:'S256'"`
 	// Audience is the API identifier resolved from the pushed audience/resource.
-	Audience  *string   `gorm:"column:audience"`
-	Used      bool      `gorm:"column:used;not null;default:false"`
-	ExpiresAt time.Time `gorm:"column:expires_at;not null"`
-	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime;not null"`
+	Audience *string `gorm:"column:audience"`
+	// ExtraParams holds the optional authorize parameters (prompt, max_age,
+	// acr_values, login_hint, ui_locales, idp_hint, screen_hint) so /authorize
+	// gets them back when the pushed request replaces its query (OAU-018).
+	ExtraParams map[string]string `gorm:"column:extra_params;serializer:json"`
+	Used        bool              `gorm:"column:used;not null;default:false"`
+	ExpiresAt   time.Time         `gorm:"column:expires_at;not null"`
+	CreatedAt   time.Time         `gorm:"column:created_at;autoCreateTime;not null"`
 
 	// Relationships
 	Client *Client `gorm:"foreignKey:ClientID;references:ClientID"`

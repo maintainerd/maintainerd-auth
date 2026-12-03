@@ -99,7 +99,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	if !clientHasGrant(client, GrantTypeAuthorizationCode) {
 		return nil, apperror.NewOAuthUnauthorizedClient("client is not authorized for authorization_code grant")
 	}
-	if !s.clientSupportsResponseType(client, req.ResponseType) {
+	if !clientSupportsResponseType(client, req.ResponseType) {
 		return nil, apperror.NewOAuthUnsupportedResponseType("response_type 'code' is not enabled for this client")
 	}
 	if oerr := validateClientAllowedScopes(client, req.Scope); oerr != nil {

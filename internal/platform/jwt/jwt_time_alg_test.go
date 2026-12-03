@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -49,6 +50,26 @@ func TestValidateToken_ExpiryAndNotBefore(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, jwtlib.ErrTokenNotValidYet)
 	})
+}
+
+// OAU-007: an id_token_hint may be expired, but must still be authentic.
+func TestValidateIDTokenHint_AcceptsExpiredButAuthentic(t *testing.T) {
+	initTestJWTKeys(t)
+	allowTestIssuers(t)
+	now := time.Now()
+	expired := signForTest(t, jwtlib.SigningMethodRS256, timedClaims(now.Add(-2*time.Hour), now.Add(-time.Hour)))
+
+	claims, err := ValidateIDTokenHint(context.Background(), expired)
+	require.NoError(t, err)
+	assert.Equal(t, "user-uuid", claims["sub"])
+
+	_, err = ValidateIDTokenHint(context.Background(), expired[:len(expired)-4]+"AAAA")
+	require.Error(t, err, "a forged signature is still refused")
+
+	foreign := timedClaims(now.Add(-2*time.Hour), now.Add(-time.Hour))
+	foreign["iss"] = "https://evil.example.com"
+	_, err = ValidateIDTokenHint(context.Background(), signForTest(t, jwtlib.SigningMethodRS256, foreign))
+	require.Error(t, err, "a foreign issuer is still refused")
 }
 
 // TST-007 cases 5-6: only RS256 and PS256 are accepted. PS384/PS512 signed with

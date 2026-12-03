@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { API_CONFIG, TOKEN_DELIVERY_HEADER } from '../config'
-import { storeOAuthSession, setSessionIdTokenHint } from '../oauth-session'
+import { storeOAuthSession } from '../oauth-session'
 import { buildConsoleAuthorizeUrl, consumePendingOAuthFlow, discardPendingOAuthFlow } from '@/utils/oauthFlow'
 
 interface OAuthTokenResponse {
@@ -147,13 +147,12 @@ export async function exchangeAuthorizationCode(params: {
   // and `withCredentials` lets the browser store them. The tokens are therefore
   // NEVER persisted in localStorage — only a non-secret client marker is.
   // The backend sets those cookies on this grant (internal/oauth/cookie_delivery.go).
-  const response = await axios.post<OAuthTokenResponse>(`${API_CONFIG.PUBLIC_BASE_URL}/oauth/token`, form, {
+  await axios.post<OAuthTokenResponse>(`${API_CONFIG.PUBLIC_BASE_URL}/oauth/token`, form, {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...TOKEN_DELIVERY_HEADER },
     withCredentials: true,
   })
 
-  // Persist only the non-secret client id (needed for RP-initiated logout). Keep
-  // the id_token as an in-memory logout hint for this page session only.
+  // Persist only the non-secret client id (needed for RP-initiated logout). The
+  // body carries no id_token in cookie mode, so there is no logout hint to keep.
   storeOAuthSession({ clientId: params.clientId })
-  setSessionIdTokenHint(response.data.id_token)
 }

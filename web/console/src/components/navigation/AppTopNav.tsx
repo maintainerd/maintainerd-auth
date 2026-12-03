@@ -146,7 +146,7 @@ export function AppTopNav() {
               <ExternalLink className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="cursor-pointer" onClick={() => logout()}>
+            <DropdownMenuItem className="cursor-pointer" onClick={() => logout(tenantIdentityUrl)}>
               <LogOut className="mr-2 h-4 w-4" />
               Log out
             </DropdownMenuItem>

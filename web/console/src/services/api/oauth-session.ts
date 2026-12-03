@@ -32,20 +32,4 @@ export function storeOAuthSession(marker: OAuthSessionMarker) {
 
 export function clearOAuthSession() {
   window.localStorage.removeItem(STORAGE_KEY)
-  inMemoryIdTokenHint = null
-}
-
-// The id_token is used only as an OIDC `id_token_hint` for RP-initiated logout.
-// It is delivered as an httpOnly cookie and cannot be read from JS, so we keep
-// a best-effort in-memory copy for the lifetime of the page only — never
-// persisted. Logout still works without it: client_id plus the backend session
-// cookie identify the session; the hint just improves the end_session request.
-let inMemoryIdTokenHint: string | null = null
-
-export function setSessionIdTokenHint(idToken: string | null | undefined) {
-  inMemoryIdTokenHint = idToken ?? null
-}
-
-export function getSessionIdTokenHint(): string | null {
-  return inMemoryIdTokenHint
 }

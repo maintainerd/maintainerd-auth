@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes, Navigate, useLocation } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StepUpProvider } from './components/stepup/StepUpProvider'
 import { ToastContainer } from 'react-toastify'
@@ -19,6 +19,7 @@ import { ConsoleBrandingProvider } from './components/theme/ConsoleBrandingProvi
 import LoginPage from './pages/login/LoginPage'
 import OAuthCallbackPage from './pages/auth/OAuthCallbackPage'
 
+const LogoutPage = lazy(() => import('./pages/logout/LogoutPage'))
 const NoAccessPage = lazy(() => import('./pages/no-access/NoAccessPage'))
 const ServiceUnavailablePage = lazy(() => import('./pages/service-unavailable/ServiceUnavailablePage'))
 const SetupTenantPage = lazy(() => import('./pages/setup/tenant'))
@@ -95,7 +96,7 @@ function App() {
       <Routes>
         <Route path="/" element={<LoginPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/logout" element={<Navigate to="/login" replace />} />
+        <Route path="/logout" element={<LogoutPage />} />
         <Route path="/no-access" element={<NoAccessPage />} />
         <Route path="/service-unavailable" element={<ServiceUnavailablePage />} />
         <Route path="/auth/callback" element={<OAuthCallbackPage />} />

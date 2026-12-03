@@ -78,6 +78,43 @@ const axiosInstance = axios.create({
   withCredentials: true, // Include cookies for authentication
 })
 
+// CSRF double-submit. The backend's CSRFMiddleware issues a JS-readable
+// `__Host-csrf` cookie on safe requests and, on cookie-authenticated unsafe
+// ones (/logout, /refresh-token, the self-service routes), requires the same
+// value in `X-CSRF-Token`. Both planes are same-origin, so the one cookie
+// covers every request this client sends.
+const CSRF_COOKIE_NAME = '__Host-csrf'
+const CSRF_HEADER_NAME = 'X-CSRF-Token'
+const CSRF_SAFE_METHODS = new Set(['get', 'head', 'options', 'trace'])
+
+export function readCsrfToken(): string | null {
+  for (const cookie of document.cookie ? document.cookie.split('; ') : []) {
+    const eq = cookie.indexOf('=')
+    if (eq !== -1 && cookie.slice(0, eq) === CSRF_COOKIE_NAME) return decodeURIComponent(cookie.slice(eq + 1))
+  }
+  return null
+}
+
+axiosInstance.interceptors.request.use((config) => {
+  if (CSRF_SAFE_METHODS.has((config.method ?? 'get').toLowerCase())) return config
+  const token = readCsrfToken()
+  if (token) config.headers.set(CSRF_HEADER_NAME, token)
+  return config
+})
+
+/**
+ * Makes sure the `__Host-csrf` cookie exists before an unsafe public-plane
+ * call. The console otherwise never touches a CSRF-protected GET, so on a
+ * fresh page the cookie is absent. Any GET behind the middleware issues it;
+ * the outcome of the probe itself does not matter.
+ */
+export async function ensureCsrfToken(config?: AxiosRequestConfig): Promise<void> {
+  if (readCsrfToken()) return
+  await axiosInstance
+    .get(API_ENDPOINTS.AUTH.ACCOUNT, { ...config, baseURL: API_CONFIG.PUBLIC_BASE_URL })
+    .catch(() => undefined)
+}
+
 // Authentication now rides entirely on httpOnly cookies (withCredentials above).
 // The access / refresh / id tokens are delivered as cookies via
 // `X-Token-Delivery: cookie` on the token-exchange and refresh requests, so

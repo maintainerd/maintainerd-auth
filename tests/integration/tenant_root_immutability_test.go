@@ -157,6 +157,9 @@ func TestRootTenant_EveryMutationPathRefusesIt(t *testing.T) {
 		"POST /tenants/{tenant_uuid}/members/": {
 			{"add a second owner", http.MethodPost, tenants + "/members", map[string]string{"user_id": other, "role": shared.TenantRoleOwner}, true},
 		},
+		"POST /tenants/{tenant_uuid}/members/invites": {
+			{"invite a second owner", http.MethodPost, tenants + "/members/invites", map[string]string{"email": "owner2@integration.test", "role": shared.TenantRoleOwner}, true},
+		},
 		"PATCH /tenants/{tenant_uuid}/members/{tenant_member_uuid}/role": {
 			{"transfer ownership", http.MethodPatch, tenants + "/members/" + member + "/role", map[string]string{"role": shared.TenantRoleOwner}, true},
 			{"demote the owner", http.MethodPatch, tenants + "/members/" + ownerMember + "/role", map[string]string{"role": shared.TenantRoleMember}, true},

@@ -61,7 +61,45 @@ func GRPCAssertCallerMayActOnTenant(ctx context.Context, targetTenantID int64, s
 	if sysID != claims.TenantID {
 		return apperror.ToGRPCError(apperror.NewForbidden("this token may only act on its own tenant"))
 	}
-	return nil
+	// Being in the system tenant is not a blanket grant (IAM-013): the caller's
+	// policy must allow this call's action on the target tenant.
+	return GRPCAuthorizeTenant(ctx, targetTenantID)
+}
+
+// GRPCCallAuthorizer asks the PDP about the CURRENT call's action on a specific
+// target, after the interceptor's coarse action check (IAM-013). The gRPC
+// interceptor installs it; Resource takes a concrete MRN, Tenant a tenant id
+// (the target is mrn:auth:<tenant>::tenant/<uuid>).
+type GRPCCallAuthorizer struct {
+	Resource func(ctx context.Context, resource string) error
+	Tenant   func(ctx context.Context, tenantID int64) error
+}
+
+type grpcCallAuthorizerKey struct{}
+
+// WithGRPCCallAuthorizer installs the call authorizer for this request.
+func WithGRPCCallAuthorizer(ctx context.Context, a GRPCCallAuthorizer) context.Context {
+	return context.WithValue(ctx, grpcCallAuthorizerKey{}, a)
+}
+
+// GRPCAuthorizeResource asks whether the caller may perform this call's action
+// on resource. Without an installed authorizer it fails closed.
+func GRPCAuthorizeResource(ctx context.Context, resource string) error {
+	a, _ := ctx.Value(grpcCallAuthorizerKey{}).(GRPCCallAuthorizer)
+	if a.Resource == nil {
+		return apperror.ToGRPCError(apperror.NewForbidden("this call's target cannot be authorized"))
+	}
+	return a.Resource(ctx, resource)
+}
+
+// GRPCAuthorizeTenant asks whether the caller may perform this call's action in
+// tenantID. Without an installed authorizer it fails closed.
+func GRPCAuthorizeTenant(ctx context.Context, tenantID int64) error {
+	a, _ := ctx.Value(grpcCallAuthorizerKey{}).(GRPCCallAuthorizer)
+	if a.Tenant == nil {
+		return apperror.ToGRPCError(apperror.NewForbidden("cross-tenant access cannot be verified"))
+	}
+	return a.Tenant(ctx, tenantID)
 }
 
 // GRPCActorUUID is GRPCActor for the callers that only need the actor's UUID.

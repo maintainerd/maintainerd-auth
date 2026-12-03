@@ -241,11 +241,36 @@ func TestRoleService_RolePermissions_ServiceActor(t *testing.T) {
 			findByUUIDsFn: func([]string, ...string) ([]Permission, error) { return []Permission{elevated}, nil },
 		}, &mockRolePermissionRepo{}, userRepo, &mockTenantRepo{}, cache.NopInvalidator{}, nil, events)
 
-		result, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permissionUUID}, ServiceActor("core"))
+		result, err := svc.AddRolePermissions(allowCallTargets(context.Background()), roleUUID, tenantID, []uuid.UUID{permissionUUID}, ServiceActor("core"))
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		require.Len(t, events.emitted, 1)
 		assert.Nil(t, events.emitted[0].ActorUserID)
+	})
+
+	// IAM-013 permission boundary: the service's policy must allow the action
+	// on each permission's MRN; holding role:permission:create is not enough.
+	t.Run("refuses a permission its policy does not reach", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		role := newRole(1, "core-agent-role", tenantID)
+		role.Tenant = &Tenant{TenantID: tenantID, Name: "acme"}
+		svc := NewRoleService(db, &mockRoleRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil },
+		}, &mockPermissionRepo{
+			findByUUIDsFn: func([]string, ...string) ([]Permission, error) { return []Permission{elevated}, nil },
+		}, &mockRolePermissionRepo{
+			createFn: func(*RolePermission) (*RolePermission, error) {
+				t.Fatal("must not be attached")
+				return nil, nil
+			},
+		}, userRepo, &mockTenantRepo{}, cache.NopInvalidator{}, nil, &recordingEventService{})
+
+		var asked []string
+		_, err := svc.AddRolePermissions(denyCallTargets(context.Background(), &asked), roleUUID, tenantID, []uuid.UUID{permissionUUID}, ServiceActor("core"))
+		require.Error(t, err)
+		assert.Equal(t, []string{"mrn:auth:acme::permission/tenant:delete"}, asked)
 	})
 
 	t.Run("detaches a permission with NULL user attribution", func(t *testing.T) {

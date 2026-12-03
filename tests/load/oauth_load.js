@@ -1,0 +1,135 @@
+// k6 load test for the OAuth token surface (TST-026 cases 1, 2, 4, 5, 8).
+//
+//   k6 run \
+//     -e BASE_PUBLIC=https://identity-api.auth.maintainerd.local \
+//     -e M2M_CLIENT_ID=<id> -e M2M_CLIENT_SECRET=<secret> \
+//     -e SPA_CLIENT_ID=<public client with refresh_token> \
+//     -e REFRESH_TOKENS=<comma-separated, one per VU, from a seeded login> \
+//     -e SCENARIO=smoke|full \
+//     tests/load/oauth_load.js
+//
+// Checks are strict: every client_credentials response must be 200 with a
+// three-part JWT, every refresh must rotate, and the rate-limit scenario must
+// see 429 with Retry-After. See docs/operations/load-testing.md.
+
+import http from 'k6/http';
+import encoding from 'k6/encoding';
+import { check, fail } from 'k6';
+
+const BASE = __ENV.BASE_PUBLIC || 'http://localhost:8081';
+const M2M_ID = __ENV.M2M_CLIENT_ID || '';
+const M2M_SECRET = __ENV.M2M_CLIENT_SECRET || '';
+const SPA_ID = __ENV.SPA_CLIENT_ID || '';
+const REFRESH_TOKENS = (__ENV.REFRESH_TOKENS || '').split(',').filter((t) => t !== '');
+const FULL = __ENV.SCENARIO === 'full';
+
+const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
+
+export const options = {
+  scenarios: {
+    client_credentials: {
+      executor: 'constant-arrival-rate',
+      exec: 'clientCredentials',
+      rate: FULL ? 500 : 20,
+      timeUnit: '1s',
+      duration: FULL ? '5m' : '1m',
+      preAllocatedVUs: FULL ? 200 : 20,
+    },
+    refresh_rotation: {
+      executor: 'per-vu-iterations',
+      exec: 'refreshRotation',
+      vus: Math.max(REFRESH_TOKENS.length, 1),
+      iterations: FULL ? 50 : 5,
+      startTime: '5s',
+    },
+    metadata: {
+      executor: 'constant-arrival-rate',
+      exec: 'metadata',
+      rate: FULL ? 2000 : 50,
+      timeUnit: '1s',
+      duration: FULL ? '2m' : '30s',
+      preAllocatedVUs: FULL ? 200 : 10,
+    },
+    rate_limit: {
+      executor: 'per-vu-iterations',
+      exec: 'rateLimit',
+      vus: 1,
+      iterations: 1,
+      startTime: FULL ? '5m10s' : '1m10s',
+    },
+  },
+  thresholds: {
+    'http_req_duration{name:client_credentials}': FULL ? ['p(95)<150', 'p(99)<400'] : ['p(95)<400'],
+    'http_req_duration{name:refresh}': ['p(95)<300'],
+    'http_req_duration{name:metadata}': FULL ? ['p(95)<20'] : ['p(95)<100'],
+    'checks{name:client_credentials}': ['rate>0.999'],
+    'checks{name:refresh}': ['rate==1'],
+    'checks{name:rate_limit}': ['rate==1'],
+  },
+};
+
+function isJWT(s) {
+  return typeof s === 'string' && s.split('.').length === 3;
+}
+
+// Case 1: every response is 200 with a JWT; sample-decode the claims.
+export function clientCredentials() {
+  if (!M2M_ID) fail('M2M_CLIENT_ID is required');
+  const res = http.post(`${BASE}/api/v1/oauth/token`, { grant_type: 'client_credentials' }, {
+    ...form,
+    headers: { ...form.headers, Authorization: `Basic ${encoding.b64encode(`${M2M_ID}:${M2M_SECRET}`)}` },
+    tags: { name: 'client_credentials' },
+  });
+  check(res, {
+    'cc status 200': (r) => r.status === 200,
+    'cc returns a JWT': (r) => r.status === 200 && isJWT(r.json('access_token')),
+    'cc sub is the client': (r) => {
+      if (r.status !== 200 || Math.random() > 0.05) return true;
+      const claims = JSON.parse(encoding.b64decode(r.json('access_token').split('.')[1], 'rawurl', 's'));
+      return claims.client_id === M2M_ID;
+    },
+  }, { name: 'client_credentials' });
+}
+
+// Case 2: each VU walks its own refresh chain; a race-induced reuse detection
+// would surface as invalid_grant on a credential the VU just received.
+const chains = {};
+export function refreshRotation() {
+  if (!SPA_ID || REFRESH_TOKENS.length === 0) return;
+  const vu = __VU - 1;
+  const current = chains[vu] || REFRESH_TOKENS[vu % REFRESH_TOKENS.length];
+  const res = http.post(`${BASE}/api/v1/oauth/token`,
+    { grant_type: 'refresh_token', refresh_token: current, client_id: SPA_ID },
+    { ...form, tags: { name: 'refresh' } });
+  const ok = check(res, {
+    'refresh 200': (r) => r.status === 200,
+    'refresh rotates': (r) => r.status === 200 && r.json('refresh_token') && r.json('refresh_token') !== current,
+  }, { name: 'refresh' });
+  if (ok) chains[vu] = res.json('refresh_token');
+}
+
+// Case 4: discovery and JWKS are cheap and cacheable.
+export function metadata() {
+  for (const path of ['/.well-known/openid-configuration', '/.well-known/jwks.json']) {
+    const res = http.get(`${BASE}${path}`, { tags: { name: 'metadata' } });
+    check(res, {
+      'metadata 200': (r) => r.status === 200,
+      'metadata cacheable': (r) => /max-age=\d+/.test(r.headers['Cache-Control'] || ''),
+    }, { name: 'metadata' });
+  }
+}
+
+// Case 8: one IP over the credential budget gets 429 with Retry-After.
+export function rateLimit() {
+  let limited = null;
+  for (let i = 0; i < 30 && !limited; i++) {
+    const res = http.post(`${BASE}/api/v1/login?client_id=${M2M_ID}`,
+      JSON.stringify({ username: `nobody-${i}`, password: 'x' }),
+      { headers: { 'Content-Type': 'application/json' }, tags: { name: 'rate_limit' } });
+    if (res.status === 429) limited = res;
+  }
+  check(limited, {
+    'limit reached with 429': (r) => r !== null,
+    'Retry-After present': (r) => r !== null && !!r.headers['Retry-After'],
+  }, { name: 'rate_limit' });
+}

@@ -495,8 +495,52 @@ func TestSendVerificationEmail_ClientIDProviderLookupError(t *testing.T) {
 // TestSendVerificationEmail_OTPError
 // ---------------------------------------------------------------------------
 
+// TST-027 case 4: the OTP generator is a package seam, so its failure is
+// injected directly instead of swapping crypto/rand.Reader (which panicked).
+// The transaction rolls back and no verification token is created.
 func TestSendVerificationEmail_OTPError(t *testing.T) {
-	t.Skip("crypto/rand.Reader replacement causes panic on this Go version")
+	emailAddr := "test@example.com"
+	clientID := strPtr("test-client")
+	providerID := strPtr("test-provider")
+
+	prev := generateEmailVerificationOTP
+	generateEmailVerificationOTP = func(int) (string, error) { return "", errors.New("entropy unavailable") }
+	t.Cleanup(func() { generateEmailVerificationOTP = prev })
+
+	gormDB, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectRollback()
+
+	clientRepo := &mockClientRepo{
+		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
+			return &Client{
+				ClientID: 1, Status: shared.StatusActive, Domain: strPtr("https://auth.example.com"),
+				Identifier: strPtr("test-client"), IdentityProvider: &IdentityProvider{Identifier: "test-provider"},
+			}, nil
+		},
+	}
+	userRepo := &mockUserRepo{
+		findByEmailFn: func(_ string) (*User, error) {
+			return &User{UserID: 1, Email: emailAddr, Username: "testuser", UserUUID: uuid.New(), Status: shared.StatusActive, IsEmailVerified: false}, nil
+		},
+	}
+	created := false
+	userTokenRepo := &mockUserTokenRepo{
+		findByUserIDAndTokenTypeFn: func(_ int64, _ string) ([]UserToken, error) { return nil, nil },
+		createFn: func(*UserToken) (*UserToken, error) {
+			created = true
+			return nil, nil
+		},
+	}
+
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, &mockEmailTemplateRepo{}, nil, nil)
+	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
+
+	require.Error(t, err)
+	assert.Nil(t, resp)
+	assert.Contains(t, err.Error(), "failed to generate verification code")
+	assert.False(t, created, "no token row without a code")
+	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
 // ---------------------------------------------------------------------------

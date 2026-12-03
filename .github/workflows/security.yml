@@ -103,6 +103,15 @@ jobs:
         env:
           SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
 
+      # Project rules in .semgrep/ (TST-024): ERROR rules block, WARNING rules
+      # are heuristics reported for review.
+      - name: Project rules (blocking)
+        run: semgrep scan --config .semgrep/ --severity ERROR --error --metrics=off
+
+      - name: Project rules (advisory)
+        continue-on-error: true
+        run: semgrep scan --config .semgrep/ --severity WARNING --metrics=off
+
   # ─────────────────────────────────────────────────────────────────────────────
   # Gitleaks — detect secrets / credentials committed anywhere in the git history
   # Uses the Gitleaks CLI directly (no GitHub Action) to avoid the org-license

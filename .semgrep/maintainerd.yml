@@ -1,0 +1,102 @@
+# Project rules (TST-024 cases 3-7, TST-027 case 6). ERROR rules block the
+# Semgrep job; WARNING rules are reported for review (heuristics with known
+# false positives). Run locally:
+#   semgrep scan --config .semgrep/ internal/
+rules:
+  - id: maintainerd-request-auth-validates-access-tokens
+    languages: [go]
+    severity: ERROR
+    message: >-
+      Request authentication must use jwt.ValidateAccessTokenWithContext:
+      ValidateTokenWithContext does not check token_type, so an ID token,
+      refresh or challenge JWT would authenticate as its subject.
+    pattern-either:
+      - pattern: jwt.ValidateTokenWithContext(...)
+      - pattern: jwt.ValidateToken(...)
+    paths:
+      include:
+        - internal/platform/middleware/
+        - internal/server/
+      exclude:
+        - "*_test.go"
+
+  - id: maintainerd-no-default-http-client
+    languages: [go]
+    severity: ERROR
+    message: >-
+      Outbound HTTP must go through a client with a timeout and, for URLs
+      someone else chose, the SSRF-safe dialer (security.IsDisallowedOutboundIP).
+      http.DefaultClient and the http.Get/Post helpers have neither.
+    pattern-either:
+      - pattern: http.DefaultClient
+      - pattern: http.Get(...)
+      - pattern: http.Head(...)
+      - pattern: http.Post(...)
+      - pattern: http.PostForm(...)
+    paths:
+      include:
+        - internal/
+      exclude:
+        - "*_test.go"
+
+  - id: maintainerd-constant-time-secret-compare
+    languages: [go]
+    severity: WARNING
+    message: >-
+      Compare secrets, codes and verifiers with subtle.ConstantTimeCompare or
+      hmac.Equal; == leaks how many leading bytes matched.
+    patterns:
+      - pattern-either:
+          - pattern: $A == $B
+          - pattern: $A != $B
+      - metavariable-regex:
+          metavariable: $A
+          regex: (?i)^[a-z_.]*(secret|verifier|otp|signature|mac)[a-z_]*$
+      - pattern-not: $A == ""
+      - pattern-not: $A != ""
+      - pattern-not: $A == nil
+      - pattern-not: $A != nil
+    paths:
+      include:
+        - internal/
+      exclude:
+        - "*_test.go"
+
+  - id: maintainerd-no-credentials-in-logs
+    languages: [go]
+    severity: WARNING
+    message: >-
+      A log attribute named like a credential. Log an identifier or a redacted
+      form, never the password, secret, token, code_verifier or Authorization value.
+    patterns:
+      - pattern-either:
+          - pattern: slog.$LEVEL($MSG, ..., $KEY, $VAL, ...)
+          - pattern: $LOGGER.$LEVEL($MSG, ..., $KEY, $VAL, ...)
+      - metavariable-regex:
+          metavariable: $LEVEL
+          regex: ^(Debug|Info|Warn|Error)(Context)?$
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^"(password|passwd|secret|client_secret|token|access_token|refresh_token|id_token|code_verifier|authorization|otp)"$
+    paths:
+      include:
+        - internal/
+      exclude:
+        - "*_test.go"
+
+  - id: maintainerd-conditional-assertion
+    languages: [go]
+    severity: WARNING
+    message: >-
+      An assertion inside `if err != nil` runs only when the error happens, so
+      the test passes when it does not. Assert the error unconditionally
+      (require.Error / require.NoError) first.
+    pattern: |
+      if $ERR != nil {
+        ...
+        assert.$F(...)
+        ...
+      }
+    paths:
+      include:
+        - "*_test.go"

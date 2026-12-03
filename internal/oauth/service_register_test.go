@@ -331,7 +331,8 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 			TokenEndpointAuthMethod: "client_secret_basic",
 		}, 1)
 		require.NotNil(t, oerr)
-		assert.Equal(t, "invalid_request", oerr.Code)
+		// RFC 7591 §3.2.2: metadata the server refuses.
+		assert.Equal(t, "invalid_client_metadata", oerr.Code)
 	})
 
 	t.Run("client URI create error — registration fails (OAU-034)", func(t *testing.T) {
@@ -649,4 +650,31 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		assert.Len(t, createdURIs, 1)
 		assert.Equal(t, "https://example.com/callback", createdURIs[0])
 	})
+}
+
+// TEN-013: a registered client must be usable by the hosted login: it has a
+// domain (login refuses a client without one), the tenant's built-in identity
+// provider connected in the same transaction, and consent on (third-party).
+func TestRegister_ClientIsUsableByHostedLogin(t *testing.T) {
+	for name, tc := range map[string]struct{ uri, domain string }{
+		"web":      {"https://app.example.com/callback", "app.example.com"},
+		"loopback": {"http://127.0.0.1:8400/callback", "127.0.0.1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, mock := registerTxDBMock(t)
+			var created *Client
+			svc := newOAuthRegisterSvc(db,
+				&mockClientRepo{createFn: func(c *Client) (*Client, error) { c.ClientID = 10; created = c; return c, nil }},
+				&mockClientURIRepo{}, &mockTenantRepo{}, &mockAuthEventService{})
+
+			_, oerr := svc.Register(context.Background(), OAuthClientRegistrationRequestDTO{
+				ClientName: "App", RedirectURIs: []string{tc.uri}, TokenEndpointAuthMethod: "none",
+			}, 1)
+			require.Nil(t, oerr)
+			require.NotNil(t, created.Domain)
+			assert.Equal(t, tc.domain, *created.Domain)
+			assert.True(t, created.RequireConsent)
+			assert.NoError(t, mock.ExpectationsWereMet(), "the built-in identity provider is connected")
+		})
+	}
 }

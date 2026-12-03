@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -13,10 +15,21 @@ import (
 // registerTxDB is a sqlmock DB for DCR, whose client + URIs are written in one
 // transaction.
 func registerTxDB(t *testing.T) *gorm.DB {
+	db, _ := registerTxDBMock(t)
+	return db
+}
+
+// registerTxDBMock expects the registration transaction: the tenant's built-in
+// identity provider is looked up and connected to the new client (TEN-013).
+func registerTxDBMock(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
 	db, mock := newMockDB(t)
 	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).
+		WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id"}).AddRow(7))
+	mock.ExpectQuery(`INSERT INTO "client_identity_providers"`).
+		WillReturnRows(sqlmock.NewRows([]string{"client_identity_provider_id"}).AddRow(1))
 	mock.ExpectCommit()
-	return db
+	return db, mock
 }
 
 // OAU-034: DCR ran only the dangerous-scheme check on redirect_uris, swallowed

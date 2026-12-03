@@ -113,6 +113,8 @@ type RoleService interface {
 	DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*RoleServiceDataResult, error)
 	AddRolePermissions(ctx context.Context, roleUUID uuid.UUID, tenantID int64, permissionUUIDs []uuid.UUID, actor RoleActor) (*RoleServiceDataResult, error)
 	RemoveRolePermissions(ctx context.Context, roleUUID uuid.UUID, tenantID int64, permissionUUID uuid.UUID, actor RoleActor) (*RoleServiceDataResult, error)
+	AttachPolicy(ctx context.Context, roleUUID, policyUUID uuid.UUID, tenantID, actorUserID int64) error
+	DetachPolicy(ctx context.Context, roleUUID, policyUUID uuid.UUID, tenantID, actorUserID int64) error
 }
 
 type roleService struct {
@@ -120,6 +122,8 @@ type roleService struct {
 	roleRepo           RoleRepository
 	permissionRepo     PermissionRepository
 	rolePermissionRepo RolePermissionRepository
+	policyRepo         PolicyRepository
+	rolePolicyRepo     RolePolicyRepository
 	userRepo           UserRepository
 	tenantRepo         TenantRepository
 	authzInvalidator   AuthorizationTokenInvalidator

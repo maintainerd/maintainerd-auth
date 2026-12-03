@@ -79,7 +79,7 @@ SELECT COALESCE(pp.relname, ch.relname) AS child, c.confrelid::regclass::text AS
 	// Join tables had no tenant at all, so no FK could be tenant-consistent.
 	for _, table := range []string{
 		"service_policies", "role_permissions", "client_apis", "client_permissions",
-		"client_roles", "user_roles", "registration_flow_roles", "webhook_endpoint_events",
+		"client_roles", "user_roles", "registration_flow_roles", "webhook_endpoint_events", "role_policies",
 	} {
 		var notNull bool
 		if err := db.Raw(`SELECT attnotnull FROM pg_attribute WHERE attrelid = ?::regclass AND attname = 'tenant_id'`, table).

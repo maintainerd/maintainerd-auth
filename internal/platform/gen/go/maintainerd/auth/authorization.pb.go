@@ -23,12 +23,17 @@ const (
 
 type AuthorizeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The decision is always about the calling principal (its token's svc).
-	// Leave empty; any other value is refused with INVALID_ARGUMENT, since
-	// delegated decisions are not supported.
-	Principal     string `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
-	Action        string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
-	Resource      string `protobuf:"bytes,3,opt,name=resource,proto3" json:"resource,omitempty"`
+	// Empty (or the caller's own service name) asks about the caller. Another
+	// principal of the caller's tenant is answered only when the caller's policy
+	// allows policy:decision:query on that principal's MRN
+	// (mrn:auth:<tenant>::service/<name> or ::user/<uuid>); otherwise
+	// PERMISSION_DENIED.
+	Principal string `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
+	Action    string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	Resource  string `protobuf:"bytes,3,opt,name=resource,proto3" json:"resource,omitempty"`
+	// "service" (default; principal is a service name) or "user" (principal is
+	// the user's uuid; the user's policies are those attached to its roles).
+	PrincipalType string `protobuf:"bytes,4,opt,name=principal_type,json=principalType,proto3" json:"principal_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -84,12 +89,23 @@ func (x *AuthorizeRequest) GetResource() string {
 	return ""
 }
 
+func (x *AuthorizeRequest) GetPrincipalType() string {
+	if x != nil {
+		return x.PrincipalType
+	}
+	return ""
+}
+
 type AuthorizeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Allowed       bool                   `protobuf:"varint,1,opt,name=allowed,proto3" json:"allowed,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Allowed bool                   `protobuf:"varint,1,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	Reason  string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Version of the principal's policy set that was evaluated.
+	PolicyVersion string `protobuf:"bytes,3,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	// Statement ids (sid) that decided: the deny, or every matching allow.
+	MatchedStatements []string `protobuf:"bytes,4,rep,name=matched_statements,json=matchedStatements,proto3" json:"matched_statements,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AuthorizeResponse) Reset() {
@@ -136,18 +152,35 @@ func (x *AuthorizeResponse) GetReason() string {
 	return ""
 }
 
+func (x *AuthorizeResponse) GetPolicyVersion() string {
+	if x != nil {
+		return x.PolicyVersion
+	}
+	return ""
+}
+
+func (x *AuthorizeResponse) GetMatchedStatements() []string {
+	if x != nil {
+		return x.MatchedStatements
+	}
+	return nil
+}
+
 var File_maintainerd_auth_v1_authorization_proto protoreflect.FileDescriptor
 
 const file_maintainerd_auth_v1_authorization_proto_rawDesc = "" +
 	"\n" +
-	"'maintainerd/auth/v1/authorization.proto\x12\x13maintainerd.auth.v1\"d\n" +
+	"'maintainerd/auth/v1/authorization.proto\x12\x13maintainerd.auth.v1\"\x8b\x01\n" +
 	"\x10AuthorizeRequest\x12\x1c\n" +
 	"\tprincipal\x18\x01 \x01(\tR\tprincipal\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1a\n" +
-	"\bresource\x18\x03 \x01(\tR\bresource\"E\n" +
+	"\bresource\x18\x03 \x01(\tR\bresource\x12%\n" +
+	"\x0eprincipal_type\x18\x04 \x01(\tR\rprincipalType\"\x9b\x01\n" +
 	"\x11AuthorizeResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason2r\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12%\n" +
+	"\x0epolicy_version\x18\x03 \x01(\tR\rpolicyVersion\x12-\n" +
+	"\x12matched_statements\x18\x04 \x03(\tR\x11matchedStatements2r\n" +
 	"\x14AuthorizationService\x12Z\n" +
 	"\tAuthorize\x12%.maintainerd.auth.v1.AuthorizeRequest\x1a&.maintainerd.auth.v1.AuthorizeResponseBZZXgithub.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth;authv1b\x06proto3"
 

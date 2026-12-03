@@ -145,6 +145,7 @@ type policyService struct {
 	historyRepo      PolicyVersionHistoryRepository // nil → policy version history disabled
 	tenantDirectory  PolicyTenantDirectory          // nil → MRN resources are refused (fail closed)
 	userRepo         UserRepository                 // nil → a human may not widen an attached policy (fail closed)
+	rolePolicyRepo   RolePolicyRepository           // nil → role attachments are not seen by containment
 }
 
 // PolicyTenantDirectory resolves tenants for the MRN tenant-boundary check on
@@ -590,9 +591,31 @@ func (s *policyService) assertAttachedPolicyWithinActorAuthority(policyUUID uuid
 		return err
 	}
 	if attached == nil || attached.Total == 0 {
-		return nil
+		// Attached to a role is attached too (IAM-008).
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+		if err != nil {
+			return err
+		}
+		if policy == nil || s.rolePolicyRepo == nil {
+			return nil
+		}
+		n, err := s.rolePolicyRepo.CountByPolicyID(policy.PolicyID)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return nil
+		}
 	}
 	return assertPolicyWithinActorAuthority(s.userRepo, actorUserID, tenantID, document)
+}
+
+// SetPolicyRoleAttachments lets the containment check above see role
+// attachments (IAM-008).
+func SetPolicyRoleAttachments(svc PolicyService, rolePolicies RolePolicyRepository) {
+	if s, ok := svc.(*policyService); ok {
+		s.rolePolicyRepo = rolePolicies
+	}
 }
 
 func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string, actorUserID *int64) (*PolicyServiceDataResult, error) {

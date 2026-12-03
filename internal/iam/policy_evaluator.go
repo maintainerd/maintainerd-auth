@@ -14,14 +14,31 @@ type Decision struct {
 	// unparseable policy) rather than by policy, so transports can answer with a
 	// retryable outage code instead of a permission error.
 	Unavailable bool `json:"-"`
+	// MatchedStatements are the sids of the statements that decided: the deny
+	// for an explicit deny, every matching allow otherwise. Unnamed statements
+	// are not listed (IAM-008).
+	MatchedStatements []string `json:"matched_statements,omitempty"`
+	// PolicyVersion is the version of the principal's policy set that was
+	// evaluated (the bundle version), for audit.
+	PolicyVersion string `json:"policy_version,omitempty"`
 }
+
+// Principal types an AuthzRequest can name (IAM-008).
+const (
+	PrincipalTypeService = "service"
+	PrincipalTypeUser    = "user"
+)
 
 // AuthzRequest is the normalized authorization question evaluated by the PDP.
 type AuthzRequest struct {
 	Principal string `json:"principal"`
-	Action    string `json:"action"`
-	Resource  string `json:"resource"`
-	TenantID  int64  `json:"tenant_id,omitempty"`
+	// PrincipalType is PrincipalTypeService (default; Principal is the service
+	// name) or PrincipalTypeUser (Principal is the user uuid; the policies are
+	// those attached to the user's active roles).
+	PrincipalType string `json:"principal_type,omitempty"`
+	Action        string `json:"action"`
+	Resource      string `json:"resource"`
+	TenantID      int64  `json:"tenant_id,omitempty"`
 }
 
 const (
@@ -57,6 +74,7 @@ func Evaluate(docs []PolicyDocument, req AuthzRequest) Decision {
 	}
 
 	allowed := false
+	var matchedSids []string
 	for _, doc := range docs {
 		// An unrecognised document version is refused, not skipped. Skipping is
 		// asymmetric: dropping an allow is safe, but dropping a DENY silently
@@ -81,9 +99,10 @@ func Evaluate(docs []PolicyDocument, req AuthzRequest) Decision {
 			}
 			switch {
 			case strings.EqualFold(stmt.Effect, "deny"):
-				return Decision{Allowed: false, Reason: decisionExplicitDeny}
+				return Decision{Allowed: false, Reason: decisionExplicitDeny, MatchedStatements: sids(stmt.Sid)}
 			case strings.EqualFold(stmt.Effect, "allow"):
 				allowed = true
+				matchedSids = append(matchedSids, sids(stmt.Sid)...)
 			default:
 				// Same reasoning: an effect that is neither allow nor deny may have
 				// been INTENDED as a deny, so it must not be discarded.
@@ -93,9 +112,17 @@ func Evaluate(docs []PolicyDocument, req AuthzRequest) Decision {
 	}
 
 	if allowed {
-		return Decision{Allowed: true, Reason: decisionMatchedAllow}
+		return Decision{Allowed: true, Reason: decisionMatchedAllow, MatchedStatements: matchedSids}
 	}
 	return Decision{Allowed: false, Reason: decisionNoMatching}
+}
+
+// sids lists a statement id, or nothing for an unnamed statement.
+func sids(sid string) []string {
+	if sid == "" {
+		return nil
+	}
+	return []string{sid}
 }
 
 func statementMatches(stmt PolicyStatement, req AuthzRequest) (bool, error) {

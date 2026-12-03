@@ -25,6 +25,9 @@ const (
 // policyActionPattern is one action: printable, no whitespace.
 var policyActionPattern = regexp.MustCompile(`^[^\s]+$`)
 
+// policySidPattern is a statement id: it is echoed in decisions and audit.
+var policySidPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
 // IsUniversalPattern reports whether a statement action or resource pattern
 // matches everything: "*", "**", "*:*", or "/*" (every gRPC method path).
 // The guards on universal grants compare by meaning, not by one spelling.
@@ -53,6 +56,10 @@ func (p PolicyDocument) Validate() error {
 
 func (s PolicyStatement) Validate() error {
 	return validation.ValidateStruct(&s,
+		validation.Field(&s.Sid,
+			validation.Length(0, 128).Error("Statement sid must be at most 128 characters"),
+			validation.Match(policySidPattern).Error("Statement sid may contain only letters, digits, '_', '-' and '.'"),
+		),
 		validation.Field(&s.Effect,
 			validation.Required.Error("Statement effect is required"),
 			validation.In(shared.PolicyEffectAllow, shared.PolicyEffectDeny).Error("Statement effect must be 'allow' or 'deny'"),
@@ -231,7 +238,7 @@ func validatePolicyDocumentStructure(value any) error {
 	dec := json.NewDecoder(bytes.NewReader(document))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&policyDoc); err != nil {
-		return validation.NewError("validation_error", "Document must be valid JSON with only version, statement, effect, action and resource (conditions are not supported in v1): "+err.Error())
+		return validation.NewError("validation_error", "Document must be valid JSON with only version, statement, sid, effect, action and resource (conditions are not supported in v1): "+err.Error())
 	}
 
 	// Validate the document structure (ozzo-validation auto-validates each PolicyStatement element)

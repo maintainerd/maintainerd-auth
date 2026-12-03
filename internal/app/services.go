@@ -374,7 +374,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		smsConfigService:             notifier.NewSMSConfigService(r.smsConfigRepo),
 		webhookEndpointService:       webhook.NewWebhookEndpointService(r.webhookEndpointRepo),
 		authEventService:             authEventSvc,
-		authorizationService:         iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo),
+		authorizationService:         iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo),
 		oauthAuthorizeService:        oauth.NewOAuthAuthorizeService(db, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, r.securitySettingRepo),
 		oauthConnectionsService:      oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
 		oauthTokenService:            oauth.NewOAuthTokenService(db, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, r.securitySettingRepo),
@@ -452,6 +452,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// The tenant session policy bounds workload-token lifetime (IAM-018).
 	federation.SetAccessTokenLifetime(s.wifService, federationAccessTokenLifetime{repo: r.securitySettingRepo})
 	iam.SetPolicyUserRepository(s.policyService, iamUserRepo)
+	// Role→policy attachment (IAM-008): attach/detach and the containment check.
+	iam.SetPolicyRoleAttachments(s.policyService, r.rolePolicyRepo)
+	iam.SetRolePolicyRepositories(s.roleService, r.policyRepo, r.rolePolicyRepo)
 	// Inject the MFA factor verifier so login can run the MFA second step (acr=2).
 	s.loginService.SetMFAFactorAuthenticator(mfaSvc)
 	s.loginService.SetUserLockoutRepository(r.userLockoutRepo)

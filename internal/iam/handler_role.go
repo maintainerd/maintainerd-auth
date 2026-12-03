@@ -531,7 +531,46 @@ func (h *RoleHandler) RemovePermission(w http.ResponseWriter, r *http.Request) {
 	resp.Success(w, dto, "Permission removed from role successfully")
 }
 
-// Helper function for converting service data to response DTO
+// AttachPolicy attaches a policy to a role (IAM-008): every user holding the
+// role becomes a principal of it for PDP decisions.
+func (h *RoleHandler) AttachPolicy(w http.ResponseWriter, r *http.Request) {
+	h.changePolicy(w, r, true)
+}
+
+// DetachPolicy removes a policy from a role.
+func (h *RoleHandler) DetachPolicy(w http.ResponseWriter, r *http.Request) {
+	h.changePolicy(w, r, false)
+}
+
+func (h *RoleHandler) changePolicy(w http.ResponseWriter, r *http.Request, attach bool) {
+	auth := middleware.AuthFromRequest(r)
+	if auth == nil || auth.Tenant == nil || auth.User == nil {
+		resp.Error(w, http.StatusUnauthorized, "Tenant or user not found in context")
+		return
+	}
+	roleUUID, err := uuid.Parse(chi.URLParam(r, "role_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid role UUID")
+		return
+	}
+	policyUUID, err := uuid.Parse(chi.URLParam(r, "policy_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid policy UUID")
+		return
+	}
+
+	action, change, msg := "role.attach_policy", h.service.AttachPolicy, "Policy attached to role successfully"
+	if !attach {
+		action, change, msg = "role.detach_policy", h.service.DetachPolicy, "Policy detached from role successfully"
+	}
+	if err := change(r.Context(), roleUUID, policyUUID, auth.Tenant.TenantID, auth.User.UserID); err != nil {
+		resp.HandleServiceError(w, r, "Failed to change role policy", err)
+		return
+	}
+	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"role_id": roleUUID.String(), "policy_id": policyUUID.String()}})
+	h.logAudit(r, auth.Tenant.TenantID, &auth.User.UserID, action, "role", roleUUID.String(), &roleUUID, string(changesJSON), "success")
+	resp.Success(w, nil, msg)
+}
 
 // toRoleResponseDTO converts a service result to a role response DTO.
 func toRoleResponseDTO(r RoleServiceDataResult) RoleResponseDTO {

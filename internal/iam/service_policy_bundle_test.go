@@ -66,7 +66,7 @@ func TestServiceAuthorizationService_PolicyBundle_NotFoundOrInactive(t *testing.
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := NewServiceAuthorizationService(&mockServiceRepo{findByNameAndTenantIDFn: func(string, int64) (*Service, error) { return tt.service, nil }}, &mockServicePolicyRepo{})
+			svc := NewServiceAuthorizationService(&mockServiceRepo{findByNameAndTenantIDFn: func(string, int64) (*Service, error) { return tt.service, nil }}, &mockServicePolicyRepo{}, nil)
 			if _, _, err := svc.PolicyBundle(context.Background(), ServiceIdentity{ServiceName: "serviceA", TenantID: 1}); err == nil {
 				t.Fatal("PolicyBundle() error = nil")
 			}
@@ -78,7 +78,7 @@ func TestServiceAuthorizationService_PolicyBundle_RepositoryErrors(t *testing.T)
 	t.Run("service repo error", func(t *testing.T) {
 		svc := NewServiceAuthorizationService(&mockServiceRepo{findByNameAndTenantIDFn: func(string, int64) (*Service, error) {
 			return nil, assert.AnError
-		}}, &mockServicePolicyRepo{})
+		}}, &mockServicePolicyRepo{}, nil)
 		if _, _, err := svc.PolicyBundle(context.Background(), ServiceIdentity{ServiceName: "serviceA", TenantID: 1}); err == nil {
 			t.Fatal("PolicyBundle() error = nil")
 		}
@@ -88,7 +88,7 @@ func TestServiceAuthorizationService_PolicyBundle_RepositoryErrors(t *testing.T)
 			return &Service{ServiceID: 1, Name: "serviceA", Status: "active"}, nil
 		}}, &mockServicePolicyRepo{findPoliciesByServiceIDFn: func(int64) ([]Policy, error) {
 			return nil, assert.AnError
-		}})
+		}}, nil)
 		if _, _, err := svc.PolicyBundle(context.Background(), ServiceIdentity{ServiceName: "serviceA", TenantID: 1}); err == nil {
 			t.Fatal("PolicyBundle() error = nil")
 		}
@@ -103,6 +103,7 @@ func TestServiceAuthorizationService_Authorize(t *testing.T) {
 		&mockServicePolicyRepo{findPoliciesByServiceIDFn: func(int64) ([]Policy, error) {
 			return []Policy{{Status: "active", Document: datatypes.JSON(`{"version":"v1","statement":[{"effect":"allow","action":["serviceB:invoke"],"resource":["serviceB:grpc"]}]}`)}}, nil
 		}},
+		nil,
 	)
 	decision := svc.Authorize(context.Background(), AuthzRequest{Principal: "serviceA", Action: "serviceB:invoke", Resource: "serviceB:grpc", TenantID: 1})
 	if !decision.Allowed {
@@ -111,7 +112,7 @@ func TestServiceAuthorizationService_Authorize(t *testing.T) {
 
 	denied := NewServiceAuthorizationService(&mockServiceRepo{findByNameAndTenantIDFn: func(string, int64) (*Service, error) {
 		return nil, assert.AnError
-	}}, &mockServicePolicyRepo{}).Authorize(context.Background(), AuthzRequest{Principal: "serviceA", Action: "x:y", Resource: "z:q", TenantID: 1})
+	}}, &mockServicePolicyRepo{}, nil).Authorize(context.Background(), AuthzRequest{Principal: "serviceA", Action: "x:y", Resource: "z:q", TenantID: 1})
 	if denied.Allowed || denied.Reason != "principal bundle unavailable" {
 		t.Fatalf("Authorize() denied = %+v", denied)
 	}
@@ -123,7 +124,7 @@ func TestServiceAuthorizationService_Authorize(t *testing.T) {
 
 	unknown := NewServiceAuthorizationService(&mockServiceRepo{findByNameAndTenantIDFn: func(string, int64) (*Service, error) {
 		return nil, nil
-	}}, &mockServicePolicyRepo{}).Authorize(context.Background(), AuthzRequest{Principal: "ghost", Action: "x:y", Resource: "z:q", TenantID: 1})
+	}}, &mockServicePolicyRepo{}, nil).Authorize(context.Background(), AuthzRequest{Principal: "ghost", Action: "x:y", Resource: "z:q", TenantID: 1})
 	if unknown.Allowed || unknown.Unavailable {
 		t.Fatalf("an unknown principal is a plain deny: %+v", unknown)
 	}
@@ -146,6 +147,7 @@ func TestServiceAuthorizationService_PolicyBundle_RequiresATenant(t *testing.T) 
 			},
 		},
 		&mockServicePolicyRepo{},
+		nil,
 	)
 
 	_, _, err := svc.PolicyBundle(context.Background(), ServiceIdentity{ServiceName: "auth"})
@@ -175,6 +177,7 @@ func TestServiceAuthorizationService_PolicyBundle_MalformedDocumentFailsClosed(t
 				}, nil
 			},
 		},
+		nil,
 	)
 
 	bundle, _, err := svc.PolicyBundle(context.Background(), ServiceIdentity{ServiceName: "serviceA", TenantID: 1})

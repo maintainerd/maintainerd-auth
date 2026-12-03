@@ -159,7 +159,7 @@ func resolveIAMTenantRoleActor(ctx context.Context, tenantService TenantResolver
 // iamRoleMutationActor resolves who a role WIRING RPC (CreateRole, UpdateRole,
 // AddRolePermissions, RemoveRolePermission) acts as.
 //
-// A HUMAN actor (the signed on_behalf_of user) is resolved exactly as before
+// A HUMAN actor (the delegating user of an RFC 8693 act token) is resolved as before
 // and stays the default. The single sanctioned exception is a SERVICE principal
 // wiring roles: every maintainerd service ships its own roles/permissions for
 // its routes, and the orchestrator must be able to provision them with its own

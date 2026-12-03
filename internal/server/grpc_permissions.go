@@ -175,7 +175,7 @@ var grpcStepUpMethods = map[string]struct{}{
 // a human: the acting user is both the audit attribution and the subject of the
 // membership/escalation guards (iam ValidateTenantAccess, tenant authorizeManager).
 // A bare service token cannot satisfy them, so the interceptor rejects the call
-// up front with one message naming the missing on_behalf_of claim, rather than
+// up front with one message naming the missing act (delegation) claim, rather than
 // letting each handler fail with its own wording after the work has started.
 //
 // The role WIRING methods (CreateRole, UpdateRole, AddRolePermissions,

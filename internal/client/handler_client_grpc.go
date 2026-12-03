@@ -636,7 +636,7 @@ func clientActorUserUUID(ctx context.Context) (uuid.UUID, error) {
 
 // clientMutationActor resolves who CreateClient/UpdateClient act as.
 //
-// A HUMAN actor (the signed on_behalf_of user) is resolved exactly as before
+// A HUMAN actor (the delegating user of an RFC 8693 act token) is resolved as before
 // and stays the default. The single sanctioned exception is a SERVICE principal
 // provisioning a machine identity — the AWS service-linked pattern: the
 // orchestrator must be able to mint credentials for the services it manages

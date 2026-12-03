@@ -75,7 +75,7 @@ func GRPCActorUUID(ctx context.Context, operation string) (uuid.UUID, error) {
 
 // GRPCPrincipal is the verified principal behind a gRPC call when a HUMAN actor
 // is not required: either a user actor (User != nil, resolved from the signed
-// on_behalf_of claim exactly like GRPCActor) or a bare SERVICE principal
+// act delegation exactly like GRPCActor) or a bare SERVICE principal
 // (ServiceName != "", the token's `svc` claim). Exactly one of the two is set.
 type GRPCPrincipal struct {
 	User        *authctx.AuthUser

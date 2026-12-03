@@ -34,7 +34,7 @@ This document is the conceptual entry point for **maintainerd-auth**. Read this 
 
 Key characteristics:
 
-- **One instance = one tenant.** There is no multi-tenancy within a single running process. Each organization gets their own isolated deployment.
+- **Multi-tenant.** One instance serves many tenants, each on its own login subdomain (`{tenant}.identity…`), with its own users, clients, identity providers and settings. The system tenant operates the instance. See [Multi-Tenancy](./features/multi-tenancy.md).
 - **Standalone or ecosystem.** It can run as an independent auth microservice inside any stack, or be provisioned and managed by the **maintainerd-core** control plane (see [Deployment Modes](#deployment-modes)).
 - **Pluggable identity providers.** Authentication can be handled by the built-in provider or delegated to any external provider (Google, GitHub, Cognito, Auth0, etc.).
 - **Multiple applications.** A single tenant can register many clients (apps) across one or more identity providers, sharing the tenant's users, roles, and settings.
@@ -70,8 +70,8 @@ The service exposes two completely isolated HTTP servers on different ports. The
 
 | Port | Name | Access | Consumer | Purpose |
 |---|---|---|---|---|
-| `:8080` | Internal / Admin | VPN-only | **maintainerd-auth-console** | Administrative management of the entire auth instance: tenant config, users, roles, permissions, clients, identity providers, templates, security settings. Has its own private login endpoint for admin users. |
-| `:8081` | Public / Identity | Internet | **maintainerd-auth-identity** | End-user flows: login, registration, password reset, token refresh, user self-service. Used as the redirect target in OAuth flows (`redirect_uri`). |
+| `:8080` | Internal / Admin | VPN-only | **console** (`web/console`) | Administrative management of the entire auth instance: tenant config, users, roles, permissions, clients, identity providers, templates, security settings. Has its own private login endpoint for admin users. |
+| `:8081` | Public / Identity | Internet | **identity** (`web/identity`) | End-user flows: login, registration, password reset, token refresh, user self-service. Used as the redirect target in OAuth flows (`redirect_uri`). |
 
 These two ports have nothing to do with each other beyond accessing the same data store. A request that arrives on `:8080` is never routed through any `:8081` handler and vice versa.
 
@@ -79,7 +79,7 @@ These two ports have nothing to do with each other beyond accessing the same dat
 
 ## Frontends
 
-### maintainerd-auth-console (port 8080)
+### Console — `web/console` (port 8080)
 
 The admin frontend. Used by the operator of the auth instance to manage everything: create and configure identity providers, clients, roles, permissions, users, templates, and security settings. Equivalent to the AWS Cognito or Auth0 management dashboard.
 
@@ -87,7 +87,7 @@ On boot, it calls `GET :8080/tenant/` to retrieve the system tenant and verify i
 
 Access is VPN-only. Admin users log in through a private login endpoint on port 8080 itself.
 
-### maintainerd-auth-identity (port 8081)
+### Identity — `web/identity` (port 8081)
 
 The public-facing identity frontend. This is the login and registration page that end-users interact with — the equivalent of Google's sign-in page. Applications redirect their users here to authenticate, then receive the user back at their `redirect_uri`.
 
@@ -148,7 +148,7 @@ Everything in the system lives under the tenant. The tenant record holds the ins
 
 The tenant also owns instance-wide concerns: IP restrictions, email and SMS delivery, branding for the admin console, rate limits, audit configuration, webhooks, and maintenance mode.
 
-The system tenant (`is_system = true`) cannot be deleted and contains the admin users who operate the auth console (port 8080), linked via `tenant_members`. It has a default built-in identity provider and a default client identifying the `maintainerd-auth-console` frontend.
+The system tenant (`is_system = true`) cannot be deleted and contains the admin users who operate the auth console (port 8080), linked via `tenant_members`. It has a default built-in identity provider and a default client identifying the console frontend (`web/console`).
 
 ---
 
@@ -199,7 +199,7 @@ A client holds:
 - A `secret` (for confidential clients).
 - A `config` JSONB for provider-specific settings.
 
-The system tenant's built-in IDP has at least one pre-seeded client that represents **maintainerd-auth-console** (the admin frontend on port 8080).
+The system tenant's built-in IDP has at least one pre-seeded client that represents **console** (`web/console`) (the admin frontend on port 8080).
 
 ---
 
@@ -372,7 +372,7 @@ The service issues three types of JWT:
 |---|---|---|
 | Access token | 15 minutes | Authorizes API requests. Short-lived by design. |
 | ID token | 1 hour | Carries user identity claims for the client application. |
-| Refresh token | 7 days | Exchanges for a new access/id token pair without re-authentication. |
+| Refresh token | 30 days (tenant token policy `refresh_token_ttl_days`) | Exchanges for a new access/id token pair without re-authentication. |
 
 All tokens are signed with RSA-256 using a minimum 2048-bit key pair. The key pair is loaded from environment variables at startup and is the same key used for both ports.
 
@@ -389,7 +389,7 @@ Refresh tokens are hashed before storage in `user_tokens` and are bound to the c
 | | Admin users | External / end users |
 |---|---|---|
 | **Port** | `:8080` | `:8081` |
-| **Frontend** | maintainerd-auth-console | maintainerd-auth-identity |
+| **Frontend** | console (`web/console`) | identity (`web/identity`) |
 | **Linked via** | `tenant_members` | `user_identities` |
 | **Purpose** | Manage the auth instance | Authenticate into developer apps |
 
@@ -409,8 +409,8 @@ The following are known gaps between the intended design and the current impleme
 | `sms_config` table | Done | Migration 006, model `SMSConfig`. |
 | `branding` table | Done | Migration 003, model `Branding`. Tenant-level admin console branding. |
 | `webhook_endpoints` table | Done | Migration 007, model `WebhookEndpoint`, dispatcher, HMAC delivery, retry, and IAM invalidation events. |
-| OIDC provider (JWKS + discovery) | In progress | `/.well-known/jwks.json` and `/.well-known/openid-configuration` on port 8081. See [OAuth 2.0 & OpenID Connect](./features/oauth2-oidc.md). |
-| Frontend init endpoint | In progress | `GET /tenant/{identifier}/config` on port 8081. See [Multi-Tenancy](./features/multi-tenancy.md). |
-| Health and readiness endpoints | Planned | `/healthz` and `/readyz` on both ports. |
-| CORS on public port | Planned | Required for browser-based clients on port 8081. |
+| OIDC provider (JWKS + discovery) | Done | `/.well-known/jwks.json` and `/.well-known/openid-configuration` on port 8081. See [OAuth 2.0 & OpenID Connect](./features/oauth2-oidc.md). |
+| Frontend init endpoint | Done | `GET /tenant/{name}` on port 8081. See [Multi-Tenancy](./features/multi-tenancy.md). |
+| Health and readiness endpoints | Done | `/healthz`, `/readyz`, `/livez` on every port. |
+| CORS on public port | Done | Origins of registered redirect URIs plus `cors_origin_uri` rows; see [Clients](./features/clients.md). |
 | gRPC layer | Active | Setup and tenant management services are exposed over gRPC for private service-to-service use. |

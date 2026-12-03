@@ -325,7 +325,7 @@ func effectiveClientConfig(c *Client) datatypes.JSON {
 	if len(c.ResponseTypes) > 0 {
 		raw["response_types"] = []string(c.ResponseTypes)
 	}
-	// An empty allowlist is meaningful ("every scope"), so it is emitted as [] rather
+	// An empty allowlist is meaningful (the baseline OIDC scopes), so it is emitted as [] rather
 	// than omitted — omitting it would read as "not configured yet".
 	// A nil pq.StringArray marshals to null, which consumers read as absent, so
 	// normalize it to an empty array.

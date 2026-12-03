@@ -38,7 +38,7 @@ func (r *emailConfigRepository) WithTx(tx *gorm.DB) EmailConfigRepository {
 // Returns nil, nil when no record exists.
 func (r *emailConfigRepository) FindByTenantID(tenantID int64) (*EmailConfig, error) {
 	var config EmailConfig
-	err := r.DB().Where("tenant_id = ?", tenantID).First(&config).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&config).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

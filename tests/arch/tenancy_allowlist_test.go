@@ -11,12 +11,6 @@ const (
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
 	"internal/authn/handler_account_link.go: Confirm",
-	"internal/notifier/handler_email_config.go: Get",
-	"internal/notifier/handler_email_config.go: Status",
-	"internal/notifier/handler_email_config.go: Update",
-	"internal/notifier/handler_sms_config.go: Get",
-	"internal/notifier/handler_sms_config.go: Status",
-	"internal/notifier/handler_sms_config.go: Update",
 	"internal/oauth/handler_authorize.go: Authorize",
 	"internal/oauth/handler_authorize.go: ContinueAuthorize",
 	"internal/oauth/handler_callback.go: BrokerResume",
@@ -189,8 +183,6 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/mfa/repository_webauthn_challenge.go: webAuthnChallengeRepository.Consume", pending},
 	{"internal/mfa/repository_webauthn_challenge.go: webAuthnChallengeRepository.DeleteExpired", pending},
 	{"internal/mfa/repository_webauthn_challenge.go: webAuthnChallengeRepository.Store", pending},
-	{"internal/notifier/repository_email_config.go: emailConfigRepository.FindByTenantID", pending},
-	{"internal/notifier/repository_sms_config.go: smsConfigRepository.FindByTenantID", pending},
 	{"internal/oauth/repository_auth_code.go: oauthAuthorizationCodeRepository.DeleteExpired", pending},
 	{"internal/oauth/repository_auth_code.go: oauthAuthorizationCodeRepository.FindByCodeHash", pending},
 	{"internal/oauth/repository_auth_code.go: oauthAuthorizationCodeRepository.MarkUsed", pending},

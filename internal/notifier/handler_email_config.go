@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // EmailConfigHandler handles tenant email delivery configuration endpoints.
@@ -22,7 +22,7 @@ func NewEmailConfigHandler(emailConfigService EmailConfigService) *EmailConfigHa
 //
 // GET /email-config
 func (h *EmailConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -42,7 +42,7 @@ func (h *EmailConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
 //
 // GET /email-config/status
 func (h *EmailConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -65,7 +65,7 @@ func (h *EmailConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
 //
 // PUT /email-config
 func (h *EmailConfigHandler) Update(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

@@ -38,7 +38,7 @@ func (r *smsConfigRepository) WithTx(tx *gorm.DB) SMSConfigRepository {
 // nil, nil when no record exists.
 func (r *smsConfigRepository) FindByTenantID(tenantID int64) (*SMSConfig, error) {
 	var config SMSConfig
-	err := r.DB().Where("tenant_id = ?", tenantID).First(&config).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&config).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

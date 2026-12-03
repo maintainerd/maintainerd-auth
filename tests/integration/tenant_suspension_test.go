@@ -46,8 +46,11 @@ func regularTenant(t *testing.T, op, slug string) (tenantUUID, consoleClient, us
 	require.NoError(t, env.DB.Raw(`SELECT identifier FROM clients WHERE tenant_id = ? AND is_system AND name = ?`,
 		tenantID, shared.SystemClientNameAuthConsole).Scan(&consoleClient).Error)
 	require.NotEmpty(t, consoleClient)
-	require.NoError(t, env.DB.Exec(`UPDATE users SET is_email_verified = true, email_verified_at = now(), force_password_change = false WHERE tenant_id = ? AND username = ?`,
-		tenantID, username).Error)
+	// The operator's account in the tenant carries no password (MTN-006); the
+	// fixture gives it the root account's hash instead of a set-password email.
+	require.NoError(t, env.DB.Exec(`UPDATE users SET is_email_verified = true, email_verified_at = now(), force_password_change = false,
+		password = (SELECT password FROM users WHERE user_uuid = ?) WHERE tenant_id = ? AND username = ?`,
+		userUUID, tenantID, username).Error)
 	return tn.UUID, consoleClient, username, password
 }
 

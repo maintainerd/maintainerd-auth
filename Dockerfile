@@ -93,6 +93,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
 
 USER m9d
 
-# tini is PID 1: reaps zombies and forwards SIGTERM to the backend, which drains
-# all four HTTP servers gracefully (30s) before exiting.
+# tini is PID 1: reaps zombies and forwards SIGTERM to the backend, which turns
+# readiness to 503, waits SHUTDOWN_DELAY_SECONDS, drains the HTTP servers (30s)
+# and the gRPC server (25s), stops the event workers, then exits.
 ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/auth"]

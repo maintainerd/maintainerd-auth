@@ -28,6 +28,10 @@ type Relay struct {
 
 	wg     sync.WaitGroup
 	stopCh chan struct{}
+	// ctx is cancelled by Shutdown so in-flight deliveries abort instead of
+	// running to their own timeouts (PLT-021); unfinished rows are re-claimed.
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 // NewRelay creates a new outbox relay.
@@ -42,6 +46,7 @@ func NewRelay(
 		deliverBroker:  deliverBroker,
 		stopCh:         make(chan struct{}),
 	}
+	r.ctx, r.cancel = context.WithCancel(context.Background())
 
 	r.wg.Add(1)
 	go r.runLoop()
@@ -79,7 +84,7 @@ func (r *Relay) loop() {
 		case <-r.stopCh:
 			return
 		case <-ticker.C:
-			r.processBatch(context.Background())
+			r.processBatch(r.ctx)
 		}
 	}
 }
@@ -160,5 +165,6 @@ func (r *Relay) deliverOne(ctx context.Context, row *Outbox) {
 // Shutdown stops the relay loop and waits for in-flight deliveries.
 func (r *Relay) Shutdown() {
 	close(r.stopCh)
+	r.cancel()
 	r.wg.Wait()
 }

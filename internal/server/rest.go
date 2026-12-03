@@ -121,7 +121,7 @@ func StartRESTServer(application *Application) error {
 	select {
 	case <-quit:
 		slog.Info("Shutdown signal received, draining connections...")
-		draining.Store(true) // readiness answers 503 from here on (PLT-021)
+		beginDrain(time.Duration(config.ShutdownDelaySeconds) * time.Second)
 	case err := <-listenErr:
 		return fmt.Errorf("server listen failed: %w", err)
 	}

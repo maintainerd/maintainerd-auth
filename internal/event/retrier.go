@@ -44,6 +44,9 @@ type BackgroundRetrier struct {
 	retryRepo  DeliveryHistoryRetrier
 	stopCh     chan struct{}
 	wg         sync.WaitGroup
+	// Cancelled by Shutdown so in-flight retries abort (PLT-021).
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 // NewBackgroundRetrier creates a new background retrier.
@@ -56,6 +59,7 @@ func NewBackgroundRetrier(
 		retryRepo:  retryRepo,
 		stopCh:     make(chan struct{}),
 	}
+	r.ctx, r.cancel = context.WithCancel(context.Background())
 	r.wg.Add(1)
 	go r.runLoop()
 	return r
@@ -85,6 +89,7 @@ func (r *BackgroundRetrier) runLoop() {
 // Shutdown stops the retry loop and waits for an in-flight batch (PLT-021).
 func (r *BackgroundRetrier) Shutdown() {
 	close(r.stopCh)
+	r.cancel()
 	r.wg.Wait()
 }
 
@@ -97,7 +102,7 @@ func (r *BackgroundRetrier) loop() {
 		case <-r.stopCh:
 			return
 		case <-ticker.C:
-			r.processRetries(context.Background())
+			r.processRetries(r.ctx)
 		}
 	}
 }

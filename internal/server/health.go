@@ -2,8 +2,10 @@ package server
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"sync/atomic"
+	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -19,6 +21,17 @@ type healthResponse struct {
 // draining is set when shutdown starts, so load balancers stop routing here
 // while in-flight requests finish.
 var draining atomic.Bool
+
+// beginDrain makes readiness answer 503, then waits delay before the caller
+// closes the listeners, so load balancers stop routing here first and
+// in-flight clients are not refused (PLT-021, SHUTDOWN_DELAY_SECONDS).
+func beginDrain(delay time.Duration) {
+	draining.Store(true)
+	if delay > 0 {
+		slog.Info("waiting for load balancers to drain before closing listeners", "delay", delay)
+		time.Sleep(delay)
+	}
+}
 
 type dependencyStatus struct {
 	Database string `json:"database"`

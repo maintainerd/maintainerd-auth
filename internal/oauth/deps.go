@@ -37,6 +37,7 @@ type Tenant struct {
 	IsSystem   bool
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	DeletedAt  gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (Tenant) TableName() string { return "tenants" }
@@ -63,6 +64,7 @@ type IdentityProvider struct {
 	Tenant               *Tenant `gorm:"foreignKey:TenantID;references:TenantID"`
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
+	DeletedAt            gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (IdentityProvider) TableName() string { return "identity_providers" }
@@ -140,6 +142,7 @@ type Service struct {
 	ServiceID int64
 	Name      string
 	Status    string
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (Service) TableName() string { return "services" }

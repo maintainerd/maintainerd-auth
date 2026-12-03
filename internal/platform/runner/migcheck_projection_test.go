@@ -32,25 +32,7 @@ import (
 // projectionDebt lists projections that still fail the checks below, each owned
 // by an open ticket. Remove an entry when its fix lands; never add one to
 // silence a new failure.
-var projectionDebt = map[string]string{
-	"authn.Client.identity_provider_id":  "DAT-019 (authn fixer): clients has no identity_provider_id",
-	"authn.Client.parse":                 "DAT-019 (authn fixer): ConnectedProviders relation has no valid foreign key",
-	"authn.ClientIdentityProvider.parse": "DAT-019 (authn fixer): IdentityProvider relation has no valid foreign key",
-	// Soft-delete scope missing (DAT-004). The oauth.ClientURI entry was fixed;
-	// the rest sit in packages other fixers own or need their readers checked.
-	"authn.IdentityProvider.DeletedAt":  "DAT-004 open",
-	"authn.Invite.DeletedAt":            "DAT-004 open",
-	"authn.Tenant.DeletedAt":            "DAT-004 open",
-	"authn.User.DeletedAt":              "DAT-004 open",
-	"client.API.DeletedAt":              "DAT-004 open",
-	"client.Branding.DeletedAt":         "DAT-004 open",
-	"client.IdentityProvider.DeletedAt": "DAT-004 open",
-	"client.Tenant.DeletedAt":           "DAT-004 open",
-	"client.User.DeletedAt":             "DAT-004 open",
-	"oauth.IdentityProvider.DeletedAt":  "DAT-004 open",
-	"oauth.Service.DeletedAt":           "DAT-004 open",
-	"oauth.Tenant.DeletedAt":            "DAT-004 open",
-}
+var projectionDebt = map[string]string{}
 
 // TestProjectionsMatchSchema maps every struct with a TableName() against the
 // migrated schema (DAT-019, DAT-004): every mapped column must exist, and a

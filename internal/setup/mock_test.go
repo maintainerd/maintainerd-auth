@@ -336,6 +336,8 @@ func (m *mockUserRepo) FindByUsernameAndTenantID(username string, tenantID int64
 	}
 	return nil, nil
 }
+func (m *mockUserRepo) FindByUUIDIncludingDeleted(uuid.UUID) (*User, error) { return nil, nil }
+
 func (m *mockUserRepo) FindByPhoneAndTenantID(phone string, tenantID int64) (*User, error) {
 	if m.findByPhoneFn != nil {
 		return m.findByPhoneFn(phone)

@@ -102,10 +102,20 @@ func TestBuildSPA_APIMountAndStrip(t *testing.T) {
 	control := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { sawControl = r.URL.Path })
 	data := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { sawData = r.URL.Path })
 
+	var sawPrefix string
 	h := buildSPA(newTestFS(), nil, []mount{
 		{pattern: "/api/", handler: control},
-		{pattern: "/public-api/", strip: "/public-api", handler: data},
+		{pattern: "/public-api/", strip: "/public-api", handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			sawPrefix = r.Header.Get("X-Forwarded-Prefix")
+			data.ServeHTTP(w, r)
+		})},
 	})
+	defer func() {
+		// TOK-012: the stripped prefix reaches the API for DPoP htu matching.
+		if sawPrefix != "/public-api" {
+			t.Errorf("X-Forwarded-Prefix = %q, want /public-api", sawPrefix)
+		}
+	}()
 
 	do(t, h, http.MethodGet, "/api/v1/tenants")
 	if sawControl != "/api/v1/tenants" {

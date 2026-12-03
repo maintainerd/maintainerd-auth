@@ -46,7 +46,9 @@ func buildFramedSPA(static fs.FS, configJS []byte, mounts []mount, frameAncestor
 	for _, m := range mounts {
 		h := m.handler
 		if m.strip != "" {
-			h = http.StripPrefix(m.strip, h)
+			h = withForwardedPrefix(m.strip, http.StripPrefix(m.strip, h))
+		} else {
+			h = withForwardedPrefix("", h)
 		}
 		mux.Handle(m.pattern, h)
 	}
@@ -64,6 +66,19 @@ func buildFramedSPA(static fs.FS, configJS []byte, mounts []mount, frameAncestor
 
 	mux.Handle("/", spaFiles(static, frameAncestors))
 	return mux
+}
+
+// withForwardedPrefix reports the stripped prefix to the API, so a DPoP proof
+// signed for the URL the browser called still matches its htu (TOK-012). A
+// client-sent value is never passed on; "" removes it.
+func withForwardedPrefix(prefix string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del("X-Forwarded-Prefix")
+		if prefix != "" {
+			r.Header.Set("X-Forwarded-Prefix", prefix)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // identityFrameAncestors lets the identity SPA be framed by itself and by the

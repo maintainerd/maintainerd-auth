@@ -30,4 +30,15 @@ func TestDPoPPublicURL(t *testing.T) {
 	assert.Equal(t, "https://identity.example.com"+path, DPoPPublicURL(req("identity.example.com"), path))
 	assert.Equal(t, "https://api.example.com"+path, DPoPPublicURL(req("api.example.com"), path))
 	assert.Equal(t, "https://api.example.com"+path, DPoPPublicURL(req("evil.example.net"), path))
+
+	// TOK-012: the console reaches the data plane under /public-api/, which the
+	// same-origin proxy strips and reports in X-Forwarded-Prefix.
+	prefixed := func(host, prefix string) *http.Request {
+		r := req(host)
+		r.Header.Set("X-Forwarded-Prefix", prefix)
+		return r
+	}
+	assert.Equal(t, "https://console.example.com/public-api"+path, DPoPPublicURL(prefixed("console.example.com", "/public-api/"), path))
+	assert.Equal(t, "https://api.example.com"+path, DPoPPublicURL(prefixed("api.example.com", "/public-api"), path), "only a frontend host's proxy is trusted")
+	assert.Equal(t, "https://console.example.com"+path, DPoPPublicURL(prefixed("console.example.com", "//evil.example.net"), path))
 }

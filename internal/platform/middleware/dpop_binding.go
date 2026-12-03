@@ -50,8 +50,21 @@ func DPoPPublicURL(r *http.Request, path string) string {
 		if u, err := url.Parse(base); err == nil && u.Scheme != "" {
 			base = u.Scheme + "://" + r.Host
 		}
+		// A frontend host may reach the API under a stripped prefix (the
+		// console's /public-api/); the browser signed the URL it called (TOK-012).
+		base += forwardedPrefix(r)
 	}
 	return base + path
+}
+
+// forwardedPrefix is the X-Forwarded-Prefix the same-origin proxy set when it
+// stripped a path prefix, or "" when absent or not a plain path.
+func forwardedPrefix(r *http.Request) string {
+	p := strings.TrimRight(strings.TrimSpace(r.Header.Get("X-Forwarded-Prefix")), "/")
+	if p == "" || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.ContainsAny(p, "?#\\ ") || strings.Contains(p, "..") {
+		return ""
+	}
+	return p
 }
 
 func ConfigureDPoPBinding(validator DPoPBindingValidator, requestURL func(*http.Request) string) {

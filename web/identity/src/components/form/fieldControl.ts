@@ -58,4 +58,4 @@ export function fieldControlProps(
 }
 
 /** The class a control adds while invalid. One definition, every field. */
-export const FIELD_INVALID_CONTROL_CLASS = "border-destructive focus-visible:ring-destructive/20"
+export const FIELD_INVALID_CONTROL_CLASS = "border-destructive focus-visible:ring-destructive"

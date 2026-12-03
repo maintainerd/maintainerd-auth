@@ -109,7 +109,7 @@ export function FormScopeField({
           placeholder={placeholder}
           disabled={disabled}
           onChange={(e) => onValueChange(e.target.value)}
-          className={cn("flex-1", shownError && "border-red-500 focus-visible:ring-red-500/20")}
+          className="flex-1"
           aria-invalid={shownError ? "true" : "false"}
           aria-describedby={
             shownError ? `${fieldId}-error` : description ? `${fieldId}-description` : undefined

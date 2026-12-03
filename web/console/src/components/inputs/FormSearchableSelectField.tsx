@@ -137,10 +137,7 @@ export function FormSearchableSelectField({
               error ? `${fieldId}-error` : description ? `${fieldId}-description` : undefined
             }
             disabled={disabled}
-            className={cn(
-              "w-full justify-between",
-              error && "border-red-500 focus-visible:ring-red-500/20",
-            )}
+            className="w-full justify-between"
           >
             <span className={cn("truncate", !selected && "text-muted-foreground")}>
               {renderValue

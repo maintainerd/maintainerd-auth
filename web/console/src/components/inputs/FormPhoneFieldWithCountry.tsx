@@ -153,10 +153,8 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
                 role="combobox"
                 aria-expanded={open}
                 disabled={disabled}
-                className={cn(
-                  "rounded-r-none border-r-0 w-[100px] shrink-0 justify-between gap-1.5 focus:z-10",
-                  error && "border-red-500"
-                )}
+                className="rounded-r-none border-r-0 w-[100px] shrink-0 justify-between gap-1.5 focus:z-10"
+                aria-invalid={error ? "true" : undefined}
               >
                 <span className="text-base leading-none">{selectedCountry.flag}</span>
                 <span className="text-sm">{selectedCountry.dial}</span>
@@ -193,10 +191,7 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
             data-md-phone-local-input
             ref={inputRef}
             id={fieldId}
-            className={cn(
-              "rounded-l-none flex-1",
-              error && "border-red-500 focus-visible:ring-red-500/20"
-            )}
+            className="rounded-l-none flex-1"
             value={localFormatted}
             onChange={handlePhoneChange}
             onBlur={onBlur}

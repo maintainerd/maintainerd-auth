@@ -535,6 +535,17 @@ html[data-console-theme="active"] [data-md-phone-local-input] {
   border-radius: 0 var(--md-input-radius) var(--md-input-radius) 0 !important;
 }
 
+/* State rules (UIX-203). The resting rules above use !important, so without
+   these the primitives' focus and invalid borders never show. Higher
+   specificity than the resting rules; invalid is last so it wins over focus. */
+html[data-console-theme="active"] :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], [data-md-input-button], [data-md-date-picker-trigger], [data-md-phone-country-trigger]):focus-visible {
+  border-color: var(--ring) !important;
+}
+
+html[data-console-theme="active"] :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], [data-md-input-button], [data-md-date-picker-trigger], [data-md-phone-country-trigger])[aria-invalid="true"] {
+  border-color: var(--destructive) !important;
+}
+
 html[data-console-theme="active"] [data-slot="select-content"],
 html[data-console-theme="active"] [data-slot="popover-content"],
 html[data-console-theme="active"] [data-slot="dropdown-menu-content"] {

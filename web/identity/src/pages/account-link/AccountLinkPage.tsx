@@ -4,14 +4,12 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import LoginLayout from '@/components/layout/LoginLayout'
-import { fetchAccount, confirmAccountLink, resumeBrokerSession } from '@/services/api/auth'
+import { fetchAccount, fetchAccountLink, confirmAccountLink, resumeBrokerSession } from '@/services/api/auth'
 import { useToast } from '@/hooks/useToast'
 
 export default function AccountLinkPage() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') ?? ''
-  const provider = searchParams.get('provider') ?? ''
-  const email = searchParams.get('email') ?? ''
   const brokerSession = searchParams.get('broker_session') ?? ''
 
   const { showError } = useToast()
@@ -23,6 +21,17 @@ export default function AccountLinkPage() {
     queryFn: fetchAccount,
     retry: false,
   })
+
+  // The upstream identity is read over a call bound to this browser, never
+  // from the URL (IDP-003). It fails in any other browser.
+  const { data: link, isError: linkError } = useQuery({
+    queryKey: ['account-link', token],
+    queryFn: () => fetchAccountLink(token),
+    enabled: !!token,
+    retry: false,
+  })
+  const provider = link?.provider ?? ''
+  const email = link?.email ?? ''
 
   const linkMutation = useMutation({
     mutationFn: async () => {
@@ -47,13 +56,15 @@ export default function AccountLinkPage() {
     },
   })
 
-  if (!token || !brokerSession) {
+  if (!token || !brokerSession || linkError) {
     return (
       <LoginLayout>
         <div className="max-w-md mx-auto pt-12 px-4 text-center">
           <AlertCircle className="h-12 w-12 mx-auto mb-4 text-destructive" />
           <h1 className="text-xl font-semibold mb-2">Invalid Link</h1>
-          <p className="text-muted-foreground mb-6">This account link URL is incomplete or has expired.</p>
+          <p className="text-muted-foreground mb-6">
+            This account link has expired or was opened in a different browser. Open it in the browser where you signed in with the provider.
+          </p>
           <Button variant="outline" asChild>
             <a href="/login">
               <ArrowLeft className="h-4 w-4 mr-2" />Back to sign in
@@ -92,7 +103,13 @@ export default function AccountLinkPage() {
           Link your {providerLabel} account
         </h1>
         <p className="text-center text-muted-foreground mb-8">
-          Your <span className="font-medium text-foreground">{providerLabel}</span> account uses{' '}
+          Your <span className="font-medium text-foreground">{providerLabel}</span> account
+          {link?.display_name && (
+            <>
+              {' '}(<span className="font-medium text-foreground">{link.display_name}</span>)
+            </>
+          )}{' '}
+          uses{' '}
           {email && (
             <>
               <span className="font-medium text-foreground">{email}</span>{' '}

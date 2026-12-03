@@ -92,6 +92,12 @@ func (a *accountLinkVerifierAdapter) FindConfirmedLink(token string) (int64, boo
 	return req.ExistingUserID, true, nil
 }
 
+// BindLinkToBrowser stores the broker sign-in's binding hash on the pending
+// link request (IDP-003).
+func (a *accountLinkVerifierAdapter) BindLinkToBrowser(token, bindingHash string) error {
+	return a.repo.BindToBrowser(token, bindingHash)
+}
+
 // ConsumeConfirmedLink marks a confirmed link token used so it is single-use at
 // the broker-resume step. Returns true when THIS call performed the transition
 // (RowsAffected 1); false means it was already used/expired — the caller treats

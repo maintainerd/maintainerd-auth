@@ -26,11 +26,14 @@ type AccountLinkRequest struct {
 	ProviderClaims         datatypes.JSON `gorm:"column:provider_claims;type:jsonb;not null;default:'{}'"`
 	Status                 string         `gorm:"column:status;type:varchar(20);not null;default:'pending'"`
 	ConfirmationToken      string         `gorm:"column:confirmation_token;type:varchar(255);not null;uniqueIndex"`
-	IPAddress              *string        `gorm:"column:ip_address"`
-	ExpiresAt              time.Time      `gorm:"column:expires_at;not null"`
-	ConfirmedAt            *time.Time     `gorm:"column:confirmed_at"`
-	RejectedAt             *time.Time     `gorm:"column:rejected_at"`
-	CreatedAt              time.Time      `gorm:"column:created_at;not null;autoCreateTime"`
+	// BrowserBindingHash: only the browser that started the sign-in which
+	// raised this request may read or confirm it (IDP-003).
+	BrowserBindingHash *string    `gorm:"column:browser_binding_hash"`
+	IPAddress          *string    `gorm:"column:ip_address"`
+	ExpiresAt          time.Time  `gorm:"column:expires_at;not null"`
+	ConfirmedAt        *time.Time `gorm:"column:confirmed_at"`
+	RejectedAt         *time.Time `gorm:"column:rejected_at"`
+	CreatedAt          time.Time  `gorm:"column:created_at;not null;autoCreateTime"`
 }
 
 // TableName returns the database table name for AccountLinkRequest.

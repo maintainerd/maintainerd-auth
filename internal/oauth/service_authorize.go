@@ -96,6 +96,9 @@ type OAuthAuthorizeResult struct {
 	// ConsentChallenge is set when user consent is required. The frontend
 	// must redirect the user to the consent page.
 	ConsentChallenge string
+	// BrowserBinding is the raw secret StartBroker binds the sign-in to; the
+	// handler sets it as an httpOnly cookie (IDP-003).
+	BrowserBinding string
 }
 
 // OAuthConsentDecisionResult is the internal result from processing consent.

@@ -411,7 +411,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		tokenRevocationRepo:    r.tokenRevocationRepo,
 		wifService:             federation.NewWorkloadIdentityFederationService(db, r.wifRepo, newFederationExchangeAuditor(r.tokenExchangeRepo), federationAudienceVerifier{db: db}, newClientPermissionResolver(db), tokenMinter),
 		dataErasureService:     user.NewDataErasureService(r.dataErasureRequestRepo, userSvc),
-		accountLinkService:     authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo)),
+		accountLinkService:     authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db)),
 	}
 	// The erasure service emails the subject of an admin-requested erasure (IDP-019).
 	if m, ok := s.dataErasureService.(interface{ SetMailer(*gorm.DB) }); ok {

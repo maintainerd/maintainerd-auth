@@ -4947,6 +4947,30 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+  /account-link/{token}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Auth]
+      summary: Describe (Account Link)
+      operationId: authnAccountLinkDescribe
+      description: >-
+        The upstream identity a pending account link would attach (`provider`, `email`,
+        `display_name`, `expires_at`). Answered only to the browser that started the social
+        sign-in (its `__Host-broker_binding` cookie); 403 otherwise.
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
   /account-link/{token}/confirm:
     servers:
       - url: http://localhost:8081/api/v1
@@ -4961,6 +4985,7 @@ paths:
       tags: [Auth]
       summary: Confirm (Account Link)
       operationId: authnAccountLinkConfirm
+      description: Requires a session for the existing account and the broker binding cookie of the browser that started the social sign-in.
       responses:
         '2XX':
           description: Success

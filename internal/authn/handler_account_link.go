@@ -2,8 +2,10 @@ package authn
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
@@ -44,7 +46,7 @@ func (h *AccountLinkHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.service.Confirm(r.Context(), token, auth.User.UserID, auth.Tenant.TenantID)
+	result, err := h.service.Confirm(r.Context(), token, cookie.BrokerBindingValue(r), auth.User.UserID, auth.Tenant.TenantID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to confirm account link", err)
 		return
@@ -55,4 +57,38 @@ func (h *AccountLinkHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 		Provider: result.ProviderName,
 		Status:   "confirmed",
 	}, "Account linked successfully")
+}
+
+// AccountLinkDescriptionDTO is what the confirmation page shows about the
+// upstream identity.
+type AccountLinkDescriptionDTO struct {
+	Provider    string `json:"provider"`
+	Email       string `json:"email,omitempty"`
+	DisplayName string `json:"display_name,omitempty"`
+	ExpiresAt   string `json:"expires_at"`
+}
+
+// Describe returns the pending link's upstream identity to the browser that
+// started the sign-in (its broker binding cookie), so the link URL carries no
+// email or provider (IDP-003). No session is needed: the page shows it before
+// the user signs in to the existing account.
+//
+// GET /account-link/{token}
+func (h *AccountLinkHandler) Describe(w http.ResponseWriter, r *http.Request) {
+	token := chi.URLParam(r, "token")
+	if err := validateAccountLinkToken(token); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
+	d, err := h.service.Describe(r.Context(), token, cookie.BrokerBindingValue(r))
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to read account link", err)
+		return
+	}
+	resp.Success(w, AccountLinkDescriptionDTO{
+		Provider:    d.Provider,
+		Email:       d.Email,
+		DisplayName: d.DisplayName,
+		ExpiresAt:   d.ExpiresAt.UTC().Format(time.RFC3339),
+	}, "")
 }

@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // ConfigHandler handles HTTP requests for event configuration management.
@@ -37,7 +37,7 @@ type eventTypeResponseDTO struct {
 
 // ListEventTypes returns all active event types available for subscription.
 func (h *ConfigHandler) ListEventTypes(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -72,7 +72,7 @@ type tenantEventTypeRequestDTO struct {
 
 // GetTenantEventTypes returns per-tenant event type configurations.
 func (h *ConfigHandler) GetTenantEventTypes(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -89,7 +89,7 @@ func (h *ConfigHandler) GetTenantEventTypes(w http.ResponseWriter, r *http.Reque
 
 // SetTenantEventType enables or disables an event type for the tenant.
 func (h *ConfigHandler) SetTenantEventType(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

@@ -59,7 +59,7 @@ func (r *ipRestrictionRuleRepository) WithTx(tx *gorm.DB) IPRestrictionRuleRepos
 // FindByTenantID returns all IP restriction rules belonging to the given tenant.
 func (r *ipRestrictionRuleRepository) FindByTenantID(tenantID int64) ([]IPRestrictionRule, error) {
 	var rules []IPRestrictionRule
-	err := r.DB().Where("tenant_id = ?", tenantID).Find(&rules).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).Find(&rules).Error
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (r *ipRestrictionRuleRepository) FindByTenantID(tenantID int64) ([]IPRestri
 // filtered by status.
 func (r *ipRestrictionRuleRepository) FindByTenantIDAndStatus(tenantID int64, status string) ([]IPRestrictionRule, error) {
 	var rules []IPRestrictionRule
-	err := r.DB().Where("tenant_id = ? AND status = ?", tenantID, status).Find(&rules).Error
+	err := r.DB().Where("status = ?", status).Scopes(database.TenantScope(tenantID)).Find(&rules).Error
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (r *ipRestrictionRuleRepository) FindByTenantIDAndStatus(tenantID int64, st
 // filtered by rule type.
 func (r *ipRestrictionRuleRepository) FindByTenantIDAndType(tenantID int64, ruleType string) ([]IPRestrictionRule, error) {
 	var rules []IPRestrictionRule
-	err := r.DB().Where("tenant_id = ? AND type = ?", tenantID, ruleType).Find(&rules).Error
+	err := r.DB().Where("type = ?", ruleType).Scopes(database.TenantScope(tenantID)).Find(&rules).Error
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func (r *ipRestrictionRuleRepository) FindPaginated(filter IPRestrictionRuleRepo
 
 	// Apply filters
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	if filter.Type != nil {
 		query = query.Where("type = ?", *filter.Type)

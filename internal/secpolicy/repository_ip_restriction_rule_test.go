@@ -41,8 +41,8 @@ func TestIPRestrictionRuleRepository_FindByTenantID(t *testing.T) {
 func TestIPRestrictionRuleRepository_FindByTenantIDAndStatus(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		db, mock := newSecpolicyMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE .*tenant_id = \$1 AND status = \$2.*AND "ip_restriction_rules"\."deleted_at" IS NULL`).
-			WithArgs(int64(1), "active").
+		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE status = \$1 AND tenant_id = \$2 AND "ip_restriction_rules"\."deleted_at" IS NULL`).
+			WithArgs("active", int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"ip_restriction_rule_id", "ip_restriction_rule_uuid", "tenant_id", "type", "ip_address", "status"}).
 				AddRow(1, uuid.New(), 1, "allow", "1.2.3.4", "active"))
 
@@ -55,8 +55,8 @@ func TestIPRestrictionRuleRepository_FindByTenantIDAndStatus(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		db, mock := newSecpolicyMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE .*tenant_id = \$1 AND status = \$2`).
-			WithArgs(int64(1), "active").
+		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE status = \$1 AND tenant_id = \$2`).
+			WithArgs("active", int64(1)).
 			WillReturnError(assert.AnError)
 
 		_, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndStatus(1, "active")
@@ -68,8 +68,8 @@ func TestIPRestrictionRuleRepository_FindByTenantIDAndStatus(t *testing.T) {
 func TestIPRestrictionRuleRepository_FindByTenantIDAndType(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		db, mock := newSecpolicyMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE .*tenant_id = \$1 AND type = \$2.*AND "ip_restriction_rules"\."deleted_at" IS NULL`).
-			WithArgs(int64(1), "allow").
+		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE type = \$1 AND tenant_id = \$2 AND "ip_restriction_rules"\."deleted_at" IS NULL`).
+			WithArgs("allow", int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"ip_restriction_rule_id", "ip_restriction_rule_uuid", "tenant_id", "type", "ip_address", "status"}).
 				AddRow(1, uuid.New(), 1, "allow", "1.2.3.4", "active"))
 
@@ -82,8 +82,8 @@ func TestIPRestrictionRuleRepository_FindByTenantIDAndType(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		db, mock := newSecpolicyMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE .*tenant_id = \$1 AND type = \$2`).
-			WithArgs(int64(1), "allow").
+		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE type = \$1 AND tenant_id = \$2`).
+			WithArgs("allow", int64(1)).
 			WillReturnError(assert.AnError)
 
 		_, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndType(1, "allow")
@@ -125,11 +125,11 @@ func TestIPRestrictionRuleRepository_FindPaginated(t *testing.T) {
 		createdBy := int64(10)
 		updatedBy := int64(20)
 
-		mock.ExpectQuery(`SELECT count\(\*\) FROM "ip_restriction_rules" WHERE tenant_id = \$1 AND type = \$2 AND status IN \(\$3\) AND LOWER\(ip_address\) LIKE \$4 AND LOWER\(description\) LIKE \$5 AND created_by = \$6 AND updated_by = \$7 AND "ip_restriction_rules"\."deleted_at" IS NULL`).
-			WithArgs(tenantID, ruleType, "active", `%`+strings.ToLower(ipAddr)+`%`, `%`+strings.ToLower(desc)+`%`, createdBy, updatedBy).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM "ip_restriction_rules" WHERE type = \$1 AND status IN \(\$2\) AND LOWER\(ip_address\) LIKE \$3 AND LOWER\(description\) LIKE \$4 AND created_by = \$5 AND updated_by = \$6 AND tenant_id = \$7 AND "ip_restriction_rules"\."deleted_at" IS NULL`).
+			WithArgs(ruleType, "active", `%`+strings.ToLower(ipAddr)+`%`, `%`+strings.ToLower(desc)+`%`, createdBy, updatedBy, tenantID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE tenant_id = \$1 AND type = \$2 AND status IN \(\$3\) AND LOWER\(ip_address\) LIKE \$4 AND LOWER\(description\) LIKE \$5 AND created_by = \$6 AND updated_by = \$7 AND "ip_restriction_rules"\."deleted_at" IS NULL ORDER BY created_at DESC LIMIT \$8`).
-			WithArgs(tenantID, ruleType, "active", `%`+strings.ToLower(ipAddr)+`%`, `%`+strings.ToLower(desc)+`%`, createdBy, updatedBy, 10).
+		mock.ExpectQuery(`SELECT \* FROM "ip_restriction_rules" WHERE type = \$1 AND status IN \(\$2\) AND LOWER\(ip_address\) LIKE \$3 AND LOWER\(description\) LIKE \$4 AND created_by = \$5 AND updated_by = \$6 AND tenant_id = \$7 AND "ip_restriction_rules"\."deleted_at" IS NULL ORDER BY created_at DESC LIMIT \$8`).
+			WithArgs(ruleType, "active", `%`+strings.ToLower(ipAddr)+`%`, `%`+strings.ToLower(desc)+`%`, createdBy, updatedBy, tenantID, 10).
 			WillReturnRows(sqlmock.NewRows([]string{"ip_restriction_rule_id", "ip_restriction_rule_uuid", "tenant_id", "type", "ip_address", "status"}).
 				AddRow(1, uuid.New(), tenantID, ruleType, ipAddr, "active"))
 

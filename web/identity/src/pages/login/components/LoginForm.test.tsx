@@ -71,7 +71,7 @@ describe('LoginForm passwordless sign-in', () => {
     await user.type(screen.getByRole('textbox', { name: /email/i }), 'user@example.com')
     await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
 
-    expect(await screen.findByRole('button', { name: 'Sending sign-in link...' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Sending sign-in link…' })).toBeDisabled()
     expect(sendMagicLinkMock).toHaveBeenCalledWith('user@example.com', {
       clientId: 'identity',
     })

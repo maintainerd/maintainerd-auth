@@ -449,7 +449,7 @@ export default function WebhookAddOrUpdateForm() {
             </Button>
             <FormSubmitButton
               isSubmitting={isSubmitting || isLoading}
-              submittingText="Saving..."
+              submittingText="Saving…"
               submitText={submitButtonText}
             />
           </div>

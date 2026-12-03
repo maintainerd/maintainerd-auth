@@ -86,7 +86,7 @@ export default function OAuthConsentPage() {
                 onClick={() => decide(true)}
                 disabled={pending !== null}
               >
-                {pending === 'approve' ? 'Approving...' : 'Allow'}
+                {pending === 'approve' ? 'Approving…' : 'Allow'}
               </Button>
               <Button
                 variant="outline"
@@ -95,7 +95,7 @@ export default function OAuthConsentPage() {
                 disabled={pending !== null}
               >
                 <X className="mr-2 size-4" />
-                {pending === 'deny' ? 'Denying...' : 'Deny'}
+                {pending === 'deny' ? 'Denying…' : 'Deny'}
               </Button>
             </div>
           </>

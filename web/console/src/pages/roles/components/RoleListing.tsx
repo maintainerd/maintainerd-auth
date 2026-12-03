@@ -19,7 +19,7 @@ export function RoleListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       columns={roleColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search roles by name or description..."
+      searchPlaceholder="Search roles by name or description…"
       useData={useRoles}
       filterGroups={FILTER_GROUPS}
       onRowClick={(role) => navigate(`/roles/${role.role_id}`)}

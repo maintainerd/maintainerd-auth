@@ -256,7 +256,7 @@ export default function EmailTemplateForm() {
             <CardContent className="space-y-4">
               <FormTextareaField
                 label="HTML Content"
-                placeholder="Enter HTML email template..."
+                placeholder="Enter HTML email template…"
                 description="The HTML version of the email body."
                 rows={12}
                 disabled={isBusy}

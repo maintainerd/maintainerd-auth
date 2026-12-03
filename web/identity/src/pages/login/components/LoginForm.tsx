@@ -422,7 +422,7 @@ const LoginForm = () => {
         {isLoadingConnections && (
           <div className="auth-progress-panel flex items-center justify-center gap-2 rounded-md border p-3 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            <span>Loading sign-in methods...</span>
+            <span>Loading sign-in methods…</span>
           </div>
         )}
 
@@ -442,7 +442,7 @@ const LoginForm = () => {
                 ) : (
                   <ProviderIcon provider={connection.provider} className="mr-2 size-4" />
                 )}
-                {startingProvider === connection.identifier ? 'Redirecting...' : providerButtonLabel(connection)}
+                {startingProvider === connection.identifier ? 'Redirecting…' : providerButtonLabel(connection)}
               </Button>
             ))}
 
@@ -505,7 +505,7 @@ const LoginForm = () => {
             <FormSubmitButton
               isSubmitting={isSubmitting}
               submitText="Sign in"
-              submittingText="Signing in..."
+              submittingText="Signing in…"
               className="w-full"
             />
 
@@ -522,7 +522,7 @@ const LoginForm = () => {
                 ) : (
                   <Mail className="mr-2 size-4" />
                 )}
-                {isSendingMagicLink ? 'Sending sign-in link...' : 'Email me a sign-in link'}
+                {isSendingMagicLink ? 'Sending sign-in link…' : 'Email me a sign-in link'}
               </Button>
             )}
           </form>

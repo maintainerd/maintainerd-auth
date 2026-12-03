@@ -20,7 +20,7 @@ export function WebhookListing({ tableInCard }: { tableInCard?: boolean } = {}) 
       columns={webhookColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search webhooks by URL..."
+      searchPlaceholder="Search webhooks by URL…"
       useData={useWebhooksList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(webhook) =>

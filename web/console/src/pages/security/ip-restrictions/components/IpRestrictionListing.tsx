@@ -84,7 +84,7 @@ export function IpRestrictionListing({ tableInCard }: { tableInCard?: boolean } 
         columns={columns}
         defaultSort={DEFAULT_SORT}
         searchFields={SEARCH_FIELDS}
-        searchPlaceholder="Search IP rules by address or description..."
+        searchPlaceholder="Search IP rules by address or description…"
         useData={useIpRestrictionRules}
         filterGroups={FILTER_GROUPS}
         onCreate={handleCreate}

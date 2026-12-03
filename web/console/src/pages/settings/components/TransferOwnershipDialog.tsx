@@ -105,7 +105,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search members by name or email..."
+                placeholder="Search members by name or email…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
@@ -192,7 +192,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             className="gap-2"
           >
             {isLoading ? (
-              <>Transferring...</>
+              <>Transferring…</>
             ) : (
               <>
                 <ArrowRightLeft className="h-4 w-4" />

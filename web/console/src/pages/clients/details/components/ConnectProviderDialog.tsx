@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Building2, Link2, Search } from "lucide-react"
+import { Building2, Link2, Loader2, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -140,7 +140,7 @@ export function ConnectProviderDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
               <Input
-                placeholder="Search identity providers..."
+                placeholder="Search identity providers…"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="pl-8"
@@ -150,7 +150,7 @@ export function ConnectProviderDialog({
 
           <div className="max-h-[400px] overflow-y-auto rounded-md border divide-y">
             {isLoading ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">Loading identity providers...</div>
+              <div className="p-8 text-center text-sm text-muted-foreground">Loading identity providers…</div>
             ) : availableProviders.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
                 <Building2 className="size-5" />
@@ -184,8 +184,8 @@ export function ConnectProviderDialog({
           <Button onClick={handleSubmit} disabled={selectedProviderIds.length === 0 || isSubmitting}>
             {isSubmitting ? (
               <>
-                <Link2 className="mr-2 size-4 animate-spin" />
-                Connecting...
+                <Loader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
+                Connecting…
               </>
             ) : (
               <>

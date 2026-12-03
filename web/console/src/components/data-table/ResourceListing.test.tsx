@@ -35,7 +35,7 @@ describe("ResourceListing", () => {
         columns={COLUMNS}
         defaultSort={DEFAULT_SORT}
         searchFields={["name"]}
-        searchPlaceholder="Search..."
+        searchPlaceholder="Search…"
         useData={makeUseData({ rows: [{ id: "1", name: "Alice" }], total: 1 })}
         filterGroups={FILTER_GROUPS}
         onRowClick={onRowClick}
@@ -62,7 +62,7 @@ describe("ResourceListing", () => {
         columns={COLUMNS}
         defaultSort={DEFAULT_SORT}
         searchFields={["name"]}
-        searchPlaceholder="Search..."
+        searchPlaceholder="Search…"
         useData={makeUseData({ rows: [{ id: "1", name: "Bob" }], total: 1 })}
       />,
     )
@@ -78,11 +78,11 @@ describe("ResourceListing", () => {
         columns={COLUMNS}
         defaultSort={DEFAULT_SORT}
         searchFields={["name"]}
-        searchPlaceholder="Search..."
+        searchPlaceholder="Search…"
         useData={makeUseData({ rows: [], total: 0 })}
       />,
     )
-    const input = screen.getByPlaceholderText("Search...")
+    const input = screen.getByPlaceholderText("Search…")
     await user.type(input, "xyz")
     await waitFor(() => expect(screen.getByText("No results found")).toBeInTheDocument())
     const clearBtn = screen.getByRole("button", { name: /clear search & filters/i })

@@ -89,7 +89,7 @@ export default function EventRoutesPage({ standalone = true }: { standalone?: bo
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search event types by key, category, or description..."
+          placeholder="Search event types by key, category, or description…"
           className="pl-9"
         />
       </div>

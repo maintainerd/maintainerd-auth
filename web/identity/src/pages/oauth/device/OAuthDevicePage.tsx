@@ -88,10 +88,10 @@ export default function OAuthDevicePage() {
 
         <div className="flex items-center gap-2">
           <Button className="flex-1" onClick={() => submit(true)} disabled={pending !== null}>
-            {pending === 'approve' ? 'Approving...' : 'Approve'}
+            {pending === 'approve' ? 'Approving…' : 'Approve'}
           </Button>
           <Button variant="outline" className="flex-1" onClick={() => submit(false)} disabled={pending !== null}>
-            {pending === 'deny' ? 'Denying...' : 'Deny'}
+            {pending === 'deny' ? 'Denying…' : 'Deny'}
           </Button>
         </div>
       </div>

@@ -110,7 +110,7 @@ export function TenantSwitcher({
 
         <PopoverContent className="w-72 p-0" align="start">
           <Command>
-            <CommandInput placeholder="Search tenants..." />
+            <CommandInput placeholder="Search tenants…" />
             <CommandList>
               {tenantsLoading ? (
                 <div className="space-y-2 p-2">

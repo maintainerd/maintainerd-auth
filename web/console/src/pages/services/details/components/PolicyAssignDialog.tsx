@@ -161,7 +161,7 @@ export function PolicyAssignDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search policies..."
+                placeholder="Search policies…"
                 value={searchInput}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -173,7 +173,7 @@ export function PolicyAssignDialog({
           <div className="border rounded-lg max-h-[400px] overflow-y-auto">
             {isLoadingPolicies && (
               <div className="text-center py-8 text-muted-foreground text-sm">
-                Loading policies...
+                Loading policies…
               </div>
             )}
 
@@ -249,7 +249,7 @@ export function PolicyAssignDialog({
               className="gap-2"
             >
               {isLoading ? (
-                <>Assigning...</>
+                <>Assigning…</>
               ) : (
                 <>
                   <Plus className="h-4 w-4" />

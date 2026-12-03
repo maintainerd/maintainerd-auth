@@ -2853,7 +2853,7 @@ function InputsPreview({ tokens }: { tokens: Record<string, string> }) {
     >
       <div className="grid gap-4 md:grid-cols-2">
         <InputPreviewField label="Text" value="Maintainerd Console" style={inputStyle} />
-        <InputPreviewField label="Search" value="Search users..." icon={<Search className="size-4" />} style={hoverStyle} />
+        <InputPreviewField label="Search" value="Search users…" icon={<Search className="size-4" />} style={hoverStyle} />
         <InputPreviewField label="Email" value="admin@example.com" icon={<Mail className="size-4" />} style={inputStyle} />
         <InputPreviewField label="URL" value="https://auth.example.com" icon={<Globe2 className="size-4" />} style={inputStyle} />
         <InputPreviewField

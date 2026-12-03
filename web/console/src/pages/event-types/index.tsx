@@ -82,7 +82,7 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search event types by key, category, or description..."
+          placeholder="Search event types by key, category, or description…"
           className="pl-9"
         />
       </div>

@@ -23,7 +23,7 @@ export function ClientListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       columns={clientColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search clients by name or display name..."
+      searchPlaceholder="Search clients by name or display name…"
       useData={useClientsList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(client) => navigate(`/clients/${client.client_id}`)}

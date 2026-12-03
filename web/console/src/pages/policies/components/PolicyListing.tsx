@@ -21,7 +21,7 @@ export function PolicyListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       columns={policyColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search policies by name, description, or version..."
+      searchPlaceholder="Search policies by name, description, or version…"
       useData={usePoliciesList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(policy) => navigate(`/policies/${policy.policy_id}`)}

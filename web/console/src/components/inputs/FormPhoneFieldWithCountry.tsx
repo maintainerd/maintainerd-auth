@@ -163,7 +163,7 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
             </PopoverTrigger>
             <PopoverContent className="p-0 w-[200px]" align="start">
               <Command>
-                <CommandInput placeholder="Search countries..." />
+                <CommandInput placeholder="Search countries…" />
                 <CommandList>
                   <CommandEmpty>No country found</CommandEmpty>
                   <CommandGroup>

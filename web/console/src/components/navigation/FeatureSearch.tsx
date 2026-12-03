@@ -127,7 +127,7 @@ export function FeatureSearch({ className }: { className?: string }) {
             <CommandInput
               value={query}
               onValueChange={setQuery}
-              placeholder="Search features..."
+              placeholder="Search features…"
               autoFocus
             />
             <CommandList>

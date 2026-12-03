@@ -111,11 +111,11 @@ export default function SMSLoginPage() {
 
           {!otpSent ? (
             <Button className="w-full" onClick={handleSendCode} disabled={sending || !phone}>
-              {sending ? "Sending..." : "Send Code"}
+              {sending ? "Sending…" : "Send Code"}
             </Button>
           ) : (
             <Button className="w-full" onClick={handleVerify} disabled={verifying || code.length < 6}>
-              {verifying ? "Verifying..." : "Verify & Sign In"}
+              {verifying ? "Verifying…" : "Verify & Sign In"}
             </Button>
           )}
 

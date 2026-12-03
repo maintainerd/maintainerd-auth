@@ -155,7 +155,7 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
               Cancel
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? 'Saving...' : rule ? 'Update' : 'Add Rule'}
+              {isLoading ? 'Saving…' : rule ? 'Update' : 'Add Rule'}
             </Button>
           </DialogFooter>
         </form>

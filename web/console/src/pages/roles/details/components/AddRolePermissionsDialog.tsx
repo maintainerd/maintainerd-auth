@@ -167,13 +167,13 @@ export function AddRolePermissionsDialog({
                 */}
                 <Command shouldFilter={false}>
                   <CommandInput
-                    placeholder="Search APIs..."
+                    placeholder="Search APIs…"
                     value={apiSearchInput}
                     onValueChange={handleApiSearchChange}
                   />
                   <CommandList>
                     <CommandEmpty>
-                      {isLoadingApis ? "Loading APIs..." : "No APIs found."}
+                      {isLoadingApis ? "Loading APIs…" : "No APIs found."}
                     </CommandEmpty>
                     <CommandGroup>
                       {apiRows.map((api) => (
@@ -233,7 +233,7 @@ export function AddRolePermissionsDialog({
               className="gap-2"
             >
               {isLoading ? (
-                <>Adding...</>
+                <>Adding…</>
               ) : (
                 <>
                   <Plus className="h-4 w-4" />
@@ -344,7 +344,7 @@ function PermissionPicker({
       <div className="relative">
         <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search permissions..."
+          placeholder="Search permissions…"
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -356,7 +356,7 @@ function PermissionPicker({
       <div className="border rounded-lg max-h-[300px] overflow-y-auto">
         {isLoadingPermissions && (
           <div className="text-center py-8 text-muted-foreground text-sm">
-            Loading permissions...
+            Loading permissions…
           </div>
         )}
 

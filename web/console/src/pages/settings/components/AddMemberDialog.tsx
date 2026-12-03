@@ -148,7 +148,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId }: 
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search users by name or email..."
+                placeholder="Search users by name or email…"
                 value={userSearchQuery}
                 onChange={(e) => setUserSearchQuery(e.target.value)}
                 className="pl-8"
@@ -159,7 +159,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId }: 
             <div data-md-checkbox-sub-container className="border rounded-lg max-h-[300px] overflow-y-auto">
               {isLoadingUsers && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  Loading users...
+                  Loading users…
                 </div>
               )}
 
@@ -238,7 +238,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId }: 
             className="gap-2"
           >
             {isLoading ? (
-              <>Adding...</>
+              <>Adding…</>
             ) : (
               <>
                 <Plus className="h-4 w-4" />

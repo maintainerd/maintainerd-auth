@@ -70,7 +70,7 @@ const SetupAdminForm = () => {
           <FormSubmitButton
             isSubmitting={isLoading}
             submitText="Complete setup"
-            submittingText="Creating admin..."
+            submittingText="Creating admin…"
             className="mt-1 w-full"
           />
         </FieldGroup>

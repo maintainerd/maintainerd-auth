@@ -38,7 +38,7 @@ function Harness({
       table={table}
       search=""
       onSearchChange={onSearchChange}
-      searchPlaceholder="Search..."
+      searchPlaceholder="Search…"
       filterGroups={filterGroups}
       filters={filters}
       onFiltersChange={onFiltersChange}
@@ -125,7 +125,7 @@ describe("ListingToolbar", () => {
     const onSearchChange = vi.fn()
     const user = u()
     render(<Harness onSearchChange={onSearchChange} />)
-    const input = screen.getByPlaceholderText("Search...")
+    const input = screen.getByPlaceholderText("Search…")
     await user.type(input, "x")
     await waitFor(() => expect(onSearchChange).toHaveBeenCalledWith("x"))
   })

@@ -35,7 +35,7 @@ export default function BrandingTemplatesPage({ standalone = true }: { standalon
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search templates by name or company..."
+            placeholder="Search templates by name or company…"
             className="pl-9"
           />
         </div>

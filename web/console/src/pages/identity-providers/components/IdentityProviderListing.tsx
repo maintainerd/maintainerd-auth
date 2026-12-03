@@ -21,7 +21,7 @@ export function IdentityProviderListing({ tableInCard }: { tableInCard?: boolean
       columns={identityProviderColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search identity providers by name, display name, or identifier..."
+      searchPlaceholder="Search identity providers by name, display name, or identifier…"
       useData={useIdentityProvidersList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(provider) => navigate(`/providers/identity/${provider.identity_provider_id}`)}

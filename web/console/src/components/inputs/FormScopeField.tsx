@@ -131,7 +131,7 @@ export function FormScopeField({
           <PopoverContent className="w-[280px] p-0" align="end">
             <Command shouldFilter={false}>
               <CommandInput
-                placeholder="Search or type a scope..."
+                placeholder="Search or type a scope…"
                 value={search}
                 onValueChange={setSearch}
               />

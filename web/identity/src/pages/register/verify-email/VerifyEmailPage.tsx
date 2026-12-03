@@ -147,7 +147,7 @@ export default function VerifyEmailPage() {
             <FormSubmitButton
               isSubmitting={isSubmitting}
               submitText="Verify email"
-              submittingText="Verifying..."
+              submittingText="Verifying…"
               className="w-full"
             />
           </FieldGroup>

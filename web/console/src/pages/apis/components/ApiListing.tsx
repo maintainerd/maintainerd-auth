@@ -21,7 +21,7 @@ export function ApiListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       columns={apiColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search APIs by name, display name, or identifier..."
+      searchPlaceholder="Search APIs by name, display name, or identifier…"
       useData={useApisList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(api) => navigate(`/apis/${api.api_id}`)}

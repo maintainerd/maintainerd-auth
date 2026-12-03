@@ -380,7 +380,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
                     <FormSearchableSelectField
                       id="client"
                       label="Client"
-                      placeholder="Select client..."
+                      placeholder="Select client…"
                       emptyText="No client found."
                       value={field.value}
                       onValueChange={field.onChange}
@@ -526,7 +526,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
             </Button>
             <FormSubmitButton
               isSubmitting={isLoading}
-              submittingText="Saving..."
+              submittingText="Saving…"
               submitText={submitButtonText}
               disabled={existingFlow?.is_system && isEditing}
             />

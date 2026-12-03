@@ -138,7 +138,7 @@ export function CreateTenantDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Creating..." : "Create Tenant"}
+              {isLoading ? "Creating…" : "Create Tenant"}
             </Button>
           </DialogFooter>
         </form>

@@ -18,7 +18,10 @@ CREATE TABLE IF NOT EXISTS user_otps (
     expires_at      TIMESTAMPTZ NOT NULL,
     used            BOOLEAN NOT NULL DEFAULT FALSE,
     failed_attempts INT NOT NULL DEFAULT 0,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Every channel a writer uses (DAT-016): MFA sms/email, SMS login, email
+    -- change and phone verification.
+    CONSTRAINT chk_user_otps_channel CHECK (channel IN ('sms', 'email', 'sms_login', 'email_change', 'phone_verify'))
 );
 CREATE INDEX IF NOT EXISTS idx_user_otps_user_id ON user_otps(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_otps_channel_recipient ON user_otps(channel, recipient);

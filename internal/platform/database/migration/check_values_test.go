@@ -61,6 +61,12 @@ func TestCheckConstraintsAcceptWrittenValues(t *testing.T) {
 	for _, s := range []string{shared.StatusActive, shared.StatusInactive} {
 		cases = append(cases, struct{ constraint, value, writer string }{"chk_roles_status", s, "iam/validation_role.go"})
 	}
+	// DAT-016: OTP channels written by mfa, authn (SMS login) and user, and the
+	// one event-route channel.
+	for _, ch := range []string{"sms", "email", "sms_login", "email_change", "phone_verify"} {
+		cases = append(cases, struct{ constraint, value, writer string }{"chk_user_otps_channel", ch, "mfa, authn/service_sms_login.go, user/service_account.go"})
+	}
+	cases = append(cases, struct{ constraint, value, writer string }{"chk_event_routes_channel", "rabbitmq", "event/service_management.go"})
 	for _, c := range cases {
 		if !checkAllows(t, c.constraint, c.value) {
 			t.Errorf("%s rejects %q, which %s writes", c.constraint, c.value, c.writer)

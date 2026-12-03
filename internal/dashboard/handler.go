@@ -5,6 +5,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type Handler struct {
@@ -17,12 +18,13 @@ func NewHandler(service Service) *Handler {
 
 func (h *Handler) GetSummary(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 
-	summary, err := h.service.GetSummary(r.Context(), auth.Tenant.TenantID)
+	summary, err := h.service.GetSummary(r.Context(), tenant.TenantID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to fetch dashboard summary", err)
 		return

@@ -49,7 +49,7 @@ function BoolBadge({ value, label }: { value: boolean; label: string }) {
   return (
     <Badge
       variant="secondary"
-      className={value ? "gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-600" : "gap-1"}
+      className={value ? "gap-1 border-success/30 bg-success-subtle text-success-text" : "gap-1"}
     >
       {value ? <Check className="size-3" aria-hidden="true" /> : <X className="size-3" aria-hidden="true" />}
       {label}

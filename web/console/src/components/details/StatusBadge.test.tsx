@@ -5,10 +5,10 @@ import { StatusBadge } from "./StatusBadge"
 describe("StatusBadge", () => {
   // Each case maps a status to the dot colour class it should resolve to.
   const cases: { status: string; dot: string }[] = [
-    { status: "active", dot: "bg-emerald-500" },
-    { status: "pending", dot: "bg-amber-500" },
+    { status: "active", dot: "bg-success" },
+    { status: "pending", dot: "bg-warning" },
     { status: "inactive", dot: "bg-muted-foreground" },
-    { status: "suspended", dot: "bg-red-500" },
+    { status: "suspended", dot: "bg-destructive" },
   ]
 
   for (const { status, dot } of cases) {
@@ -29,7 +29,7 @@ describe("StatusBadge", () => {
 
   it("matches statuses case-insensitively and merges a custom className", () => {
     const { container } = render(<StatusBadge status="ACTIVE" className="custom-class" />)
-    expect(container.querySelector(".bg-emerald-500")).toBeInTheDocument()
+    expect(container.querySelector(".bg-success")).toBeInTheDocument()
     expect(screen.getByText("ACTIVE")).toHaveClass("custom-class")
   })
 })

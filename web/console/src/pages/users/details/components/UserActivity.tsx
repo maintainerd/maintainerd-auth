@@ -15,10 +15,10 @@ interface UserActivityProps {
 }
 
 const RESULT_DOT: Record<string, string> = {
-  SUCCESS: "bg-emerald-500",
-  FAILURE: "bg-red-500",
-  FAILED: "bg-red-500",
-  ERROR: "bg-red-500",
+  SUCCESS: "bg-success",
+  FAILURE: "bg-destructive",
+  FAILED: "bg-destructive",
+  ERROR: "bg-destructive",
 }
 
 // "user.login_success" → "User login success"

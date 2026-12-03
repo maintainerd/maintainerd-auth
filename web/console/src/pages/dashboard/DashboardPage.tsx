@@ -106,10 +106,10 @@ function MfaStatusBanner({ onSetup }: { onSetup: () => void }) {
   }
 
   return (
-    <Card className="border-amber-500/40 bg-amber-500/[0.04]">
+    <Card className="border-warning/30 bg-warning-subtle">
       <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-warning-subtle text-warning-text">
             <ShieldAlert className="size-5" />
           </div>
           <div className="space-y-0.5">

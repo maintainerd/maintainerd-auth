@@ -74,7 +74,7 @@ export default function OAuthConsentPage() {
             <div className="grid gap-2">
               {challenge.scopes.map((scope) => (
                 <div key={scope} className="flex items-center gap-3 rounded-md border p-3 text-sm">
-                  <Check className="size-4 text-green-600" />
+                  <Check className="size-4 text-success-text" />
                   <span className="font-mono">{scope}</span>
                 </div>
               ))}

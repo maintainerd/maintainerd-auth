@@ -23,8 +23,8 @@ export default function TooManyRequestsPage() {
   return (
     <LoginLayout>
       <div className="flex flex-col items-center gap-6 text-center w-full max-w-sm">
-        <div className="flex size-16 items-center justify-center rounded-full bg-red-50">
-          <AlertTriangle className="size-8 text-red-600" />
+        <div className="flex size-16 items-center justify-center rounded-full bg-destructive-subtle">
+          <AlertTriangle className="size-8 text-destructive-text" />
         </div>
         <div className="space-y-2">
           <h1 className="text-2xl font-bold">Too Many Requests</h1>

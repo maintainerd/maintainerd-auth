@@ -441,11 +441,16 @@ html[data-console-theme="active"] [data-slot="card"] {
 }
 
 html[data-console-theme="active"] [data-slot="alert"] {
-  background-color: var(--md-alert-bg) !important;
-  border-color: var(--md-alert-border) !important;
   border-width: var(--md-alert-border-width) !important;
   border-radius: var(--md-alert-radius) !important;
   border-style: solid !important;
+}
+
+/* Semantic notices keep their semantic surface: those colours are not
+   tenant-brandable (UIX-202). */
+html[data-console-theme="active"] [data-slot="alert"]:not([data-variant="destructive"], [data-variant="info"], [data-variant="success"], [data-variant="warning"]) {
+  background-color: var(--md-alert-bg) !important;
+  border-color: var(--md-alert-border) !important;
 }
 
 html[data-console-theme="active"] [data-slot="alert"][data-variant="default"] {

@@ -113,7 +113,7 @@ export function NavMain({ sections }: { sections: NavSection[] }) {
           {section.label && (
             <SidebarGroupLabel
               data-console-sidebar-section
-              className="h-7 px-2 text-xs font-semibold text-[#667085]"
+              className="h-7 px-2 text-xs font-semibold text-muted-foreground"
             >
               {section.label}
             </SidebarGroupLabel>

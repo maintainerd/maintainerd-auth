@@ -97,8 +97,8 @@ export default function VerifyEmailPage() {
       <LoginLayout branding={currentTenant?.branding}>
         <div className="flex flex-col gap-6 text-center">
           <div className="flex flex-col items-center gap-3">
-            <div className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10">
-              <CheckCircle className="size-7 text-emerald-600" />
+            <div className="flex size-14 items-center justify-center rounded-full bg-success-subtle">
+              <CheckCircle className="size-7 text-success-text" />
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">Email verified</h1>
             <p className="text-sm text-muted-foreground max-w-xs">

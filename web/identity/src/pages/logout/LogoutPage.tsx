@@ -24,8 +24,8 @@ export default function LogoutPage() {
       <div className="space-y-6" role="status" aria-live="polite">
         <div className="space-y-3">
           <div className="flex justify-center">
-            <div className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10">
-              <CheckCircle2 className="size-7 text-emerald-600" />
+            <div className="flex size-14 items-center justify-center rounded-full bg-success-subtle">
+              <CheckCircle2 className="size-7 text-success-text" />
             </div>
           </div>
           <AuthPageHeading title={copy.title} subtitle={copy.subtitle} />

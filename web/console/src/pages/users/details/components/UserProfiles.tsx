@@ -155,7 +155,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
                     key={profile.profile_id}
                     className={`space-y-4 rounded-lg border p-4 ${
                       profile.is_default
-                        ? "border-blue-200 bg-blue-50"
+                        ? "border-info/30 bg-info-subtle"
                         : "border-border/60 bg-muted/20"
                     }`}
                   >
@@ -169,7 +169,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
                             className="size-10 shrink-0 rounded-full object-cover ring-2 ring-background"
                           />
                         ) : (
-                          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-semibold text-white shadow-sm shadow-blue-500/20">
+                          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-sm shadow-blue-500/20">
                             {initials(name)}
                           </div>
                         )}

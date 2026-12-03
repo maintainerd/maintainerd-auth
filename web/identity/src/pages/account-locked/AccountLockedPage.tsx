@@ -7,8 +7,8 @@ export default function AccountLockedPage() {
   return (
     <LoginLayout>
       <div className="flex flex-col items-center gap-6 text-center w-full max-w-sm">
-        <div className="flex size-16 items-center justify-center rounded-full bg-amber-50">
-          <Lock className="size-8 text-amber-600" />
+        <div className="flex size-16 items-center justify-center rounded-full bg-warning-subtle">
+          <Lock className="size-8 text-warning-text" />
         </div>
         <div className="space-y-2">
           <h1 className="text-2xl font-bold">Account Temporarily Locked</h1>

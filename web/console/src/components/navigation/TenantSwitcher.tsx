@@ -86,8 +86,8 @@ export function TenantSwitcher({
             aria-label="Switch tenant"
             className={cn(
               size === "compact"
-                ? "h-9 gap-1.5 border border-slate-700 bg-white/5 px-2 text-xs text-slate-300 hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white"
-                : "h-10 gap-2 border border-slate-700 bg-white/5 px-2 text-sm text-slate-300 hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white",
+                ? "h-9 gap-1.5 border border-[var(--md-top-dropdown-border,#334155)] bg-white/5 px-2 text-xs text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white"
+                : "h-10 gap-2 border border-[var(--md-top-dropdown-border,#334155)] bg-white/5 px-2 text-sm text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white",
             )}
           >
             {showSkeleton ? (
@@ -102,7 +102,7 @@ export function TenantSwitcher({
             <ChevronsUpDown
               className={cn(
                 "ml-auto shrink-0",
-                size === "compact" ? "size-3.5 text-slate-400" : "size-4 text-slate-400",
+                size === "compact" ? "size-3.5 text-[var(--md-top-control-text,#cbd5e1)]/70" : "size-4 text-[var(--md-top-control-text,#cbd5e1)]/70",
               )}
             />
           </Button>

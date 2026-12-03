@@ -83,7 +83,7 @@ export default function AccountLinkPage() {
     return (
       <LoginLayout>
         <div className="max-w-md mx-auto pt-12 px-4 text-center">
-          <CheckCircle2 className="h-12 w-12 mx-auto mb-4 text-emerald-600" />
+          <CheckCircle2 className="h-12 w-12 mx-auto mb-4 text-success-text" />
           <h1 className="text-xl font-semibold mb-2">Accounts linked!</h1>
           <p className="text-muted-foreground">Redirecting you to the app…</p>
         </div>

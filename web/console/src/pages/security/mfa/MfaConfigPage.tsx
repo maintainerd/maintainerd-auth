@@ -262,7 +262,7 @@ export default function MfaConfigPage() {
               />
               <div className="space-y-2">
                 {errors.allowed_methods?.message && (
-                  <p className="text-sm text-red-600">{errors.allowed_methods.message}</p>
+                  <p className="text-sm text-destructive-text">{errors.allowed_methods.message}</p>
                 )}
                 <div className="grid gap-2 sm:grid-cols-2">
                   {ALL_METHODS.map((method) => (

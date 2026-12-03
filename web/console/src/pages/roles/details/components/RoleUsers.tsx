@@ -115,7 +115,7 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
                 className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-semibold text-white shadow-sm shadow-blue-500/20">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-sm shadow-blue-500/20">
                     {(user.fullname || user.username).slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 space-y-1">

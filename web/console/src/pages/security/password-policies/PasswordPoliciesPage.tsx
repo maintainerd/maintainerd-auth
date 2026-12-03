@@ -350,7 +350,7 @@ export default function PasswordPoliciesFormPage() {
                   mixed, so the operator should know before saving. */}
               {hashAlgorithmChanged && (
                 <Alert className="mt-4">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-text" aria-hidden="true" />
                   <AlertTitle>
                     Applies to new passwords only
                   </AlertTitle>

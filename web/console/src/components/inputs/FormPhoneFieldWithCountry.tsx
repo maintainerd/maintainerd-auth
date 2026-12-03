@@ -141,7 +141,7 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
       <Field ref={ref} className={cn(containerClassName)}>
         <FieldLabel htmlFor={fieldId} className={cn(labelClassName)}>
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="text-destructive-text ml-1">*</span>}
         </FieldLabel>
 
         <div className="flex">

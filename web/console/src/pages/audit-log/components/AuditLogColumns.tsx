@@ -13,7 +13,7 @@ const outcomeVariant: Record<string, "default" | "destructive" | "secondary" | "
 }
 
 function renderOutcomeIcon(outcome: string) {
-  if (outcome === "success") return <ShieldCheck className="size-5 text-emerald-500" />
+  if (outcome === "success") return <ShieldCheck className="size-5 text-success-text" />
   if (outcome === "failure") return <ShieldAlert className="size-5 text-destructive" />
   return <FileText className="size-5 text-muted-foreground" />
 }

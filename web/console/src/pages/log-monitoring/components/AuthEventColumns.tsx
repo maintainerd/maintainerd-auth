@@ -22,7 +22,7 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
         <div className="flex items-center gap-3 px-3 py-1 max-w-md">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             {event.result === "success" ? (
-              <ShieldCheck className="size-5 text-emerald-500" />
+              <ShieldCheck className="size-5 text-success-text" />
             ) : (
               <ShieldAlert className="size-5 text-destructive" />
             )}

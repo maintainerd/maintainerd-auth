@@ -48,8 +48,8 @@ const ForgotPasswordForm = () => {
     return (
       <div className="flex flex-col gap-6 text-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10">
-            <CheckCircle2 className="size-7 text-emerald-600" />
+          <div className="flex size-14 items-center justify-center rounded-full bg-success-subtle">
+            <CheckCircle2 className="size-7 text-success-text" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Check your email</h1>
           <p className="max-w-xs text-sm text-muted-foreground">

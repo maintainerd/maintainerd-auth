@@ -120,7 +120,7 @@ export function FormSearchableSelectField({
     <Field className={cn(containerClassName)}>
       <FieldLabel htmlFor={fieldId}>
         {label}
-        {required && <span className="text-red-500 ml-1">*</span>}
+        {required && <span className="text-destructive-text ml-1">*</span>}
       </FieldLabel>
 
       <Popover open={open} onOpenChange={handleOpenChange}>

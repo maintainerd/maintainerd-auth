@@ -193,7 +193,7 @@ export default function TokenConfigPage() {
             </CardHeader>
             <CardContent>
               {errors.additional_id_token_claims?.message && (
-                <p className="text-sm text-red-600 mb-2">{errors.additional_id_token_claims.message}</p>
+                <p className="text-sm text-destructive-text mb-2">{errors.additional_id_token_claims.message}</p>
               )}
               <div className="grid gap-2 sm:grid-cols-3">
                 {KNOWN_CLAIMS.map((claim) => (
@@ -216,7 +216,7 @@ export default function TokenConfigPage() {
             </CardHeader>
             <CardContent>
               {errors.additional_access_token_claims?.message && (
-                <p className="text-sm text-red-600 mb-2">{errors.additional_access_token_claims.message}</p>
+                <p className="text-sm text-destructive-text mb-2">{errors.additional_access_token_claims.message}</p>
               )}
               <div className="grid gap-2 sm:grid-cols-3">
                 {KNOWN_CLAIMS.map((claim) => (

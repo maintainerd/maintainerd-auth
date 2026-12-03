@@ -153,7 +153,7 @@ const FormFileUploadField = forwardRef<HTMLInputElement, FormFileUploadFieldProp
       <Field className={cn(containerClassName)}>
         <FieldLabel htmlFor={fieldId} className={cn(labelClassName)}>
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="text-destructive-text ml-1">*</span>}
         </FieldLabel>
         
         <div className="space-y-4">
@@ -184,7 +184,7 @@ const FormFileUploadField = forwardRef<HTMLInputElement, FormFileUploadFieldProp
             className={cn(
               "relative border border-dashed rounded-lg p-6 transition-colors",
               dragActive ? "border-primary bg-primary/5" : "border-muted-foreground/25",
-              displayError && "border-red-500",
+              displayError && "border-destructive",
               uploading && "opacity-50 pointer-events-none"
             )}
             onDragEnter={handleDrag}

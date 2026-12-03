@@ -69,7 +69,7 @@ export default function RegistrationViewPage({ standalone = true }: { standalone
                     <Badge
                       variant="secondary"
                       className={data.self_registration_enabled
-                        ? "gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                        ? "gap-1 border-success/30 bg-success-subtle text-success-text"
                         : "gap-1"
                       }
                     >

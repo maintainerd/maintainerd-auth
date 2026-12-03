@@ -29,18 +29,18 @@ export default function AccountDataPage() {
           contentClassName="space-y-2"
         >
           {exportResult ? (
-            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3">
+            <div className="rounded-md border border-success/30 bg-success-subtle p-3">
               {exportResult.download_url ? (
                 <a
                   href={exportResult.download_url}
-                  className="text-sm font-medium text-emerald-700 underline dark:text-emerald-400"
+                  className="text-sm font-medium text-success-text underline"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   Download your export
                 </a>
               ) : (
-                <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                <p className="text-sm text-success-text">
                   {exportResult.message ?? 'Your export is being prepared. You will receive an email when it is ready.'}
                 </p>
               )}

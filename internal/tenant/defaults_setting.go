@@ -39,7 +39,9 @@ func DefaultTenantSettingConfig(configType string) (map[string]any, bool) {
 	for k, v := range cfg {
 		switch values := v.(type) {
 		case []string:
-			out[k] = append([]string(nil), values...)
+			// []string{} not nil: a nil slice is JSON null, which the
+			// validators refuse, so GET → PUT failed (MTN-021).
+			out[k] = append([]string{}, values...)
 		case map[string]any:
 			cp := make(map[string]any, len(values))
 			for mk, mv := range values {

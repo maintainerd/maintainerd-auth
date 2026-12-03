@@ -177,6 +177,7 @@ func optionalRFC3339Time(value any, field string) (*time.Time, error) {
 
 func validateAuditEventTypes(value any) error {
 	switch values := value.(type) {
+	case nil: // null is an empty list; older rows store it (MTN-021)
 	case []string:
 		for _, eventType := range values {
 			if eventType == "" {
@@ -198,6 +199,7 @@ func validateAuditEventTypes(value any) error {
 
 func validateStringList(value any, field string) error {
 	switch values := value.(type) {
+	case nil: // null is an empty list; older rows store it (MTN-021)
 	case []string:
 		for _, v := range values {
 			if v == "" {

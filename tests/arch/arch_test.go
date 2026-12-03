@@ -230,3 +230,49 @@ func TestOneStructPerTable(t *testing.T) {
 	}
 	ratchet(t, "R4 one struct per table", got, tableAllowList)
 }
+
+// DAT-012: a transaction opens with the request context, so a cancelled
+// request stops its database work and otelgorm parents the spans to it. A
+// `.Transaction(` call must be reached through `WithContext(...)` in the same
+// receiver chain.
+func TestTransactionsCarryContext(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if ok && sel.Sel.Name == "Transaction" && !chainHasWithContext(sel.X) {
+				got[f.path] = true
+			}
+			return true
+		})
+	}
+	ratchet(t, "DAT-012 transactions carry ctx", got, txWithoutContextAllowList)
+}
+
+// chainHasWithContext reports whether a receiver such as s.db.WithContext(ctx)
+// or r.DB().WithContext(ctx) calls WithContext somewhere in its chain.
+func chainHasWithContext(e ast.Expr) bool {
+	for {
+		switch x := e.(type) {
+		case *ast.CallExpr:
+			sel, ok := x.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return false
+			}
+			if sel.Sel.Name == "WithContext" {
+				return true
+			}
+			e = sel.X
+		case *ast.SelectorExpr:
+			e = x.X
+		case *ast.ParenExpr:
+			e = x.X
+		default:
+			return false
+		}
+	}
+}

@@ -123,3 +123,10 @@ var tableAllowList = []string{
 	"users in internal/mfa",
 	"users in internal/user",
 }
+
+// DAT-012: files that open a transaction without a request context. Their
+// methods take no ctx yet (repository signatures, DAT-012 items 1-2).
+var txWithoutContextAllowList = []string{
+	"internal/authevent/repository_event.go",
+	"internal/platform/database/base_repository.go",
+}

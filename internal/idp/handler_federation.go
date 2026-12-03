@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // FederationHandler handles external-identity-provider flows: token exchange,
@@ -115,8 +116,9 @@ func (h *FederationHandler) GetIdentities(w http.ResponseWriter, r *http.Request
 // POST /account/identities/link
 func (h *FederationHandler) LinkIdentity(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
+	tenant := tenancy.FromContext(r.Context())
 	user := auth.User
-	if user == nil || auth.Tenant == nil {
+	if user == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -135,14 +137,14 @@ func (h *FederationHandler) LinkIdentity(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	identity, err := h.federationSvc.LinkIdentity(r.Context(), user.UserID, auth.Tenant.TenantID, req)
+	identity, err := h.federationSvc.LinkIdentity(r.Context(), user.UserID, tenant.TenantID, req)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to link identity", err)
 		return
 	}
 
 	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"provider_identifier": req.ProviderIdentifier}})
-	h.logAudit(r, auth.Tenant.TenantID, &user.UserID, "federated_identity.link", "federated_identity", req.ProviderIdentifier, nil, string(changesJSON), "success")
+	h.logAudit(r, tenant.TenantID, &user.UserID, "federated_identity.link", "federated_identity", req.ProviderIdentifier, nil, string(changesJSON), "success")
 
 	resp.Success(w, identity, "Identity linked successfully")
 }
@@ -224,7 +226,8 @@ type completeIdentityLinkRequestDTO struct {
 // POST /account/identities/link/start
 func (h *FederationHandler) StartIdentityLink(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -250,7 +253,7 @@ func (h *FederationHandler) StartIdentityLink(w http.ResponseWriter, r *http.Req
 	}
 
 	result, err := h.federationSvc.StartIdentityLink(
-		r.Context(), auth.User.UserID, auth.Tenant.TenantID, clientID,
+		r.Context(), auth.User.UserID, tenant.TenantID, clientID,
 		req.ProviderIdentifier, req.RedirectURI,
 	)
 	if err != nil {

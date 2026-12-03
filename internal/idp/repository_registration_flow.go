@@ -88,7 +88,7 @@ func (r *registrationFlowRepository) FindPaginated(filter RegistrationFlowReposi
 		query = query.Where("status IN ?", filter.Status)
 	}
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	if filter.ClientID != nil {
 		query = query.Where("client_id = ?", *filter.ClientID)
@@ -106,7 +106,7 @@ func (r *registrationFlowRepository) FindPaginated(filter RegistrationFlowReposi
 func (r *registrationFlowRepository) FindByNameAndClientTenant(name string, clientID, tenantID int64) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
 	err := r.DB().
-		Where("name = ? AND client_id = ? AND tenant_id = ?", name, clientID, tenantID).
+		Where("name = ? AND client_id = ?", name, clientID).Scopes(database.TenantScope(tenantID)).
 		First(&registrationFlow).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -119,7 +119,7 @@ func (r *registrationFlowRepository) FindByNameAndClientTenant(name string, clie
 
 func (r *registrationFlowRepository) FindByUUIDAndTenantID(registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
-	query := r.DB().Where("registration_flow_uuid = ? AND tenant_id = ?", registrationFlowUUID, tenantID)
+	query := r.DB().Where("registration_flow_uuid = ?", registrationFlowUUID).Scopes(database.TenantScope(tenantID))
 
 	for _, preload := range preloads {
 		query = query.Preload(preload)
@@ -137,7 +137,7 @@ func (r *registrationFlowRepository) FindByUUIDAndTenantID(registrationFlowUUID 
 
 func (r *registrationFlowRepository) FindByNameAndTenantID(name string, tenantID int64) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
-	err := r.DB().Where("name = ? AND tenant_id = ?", name, tenantID).First(&registrationFlow).Error
+	err := r.DB().Where("name = ?", name).Scopes(database.TenantScope(tenantID)).First(&registrationFlow).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

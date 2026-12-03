@@ -113,7 +113,7 @@ func TestIdentityProviderRepository_FindDefaultByTenantID(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND is_default = true`).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE is_default = true AND tenant_id = \$1 AND "identity_providers"\."deleted_at" IS NULL ORDER BY "identity_providers"\."identity_provider_id" LIMIT \$2`).
 			WithArgs(int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "is_default", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "default-idp", true, now, now))
@@ -127,7 +127,7 @@ func TestIdentityProviderRepository_FindDefaultByTenantID(t *testing.T) {
 
 	t.Run("not found returns error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND is_default = true`).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE is_default = true AND tenant_id = \$1 AND "identity_providers"\."deleted_at" IS NULL ORDER BY "identity_providers"\."identity_provider_id" LIMIT \$2`).
 			WithArgs(int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name"}))
 		repo := NewIdentityProviderRepository(gdb)
@@ -139,7 +139,7 @@ func TestIdentityProviderRepository_FindDefaultByTenantID(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND is_default = true`).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE is_default = true AND tenant_id = \$1 AND "identity_providers"\."deleted_at" IS NULL ORDER BY "identity_providers"\."identity_provider_id" LIMIT \$2`).
 			WithArgs(int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
@@ -395,8 +395,8 @@ func TestIdentityProviderRepository_FindByTenantAndProvider(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND provider = \$2 AND deleted_at IS NULL`).
-			WithArgs(int64(1), "google", 1).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE \(provider = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2 AND "identity_providers"\."deleted_at" IS NULL ORDER BY "identity_providers"\."identity_provider_id" LIMIT \$3`).
+			WithArgs("google", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "provider", "name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "google", "google-idp", now, now))
 		repo := NewIdentityProviderRepository(gdb)
@@ -409,8 +409,8 @@ func TestIdentityProviderRepository_FindByTenantAndProvider(t *testing.T) {
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND provider = \$2 AND deleted_at IS NULL`).
-			WithArgs(int64(1), "unknown", 1).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE \(provider = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2 AND "identity_providers"\."deleted_at" IS NULL ORDER BY "identity_providers"\."identity_provider_id" LIMIT \$3`).
+			WithArgs("unknown", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "provider", "name"}))
 		repo := NewIdentityProviderRepository(gdb)
 		result, err := repo.FindByTenantAndProvider(1, "unknown")
@@ -421,8 +421,8 @@ func TestIdentityProviderRepository_FindByTenantAndProvider(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND provider = \$2 AND deleted_at IS NULL`).
-			WithArgs(int64(1), "google", 1).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE \(provider = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2 AND "identity_providers"\."deleted_at" IS NULL ORDER BY "identity_providers"\."identity_provider_id" LIMIT \$3`).
+			WithArgs("google", int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
 		result, err := repo.FindByTenantAndProvider(1, "google")
@@ -437,7 +437,7 @@ func TestIdentityProviderRepository_FindAllByTenantID(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND deleted_at IS NULL`).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE deleted_at IS NULL AND tenant_id = \$1 AND "identity_providers"\."deleted_at" IS NULL`).
 			WithArgs(int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "idp1", now, now).
@@ -451,7 +451,7 @@ func TestIdentityProviderRepository_FindAllByTenantID(t *testing.T) {
 
 	t.Run("empty returns empty slice", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND deleted_at IS NULL`).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE deleted_at IS NULL AND tenant_id = \$1 AND "identity_providers"\."deleted_at" IS NULL`).
 			WithArgs(int64(99)).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name"}))
 		repo := NewIdentityProviderRepository(gdb)
@@ -463,7 +463,7 @@ func TestIdentityProviderRepository_FindAllByTenantID(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*tenant_id = \$1 AND deleted_at IS NULL`).
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers" WHERE deleted_at IS NULL AND tenant_id = \$1 AND "identity_providers"\."deleted_at" IS NULL`).
 			WithArgs(int64(1)).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)

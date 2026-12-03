@@ -215,10 +215,10 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 		for _, isSystem := range []bool{true, false} {
 			t.Run(map[bool]string{true: "true", false: "false"}[isSystem], func(t *testing.T) {
 				gdb, mock := newMockGormDBRegex(t)
-				mock.ExpectQuery(`SELECT count\(\*\) FROM "registration_flows" WHERE .*is_system = \$2`).
-					WithArgs(int64(1), isSystem).
+				mock.ExpectQuery(`SELECT count\(\*\) FROM "registration_flows" WHERE is_system = \$1 AND tenant_id = \$2 AND "registration_flows"\."deleted_at" IS NULL`).
+					WithArgs(isSystem, int64(1)).
 					WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-				mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE .*is_system = \$2`).
+				mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE is_system = \$1 AND tenant_id = \$2`).
 					WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "name", "is_system", "client_id", "created_at", "updated_at"}).
 						AddRow(1, uuid.New(), int64(1), "flow1", isSystem, int64(1), now, now))
 				mock.ExpectQuery(`SELECT \* FROM "clients"`).
@@ -295,7 +295,7 @@ func TestRegistrationFlowRepository_FindByNameAndClientTenant(t *testing.T) {
 
 	t.Run("success scopes by name, client and tenant", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE .*name = \$1 AND client_id = \$2 AND tenant_id = \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE \(name = \$1 AND client_id = \$2\) AND tenant_id = \$3 AND "registration_flows"\."deleted_at" IS NULL ORDER BY "registration_flows"\."registration_flow_id" LIMIT \$4`).
 			WithArgs("my-flow", int64(1), int64(7), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "client_id", "name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(7), int64(1), "my-flow", now, now))
@@ -310,7 +310,7 @@ func TestRegistrationFlowRepository_FindByNameAndClientTenant(t *testing.T) {
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE .*name = \$1 AND client_id = \$2 AND tenant_id = \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE \(name = \$1 AND client_id = \$2\) AND tenant_id = \$3 AND "registration_flows"\."deleted_at" IS NULL ORDER BY "registration_flows"\."registration_flow_id" LIMIT \$4`).
 			WithArgs("none", int64(1), int64(7), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "client_id", "name"}))
 		repo := NewRegistrationFlowRepository(gdb)
@@ -324,7 +324,7 @@ func TestRegistrationFlowRepository_FindByNameAndClientTenant(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
 		// The same name exists under tenant 7, but tenant 8 asks for it: the
 		// tenant predicate is part of the WHERE clause, so nothing comes back.
-		mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE .*name = \$1 AND client_id = \$2 AND tenant_id = \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE \(name = \$1 AND client_id = \$2\) AND tenant_id = \$3 AND "registration_flows"\."deleted_at" IS NULL ORDER BY "registration_flows"\."registration_flow_id" LIMIT \$4`).
 			WithArgs("my-flow", int64(1), int64(8), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "client_id", "name"}))
 		repo := NewRegistrationFlowRepository(gdb)
@@ -336,7 +336,7 @@ func TestRegistrationFlowRepository_FindByNameAndClientTenant(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE .*name = \$1 AND client_id = \$2 AND tenant_id = \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "registration_flows" WHERE \(name = \$1 AND client_id = \$2\) AND tenant_id = \$3 AND "registration_flows"\."deleted_at" IS NULL ORDER BY "registration_flows"\."registration_flow_id" LIMIT \$4`).
 			WithArgs("my-flow", int64(1), int64(7), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewRegistrationFlowRepository(gdb)

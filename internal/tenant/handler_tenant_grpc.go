@@ -96,7 +96,16 @@ func grpcAuthorizeTenantManagement(ctx context.Context, ts TenantService, ms Ten
 		return apperror.ToGRPCError(err)
 	}
 	if systemTenant != nil && claims.TenantID == systemTenant.TenantID {
-		return nil
+		// A system principal reaches another tenant only where its policy
+		// allows this action on that tenant (IAM-013).
+		target, err := ts.GetByUUID(ctx, tenantUUID)
+		if err != nil {
+			return apperror.ToGRPCError(err)
+		}
+		if target == nil || target.TenantID == claims.TenantID {
+			return nil
+		}
+		return middleware.GRPCAuthorizeTenant(ctx, target.TenantID)
 	}
 	if claims.UserUUID == uuid.Nil {
 		return apperror.ToGRPCError(apperror.NewForbidden("only system-tenant principals or tenant members can manage this tenant"))
@@ -233,6 +242,11 @@ func (h *TenantGRPCHandler) GetTenant(ctx context.Context, req *authv1.GetTenant
 	// tenant-bound principal may read only its own tenant record.
 	if !isSystem && tenant.TenantID != callerTenantID {
 		return nil, apperror.ToGRPCError(apperror.NewForbidden("you can only view your own tenant"))
+	}
+	if isSystem && tenant.TenantID != callerTenantID {
+		if err := middleware.GRPCAuthorizeTenant(ctx, tenant.TenantID); err != nil {
+			return nil, err
+		}
 	}
 	return &authv1.GetTenantResponse{Tenant: tenantProto(tenant)}, nil
 }

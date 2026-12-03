@@ -17,7 +17,7 @@ import (
 func TestTenantSettingGRPCHandler(t *testing.T) {
 	const sysTID = int64(1)
 	tenantUUID := uuid.New()
-	sysCtx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: sysTID, UserUUID: uuid.New()})
+	sysCtx := allowTargets(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: sysTID, UserUUID: uuid.New()}))
 	tenantSvc := func() *mockTenantService {
 		return &mockTenantService{
 			getSystemFn: func() (*TenantServiceDataResult, error) {

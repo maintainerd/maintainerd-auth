@@ -26,7 +26,10 @@ func TestGRPCAssertCallerMayActOnTenant(t *testing.T) {
 		{"token without tenant", ctxFor(0), a, sys, false},
 		{"own tenant", ctxFor(a), a, nil, true},
 		{"other tenant", ctxFor(b), a, sys, false},
-		{"system tenant acts on another", ctxFor(system), a, sys, true},
+		{"system tenant acts on another its policy allows", WithGRPCCallAuthorizer(ctxFor(system), GRPCCallAuthorizer{Tenant: func(context.Context, int64) error { return nil }}), a, sys, true},
+		// IAM-013: the system tenant is not a blanket grant.
+		{"system tenant, policy does not allow the target", WithGRPCCallAuthorizer(ctxFor(system), GRPCCallAuthorizer{Tenant: func(context.Context, int64) error { return status.Error(codes.PermissionDenied, "no") }}), a, sys, false},
+		{"system tenant, no call authorizer", ctxFor(system), a, sys, false},
 		{"cross-tenant without a system lookup", ctxFor(system), a, nil, false},
 		{"system lookup fails", ctxFor(system), a, func(context.Context) (int64, error) { return 0, errors.New("db") }, false},
 		{"no system tenant", ctxFor(system), a, func(context.Context) (int64, error) { return 0, nil }, false},

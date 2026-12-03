@@ -19,6 +19,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"google.golang.org/grpc"
@@ -347,7 +348,45 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 			method, grpcActClaim)
 	}
 
-	return middleware.WithAuthContextValue(middleware.ContextWithJWTClaims(ctx, claims), auth), nil
+	ctx = middleware.WithAuthContextValue(middleware.ContextWithJWTClaims(ctx, claims), auth)
+	if permission != "" {
+		ctx = middleware.WithGRPCCallAuthorizer(ctx, grpcCallAuthorizer(application, claims, permission))
+	}
+	return ctx, nil
+}
+
+// grpcCallAuthorizer re-asks the PDP about this call's action on a concrete
+// target (IAM-013): another tenant (mrn:auth:<tenant>::tenant/<uuid>) or an
+// object such as a permission being wired. The coarse check above only asked
+// about the RPC, so without this a system-tenant principal granted an action
+// held it in every tenant. A policy resource of "*" still matches everything.
+func grpcCallAuthorizer(application *Application, claims *middleware.JWTClaims, permission string) middleware.GRPCCallAuthorizer {
+	resource := func(ctx context.Context, res string) error {
+		d := application.AuthorizationService.Authorize(ctx, iam.AuthzRequest{
+			Principal: claims.Service, Action: permission, Resource: res, TenantID: claims.TenantID,
+		})
+		if d.Unavailable {
+			return status.Error(codes.Unavailable, "authorization decision could not be evaluated")
+		}
+		if !d.Allowed {
+			return status.Errorf(codes.PermissionDenied, "this principal's policy does not allow %q on %s", permission, res)
+		}
+		return nil
+	}
+	return middleware.GRPCCallAuthorizer{
+		Resource: resource,
+		Tenant: func(ctx context.Context, tenantID int64) error {
+			tenantUUID := shared.TenantUUIDByID(ctx, tenantID)
+			if tenantUUID == uuid.Nil || application.TenantService == nil {
+				return status.Error(codes.PermissionDenied, "cross-tenant access cannot be verified")
+			}
+			t, err := application.TenantService.GetByUUID(ctx, tenantUUID)
+			if err != nil || t == nil {
+				return status.Error(codes.PermissionDenied, "cross-tenant access cannot be verified")
+			}
+			return resource(ctx, mrn.MRN{Service: "auth", Tenant: t.Name, ResourcePath: "tenant/" + tenantUUID.String()}.String())
+		},
+	}
 }
 
 // grpcActorResolver is the narrow slice of user.UserRepository needed to

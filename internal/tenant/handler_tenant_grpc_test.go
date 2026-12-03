@@ -36,6 +36,15 @@ func grpcAuthCtx(tenantID int64, actorUserID int64) context.Context {
 	})
 }
 
+// allowTargets installs the call authorizer the interceptor adds, with a policy
+// that allows any target tenant (IAM-013).
+func allowTargets(ctx context.Context) context.Context {
+	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Resource: func(context.Context, string) error { return nil },
+		Tenant:   func(context.Context, int64) error { return nil },
+	})
+}
+
 // grpcServiceCtx builds the context for a SERVICE principal: a tenant claim
 // with no user identity behind it, which is what the gRPC interceptor produces
 // for the control plane.
@@ -64,7 +73,7 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 	const sysTID = int64(1)
 	// sysSubject: sub and UserUUID are one value on a real token.
 	sysSubject := uuid.New()
-	sysCtx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: sysTID, UserUUID: sysSubject, Sub: sysSubject.String()})
+	sysCtx := allowTargets(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: sysTID, UserUUID: sysSubject, Sub: sysSubject.String()}))
 	getSys := func() (*TenantServiceDataResult, error) {
 		return &TenantServiceDataResult{TenantID: sysTID, IsSystem: true}, nil
 	}
@@ -320,7 +329,7 @@ func TestTenantGRPCHandler_MemberRPCs(t *testing.T) {
 	// The acting user now comes from the token, so every call below runs as this
 	// user no matter what actor_user_uuid the request body carries.
 	const tokenActorUserID = int64(7)
-	ctx := grpcAuthCtx(memberRPCSystemTenantID, tokenActorUserID)
+	ctx := allowTargets(grpcAuthCtx(memberRPCSystemTenantID, tokenActorUserID))
 	members := &mockTenantMemberService{
 		listByTenantFn: func(filter TenantMemberServiceListFilter) (*TenantMemberServiceListResult, error) {
 			assert.Equal(t, int64(12), filter.TenantID)

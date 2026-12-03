@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
@@ -743,6 +744,25 @@ func (s *roleService) assertNoPrivilegeEscalation(actorUserID, tenantID int64, g
 	return nil
 }
 
+// assertServiceMayWirePermissions is the permission boundary for a service
+// actor wiring a role (IAM-013): its policy must allow this call's action on
+// each permission's MRN (mrn:auth:<tenant>::permission/<name>). Holding the
+// action alone used to let a service attach any permission of the tenant,
+// tenant:delete included. A policy resource of "*" still allows everything.
+func assertServiceMayWirePermissions(ctx context.Context, role *Role, permissions []Permission) error {
+	tenantName := ""
+	if role.Tenant != nil {
+		tenantName = role.Tenant.Name
+	}
+	for _, p := range permissions {
+		res := mrn.MRN{Service: "auth", Tenant: tenantName, ResourcePath: "permission/" + p.Name}.String()
+		if err := middleware.GRPCAuthorizeResource(ctx, res); err != nil {
+			return apperror.NewForbidden(fmt.Sprintf("this service may not attach %q: its policy does not allow it on %s", p.Name, res))
+		}
+	}
+	return nil
+}
+
 func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID, tenantID int64, permissionUUIDs []uuid.UUID, actor RoleActor) (*RoleServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "role.addPermissions")
 	defer span.End()
@@ -824,6 +844,8 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 			if err := s.assertNoPrivilegeEscalation(actorUser.UserID, role.TenantID, permissions); err != nil {
 				return err
 			}
+		} else if err := assertServiceMayWirePermissions(ctx, role, permissions); err != nil {
+			return err
 		}
 
 		// Create role-permission associations using the dedicated repository

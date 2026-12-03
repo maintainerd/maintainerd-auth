@@ -37,8 +37,15 @@ func (boundaryTenantService) GetSystem(context.Context) (*tenant.TenantServiceDa
 	return &tenant.TenantServiceDataResult{TenantID: boundarySystemTenantID, IsSystem: true}, nil
 }
 
+// Like the interceptor it installs a call authorizer; this policy allows any
+// target, so the boundary alone decides.
 func boundaryCtx(callerTenantID int64) context.Context {
-	return middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "svc", TenantID: callerTenantID})
+	return middleware.WithGRPCCallAuthorizer(
+		middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "svc", TenantID: callerTenantID}),
+		middleware.GRPCCallAuthorizer{
+			Resource: func(context.Context, string) error { return nil },
+			Tenant:   func(context.Context, int64) error { return nil },
+		})
 }
 
 // IAM-001: every User, UserProfile and WorkloadIdentityFederation RPC must

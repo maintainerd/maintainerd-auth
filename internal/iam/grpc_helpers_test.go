@@ -47,11 +47,36 @@ const systemTenantIDForTests = int64(90001)
 
 // grpcCallerCtx returns a context whose token is bound to tenantID, which is what
 // resolveIAMTenant compares the requested tenant against.
+// Like the interceptor, it installs a call authorizer; this one's policy allows
+// every target (Resource "*").
 func grpcCallerCtx(tenantID int64) context.Context {
-	return middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+	return allowCallTargets(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
 		Service:     "svc-test",
 		SubjectType: "service",
 		TenantID:    tenantID,
+	}))
+}
+
+// allowCallTargets installs a call authorizer whose policy allows any target.
+func allowCallTargets(ctx context.Context) context.Context {
+	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Resource: func(context.Context, string) error { return nil },
+		Tenant:   func(context.Context, int64) error { return nil },
+	})
+}
+
+// denyCallTargets installs a call authorizer whose policy allows no target, and
+// records what was asked.
+func denyCallTargets(ctx context.Context, asked *[]string) context.Context {
+	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Resource: func(_ context.Context, r string) error {
+			*asked = append(*asked, r)
+			return status.Error(codes.PermissionDenied, "policy")
+		},
+		Tenant: func(context.Context, int64) error {
+			*asked = append(*asked, "tenant")
+			return status.Error(codes.PermissionDenied, "policy")
+		},
 	})
 }
 
@@ -200,10 +225,19 @@ func TestResolveIAMTenant_EnforcesTheTenantBoundary(t *testing.T) {
 
 	// The control plane lives in the system tenant and must be able to configure any
 	// tenant remotely — that is the whole point of the gRPC surface.
-	t.Run("the system tenant may act on any tenant", func(t *testing.T) {
+	t.Run("the system tenant may act on any tenant its policy allows", func(t *testing.T) {
 		scope, err := resolveIAMTenant(grpcCallerCtx(systemTenantID), resolver, targetUUID.String())
 		require.NoError(t, err)
 		assert.Equal(t, targetTenantID, scope.TenantID)
+	})
+
+	// IAM-013: being in the system tenant is not a blanket grant.
+	t.Run("the system tenant may NOT act where its policy does not allow", func(t *testing.T) {
+		var asked []string
+		ctx := denyCallTargets(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "svc-test", TenantID: systemTenantID}), &asked)
+		_, err := resolveIAMTenant(ctx, resolver, targetUUID.String())
+		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Equal(t, []string{"tenant"}, asked)
 	})
 
 	t.Run("a token with no tenant is refused", func(t *testing.T) {

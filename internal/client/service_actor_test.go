@@ -27,10 +27,14 @@ import (
 // token): verified claims carrying a `svc` name and a tenant, and NO user in
 // the auth context — there is no on_behalf_of human to resolve.
 func grpcServiceCallerCtx(tenantID int64, serviceName string) context.Context {
-	return middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+	// Like the interceptor, install a call authorizer (its policy allows any target).
+	return middleware.WithGRPCCallAuthorizer(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
 		TenantID: tenantID,
 		Service:  serviceName,
 		Sub:      serviceName,
+	}), middleware.GRPCCallAuthorizer{
+		Resource: func(context.Context, string) error { return nil },
+		Tenant:   func(context.Context, int64) error { return nil },
 	})
 }
 

@@ -331,7 +331,7 @@ func (s *federationService) ExchangeSAMLCode(ctx context.Context, in SAMLExchang
 		return nil, err
 	}
 	// SAML initiate takes no audience, so these tokens are addressed to the client.
-	return s.generateTokens(ctx, user, client, "", "")
+	return s.generateTokens(ctx, user, client, "", "", true)
 }
 
 // SAMLMetadata returns the SP metadata XML for the given provider identifier.

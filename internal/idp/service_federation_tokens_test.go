@@ -71,7 +71,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 				return nil, nil
 			},
 		}}
-		_, err := svc.generateTokens(context.Background(), user, federationClient(), "", "")
+		_, err := svc.generateTokens(context.Background(), user, federationClient(), "", "", true)
 		require.NoError(t, err)
 		assert.Equal(t, "app", got.aud)
 		assert.NotContains(t, got.access.ExtraClaims, "permissions")
@@ -96,7 +96,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 				return []string{"orders:read"}, nil
 			},
 		}}
-		_, err := svc.generateTokens(context.Background(), user, federationClient(), "https://api.example.com", "")
+		_, err := svc.generateTokens(context.Background(), user, federationClient(), "https://api.example.com", "", true)
 		require.NoError(t, err)
 		assert.Equal(t, "https://api.example.com", got.aud)
 		assert.Equal(t, []string{"orders:read"}, got.access.ExtraClaims["permissions"])
@@ -109,7 +109,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 				return "", apperror.NewValidation("the requested audience is not an API this client may request a token for")
 			},
 		}}
-		resp, err := svc.generateTokens(context.Background(), user, federationClient(), "", "https://other.example.com")
+		resp, err := svc.generateTokens(context.Background(), user, federationClient(), "", "https://other.example.com", true)
 		var verr *apperror.ValidationError
 		require.ErrorAs(t, err, &verr)
 		assert.Nil(t, resp)
@@ -118,7 +118,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 
 	t.Run("an audience with no resolver wired is refused", func(t *testing.T) {
 		svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}}
-		_, err := svc.generateTokens(context.Background(), user, federationClient(), "https://api.example.com", "")
+		_, err := svc.generateTokens(context.Background(), user, federationClient(), "https://api.example.com", "", true)
 		var verr *apperror.ValidationError
 		require.ErrorAs(t, err, &verr)
 	})
@@ -131,7 +131,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 				return nil, errors.New("db down")
 			},
 		}}
-		_, err := svc.generateTokens(context.Background(), user, federationClient(), "https://api.example.com", "")
+		_, err := svc.generateTokens(context.Background(), user, federationClient(), "https://api.example.com", "", true)
 		var ierr *apperror.InternalError
 		require.ErrorAs(t, err, &ierr)
 	})

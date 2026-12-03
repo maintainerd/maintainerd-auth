@@ -489,7 +489,7 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 	})
 
 	span.SetStatus(codes.Ok, "")
-	return s.generateTokens(ctx, user, client, req.Audience, req.Resource)
+	return s.generateTokens(ctx, user, client, req.Audience, req.Resource, false)
 }
 
 // federationTokenReplayPrefix namespaces the single-use marker of an upstream
@@ -1874,7 +1874,10 @@ func (s *federationService) resolveTokenAudience(client *Client, audience, resou
 	return s.audienceResolver.ResolveAudience(client.TenantID, client.ClientID, audience, resource)
 }
 
-func (s *federationService) generateTokens(ctx context.Context, user *User, client *Client, audience, resource string) (*LoginResponseDTO, error) {
+// generateTokens mints the federated login's tokens. issueRefresh is false for
+// /federation/token, which trades a short-lived upstream ID token and must not
+// turn it into a long-lived refresh credential (IDP-015).
+func (s *federationService) generateTokens(ctx context.Context, user *User, client *Client, audience, resource string, issueRefresh bool) (*LoginResponseDTO, error) {
 	var sessionID string
 	var genClientTenantID int64
 	if client != nil {
@@ -1971,9 +1974,12 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 	}
 
 	// Same issuer as the access and ID tokens above: this authorization server.
-	refreshToken, err := idpGenerateRefreshTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, realm)
-	if err != nil {
-		return nil, apperror.NewInternal("refresh token generation failed", err)
+	var refreshToken string
+	if issueRefresh {
+		refreshToken, err = idpGenerateRefreshTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, realm)
+		if err != nil {
+			return nil, apperror.NewInternal("refresh token generation failed", err)
+		}
 	}
 
 	var expiresIn int64 = shared.DefaultAccessTokenExpiresIn

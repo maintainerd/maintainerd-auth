@@ -165,6 +165,7 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 	}
 
 	authCtx := tokenAuthContextWithPolicyAndRefreshFamily(amrValues, acr, resolvedSessionID, policy, tokenPolicy, familyID)
+	authCtx.Roles = s.userRepo
 	// A refresh is not an authentication: keep the original auth_time so step-up
 	// freshness and the ID token's auth_time are not reset by rotation. A token
 	// minted before auth_time existed carries none, so the gates re-challenge.

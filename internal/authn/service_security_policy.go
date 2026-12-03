@@ -123,6 +123,9 @@ func tokenAuthContextWithPolicy(amr []string, acr, sessionID string, sessionPoli
 			switch claim {
 			case "tenant_id":
 				ctx.ExtraAccessClaims["tenant_id"] = 0
+			case "roles":
+				// Placeholder; generateTokenSetWithAuthContext stamps the names.
+				ctx.ExtraAccessClaims["roles"] = nil
 			}
 		}
 	}

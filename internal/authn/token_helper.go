@@ -32,11 +32,19 @@ type tokenAuthContext struct {
 	RefreshTokenFamilyID   string
 	SigningAlgorithm       string
 	ExtraAccessClaims      map[string]any
-	CookieSecure           bool
-	CookieHTTPOnly         bool
-	CookieSameSite         string
-	CookieRefreshMaxAge    int
-	HasCookiePolicy        bool
+	// Roles reads the user's roles when the tenant's token policy asks for the
+	// `roles` access claim. Nil omits the claim.
+	Roles               userRoleReader
+	CookieSecure        bool
+	CookieHTTPOnly      bool
+	CookieSameSite      string
+	CookieRefreshMaxAge int
+	HasCookiePolicy     bool
+}
+
+// userRoleReader is the slice of UserRepository the `roles` claim needs.
+type userRoleReader interface {
+	FindRoles(userID int64) ([]Role, error)
 }
 
 func passwordAuthContext() tokenAuthContext {
@@ -106,6 +114,20 @@ func generateTokenSetWithAuthContext(ctx context.Context, minter AccessTokenMint
 				accessOpts.ExtraClaims["tenant_id"] = s
 			} else {
 				delete(accessOpts.ExtraClaims, "tenant_id")
+			}
+		}
+		// The policy layer requests `roles` with a placeholder too; stamp the
+		// user's role names, as the OAuth path and the ID token do (TOK-022).
+		if _, ok := accessOpts.ExtraClaims["roles"]; ok {
+			delete(accessOpts.ExtraClaims, "roles")
+			if authCtx.Roles != nil && user != nil {
+				roles, rerr := authCtx.Roles.FindRoles(user.UserID)
+				if rerr != nil {
+					return "", "", "", rerr
+				}
+				if names := authnRoleNames(roles); len(names) > 0 {
+					accessOpts.ExtraClaims["roles"] = names
+				}
 			}
 		}
 	}
@@ -243,4 +265,12 @@ func buildRegisterTokenResponse(accessToken, idToken, refreshToken string, issue
 		TokenType:    "Bearer",
 		IssuedAt:     issuedAt,
 	}
+}
+
+func authnRoleNames(roles []Role) []string {
+	names := make([]string, 0, len(roles))
+	for _, r := range roles {
+		names = append(names, r.Name)
+	}
+	return names
 }

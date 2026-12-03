@@ -37,6 +37,8 @@ type TenantRepository interface {
 	FindSystem() (*Tenant, error)
 	FindPaginated(filter TenantRepositoryGetFilter) (*PaginationResult[Tenant], error)
 	SetStatusByUUID(tenantUUID uuid.UUID, status string) error
+	// UpdateByID writes only the given columns (DAT-013).
+	UpdateByID(id any, updatedData any) (*Tenant, error)
 	SetSystemStatusByUUID(tenantUUID uuid.UUID, isSystem bool) error
 	DeleteCascade(ctx context.Context, tx *gorm.DB, tenantID int64, cascadeModels []any) error
 	// PolicyReferencesSlug reports whether any live policy names slug as the

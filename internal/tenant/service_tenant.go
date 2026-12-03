@@ -355,10 +355,14 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 		tenant.Description = description
 		tenant.Status = status
 
-		updatedTenant, err = txTenantRepo.CreateOrUpdate(tenant)
-		if err != nil {
+		// Only the edited columns: a full-row save wrote back the status read
+		// above and could undo a concurrent suspension (DAT-013).
+		if _, err = txTenantRepo.UpdateByID(tenant.TenantID, map[string]any{
+			"name": name, "display_name": displayName, "description": description,
+		}); err != nil {
 			return err
 		}
+		updatedTenant = tenant
 		if db := tx.Tx(); db != nil && oldName != name {
 			if err := retargetSystemClientHosts(db, tenant.TenantID, oldName, name); err != nil {
 				return err

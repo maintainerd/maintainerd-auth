@@ -68,7 +68,7 @@ func (r *rolePolicyRepository) FindPoliciesByUserUUID(userUUID uuid.UUID, tenant
 		Joins("JOIN roles ON roles.role_id = role_policies.role_id AND roles.status = ? AND roles.deleted_at IS NULL", shared.StatusActive).
 		Joins("JOIN user_roles ON user_roles.role_id = roles.role_id").
 		Joins("JOIN users ON users.user_id = user_roles.user_id AND users.status = ? AND users.deleted_at IS NULL", shared.StatusActive).
-		Where("users.user_uuid = ? AND users.tenant_id = ? AND policies.tenant_id = ?", userUUID, tenantID, tenantID).
+		Where("users.user_uuid = ?", userUUID).Scopes(database.TenantScopeOn("users", tenantID), database.TenantScopeOn("policies", tenantID)).
 		Find(&policies).Error
 	return policies, err
 }

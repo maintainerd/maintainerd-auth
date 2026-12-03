@@ -102,6 +102,17 @@ func TestTenantOwnedRepositoriesUseTenantScope(t *testing.T) {
 		})
 	}
 
+	// Unexported helpers that apply the scope: a method delegating to one is
+	// scoped too (e.g. FindByUUIDAndTenantID and its ForUpdate twin).
+	scopedHelpers := map[string]bool{}
+	for _, f := range files {
+		for _, d := range f.ast.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil && !fn.Name.IsExported() && callsTenantScope(fn.Body) {
+				scopedHelpers[f.pkg+"."+fn.Name.Name] = true
+			}
+		}
+	}
+
 	got := map[string]bool{}
 	for _, f := range files {
 		if !strings.HasPrefix(filepath.Base(f.path), "repository_") {
@@ -129,7 +140,7 @@ func TestTenantOwnedRepositoriesUseTenantScope(t *testing.T) {
 				continue
 			}
 			touches := repoOwned[recvType(fn)]
-			scoped := false
+			scoped := callsTenantScope(fn.Body)
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				switch x := n.(type) {
 				case *ast.Ident:
@@ -137,7 +148,7 @@ func TestTenantOwnedRepositoriesUseTenantScope(t *testing.T) {
 						touches = true
 					}
 				case *ast.SelectorExpr:
-					if x.Sel.Name == "TenantScope" || x.Sel.Name == "TenantScopeOn" {
+					if scopedHelpers[f.pkg+"."+x.Sel.Name] {
 						scoped = true
 					}
 				}
@@ -156,6 +167,19 @@ func TestTenantOwnedRepositoriesUseTenantScope(t *testing.T) {
 		allowed = append(allowed, u.method)
 	}
 	ratchet(t, "MTN-005 R3 tenant-owned repositories use database.TenantScope", got, allowed)
+}
+
+// callsTenantScope reports whether body references database.TenantScope or
+// TenantScopeOn.
+func callsTenantScope(body *ast.BlockStmt) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		if x, ok := n.(*ast.SelectorExpr); ok && (x.Sel.Name == "TenantScope" || x.Sel.Name == "TenantScopeOn") {
+			found = true
+		}
+		return !found
+	})
+	return found
 }
 
 // tableNameOf returns the literal a TableName method returns, or "".

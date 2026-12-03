@@ -139,7 +139,7 @@ func TestUserRepository_FindByEmailAndTenantID(t *testing.T) {
 
 		rows := sqlmock.NewRows([]string{"user_id", "user_uuid", "email"}).
 			AddRow(42, testUserUUID, "test@test.com")
-		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE \(lower\(email\) = lower\(\$1\) AND tenant_id = \$2\) AND "users"\."deleted_at" IS NULL ORDER BY "users"\."user_id" LIMIT \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "users" WHERE lower\(email\) = lower\(\$1\) AND tenant_id = \$2 AND "users"\."deleted_at" IS NULL ORDER BY "users"\."user_id" LIMIT \$3`).
 			WithArgs("test@test.com", int64(1), 1).
 			WillReturnRows(rows)
 

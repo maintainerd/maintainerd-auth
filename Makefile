@@ -47,8 +47,17 @@ test:
 test-race:
 	go test ./... -count=1 -race
 
+# Integration tier: real Postgres 17 + Redis 7 via testcontainers (needs Docker).
+test-integration:
+	go test -tags integration -p 1 -count=1 -race -timeout=15m ./tests/integration/...
+
+# E2E tier (tests/e2e). Most suites there are still stub-backed (TST-014).
+test-e2e:
+	go test -tags e2e -count=1 ./tests/e2e/...
+
 vet:
 	go vet ./...
+	go vet -tags integration,e2e ./tests/...
 
 staticcheck:
 	go install honnef.co/go/tools/cmd/staticcheck@v0.7.0

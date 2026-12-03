@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
@@ -16,13 +17,13 @@ import (
 )
 
 func TestIntegration_JTIDenyList_DenyAndCheck(t *testing.T) {
-	c, mr := newTestCache(t)
+	c, _ := newTestCache(t)
 	ctx := context.Background()
 
 	err := c.DenyJTI(ctx, "jti-abc-123", time.Hour)
 	require.NoError(t, err)
 
-	assert.True(t, mr.Exists(cache.FormatKey("jti:deny", "jti-abc-123")))
+	assert.True(t, exists(t, cache.FormatKey("jti:deny", "jti-abc-123")))
 
 	denied, err := c.IsJTIDenied(ctx, "jti-abc-123")
 	require.NoError(t, err)
@@ -39,14 +40,14 @@ func TestIntegration_JTIDenyList_NotDenied(t *testing.T) {
 }
 
 func TestIntegration_JTIDenyList_TTL(t *testing.T) {
-	c, mr := newTestCache(t)
+	c, _ := newTestCache(t)
 	ctx := context.Background()
 
 	ttl := 5 * time.Minute
 	err := c.DenyJTI(ctx, "jti-ttl-test", ttl)
 	require.NoError(t, err)
 
-	actualTTL := mr.TTL(cache.FormatKey("jti:deny", "jti-ttl-test"))
+	actualTTL := rdb.TTL(ctx, cache.FormatKey("jti:deny", "jti-ttl-test")).Val()
 	assert.Greater(t, actualTTL, 4*time.Minute)
 	assert.Less(t, actualTTL, time.Hour)
 }
@@ -72,7 +73,7 @@ func TestIntegration_JTIDenyList_MultipleJTIs(t *testing.T) {
 }
 
 func TestIntegration_Session_SetGetDelete(t *testing.T) {
-	c, mr := newTestCache(t)
+	c, _ := newTestCache(t)
 	ctx := context.Background()
 
 	type sessionData struct {
@@ -84,7 +85,7 @@ func TestIntegration_Session_SetGetDelete(t *testing.T) {
 	err := c.SetSession(ctx, "session:webauthn:test", data, 10*time.Minute)
 	require.NoError(t, err)
 
-	assert.True(t, mr.Exists("session:webauthn:test"))
+	assert.True(t, exists(t, "session:webauthn:test"))
 
 	var retrieved sessionData
 	err = c.GetSession(ctx, "session:webauthn:test", &retrieved)
@@ -94,18 +95,18 @@ func TestIntegration_Session_SetGetDelete(t *testing.T) {
 
 	err = c.DeleteSession(ctx, "session:webauthn:test")
 	require.NoError(t, err)
-	assert.False(t, mr.Exists("session:webauthn:test"))
+	assert.False(t, exists(t, "session:webauthn:test"))
 
 	err = c.GetSession(ctx, "session:webauthn:test", &retrieved)
 	assert.ErrorIs(t, err, redis.Nil)
 }
 
 func TestIntegration_DeleteByPattern(t *testing.T) {
-	c, mr := newTestCache(t)
+	c, _ := newTestCache(t)
 	ctx := context.Background()
 
-	uc := &cache.UserContext{
-		User: &cache.AuthUser{UserUUID: uuid.New(), Email: "cleanup@example.com"},
+	uc := &authctx.UserContext{
+		User: &authctx.AuthUser{UserUUID: uuid.New(), Email: "cleanup@example.com"},
 	}
 
 	for i := 0; i < 5; i++ {
@@ -113,7 +114,7 @@ func TestIntegration_DeleteByPattern(t *testing.T) {
 		c.SetUserContext(ctx, sub, "client1", uc)
 	}
 
-	assert.True(t, mr.Exists("user:sub-0:client1"))
+	assert.True(t, exists(t, "user:sub-0:client1"))
 
 	c.InvalidateAllUsers(ctx)
 

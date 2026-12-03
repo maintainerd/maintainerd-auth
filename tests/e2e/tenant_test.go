@@ -86,14 +86,16 @@ func TestE2E_TenantCRUD(t *testing.T) {
 	t.Run("create tenant with bad JSON returns 400", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/tenants", bytes.NewReader([]byte(`{bad`)))
 		req.Header.Set("Content-Type", "application/json")
-		resp, _ := http.DefaultClient.Do(req)
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
 		defer resp.Body.Close()
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	})
 
 	t.Run("delete non-existent tenant returns 404", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodDelete, ts.URL+"/api/v1/tenants/"+uuid.New().String(), nil)
-		resp, _ := http.DefaultClient.Do(req)
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
 		defer resp.Body.Close()
 		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
 	})

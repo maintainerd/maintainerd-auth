@@ -114,6 +114,59 @@ jobs:
         run: exit 1
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # Integration — real Postgres 17 + Redis 7 (testcontainers on the runner's
+  # Docker), live migrations, wired app and production routers (TST-011)
+  # ─────────────────────────────────────────────────────────────────────────────
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Integration tier must not fake its dependencies
+        run: |
+          if grep -rlE 'go-sqlmock|miniredis' tests/integration; then
+            echo "::error::tests/integration must run against real Postgres/Redis (no sqlmock or miniredis)"
+            exit 1
+          fi
+
+      - name: Vet tagged tiers
+        run: go vet -tags integration,e2e ./tests/...
+
+      - name: Run integration tests
+        run: make test-integration
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # E2E — the tests/e2e tier (TST-023). Several suites are still stub-backed;
+  # TST-014 replaces them with the real router.
+  # ─────────────────────────────────────────────────────────────────────────────
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run e2e tests
+        run: make test-e2e
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Lint — static analysis with golangci-lint
   # ─────────────────────────────────────────────────────────────────────────────
   lint:

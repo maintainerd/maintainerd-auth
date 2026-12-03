@@ -15,4 +15,4 @@ const Enabled = false
 func Console(_, _ http.Handler, _ string) http.Handler { return nil }
 
 // Identity is a no-op in non-embed builds; rest.go guards calls with Enabled.
-func Identity(_ http.Handler) http.Handler { return nil }
+func Identity(_ http.Handler, _ string) http.Handler { return nil }

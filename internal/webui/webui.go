@@ -35,6 +35,12 @@ type mount struct {
 // buildSPA composes one SPA server: the API mounts, a dynamic /config.js, and
 // the embedded static files with client-side-routing fallback to index.html.
 func buildSPA(static fs.FS, configJS []byte, mounts []mount) http.Handler {
+	return buildFramedSPA(static, configJS, mounts, "'none'")
+}
+
+// buildFramedSPA is buildSPA with the CSP frame-ancestors source list for the
+// SPA pages ("'none'" forbids framing).
+func buildFramedSPA(static fs.FS, configJS []byte, mounts []mount, frameAncestors string) http.Handler {
 	mux := http.NewServeMux()
 
 	for _, m := range mounts {
@@ -56,17 +62,60 @@ func buildSPA(static fs.FS, configJS []byte, mounts []mount) http.Handler {
 		_, _ = w.Write(configJS) // nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter
 	})
 
-	mux.Handle("/", spaFiles(static))
+	mux.Handle("/", spaFiles(static, frameAncestors))
 	return mux
+}
+
+// identityFrameAncestors lets the identity SPA be framed by itself and by the
+// admin console (system host and tenant subdomains): the console renews its
+// session with prompt=none in a hidden identity iframe (OAU-013). Third-party
+// apps renew with refresh tokens or a top-level prompt=none, as with Cognito.
+func identityFrameAncestors(consoleHost string) string {
+	host := strings.TrimRight(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(consoleHost), "https://"), "http://"), "/")
+	if host == "" || strings.ContainsAny(host, " ;'\"") {
+		return "'self'"
+	}
+	return "'self' https://" + host + " https://*." + host
+}
+
+// identityMounts are the identity SPA's same-origin API mounts plus the
+// form-POST logout bridge on every end-session route the SPA serves.
+func identityMounts(data http.Handler) []mount {
+	mounts := []mount{
+		{pattern: "/api/", handler: data},
+		{pattern: "/.well-known/", handler: data},
+	}
+	for _, p := range []string{"/oauth/end_session", "/oauth/end-session", "/end-session"} {
+		mounts = append(mounts, mount{pattern: "POST " + p, handler: endSessionPostBridge()})
+	}
+	return mounts
+}
+
+// endSessionPostBridge turns a form-POST RP-Initiated Logout (§2 allows POST)
+// into the same GET the static SPA route can read: a 303 to the same path with
+// the form fields as the query (OAU-002).
+func endSessionPostBridge() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "invalid form", http.StatusBadRequest)
+			return
+		}
+		target := r.URL.Path
+		if q := r.PostForm.Encode(); q != "" {
+			target += "?" + q
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
+	})
 }
 
 // spaFiles serves embedded static assets, falling back to index.html for any
 // path that is not a real file so client-side routes resolve. Long-lived,
 // immutable caching for hashed /assets/; no-store for the HTML shell.
-func spaFiles(fsys fs.FS) http.Handler {
+func spaFiles(fsys fs.FS, frameAncestors string) http.Handler {
 	fileServer := http.FileServer(http.FS(fsys))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		setStaticSecurityHeaders(w)
+		setStaticSecurityHeaders(w, frameAncestors)
 
 		// path.Clean on an absolute URL path cannot escape the root, the assets are
 		// a read-only go:embed FS, and fs.ValidPath rejects any non-clean/traversing
@@ -107,9 +156,13 @@ func serveIndex(w http.ResponseWriter, fsys fs.FS) {
 // setStaticSecurityHeaders mirrors the CSP + hardening headers the bundled nginx
 // applied to the SPA responses. The API mounts carry their own headers via the
 // router middleware, so these are set only on the static/HTML path.
-func setStaticSecurityHeaders(w http.ResponseWriter) {
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-	w.Header().Set("X-Frame-Options", "DENY")
+func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string) {
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
+	// X-Frame-Options has no allow-list; CSP frame-ancestors governs when framing
+	// is allowed at all.
+	if frameAncestors == "'none'" {
+		w.Header().Set("X-Frame-Options", "DENY")
+	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 }

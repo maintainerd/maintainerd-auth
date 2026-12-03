@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -1211,6 +1212,12 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 		if e := tx.Where("user_id = ?", userID).Find(&identities).Error; e != nil {
 			return e
 		}
+		// The identifiers as they were, to find them in the audit trail below.
+		var original User
+		if e := tx.Unscoped().Select("user_id", "user_uuid", "username", "email", "phone").
+			Where("user_id = ?", userID).Take(&original).Error; e != nil {
+			return e
+		}
 		// users: scrub the sign-in identity + credential, clear the MFA /
 		// verification flags so nothing implies a usable factor survives, and
 		// deactivate the account so it no longer lists as active. Unscoped: an
@@ -1319,7 +1326,7 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 			return e
 		}
 
-		return nil
+		return pseudonymiseAuditTrail(tx, &original)
 	})
 	if err != nil {
 		span.RecordError(err)
@@ -1329,6 +1336,81 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 	s.invalidateUserCache(ctx, identities)
 
 	span.SetStatus(codes.Ok, "")
+	return nil
+}
+
+// auditIdentifierBoundary keeps a match to a whole identifier: "bob" must not
+// hit "bobby" or "bob@example.com" (PostgreSQL ARE lookarounds).
+const auditIdentifierBoundary = `[[:alnum:]_.@+-]`
+
+// pseudonymiseAuditTrail removes the erased user's personal data from the
+// audit trail while keeping every row (IDP-019, GDPR Art. 17(3)(b)/(e) and
+// Art. 4(5)): the rows still prove what happened, but no longer say who.
+//
+//   - The user's own network data (IP, user agent) on rows they acted in is
+//     cleared (auth_events.ip_address is NOT NULL, so it becomes 0.0.0.0).
+//   - Their username, email and phone are replaced by "[erased]" in the free
+//     text and JSON of every row about them (as actor, target or subject).
+//   - actor/target ids stay: they now point at the anonymised account, which
+//     is pseudonymous on its own.
+//
+// auth_events and management_audit_log are immutable; the transaction-local
+// 'erasure' setting is the one exemption their triggers allow for this.
+func pseudonymiseAuditTrail(tx *gorm.DB, u *User) error {
+	var ids []string
+	for _, v := range []string{u.Username, u.Email, u.Phone} {
+		if v = strings.TrimSpace(v); v != "" {
+			ids = append(ids, regexp.QuoteMeta(v))
+		}
+	}
+	pattern := ""
+	if len(ids) > 0 {
+		pattern = "(?<!" + auditIdentifierBoundary + ")(" + strings.Join(ids, "|") + ")(?!" + auditIdentifierBoundary + ")"
+	}
+	// scrub(col) replaces the identifiers in a text column; a no-op without any.
+	scrub := func(col string) string {
+		if pattern == "" {
+			return col
+		}
+		return "regexp_replace(" + col + ", @pattern, '[erased]', 'gi')"
+	}
+	scrubJSON := func(col string) string {
+		if pattern == "" {
+			return col
+		}
+		return "regexp_replace(" + col + "::text, @pattern, '[erased]', 'gi')::jsonb"
+	}
+	args := map[string]any{"uid": u.UserID, "uuid": u.UserUUID, "pattern": pattern}
+	for _, stmt := range []string{
+		`SELECT set_config('maintainerd.allow_auth_event_delete', 'erasure', true),
+		        set_config('maintainerd.allow_management_audit_log_delete', 'erasure', true)`,
+		`UPDATE auth_events SET
+		    ip_address = CASE WHEN actor_user_id = @uid THEN '0.0.0.0'::inet ELSE ip_address END,
+		    user_agent = CASE WHEN actor_user_id = @uid THEN NULL ELSE user_agent END,
+		    description = ` + scrub("description") + `,
+		    error_reason = ` + scrub("error_reason") + `,
+		    metadata = ` + scrubJSON("metadata") + `
+		 WHERE actor_user_id = @uid OR target_user_id = @uid`,
+		`UPDATE management_audit_log SET
+		    ip_address = CASE WHEN actor_user_id = @uid THEN NULL ELSE ip_address END,
+		    user_agent = CASE WHEN actor_user_id = @uid THEN NULL ELSE user_agent END,
+		    changes = ` + scrubJSON("changes") + `,
+		    error_message = ` + scrub("error_message") + `
+		 WHERE actor_user_id = @uid OR (resource_type = 'user' AND resource_uuid = @uuid)`,
+		`UPDATE security_settings_audit SET ip_address = NULL, user_agent = NULL WHERE created_by = @uid`,
+		`UPDATE integration_event_outbox SET payload = ` + scrubJSON("payload") + `
+		 WHERE actor_user_id = @uid OR subject_uuid = @uuid`,
+		`SELECT set_config('maintainerd.allow_auth_event_delete', '', true),
+		        set_config('maintainerd.allow_management_audit_log_delete', '', true)`,
+	} {
+		var vars []any
+		if strings.Contains(stmt, "@") {
+			vars = append(vars, args)
+		}
+		if err := tx.Exec(stmt, vars...).Error; err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

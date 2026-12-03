@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -224,6 +225,10 @@ func (s *oauthCIBAService) ApproveRequest(ctx context.Context, authReqID string,
 	acr, amr := authContextFromContext(ctx)
 	if err := s.cibaRepo.UpdateApprovalContext(record.OAuthCIBARRequestID, userID, acr, amr); err != nil {
 		span.RecordError(err)
+		var conflict *apperror.ConflictError
+		if errors.As(err, &conflict) {
+			return apperror.NewOAuthInvalidGrant("auth_req_id is no longer pending")
+		}
 		return apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
@@ -266,6 +271,10 @@ func (s *oauthCIBAService) DenyRequest(ctx context.Context, authReqID string, us
 
 	if err := s.cibaRepo.UpdateStatus(record.OAuthCIBARRequestID, CIBAStatusDenied); err != nil {
 		span.RecordError(err)
+		var conflict *apperror.ConflictError
+		if errors.As(err, &conflict) {
+			return apperror.NewOAuthInvalidGrant("auth_req_id is no longer pending")
+		}
 		return apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 

@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -217,6 +218,10 @@ func (s *oauthDeviceService) VerifyUserCode(ctx context.Context, req OAuthDevice
 	acr, amr := authContextFromContext(ctx)
 	if err := s.deviceCodeRepo.UpdateApproval(record.OAuthDeviceCodeID, userID, acr, amr); err != nil {
 		span.RecordError(err)
+		var conflict *apperror.ConflictError
+		if errors.As(err, &conflict) {
+			return apperror.NewOAuthInvalidGrant("user_code is no longer pending")
+		}
 		return apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
@@ -258,6 +263,10 @@ func (s *oauthDeviceService) DenyUserCode(ctx context.Context, req OAuthDeviceVe
 
 	if err := s.deviceCodeRepo.UpdateStatus(record.OAuthDeviceCodeID, DeviceCodeStatusDenied, nil); err != nil {
 		span.RecordError(err)
+		var conflict *apperror.ConflictError
+		if errors.As(err, &conflict) {
+			return apperror.NewOAuthInvalidGrant("user_code is no longer pending")
+		}
 		return apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 

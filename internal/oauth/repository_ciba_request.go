@@ -62,11 +62,19 @@ func (r *oauthCIBARequestRepository) FindByAuthReqIDHash(hash string) (*OAuthCIB
 	return &req, nil
 }
 
-// UpdateStatus sets the status on a CIBA request.
+// UpdateStatus moves a still-pending CIBA request to status (denied, expired).
+// Returns apperror.Conflict when it is no longer pending (DAT-005).
 func (r *oauthCIBARequestRepository) UpdateStatus(id int64, status string) error {
-	return r.DB().Model(&OAuthCIBARequest{}).
-		Where("oauth_ciba_request_id = ?", id).
-		Update("status", status).Error
+	result := r.DB().Model(&OAuthCIBARequest{}).
+		Where("oauth_ciba_request_id = ? AND status = ?", id, CIBAStatusPending).
+		Update("status", status)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return apperror.NewConflict("CIBA request is no longer pending")
+	}
+	return nil
 }
 
 // ConsumeApproved atomically transitions an approved CIBA request out of the
@@ -108,9 +116,19 @@ func (r *oauthCIBARequestRepository) UpdateApprovalContext(id int64, userID int6
 		amrJSON, _ := json.Marshal(amr)
 		updates["auth_amr"] = amrJSON
 	}
-	return r.DB().Model(&OAuthCIBARequest{}).
-		Where("oauth_ciba_request_id = ?", id).
-		Updates(updates).Error
+	// Only a pending, unexpired request can be approved: a redeemed one is
+	// 'expired', and approving it again would let the client poll a second
+	// token (DAT-005).
+	result := r.DB().Model(&OAuthCIBARequest{}).
+		Where("oauth_ciba_request_id = ? AND status = ? AND expires_at > ?", id, CIBAStatusPending, time.Now()).
+		Updates(updates)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return apperror.NewConflict("CIBA request is no longer pending")
+	}
+	return nil
 }
 
 // UpdateLastPollAt records when the client last polled.

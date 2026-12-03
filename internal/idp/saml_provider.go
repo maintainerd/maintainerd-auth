@@ -2,19 +2,26 @@ package idp
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"math/big"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	crewsaml "github.com/crewjam/saml"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	dsig "github.com/russellhaering/goxmldsig"
 )
 
 // samlRelayState is HMAC-signed and passed as the SAML RelayState parameter.
@@ -204,6 +211,45 @@ func buildIDPEntityDescriptor(cfg *SAMLProviderConfig) (*crewsaml.EntityDescript
 
 // buildSAMLServiceProvider constructs a crewjam/saml ServiceProvider from the
 // IdP config and our SP endpoint URLs.
+// samlSPCerts caches the SP certificate per signing kid: it is derived
+// deterministically from the key, so metadata stays stable until rotation.
+var samlSPCerts sync.Map // kid -> *x509.Certificate
+
+// samlSPKeyPair returns the active signing key and its SP certificate, or nils
+// when no key is loaded (the SP then neither signs nor decrypts, as before).
+//
+// shortcut: only the ACTIVE key is published and decrypts; after a rotation an
+// IdP must re-import the SP metadata. Publish the retiring keys too if IdPs
+// need an overlap window.
+func samlSPKeyPair() (*rsa.PrivateKey, *x509.Certificate, error) {
+	key, kid := jwtlib.ActiveSigningKey()
+	if key == nil {
+		return nil, nil, nil
+	}
+	if c, ok := samlSPCerts.Load(kid); ok {
+		return key, c.(*x509.Certificate), nil
+	}
+	sum := sha256.Sum256([]byte(kid))
+	tmpl := &x509.Certificate{
+		SerialNumber: new(big.Int).SetBytes(sum[:16]),
+		Subject:      pkix.Name{CommonName: "maintainerd SAML SP " + kid},
+		// Fixed validity: SAML peers trust the published key, not the dates.
+		NotBefore: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
+		NotAfter:  time.Date(2124, 1, 1, 0, 0, 0, 0, time.UTC),
+		KeyUsage:  x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		return nil, nil, fmt.Errorf("SAML SP certificate: %w", err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, nil, fmt.Errorf("SAML SP certificate: %w", err)
+	}
+	samlSPCerts.Store(kid, cert)
+	return key, cert, nil
+}
+
 func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metadataURL, sloURL string) (*crewsaml.ServiceProvider, error) {
 	idpMeta, err := buildIDPEntityDescriptor(cfg)
 	if err != nil {
@@ -241,6 +287,15 @@ func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metad
 		nameIDFmt = crewsaml.NameIDFormat(cfg.NameIDFormat)
 	}
 
+	// The SP key pair (IDP-018): the deployment's active token-signing key and a
+	// certificate for it. Publishing it in metadata lets an IdP verify signed
+	// requests and encrypt assertions to us (crewjam decrypts EncryptedAssertion
+	// with sp.Key). It rotates with the signing keys, as Keycloak's realm key does.
+	spKey, spCert, keyErr := samlSPKeyPair()
+	if keyErr != nil {
+		return nil, keyErr
+	}
+
 	sp := &crewsaml.ServiceProvider{
 		EntityID:              spEntityID,
 		MetadataURL:           *parsedMeta,
@@ -251,6 +306,8 @@ func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metad
 		AuthnNameIDFormat:     nameIDFmt,
 		AllowIDPInitiated:     false,
 		MetadataValidDuration: 24 * time.Hour,
+		Key:                   spKey,
+		Certificate:           spCert,
 		// crewjam accepts an assertion with NO AudienceRestriction. SAML Profiles
 		// §4.1.4.2 requires one naming this SP for bearer assertions (IDP-018).
 		ValidateAudienceRestriction: func(a *crewsaml.Assertion) error {
@@ -263,6 +320,9 @@ func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metad
 			}
 			return fmt.Errorf("assertion has no AudienceRestriction for %q", spEntityID)
 		},
+	}
+	if cfg.SignAuthnRequests && spKey != nil {
+		sp.SignatureMethod = dsig.RSASHA256SignatureMethod
 	}
 	return sp, nil
 }

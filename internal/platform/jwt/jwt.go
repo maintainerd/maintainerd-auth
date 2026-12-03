@@ -342,6 +342,13 @@ func InstallKeySet(signer *rsa.PrivateKey, kid string, verifyOnly []PublicKeyEnt
 	defaultKeyStore.replace(signer, kid, verifyOnly)
 }
 
+// ActiveSigningKey returns the private key currently signing tokens and its
+// kid. The SAML service provider signs with it too (IDP-018, Keycloak's realm
+// key model), so it rotates with the signing-key lifecycle. nil before keys load.
+func ActiveSigningKey() (*rsa.PrivateKey, string) {
+	return defaultKeyStore.signingKey()
+}
+
 // ActiveKID returns the kid currently signing tokens in this process.
 func ActiveKID() string {
 	_, kid := defaultKeyStore.signingKey()

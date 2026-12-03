@@ -124,6 +124,10 @@ type SAMLProviderConfig struct {
 	// AttributeMapping maps IdP SAML attribute names to our IdentityMetadata
 	// fields (e.g. "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress" → "email").
 	AttributeMapping map[string]string `json:"attribute_mapping,omitempty"`
+	// SignAuthnRequests signs AuthnRequests and LogoutRequests with the SP key
+	// and advertises AuthnRequestsSigned in the SP metadata (IDP-018). Off by
+	// default: an IdP that does not expect signed requests may reject them.
+	SignAuthnRequests bool `json:"sign_authn_requests,omitempty"`
 }
 
 // SAMLInitiateInput is the service-layer input for beginning a SAML SSO flow.

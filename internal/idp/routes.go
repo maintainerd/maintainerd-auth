@@ -48,6 +48,9 @@ func FederationPublicRoute(r chi.Router, h *FederationHandler, credential ...mid
 		r.Post("/saml/logout", h.InitiateSAMLLogout)
 		r.Get("/saml/slo/{provider_identifier}", h.SAMLSingleLogout)
 		r.Post("/saml/slo/{provider_identifier}", h.SAMLSingleLogout)
+		// Upstream OIDC back-channel logout (TOK-015): trusted only through the
+		// logout token, signed by that provider's own keys.
+		r.Post("/oidc/backchannel-logout/{provider_identifier}", h.OIDCBackchannelLogout)
 	})
 }
 

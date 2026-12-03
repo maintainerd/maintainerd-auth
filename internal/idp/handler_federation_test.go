@@ -1,8 +1,10 @@
 package idp
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -27,6 +29,7 @@ type mockFederationService struct {
 	unlinkIdentityFn             func(userID int64, identityUUID string) error
 	adminUnlinkIdentityFn        func(tenantID int64, actorUserID int64, userUUID uuid.UUID, identityUUID string) error
 	initiateSAMLLogoutFn         func(in SAMLLogoutInitiateInput) (*SAMLLogoutInitiateResult, error)
+	oidcBackchannelLogoutFn      func(providerIdentifier, logoutToken string) error
 	handleSAMLSingleLogoutFn     func(providerIdentifier string) (*SAMLSingleLogoutResult, error)
 }
 
@@ -106,6 +109,13 @@ func (m *mockFederationService) ExchangeSAMLCode(_ context.Context, _ SAMLExchan
 func (m *mockFederationService) SAMLMetadata(_ context.Context, _ string) ([]byte, error) {
 	return []byte(`<?xml version="1.0"?><EntityDescriptor/>`), nil
 }
+func (m *mockFederationService) HandleOIDCBackchannelLogout(_ context.Context, providerIdentifier, logoutToken string) error {
+	if m.oidcBackchannelLogoutFn != nil {
+		return m.oidcBackchannelLogoutFn(providerIdentifier, logoutToken)
+	}
+	return nil
+}
+
 func (m *mockFederationService) InitiateSAMLLogout(_ context.Context, in SAMLLogoutInitiateInput) (*SAMLLogoutInitiateResult, error) {
 	if m.initiateSAMLLogoutFn != nil {
 		return m.initiateSAMLLogoutFn(in)
@@ -335,4 +345,32 @@ func TestFederationHandler_UnlinkIdentity(t *testing.T) {
 		NewFederationHandler(&mockFederationService{}).UnlinkIdentity(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
+}
+
+// TOK-015: the upstream back-channel logout endpoint answers 200, or 400
+// invalid_request (never a redirect) per Back-Channel Logout 1.0 §2.8.
+func TestFederationHandler_OIDCBackchannelLogout(t *testing.T) {
+	post := func(svc *mockFederationService) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/", nil)
+		r.Body = io.NopCloser(bytes.NewBufferString("logout_token=tok"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r = withChiParam(r, "provider_identifier", "idp-1")
+		w := httptest.NewRecorder()
+		NewFederationHandler(svc).OIDCBackchannelLogout(w, r)
+		return w
+	}
+
+	var gotToken string
+	w := post(&mockFederationService{oidcBackchannelLogoutFn: func(idp, token string) error {
+		gotToken = idp + "/" + token
+		return nil
+	}})
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "idp-1/tok", gotToken)
+
+	w = post(&mockFederationService{oidcBackchannelLogoutFn: func(string, string) error {
+		return apperror.NewValidation("logout_token is invalid")
+	}})
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), `"error":"invalid_request"`)
 }

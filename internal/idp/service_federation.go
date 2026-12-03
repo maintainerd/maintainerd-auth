@@ -192,6 +192,10 @@ type FederationService interface {
 	// authorization code.
 	ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error)
 
+	// HandleOIDCBackchannelLogout ends the local sessions an upstream OpenID
+	// provider's logout token names (TOK-015).
+	HandleOIDCBackchannelLogout(ctx context.Context, providerIdentifier, logoutToken string) error
+
 	// TestConnection probes the unsaved IdP configuration: OIDC discovery and
 	// JWKS endpoint validation. Reuses the SSRF-safe idpHTTPClient so external
 	// probes cannot reach local network resources.

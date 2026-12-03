@@ -5,7 +5,8 @@
 > covers the two edge settings an auth service must get right — proxy header
 > buffers (or login 502s on the `Set-Cookie` JWTs) and trusted forwarded headers
 > — plus non-root secret/cert readability. Each is easy to miss and each breaks
-> production on its own.
+> production on its own. [Reference production topology](reference-topology.md)
+> shows which host goes to which port and what must never be public.
 
 ## Deployment
 

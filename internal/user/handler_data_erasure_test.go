@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -131,6 +132,31 @@ func TestDataErasureHandler_RequestAdmin_Success(t *testing.T) {
 	h.RequestAdmin(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "pending")
+}
+
+// IDP-019: an admin soft-deleted account still holds its PII, so erasure can be
+// requested for it; the subject's address is handed on for the notice.
+func TestDataErasureHandler_RequestAdmin_SoftDeletedUser(t *testing.T) {
+	repo := &mockUserRepo{
+		findByIDFn:   erasureActor,
+		findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil }, // scoped lookup misses it
+		findByUUIDIncludingDeletedFn: func(uuid.UUID) (*User, error) {
+			return &User{UserID: 99, TenantID: tenantID, Email: "gone@example.com"}, nil
+		},
+	}
+	var got RequestErasureInput
+	svc := &mockDataErasureService{requestFn: func(in RequestErasureInput) (*DataErasureRequestResult, error) {
+		got = in
+		return erasureResult(), nil
+	}}
+	h := NewDataErasureHandler(svc, repo)
+	r := withTenantAndActor(jsonReq(t, http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", map[string]any{}), 5)
+	r = withChiParam(r, "user_uuid", testUserUUID.String())
+	w := httptest.NewRecorder()
+	h.RequestAdmin(w, r)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, int64(99), got.UserID)
+	assert.Equal(t, "gone@example.com", got.NotifyEmail)
 }
 
 func TestDataErasureHandler_RequestAdmin_EmptyBodyOK(t *testing.T) {

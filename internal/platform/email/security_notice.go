@@ -24,6 +24,7 @@ const (
 	NoticeUsernameChanged    = "The username of your account was changed."
 	NoticePhoneChanged       = "The phone number of your account was changed."
 	NoticeIdentityLinked     = "A sign-in from another identity provider was linked to your account."
+	NoticeErasureRequested   = "An administrator requested the erasure of your account. Its personal data will be deleted at the end of the retention period."
 )
 
 const securityNoticeFooter = "If you did not make this change, contact your administrator immediately."

@@ -413,6 +413,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		dataErasureService:     user.NewDataErasureService(r.dataErasureRequestRepo, userSvc),
 		accountLinkService:     authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo)),
 	}
+	// The erasure service emails the subject of an admin-requested erasure (IDP-019).
+	if m, ok := s.dataErasureService.(interface{ SetMailer(*gorm.DB) }); ok {
+		m.SetMailer(db)
+	}
 	// Wire the broker provider resolver so the oauth broker flow (idp_hint →
 	// upstream provider) can resolve provider authorize endpoints + client_ids
 	// without importing the idp package directly.

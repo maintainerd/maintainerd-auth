@@ -7,9 +7,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"gorm.io/gorm"
 )
 
 const (
@@ -46,6 +48,9 @@ type RequestErasureInput struct {
 	RequestedByUserID  *int64
 	RequestedByAdminID *int64
 	Reason             string
+	// NotifyEmail is the subject's address, told about an admin-requested
+	// erasure before it runs (IDP-019). Empty sends nothing.
+	NotifyEmail string
 }
 
 // DataErasureService manages GDPR Article 17 erasure requests: it records the
@@ -63,7 +68,13 @@ type DataErasureService interface {
 type dataErasureService struct {
 	repo       DataErasureRequestRepository
 	anonymizer UserAnonymizer
+	// mailDB reaches the tenant's email config for the subject notice; nil
+	// sends nothing.
+	mailDB *gorm.DB
 }
+
+// SetMailer lets the service email the subject of an admin-requested erasure.
+func (s *dataErasureService) SetMailer(db *gorm.DB) { s.mailDB = db }
 
 // NewDataErasureService creates a new DataErasureService.
 func NewDataErasureService(repo DataErasureRequestRepository, anonymizer UserAnonymizer) DataErasureService {
@@ -112,6 +123,9 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create failed")
 		return nil, err
+	}
+	if s.mailDB != nil && in.RequestedByAdminID != nil {
+		email.SendSecurityNotice(ctx, s.mailDB, in.TenantID, in.NotifyEmail, email.NoticeErasureRequested)
 	}
 
 	span.SetStatus(codes.Ok, "")

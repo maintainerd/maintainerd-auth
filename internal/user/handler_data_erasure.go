@@ -89,7 +89,9 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	target, err := h.userRepo.FindByUUID(userUUID)
+	// Including soft-deleted accounts: an admin delete keeps the PII, and erasure
+	// is how it goes (IDP-019).
+	target, err := h.userRepo.FindByUUIDIncludingDeleted(userUUID)
 	if err != nil || target == nil {
 		resp.Error(w, http.StatusNotFound, "User not found")
 		return
@@ -133,6 +135,7 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		UserID:             target.UserID,
 		RequestedByAdminID: actorUserID,
 		Reason:             body.Reason,
+		NotifyEmail:        target.Email,
 	})
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to create erasure request", err)

@@ -279,6 +279,17 @@ describe("console theme runtime", () => {
     expect(vars?.["--md-side-panel-bg"]).toBe("#f6f7f9")
   })
 
+  it.each([
+    ["#2563eb", "#ffffff"],
+    ["#1d4ed8", "#ffffff"],
+    ["#93c5fd", "#0f172a"],
+    ["#fde68a", "#0f172a"],
+  ])("derives a readable --primary-foreground for primary %s, as identity does (UIX-204)", (primary, expected) => {
+    const vars = consoleThemeVariablesFromBranding(branding({ colors: { primary } }))
+    expect(vars?.["--primary-foreground"]).toBe(expected)
+    expect(vars?.["--sidebar-primary-foreground"]).toBe(expected)
+  })
+
   it("activates only when bootstrap branding exists and clears back to hardcoded fallback", () => {
     applyConsoleTheme(branding({ colors: { topPanelBackground: "#010203" } }, "Tenant Name"))
 

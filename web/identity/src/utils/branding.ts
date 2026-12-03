@@ -5,6 +5,7 @@ import type {
   BrandingPublic,
 } from '@/services/api/tenants/types'
 import { API_CONFIG } from '@/services/api/config'
+import { readableOn } from '@/lib/contrast'
 
 type PreviousProperty = {
   value: string
@@ -206,28 +207,6 @@ function safeFontFamily(value: unknown): string | undefined {
   return safeCssValue(value)
 }
 
-function contrastColor(value: string): string {
-  const short = value.length === 4
-  const hex = short
-    ? value
-        .slice(1)
-        .split('')
-        .map((digit) => `${digit}${digit}`)
-        .join('')
-    : value.slice(1)
-  const [red, green, blue] = [0, 2, 4].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16))
-  const channels = [red, green, blue].map((channel) => {
-    const normalized = channel / 255
-    return normalized <= 0.03928
-      ? normalized / 12.92
-      : ((normalized + 0.055) / 1.055) ** 2.4
-  })
-  const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
-  const whiteContrast = 1.05 / (luminance + 0.05)
-  const darkContrast = (luminance + 0.05) / 0.007
-  return whiteContrast >= darkContrast ? '#ffffff' : '#0f172a'
-}
-
 function readPath(source: unknown, path: readonly string[]): unknown {
   return path.reduce<unknown>((current, key) => {
     if (!isPlainObject(current)) return undefined
@@ -409,7 +388,7 @@ export function applyBranding(
 
       if (HEX_RGB_COLOR.test(value)) {
         FOREGROUND_TOKEN_VARS[name]?.forEach((property) => {
-          setProperty(root, previous, property, contrastColor(value))
+          setProperty(root, previous, property, readableOn(value))
         })
       }
     }

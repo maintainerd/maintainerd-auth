@@ -138,7 +138,7 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, a
 						"client_id", t.Identifier, "error", err)
 					return
 				}
-				n.deliver(t, token)
+				n.deliverWithRetry(t, token)
 			}(target)
 		}
 		wg.Wait()
@@ -159,10 +159,33 @@ func (n *backchannelLogoutNotifier) logoutToken(issuer string, t backchannelTarg
 	return jwt.GenerateLogoutToken(issuer, t.Identifier, sub, t.SessionUUID.String())
 }
 
+// backchannelRetryDelays is the wait before each retry of a delivery that
+// failed transiently (network error, 5xx, 429). Back-Channel Logout §2.8 lets
+// the OP retry; three tries over ~40 s ride out an RP restart or a blip while
+// the logout token is still valid. Package var so tests can shorten it.
+var backchannelRetryDelays = []time.Duration{2 * time.Second, 10 * time.Second, 30 * time.Second}
+
+// deliverWithRetry delivers, retrying transient failures. A 4xx other than 429
+// is the RP rejecting the token, which a retry cannot fix.
+//
+// shortcut: retries live in this goroutine, so a process restart drops a
+// pending retry; move to a durable outbox if RPs need delivery across restarts.
+func (n *backchannelLogoutNotifier) deliverWithRetry(target backchannelTarget, token string) {
+	for attempt := 0; ; attempt++ {
+		if !n.deliver(target, token) {
+			return
+		}
+		if attempt >= len(backchannelRetryDelays) {
+			slog.Error("backchannel logout: giving up after retries", "client_id", target.Identifier)
+			return
+		}
+		time.Sleep(backchannelRetryDelays[attempt])
+	}
+}
+
 // deliver POSTs the logout token as application/x-www-form-urlencoded, per
-// §2.5. Failures are logged, not retried: a retry queue is the right home for
-// that, and silently dropping is worse than a visible log line.
-func (n *backchannelLogoutNotifier) deliver(target backchannelTarget, token string) {
+// §2.5, and reports whether the failure is worth a retry.
+func (n *backchannelLogoutNotifier) deliver(target backchannelTarget, token string) (retry bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -174,7 +197,7 @@ func (n *backchannelLogoutNotifier) deliver(target backchannelTarget, token stri
 	if err != nil {
 		slog.Error("backchannel logout: request build failed",
 			"client_id", target.Identifier, "error", err)
-		return
+		return false
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Cache-Control", "no-store")
@@ -183,16 +206,17 @@ func (n *backchannelLogoutNotifier) deliver(target backchannelTarget, token stri
 	if err != nil {
 		slog.Warn("backchannel logout: delivery failed",
 			"client_id", target.Identifier, "error", err)
-		return
+		return true
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		slog.Warn("backchannel logout: relying party rejected the token",
 			"client_id", target.Identifier, "status", resp.StatusCode)
-		return
+		return resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests
 	}
 	slog.Info("backchannel logout delivered", "client_id", target.Identifier)
+	return false
 }
 
 // isDeliverableLogoutURI keeps the fan-out from being used as an SSRF primitive.

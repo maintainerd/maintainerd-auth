@@ -108,6 +108,9 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 		// (OAU-021).
 		BackchannelLogoutSupported:        true,
 		BackchannelLogoutSessionSupported: true,
+		// end_session frames each RP's frontchannel_logout_uri with iss and sid.
+		FrontchannelLogoutSupported:        true,
+		FrontchannelLogoutSessionSupported: true,
 	}
 
 	w.Header().Set("Content-Type", "application/json")

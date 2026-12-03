@@ -10,7 +10,6 @@ const (
 
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
-	"internal/authn/handler_account_link.go: Confirm",
 	"internal/tenant/handler_setting.go: GetAuditConfig",
 	"internal/tenant/handler_setting.go: GetMaintenanceConfig",
 	"internal/tenant/handler_setting.go: GetRateLimitConfig",
@@ -97,10 +96,7 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/authn/repository_account_link_request.go: accountLinkRequestRepository.MarkConfirmed", pending},
 	{"internal/authn/repository_account_link_request.go: accountLinkRequestRepository.MarkExpired", pending},
 	{"internal/authn/repository_account_link_request.go: accountLinkRequestRepository.MarkUsed", pending},
-	{"internal/authn/repository_user_lockout.go: userLockoutRepository.ClearLockout", pending},
 	{"internal/authn/repository_user_lockout.go: userLockoutRepository.DeleteStale", pending},
-	{"internal/authn/repository_user_lockout.go: userLockoutRepository.IsLocked", pending},
-	{"internal/authn/repository_user_lockout.go: userLockoutRepository.RecordFailure", pending},
 	{"internal/authn/repository_user_lockout.go: userLockoutRepository.ResetExpiredLockouts", pending},
 	{"internal/authn/repository_user_session.go: userSessionRepository.CountActive", pending},
 	{"internal/authn/repository_user_session.go: userSessionRepository.Create", pending},

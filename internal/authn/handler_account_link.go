@@ -8,6 +8,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // AccountLinkHandler handles the social-login account-linking confirmation
@@ -35,7 +36,8 @@ type AccountLinkConfirmResponseDTO struct {
 // POST /account-link/{token}/confirm
 func (h *AccountLinkHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -46,7 +48,7 @@ func (h *AccountLinkHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.service.Confirm(r.Context(), token, cookie.BrokerBindingValue(r), auth.User.UserID, auth.Tenant.TenantID)
+	result, err := h.service.Confirm(r.Context(), token, cookie.BrokerBindingValue(r), auth.User.UserID, tenant.TenantID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to confirm account link", err)
 		return

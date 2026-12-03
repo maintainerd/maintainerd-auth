@@ -28,7 +28,7 @@ func (r *userLockoutRepository) WithTx(tx *gorm.DB) UserLockoutRepository {
 func (r *userLockoutRepository) IsLocked(ctx context.Context, tenantID int64, identifier string) (bool, error) {
 	var lockout UserLockout
 	err := r.db.WithContext(ctx).
-		Where("tenant_id = ? AND identifier = ?", tenantID, identifier).
+		Where("identifier = ?", identifier).Scopes(database.TenantScope(tenantID)).
 		First(&lockout).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return false, nil
@@ -71,7 +71,7 @@ func (r *userLockoutRepository) RecordFailure(ctx context.Context, tenantID int6
 
 		var lockout UserLockout
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("tenant_id = ? AND identifier = ?", tenantID, identifier).
+			Where("identifier = ?", identifier).Scopes(database.TenantScope(tenantID)).
 			First(&lockout).Error; err != nil {
 			return err
 		}
@@ -158,7 +158,7 @@ func applyLockout(lockout *UserLockout, now time.Time, rules LockoutRules) {
 func (r *userLockoutRepository) ClearLockout(ctx context.Context, tenantID int64, identifier string) error {
 	return r.db.WithContext(ctx).
 		Model(&UserLockout{}).
-		Where("tenant_id = ? AND identifier = ?", tenantID, identifier).
+		Where("identifier = ?", identifier).Scopes(database.TenantScope(tenantID)).
 		Updates(map[string]any{
 			"failed_count":   0,
 			"locked_until":   nil,

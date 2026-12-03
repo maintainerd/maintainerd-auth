@@ -18,7 +18,11 @@ CREATE TABLE IF NOT EXISTS event_types (
     version                 INTEGER NOT NULL DEFAULT 1,
     is_active               BOOLEAN NOT NULL DEFAULT true,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- DAT-016: event.Category* constants.
+    CONSTRAINT chk_event_types_category CHECK (category IN (
+        'USER', 'TENANT', 'IAM', 'CLIENT', 'SESSION', 'SERVICE', 'API'
+    ))
 );
 
 -- CREATE INDEXES

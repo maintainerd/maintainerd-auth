@@ -162,6 +162,16 @@ CREATE TABLE IF NOT EXISTS clients (
         session_idle_timeout IS NULL
         OR session_absolute_timeout IS NULL
         OR session_absolute_timeout >= session_idle_timeout
+    ),
+    -- DAT-016: the runtime decodes these as objects; anything else would be
+    -- read back as "not configured".
+    CONSTRAINT chk_clients_config_object CHECK (jsonb_typeof(config) = 'object'),
+    CONSTRAINT chk_clients_jwks_object CHECK (jwks IS NULL OR jsonb_typeof(jwks) = 'object'),
+    CONSTRAINT chk_clients_scope_claim_mappings_object CHECK (
+        scope_claim_mappings IS NULL OR jsonb_typeof(scope_claim_mappings) = 'object'
+    ),
+    CONSTRAINT chk_clients_claim_mappers_object CHECK (
+        claim_mappers IS NULL OR jsonb_typeof(claim_mappers) = 'object'
     )
 );
 

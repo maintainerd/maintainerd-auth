@@ -21,7 +21,13 @@ CREATE TABLE IF NOT EXISTS security_settings_audit (
     ip_address                   INET,
     user_agent                   TEXT,
     created_by                   BIGINT,
-    created_at                   TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at                   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- DAT-016: "update_<section>_config", one per security_settings section.
+    CONSTRAINT chk_security_settings_audit_change_type CHECK (change_type IN (
+        'update_mfa_config', 'update_password_config', 'update_session_config',
+        'update_threat_config', 'update_lockout_config', 'update_registration_config',
+        'update_token_config'
+    ))
 );
 
 -- ADD CONSTRAINTS

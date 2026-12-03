@@ -57,7 +57,7 @@ func TestTenantRetention_PurgesTenantWithHistory_RealDB(t *testing.T) {
 		pid := id(`INSERT INTO policies (policy_uuid, tenant_id, name, version, document) VALUES (gen_random_uuid(), ?, 'p', '1', '{"statement":[]}') RETURNING policy_id`, tid)
 		id(`INSERT INTO policy_version_history (tenant_id, policy_id, version_number, name, policy_version) VALUES (?, ?, 1, 'p', '1') RETURNING policy_id`, tid, pid)
 		id(`INSERT INTO oauth_token_exchanges (tenant_id, actor_client_id, subject_user_id, subject_token_type, requested_token_type, exchange_type)
-			VALUES (?, ?, ?, 'a', 'b', 'delegation') RETURNING tenant_id`, tid, cid, uid)
+			VALUES (?, ?, ?, 'urn:ietf:params:oauth:token-type:jwt', 'urn:ietf:params:oauth:token-type:access_token', 'delegation') RETURNING tenant_id`, tid, cid, uid)
 		id(`INSERT INTO auth_events (tenant_id, actor_user_id, target_user_id, ip_address, category, event_type, result)
 			VALUES (?, ?, ?, '127.0.0.1', 'AUTHN', 'login', 'success') RETURNING tenant_id`, tid, uid, uid)
 		id(`INSERT INTO management_audit_log (tenant_id, actor_user_id, action, resource_type, resource_id)

@@ -55,6 +55,15 @@ BEGIN
             CHECK (provider_type IN ('system', 'social', 'enterprise', 'saml'));
     END IF;
 
+    -- DAT-016: the provider vocabulary the IdP validator accepts (shared.IDPProvider*).
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_identity_providers_provider'
+    ) THEN
+        ALTER TABLE identity_providers
+            ADD CONSTRAINT chk_identity_providers_provider
+            CHECK (provider IN ('maintainerd', 'cognito', 'auth0', 'google', 'facebook', 'github', 'gitlab', 'microsoft', 'linkedin', 'twitter', 'saml'));
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'chk_identity_providers_status'
     ) THEN

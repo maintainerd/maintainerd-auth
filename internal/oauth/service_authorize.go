@@ -1164,7 +1164,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		CodeChallengeMethod: ptr.PtrOrNil(req.CodeChallengeMethod),
 		Audience:            audience,
 		BindingHash:         ptr.Ptr(crypto.HashOAuthBindingToken(bindingSecret)),
-		ScreenHint:          ptr.Ptr(req.ScreenHint),
+		ScreenHint:          ptr.PtrOrNil(req.ScreenHint),
 		Prompt:              ptr.PtrOrNil(req.Prompt),
 		RegistrationFlowID:  regFlowID,
 		Status:              "pending",

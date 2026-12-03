@@ -58,6 +58,28 @@ BEGIN
             CHECK (status IN ('pending', 'consumed', 'expired', 'error'));
     END IF;
 
+    -- DAT-016: the values validation_authorize.go accepts.
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_oauth_authorize_requests_response_type'
+    ) THEN
+        ALTER TABLE oauth_authorize_requests ADD CONSTRAINT chk_oauth_authorize_requests_response_type
+            CHECK (response_type IN ('code'));
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_oauth_authorize_requests_screen_hint'
+    ) THEN
+        ALTER TABLE oauth_authorize_requests ADD CONSTRAINT chk_oauth_authorize_requests_screen_hint
+            CHECK (screen_hint IS NULL OR screen_hint IN ('signup', 'login'));
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_oauth_authorize_requests_code_challenge_method'
+    ) THEN
+        ALTER TABLE oauth_authorize_requests ADD CONSTRAINT chk_oauth_authorize_requests_code_challenge_method
+            CHECK (code_challenge_method IS NULL OR code_challenge_method IN ('S256'));
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_oauth_authorize_requests_registration_flow_id'
     ) THEN

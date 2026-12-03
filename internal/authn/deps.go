@@ -31,6 +31,7 @@ type Tenant struct {
 	IsSystem   bool
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	DeletedAt  gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (Tenant) TableName() string { return "tenants" }
@@ -56,15 +57,19 @@ type IdentityProvider struct {
 	Tenant               *Tenant `gorm:"foreignKey:TenantID;references:TenantID"`
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
+	DeletedAt            gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (IdentityProvider) TableName() string { return "identity_providers" }
 
 type Client struct {
-	ClientID               int64
-	ClientUUID             uuid.UUID
-	TenantID               int64
-	IdentityProviderID     int64
+	ClientID   int64
+	ClientUUID uuid.UUID
+	TenantID   int64
+	// IdentityProviderID, IdentityProvider and ConnectedProviders are filled by
+	// the app adapter from client.Client; clients has no such column and GORM
+	// never loads them through this projection (DAT-019).
+	IdentityProviderID     int64 `gorm:"-"`
 	Name                   string
 	DisplayName            string
 	ClientType             string
@@ -85,11 +90,12 @@ type Client struct {
 	// Tenant is preloaded by the client repository. Declaring it here is what
 	// lets the token realm be derived from the tenant (stable across every read
 	// path) rather than from IdentityProvider, which is a gorm:"-" phantom.
-	Tenant             *Tenant           `gorm:"foreignKey:TenantID;references:TenantID"`
-	IdentityProvider   *IdentityProvider `gorm:"foreignKey:IdentityProviderID;references:IdentityProviderID"`
-	ConnectedProviders *[]ClientIdentityProvider
+	Tenant             *Tenant                   `gorm:"foreignKey:TenantID;references:TenantID"`
+	IdentityProvider   *IdentityProvider         `gorm:"-"`
+	ConnectedProviders *[]ClientIdentityProvider `gorm:"-"`
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	DeletedAt          gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (Client) TableName() string { return "clients" }
@@ -102,7 +108,8 @@ type ClientIdentityProvider struct {
 	IdentityProviderID         int64
 	Enabled                    bool
 	IsDefault                  bool
-	IdentityProvider           *IdentityProvider
+	IdentityProvider           *IdentityProvider `gorm:"-"`                 // filled by the app adapter (DAT-019)
+	DeletedAt                  gorm.DeletedAt    `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (ClientIdentityProvider) TableName() string { return "client_identity_providers" }
@@ -134,6 +141,7 @@ type User struct {
 	UpdatedBy                  *int64
 	CreatedAt                  time.Time
 	UpdatedAt                  time.Time
+	DeletedAt                  gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (User) TableName() string { return "users" }
@@ -211,6 +219,7 @@ type Invite struct {
 	ExpiresAt          *time.Time
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	DeletedAt          gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (Invite) TableName() string { return "invites" }

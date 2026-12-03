@@ -20,10 +20,11 @@ const (
 )
 
 type Branding struct {
-	BrandingID   int64     `gorm:"column:branding_id;primaryKey"`
-	BrandingUUID uuid.UUID `gorm:"column:branding_uuid"`
-	TenantID     int64     `gorm:"column:tenant_id"`
-	Name         string    `gorm:"column:name"`
+	BrandingID   int64          `gorm:"column:branding_id;primaryKey"`
+	BrandingUUID uuid.UUID      `gorm:"column:branding_uuid"`
+	TenantID     int64          `gorm:"column:tenant_id"`
+	Name         string         `gorm:"column:name"`
+	DeletedAt    gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (Branding) TableName() string { return "branding" }

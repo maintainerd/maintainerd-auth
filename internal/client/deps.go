@@ -20,6 +20,7 @@ type API struct {
 	IsSystem    bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	DeletedAt   gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (API) TableName() string { return "apis" }
@@ -54,6 +55,7 @@ type Tenant struct {
 	IsSystem    bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	DeletedAt   gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (Tenant) TableName() string { return "tenants" }
@@ -86,7 +88,8 @@ type IdentityProvider struct {
 	AllowRegistration    bool
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
-	Tenant               *Tenant `gorm:"foreignKey:TenantID;references:TenantID"`
+	Tenant               *Tenant        `gorm:"foreignKey:TenantID;references:TenantID"`
+	DeletedAt            gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (IdentityProvider) TableName() string { return "identity_providers" }
@@ -97,6 +100,7 @@ type User struct {
 	Username       string         `gorm:"column:username"`
 	Email          string         `gorm:"column:email"`
 	UserIdentities []UserIdentity `gorm:"foreignKey:UserID;references:UserID"`
+	DeletedAt      gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (User) TableName() string { return "users" }

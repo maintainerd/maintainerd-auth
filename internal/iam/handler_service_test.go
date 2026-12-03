@@ -426,6 +426,16 @@ func TestServiceHandler_RemovePolicy_InvalidPolicyUUID(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
+func TestServiceHandler_RemovePolicy_NoUser(t *testing.T) {
+	called := false
+	h := NewServiceHandler(&mockServiceService{removePolicyFn: func(uuid.UUID, uuid.UUID, int64) error { called = true; return nil }})
+	r := withTenant(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
+	w := httptest.NewRecorder()
+	h.RemovePolicy(w, r)
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+	assert.False(t, called)
+}
+
 func TestServiceHandler_RemovePolicy_ServiceError(t *testing.T) {
 	svc := &mockServiceService{
 		removePolicyFn: func(svcID, polID uuid.UUID, tid int64) error {
@@ -433,7 +443,7 @@ func TestServiceHandler_RemovePolicy_ServiceError(t *testing.T) {
 		},
 	}
 	h := NewServiceHandler(svc)
-	r := withTenant(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
+	r := withTenantAndUser(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
 	w := httptest.NewRecorder()
 	h.RemovePolicy(w, r)
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
@@ -444,7 +454,7 @@ func TestServiceHandler_RemovePolicy_Success(t *testing.T) {
 		removePolicyFn: func(svcID, polID uuid.UUID, tid int64) error { return nil },
 	}
 	h := NewServiceHandler(svc)
-	r := withTenant(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
+	r := withTenantAndUser(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "service_uuid", testResourceUUID.String()), "policy_uuid", testResourceUUID.String()))
 	w := httptest.NewRecorder()
 	h.RemovePolicy(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)

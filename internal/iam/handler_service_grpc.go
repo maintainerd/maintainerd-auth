@@ -243,7 +243,17 @@ func (h *ServiceGRPCHandler) RemoveServicePolicy(ctx context.Context, req *authv
 	if err != nil {
 		return nil, err
 	}
-	if err := h.serviceService.RemovePolicy(ctx, serviceUUID, policyUUID, scope.TenantID); err != nil {
+	principal, err := middleware.GRPCActorOrService(ctx, "detaching a policy")
+	if err != nil {
+		return nil, err
+	}
+	// A human may not detach from a system service; a service principal (core)
+	// is gated by the PDP on this RPC.
+	var actorUserID *int64
+	if principal.User != nil {
+		actorUserID = &principal.User.UserID
+	}
+	if err := h.serviceService.RemovePolicy(ctx, serviceUUID, policyUUID, scope.TenantID, actorUserID); err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
 	return &authv1.RemoveServicePolicyResponse{Removed: true}, nil

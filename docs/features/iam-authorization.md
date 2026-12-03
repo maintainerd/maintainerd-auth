@@ -29,7 +29,7 @@ The catalog rows themselves:
 | **Policy** | `policies` | A versioned AWS-style `PolicyDocument` (JSONB `document`). Inert until attached to a service. |
 | **Service↔Policy** | `service_policies` | The assignment edge. This is where an inert document starts deciding real requests. |
 
-All rows carry `tenant_id` and an `is_system` flag; system rows are protected from update/delete/status change (`service_policy.go:394`, `:532`, `:611`).
+All rows carry `tenant_id` and an `is_system` flag; system rows are protected from update/delete/status change (`service_policy.go:394`, `:532`, `:611`). A human (REST, or gRPC with a user actor) cannot detach a policy from an `is_system` service (the control principal, setup's catalog services); only setup and service principals gated by the PDP can (IAM-002). Attaching stays open to humans under the containment rule (they must hold every action the policy allows).
 
 ## How it works
 

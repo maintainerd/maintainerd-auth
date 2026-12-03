@@ -468,17 +468,21 @@ func (h *ServiceHandler) RemovePolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The acting human may not detach from a system service (IAM-002).
+	user := middleware.AuthFromRequest(r).User
+	if user == nil {
+		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		return
+	}
+	actorUserID := &user.UserID
+
 	// Remove policy from service (service validates tenant ownership)
-	err = h.service.RemovePolicy(r.Context(), serviceUUID, policyUUID, tenant.TenantID)
+	err = h.service.RemovePolicy(r.Context(), serviceUUID, policyUUID, tenant.TenantID, actorUserID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to remove policy from service", err)
 		return
 	}
 
-	var actorUserID *int64
-	if authCtx := middleware.AuthFromRequest(r); authCtx.User != nil {
-		actorUserID = &authCtx.User.UserID
-	}
 	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 	h.logAudit(r, tenant.TenantID, actorUserID, "service.remove_policy", "service", serviceUUID.String(), &serviceUUID, string(changesJSON), "success")
 	resp.Success(w, nil, "Policy removed from service successfully")

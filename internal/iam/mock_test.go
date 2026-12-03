@@ -974,7 +974,7 @@ func (m *mockServiceService) AssignPolicy(_ context.Context, serviceUUID uuid.UU
 	}
 	return nil
 }
-func (m *mockServiceService) RemovePolicy(_ context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64) error {
+func (m *mockServiceService) RemovePolicy(_ context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, _ *int64) error {
 	if m.removePolicyFn != nil {
 		return m.removePolicyFn(serviceUUID, policyUUID, tenantID)
 	}

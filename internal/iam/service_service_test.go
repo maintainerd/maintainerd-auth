@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -685,7 +686,7 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
-		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
 	})
@@ -697,7 +698,7 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		svc := NewServiceService(db, &mockServiceRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
-		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
 	})
@@ -715,7 +716,7 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		})
-		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
 	})
@@ -731,7 +732,7 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
 		})
-		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "policy not found")
 	})
@@ -753,7 +754,7 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
-		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
 	})
@@ -771,7 +772,7 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
-		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.NoError(t, err)
 	})
 
@@ -795,7 +796,7 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
-		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "delete failed")
 	})
@@ -817,7 +818,7 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
-		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid)
+		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.NoError(t, err)
 	})
 }
@@ -914,9 +915,58 @@ func TestServiceService_PolicyMutations_AllowSystemPoliciesOnSystemServices(t *t
 		require.NoError(t, err)
 	})
 
-	t.Run("remove", func(t *testing.T) {
-		err := buildSvc(t, &ServicePolicy{ServicePolicyUUID: uuid.New(), ServiceID: 1, PolicyID: 2}).RemovePolicy(context.Background(), serviceUUID, policyUUID, tid)
+	t.Run("remove by a system principal", func(t *testing.T) {
+		err := buildSvc(t, &ServicePolicy{ServicePolicyUUID: uuid.New(), ServiceID: 1, PolicyID: 2}).RemovePolicy(context.Background(), serviceUUID, policyUUID, tid, nil)
 		require.NoError(t, err)
+	})
+}
+
+// IAM-002 (owner decision): a human cannot detach a policy from an is_system
+// service; setup and system principals (nil actor) still can.
+func TestServiceService_RemovePolicy_HumanRefusedOnSystemService(t *testing.T) {
+	serviceUUID := uuid.New()
+	policyUUID := uuid.New()
+	tid := int64(1)
+	actor := int64(42)
+
+	build := func(t *testing.T, isSystem, commit bool) (ServiceService, *bool) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		if commit {
+			mock.ExpectCommit()
+		} else {
+			mock.ExpectRollback()
+		}
+		deleted := false
+		svc := NewServiceService(db, &mockServiceRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+				return &Service{ServiceID: 1, ServiceUUID: serviceUUID, TenantID: tid, IsSystem: isSystem}, nil
+			},
+		}, &mockAPIRepo{}, &mockServicePolicyRepo{
+			findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
+				return &ServicePolicy{ServiceID: 1, PolicyID: 2}, nil
+			},
+			deleteByServiceAndPolicyFn: func(_ int64, _ int64) error { deleted = true; return nil },
+		}, &mockPolicyRepo{
+			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+				return &Policy{PolicyID: 2, PolicyUUID: policyUUID, TenantID: tid}, nil
+			},
+		})
+		return svc, &deleted
+	}
+
+	t.Run("human on system service is forbidden", func(t *testing.T) {
+		svc, deleted := build(t, true, false)
+		err := svc.RemovePolicy(context.Background(), serviceUUID, policyUUID, tid, &actor)
+		var forbidden *apperror.ForbiddenError
+		require.ErrorAs(t, err, &forbidden)
+		assert.False(t, *deleted)
+	})
+
+	t.Run("human on regular service succeeds", func(t *testing.T) {
+		svc, deleted := build(t, false, true)
+		require.NoError(t, svc.RemovePolicy(context.Background(), serviceUUID, policyUUID, tid, &actor))
+		assert.True(t, *deleted)
 	})
 }
 

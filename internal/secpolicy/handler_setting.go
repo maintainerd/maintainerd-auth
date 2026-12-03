@@ -7,6 +7,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 var configDisplayLabels = map[string]string{
@@ -167,7 +168,7 @@ func (h *SecuritySettingHandler) UpdateTokenConfig(w http.ResponseWriter, r *htt
 }
 
 func (h *SecuritySettingHandler) getConfig(w http.ResponseWriter, r *http.Request, configType string) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -187,7 +188,7 @@ func (h *SecuritySettingHandler) getConfig(w http.ResponseWriter, r *http.Reques
 
 func (h *SecuritySettingHandler) updateConfig(w http.ResponseWriter, r *http.Request, configType string) {
 	user := middleware.AuthFromRequest(r).User
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

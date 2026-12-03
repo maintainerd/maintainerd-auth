@@ -95,11 +95,11 @@ func TestSecuritySettingsAuditRepository_FindPaginated(t *testing.T) {
 		changeType := "update_mfa_config"
 		createdBy := int64(10)
 
-		mock.ExpectQuery(`SELECT count\(\*\) FROM "security_settings_audit" WHERE tenant_id = \$1 AND security_setting_id = \$2 AND change_type = \$3 AND created_by = \$4`).
-			WithArgs(tenantID, securitySettingID, changeType, createdBy).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM "security_settings_audit" WHERE security_setting_id = \$1 AND change_type = \$2 AND created_by = \$3 AND tenant_id = \$4`).
+			WithArgs(securitySettingID, changeType, createdBy, tenantID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-		mock.ExpectQuery(`SELECT \* FROM "security_settings_audit" WHERE tenant_id = \$1 AND security_setting_id = \$2 AND change_type = \$3 AND created_by = \$4 ORDER BY created_at DESC LIMIT \$5`).
-			WithArgs(tenantID, securitySettingID, changeType, createdBy, 10).
+		mock.ExpectQuery(`SELECT \* FROM "security_settings_audit" WHERE security_setting_id = \$1 AND change_type = \$2 AND created_by = \$3 AND tenant_id = \$4 ORDER BY created_at DESC LIMIT \$5`).
+			WithArgs(securitySettingID, changeType, createdBy, tenantID, 10).
 			WillReturnRows(sqlmock.NewRows([]string{"security_settings_audit_id", "security_settings_audit_uuid", "tenant_id", "security_setting_id", "change_type"}).
 				AddRow(1, testResourceUUID, tenantID, securitySettingID, changeType))
 

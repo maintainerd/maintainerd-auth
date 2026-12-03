@@ -53,7 +53,7 @@ func (r *securitySettingsAuditRepository) FindBySecuritySettingID(securitySettin
 
 func (r *securitySettingsAuditRepository) FindByTenantID(tenantID int64) ([]SecuritySettingsAudit, error) {
 	var audits []SecuritySettingsAudit
-	err := r.DB().Where("tenant_id = ?", tenantID).Order("created_at DESC").Find(&audits).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).Order("created_at DESC").Find(&audits).Error
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (r *securitySettingsAuditRepository) FindPaginated(filter SecuritySettingsA
 	query := r.DB().Model(&SecuritySettingsAudit{})
 
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	if filter.SecuritySettingID != nil {
 		query = query.Where("security_setting_id = ?", *filter.SecuritySettingID)

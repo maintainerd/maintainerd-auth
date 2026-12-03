@@ -92,11 +92,11 @@ func TestSecuritySettingRepository_FindPaginated(t *testing.T) {
 		createdBy := int64(10)
 		updatedBy := int64(20)
 
-		mock.ExpectQuery(`SELECT count\(\*\) FROM "security_settings" WHERE tenant_id = \$1 AND version = \$2 AND created_by = \$3 AND updated_by = \$4`).
-			WithArgs(tenantID, version, createdBy, updatedBy).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM "security_settings" WHERE version = \$1 AND created_by = \$2 AND updated_by = \$3 AND tenant_id = \$4`).
+			WithArgs(version, createdBy, updatedBy, tenantID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-		mock.ExpectQuery(`SELECT \* FROM "security_settings" WHERE tenant_id = \$1 AND version = \$2 AND created_by = \$3 AND updated_by = \$4 ORDER BY created_at DESC LIMIT \$5`).
-			WithArgs(tenantID, version, createdBy, updatedBy, 10).
+		mock.ExpectQuery(`SELECT \* FROM "security_settings" WHERE version = \$1 AND created_by = \$2 AND updated_by = \$3 AND tenant_id = \$4 ORDER BY created_at DESC LIMIT \$5`).
+			WithArgs(version, createdBy, updatedBy, tenantID, 10).
 			WillReturnRows(sqlmock.NewRows([]string{"security_setting_id", "security_setting_uuid", "tenant_id"}).
 				AddRow(1, testResourceUUID, tenantID))
 

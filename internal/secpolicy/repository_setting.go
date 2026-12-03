@@ -50,7 +50,7 @@ func (r *securitySettingRepository) WithTx(tx *gorm.DB) SecuritySettingRepositor
 
 func (r *securitySettingRepository) FindByTenantID(tenantID int64) (*SecuritySetting, error) {
 	var securitySetting SecuritySetting
-	err := r.DB().Where("tenant_id = ?", tenantID).First(&securitySetting).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&securitySetting).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -68,7 +68,7 @@ func (r *securitySettingRepository) FindPaginated(filter SecuritySettingReposito
 	query := r.DB().Model(&SecuritySetting{})
 
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	if filter.Version != nil {
 		query = query.Where("version = ?", *filter.Version)

@@ -466,17 +466,9 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			if ownerUser.Status != shared.StatusActive {
 				return apperror.NewValidation("ownership can only be transferred to an active member")
 			}
-			if s.userProvisioner != nil {
-				sysTenant, sErr := s.tenantRepo.FindSystem()
-				if sErr != nil {
-					return apperror.NewInternal("failed to resolve system tenant for provisioning", sErr)
-				}
-				if sysTenant != nil {
-					if _, pErr := s.userProvisioner.EnsureUserInTenant(ctx, ownerUser.UserUUID, sysTenant.TenantID); pErr != nil {
-						return apperror.NewInternal("failed to provision new owner in system tenant", pErr)
-					}
-				}
-			}
+			// Ownership needs only this tenant's membership and super-admin
+			// grant below. The new owner is never copied into the root tenant
+			// (MTN-009): that wrote a customer-controlled account into platform IT.
 			if existingOwner != nil {
 				existingOwner.Role = shared.TenantRoleMember
 				if _, oErr = repo.CreateOrUpdate(existingOwner); oErr != nil {

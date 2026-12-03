@@ -261,3 +261,23 @@ func TestRegisterHandler_RegisterPublic_OmittedRegistrationFlowIsEmpty(t *testin
 	assert.Equal(t, http.StatusCreated, w.Code)
 	assert.Empty(t, got, "an absent selector must reach the service as the empty string")
 }
+
+// AUN-007: a verification-required registration sets no auth cookies.
+func TestRegisterHandler_RegisterPublic_VerificationRequiredSetsNoCookies(t *testing.T) {
+	svc := &mockRegisterService{
+		registerPublicFn: func(u, f, p string, e, ph *string, c, pr *string, _ string) (*RegisterResponseDTO, error) {
+			return &RegisterResponseDTO{EmailVerificationRequired: true}, nil
+		},
+	}
+	h := NewRegisterHandler(svc)
+	r := regRequest(t, "/public/register?client_id=c1", map[string]string{
+		"username": "user1", "password": "Pass@1234!", "fullname": "User One", "email": "u@example.com",
+	})
+	r.Header.Set("X-Token-Delivery", "cookie")
+	w := httptest.NewRecorder()
+	h.RegisterPublic(w, r)
+	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Empty(t, w.Result().Cookies())
+	assert.Contains(t, w.Body.String(), `"email_verification_required":true`)
+	assert.NotContains(t, w.Body.String(), "access_token")
+}

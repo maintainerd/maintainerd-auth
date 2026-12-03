@@ -47,6 +47,17 @@ func TestOAuthTokenService_IntrospectAsClient(t *testing.T) {
 		assert.Equal(t, "user-sub", result.Sub)
 	})
 
+	t.Run("the response carries cnf, tenant_id and permissions", func(t *testing.T) {
+		tok, err := jwt.GenerateAccessTokenWithOptionsContext(ctx, "user-sub", "openid", "https://auth.example.com", "my-client", "my-client", "default-provider",
+			&jwt.AccessTokenOptions{DPoPThumbprint: "thumb", TenantUUID: "tenant-uuid", ExtraClaims: map[string]any{"permissions": []string{"orders:read"}}})
+		require.NoError(t, err)
+		result := introspect(t, tok)
+		require.True(t, result.Active)
+		assert.Equal(t, map[string]any{"jkt": "thumb"}, result.Cnf)
+		assert.Equal(t, "tenant-uuid", result.TenantID)
+		assert.Equal(t, []string{"orders:read"}, result.Permissions)
+	})
+
 	t.Run("an ID token is never an active access token", func(t *testing.T) {
 		tok, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub", "https://auth.example.com", "my-client", "default-provider", &jwt.UserProfile{}, "", nil)
 		require.NoError(t, err)

@@ -24,6 +24,10 @@ func NewOAuthDiscoveryHandler(keySvc KeyRotationService) *OAuthDiscoveryHandler 
 	return &OAuthDiscoveryHandler{keySvc: keySvc}
 }
 
+// introspectionAuthMethods are the client authentications introspection
+// accepts: the token endpoint's, minus "none" (TOK-007).
+var introspectionAuthMethods = []string{"client_secret_basic", "client_secret_post", "private_key_jwt", "client_secret_jwt"}
+
 // hostedLoginURL is where a browser is sent for the front-channel endpoints
 // (authorization, end-session). The /api/v1/oauth routes behind them are the
 // hosted login SPA's XHR API: authorize answers with JSON and end_session needs
@@ -54,20 +58,21 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 	issuer := jwt.TokenIssuer("")
 
 	doc := OAuthDiscoveryResponseDTO{
-		Issuer:                      issuer,
-		AuthorizationEndpoint:       hostedLoginURL("/oauth/authorize"),
-		TokenEndpoint:               issuer + "/api/v1/oauth/token",
-		UserinfoEndpoint:            issuer + "/api/v1/oauth/userinfo",
-		JwksURI:                     issuer + "/.well-known/jwks.json",
-		RevocationEndpoint:          issuer + "/api/v1/oauth/revoke",
-		IntrospectionEndpoint:       issuer + "/api/v1/oauth/introspect",
-		EndSessionEndpoint:          hostedLoginURL("/oauth/end_session"),
-		PAREndpoint:                 issuer + "/api/v1/oauth/par",
-		DeviceAuthorizationEndpoint: issuer + "/api/v1/oauth/device_authorization",
-		BCAuthorizeEndpoint:         issuer + "/api/v1/oauth/ciba",
-		ScopesSupported:             supportedScopes(),
-		ResponseTypesSupp:           []string{"code"},
-		ResponseModesSupported:      []string{"query"},
+		Issuer:                           issuer,
+		AuthorizationEndpoint:            hostedLoginURL("/oauth/authorize"),
+		TokenEndpoint:                    issuer + "/api/v1/oauth/token",
+		UserinfoEndpoint:                 issuer + "/api/v1/oauth/userinfo",
+		JwksURI:                          issuer + "/.well-known/jwks.json",
+		RevocationEndpoint:               issuer + "/api/v1/oauth/revoke",
+		IntrospectionEndpoint:            issuer + "/api/v1/oauth/introspect",
+		IntrospectionEndpointAuthMethods: introspectionAuthMethods,
+		EndSessionEndpoint:               hostedLoginURL("/oauth/end_session"),
+		PAREndpoint:                      issuer + "/api/v1/oauth/par",
+		DeviceAuthorizationEndpoint:      issuer + "/api/v1/oauth/device_authorization",
+		BCAuthorizeEndpoint:              issuer + "/api/v1/oauth/ciba",
+		ScopesSupported:                  supportedScopes(),
+		ResponseTypesSupp:                []string{"code"},
+		ResponseModesSupported:           []string{"query"},
 		GrantTypesSupported: []string{
 			"authorization_code", "refresh_token", "client_credentials",
 			"urn:ietf:params:oauth:grant-type:device_code",
@@ -116,14 +121,15 @@ func (h *OAuthDiscoveryHandler) AuthorizationServerMetadata(w http.ResponseWrite
 	issuer := jwt.TokenIssuer("")
 
 	doc := OAuthAuthorizationServerMetadataDTO{
-		Issuer:                      issuer,
-		AuthorizationEndpoint:       hostedLoginURL("/oauth/authorize"),
-		TokenEndpoint:               issuer + "/api/v1/oauth/token",
-		JwksURI:                     issuer + "/.well-known/jwks.json",
-		RevocationEndpoint:          issuer + "/api/v1/oauth/revoke",
-		IntrospectionEndpoint:       issuer + "/api/v1/oauth/introspect",
-		PAREndpoint:                 issuer + "/api/v1/oauth/par",
-		DeviceAuthorizationEndpoint: issuer + "/api/v1/oauth/device_authorization",
+		Issuer:                           issuer,
+		AuthorizationEndpoint:            hostedLoginURL("/oauth/authorize"),
+		TokenEndpoint:                    issuer + "/api/v1/oauth/token",
+		JwksURI:                          issuer + "/.well-known/jwks.json",
+		RevocationEndpoint:               issuer + "/api/v1/oauth/revoke",
+		IntrospectionEndpoint:            issuer + "/api/v1/oauth/introspect",
+		IntrospectionEndpointAuthMethods: introspectionAuthMethods,
+		PAREndpoint:                      issuer + "/api/v1/oauth/par",
+		DeviceAuthorizationEndpoint:      issuer + "/api/v1/oauth/device_authorization",
 		// registration_endpoint is deliberately omitted: Dynamic Client
 		// Registration is mounted on the CONTROL plane only (see
 		// OAuthInternalRouteWithRegistration), so the URL this document would

@@ -108,7 +108,7 @@ is needed by the release image (the SPAs are static; HMR is dev-only).
 
 ## 2. Container security context (non-root secret/cert readability)
 
-The image runs as a **non-root user, uid/gid 65532** (`m9d`) — correct hardening.
+The image runs as a **non-root user, uid/gid 65532** (`nonroot`, distroless static base: no shell or package manager; the healthcheck is `auth healthcheck`) — correct hardening.
 The consequence: anything mounted into the container that the app must read
 (TLS/gRPC certs, key files, a `.env`) **must be readable by uid 65532**. If you
 bind-mount host files owned by another user with `0600`/`0700`, the container

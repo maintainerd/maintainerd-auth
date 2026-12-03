@@ -474,44 +474,38 @@ func TestIdentityProviderRepository_FindAllByTenantID(t *testing.T) {
 	})
 }
 
-func TestIdentityProviderRepository_FindByIssuer(t *testing.T) {
+func TestIdentityProviderRepository_FindFederatedByIssuerAndAudiences(t *testing.T) {
 	now := time.Now()
 
-	t.Run("found active provider", func(t *testing.T) {
+	t.Run("filters by issuer, federation and audience", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*issuer = \$1 AND status = \$2`).
-			WithArgs("https://idp.example.com", "active", 1).
+		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*issuer = \$1 AND status = \$2 AND allow_token_federation.*audience IN \(\$3\).*ORDER BY identity_provider_id LIMIT \$4`).
+			WithArgs("https://idp.example.com", "active", "aud-1", 2).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "issuer", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "idp1", "https://idp.example.com", "active", now, now))
-		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByIssuer("https://idp.example.com")
+		result, err := NewIdentityProviderRepository(gdb).FindFederatedByIssuerAndAudiences("https://idp.example.com", []string{"aud-1"})
 		require.NoError(t, err)
-		require.NotNil(t, result)
-		assert.Equal(t, "https://idp.example.com", result.IssuerOrEmpty())
+		require.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("not found returns nil", func(t *testing.T) {
+	t.Run("no issuer or no audience matches nothing without a query", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*issuer = \$1 AND status = \$2`).
-			WithArgs("https://missing.example.com", "active", 1).
-			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id"}))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByIssuer("https://missing.example.com")
+		result, err := repo.FindFederatedByIssuerAndAudiences("", []string{"aud-1"})
 		require.NoError(t, err)
-		assert.Nil(t, result)
+		assert.Empty(t, result)
+		result, err = repo.FindFederatedByIssuerAndAudiences("https://idp.example.com", nil)
+		require.NoError(t, err)
+		assert.Empty(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_providers" WHERE .*issuer = \$1 AND status = \$2`).
-			WithArgs("https://idp.example.com", "active", 1).
-			WillReturnError(errors.New("db error"))
-		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByIssuer("https://idp.example.com")
+		mock.ExpectQuery(`SELECT .* FROM "identity_providers"`).WillReturnError(errors.New("db error"))
+		_, err := NewIdentityProviderRepository(gdb).FindFederatedByIssuerAndAudiences("https://idp.example.com", []string{"aud-1"})
 		require.Error(t, err)
-		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

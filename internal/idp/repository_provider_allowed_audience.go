@@ -1,9 +1,12 @@
 package idp
 
 import (
+	"fmt"
 	"strings"
 
 	"gorm.io/gorm"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
 type IdentityProviderAllowedAudienceRepository interface {
@@ -58,6 +61,26 @@ func (r *identityProviderAllowedAudienceRepository) ReplaceForProvider(tenantID,
 	}
 	if len(rows) == 0 {
 		return nil
+	}
+	// The (issuer, audience) pair selects the tenant of a federated token, so
+	// across all tenants only one live provider may allow it (MTN-014).
+	// shortcut: no DB constraint (the issuer lives on the parent row), so two
+	// concurrent writes can both pass; the resolver then refuses the pair as
+	// ambiguous (401), never picks a tenant. Add a trigger if that matters.
+	auds := make([]string, len(rows))
+	for i, row := range rows {
+		auds[i] = row.Audience
+	}
+	var taken []string
+	if err := r.db.Raw(`SELECT a.audience FROM identity_provider_allowed_audiences a
+		JOIN identity_providers p ON p.identity_provider_id = a.identity_provider_id AND p.deleted_at IS NULL
+		JOIN identity_providers me ON me.identity_provider_id = ? AND me.issuer = p.issuer
+		WHERE a.identity_provider_id <> ? AND a.deleted_at IS NULL AND a.audience IN ?
+		LIMIT 1`, idpID, idpID, auds).Scan(&taken).Error; err != nil {
+		return err
+	}
+	if len(taken) > 0 {
+		return apperror.NewConflict(fmt.Sprintf("audience %q is already allowed for this issuer by another identity provider", taken[0]))
 	}
 	return r.db.Create(&rows).Error
 }

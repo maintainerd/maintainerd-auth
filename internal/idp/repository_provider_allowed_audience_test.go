@@ -7,6 +7,8 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
 func TestIdentityProviderAllowedAudienceRepository_ReplaceForProvider(t *testing.T) {
@@ -17,6 +19,9 @@ func TestIdentityProviderAllowedAudienceRepository_ReplaceForProvider(t *testing
 			WithArgs(int64(20)).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
+		mock.ExpectQuery(`SELECT a.audience FROM identity_provider_allowed_audiences a`).
+			WithArgs(int64(20), int64(20), "app-1", "app-2").
+			WillReturnRows(sqlmock.NewRows([]string{"audience"}))
 		mock.ExpectBegin()
 		mock.ExpectQuery(`INSERT INTO "identity_provider_allowed_audiences"`).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_allowed_audience_id"}).AddRow(int64(1)).AddRow(int64(2)))
@@ -37,6 +42,21 @@ func TestIdentityProviderAllowedAudienceRepository_ReplaceForProvider(t *testing
 		repo := NewIdentityProviderAllowedAudienceRepository(gdb)
 		err := repo.ReplaceForProvider(10, 20, nil)
 		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// MTN-014: another provider (any tenant) with the same issuer already
+	// allows the audience, so it is refused before anything is inserted.
+	t.Run("audience taken for the issuer is a conflict", func(t *testing.T) {
+		gdb, mock := newMockGormDBRegex(t)
+		mock.ExpectBegin()
+		mock.ExpectExec(`DELETE FROM "identity_provider_allowed_audiences"`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+		mock.ExpectQuery(`SELECT a.audience FROM identity_provider_allowed_audiences a`).
+			WillReturnRows(sqlmock.NewRows([]string{"audience"}).AddRow("app-1"))
+		err := NewIdentityProviderAllowedAudienceRepository(gdb).ReplaceForProvider(10, 20, []string{"app-1"})
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

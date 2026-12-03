@@ -399,19 +399,23 @@ func (a *ipRestrictionAdapter) GetActiveIPRestrictions(ctx context.Context, tena
 
 func buildMultiIssuerMiddleware(app *Application) func(http.Handler) http.Handler {
 	return securityMiddleware.MultiIssuerAuthMiddleware(
-		func(issuer string) (*securityMiddleware.FederatedIDPRecord, error) {
-			idp, err := app.IDPRepo.FindByIssuer(issuer)
-			if err != nil || idp == nil {
+		func(issuer string, audiences []string) ([]securityMiddleware.FederatedIDPRecord, error) {
+			idps, err := app.IDPRepo.FindFederatedByIssuerAndAudiences(issuer, audiences)
+			if err != nil {
 				return nil, err
 			}
-			return &securityMiddleware.FederatedIDPRecord{
-				IdentityProviderID:   idp.IdentityProviderID,
-				TenantID:             idp.TenantID,
-				Provider:             idp.Provider,
-				AllowTokenFederation: idp.AllowTokenFederation,
-				AllowJITProvisioning: idp.AllowJITProvisioning,
-				Status:               idp.Status,
-			}, nil
+			out := make([]securityMiddleware.FederatedIDPRecord, len(idps))
+			for i, idp := range idps {
+				out[i] = securityMiddleware.FederatedIDPRecord{
+					IdentityProviderID:   idp.IdentityProviderID,
+					TenantID:             idp.TenantID,
+					Provider:             idp.Provider,
+					AllowTokenFederation: idp.AllowTokenFederation,
+					AllowJITProvisioning: idp.AllowJITProvisioning,
+					Status:               idp.Status,
+				}
+			}
+			return out, nil
 		},
 		func(idpID int64) ([]securityMiddleware.FederatedAudienceRecord, error) {
 			audiences, err := app.IDPAllowedAudienceRepo.FindByProviderID(idpID)

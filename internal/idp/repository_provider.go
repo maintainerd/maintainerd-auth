@@ -71,11 +71,12 @@ type IdentityProviderRepository interface {
 	WithTx(tx *gorm.DB) IdentityProviderRepository
 	FindByName(name string, tenantID int64) (*IdentityProvider, error)
 	FindByIdentifier(identifier string) (*IdentityProvider, error)
-	// FindByIssuer returns the active provider that claims the given issuer.
-	// Issuer is unique among active providers (uq_identity_providers_issuer), so
-	// this is the indexed lookup for federated multi-issuer token validation,
-	// replacing config-blob scans. Returns (nil, nil) when no match.
-	FindByIssuer(issuer string) (*IdentityProvider, error)
+	// FindFederatedByIssuerAndAudiences returns the active, federation-enabled
+	// providers with this issuer that allow one of audiences, at most two. An
+	// issuer is unique only per tenant (uq_identity_providers_issuer), so the
+	// (issuer, audience) pair selects the tenant; a caller treats two rows as
+	// ambiguous, never picks one (MTN-014).
+	FindFederatedByIssuerAndAudiences(issuer string, audiences []string) ([]IdentityProvider, error)
 	// FindByUUIDSafe reads a provider by UUID without selecting the encrypted
 	// secret columns. Used by admin get/read paths so the secret never loads.
 	FindByUUIDSafe(uuidVal any, preloads ...string) (*IdentityProvider, error)
@@ -148,18 +149,18 @@ func (r *identityProviderRepository) LockByUUID(uuidVal any) error {
 	return r.DB().Exec("SELECT 1 FROM identity_providers WHERE identity_provider_uuid = ? FOR UPDATE", uuidVal).Error
 }
 
-func (r *identityProviderRepository) FindByIssuer(issuer string) (*IdentityProvider, error) {
-	var provider IdentityProvider
-	err := r.DB().
-		Where("issuer = ? AND status = ? AND deleted_at IS NULL", issuer, shared.StatusActive).
-		First(&provider).Error
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
+func (r *identityProviderRepository) FindFederatedByIssuerAndAudiences(issuer string, audiences []string) ([]IdentityProvider, error) {
+	if issuer == "" || len(audiences) == 0 {
+		return nil, nil
 	}
-	return &provider, nil
+	var providers []IdentityProvider
+	err := r.DB().
+		Where("issuer = ? AND status = ? AND allow_token_federation AND deleted_at IS NULL", issuer, shared.StatusActive).
+		Where("identity_provider_id IN (SELECT identity_provider_id FROM identity_provider_allowed_audiences WHERE audience IN ? AND deleted_at IS NULL)", audiences).
+		Order("identity_provider_id").
+		Limit(2).
+		Find(&providers).Error
+	return providers, err
 }
 
 func (r *identityProviderRepository) FindByUUIDSafe(uuidVal any, preloads ...string) (*IdentityProvider, error) {

@@ -419,6 +419,12 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 		txEmailDomainRepo := s.emailDomainRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
+		// Lock first: the full-row save below would otherwise write back a stale
+		// copy over a concurrent edit (DAT-013). Under READ COMMITTED the read
+		// that follows the lock sees the latest committed row.
+		if err := txIdpRepo.LockByUUID(in.IdpUUID); err != nil {
+			return err
+		}
 		// Full read — needs the existing encrypted secret to honor the write-only
 		// preserve contract, and re-saving the full row avoids nulling it.
 		idp, err := txIdpRepo.FindByUUID(in.IdpUUID, "Tenant")

@@ -2,9 +2,11 @@ package idp
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
@@ -126,6 +128,31 @@ func (h *FederationHandler) InitiateSAMLLogout(w http.ResponseWriter, r *http.Re
 	}
 
 	http.Redirect(w, r, result.RedirectURL, http.StatusFound) // nosemgrep
+}
+
+// OIDCBackchannelLogout receives an upstream OpenID provider's back-channel
+// logout token (OIDC Back-Channel Logout 1.0 §2.5): 200 on success, 400
+// {"error":"invalid_request"} otherwise, never a redirect.
+//
+// POST /federation/oidc/backchannel-logout/{provider_identifier}
+func (h *FederationHandler) OIDCBackchannelLogout(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	if err := r.ParseForm(); err != nil {
+		apperror.NewOAuthInvalidRequest("invalid form data").WriteJSON(w)
+		return
+	}
+	err := h.federationSvc.HandleOIDCBackchannelLogout(r.Context(), chi.URLParam(r, "provider_identifier"), r.PostForm.Get("logout_token"))
+	if err != nil {
+		var internal *apperror.InternalError
+		if errors.As(err, &internal) {
+			apperror.NewOAuthServerError("logout could not be processed").WriteJSON(w)
+			return
+		}
+		apperror.NewOAuthInvalidRequest("logout_token is invalid").WriteJSON(w)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
 }
 
 // SAMLSingleLogout is the Single Logout endpoint published in our SP metadata.

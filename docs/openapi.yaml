@@ -5385,6 +5385,36 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+  /federation/oidc/backchannel-logout/{provider_identifier}:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    parameters:
+      - name: provider_identifier
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Identity Providers]
+      summary: Upstream OIDC Back-Channel Logout (Federation)
+      description: Receives an upstream OpenID provider's logout_token (form field), verified with that provider's keys, issuer and client id, and ends the local sessions it names. Register this URL as the back-channel logout URI at the provider.
+      operationId: idpFederationOIDCBackchannelLogout
+      security: []
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [logout_token]
+              properties:
+                logout_token:
+                  type: string
+      responses:
+        '200':
+          description: Sessions ended
+        '400':
+          description: '{"error":"invalid_request"} — the logout token is invalid'
   /federation/token:
     servers:
       - url: http://localhost:8081/api/v1

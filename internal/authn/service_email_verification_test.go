@@ -533,7 +533,7 @@ func TestSendVerificationEmail_OTPError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.Error(t, err)

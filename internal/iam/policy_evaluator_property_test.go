@@ -2,6 +2,7 @@ package iam
 
 import (
 	"math/rand"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -119,7 +120,7 @@ func TestEvaluateProperty_AllowMonotonicity(t *testing.T) {
 		extra.Action = []string{"zz:never"}
 		idx := r.Intn(len(added))
 		added[idx].Statement = append(added[idx].Statement, extra)
-		if after := Evaluate(added, q); after != before {
+		if after := Evaluate(added, q); !reflect.DeepEqual(after, before) {
 			t.Fatalf("run %d: a non-matching statement changed %+v -> %+v", i, before, after)
 		}
 	}

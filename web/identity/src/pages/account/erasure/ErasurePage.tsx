@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
+import { useAuth } from '@/hooks/useAuth'
+import { ApiError } from '@/services/api/client'
 import { Eraser, CheckCircle2, AlertCircle, ArrowLeft, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import LoginLayout from '@/components/layout/LoginLayout'
@@ -10,10 +12,14 @@ export default function ErasurePage() {
   const [confirmed, setConfirmed] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
 
+  const navigate = useNavigate()
+  const { logout } = useAuth()
+
   const mutation = useMutation({
     mutationFn: requestDataErasure,
     onSuccess: () => setConfirmed(true),
   })
+  const needsReauth = mutation.error instanceof ApiError && mutation.error.code === 'reauthentication_required'
 
   if (confirmed) {
     return (
@@ -70,7 +76,28 @@ export default function ErasurePage() {
           </div>
         </div>
 
-        {mutation.isError && (
+        {needsReauth ? (
+          // IDP-020: deletion needs a recent sign-in. Accounts with no second
+          // factor (password-only, social) prove it by signing in again.
+          <div className="space-y-3 mb-4">
+            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+              <span>For your security, sign in again, then come back here to delete your data.</span>
+            </div>
+            <Button
+              className="w-full"
+              onClick={async () => {
+                try {
+                  await logout()
+                } finally {
+                  navigate('/login', { replace: true })
+                }
+              }}
+            >
+              Sign in again
+            </Button>
+          </div>
+        ) : mutation.isError && (
           <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive mb-4">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
             <span>

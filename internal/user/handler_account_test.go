@@ -285,7 +285,7 @@ func TestAccountHandler_DeleteAccount(t *testing.T) {
 	})
 
 	t.Run("validation error returns 400", func(t *testing.T) {
-		r := withAuthUser(jsonReq(t, http.MethodDelete, "/account", map[string]string{"current_password": ""}))
+		r := withAuthUser(jsonReq(t, http.MethodDelete, "/account", map[string]string{"current_password": strings.Repeat("a", 1025)}))
 		w := httptest.NewRecorder()
 		NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).DeleteAccount(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)

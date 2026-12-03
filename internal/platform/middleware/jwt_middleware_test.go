@@ -327,6 +327,33 @@ func TestJWTAuthMiddleware_RejectsNonAccessTokens(t *testing.T) {
 	}
 }
 
+// IDP-020: account deletion needs a recent login at any acr, so password-only
+// and federated accounts (no second factor) can delete themselves.
+func TestRequireRecentAuthentication(t *testing.T) {
+	serve := func(claims *JWTClaims) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodDelete, "/account", nil)
+		if claims != nil {
+			req = WithJWTClaims(req, claims)
+		}
+		rr := httptest.NewRecorder()
+		RequireRecentAuthentication(okHandler()).ServeHTTP(rr, req)
+		return rr
+	}
+	now, stale := time.Now().Unix(), time.Now().Add(-time.Hour).Unix()
+
+	assert.Equal(t, http.StatusUnauthorized, serve(nil).Code)
+	assert.Equal(t, http.StatusOK, serve(&JWTClaims{ACR: jwt.ACRLevel1, AuthTime: now}).Code, "a fresh acr=1 login passes")
+	assert.Equal(t, http.StatusOK, serve(&JWTClaims{ACR: jwt.ACRLevel2, AuthTime: now}).Code)
+
+	rr := serve(&JWTClaims{ACR: jwt.ACRLevel1, AuthTime: stale})
+	assert.Equal(t, http.StatusForbidden, rr.Code)
+	assert.Contains(t, rr.Body.String(), `"code":"reauthentication_required"`)
+
+	rr = serve(&JWTClaims{ACR: jwt.ACRLevel2, AuthTime: stale})
+	assert.Equal(t, http.StatusForbidden, rr.Code)
+	assert.Contains(t, rr.Body.String(), `"code":"step_up_required"`, "a user with a factor refreshes through the step-up dialog")
+}
+
 func TestRequireStepUp(t *testing.T) {
 	t.Run("missing claims returns 401", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/sensitive", nil)

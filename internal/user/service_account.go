@@ -785,10 +785,10 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 		return apperror.NewNotFound("user not found")
 	}
 
-	if user.Password == nil {
-		return apperror.NewValidation("account has no password set")
-	}
-	if !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
+	// A password account proves it again here. A password-less (federated)
+	// account has none to give; the route's recent-authentication gate is its
+	// proof (IDP-020).
+	if user.Password != nil && !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
 		return apperror.NewUnauthorized("invalid current password")
 	}
 

@@ -74,9 +74,12 @@ func (r *ChangePasswordDTO) Validate() error {
 	)
 }
 
+// Validate accepts an empty current_password: a password-less (federated)
+// account has none (IDP-020); DeleteAccount still requires it for a password
+// account.
 func (r *AccountDeleteDTO) Validate() error {
 	return validation.ValidateStruct(r,
-		validation.Field(&r.CurrentPassword, validation.Required),
+		validation.Field(&r.CurrentPassword, validation.Length(0, 1024)),
 	)
 }
 

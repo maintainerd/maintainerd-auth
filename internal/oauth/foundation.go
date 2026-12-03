@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	jwtlib "github.com/golang-jwt/jwt/v5"
 	"net/http"
 	"strings"
 	"time"
@@ -105,7 +106,23 @@ func extractOAuthClientCredentials(r *http.Request, clientID, clientSecret strin
 		return creds
 	}
 	creds.MultipleMethods = clientSecret != "" && creds.ClientAssertion != ""
+	if creds.ClientID == "" && creds.ClientAssertion != "" {
+		creds.ClientID = assertionSubject(creds.ClientAssertion)
+	}
 	return creds
+}
+
+// assertionSubject reads the unverified sub of a client assertion. RFC 7521
+// §4.2 makes client_id optional with an assertion, whose sub is the client
+// (RFC 7523 §3). It only selects the client: the signature and iss/sub are
+// verified against that client's keys afterwards.
+func assertionSubject(assertion string) string {
+	claims := jwtlib.MapClaims{}
+	if _, _, err := jwtlib.NewParser().ParseUnverified(assertion, claims); err != nil {
+		return ""
+	}
+	sub, _ := claims["sub"].(string)
+	return sub
 }
 
 // writeOAuthValidationError answers a parameter failure on a protocol endpoint

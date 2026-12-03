@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type UserConsentHandler struct {
@@ -98,7 +99,8 @@ type UserConsentResponseDTO struct {
 // POST /me/consent
 func (h *UserConsentHandler) RecordConsent(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -117,14 +119,14 @@ func (h *UserConsentHandler) RecordConsent(w http.ResponseWriter, r *http.Reques
 	clientIP := middleware.ClientIPFromContext(r.Context())
 	userAgent := r.UserAgent()
 
-	if err := h.consentService.Record(r.Context(), nil, auth.User.UserID, auth.Tenant.TenantID, req.ConsentType, req.PolicyVersion, clientIP, userAgent); err != nil {
+	if err := h.consentService.Record(r.Context(), nil, auth.User.UserID, tenant.TenantID, req.ConsentType, req.PolicyVersion, clientIP, userAgent); err != nil {
 		resp.Error(w, http.StatusInternalServerError, "Failed to record consent")
 		return
 	}
 
 	tenantIDRC := int64(0)
-	if auth.Tenant != nil {
-		tenantIDRC = auth.Tenant.TenantID
+	if tenant != nil {
+		tenantIDRC = tenant.TenantID
 	}
 	actorUserIDRC := &auth.User.UserID
 	changesJSONRC, _ := json.Marshal(map[string]any{"after": req})
@@ -148,7 +150,7 @@ func (h *UserConsentHandler) GetUserConsents(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -191,7 +193,7 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -264,7 +266,8 @@ func (h *UserConsentHandler) GetMyConsents(w http.ResponseWriter, r *http.Reques
 // POST /account/consents/withdraw
 func (h *UserConsentHandler) WithdrawMyConsent(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -278,11 +281,11 @@ func (h *UserConsentHandler) WithdrawMyConsent(w http.ResponseWriter, r *http.Re
 		return
 	}
 	clientIP := middleware.ClientIPFromContext(r.Context())
-	if err := h.consentService.Withdraw(r.Context(), auth.User.UserID, auth.Tenant.TenantID, nil, req.ConsentType, clientIP, r.UserAgent()); err != nil {
+	if err := h.consentService.Withdraw(r.Context(), auth.User.UserID, tenant.TenantID, nil, req.ConsentType, clientIP, r.UserAgent()); err != nil {
 		resp.Error(w, http.StatusInternalServerError, "Failed to withdraw consent")
 		return
 	}
 	changesJSON, _ := json.Marshal(map[string]any{"withdraw": map[string]any{"consent_type": req.ConsentType}})
-	h.logAudit(r, auth.Tenant.TenantID, &auth.User.UserID, "consent.withdraw", "user_consent", "", nil, string(changesJSON), "success")
+	h.logAudit(r, tenant.TenantID, &auth.User.UserID, "consent.withdraw", "user_consent", "", nil, string(changesJSON), "success")
 	resp.Success(w, nil, "Consent withdrawn successfully")
 }

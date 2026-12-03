@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type UserTrustedDeviceHandler struct {
@@ -91,6 +92,7 @@ func (h *UserTrustedDeviceHandler) ListMyDevices(w http.ResponseWriter, r *http.
 // DELETE /me/devices/{device_uuid}
 func (h *UserTrustedDeviceHandler) DeleteMyDevice(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
+	tenant := tenancy.FromContext(r.Context())
 	if auth.User == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
@@ -134,8 +136,8 @@ func (h *UserTrustedDeviceHandler) DeleteMyDevice(w http.ResponseWriter, r *http
 	}
 
 	tenantIDDD := int64(0)
-	if auth.Tenant != nil {
-		tenantIDDD = auth.Tenant.TenantID
+	if tenant != nil {
+		tenantIDDD = tenant.TenantID
 	}
 	actorUserIDDD := &auth.User.UserID
 	changesJSONDD, _ := json.Marshal(map[string]any{"before": map[string]any{"device_id": deviceUUID}})
@@ -159,7 +161,7 @@ func (h *UserTrustedDeviceHandler) GetUserDevices(w http.ResponseWriter, r *http
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -210,7 +212,7 @@ func (h *UserTrustedDeviceHandler) DeleteUserDevice(w http.ResponseWriter, r *ht
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

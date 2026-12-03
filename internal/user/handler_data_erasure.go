@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -77,11 +78,12 @@ func (h *DataErasureHandler) logErasureAudit(r *http.Request, tenantID int64, ac
 // POST /users/{user_uuid}/erasure-requests
 func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
 	}
-	tenantID := auth.Tenant.TenantID
+	tenantID := tenant.TenantID
 
 	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
 	if err != nil {
@@ -157,11 +159,12 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 // POST /me/erasure-request
 func (h *DataErasureHandler) RequestSelf(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	tenantID := auth.Tenant.TenantID
+	tenantID := tenant.TenantID
 	userID := auth.User.UserID
 
 	var body ErasureRequestDTO

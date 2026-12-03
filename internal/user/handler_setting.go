@@ -8,6 +8,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type UserSettingHandler struct {
@@ -50,7 +51,7 @@ func (h *UserSettingHandler) CreateOrUpdate(w http.ResponseWriter, r *http.Reque
 	}
 
 	tenantIDCOU := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDCOU = t.TenantID
 	}
 	var actorUserIDCOU *int64
@@ -93,7 +94,7 @@ func (h *UserSettingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tenantIDDel := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDDel = t.TenantID
 	}
 	var actorUserIDDel *int64

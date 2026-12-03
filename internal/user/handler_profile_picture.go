@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // userReadPermission is what the admin console holds to view other people's
@@ -137,6 +138,7 @@ func (h *ProfileHandler) GetPicture(w http.ResponseWriter, r *http.Request) {
 	// says. The admin console legitimately renders other people's avatars, so a
 	// caller who administers users is allowed through as well.
 	auth := middleware.AuthFromRequest(r)
+	tenant := tenancy.FromContext(r.Context())
 	if auth == nil || auth.User == nil {
 		resp.Error(w, http.StatusUnauthorized, "No valid authentication found")
 		return
@@ -146,8 +148,8 @@ func (h *ProfileHandler) GetPicture(w http.ResponseWriter, r *http.Request) {
 		// user:read is tenant-scoped: an administrator sees their own tenant's
 		// avatars, not another tenant's (TEN-018).
 		var tenantID int64
-		if auth.Tenant != nil {
-			tenantID = auth.Tenant.TenantID
+		if tenant != nil {
+			tenantID = tenant.TenantID
 		}
 		scopeErr = h.profileService.EnsureProfileInTenant(r.Context(), profileUUID, tenantID)
 	} else {

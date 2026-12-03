@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // UserHandler handles user management operations.
@@ -71,7 +72,7 @@ func (h *UserHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int
 // Supports filtering by username, email, phone, status, and role UUID.
 func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -174,7 +175,7 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 // the service refuses any caller outside the system tenant (TEN-002), so a
 // customer tenant's admin cannot use it to enumerate the platform operators.
 func (h *UserHandler) ListMembershipCandidates(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -214,7 +215,7 @@ func (h *UserHandler) ListMembershipCandidates(w http.ResponseWriter, r *http.Re
 // validates that the user belongs to the tenant.
 func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -249,7 +250,7 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 // context is used for audit tracking.
 func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -299,7 +300,7 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 // belongs to the tenant. The updater's context is used for audit tracking.
 func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -356,7 +357,7 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 // This is a convenience endpoint for status-only updates.
 func (h *UserHandler) SetUserStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -413,7 +414,7 @@ func (h *UserHandler) SetUserStatus(w http.ResponseWriter, r *http.Request) {
 // if all required verification steps are done.
 func (h *UserHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -459,7 +460,7 @@ func (h *UserHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 // or account recovery purposes.
 func (h *UserHandler) VerifyPhone(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -508,7 +509,7 @@ func (h *UserHandler) VerifyPhone(w http.ResponseWriter, r *http.Request) {
 // credentials, so it cannot be used to quietly take an account over and leave
 // the previous holder's session working.
 func (h *UserHandler) SetUserPassword(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -560,7 +561,7 @@ func (h *UserHandler) SetUserPassword(w http.ResponseWriter, r *http.Request) {
 // validates tenant ownership. The deleter's context is used for audit tracking.
 func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -605,7 +606,7 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 // defined by those roles.
 func (h *UserHandler) AssignRoles(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -667,7 +668,7 @@ func (h *UserHandler) AssignRoles(w http.ResponseWriter, r *http.Request) {
 // granted by that role.
 func (h *UserHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -721,7 +722,7 @@ func (h *UserHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 //
 // Marks a user account so that they must change their password on next login.
 func (h *UserHandler) ForcePasswordChange(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -834,7 +835,7 @@ func (h *UserHandler) GetUserRoles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -895,7 +896,7 @@ func (h *UserHandler) GetUserMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -941,7 +942,7 @@ func (h *UserHandler) GetUserIdentities(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -991,7 +992,7 @@ func (h *UserHandler) GetUserSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -1037,7 +1038,7 @@ func (h *UserHandler) RevokeUserSession(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -1073,7 +1074,7 @@ func (h *UserHandler) RevokeAllUserSessions(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -1108,7 +1109,7 @@ func (h *UserHandler) UnlockUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -1162,7 +1163,7 @@ func (h *UserHandler) LinkUserIdentity(w http.ResponseWriter, r *http.Request) {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -1222,7 +1223,7 @@ func (h *UserHandler) UnlinkUserIdentity(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Internal surface requires a tenant context (validated by middleware).
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

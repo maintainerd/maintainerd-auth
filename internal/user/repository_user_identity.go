@@ -120,7 +120,7 @@ func (r *userIdentityRepository) FindByUserIDAndClientReachable(userID int64, cl
 
 func (r *userIdentityRepository) FindByTenantProviderAndSub(tenantID int64, provider, sub string) (*UserIdentity, error) {
 	var identity UserIdentity
-	err := r.DB().Where("tenant_id = ? AND provider = ? AND sub = ?", tenantID, provider, sub).First(&identity).Error
+	err := r.DB().Where("provider = ? AND sub = ?", provider, sub).Scopes(database.TenantScope(tenantID)).First(&identity).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

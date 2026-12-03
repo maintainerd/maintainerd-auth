@@ -266,7 +266,7 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 			},
 		}
 		h := NewUserGRPCHandler(resolver, svc)
-		_, err := h.UpdateUser(ctx, &authv1.UpdateUserRequest{TenantId: tenantUUID.String(), UserId: userUUID.String()})
+		_, err := h.UpdateUser(ctx, &authv1.UpdateUserRequest{TenantId: tenantUUID.String(), UserId: userUUID.String(), Username: "alice"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -279,7 +279,7 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 			},
 		}
 		h := NewUserGRPCHandler(resolver, svc)
-		_, err := h.UpdateUser(ctx, &authv1.UpdateUserRequest{TenantId: tenantUUID.String(), UserId: userUUID.String()})
+		_, err := h.UpdateUser(ctx, &authv1.UpdateUserRequest{TenantId: tenantUUID.String(), UserId: userUUID.String(), Username: "alice"})
 		if code := status.Code(err); code != codes.Internal {
 			t.Errorf("expected Internal, got %v", code)
 		}
@@ -699,7 +699,7 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 			},
 		}
 		h := NewUserGRPCHandler(resolver, svc)
-		_, err := h.UpdateUser(ctx, &authv1.UpdateUserRequest{TenantId: tenantUUID.String(), UserId: userUUID.String(), ActorUserId: "bad"})
+		_, err := h.UpdateUser(ctx, &authv1.UpdateUserRequest{TenantId: tenantUUID.String(), UserId: userUUID.String(), ActorUserId: "bad", Username: "alice"})
 		// INVERTED: the body field is no longer read, so garbage in it changes
 		// nothing — the actor comes from the verified token.
 		if err != nil {
@@ -1003,6 +1003,90 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 		_, err := h.RemoveUserRole(ctx, &authv1.RemoveUserRoleRequest{TenantId: tenantUUID.String(), UserId: userUUID.String(), RoleId: "bad"})
 		if code := status.Code(err); code != codes.InvalidArgument {
 			t.Errorf("expected InvalidArgument, got %v", code)
+		}
+	})
+}
+
+// gRPC create/update/set-status apply the REST DTO rules before the service
+// (ARC-006). An omitted status on create/update stays allowed.
+func TestUserGRPCHandler_ValidatesLikeREST(t *testing.T) {
+	ctx := middleware.WithAuthContextValue(context.Background(), &authctx.AuthContext{
+		User: &authctx.AuthUser{UserID: 1, UserUUID: uuid.New()},
+	})
+	tenantID := uuid.New().String()
+	userID := uuid.New().String()
+	called := false
+	svc := &testUserService{
+		createFn: func(context.Context, string, *string, *string, string, string, datatypes.JSON, string, uuid.UUID) (*UserServiceDataResult, error) {
+			called = true
+			return &UserServiceDataResult{}, nil
+		},
+		updateFn: func(context.Context, uuid.UUID, int64, string, *string, *string, string, datatypes.JSON, uuid.UUID) (*UserServiceDataResult, error) {
+			called = true
+			return &UserServiceDataResult{}, nil
+		},
+		setStatusFn: func(context.Context, uuid.UUID, int64, string, uuid.UUID) (*UserServiceDataResult, error) {
+			called = true
+			return &UserServiceDataResult{}, nil
+		},
+	}
+	h := NewUserGRPCHandler(&testUserTenantResolver{}, svc)
+
+	create := func(r *authv1.CreateUserRequest) error {
+		r.TenantId = tenantID
+		_, err := h.CreateUser(ctx, r)
+		return err
+	}
+	update := func(r *authv1.UpdateUserRequest) error {
+		r.TenantId, r.UserId = tenantID, userID
+		_, err := h.UpdateUser(ctx, r)
+		return err
+	}
+	rejected := []struct {
+		name string
+		call func() error
+	}{
+		{"create short username", func() error { return create(&authv1.CreateUserRequest{Username: "ab", Password: "pw"}) }},
+		{"create bad email", func() error {
+			return create(&authv1.CreateUserRequest{Username: "alice", Password: "pw", Email: "not-an-email"})
+		}},
+		{"create bad phone", func() error {
+			return create(&authv1.CreateUserRequest{Username: "alice", Password: "pw", Phone: "call me"})
+		}},
+		{"create unknown status", func() error {
+			return create(&authv1.CreateUserRequest{Username: "alice", Password: "pw", Status: "superuser"})
+		}},
+		{"create no password", func() error { return create(&authv1.CreateUserRequest{Username: "alice"}) }},
+		{"update blank username", func() error { return update(&authv1.UpdateUserRequest{}) }},
+		{"update bad email", func() error { return update(&authv1.UpdateUserRequest{Username: "alice", Email: "x@"}) }},
+		{"update unknown status", func() error { return update(&authv1.UpdateUserRequest{Username: "alice", Status: "root"}) }},
+		{"set status unknown", func() error {
+			_, err := h.SetUserStatus(ctx, &authv1.SetUserStatusRequest{TenantId: tenantID, UserId: userID, Status: "root"})
+			return err
+		}},
+		{"set status empty", func() error {
+			_, err := h.SetUserStatus(ctx, &authv1.SetUserStatusRequest{TenantId: tenantID, UserId: userID})
+			return err
+		}},
+	}
+	for _, tc := range rejected {
+		t.Run(tc.name, func(t *testing.T) {
+			called = false
+			if code := status.Code(tc.call()); code != codes.InvalidArgument {
+				t.Fatalf("expected InvalidArgument, got %v", code)
+			}
+			if called {
+				t.Fatal("service called with invalid input")
+			}
+		})
+	}
+
+	t.Run("omitted status still accepted", func(t *testing.T) {
+		if err := create(&authv1.CreateUserRequest{Username: "alice", Password: "pw", Phone: "+1 (555) 000-1111"}); err != nil {
+			t.Fatalf("create: %v", err)
+		}
+		if err := update(&authv1.UpdateUserRequest{Username: "alice", Email: "a@example.com"}); err != nil {
+			t.Fatalf("update: %v", err)
 		}
 	})
 }

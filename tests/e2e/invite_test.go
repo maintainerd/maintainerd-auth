@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestE2E_InviteEndpoints(t *testing.T) {
@@ -27,7 +28,8 @@ func TestE2E_InviteEndpoints(t *testing.T) {
 	t.Run("create with no body returns bad request", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/invites", nil)
 		req.Header.Set("Content-Type", "application/json")
-		resp, _ := http.DefaultClient.Do(req)
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
 		defer resp.Body.Close()
 		assert.Equal(t, http.StatusCreated, resp.StatusCode)
 	})

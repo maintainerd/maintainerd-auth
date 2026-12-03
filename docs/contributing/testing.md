@@ -166,8 +166,16 @@ data (isolated; no order dependence).
 ### Integration test standards
 
 Applies per repository, cache, and middleware chain. Requires a **real** Postgres (live
-migration schema, via testcontainers-go or docker-compose) and real Redis/miniredis — never
-sqlmock or fake structs. Use the real `*Repository` constructors and real models.
+migration schema) and real Redis — never sqlmock, miniredis or fake structs. Use the real
+`*Repository` constructors and real models. CI fails if `tests/integration` imports
+`go-sqlmock` or `miniredis`.
+
+The harness is `tests/integration/harness` (testcontainers-go, Docker required). A package's
+`TestMain` calls `harness.Boot` (Postgres + Redis, `config.Init`, migrations, `app.NewApp`,
+and the production routers in `httptest` servers via `server.NewTestRouters`, compiled only
+under the `integration` tag) or `harness.StartRedis` for cache-only suites. `env.Bootstrap`
+runs setup once (system tenant + admin), `env.Login` signs in through the public router, and
+`harness.StepUp` re-mints a session as acr=2 for routes behind `RequireStepUp`.
 
 **Repository**
 - CRUD round-trip against the live schema via the real repo methods
@@ -244,8 +252,8 @@ All commands below are available via `make` or raw `go test`.
 | Generate HTML coverage report | `make test-cover`                                  |
 | Run tests for one package     | `go test ./internal/tenant/... -v`                 |
 | Run a single test by name     | `go test ./internal/tenant/... -run TestTenantHandler_Update` |
-| Run integration tests         | `go test -tags integration ./tests/integration/... -v` |
-| Run e2e tests                 | `go test -tags e2e ./tests/e2e/... -v`             |
+| Run integration tests (Docker) | `make test-integration`                           |
+| Run e2e tests                 | `make test-e2e`                                    |
 
 > **Before every pull request**, run `make test-race` to catch data races that the standard runner will miss.
 

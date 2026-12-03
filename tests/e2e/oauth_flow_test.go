@@ -107,7 +107,8 @@ func TestE2E_OAuthFlow(t *testing.T) {
 	t.Run("missing grant_type returns 400", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/oauth/token", nil)
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		resp, _ := http.DefaultClient.Do(req)
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
 		defer resp.Body.Close()
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	})

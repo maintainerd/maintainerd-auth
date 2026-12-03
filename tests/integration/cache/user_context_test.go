@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,25 +21,25 @@ func TestIntegration_UserContext_SetAndGet(t *testing.T) {
 	sub := uuid.New().String()
 	clientID := "test-client"
 
-	uc := &cache.UserContext{
-		User: &cache.AuthUser{
+	uc := &authctx.UserContext{
+		User: &authctx.AuthUser{
 			UserID:   42,
 			UserUUID: uuid.New(),
 			Email:    "alice@example.com",
 			Fullname: "Alice Example",
-			Roles: []cache.AuthRole{
-				{Name: "admin", Permissions: []cache.AuthPermission{{Name: "tenant:read"}}},
+			Roles: []authctx.AuthRole{
+				{Name: "admin", Permissions: []authctx.AuthPermission{{Name: "tenant:read"}}},
 			},
 		},
-		Tenant: &cache.AuthTenant{
+		Tenant: &authctx.AuthTenant{
 			TenantID:   1,
 			TenantUUID: uuid.New(),
 		},
-		Provider: &cache.AuthProvider{
+		Provider: &authctx.AuthProvider{
 			IdentityProviderID:   1,
 			IdentityProviderUUID: uuid.New(),
 		},
-		Client: &cache.AuthClient{
+		Client: &authctx.AuthClient{
 			ClientID:   1,
 			ClientUUID: uuid.New(),
 		},
@@ -66,8 +67,8 @@ func TestIntegration_UserContext_Invalidation(t *testing.T) {
 	c, _ := newTestCache(t)
 	ctx := context.Background()
 
-	uc := &cache.UserContext{
-		User: &cache.AuthUser{UserID: 1, UserUUID: uuid.New(), Email: "bob@example.com"},
+	uc := &authctx.UserContext{
+		User: &authctx.AuthUser{UserID: 1, UserUUID: uuid.New(), Email: "bob@example.com"},
 	}
 
 	c.SetUserContext(ctx, "sub1", "client1", uc)
@@ -86,16 +87,16 @@ func TestIntegration_UserContext_Invalidation(t *testing.T) {
 }
 
 func TestIntegration_UserContext_TTL(t *testing.T) {
-	c, mr := newTestCache(t)
+	c, _ := newTestCache(t)
 	ctx := context.Background()
 
-	uc := &cache.UserContext{
-		User: &cache.AuthUser{UserID: 1, UserUUID: uuid.New(), Email: "ttl@example.com"},
+	uc := &authctx.UserContext{
+		User: &authctx.AuthUser{UserID: 1, UserUUID: uuid.New(), Email: "ttl@example.com"},
 	}
 
 	c.SetUserContext(ctx, "sub1", "client1", uc)
 
-	ttl := mr.TTL(cache.FormatKey("user", "sub1", "client1"))
+	ttl := rdb.TTL(ctx, cache.FormatKey("user", "sub1", "client1")).Val()
 	assert.Greater(t, ttl, 9*time.Minute)
 }
 
@@ -106,8 +107,8 @@ func TestIntegration_UserContext_SerializationRoundTrip(t *testing.T) {
 	profileURL := "https://cdn.example.com/avatar.jpg"
 	dn := "Display Name"
 	ln := "Doe"
-	uc := &cache.UserContext{
-		User: &cache.AuthUser{
+	uc := &authctx.UserContext{
+		User: &authctx.AuthUser{
 			UserID:          1,
 			UserUUID:        uuid.New(),
 			Email:           "pic@example.com",
@@ -115,7 +116,7 @@ func TestIntegration_UserContext_SerializationRoundTrip(t *testing.T) {
 			Phone:           "+1234567890",
 			IsPhoneVerified: false,
 			Fullname:        "Jane Doe",
-			Profile: &cache.AuthProfile{
+			Profile: &authctx.AuthProfile{
 				DisplayName: &dn,
 				FirstName:   "Jane",
 				LastName:    &ln,
@@ -139,8 +140,8 @@ func TestIntegration_UserContext_SerializationRoundTrip(t *testing.T) {
 }
 
 func TestIntegration_UserContext_JSONSerialization(t *testing.T) {
-	uc := &cache.UserContext{
-		User: &cache.AuthUser{
+	uc := &authctx.UserContext{
+		User: &authctx.AuthUser{
 			UserUUID: uuid.New(),
 			Email:    "json@example.com",
 		},
@@ -149,7 +150,7 @@ func TestIntegration_UserContext_JSONSerialization(t *testing.T) {
 	data, err := json.Marshal(uc)
 	require.NoError(t, err)
 
-	var decoded cache.UserContext
+	var decoded authctx.UserContext
 	require.NoError(t, json.Unmarshal(data, &decoded))
 	assert.Equal(t, "json@example.com", decoded.User.Email)
 }

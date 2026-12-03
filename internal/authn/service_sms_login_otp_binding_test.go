@@ -28,7 +28,7 @@ func smsLoginVerifyFixture(t *testing.T, otpRepo *mockSMSOtpRepo, commit bool) (
 	userRepo := &mockUserRepo{findByPhoneFn: func(p string) (*User, error) {
 		return &User{UserID: 7, Phone: p, Status: shared.StatusActive, Email: "u@example.com", Username: "u", IsPhoneVerified: true}, nil
 	}}
-	svc := NewSMSLoginService(gormDB, userRepo, otpRepo, clientRepo, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
+	svc := NewSMSLoginService(gormDB, userRepo, otpRepo, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{})
 	return svc, func() { assert.NoError(t, mock.ExpectationsWereMet()) }
 }
 

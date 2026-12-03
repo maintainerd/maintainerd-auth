@@ -50,6 +50,7 @@ type forgotPasswordService struct {
 	userRepo          UserRepository
 	userTokenRepo     UserTokenRepository
 	clientRepo        ClientRepository
+	tenants           TenantResolver
 	emailTemplateRepo branding.EmailTemplateRepository
 }
 
@@ -58,6 +59,7 @@ func NewForgotPasswordService(
 	userRepo UserRepository,
 	userTokenRepo UserTokenRepository,
 	clientRepo ClientRepository,
+	tenants TenantResolver,
 	emailTemplateRepo branding.EmailTemplateRepository,
 ) ForgotPasswordService {
 	return &forgotPasswordService{
@@ -65,6 +67,7 @@ func NewForgotPasswordService(
 		userRepo:          userRepo,
 		userTokenRepo:     userTokenRepo,
 		clientRepo:        clientRepo,
+		tenants:           tenants,
 		emailTemplateRepo: emailTemplateRepo,
 	}
 }
@@ -93,7 +96,7 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 			// Compatibility for already-issued legacy links.
 			Client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(*clientID, *tenantID)
 		case publicAuthSurfaceFromContext(ctx):
-			Client, txErr = resolvePublicClient(ctx, txClientRepo, clientID, tenantID)
+			Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
 			linkTenantID = tenantID
 		case clientID != nil:
 			Client, txErr = txClientRepo.FindByIdentifier(*clientID)

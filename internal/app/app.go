@@ -38,7 +38,6 @@ type App struct {
 	PermissionService            iam.PermissionService
 	PolicyService                iam.PolicyService
 	TenantService                tenant.TenantService
-	PublicTenantResolver         authn.TenantResolver
 	TenantMemberService          tenant.TenantMemberService
 	TenantClientBrandingReader   tenant.PublicClientBrandingReader
 	IdentityProviderService      idp.IdentityProviderService
@@ -173,7 +172,6 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		PermissionService:                 s.permissionService,
 		PolicyService:                     s.policyService,
 		TenantService:                     s.tenantService,
-		PublicTenantResolver:              s.publicTenantResolver,
 		TenantMemberService:               s.tenantMemberService,
 		TenantClientBrandingReader:        newTenantClientBrandingReader(r.clientRepo, s.brandingService),
 		IdentityProviderService:           s.idpService,

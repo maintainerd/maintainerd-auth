@@ -53,6 +53,7 @@ type smsLoginService struct {
 	userRepo             UserRepository
 	smsOtpRepo           notifier.UserOTPRepository
 	clientRepo           ClientRepository
+	tenants              TenantResolver
 	userIdentityRepo     UserIdentityRepository
 	identityProviderRepo IdentityProviderRepository
 	authEventService     authevent.AuthEventService
@@ -71,6 +72,7 @@ func NewSMSLoginService(
 	userRepo UserRepository,
 	smsOtpRepo notifier.UserOTPRepository,
 	clientRepo ClientRepository,
+	tenants TenantResolver,
 	userIdentityRepo UserIdentityRepository,
 	identityProviderRepo IdentityProviderRepository,
 	authEventService authevent.AuthEventService,
@@ -92,6 +94,7 @@ func NewSMSLoginService(
 		userRepo:             userRepo,
 		smsOtpRepo:           smsOtpRepo,
 		clientRepo:           clientRepo,
+		tenants:              tenants,
 		userIdentityRepo:     userIdentityRepo,
 		identityProviderRepo: identityProviderRepo,
 		authEventService:     authEventService,
@@ -121,7 +124,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 	}
 	security.RecordFailedAttempt(sendKey)
 
-	client, err := resolveClientForContext(ctx, s.clientRepo, clientID, tenantID)
+	client, err := resolveClientForContext(ctx, s.tenants, s.clientRepo, clientID, tenantID)
 	if err != nil {
 		return apperror.NewInternal("failed to find auth client", err)
 	}
@@ -214,7 +217,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		txSmsOtpRepo := s.smsOtpRepo.WithTx(tx)
 
 		var txErr error
-		client, txErr = resolveClientForContext(ctx, txClientRepo, clientID, tenantID)
+		client, txErr = resolveClientForContext(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		if txErr != nil || client == nil ||
 			client.Status != shared.StatusActive ||
 			client.Domain == nil || *client.Domain == "" {

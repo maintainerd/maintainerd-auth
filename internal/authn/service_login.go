@@ -79,6 +79,7 @@ type MFATrustedDeviceAuthenticator interface {
 type loginService struct {
 	db                   *gorm.DB
 	clientRepo           ClientRepository
+	tenants              TenantResolver
 	userRepo             UserRepository
 	userTokenRepo        UserTokenRepository
 	userIdentityRepo     UserIdentityRepository
@@ -96,6 +97,7 @@ type loginService struct {
 func NewLoginService(
 	db *gorm.DB,
 	clientRepo ClientRepository,
+	tenants TenantResolver,
 	userRepo UserRepository,
 	userTokenRepo UserTokenRepository,
 	userIdentityRepo UserIdentityRepository,
@@ -113,6 +115,7 @@ func NewLoginService(
 	return &loginService{
 		db:                   db,
 		clientRepo:           clientRepo,
+		tenants:              tenants,
 		userRepo:             userRepo,
 		userTokenRepo:        userTokenRepo,
 		userIdentityRepo:     userIdentityRepo,
@@ -256,7 +259,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	startTime := time.Now()
 
 	// Resolve client early for rate-limiting scope and threat detection.
-	resolvedClient, resolveErr := resolvePublicClient(ctx, s.clientRepo, clientID, tenantID)
+	resolvedClient, resolveErr := resolvePublicClient(ctx, s.tenants, s.clientRepo, clientID, tenantID)
 	clientIDStr := ""
 	if clientID != nil {
 		clientIDStr = *clientID
@@ -315,7 +318,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 
 		var txErr error
-		client, txErr = resolvePublicClient(ctx, txClientRepo, clientID, tenantID)
+		client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		if txErr != nil {
 			security.LogSecurityEvent(security.SecurityEvent{
 				EventType: "login_client_lookup_failure",
@@ -1337,7 +1340,7 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 
 	// Resolve the client the same way login does.
 	var client *Client
-	client, err = resolveClientForContext(ctx, s.clientRepo, clientID, tenantID)
+	client, err = resolveClientForContext(ctx, s.tenants, s.clientRepo, clientID, tenantID)
 	if err != nil || client == nil || client.Status != shared.StatusActive ||
 		client.Domain == nil || *client.Domain == "" {
 		return nil, apperror.NewUnauthorized("authentication failed")

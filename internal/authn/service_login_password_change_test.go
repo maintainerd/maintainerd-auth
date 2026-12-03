@@ -35,7 +35,7 @@ func TestLoginPublic_ForcePasswordChange_IssuesResetTicket(t *testing.T) {
 	var created *UserToken
 	tokenRepo := &mockUserTokenRepo{createFn: func(tok *UserToken) (*UserToken, error) { created = tok; return tok, nil }}
 
-	svc := NewLoginService(gormDB, clientRepo, userRepo, tokenRepo, identityRepo, idpRepo, &mockAuthEventService{}, nil, nil, platformjwt.Minter{})
+	svc := NewLoginService(gormDB, clientRepo, nil, userRepo, tokenRepo, identityRepo, idpRepo, &mockAuthEventService{}, nil, nil, platformjwt.Minter{})
 	resp, err := svc.LoginPublic(context.Background(), "force-change-ticket", password, strPtr("client-1"), nil)
 	require.NoError(t, err)
 
@@ -80,7 +80,7 @@ func TestLoginPublic_ForcePasswordChange_MFAUserGetsChallengeNotTicket(t *testin
 	}}
 	svc := NewLoginService(gormDB,
 		&mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
-		&mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
+		nil, &mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
 		tokenRepo,
 		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
 		&mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},

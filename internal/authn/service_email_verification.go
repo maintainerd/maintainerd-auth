@@ -40,6 +40,7 @@ type emailVerificationService struct {
 	userRepo            UserRepository
 	userTokenRepo       UserTokenRepository
 	clientRepo          ClientRepository
+	tenants             TenantResolver
 	emailTemplateRepo   branding.EmailTemplateRepository
 	userIdentityRepo    UserIdentityRepository
 	cacheInvalidator    cache.Invalidator
@@ -53,6 +54,7 @@ func NewEmailVerificationService(
 	userRepo UserRepository,
 	userTokenRepo UserTokenRepository,
 	clientRepo ClientRepository,
+	tenants TenantResolver,
 	emailTemplateRepo branding.EmailTemplateRepository,
 	userIdentityRepo UserIdentityRepository,
 	cacheInvalidator cache.Invalidator,
@@ -70,6 +72,7 @@ func NewEmailVerificationService(
 		userRepo:            userRepo,
 		userTokenRepo:       userTokenRepo,
 		clientRepo:          clientRepo,
+		tenants:             tenants,
 		emailTemplateRepo:   emailTemplateRepo,
 		userIdentityRepo:    userIdentityRepo,
 		cacheInvalidator:    cacheInvalidator,
@@ -94,7 +97,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		// caller is operating against a known client, mirroring the forgot-password flow.
 		var txErr error
 		if publicAuthSurfaceFromContext(ctx) {
-			authClient, txErr = resolvePublicClient(ctx, txClientRepo, clientID, providerID)
+			authClient, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, providerID)
 		} else if clientID != nil && providerID != nil {
 			if authClient, txErr = txClientRepo.FindByClientIDAndIdentityProvider(*clientID, *providerID); txErr != nil {
 				return apperror.NewInternal("failed to find auth client", txErr)
@@ -223,7 +226,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 			var authClient *Client
 			var resolveErr error
 			if publicAuthSurfaceFromContext(ctx) {
-				authClient, resolveErr = resolvePublicClient(ctx, txClientRepo, authContext[0], authContext[1])
+				authClient, resolveErr = resolvePublicClient(ctx, s.tenants, txClientRepo, authContext[0], authContext[1])
 			} else {
 				authClient, resolveErr = resolveClient(txClientRepo, authContext[0], authContext[1])
 			}

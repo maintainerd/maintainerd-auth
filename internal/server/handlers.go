@@ -167,12 +167,6 @@ func initHandlers(application *Application) *handlers {
 	// …and the federated login options enabled on that client, so the hosted
 	// login page can render its provider buttons straight from initialization.
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
-	// Public auth surface: make the subdomain tenant (tenant_id = slug) authoritative
-	// by resolving the slug to a tenant ID. authn enforces client-vs-subdomain binding.
-	// shortcut: still a package global in authn; the oauth authorize service gets
-	// the same resolver through its constructor (ARC-003). Inject it into the
-	// authn services the same way when their constructors are reshaped (ARC-012).
-	authn.SetTenantResolver(application.PublicTenantResolver)
 	h.tenantSetting.SetAuditLogger(al)
 	h.identityProvider.SetAuditLogger(al)
 	h.registrationFlow.SetAuditLogger(al)

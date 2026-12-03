@@ -85,7 +85,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_TimingDoesNotRevealExisten
 			&mockUserRepo{findByEmailFn: func(string) (*User, error) { return user, nil }},
 			&mockUserTokenRepo{findByUserIDAndTokenTypeFn: func(int64, string) ([]UserToken, error) { return nil, nil }},
 			&mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }},
-			&mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
+			nil, &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
 				return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
 			}},
 		)
@@ -150,7 +150,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_AsyncSendFailureStillSucce
 		}},
 		&mockUserTokenRepo{findByUserIDAndTokenTypeFn: func(int64, string) ([]UserToken, error) { return nil, nil }},
 		&mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }},
-		&mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
+		nil, &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
 			return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
 		}},
 	)

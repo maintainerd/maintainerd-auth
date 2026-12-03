@@ -47,7 +47,7 @@ func resetWithSessionPolicy(t *testing.T, revokeSessions bool, refresh *recordin
 			return []UserToken{{UserTokenUUID: tokenUUID}}, nil
 		},
 	}, &mockClientRepo{findSystemFn: func() (*Client, error) { return &Client{ClientID: 1}, nil }},
-		settings, nil, &mockUserSessionRepo{}, refresh)
+		nil, settings, nil, &mockUserSessionRepo{}, refresh)
 	SetResetTrustedDeviceRevoker(svc, trusted)
 	if len(lockouts) > 0 {
 		SetResetLockoutRepository(svc, lockouts[0])

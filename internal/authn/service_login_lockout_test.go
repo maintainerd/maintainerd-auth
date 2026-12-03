@@ -197,7 +197,7 @@ func TestLoginPublic_LockoutBudgetSharedAcrossUsernameAndEmail(t *testing.T) {
 	}
 	svc := NewLoginService(gormDB,
 		&mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
-		userRepo, &mockUserTokenRepo{},
+		nil, userRepo, &mockUserTokenRepo{},
 		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
 		&mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
 		&mockAuthEventService{}, nil, nil, jwt.Minter{})

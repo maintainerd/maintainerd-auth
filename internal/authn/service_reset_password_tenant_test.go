@@ -32,7 +32,7 @@ func TestResetPassword_LinkFromAnotherTenantIsRefused(t *testing.T) {
 		findSystemFn: func() (*Client, error) {
 			return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: 5}}, nil
 		},
-	}, nil, nil, &mockUserSessionRepo{})
+	}, nil, nil, nil, &mockUserSessionRepo{})
 
 	resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 

@@ -1710,7 +1710,7 @@ func TestMFAService_VerifyStepUp_MintedClaims(t *testing.T) {
 	svc := &mfaService{
 		minter:           authjwt.Minter{},
 		userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
-		mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: secret, IsEnabled: true}, markAccepted: true},
+		mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
 		authEventService: &mockAuthEventService{},
 	}
 	ctx := middleware.ContextWithJWTClaims(t.Context(), &middleware.JWTClaims{

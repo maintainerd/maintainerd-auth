@@ -47,7 +47,7 @@ const (
 
 	GrantTypeDeviceCode    = "urn:ietf:params:oauth:grant-type:device_code"
 	GrantTypeTokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange"
-	GrantTypeCIBA          = "urn:ietf:params:oauth:grant-type:ciba"
+	GrantTypeCIBA          = "urn:openid:params:grant-type:ciba" // CIBA Core §10.1; what the clients CHECK, discovery and the token route use
 
 	TokenAuthMethodSecretBasic = "client_secret_basic"
 	TokenAuthMethodSecretPost  = "client_secret_post"

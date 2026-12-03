@@ -68,6 +68,29 @@ type tenantMemberService struct {
 	tenantRepo       TenantRepository
 	uow              UnitOfWork
 	eventService     event.EventService
+	// accessInvalidator drops the cached authorization of users whose access
+	// a membership change alters (DAT-009).
+	accessInvalidator UserAccessInvalidator
+}
+
+// SetMemberAccessInvalidator wires the invalidator that ownership transfer and
+// member removal call after commit.
+func SetMemberAccessInvalidator(svc TenantMemberService, inv UserAccessInvalidator) {
+	if impl, ok := svc.(*tenantMemberService); ok && inv != nil {
+		impl.accessInvalidator = inv
+	}
+}
+
+// invalidateAccess drops the cached authorization of the given users. The
+// write has committed, so a failure is reported rather than rolled back.
+func (s *tenantMemberService) invalidateAccess(ctx context.Context, userIDs ...int64) error {
+	if s.accessInvalidator == nil || len(userIDs) == 0 {
+		return nil
+	}
+	if err := s.accessInvalidator.InvalidateUsers(ctx, userIDs...); err != nil {
+		return apperror.NewInternal("failed to invalidate affected member sessions", err)
+	}
+	return nil
 }
 
 func NewTenantMemberService(tenantMemberRepo TenantMemberRepository, userRepo UserReader, tenantRepo TenantRepository, uow UnitOfWork, eventService event.EventService, userProvisioner ...UserProvisioner) TenantMemberService {
@@ -370,6 +393,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 	}
 
 	var updated *TenantMember
+	var affected []int64
 	err = s.uow.Do(ctx, func(tx Transaction) error {
 		repo := tx.TenantMemberRepository()
 		tu, err := repo.FindByTenantMemberUUID(tenantMemberUUID)
@@ -447,6 +471,9 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 					return apperror.NewInternal("failed to assign super-admin role to new owner", oErr)
 				}
 			}
+			// Both users' super-admin role changed; their cached contexts must
+			// not keep authorizing with the old roles.
+			affected = []int64{existingOwner.UserID, tu.UserID}
 		}
 
 		tu.Role = role
@@ -468,6 +495,9 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 		}
 		return nil
 	})
+	if err == nil {
+		err = s.invalidateAccess(ctx, affected...)
+	}
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update tenant member role failed")
@@ -539,6 +569,9 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 
 		return nil
 	})
+	if err == nil {
+		err = s.invalidateAccess(ctx, tu.UserID)
+	}
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete tenant member failed")

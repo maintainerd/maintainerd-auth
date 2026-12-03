@@ -47,6 +47,12 @@ type UserReader interface {
 	FindByID(userID int64) (*MemberUser, error)
 }
 
+// UserAccessInvalidator revokes the tokens and cached authorization of users
+// whose access changed (iam's AuthorizationTokenInvalidator in production).
+type UserAccessInvalidator interface {
+	InvalidateUsers(ctx context.Context, userIDs ...int64) error
+}
+
 // UserProvisioner copies a user record into a target tenant with the same
 // credentials. It is used when adding a member to a tenant: if the user does
 // not already have a record in the target tenant, a copy is created so the

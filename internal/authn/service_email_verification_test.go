@@ -1170,7 +1170,8 @@ func (r *recordingInvalidator) InvalidateUser(_ context.Context, _, _ string) {}
 func (r *recordingInvalidator) InvalidateUserAll(_ context.Context, sub string) {
 	r.subs = append(r.subs, sub)
 }
-func (r *recordingInvalidator) InvalidateAllUsers(_ context.Context) {}
+func (r *recordingInvalidator) InvalidateAllUsers(_ context.Context)    {}
+func (r *recordingInvalidator) InvalidateTenant(context.Context, int64) {}
 
 // TEN-011: the verification mail uses the tenant's own template and falls back
 // to the platform default only when the tenant has none.

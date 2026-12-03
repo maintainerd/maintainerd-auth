@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
@@ -23,8 +25,14 @@ const (
 	// UserContextTTL is how long a user context entry stays in cache.
 	UserContextTTL = 10 * time.Minute
 
-	// scanBatchSize is the COUNT hint for SCAN commands.
-	scanBatchSize = 100
+	// userContextGenPrefix prefixes the generation counters an entry is
+	// checked against: one global, one per sub, one per tenant (DAT-009).
+	userContextGenPrefix = "ucgen:"
+
+	// userContextGenTTL outlives every entry written under an older
+	// generation, so a counter that expires (reads as "") can never make
+	// such an entry valid again.
+	userContextGenTTL = 2 * UserContextTTL
 )
 
 // Cache provides typed helpers around a Redis client for user-context
@@ -47,8 +55,42 @@ func userContextKey(sub, clientID string) string {
 	return userContextPrefix + sub + ":" + clientID
 }
 
+// cachedUserContext is the stored form of a user context: the context plus
+// the generations it was written under. Invalidation bumps a generation (an
+// O(1) INCR) instead of SCANning and deleting keys, and only entries of that
+// sub or tenant stop matching (DAT-009).
+type cachedUserContext struct {
+	Gen string               `json:"gen"`
+	UC  *authctx.UserContext `json:"uc"`
+}
+
+func userContextGenAllKey() string           { return userContextGenPrefix + "all" }
+func userContextGenSubKey(sub string) string { return userContextGenPrefix + "sub:" + sub }
+func userContextGenTenantKey(id int64) string {
+	return userContextGenPrefix + "tenant:" + strconv.FormatInt(id, 10)
+}
+
+// userContextGen reads the generations that apply to (sub, tenant). ok is
+// false when Redis could not be read, which callers treat as a miss.
+func (c *Cache) userContextGen(ctx context.Context, sub string, tenant *authctx.AuthTenant) (string, bool) {
+	keys := []string{userContextGenAllKey(), userContextGenSubKey(sub)}
+	if tenant != nil {
+		keys = append(keys, userContextGenTenantKey(tenant.TenantID))
+	}
+	vals, err := c.rdb.MGet(ctx, keys...).Result()
+	if err != nil {
+		return "", false
+	}
+	parts := make([]string, len(vals))
+	for i, v := range vals {
+		parts[i], _ = v.(string)
+	}
+	return strings.Join(parts, "."), true
+}
+
 // GetUserContext retrieves a cached user context. Returns nil when the key
-// does not exist or cannot be deserialized (cache miss).
+// does not exist, cannot be deserialized, or was written under an older
+// generation (cache miss).
 func (c *Cache) GetUserContext(ctx context.Context, sub, clientID string) *authctx.UserContext {
 	_, span := otel.Tracer("cache").Start(ctx, "cache.get_user_context")
 	defer span.End()
@@ -61,16 +103,24 @@ func (c *Cache) GetUserContext(ctx context.Context, sub, clientID string) *authc
 		span.SetStatus(codes.Error, "cache miss")
 		return nil
 	}
-	var uc authctx.UserContext
-	if err := json.Unmarshal([]byte(raw), &uc); err != nil {
+	var entry cachedUserContext
+	if err := json.Unmarshal([]byte(raw), &entry); err != nil || entry.UC == nil {
 		span.SetStatus(codes.Error, "deserialize failed")
 		return nil
 	}
+	if gen, ok := c.userContextGen(ctx, sub, entry.UC.Tenant); !ok || gen != entry.Gen {
+		span.SetStatus(codes.Error, "stale generation")
+		return nil
+	}
 	span.SetStatus(codes.Ok, "")
-	return &uc
+	return entry.UC
 }
 
 // SetUserContext caches a user context entry with the default TTL.
+//
+// shortcut: the generation is read here, after the caller loaded uc, so an
+// invalidation landing between that load and this write is missed until the
+// TTL; reading the generation before the load needs a middleware API change.
 func (c *Cache) SetUserContext(ctx context.Context, sub, clientID string, uc *authctx.UserContext) {
 	_, span := otel.Tracer("cache").Start(ctx, "cache.set_user_context")
 	defer span.End()
@@ -78,7 +128,15 @@ func (c *Cache) SetUserContext(ctx context.Context, sub, clientID string, uc *au
 		attribute.String("client_id", clientID),
 	)
 
-	data, err := json.Marshal(uc)
+	if uc == nil {
+		return
+	}
+	gen, ok := c.userContextGen(ctx, sub, uc.Tenant)
+	if !ok {
+		span.SetStatus(codes.Error, "read generation failed")
+		return
+	}
+	data, err := json.Marshal(cachedUserContext{Gen: gen, UC: uc})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "serialize failed")
@@ -179,42 +237,42 @@ func (c *Cache) InvalidateUser(ctx context.Context, sub, clientID string) {
 	span.SetStatus(codes.Ok, "")
 }
 
-// InvalidateUserAll removes every cached context entry for the given sub
-// (across all client IDs) using an iterative SCAN to avoid blocking Redis.
+// InvalidateUserAll invalidates every cached context of the given sub (across
+// all client IDs) by bumping the sub's generation.
 func (c *Cache) InvalidateUserAll(ctx context.Context, sub string) {
 	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_user_all")
 	defer span.End()
 
-	c.deleteByPattern(ctx, userContextPrefix+sub+":*")
+	c.bumpGeneration(ctx, userContextGenSubKey(sub))
 	span.SetStatus(codes.Ok, "")
 }
 
-// InvalidateAllUsers removes every user-context cache entry. Use this when a
-// change potentially affects many users (e.g. role permission updates).
+// InvalidateTenant invalidates every cached context of one tenant's users, for
+// a change that can affect any of them (a client, provider or tenant edit).
+func (c *Cache) InvalidateTenant(ctx context.Context, tenantID int64) {
+	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_tenant")
+	defer span.End()
+	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
+
+	c.bumpGeneration(ctx, userContextGenTenantKey(tenantID))
+	span.SetStatus(codes.Ok, "")
+}
+
+// InvalidateAllUsers invalidates every user-context cache entry.
 func (c *Cache) InvalidateAllUsers(ctx context.Context) {
 	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_all_users")
 	defer span.End()
 
-	c.deleteByPattern(ctx, userContextPrefix+"*")
+	c.bumpGeneration(ctx, userContextGenAllKey())
 	span.SetStatus(codes.Ok, "")
 }
 
-// deleteByPattern iterates with SCAN and deletes matching keys in batches.
-func (c *Cache) deleteByPattern(ctx context.Context, pattern string) {
-	var cursor uint64
-	for {
-		keys, nextCursor, err := c.rdb.Scan(ctx, cursor, pattern, scanBatchSize).Result()
-		if err != nil {
-			return
-		}
-		if len(keys) > 0 {
-			_ = c.rdb.Del(ctx, keys...).Err()
-		}
-		cursor = nextCursor
-		if cursor == 0 {
-			return
-		}
-	}
+// bumpGeneration increments a generation counter and refreshes its TTL.
+func (c *Cache) bumpGeneration(ctx context.Context, key string) {
+	pipe := c.rdb.TxPipeline()
+	pipe.Incr(ctx, key)
+	pipe.Expire(ctx, key, userContextGenTTL)
+	_, _ = pipe.Exec(ctx)
 }
 
 // ---------------------------------------------------------------------------
@@ -229,6 +287,8 @@ type Invalidator interface {
 	InvalidateUser(ctx context.Context, sub, clientID string)
 	// InvalidateUserAll removes all cache entries for the given sub.
 	InvalidateUserAll(ctx context.Context, sub string)
+	// InvalidateTenant invalidates the cached contexts of one tenant's users.
+	InvalidateTenant(ctx context.Context, tenantID int64)
 	// InvalidateAllUsers removes every user-context cache entry.
 	InvalidateAllUsers(ctx context.Context)
 }
@@ -242,6 +302,7 @@ type NopInvalidator struct{}
 
 func (NopInvalidator) InvalidateUser(context.Context, string, string) {}
 func (NopInvalidator) InvalidateUserAll(context.Context, string)      {}
+func (NopInvalidator) InvalidateTenant(context.Context, int64)        {}
 func (NopInvalidator) InvalidateAllUsers(context.Context)             {}
 
 // Compile-time check.

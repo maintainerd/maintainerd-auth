@@ -139,9 +139,11 @@ type identityProviderService struct {
 	cacheInvalidator cache.Invalidator
 }
 
-func (s *identityProviderService) invalidateUserContexts(ctx context.Context) {
+// invalidateUserContexts drops the tenant's cached user contexts; other
+// tenants' caches are untouched (DAT-009).
+func (s *identityProviderService) invalidateUserContexts(ctx context.Context, tenantID int64) {
 	if s.cacheInvalidator != nil {
-		s.cacheInvalidator.InvalidateAllUsers(ctx)
+		s.cacheInvalidator.InvalidateTenant(ctx, tenantID)
 	}
 }
 
@@ -527,7 +529,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 	span.SetStatus(codes.Ok, "")
 	// Update writes idp.Status, so an admin can deactivate a provider here and
 	// not only through SetStatusByUUID.
-	s.invalidateUserContexts(ctx)
+	s.invalidateUserContexts(ctx, in.TenantID)
 	return toIdpServiceDataResult(updatedIdp), nil
 }
 
@@ -610,7 +612,7 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.invalidateUserContexts(ctx)
+	s.invalidateUserContexts(ctx, tenantID)
 	return toIdpServiceDataResult(updatedIdp), nil
 }
 
@@ -693,7 +695,7 @@ func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.invalidateUserContexts(ctx)
+	s.invalidateUserContexts(ctx, tenantID)
 	return toIdpServiceDataResult(idp), nil
 }
 

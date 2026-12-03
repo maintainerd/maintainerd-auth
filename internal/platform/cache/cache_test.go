@@ -138,6 +138,47 @@ func TestInvalidateAllUsers(t *testing.T) {
 	assert.Nil(t, c.GetUserContext(ctx, "sub2", "client2"))
 }
 
+// DAT-009: invalidation is a generation bump scoped to one tenant, not a SCAN
+// over every tenant's keys.
+func TestInvalidateTenant_ScopesToOneTenant(t *testing.T) {
+	c, mr := newTestCache(t)
+	ctx := context.Background()
+
+	inTenant := func(id int64) *authctx.UserContext {
+		return &authctx.UserContext{User: &authctx.AuthUser{UserUUID: uuid.New()}, Tenant: &authctx.AuthTenant{TenantID: id}}
+	}
+	c.SetUserContext(ctx, "a", "client1", inTenant(1))
+	c.SetUserContext(ctx, "b", "client2", inTenant(1))
+	c.SetUserContext(ctx, "c", "client1", inTenant(2))
+
+	c.InvalidateTenant(ctx, 1)
+
+	assert.Nil(t, c.GetUserContext(ctx, "a", "client1"))
+	assert.Nil(t, c.GetUserContext(ctx, "b", "client2"))
+	assert.NotNil(t, c.GetUserContext(ctx, "c", "client1"), "another tenant's users stay cached")
+	assert.Equal(t, userContextGenTTL, mr.TTL(userContextGenTenantKey(1)), "the counter expires on its own")
+
+	// A context written after the bump is served again.
+	c.SetUserContext(ctx, "a", "client1", inTenant(1))
+	assert.NotNil(t, c.GetUserContext(ctx, "a", "client1"))
+}
+
+// When a generation counter expires it reads as "" again; every entry written
+// before its last bump has expired by then, so none of them comes back.
+func TestGenerationExpiryNeverRevivesAnInvalidatedEntry(t *testing.T) {
+	c, mr := newTestCache(t)
+	ctx := context.Background()
+	uc := &authctx.UserContext{User: &authctx.AuthUser{UserUUID: uuid.New()}}
+
+	c.SetUserContext(ctx, "sub1", "client1", uc)
+	c.InvalidateUserAll(ctx, "sub1")
+	assert.Nil(t, c.GetUserContext(ctx, "sub1", "client1"))
+
+	mr.FastForward(userContextGenTTL)
+	assert.False(t, mr.Exists(userContextGenSubKey("sub1")), "counter expired")
+	assert.Nil(t, c.GetUserContext(ctx, "sub1", "client1"), "the pre-bump entry expired first")
+}
+
 // ---------------------------------------------------------------------------
 // Key helpers
 // ---------------------------------------------------------------------------
@@ -162,6 +203,7 @@ func TestNopInvalidator(t *testing.T) {
 	// Just ensure no panics
 	nop.InvalidateUser(ctx, "sub", "client")
 	nop.InvalidateUserAll(ctx, "sub")
+	nop.InvalidateTenant(ctx, 1)
 	nop.InvalidateAllUsers(ctx)
 }
 
@@ -297,7 +339,7 @@ func TestNopJTIDenylister(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// deleteByPattern — SCAN error path
+// invalidation — Redis unreachable
 // ---------------------------------------------------------------------------
 
 func TestInvalidateAllUsers_RedisClosed(t *testing.T) {

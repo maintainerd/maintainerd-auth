@@ -17,7 +17,8 @@ func (r *recordingInvalidator) InvalidateUser(context.Context, string, string) {
 func (r *recordingInvalidator) InvalidateUserAll(_ context.Context, sub string) {
 	r.subs = append(r.subs, sub)
 }
-func (r *recordingInvalidator) InvalidateAllUsers(context.Context) {}
+func (r *recordingInvalidator) InvalidateAllUsers(context.Context)      {}
+func (r *recordingInvalidator) InvalidateTenant(context.Context, int64) {}
 
 // recordingTokenRepo captures the users whose sessions were revoked.
 type recordingTokenRepo struct {

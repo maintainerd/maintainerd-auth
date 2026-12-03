@@ -1,4 +1,4 @@
-//go:build integration
+//go:build integration || e2e
 
 package server
 
@@ -12,8 +12,9 @@ import (
 
 // NewTestRouters builds the real internal and public routers exactly as
 // StartRESTServer does, without listening. It exists only under the
-// `integration` build tag so tests/integration can drive the production router
-// in an httptest.Server; production builds never compile it (TST-011).
+// `integration` and `e2e` build tags so tests/integration and tests/e2e can
+// drive the production router in an httptest.Server; production builds never
+// compile it (TST-011, TST-014).
 func NewTestRouters(application *Application) (internal, public http.Handler) {
 	h := initHandlers(application)
 	securityMiddleware.SetStepUpTTLReader(&stepUpTTLAdapter{svc: application.SecuritySettingService})

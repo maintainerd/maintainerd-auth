@@ -356,7 +356,8 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 			StatusCode:  400,
 		}
 	case CIBAStatusDenied:
-		return nil, apperror.NewOAuthAccessDenied("the user denied the CIBA request")
+		// A token-endpoint error is 400 (CIBA Core §11, RFC 6749 §5.2), not the 403 of NewOAuthAccessDenied.
+		return nil, &apperror.OAuthError{Code: "access_denied", Description: "the user denied the CIBA request", StatusCode: 400}
 	case CIBAStatusApproved:
 		// An auth_req_id is single-use (CIBA Core §10.2). Without this the same
 		// auth_req_id minted a fresh access token on every poll, for as long as the

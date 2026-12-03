@@ -17,12 +17,6 @@ import (
 // session; the approved request is redeemed exactly once, a denied one never,
 // and only by the client that started it.
 func TestCIBA_SingleIssuance(t *testing.T) {
-	// oauth.GrantTypeCIBA is "urn:ietf:params:oauth:grant-type:ciba", and
-	// Initiate requires the client to hold it, but the clients.grant_types
-	// CHECK only admits the standard "urn:openid:params:grant-type:ciba" (the
-	// value discovery and the token route use). No client can hold the
-	// constant, so every CIBA request is unauthorized_client.
-	t.Skip("BUG: CIBA is unusable: Initiate checks grant urn:ietf:params:oauth:grant-type:ciba, which the clients.grant_types CHECK forbids")
 	adm, op := admin(t)
 	spec := clientSpec{
 		name: "e2e-ciba", clientType: "traditional", authMethod: "client_secret_post",
@@ -83,7 +77,7 @@ func TestCIBA_SingleIssuance(t *testing.T) {
 		res = b.do(http.MethodPost, pub("/api/v1/oauth/ciba/approve"), "", url.Values{"auth_req_id": {id}})
 		assert.NotEqual(t, http.StatusOK, res.status, "a denied request stays denied: %s", res.body)
 		res = poll(rp, id)
-		assert.NotEqual(t, http.StatusOK, res.status) // 403 today; RFC 6749 §5.2 says 400
+		assert.Equal(t, http.StatusBadRequest, res.status, "CIBA Core §11: a token-endpoint error is 400")
 		assert.Contains(t, string(res.body), "access_denied")
 		assert.NotContains(t, string(res.body), "access_token")
 	})

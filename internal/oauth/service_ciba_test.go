@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"errors"
+	"net/http"
 	"regexp"
 	"testing"
 	"time"
@@ -123,7 +124,7 @@ func expectCIBAClientLookup(mock sqlmock.Sqlmock) {
 		10, uuid.New(), 1, int64(100), "test-client", "Test Client",
 		"spa", nil, "my-client", nil, "active",
 		false, false, "none",
-		pq.StringArray{GrantTypeCIBA}, pq.StringArray{ResponseTypeCode}, nil, nil,
+		pq.StringArray{"urn:openid:params:grant-type:ciba"}, pq.StringArray{ResponseTypeCode}, nil, nil,
 		false, time.Now(), time.Now(),
 	)
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(rows)
@@ -238,7 +239,7 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 			10, uuid.New(), 1, int64(100), "test-client", "Test Client",
 			"spa", nil, "my-client", nil, "active",
 			false, false, "none",
-			pq.StringArray{GrantTypeCIBA}, pq.StringArray{ResponseTypeCode}, nil, nil,
+			pq.StringArray{"urn:openid:params:grant-type:ciba"}, pq.StringArray{ResponseTypeCode}, nil, nil,
 			false, pq.StringArray{"openid"}, time.Now(), time.Now(),
 		)
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(rows)
@@ -491,6 +492,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "access_denied", oerr.Code)
+		assert.Equal(t, http.StatusBadRequest, oerr.StatusCode, "a token-endpoint error is 400 (CIBA Core §11)")
 	})
 
 	t.Run("expired status", func(t *testing.T) {
@@ -635,6 +637,7 @@ func TestOAuthCIBAService_ExchangeToken(t *testing.T) {
 		_, oerr := svc.ExchangeToken(ctx, OAuthCIBATokenRequestDTO{AuthReqID: "xxxx"}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "access_denied", oerr.Code)
+		assert.Equal(t, http.StatusBadRequest, oerr.StatusCode, "a token-endpoint error is 400 (CIBA Core §11)")
 	})
 
 	t.Run("unexpected status", func(t *testing.T) {

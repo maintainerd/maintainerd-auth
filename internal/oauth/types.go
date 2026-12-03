@@ -526,7 +526,7 @@ type OAuthCIBAResponseDTO struct {
 }
 
 // OAuthCIBATokenRequestDTO captures the polling request at POST /oauth/token
-// with grant_type=urn:ietf:params:oauth:grant-type:ciba.
+// with grant_type=urn:openid:params:grant-type:ciba.
 type OAuthCIBATokenRequestDTO struct {
 	AuthReqID    string `json:"auth_req_id"`
 	ClientID     string `json:"client_id"`

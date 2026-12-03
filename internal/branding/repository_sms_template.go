@@ -43,7 +43,7 @@ func NewSMSTemplateRepository(db *gorm.DB) SMSTemplateRepository {
 func (r *smsTemplateRepository) FindByUUIDAndTenantID(uuid string, tenantID int64) (*SMSTemplate, error) {
 	var template SMSTemplate
 	err := r.DB().
-		Where("sms_template_uuid = ? AND tenant_id = ?", uuid, tenantID).
+		Where("sms_template_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).
 		First(&template).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -64,7 +64,7 @@ func (r *smsTemplateRepository) FindPaginated(filter SMSTemplateRepositoryGetFil
 
 	// Apply filters
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	query = database.ApplyILike(query, "name", filter.Name)
 	if len(filter.Status) > 0 {

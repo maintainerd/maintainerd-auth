@@ -1981,6 +1981,8 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 		RequestedScopes: strings.Fields(shared.DefaultTokenScope),
 		AMR:             federatedAMR,
 		ACR:             jwtlib.ACRLevel1,
+		// The session id lets an SP-initiated SAML logout end just this session (IDP-028).
+		SessionID: sessionID,
 	})
 	if err != nil {
 		return nil, apperror.NewInternal("id token generation failed", err)

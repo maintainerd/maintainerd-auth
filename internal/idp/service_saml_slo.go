@@ -2,6 +2,7 @@ package idp
 
 import (
 	"context"
+	"github.com/google/uuid"
 	"net/http"
 	"slices"
 	"strings"
@@ -61,7 +62,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 		return nil, apperror.NewValidation("single logout is not configured for this identity provider")
 	}
 
-	identity, user, err := s.resolveSAMLLogoutSubject(ctx, idp, in.ClientID, in.IDTokenHint)
+	identity, user, sid, err := s.resolveSAMLLogoutSubject(ctx, idp, in.ClientID, in.IDTokenHint)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -72,7 +73,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 		return nil, err
 	}
 
-	if err := s.revokeSAMLLogoutSessions(ctx, user.UserID, "SAML single logout (SP-initiated)"); err != nil {
+	if err := s.revokeSAMLLogoutSessions(ctx, user.UserID, sid, "SAML single logout (SP-initiated)"); err != nil {
 		return nil, err
 	}
 
@@ -116,25 +117,25 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 // to the requesting client, and that client must be connected to this provider
 // — which pins the hint to the provider's tenant, since client identifiers are
 // global. Another RP holding the user's ID token cannot log them out here.
-func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *IdentityProvider, clientID, idTokenHint string) (*UserIdentity, *User, error) {
+func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *IdentityProvider, clientID, idTokenHint string) (*UserIdentity, *User, string, error) {
 	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(clientID, idp.Identifier)
 	if err != nil || client == nil || client.Identifier == nil || client.TenantID != idp.TenantID {
-		return nil, nil, apperror.NewNotFound("client not found for this provider")
+		return nil, nil, "", apperror.NewNotFound("client not found for this provider")
 	}
 
 	claims, err := idpValidateIDTokenHint(ctx, idTokenHint)
 	if err != nil {
-		return nil, nil, apperror.NewUnauthorized("id_token_hint is invalid or expired")
+		return nil, nil, "", apperror.NewUnauthorized("id_token_hint is invalid or expired")
 	}
 	if tokenType, _ := claims["token_type"].(string); tokenType != jwtlib.TokenTypeID {
-		return nil, nil, apperror.NewUnauthorized("id_token_hint must be an ID token")
+		return nil, nil, "", apperror.NewUnauthorized("id_token_hint must be an ID token")
 	}
 	if aud, _ := claims.GetAudience(); !slices.Contains(aud, *client.Identifier) {
-		return nil, nil, apperror.NewUnauthorized("id_token_hint was not issued to this client")
+		return nil, nil, "", apperror.NewUnauthorized("id_token_hint was not issued to this client")
 	}
 	sub, _ := claims["sub"].(string)
 	if sub == "" {
-		return nil, nil, apperror.NewUnauthorized("id_token_hint has no subject")
+		return nil, nil, "", apperror.NewUnauthorized("id_token_hint has no subject")
 	}
 
 	// The token's sub is the user's client-reachable identity (IDP-014), not
@@ -142,24 +143,25 @@ func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *I
 	// provider issued, whose NameID the LogoutRequest names.
 	owner, err := s.userIdentityRepo.FindByTenantAndSub(idp.TenantID, sub)
 	if err != nil {
-		return nil, nil, apperror.NewInternal("identity lookup failed", err)
+		return nil, nil, "", apperror.NewInternal("identity lookup failed", err)
 	}
 	if owner == nil {
-		return nil, nil, apperror.NewUnauthorized("no identity for this provider")
+		return nil, nil, "", apperror.NewUnauthorized("no identity for this provider")
 	}
 	identity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(owner.UserID, idp.IdentityProviderID)
 	if err != nil {
-		return nil, nil, apperror.NewInternal("identity lookup failed", err)
+		return nil, nil, "", apperror.NewInternal("identity lookup failed", err)
 	}
 	if identity == nil {
-		return nil, nil, apperror.NewUnauthorized("no identity for this provider")
+		return nil, nil, "", apperror.NewUnauthorized("no identity for this provider")
 	}
 
 	user, err := s.userRepo.FindByID(identity.UserID)
 	if err != nil || user == nil {
-		return nil, nil, apperror.NewInternal("user lookup failed", err)
+		return nil, nil, "", apperror.NewInternal("user lookup failed", err)
 	}
-	return identity, user, nil
+	sid, _ := claims["sid"].(string)
+	return identity, user, sid, nil
 }
 
 // resolveSAMLPostLogoutRedirect validates the landing page the caller wants the
@@ -197,16 +199,24 @@ func (s *federationService) resolveSAMLPostLogoutRedirect(idp *IdentityProvider,
 	return "", apperror.NewValidation("post_logout_redirect_uri is not registered for this client")
 }
 
-// revokeSAMLLogoutSessions ends every session the user holds here.
+// revokeSAMLLogoutSessions ends the session the logout names (sid, from the
+// SP-initiated hint) or, without one, every session the user holds here. A
+// session-scoped SP logout matches Keycloak: the RP's own browser session ends,
+// the user's other devices stay signed in (IDP-028). An IdP-initiated
+// LogoutRequest names no local session, so it stays global.
 //
 // A nil session service is a hard failure, never a skip: continuing would send
 // the browser off to the IdP and report a completed logout while the local
 // session — the thing an attacker actually rides — is still live.
-func (s *federationService) revokeSAMLLogoutSessions(ctx context.Context, userID int64, description string) error {
+func (s *federationService) revokeSAMLLogoutSessions(ctx context.Context, userID int64, sid, description string) error {
 	if s.sessionService == nil {
 		return apperror.NewInternal("session service not configured", nil)
 	}
-	if err := s.sessionService.RevokeAllSessions(ctx, userID, samlLogoutRevokeReason); err != nil {
+	if sessionUUID, perr := uuid.Parse(strings.TrimSpace(sid)); perr == nil {
+		if err := s.sessionService.RevokeSession(ctx, userID, sessionUUID); err != nil {
+			return apperror.NewInternal("session revocation failed", err)
+		}
+	} else if err := s.sessionService.RevokeAllSessions(ctx, userID, samlLogoutRevokeReason); err != nil {
 		return apperror.NewInternal("session revocation failed", err)
 	}
 	if s.authEventService != nil {
@@ -298,7 +308,7 @@ func (s *federationService) handleIDPInitiatedSAMLLogout(
 
 	loggedOut := false
 	if identity != nil {
-		if err := s.revokeSAMLLogoutSessions(ctx, identity.UserID, "SAML single logout (IdP-initiated)"); err != nil {
+		if err := s.revokeSAMLLogoutSessions(ctx, identity.UserID, "", "SAML single logout (IdP-initiated)"); err != nil {
 			return nil, err
 		}
 		loggedOut = true

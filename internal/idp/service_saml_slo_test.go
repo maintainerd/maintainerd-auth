@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -190,6 +191,25 @@ func TestInitiateSAMLLogout(t *testing.T) {
 
 		assert.Equal(t, []int64{77}, f.sessions.revokedAllUserIDs,
 			"sessions must be gone before the browser leaves for the IdP — it may never come back")
+	})
+
+	// IDP-028: a hint carrying sid ends that session only (Keycloak behaviour);
+	// the user's other devices stay signed in.
+	t.Run("a hint with sid ends only that session", func(t *testing.T) {
+		f := newSLOTestFixture(t)
+		sid := uuid.New()
+		claims := validIDTokenClaims()
+		claims["sid"] = sid.String()
+		stubIDTokenHint(t, claims, nil)
+
+		_, err := f.svc.InitiateSAMLLogout(context.Background(), SAMLLogoutInitiateInput{
+			ProviderIdentifier: sloTestProviderID,
+			ClientID:           "app",
+			IDTokenHint:        "hint",
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []uuid.UUID{sid}, f.sessions.revokedSessions)
+		assert.Empty(t, f.sessions.revokedAllUserIDs)
 	})
 
 	t.Run("provider without slo_url is refused", func(t *testing.T) {

@@ -282,10 +282,8 @@ func (h *TenantGRPCHandler) DeleteTenant(ctx context.Context, req *authv1.Delete
 	if err != nil {
 		return nil, err
 	}
-	// Boundary parity with the HTTP handler (handler_tenant.go Delete): only
-	// system-tenant principals may delete a tenant. Without this check any
-	// tenant's token could delete any other tenant over gRPC.
-	// Only root IT deletes, and only another tenant: the cross-tenant rule.
+	// Parity with the HTTP handler (handler_tenant.go Delete): only root IT
+	// deletes, only another tenant, through the cross-tenant rule.
 	target, err := h.tenantService.GetByUUID(ctx, tenantUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
+	"github.com/maintainerd/maintainerd-auth/internal/setup"
 	"github.com/maintainerd/maintainerd-auth/tests/integration/harness"
 )
 
@@ -56,4 +57,20 @@ func TestHarness_PublicRouterServesHealthAndDiscovery(t *testing.T) {
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&doc))
 	assert.Equal(t, config.AppPublicHostname, doc.Issuer)
 	assert.Equal(t, env.Public.URL, doc.Issuer)
+}
+
+func TestHarness_SetupBootstrapIsOneShot(t *testing.T) {
+	admin, err := env.Bootstrap(context.Background())
+	require.NoError(t, err)
+
+	var status string
+	require.NoError(t, env.DB.Raw(`SELECT status FROM tenants WHERE tenant_id = ?`, admin.TenantID).Scan(&status).Error)
+	assert.Equal(t, "active", status, "CreateAdmin activates the system tenant, which closes setup")
+
+	_, err = env.App.SetupService.CreateTenant(context.Background(), setup.CreateTenantRequestDTO{Name: "second", DisplayName: "Second"})
+	require.Error(t, err, "setup must refuse a second bootstrap")
+	_, err = env.App.SetupService.CreateAdmin(context.Background(), setup.CreateAdminRequestDTO{
+		Username: "intruder", Email: "intruder@integration.test", Password: "Integration-Harness-Pass-9!",
+	})
+	require.Error(t, err, "setup must refuse a second admin")
 }

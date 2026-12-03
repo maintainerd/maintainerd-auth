@@ -4,6 +4,7 @@
  */
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { useToast } from '@/hooks/useToast'
 import {
   createTenantWithDefaults,
@@ -41,6 +42,17 @@ export function useSetupStatus() {
   }, [])
 
   return { status, isLoading, isError, checkStatus }
+}
+
+// TEN-017: on a controlled instance core owns tenant lifecycle (create,
+// rename, status, delete), so the console offers none of those actions.
+export function useControlledMode(): boolean {
+  const { data } = useQuery({
+    queryKey: ['setup-status', 'controlled'],
+    queryFn: async () => (await getSetupStatus()).data?.controlled === true,
+    staleTime: Infinity,
+  })
+  return data === true
 }
 
 export function useSetupTenant() {

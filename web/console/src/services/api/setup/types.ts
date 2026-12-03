@@ -112,6 +112,8 @@ export interface SetupStatusData {
   is_admin_setup: boolean
   is_profile_setup: boolean
   is_setup_complete: boolean
+  // The control plane owns tenant lifecycle; the console shows it read-only.
+  controlled?: boolean
 }
 
 export type SetupStatusResponse = ApiResponse<SetupStatusData>

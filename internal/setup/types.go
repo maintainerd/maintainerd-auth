@@ -38,6 +38,9 @@ type SetupStatusResponseDTO struct {
 	IsAdminSetup    bool `json:"is_admin_setup"`
 	IsProfileSetup  bool `json:"is_profile_setup"`
 	IsSetupComplete bool `json:"is_setup_complete"`
+	// Controlled is true when the control plane owns tenant lifecycle
+	// (CONTROL_PLANE_ENABLED); the console then shows it read-only (TEN-017).
+	Controlled bool `json:"controlled"`
 }
 
 type CompleteSetupResponseDTO struct {

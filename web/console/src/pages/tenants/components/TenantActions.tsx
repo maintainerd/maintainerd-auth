@@ -2,6 +2,7 @@ import { Eye, Edit, Trash2, Play, Pause, Ban, type LucideIcon } from "lucide-rea
 import { useNavigate } from "react-router-dom"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteTenant, useUpdateTenantStatus } from "@/hooks/useTenants"
+import { useControlledMode } from "@/hooks/useSetup"
 import { useToast } from "@/hooks/useToast"
 import type { TenantEntity, TenantStatus } from "@/services/api/tenants/types"
 
@@ -91,6 +92,8 @@ export function TenantActions({ tenant }: TenantActionsProps) {
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateTenantStatus()
   const deleteTenantMutation = useDeleteTenant()
+  // Status and delete belong to the control plane on a controlled instance.
+  const controlled = useControlledMode()
 
   const changeStatus = async (status: TenantStatus) => {
     try {
@@ -116,7 +119,7 @@ export function TenantActions({ tenant }: TenantActionsProps) {
     },
     // `?? []` keeps an unmapped status (a value a newer backend emits that this
     // build has never heard of) to a degraded menu instead of a render crash.
-    ...(STATUS_ACTIONS[tenant.status] ?? []).map(
+    ...(controlled ? [] : STATUS_ACTIONS[tenant.status] ?? []).map(
       (action): RowActionItem => ({
         key: `status-${action.status}`,
         label: action.label,
@@ -155,5 +158,5 @@ export function TenantActions({ tenant }: TenantActionsProps) {
     },
   ]
 
-  return <RowActions items={items} />
+  return <RowActions items={controlled ? items.filter((item) => item.key !== "delete") : items} />
 }

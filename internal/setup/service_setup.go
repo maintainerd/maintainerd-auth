@@ -154,6 +154,7 @@ func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponse
 		IsAdminSetup:    isAdminSetup,
 		IsProfileSetup:  isProfileSetup,
 		IsSetupComplete: isSetupComplete,
+		Controlled:      config.ControlPlaneEnabled,
 	}, nil
 }
 

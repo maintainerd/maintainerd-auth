@@ -58,6 +58,25 @@ func TestOAuthTokenService_IntrospectAsClient(t *testing.T) {
 		assert.Equal(t, []string{"orders:read"}, result.Permissions)
 	})
 
+	// TOK-020: introspection agrees with the request path about the session.
+	t.Run("a token whose session ended is inactive", func(t *testing.T) {
+		sid := uuid.New()
+		tok, err := jwt.GenerateAccessTokenWithOptionsContext(ctx, "user-sub", "openid", "https://auth.example.com", "my-client", "my-client", "default-provider",
+			&jwt.AccessTokenOptions{SessionID: sid.String()})
+		require.NoError(t, err)
+		db, mock := newMockDB(t)
+		expectClientLookup(mock, mockClientRows())
+		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{},
+			&mockUserRepo{findBySubAndClientIDFn: func(string, string) (*User, error) { return &User{UserID: 9}, nil }},
+			&mockUserIdentityRepo{}, &mockAuthEventService{})
+		validator := &fakeSessionValidator{err: apperror.NewUnauthorized("session has been revoked")}
+		svc.(*oauthTokenService).sessionValidator = validator
+		result, oerr := svc.IntrospectAsClient(ctx, OAuthIntrospectRequestDTO{Token: tok}, "my-client")
+		require.Nil(t, oerr)
+		assert.False(t, result.Active)
+		assert.Equal(t, []uuid.UUID{sid}, validator.touched)
+	})
+
 	t.Run("an ID token is never an active access token", func(t *testing.T) {
 		tok, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub", "https://auth.example.com", "my-client", "default-provider", &jwt.UserProfile{}, "", nil)
 		require.NoError(t, err)

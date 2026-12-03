@@ -190,16 +190,15 @@ func (m *mockServicePolicyRepo) Create(policy *ServicePolicy) (*ServicePolicy, e
 
 type mockTenantRepo struct {
 	mockBaseRepo[Tenant]
-	findAllFn               func(...string) ([]Tenant, error)
-	findByUUIDFn            func(any, ...string) (*Tenant, error)
-	findByNameFn            func(string) (*Tenant, error)
-	findByIdentifierFn      func(string) (*Tenant, error)
-	findSystemFn            func() (*Tenant, error)
-	findPaginatedFn         func(tenant.TenantRepositoryGetFilter) (*PaginationResult[Tenant], error)
-	setStatusByUUIDFn       func(uuid.UUID, string) error
-	setSystemStatusByUUIDFn func(uuid.UUID, bool) error
-	createFn                func(*Tenant) (*Tenant, error)
-	createOrUpdateFn        func(*Tenant) (*Tenant, error)
+	findAllFn          func(...string) ([]Tenant, error)
+	findByUUIDFn       func(any, ...string) (*Tenant, error)
+	findByNameFn       func(string) (*Tenant, error)
+	findByIdentifierFn func(string) (*Tenant, error)
+	findSystemFn       func() (*Tenant, error)
+	findPaginatedFn    func(tenant.TenantRepositoryGetFilter) (*PaginationResult[Tenant], error)
+	setStatusByUUIDFn  func(uuid.UUID, string) error
+	createFn           func(*Tenant) (*Tenant, error)
+	createOrUpdateFn   func(*Tenant) (*Tenant, error)
 }
 
 func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
@@ -252,12 +251,6 @@ func (m *mockTenantRepo) SetStatusByUUID(id uuid.UUID, status string) error {
 	return nil
 }
 func (m *mockTenantRepo) PolicyReferencesSlug(string) (bool, error) { return false, nil }
-func (m *mockTenantRepo) SetSystemStatusByUUID(id uuid.UUID, isSystem bool) error {
-	if m.setSystemStatusByUUIDFn != nil {
-		return m.setSystemStatusByUUIDFn(id, isSystem)
-	}
-	return nil
-}
 func (m *mockTenantRepo) Create(e *Tenant) (*Tenant, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

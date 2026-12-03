@@ -303,8 +303,10 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 
 		// The system tenant's name is its host slug and its status is the setup
 		// lock (TEN-004): neither may change. Display name and description may.
-		if tenant.IsSystem && (tenant.Name != name || tenant.Status != status) {
-			return apperror.NewValidation("cannot change the system tenant's name or status")
+		if tenant.Name != name || tenant.Status != status {
+			if err := refuseSystemTenantChange(tenant, "change the name or status of"); err != nil {
+				return err
+			}
 		}
 		// Lifecycle changes go only through SetStatusByUUID, whose transports
 		// carry the human-actor gate; gRPC UpdateTenant has none (TEN-007).
@@ -393,6 +395,17 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 	return toTenantServiceDataResult(updatedTenant), nil
 }
 
+// refuseSystemTenantChange is the one Go guard on the root (system) tenant:
+// its identity, status and owner are fixed by setup and it is never deleted
+// (MTN-011). The tenants trigger holds the same rule in the schema; this check
+// runs first so the API answers a clean 400 instead of a database error.
+func refuseSystemTenantChange(t *Tenant, change string) error {
+	if t.IsSystem {
+		return apperror.NewValidation("cannot " + change + " the system tenant")
+	}
+	return nil
+}
+
 func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "tenant.setStatus")
 	defer span.End()
@@ -409,8 +422,8 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 		if tenant == nil {
 			return apperror.NewNotFound("tenant not found")
 		}
-		if tenant.IsSystem {
-			return apperror.NewValidation("cannot change the system tenant's status")
+		if err := refuseSystemTenantChange(tenant, "change the status of"); err != nil {
+			return err
 		}
 
 		if err := txTenantRepo.SetStatusByUUID(tenantUUID, status); err != nil {
@@ -465,8 +478,8 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 		if tenant == nil {
 			return apperror.NewNotFound("tenant not found")
 		}
-		if tenant.IsSystem {
-			return apperror.NewValidation("cannot delete system tenant")
+		if err := refuseSystemTenantChange(tenant, "delete"); err != nil {
+			return err
 		}
 		systemTenant, err := txTenantRepo.FindSystem()
 		if err != nil {

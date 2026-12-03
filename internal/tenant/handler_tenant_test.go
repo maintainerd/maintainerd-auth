@@ -898,26 +898,26 @@ func TestTenantHandler_Delete(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, w.Code)
 	})
 
-	t.Run("GetByUUID error returns 404", func(t *testing.T) {
+	t.Run("missing tenant returns 404", func(t *testing.T) {
 		ts := systemSvc()
-		ts.getByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
-			return nil, errNotFound
-		}
+		ts.deleteByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) { return nil, errNotFound }
 		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		newTenantHandler(ts, nil).Delete(w, r)
 		assert.Equal(t, http.StatusNotFound, w.Code)
 	})
 
-	t.Run("system tenant returns 403", func(t *testing.T) {
+	// The service refuses the system tenant (refuseSystemTenantChange), so REST
+	// answers what gRPC DeleteTenant does (MTN-011).
+	t.Run("system tenant refusal returns 400", func(t *testing.T) {
 		ts := systemSvc()
-		ts.getByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{IsSystem: true}, nil
+		ts.deleteByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
+			return nil, refuseSystemTenantChange(&Tenant{IsSystem: true}, "delete")
 		}
 		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		newTenantHandler(ts, nil).Delete(w, r)
-		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("DeleteByUUID error returns 500", func(t *testing.T) {

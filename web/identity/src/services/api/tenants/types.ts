@@ -61,6 +61,8 @@ export interface BrandingFont {
 
 export interface BrandingMetadata {
   colors?: BrandingColors
+  /** Colour mode; inferred from appBackground when absent (UIX-205). */
+  mode?: 'light' | 'dark'
   font?: BrandingFont
   /** Optional future override; appBackground remains the current console token. */
   background?: string

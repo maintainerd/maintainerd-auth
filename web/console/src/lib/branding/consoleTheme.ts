@@ -247,8 +247,18 @@ export function consoleThemeVariablesFromBranding(branding?: Pick<BrandingPublic
   return vars
 }
 
+/** The theme's colour mode: metadata.mode, else inferred from a dark app background (UIX-205). */
+export function consoleThemeMode(branding?: Pick<BrandingPublic, "metadata"> | null): "light" | "dark" {
+  const metadata = normalizeMetadata(branding?.metadata)
+  if (metadata?.mode === "light" || metadata?.mode === "dark") return metadata.mode
+  const background = metadata ? tokensFromMetadata(metadata)["colors.appBackground"] : undefined
+  return (relativeLuminance(background ?? "") ?? 1) < 0.2 ? "dark" : "light"
+}
+
 export function clearConsoleTheme(root: HTMLElement = document.documentElement) {
   root.removeAttribute(THEME_ATTRIBUTE)
+  root.classList.remove("dark")
+  root.style.removeProperty("color-scheme")
   for (let i = root.style.length - 1; i >= 0; i -= 1) {
     const name = root.style.item(i)
     if (MANAGED_PREFIXES.some((prefix) => name.startsWith(prefix))) {
@@ -271,6 +281,9 @@ export function applyConsoleTheme(branding?: BrandingPublic | null, root: HTMLEl
     root.style.setProperty(name, value)
   }
   root.setAttribute(THEME_ATTRIBUTE, "active")
+  const mode = consoleThemeMode(branding)
+  root.classList.toggle("dark", mode === "dark")
+  root.style.setProperty("color-scheme", mode)
 
   if (vars["--md-font-family"]) {
     document.body.style.fontFamily = vars["--md-font-family"]

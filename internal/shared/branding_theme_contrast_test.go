@@ -36,9 +36,6 @@ func contrastRatio(t *testing.T, a, b string) float64 {
 func TestSystemBrandingDefaults_MeetAA(t *testing.T) {
 	for _, theme := range SystemBrandingThemeDefaults() {
 		t.Run(theme.Name, func(t *testing.T) {
-			if theme.Name == "dark" {
-				t.Skip("UIX-205 replaces the dark palette")
-			}
 			var m struct {
 				Colors     map[string]string `json:"colors"`
 				Components map[string]json.RawMessage

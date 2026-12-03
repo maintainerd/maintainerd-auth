@@ -5,7 +5,7 @@ import type {
   BrandingPublic,
 } from '@/services/api/tenants/types'
 import { API_CONFIG } from '@/services/api/config'
-import { readableOn } from '@/lib/contrast'
+import { readableOn, relativeLuminance } from '@/lib/contrast'
 
 type PreviousProperty = {
   value: string
@@ -353,6 +353,7 @@ export function applyBranding(
   const root = document.documentElement
   const previous = new Map<string, PreviousProperty>()
   const previousAttribute = root.getAttribute('data-identity-theme')
+  const previousDark = root.classList.contains('dark')
   const previousTitle = document.title
   const iconLink = document.querySelector<HTMLLinkElement>("link[rel*='icon']")
   const previousFavicon = iconLink?.href
@@ -418,6 +419,13 @@ export function applyBranding(
   setComponentVars(root, previous, metadata)
   root.setAttribute('data-identity-theme', 'active')
 
+  // One dark mode (UIX-205): the theme's mode drives .dark and color-scheme.
+  const mode = metadata.mode === 'light' || metadata.mode === 'dark'
+    ? metadata.mode
+    : (relativeLuminance(colors?.appBackground ?? '') ?? 1) < 0.2 ? 'dark' : 'light'
+  setProperty(root, previous, 'color-scheme', mode)
+  root.classList.toggle('dark', mode === 'dark')
+
   if (title) document.title = title
   if (faviconUrl && iconLink) iconLink.href = faviconUrl
 
@@ -430,6 +438,7 @@ export function applyBranding(
     if (previousAttribute === null) root.removeAttribute('data-identity-theme')
     else root.setAttribute('data-identity-theme', previousAttribute)
     document.title = previousTitle
+    root.classList.toggle('dark', previousDark)
     if (iconLink && previousFavicon) iconLink.href = previousFavicon
   }
 }

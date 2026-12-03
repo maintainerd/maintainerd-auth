@@ -832,6 +832,8 @@ func (m *mockUserService) DeleteByUUID(_ context.Context, userUUID uuid.UUID, te
 	}
 	return &UserServiceDataResult{}, nil
 }
+func (m *mockUserService) SetLogoutNotifier(LogoutNotifier) {}
+
 func (m *mockUserService) AnonymizeUser(_ context.Context, userID int64) error {
 	if m.anonymizeUserFn != nil {
 		return m.anonymizeUserFn(userID)

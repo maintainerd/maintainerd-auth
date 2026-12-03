@@ -2354,3 +2354,38 @@ func TestUserService_EnsureUserInTenant_AdoptsOnlyVerifiedSameEmailRow(t *testin
 		})
 	}
 }
+
+type recordingLogoutNotifier struct{ users []int64 }
+
+func (r *recordingLogoutNotifier) UserSessionsEnded(_ context.Context, userID int64) {
+	r.users = append(r.users, userID)
+}
+
+// OAU-021: an admin disable revokes with SQL in its own transaction, so it
+// must tell the relying parties (back-channel logout) itself.
+func TestUserService_SetStatus_DisableSendsBackchannelLogout(t *testing.T) {
+	uid, updaterUUID := uuid.New(), uuid.New()
+	ur, ui, urr, rr, tr, idp, cr := defaultMocks()
+	callCount := 0
+	ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+		callCount++
+		if callCount == 1 {
+			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}, nil
+		}
+		if callCount == 2 {
+			return userWithAccess(2, 1), nil
+		}
+		return &User{UserUUID: uid, Status: "inactive"}, nil
+	}
+	_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+	notifier := &recordingLogoutNotifier{}
+	svc.SetLogoutNotifier(notifier)
+	mock.ExpectBegin()
+	expectCredentialRevocation(mock)
+	mock.ExpectCommit()
+
+	_, err := svc.SetStatus(context.Background(), uid, 1, "inactive", updaterUUID)
+
+	require.NoError(t, err)
+	assert.Equal(t, []int64{1}, notifier.users)
+}

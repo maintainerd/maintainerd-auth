@@ -220,9 +220,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// it, or the session ends while a long-lived credential keeps issuing fresh
 	// access tokens. The scope of each revoke is chosen by the caller — see
 	// refreshRevokerAdapter.
+	logoutNotifier := oauth.NewBackchannelLogoutNotifier(db, newOAuthUserIdentityRepo(db))
 	logoutRefreshRepo := logoutNotifyingRefreshRepo{
 		OAuthRefreshTokenRepository: r.oauthRefreshTokenRepo,
-		notifier:                    oauth.NewBackchannelLogoutNotifier(db, newOAuthUserIdentityRepo(db)),
+		notifier:                    logoutNotifier,
 	}
 	refreshRevoker := refreshRevokerAdapter{tokens: logoutRefreshRepo}
 	sessionSvc := authn.NewSessionService(r.userSessionRepo, refreshRevoker)
@@ -291,6 +292,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	userSessionRepo := authn.NewUserSessionRepository(db)
 	userSessionTokenRepo := newUserSessionBackedTokenRepo(r.userTokenRepo, userSessionRepo)
 	userSvc := user.NewUserService(db, r.userRepo, r.userIdentityRepo, r.userRoleRepo, userRoleRepo, userTenantRepo, userIDPRepo, userClientRepo, appCache, userSessionTokenRepo, r.securitySettingRepo, r.userPasswordHistoryRepo, authEventSvc, eventSvc)
+	// Admin disable, delete, password reset and erasure revoke with SQL in their
+	// own transaction, so they tell the relying parties directly (OAU-021).
+	userSvc.SetLogoutNotifier(logoutNotifier)
 
 	// idpEmailDomainRepo backs the identity_provider_email_domains child table
 	// (home-realm discovery + create/update domain membership).

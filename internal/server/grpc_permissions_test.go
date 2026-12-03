@@ -1,11 +1,21 @@
 package server
 
 import (
+	"context"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
@@ -177,4 +187,74 @@ func TestGRPCStepUp_AuditConfigWrite(t *testing.T) {
 func TestGRPCStepUp_TenantMemberRoleChange(t *testing.T) {
 	_, gated := grpcStepUpMethods[grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenantMemberRole")]
 	assert.True(t, gated)
+}
+
+// MTN-012: REST step-up gates every tenant and tenant-setting write. Every
+// mutating RPC of the two services needs a step-up decision too: always, or
+// whenever a delegated user is behind the call. A new write RPC fails here
+// until it gets one.
+func TestGRPCStepUp_TenantWritesHaveAStepUpDecision(t *testing.T) {
+	for _, sd := range []grpc.ServiceDesc{authv1.TenantService_ServiceDesc, authv1.TenantSettingService_ServiceDesc} {
+		for _, m := range sd.Methods {
+			if strings.HasPrefix(m.MethodName, "Get") || strings.HasPrefix(m.MethodName, "List") {
+				continue
+			}
+			method := grpcMethod(sd.ServiceName, m.MethodName)
+			assert.True(t, grpcRequiresStepUp(method, true), "%s: a delegated user must step up, as on REST", method)
+		}
+	}
+	// A bare service principal keeps the PDP-only path for provisioning.
+	for _, name := range []string{"CreateTenant", "UpdateTenant", "AddTenantMember", "RemoveTenantMember"} {
+		assert.False(t, grpcRequiresStepUp(grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, name), false), name)
+	}
+	for _, name := range []string{"UpdateRateLimitConfig", "UpdateMaintenanceConfig"} {
+		assert.False(t, grpcRequiresStepUp(grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, name), false), name)
+	}
+}
+
+// MTN-012 through the interceptor: a delegated acr=1 credential is refused on a
+// tenant write; the same write with a bare service token reaches the PDP.
+func TestGRPCStepUp_DelegatedTenantWrites(t *testing.T) {
+	initServerTestJWTKeys(t)
+	withSystemControlPlane(t)
+	tenantUUID := uuid.New()
+	shared.SetTenantRefResolver(staticServerTenantRef{id: 1, id2uuid: tenantUUID})
+	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+	token := func(delegatingUser string, acr string, authTime time.Time) context.Context {
+		extra := map[string]any{"tenant_id": tenantUUID.String()}
+		sub := "svc-core"
+		if delegatingUser != "" {
+			sub = delegatingUser
+			extra[grpcActClaim] = map[string]any{"sub": "client-1"}
+		}
+		tok, err := jwt.GenerateAccessTokenWithOptions(sub, "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
+			Service: "core", SubjectType: "service", ACR: acr, AuthTime: authTime, ExtraClaims: extra,
+		})
+		require.NoError(t, err)
+		return metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+tok))
+	}
+	app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}}
+	stepUpDenied := func(err error) bool {
+		return status.Code(err) == codes.PermissionDenied && strings.Contains(status.Convert(err).Message(), "step-up")
+	}
+	user := uuid.NewString()
+
+	for _, m := range []string{
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"),
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "RemoveTenantMember"),
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenant"),
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "CreateTenant"),
+		grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateRateLimitConfig"),
+		grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateMaintenanceConfig"),
+	} {
+		_, err := authenticateAndAuthorizeGRPC(token(user, jwt.ACRLevel1, time.Now()), app, newGRPCLimiter(10, time.Minute), m)
+		assert.True(t, stepUpDenied(err), "%s: delegated acr=1 must be refused for step-up, got %v", m, err)
+
+		_, err = authenticateAndAuthorizeGRPC(token(user, jwt.ACRLevel2, time.Now()), app, newGRPCLimiter(10, time.Minute), m)
+		assert.False(t, stepUpDenied(err), "%s: a fresh step-up passes the gate, got %v", m, err)
+	}
+
+	_, err := authenticateAndAuthorizeGRPC(token("", jwt.ACRLevel1, time.Time{}), app, newGRPCLimiter(10, time.Minute),
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "CreateTenant"))
+	assert.NoError(t, err, "a bare control-plane service token still provisions tenants")
 }

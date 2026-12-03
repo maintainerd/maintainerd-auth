@@ -171,6 +171,34 @@ var grpcStepUpMethods = map[string]struct{}{
 	grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "DeleteRole"):                {},
 }
 
+// grpcDelegatedStepUpMethods need step-up when the call carries a delegated
+// user (an RFC 8693 act token), as their REST twins do (tenant/routes.go,
+// MTN-012). A bare service principal keeps the PDP-only path: its
+// client_credentials token never carries acr=2, and the control plane may
+// provision tenants and settings with it. Core calls none of these today; it
+// creates its tenant through SetupService. Together with grpcStepUpMethods this
+// covers every mutating TenantService and TenantSettingService RPC
+// (TestGRPCStepUp_TenantWritesHaveAStepUpDecision).
+var grpcDelegatedStepUpMethods = map[string]struct{}{
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "CreateTenant"): {},
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenant"): {},
+	// With role=owner it grants tenant-wide super-admin.
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"):    {},
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "RemoveTenantMember"): {},
+	// Maintenance can lock the tenant out; the rate limit can disarm throttling.
+	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateRateLimitConfig"):   {},
+	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateMaintenanceConfig"): {},
+}
+
+// grpcRequiresStepUp reports whether this call must present a fresh step-up.
+func grpcRequiresStepUp(method string, delegated bool) bool {
+	if _, always := grpcStepUpMethods[method]; always {
+		return true
+	}
+	_, ifDelegated := grpcDelegatedStepUpMethods[method]
+	return ifDelegated && delegated
+}
+
 // grpcActorRequiredMethods are the RPCs whose handlers change state ON BEHALF OF
 // a human: the acting user is both the audit attribution and the subject of the
 // membership/escalation guards (iam ValidateTenantAccess, tenant authorizeManager).

@@ -112,7 +112,9 @@ Unary interceptor chain (`grpc_interceptors.go:96-107`): **recovery → logging 
 
 `grpcServicePermissions` (`grpc_permissions.go:27-134`) maps every served method → the permission the caller's service account must hold; `""` = authenticated-but-not-PDP-gated (verification-style reads like `Authorize`, `Introspect`, `GetMyPolicyBundle`, `GetDefaultTenant`). Workload-identity federation permissions are merged in via `init()` (`:337-341`). Permission strings are identical to the REST internal API — one authorization vocabulary across both transports.
 
-Step-up-required methods (`grpcStepUpMethods`, `:136-146`): `SetTenantStatus`, `DeleteTenant`, `GetClientSecret`, `RotateClientSecret`, `SetUserStatus`, `DeleteUser`, `ForceUserPasswordChange`, `AssignUserRoles`, `RemoveUserRole`.
+Step-up-required methods (`grpcStepUpMethods`): `SetTenantStatus`, `DeleteTenant`, `UpdateTenantMemberRole`, `UpdateAuditConfig`, `GetClientSecret`, `RotateClientSecret`, `SetUserStatus`, `DeleteUser`, `ForceUserPasswordChange`, `AssignUserRoles`, `RemoveUserRole`, and the IAM edits REST gates.
+
+Step-up when a delegated user is behind the call (`grpcDelegatedStepUpMethods`, MTN-012): `CreateTenant`, `UpdateTenant`, `AddTenantMember`, `RemoveTenantMember`, `UpdateRateLimitConfig`, `UpdateMaintenanceConfig`. A bare service principal keeps the PDP-only path, so control-plane provisioning is unaffected. `TestGRPCStepUp_TenantWritesHaveAStepUpDecision` fails when a new mutating `TenantService`/`TenantSettingService` RPC has no step-up decision.
 
 ### Bootstrap (SetupService)
 

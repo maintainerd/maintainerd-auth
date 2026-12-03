@@ -33,7 +33,10 @@ func (h *OAuthTokenExchangeHandler) Exchange(w http.ResponseWriter, r *http.Requ
 	// exchange (which requires client authentication).
 	subjectTokenType := r.PostFormValue("subject_token_type")
 	subjectToken := r.PostFormValue("subject_token")
-	if workloadIdentityExchanger != nil && subjectTokenType == subjectTokenTypeJWT && subjectToken != "" {
+	// A subject_issuer names an upstream identity provider: that is the
+	// authenticated upstream exchange below, never workload identity (IDP-029).
+	subjectIssuer := strings.TrimSpace(r.PostFormValue("subject_issuer"))
+	if workloadIdentityExchanger != nil && subjectIssuer == "" && subjectTokenType == subjectTokenTypeJWT && subjectToken != "" {
 		// This path is keyless — no client credentials are presented — so the
 		// audience the caller names is the only thing standing between it and a
 		// token addressed at some other resource server. Collapse `audience` and
@@ -87,6 +90,7 @@ func (h *OAuthTokenExchangeHandler) Exchange(w http.ResponseWriter, r *http.Requ
 		ActorTokenType:     r.PostFormValue("actor_token_type"),     // B5
 		ClientID:           creds.ClientID,                          // B3: from resolved creds
 		ClientSecret:       creds.ClientSecret,
+		SubjectIssuer:      subjectIssuer,
 	}
 
 	if err := req.Validate(); err != nil {

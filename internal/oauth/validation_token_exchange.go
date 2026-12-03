@@ -16,6 +16,7 @@ func (r *OAuthTokenExchangeRequestDTO) Validate() error {
 	r.Scope = security.SanitizeInput(r.Scope)
 	r.ClientID = security.SanitizeInput(r.ClientID)
 	r.ClientSecret = security.SanitizeInput(r.ClientSecret)
+	r.SubjectIssuer = security.SanitizeInput(r.SubjectIssuer)
 
 	const (
 		tokenTypeAccessToken  = "urn:ietf:params:oauth:token-type:access_token"

@@ -117,3 +117,24 @@ func (a *accountLinkVerifierAdapter) ConsumeConfirmedLink(token string) (bool, e
 	}
 	return affected == 1, nil
 }
+
+// oauthUpstreamTokenExchanger bridges idp.FederationService.ExchangeUpstreamToken
+// to the oauth.UpstreamTokenExchanger consumer interface (IDP-029).
+type oauthUpstreamTokenExchanger struct {
+	federation idp.FederationService
+}
+
+func (e *oauthUpstreamTokenExchanger) ExchangeUpstreamToken(ctx context.Context, in oauth.UpstreamTokenExchangeInput) (*oauth.UpstreamTokenExchangeResult, error) {
+	res, err := e.federation.ExchangeUpstreamToken(ctx, idp.UpstreamTokenExchangeInput{
+		ProviderIdentifier: in.ProviderIdentifier,
+		SubjectToken:       in.SubjectToken,
+		SubjectTokenType:   in.SubjectTokenType,
+		ClientID:           in.ClientID,
+		Audience:           in.Audience,
+		Resource:           in.Resource,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &oauth.UpstreamTokenExchangeResult{AccessToken: res.AccessToken, ExpiresIn: res.ExpiresIn}, nil
+}

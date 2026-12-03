@@ -141,6 +141,9 @@ type FederationService interface {
 	// for frontends that authenticate entirely with an upstream provider
 	// (Google, Cognito, Auth0, …) and want to check permissions via our system.
 	ExchangeExternalToken(ctx context.Context, req FederationTokenRequestDTO) (*LoginResponseDTO, error)
+	// ExchangeUpstreamToken is the RFC 8693 exchange of an upstream token at
+	// /oauth/token (subject_issuer), for an already authenticated client (IDP-029).
+	ExchangeUpstreamToken(ctx context.Context, in UpstreamTokenExchangeInput) (*LoginResponseDTO, error)
 
 	// LinkIdentity attaches an external provider identity to an already
 	// authenticated user. If the identity is already linked to a different user,
@@ -340,6 +343,14 @@ func buildOIDCConfig(idp *IdentityProvider) (OIDCProviderConfig, error) {
 // Token exchange
 
 func (s *federationService) ExchangeExternalToken(ctx context.Context, req FederationTokenRequestDTO) (*LoginResponseDTO, error) {
+	return s.exchangeExternalToken(ctx, req, false, false)
+}
+
+// exchangeExternalToken is /federation/token and, through ExchangeUpstreamToken,
+// the RFC 8693 upstream exchange at /oauth/token (IDP-029). accessToken: the
+// token is an upstream access token, validated as one. clientAuthenticated: the
+// OAuth token endpoint already authenticated req.ClientID with its own method.
+func (s *federationService) exchangeExternalToken(ctx context.Context, req FederationTokenRequestDTO, accessToken, clientAuthenticated bool) (*LoginResponseDTO, error) {
 	_, span := otel.Tracer("service").Start(ctx, "federation.exchange_external_token")
 	defer span.End()
 	span.SetAttributes(attribute.String("provider_identifier", req.ProviderIdentifier))
@@ -365,7 +376,12 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 
 	// 2. Validate the external ID token using OIDC discovery.
 	// Uses the same idpValidateOIDCToken shared with resolveFederatedPrincipal.
-	claims, err := idpValidateOIDCToken(s, ctx, idp.IssuerOrEmpty(), idp.ProviderClientIDOrEmpty(), req.ExternalToken)
+	var claims map[string]interface{}
+	if accessToken {
+		claims, err = idpValidateUpstreamAccessToken(s, ctx, idp, cfg, req.ExternalToken)
+	} else {
+		claims, err = idpValidateOIDCToken(s, ctx, idp.IssuerOrEmpty(), idp.ProviderClientIDOrEmpty(), req.ExternalToken)
+	}
 	if err == nil {
 		err = checkMicrosoftTenantAllowed(idp, claims)
 	}
@@ -427,7 +443,7 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 		if grant == nil || !grant.AllowTokenExchange {
 			return nil, apperror.NewForbidden("this client may not exchange tokens from this identity provider")
 		}
-		if !grant.authenticates(req.ClientSecret, time.Now()) {
+		if !clientAuthenticated && !grant.authenticates(req.ClientSecret, time.Now()) {
 			return nil, apperror.NewUnauthorized("client authentication failed")
 		}
 		client = found

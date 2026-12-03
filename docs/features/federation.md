@@ -41,6 +41,10 @@ For frontends that already hold an upstream `id_token` and want a maintainerd se
 5. Find the existing `user_identities` row by the IdP that issued the token and its `sub` (`identity_provider_id`, `sub`) — never by the provider slug, which two IdPs (or an IdP and the built-in identities) can share — or JIT-provision (see [Provisioning](#provisioning--jit)).
 6. Mint first-party access + ID tokens (`generateTokens`) and open a session. No refresh token: a short-lived upstream ID token is not traded for a long-lived credential (the SAML exchange still returns one). `sub` is the user's client-reachable identity (built-in first, as every OAuth grant resolves it), so all login methods yield one subject. The access token's `aud` is the client, or — when the optional `audience` / `resource` body field names an active API linked to the client — that API, with the user's `permissions` on it (same rule as `/oauth/token`). `amr` is `["federated"]`, `acr` `1`. SAML (path 4) shares this builder but takes no audience.
 
+#### 1b. RFC 8693 upstream token exchange — `POST /oauth/token` with `subject_issuer`
+
+Keycloak's external-to-internal exchange: `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `subject_issuer=<provider identifier>`, `subject_token=<upstream token>`, `subject_token_type` = `access_token` or `jwt` (an upstream access token) or `id_token`. The client authenticates as at any `/oauth/token` call and needs the token-exchange grant; the same gates as path 1 apply (provider `allow_token_exchange`, the connection's `allow_token_exchange`, single use, JIT rules). An access token is validated as one, never as an ID token: a JWT by the provider's JWKS, `iss`, `exp`, an access-token marker (`typ: at+jwt`, `token_use=access`, `scp`, `scope` or Keycloak's `typ: Bearer`; anything with `nonce`/`at_hash` is refused), and `aud` in the provider's `config.access_token_audiences` (empty refuses access tokens); an opaque token by RFC 7662 introspection at the provider's discovered `introspection_endpoint` with the provider's client credentials (an `aud`-less answer is matched on `client_id`). The response is an RFC 8693 access token (`issued_token_type` access_token). `actor_token` is not supported here.
+
 ### 2. Brokered browser sign-in (redirect flow)
 
 The full redirect login is driven by the OAuth authorization server in `internal/oauth`, which calls two `FederationService` methods:
@@ -157,6 +161,7 @@ The `config` JSONB holds the polymorphic fields only — `OIDCProviderConfig` (`
 | `allow_token_exchange` | Whether `POST /federation/token` accepts this issuer's ID tokens (default off). |
 | `allowed_audiences` | Audience allow-list enforced for direct token federation. |
 | `email_domains` | HRD routing + (SAML) the allow-list that makes an asserted email verified. |
+| `config.access_token_audiences` | The `aud` values an upstream access token must carry for the `/oauth/token` upstream exchange (IDP-029). Separate from `allowed_audiences` (ID tokens). |
 | `config.allowed_tenant_ids` (microsoft) | Optional restriction: the Entra tenant ids a `common`/`organizations` issuer admits. Empty (the default) admits any tenant, as Auth0 and Keycloak do; `*` also admits any. Ignored for a single-tenant issuer. |
 | `config.scopes` / `attribute_mapping` / endpoints | OAuth scopes, claim→field mapping, and explicit endpoints (else derived via discovery). |
 | `config.entity_id/sso_url/slo_url/certificate/name_id_format` | SAML trust config. `certificate` may hold several concatenated PEM certificates: during an IdP key rollover a message signed by any of them is accepted (ACS and SLO), and `certificate_expires_at` is the latest expiry. |

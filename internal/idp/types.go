@@ -101,6 +101,10 @@ type OIDCProviderConfig struct {
 	// any tenant, whose `iss` must still match its own `tid`; "*" admits any
 	// (IDP-007).
 	AllowedTenantIDs []string `json:"allowed_tenant_ids,omitempty"`
+	// AccessTokenAudiences are the `aud` values an upstream ACCESS token must
+	// carry to be exchanged at /oauth/token with subject_issuer (IDP-029). Kept
+	// apart from allowed_audiences (ID tokens). Empty refuses access tokens.
+	AccessTokenAudiences []string `json:"access_token_audiences,omitempty"`
 }
 
 // SAMLProviderConfig is the runtime view of a SAML IdP's settings stored in the

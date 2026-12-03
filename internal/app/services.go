@@ -425,6 +425,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Wire the broker callback resolver so the oauth broker flow can exchange an
 	// upstream provider code and resolve/provision the user.
 	oauth.SetBrokerCallbackResolver(&oauthBrokerCallbackResolver{federation: s.federationService})
+	// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
+	// /oauth/token (IDP-029).
+	oauth.SetUpstreamTokenExchanger(&oauthUpstreamTokenExchanger{federation: s.federationService})
 	// A tenant or client that requires MFA gets the login MFA step after a
 	// federated sign-in (OAU-006).
 	oauth.SetBrokerMFAChallenger(&oauthBrokerMFAChallenger{login: s.loginService})

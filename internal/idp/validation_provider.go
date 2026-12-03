@@ -32,6 +32,8 @@ var oidcConfigAllowedKeys = map[string]struct{}{
 	"token_endpoint":         {},
 	"userinfo_endpoint":      {},
 	"allowed_tenant_ids":     {},
+	// Upstream access-token exchange (IDP-029).
+	"access_token_audiences": {},
 }
 
 // samlConfigAllowedKeys is the exhaustive allow-list of config JSON keys for
@@ -289,6 +291,19 @@ func validateExternalProviderConfig(provider string, requireEndpoints bool) vali
 			for _, tid := range tids {
 				if tid != "*" && !microsoftTenantIDPattern.MatchString(tid) {
 					return validation.NewError("validation_oidc_config", "config.allowed_tenant_ids entries must be tenant GUIDs or \"*\": "+tid)
+				}
+			}
+		}
+
+		// access_token_audiences: non-empty strings (IDP-029).
+		if rawAuds, ok := keys["access_token_audiences"]; ok {
+			var auds []string
+			if err := json.Unmarshal(rawAuds, &auds); err != nil {
+				return validation.NewError("validation_oidc_config", "config.access_token_audiences must be an array of strings")
+			}
+			for _, a := range auds {
+				if strings.TrimSpace(a) == "" {
+					return validation.NewError("validation_oidc_config", "config.access_token_audiences must not contain empty values")
 				}
 			}
 		}

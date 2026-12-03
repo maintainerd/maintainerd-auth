@@ -91,47 +91,23 @@ func resolveIAMTenant(ctx context.Context, tenantService TenantResolver, tenantU
 	return &tenantScope{TenantID: result.TenantID, TenantUUID: result.TenantUUID}, nil
 }
 
-// assertCallerMayActOnTenant enforces the tenant boundary described above.
+// assertCallerMayActOnTenant applies the one gRPC tenant boundary
+// (middleware.GRPCAssertCallerMayActOnTenant) described above. GetSystem is an
+// optional method of the resolver; without it cross-tenant access fails closed.
 func assertCallerMayActOnTenant(ctx context.Context, tenantService TenantResolver, targetTenantID int64) error {
-	claims := middleware.JWTClaimsFromContext(ctx)
-	if claims == nil || claims.TenantID == 0 {
-		// A token with no tenant cannot prove it may act anywhere. The interceptor
-		// already refuses these for permission-gated methods; this is defence in depth.
-		return status.Error(codes.PermissionDenied, "this token is not bound to a tenant")
-	}
-	if claims.TenantID == targetTenantID {
-		return nil
-	}
-	// Cross-tenant is reserved for the control plane, which lives in the system tenant.
-	callerIsSystem, err := callerTenantIsSystem(ctx, tenantService, claims.TenantID)
-	if err != nil {
-		return err
-	}
-	if !callerIsSystem {
-		return status.Error(codes.PermissionDenied,
-			"this token may only act on its own tenant")
-	}
-	return nil
-}
-
-// callerTenantIsSystem reports whether the caller's own tenant is the system tenant.
-//
-// Resolved through GetSystem rather than by loading the caller's tenant, so the
-// check needs no new repository method and compares ids directly.
-func callerTenantIsSystem(ctx context.Context, tenantService TenantResolver, callerTenantID int64) (bool, error) {
-	resolver, ok := tenantService.(interface {
+	var systemTenantID func(context.Context) (int64, error)
+	if r, ok := tenantService.(interface {
 		GetSystem(ctx context.Context) (*tenant.TenantServiceDataResult, error)
-	})
-	if !ok {
-		// Fail closed: without a way to identify the system tenant, cross-tenant
-		// access cannot be justified.
-		return false, status.Error(codes.PermissionDenied, "cross-tenant access cannot be verified")
+	}); ok {
+		systemTenantID = func(ctx context.Context) (int64, error) {
+			t, err := r.GetSystem(ctx)
+			if err != nil || t == nil {
+				return 0, err
+			}
+			return t.TenantID, nil
+		}
 	}
-	systemTenant, err := resolver.GetSystem(ctx)
-	if err != nil || systemTenant == nil {
-		return false, status.Error(codes.PermissionDenied, "cross-tenant access cannot be verified")
-	}
-	return systemTenant.TenantID == callerTenantID, nil
+	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID, systemTenantID)
 }
 
 func resolveIAMTenantAndUUID(ctx context.Context, tenantService TenantResolver, tenantUUID string, value string, label string) (*tenantScope, uuid.UUID, error) {

@@ -26,12 +26,10 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
-	"google.golang.org/grpc/status"
 )
 
 const grpcHealthRefreshInterval = 5 * time.Second
@@ -464,24 +462,13 @@ func (r federationTenantResolver) GetByUUID(ctx context.Context, tenantUUID uuid
 // federation). The interceptor authorizes the ACTION against the token's own
 // tenant and never looks at the tenant named in the request, so without this a
 // principal holding user:read in tenant B could pass tenant A's UUID and read
-// A's users. A token may act on its own tenant; only a token bound to the
-// system tenant (the control plane) may act on another. Mirrors
-// iam.assertCallerMayActOnTenant.
+// A's users. The rule itself is middleware.GRPCAssertCallerMayActOnTenant.
 func assertGRPCCallerMayActOnTenant(ctx context.Context, svc tenant.TenantService, targetTenantID int64) error {
-	claims := middleware.JWTClaimsFromContext(ctx)
-	if claims == nil || claims.TenantID == 0 {
-		return status.Error(codes.PermissionDenied, "this token is not bound to a tenant")
-	}
-	if claims.TenantID == targetTenantID {
-		return nil
-	}
-	systemTenant, err := svc.GetSystem(ctx)
-	if err != nil || systemTenant == nil {
-		// Fail closed: cross-tenant access cannot be justified without the system tenant.
-		return status.Error(codes.PermissionDenied, "cross-tenant access cannot be verified")
-	}
-	if systemTenant.TenantID != claims.TenantID {
-		return status.Error(codes.PermissionDenied, "this token may only act on its own tenant")
-	}
-	return nil
+	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID, func(ctx context.Context) (int64, error) {
+		t, err := svc.GetSystem(ctx)
+		if err != nil || t == nil {
+			return 0, err
+		}
+		return t.TenantID, nil
+	})
 }

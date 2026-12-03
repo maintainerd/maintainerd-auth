@@ -370,3 +370,26 @@ type WorkloadTokenExchangeResult struct {
 type WorkloadIdentityExchanger interface {
 	ExchangeWorkloadToken(ctx context.Context, in WorkloadTokenExchangeInput) (*WorkloadTokenExchangeResult, *apperror.OAuthError)
 }
+
+// GORM writes a zero UUID literally, and these uuid columns are NOT NULL
+// UNIQUE, so a second insert collides; assign one when the caller didn't.
+func (c *Client) BeforeCreate(_ *gorm.DB) error {
+	if c.ClientUUID == uuid.Nil {
+		c.ClientUUID = uuid.New()
+	}
+	return nil
+}
+
+func (c *ClientURI) BeforeCreate(_ *gorm.DB) error {
+	if c.ClientURIUUID == uuid.Nil {
+		c.ClientURIUUID = uuid.New()
+	}
+	return nil
+}
+
+func (c *ClientIdentityProvider) BeforeCreate(_ *gorm.DB) error {
+	if c.ClientIdentityProviderUUID == uuid.Nil {
+		c.ClientIdentityProviderUUID = uuid.New()
+	}
+	return nil
+}

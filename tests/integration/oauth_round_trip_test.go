@@ -161,7 +161,6 @@ func registerSPA(t *testing.T, session string, admin *harness.Admin, redirectURI
 // and the endpoint answers 500. Found by this harness; reported, not fixed here
 // (tests-only pass). Remove the Skip once the model is fixed.
 func TestDynamicClientRegistration_PersistsOnPostgres(t *testing.T) {
-	t.Skip("BUG (TST-011 finding): POST /oauth/register 500s on Postgres — oauth.Client inserts NULL require_pkce and a nil client_uuid")
 	admin, err := env.Bootstrap(context.Background())
 	require.NoError(t, err)
 	session, err := env.Login(admin.ConsoleClientID, admin.Username, admin.Password)

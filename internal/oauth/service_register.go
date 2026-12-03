@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"github.com/google/uuid"
 	"net/http"
 	"time"
 
@@ -169,9 +170,16 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	// client_credentials client that declares none at all.
 	allowedScopes := []string(parseScopeFields(security.SanitizeInput(req.Scope)))
 
+	requirePKCE := true
 	client := &Client{
-		TenantID:                tenantID,
-		Name:                    clientName,
+		// GORM writes a nil pointer and a zero UUID literally; the columns are
+		// NOT NULL (require_pkce defaults TRUE), so set both as the DB would.
+		ClientUUID:  uuid.New(),
+		RequirePKCE: &requirePKCE,
+		TenantID:    tenantID,
+		// RFC 7591 client_name need not be unique, but clients.name is per
+		// tenant; key it on the generated client_id and show client_name.
+		Name:                    rawClientID,
 		DisplayName:             clientName,
 		Identifier:              ptr.Ptr(rawClientID),
 		Status:                  shared.StatusActive,

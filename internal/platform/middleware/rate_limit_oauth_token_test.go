@@ -93,4 +93,26 @@ func TestOAuthTokenRateLimit(t *testing.T) {
 		ok.ServeHTTP(w, tokenRequest("10.1.1.8", victim))
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
+
+	t.Run("introspection has its own per-client bucket (TOK-007)", func(t *testing.T) {
+		rdb := newTestRedisClient(t)
+		mw := OAuthTokenRateLimitMiddleware(rdb, 1000, 2, time.Minute)(statusHandler(http.StatusOK))
+		rs := url.Values{"token": {"t"}, "client_id": {"billing-api"}}
+		introspect := func() int {
+			r := tokenRequest("10.1.2.1", rs)
+			r.URL.Path = "/api/v1/oauth/introspect"
+			w := httptest.NewRecorder()
+			mw.ServeHTTP(w, r)
+			return w.Code
+		}
+		for i := 0; i < 2; i++ {
+			require.Equal(t, http.StatusOK, introspect())
+		}
+		assert.Equal(t, http.StatusTooManyRequests, introspect())
+
+		// the client's token budget is untouched
+		w := httptest.NewRecorder()
+		mw.ServeHTTP(w, tokenRequest("10.1.2.1", rs))
+		assert.Equal(t, http.StatusOK, w.Code)
+	})
 }

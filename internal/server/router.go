@@ -229,7 +229,10 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	// Every other public route: 100 req/min per client (IPv6 per /64) across
 	// all paths; credential routes add their own per-route budget below.
 	routeMiddleware := []func(http.Handler) http.Handler{
-		securityMiddleware.ClientRateLimitMiddleware(application.RedisClient, 100, time.Minute),
+		// The token and introspection endpoints are machine-to-machine with
+		// their own per-client limiter (OAU-008, TOK-007); a busy backend or
+		// resource server on one IP must not hit the shared per-IP ceiling.
+		securityMiddleware.ClientRateLimitMiddleware(application.RedisClient, 100, time.Minute, "/api/v1/oauth/token", "/api/v1/oauth/introspect"),
 	}
 	// Multi-issuer auth middleware: intercepts foreign OIDC ID tokens (Mode B)
 	// and resolves the principal before UserContextMiddleware runs. Maintainerd

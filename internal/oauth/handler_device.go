@@ -28,6 +28,8 @@ func (h *OAuthDeviceHandler) Authorize(w http.ResponseWriter, r *http.Request) {
 	req := OAuthDeviceAuthorizationRequestDTO{
 		ClientID: r.FormValue("client_id"),
 		Scope:    r.FormValue("scope"),
+		Audience: r.FormValue("audience"),
+		Resource: r.FormValue("resource"),
 	}
 
 	// Credentials first: a client_secret_basic client sends client_id only in the

@@ -1957,6 +1957,7 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 		ClientDomain: client.Domain,
 		Audience:     apiAudience,
 		Realm:        realm,
+		TenantUUID:   shared.TenantUUIDStringByID(ctx, client.TenantID),
 		Options:      accessOpts,
 	})
 	if err != nil {

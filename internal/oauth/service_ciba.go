@@ -111,6 +111,12 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		return nil, oerr
 	}
 
+	apiAudience, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	if oerr != nil {
+		span.SetStatus(codes.Error, "audience not allowed")
+		return nil, oerr
+	}
+
 	// Resolve the user from login_hint (email or phone).
 	if req.LoginHint == "" {
 		return nil, apperror.NewOAuthInvalidRequest("login_hint is required")
@@ -139,6 +145,7 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		TenantID:      client.TenantID,
 		UserID:        &user.UserID,
 		Scope:         parseScopeFields(req.Scope),
+		Audience:      ptr.PtrOrNil(apiAudience),
 		Status:        CIBAStatusPending,
 		Interval:      cibaInterval,
 		ExpiresAt:     time.Now().Add(cibaRequestTTL),
@@ -383,10 +390,11 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 	}
 
 	// The user consents out of band, so the token has no browser session behind
-	// it: sub_type ciba, as for the device grant. aud = the client (ARC-022).
+	// it: sub_type ciba, as for the device grant. aud = the API verified at
+	// initiation, else the client (ARC-022).
 	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
 	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, s.minter, sub, user, client,
-		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeCIBA, ACR: acr, AMR: amr})
+		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeCIBA, ACR: acr, AMR: amr}, derefAudience(record.Audience))
 	if oerr != nil {
 		return nil, oerr
 	}

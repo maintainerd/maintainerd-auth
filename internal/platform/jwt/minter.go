@@ -21,8 +21,12 @@ type AccessTokenRequest struct {
 	Audience string
 	// Realm is the provider_id claim. User tokens use TokenRealm; a re-issued
 	// token keeps the realm of the token it replaces.
-	Realm   string
-	Options *AccessTokenOptions
+	Realm string
+	// TenantUUID is the tenant the token is issued for (its external uuid). The
+	// minter stamps it as `tenant_id` on every access token, whatever the flow
+	// or the tenant's additional-claims policy, and it beats Options.TenantUUID.
+	TenantUUID string
+	Options    *AccessTokenOptions
 }
 
 // Minter is the one component that issues access tokens. Domains consume it
@@ -35,7 +39,12 @@ func (Minter) MintAccessToken(ctx context.Context, req AccessTokenRequest) (stri
 	if aud == "" {
 		aud = req.ClientID
 	}
-	return GenerateAccessTokenWithOptionsContext(ctx, req.Subject, req.Scope, TokenIssuerPtr(req.ClientDomain), aud, req.ClientID, req.Realm, req.Options)
+	opts := AccessTokenOptions{}
+	if req.Options != nil {
+		opts = *req.Options
+	}
+	opts.TenantUUID = req.TenantUUID
+	return GenerateAccessTokenWithOptionsContext(ctx, req.Subject, req.Scope, TokenIssuerPtr(req.ClientDomain), aud, req.ClientID, req.Realm, &opts)
 }
 
 // TokenRealm is the realm (provider_id claim) of a user token: the tenant

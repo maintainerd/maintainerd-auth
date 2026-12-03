@@ -76,14 +76,23 @@ func TestTokenHelper_GenerateTokenSetWithAuthContext_StampsTenantClaim(t *testin
 	shared.SetTenantRefResolver(staticTenantRef{id: 42, id2uuid: tenantUUID})
 	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
 
-	accessToken, _, _, err := generateTokenSetWithAuthContext(context.Background(), jwt.Minter{}, "sub-1", user, client, tokenAuthContext{
-		ExtraAccessClaims: map[string]any{"tenant_id": 0},
-	})
-	require.NoError(t, err)
+	// Stamped on every token, whether or not the tenant's policy lists the claim
+	// (ARC-022): every flow carries tenant_id by one rule.
+	for name, extra := range map[string]map[string]any{
+		"policy lists tenant_id": {"roles": nil},
+		"policy omits it":        nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			accessToken, _, _, err := generateTokenSetWithAuthContext(context.Background(), jwt.Minter{}, "sub-1", user, client, tokenAuthContext{
+				ExtraAccessClaims: extra,
+			})
+			require.NoError(t, err)
 
-	claims, err := jwt.ValidateToken(accessToken)
-	require.NoError(t, err)
-	assert.Equal(t, tenantUUID.String(), claims["tenant_id"], "tenant_id claim must carry the opaque UUID, not the PK")
+			claims, err := jwt.ValidateToken(accessToken)
+			require.NoError(t, err)
+			assert.Equal(t, tenantUUID.String(), claims["tenant_id"], "tenant_id claim must carry the opaque UUID, not the PK")
+		})
+	}
 }
 
 // staticTenantRef is a test double for shared.TenantRefResolver mapping one

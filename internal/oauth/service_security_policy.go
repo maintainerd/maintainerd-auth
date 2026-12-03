@@ -1,7 +1,6 @@
 package oauth
 
 import (
-	"context"
 	"log/slog"
 	"time"
 
@@ -10,7 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 func oauthEffectiveSessionPolicy(repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveSessionPolicy {
@@ -101,15 +99,8 @@ func oauthAccessTokenOptions(repo secpolicy.SecuritySettingRepository, client *C
 	}
 	for _, claim := range tokenPolicy.AdditionalAccessTokenClaims {
 		switch claim {
-		case "tenant_id":
-			// Stamp the tenant's opaque UUID, never the internal PK (least-disclosure
-			// per RFC 9068). The resolver is a cached, ctx-agnostic lookup, so a
-			// background context is fine here. It goes on the dedicated TenantUUID
-			// field rather than ExtraClaims so the issuer's binding is applied last
-			// and cannot be displaced by a claim of the same name.
-			if client != nil && client.TenantID > 0 {
-				opts.TenantUUID = shared.TenantUUIDStringByID(context.Background(), client.TenantID)
-			}
+		// tenant_id is not policy-driven on access tokens: the minter stamps it
+		// on every one (ARC-022).
 		case "roles":
 			// Offered in the console and on by default, but never stamped on
 			// an access token before (TOK-022). Same source as the ID token.

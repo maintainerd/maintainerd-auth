@@ -286,11 +286,13 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 		ExtraClaims:    extraClaims,
 	}
 
+	tenantUUID, _ := extraClaims["tenant_id"].(string) // set and checked by workloadTokenClaims
 	token, gerr := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
-		Subject:  subject,
-		Scope:    scopeStr,
-		ClientID: subject,
-		Audience: audience,
+		Subject:    subject,
+		Scope:      scopeStr,
+		ClientID:   subject,
+		Audience:   audience,
+		TenantUUID: tenantUUID,
 		// Realm label for the provider_id claim. Uses the federation's PUBLIC UUID,
 		// never the internal tenant PK — only UUIDs may leave the service.
 		Realm:   fmt.Sprintf("wif:%s", fed.WorkloadIdentityFederationUUID),

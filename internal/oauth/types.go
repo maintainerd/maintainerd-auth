@@ -351,6 +351,10 @@ type OAuthDeviceAuthorizationRequestDTO struct {
 	ClientID     string `json:"client_id"`
 	ClientSecret string `json:"client_secret"`
 	Scope        string `json:"scope"`
+	// Audience / Resource name the API the token is for (RFC 8707), verified
+	// with the same client→API rule as the code grant.
+	Audience string `json:"audience"`
+	Resource string `json:"resource"`
 }
 
 // OAuthDeviceAuthorizationResponseDTO is returned on a successful device
@@ -478,6 +482,9 @@ type OAuthCIBARequestDTO struct {
 	RequestedExpiry         int    `json:"requested_expiry"`
 	ClientID                string `json:"client_id"`
 	ClientSecret            string `json:"client_secret"`
+	// Audience / Resource as on the device grant (RFC 8707).
+	Audience string `json:"audience"`
+	Resource string `json:"resource"`
 }
 
 // OAuthCIBAResponseDTO is returned on a successful bc-authorize request.

@@ -29,6 +29,8 @@ func (h *OAuthCIBAHandler) Initiate(w http.ResponseWriter, r *http.Request) {
 		Scope:          r.FormValue("scope"),
 		LoginHint:      r.FormValue("login_hint"),
 		BindingMessage: r.FormValue("binding_message"),
+		Audience:       r.FormValue("audience"),
+		Resource:       r.FormValue("resource"),
 		ClientID:       r.FormValue("client_id"),
 		ClientSecret:   r.FormValue("client_secret"),
 	}

@@ -121,8 +121,7 @@ func tokenAuthContextWithPolicy(amr []string, acr, sessionID string, sessionPoli
 		ctx.ExtraAccessClaims = make(map[string]any)
 		for _, claim := range tokenPolicy.AdditionalAccessTokenClaims {
 			switch claim {
-			case "tenant_id":
-				ctx.ExtraAccessClaims["tenant_id"] = 0
+			// tenant_id needs no placeholder: the minter stamps it on every token.
 			case "roles":
 				// Placeholder; generateTokenSetWithAuthContext stamps the names.
 				ctx.ExtraAccessClaims["roles"] = nil

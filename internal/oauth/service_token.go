@@ -694,11 +694,6 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	opts := s.clientAccessTokenOpts(client, nil) // client_credentials: no user, no roles
 	opts.Service = serviceName
 	opts.SubjectType = subjectType
-	// A service name is unique only per tenant, so a service token always says
-	// which tenant, whatever the tenant's additional-claims policy (IAM-016).
-	if serviceName != "" && opts.TenantUUID == "" {
-		opts.TenantUUID = shared.TenantUUIDStringByID(ctx, client.TenantID)
-	}
 
 	// Resolve inherited permissions (client_roles → role_permissions) +
 	// direct client_permissions for M2M tokens.
@@ -735,6 +730,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 		ClientDomain: client.Domain,
 		Audience:     apiAudience,
 		Realm:        tokenRealm(client),
+		TenantUUID:   tokenTenantUUID(ctx, client),
 		Options:      opts,
 	})
 	if err != nil {
@@ -1162,6 +1158,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 		ClientDomain: client.Domain,
 		Audience:     apiAudience,
 		Realm:        providerID,
+		TenantUUID:   tokenTenantUUID(ctx, client),
 		Options:      accessTokenOpts,
 	})
 	if err != nil {
@@ -1309,9 +1306,9 @@ type sessionlessGrant struct {
 // same path as the code grant: an ID token for openid, a refresh token for
 // offline_access, carrying the grant's sub_type and approval-time auth facts
 // (OAU-009). With no refresh repository wired no refresh token is issued.
-func issueSessionlessUserTokens(ctx context.Context, db *gorm.DB, refreshRepo OAuthRefreshTokenRepository, settings secpolicy.SecuritySettingRepository, minter AccessTokenMinter, sub string, user *User, client *Client, scope string, grant *sessionlessGrant) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
+func issueSessionlessUserTokens(ctx context.Context, db *gorm.DB, refreshRepo OAuthRefreshTokenRepository, settings secpolicy.SecuritySettingRepository, minter AccessTokenMinter, sub string, user *User, client *Client, scope string, grant *sessionlessGrant, apiAudience string) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
 	issuer := &oauthTokenService{db: db, refreshTokenRepo: refreshRepo, securitySettingRepo: settings, minter: minter}
-	res, oerr := issuer.generateTokens(ctx, sub, user, client, scope, nil, "", refreshRepo != nil, nil, "", grant)
+	res, oerr := issuer.generateTokens(ctx, sub, user, client, scope, nil, "", refreshRepo != nil, nil, apiAudience, grant)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -1381,6 +1378,15 @@ func tokenRealm(client *Client) string {
 		name = client.Tenant.Identifier
 	}
 	return jwt.TokenRealm(name, client.TenantID)
+}
+
+// tokenTenantUUID is the tenant_id every access token carries (ARC-022): the
+// client's tenant, as its opaque uuid.
+func tokenTenantUUID(ctx context.Context, client *Client) string {
+	if client == nil {
+		return ""
+	}
+	return shared.TenantUUIDStringByID(ctx, client.TenantID)
 }
 
 func (s *oauthTokenService) clientAccessTokenOpts(client *Client, userRoles []string) *jwt.AccessTokenOptions {

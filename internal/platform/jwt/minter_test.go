@@ -44,8 +44,13 @@ func TestMinter_MintAccessToken(t *testing.T) {
 
 	t.Run("options reach the token", func(t *testing.T) {
 		claims := mint(t, AccessTokenRequest{Subject: "sub-1", ClientID: "app", Realm: "acme",
-			Options: &AccessTokenOptions{SessionID: "sid-1", TenantUUID: "tenant-uuid", SigningAlgorithm: "PS256"}})
+			Options: &AccessTokenOptions{SessionID: "sid-1", SigningAlgorithm: "PS256"}})
 		assert.Equal(t, "sid-1", claims["sid"])
+	})
+
+	t.Run("tenant_id is the request's tenant, never an option or extra claim", func(t *testing.T) {
+		claims := mint(t, AccessTokenRequest{Subject: "sub-1", ClientID: "app", Realm: "acme", TenantUUID: "tenant-uuid",
+			Options: &AccessTokenOptions{TenantUUID: "other", ExtraClaims: map[string]any{"tenant_id": "forged"}}})
 		assert.Equal(t, "tenant-uuid", claims["tenant_id"])
 	})
 

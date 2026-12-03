@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS oauth_ciba_requests (
     tenant_id               BIGINT       NOT NULL,
     user_id                 BIGINT,
     scope                   TEXT[]       NOT NULL DEFAULT '{}',
+    -- The API identifier (RFC 8707) verified at initiation; NULL means the client.
+    audience                TEXT,
     binding_message         TEXT,
     auth_acr                VARCHAR(32),
     auth_amr                JSONB        NOT NULL DEFAULT '[]'::jsonb,

@@ -86,6 +86,15 @@ func TestValidateAccessTokenWithContext_EnforcesTokenType(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, TokenTypeDPoP, claims["token_type"])
 	})
+
+	t.Run("an access-token claim set under typ JWT is rejected (TOK-008)", func(t *testing.T) {
+		claims, err := ValidateTokenWithContext(ctx, accessToken)
+		require.NoError(t, err)
+		resigned, err := generateTokenWithAlgorithm(claims, "RS256", "JWT")
+		require.NoError(t, err)
+		_, err = ValidateAccessTokenWithContext(ctx, resigned)
+		assert.ErrorIs(t, err, ErrWrongTokenType)
+	})
 }
 
 // RFC 7519 §4.1.1: a recipient must reject a token whose issuer it does not

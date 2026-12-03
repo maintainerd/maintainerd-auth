@@ -2,8 +2,11 @@ package jwt
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 )
@@ -72,7 +75,33 @@ func ValidateAccessTokenWithContext(ctx context.Context, tokenString string) (jw
 		}
 		return nil, fmt.Errorf("%w (token_type=%q)", ErrWrongTokenType, tokenType)
 	}
+	// RFC 9068 §4: a resource server checks the JOSE typ, which every access
+	// token minted here carries (TOK-008); the token_type claim alone is ours.
+	if !isAccessTokenHeaderTyp(tokenString) {
+		return nil, fmt.Errorf("%w (typ is not at+jwt)", ErrWrongTokenType)
+	}
 	return claims, nil
+}
+
+// isAccessTokenHeaderTyp reports whether the token's JOSE header typ is at+jwt
+// (or its full media type), compared case-insensitively (RFC 7515 §4.1.9).
+func isAccessTokenHeaderTyp(tokenString string) bool {
+	segment, _, ok := strings.Cut(tokenString, ".")
+	if !ok {
+		return false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(segment)
+	if err != nil {
+		return false
+	}
+	var header struct {
+		Typ string `json:"typ"`
+	}
+	if json.Unmarshal(raw, &header) != nil {
+		return false
+	}
+	typ := strings.ToLower(header.Typ)
+	return typ == "at+jwt" || typ == "application/at+jwt"
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

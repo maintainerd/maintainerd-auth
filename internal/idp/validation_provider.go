@@ -43,6 +43,8 @@ var samlConfigAllowedKeys = map[string]struct{}{
 	"certificate":       {},
 	"name_id_format":    {},
 	"attribute_mapping": {},
+	// Sign AuthnRequests (and LogoutRequests) with the SP key (IDP-018).
+	"sign_authn_requests": {},
 }
 
 // knownAttributeTargets is the set of IdentityMetadata fields the federation

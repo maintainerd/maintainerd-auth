@@ -86,6 +86,11 @@ CREATE TABLE IF NOT EXISTS clients (
     session_idle_timeout         INTEGER,       -- sliding idle window (seconds)
     session_absolute_timeout     INTEGER,       -- hard session cap (seconds)
 
+    -- OIDC Registration id_token_signed_response_alg. NULL = the tenant's
+    -- token signing_algorithm (Keycloak's per-client "ID token signature
+    -- algorithm" default).
+    id_token_signed_response_alg VARCHAR(10),
+
     -- JWT client auth (RFC 7523): embedded JWKS or URI for private_key_jwt / client_secret_jwt.
     jwks                         JSONB,
     jwks_uri                     VARCHAR(2048),
@@ -121,6 +126,9 @@ CREATE TABLE IF NOT EXISTS clients (
     ),
     CONSTRAINT chk_clients_required_acr CHECK (
         required_acr IS NULL OR required_acr IN ('1', '2')
+    ),
+    CONSTRAINT chk_clients_id_token_alg CHECK (
+        id_token_signed_response_alg IS NULL OR id_token_signed_response_alg IN ('RS256', 'PS256')
     ),
     CONSTRAINT chk_clients_status CHECK (
         status IN ('active', 'inactive')

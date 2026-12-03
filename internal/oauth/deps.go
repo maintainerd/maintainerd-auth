@@ -116,14 +116,17 @@ type Client struct {
 	RequiredACR             *string           `gorm:"column:required_acr"`
 	SessionIdleTimeout      *int              `gorm:"column:session_idle_timeout"`
 	SessionAbsoluteTimeout  *int              `gorm:"column:session_absolute_timeout"`
-	BrandingID              *int64            `gorm:"column:branding_id"`
-	AllowRegistration       bool              `gorm:"column:allow_registration;not null;default:true"`
-	AllowMagicLink          bool              `gorm:"column:allow_magic_link;not null;default:false"`
-	RequireConsent          bool              `gorm:"column:require_consent"`
-	AllowedScopes           pq.StringArray    `gorm:"column:allowed_scopes;type:text[]"`
-	ClientURIs              *[]ClientURI      `gorm:"foreignKey:ClientID;references:ClientID"`
-	Tenant                  *Tenant           `gorm:"foreignKey:TenantID;references:TenantID"`
-	Service                 *Service          `gorm:"foreignKey:ServiceID;references:ServiceID"`
+	// IDTokenSignedResponseAlg overrides the tenant signing_algorithm for this
+	// client's ID tokens (OIDC Registration, TOK-011). nil = tenant policy.
+	IDTokenSignedResponseAlg *string        `gorm:"column:id_token_signed_response_alg"`
+	BrandingID               *int64         `gorm:"column:branding_id"`
+	AllowRegistration        bool           `gorm:"column:allow_registration;not null;default:true"`
+	AllowMagicLink           bool           `gorm:"column:allow_magic_link;not null;default:false"`
+	RequireConsent           bool           `gorm:"column:require_consent"`
+	AllowedScopes            pq.StringArray `gorm:"column:allowed_scopes;type:text[]"`
+	ClientURIs               *[]ClientURI   `gorm:"foreignKey:ClientID;references:ClientID"`
+	Tenant                   *Tenant        `gorm:"foreignKey:TenantID;references:TenantID"`
+	Service                  *Service       `gorm:"foreignKey:ServiceID;references:ServiceID"`
 
 	JWKS    datatypes.JSON `gorm:"column:jwks;type:jsonb"`
 	JWKSUri *string        `gorm:"column:jwks_uri"`

@@ -66,6 +66,15 @@ const STATUS_OPTIONS: SelectOption[] = [
   { value: "inactive", label: "Inactive" },
 ]
 
+// ID token signing algorithm override (OIDC Registration
+// id_token_signed_response_alg). "inherit" = the tenant token signing algorithm.
+const ID_TOKEN_ALG_INHERIT = "inherit"
+const ID_TOKEN_ALG_OPTIONS: SelectOption[] = [
+  { value: ID_TOKEN_ALG_INHERIT, label: "Inherit tenant default" },
+  { value: "RS256", label: "RS256" },
+  { value: "PS256", label: "PS256" },
+]
+
 const sanitizeClientName = (raw: string) => raw.replace(/[^a-z0-9-_]/g, "").toLowerCase()
 
 // Required authentication level (ACR) override. "inherit" is the sentinel for
@@ -200,6 +209,7 @@ export default function ClientAddOrUpdateForm() {
   // Per-client security overrides. Empty / "inherit" means follow the tenant
   // security policy (persisted as an absent key, resolved server-side).
   const [requiredAcr, setRequiredAcr] = useState<string>(REQUIRED_ACR_INHERIT)
+  const [idTokenAlg, setIdTokenAlg] = useState<string>(ID_TOKEN_ALG_INHERIT)
   const [sessionIdleTimeout, setSessionIdleTimeout] = useState<string>("")
   const [sessionAbsoluteTimeout, setSessionAbsoluteTimeout] = useState<string>("")
 
@@ -364,6 +374,8 @@ export default function ClientAddOrUpdateForm() {
       // Security overrides — absent keys fall back to the inherit sentinel / blank.
       const loadedAcr = parseStringConfigValue(config.required_acr, "")
       setRequiredAcr(loadedAcr === "1" || loadedAcr === "2" ? loadedAcr : REQUIRED_ACR_INHERIT)
+      const loadedAlg = parseStringConfigValue(config.id_token_signed_response_alg, "")
+      setIdTokenAlg(loadedAlg === "RS256" || loadedAlg === "PS256" ? loadedAlg : ID_TOKEN_ALG_INHERIT)
       setSessionIdleTimeout(
         config.session_idle_timeout != null ? String(parseNumberConfigValue(config.session_idle_timeout, 0) || "") : ""
       )
@@ -507,6 +519,9 @@ export default function ClientAddOrUpdateForm() {
       // Security overrides — only persisted when set; absent = inherit tenant policy.
       if (requiredAcr !== REQUIRED_ACR_INHERIT) {
         config.required_acr = requiredAcr
+      }
+      if (idTokenAlg !== ID_TOKEN_ALG_INHERIT) {
+        config.id_token_signed_response_alg = idTokenAlg
       }
       if (idleTimeout !== null) {
         config.session_idle_timeout = idleTimeout
@@ -1207,6 +1222,16 @@ export default function ClientAddOrUpdateForm() {
                 onValueChange={(value) => { markDirty(); setRequiredAcr(value) }}
                 disabled={isSystemClient || isLoading}
                 description="Minimum assurance required to access this client. Step-up forces MFA at sign-in even when the tenant default does not."
+              />
+
+              <FormSelectField
+                label="ID Token Signature Algorithm"
+                placeholder="Inherit tenant default"
+                options={ID_TOKEN_ALG_OPTIONS}
+                value={idTokenAlg}
+                onValueChange={(value) => { markDirty(); setIdTokenAlg(value) }}
+                disabled={isSystemClient || isLoading}
+                description="Algorithm for this application's ID tokens (id_token_signed_response_alg). Pick PS256 only if the application's OIDC library accepts it."
               />
 
               <div className="grid gap-4 md:grid-cols-2">

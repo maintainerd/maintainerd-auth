@@ -447,10 +447,12 @@ type OAuthClientRegistrationRequestDTO struct {
 	ResponseTypes           []string `json:"response_types"`
 	Scope                   string   `json:"scope"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
-	LogoURI                 string   `json:"logo_uri"`
-	PolicyURI               string   `json:"policy_uri"`
-	TOSURI                  string   `json:"tos_uri"`
-	Contacts                []string `json:"contacts"`
+	// IDTokenSignedResponseAlg is RS256 or PS256; empty = the tenant default.
+	IDTokenSignedResponseAlg string   `json:"id_token_signed_response_alg"`
+	LogoURI                  string   `json:"logo_uri"`
+	PolicyURI                string   `json:"policy_uri"`
+	TOSURI                   string   `json:"tos_uri"`
+	Contacts                 []string `json:"contacts"`
 	// Additional fields used internally to associate the client with a tenant/IDP.
 	IdentityProviderID int64 `json:"identity_provider_id"`
 }
@@ -458,16 +460,17 @@ type OAuthClientRegistrationRequestDTO struct {
 // OAuthClientRegistrationResponseDTO is the JSON body returned by
 // POST /oauth/register on success (RFC 7591 §3.2).
 type OAuthClientRegistrationResponseDTO struct {
-	ClientID                string   `json:"client_id"`
-	ClientSecret            string   `json:"client_secret,omitempty"`
-	ClientIDIssuedAt        int64    `json:"client_id_issued_at"`
-	ClientSecretExpiresAt   int64    `json:"client_secret_expires_at"`
-	ClientName              string   `json:"client_name"`
-	RedirectURIs            []string `json:"redirect_uris"`
-	GrantTypes              []string `json:"grant_types"`
-	ResponseTypes           []string `json:"response_types"`
-	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
-	Scope                   string   `json:"scope,omitempty"`
+	ClientID                 string   `json:"client_id"`
+	ClientSecret             string   `json:"client_secret,omitempty"`
+	ClientIDIssuedAt         int64    `json:"client_id_issued_at"`
+	ClientSecretExpiresAt    int64    `json:"client_secret_expires_at"`
+	ClientName               string   `json:"client_name"`
+	RedirectURIs             []string `json:"redirect_uris"`
+	GrantTypes               []string `json:"grant_types"`
+	ResponseTypes            []string `json:"response_types"`
+	TokenEndpointAuthMethod  string   `json:"token_endpoint_auth_method"`
+	Scope                    string   `json:"scope,omitempty"`
+	IDTokenSignedResponseAlg string   `json:"id_token_signed_response_alg,omitempty"`
 }
 
 // Backchannel Logout (OIDC Back-Channel Logout 1.0)

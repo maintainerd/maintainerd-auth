@@ -7331,6 +7331,10 @@ components:
         token_endpoint_auth_method:
           type: string
           enum: [client_secret_basic, client_secret_post, none]
+        id_token_signed_response_alg:
+          type: string
+          enum: [RS256, PS256]
+          description: ID token signing algorithm for this client (OIDC Registration). Omitted = the tenant's token signing_algorithm.
         logo_uri:
           type: string
           format: uri
@@ -7380,6 +7384,9 @@ components:
           type: string
         scope:
           type: string
+        id_token_signed_response_alg:
+          type: string
+          enum: [RS256, PS256]
 
     # ── Webhook Endpoints ─────────────────────────────────────
     WebhookEndpointCreateRequest:

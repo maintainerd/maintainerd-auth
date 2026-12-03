@@ -32,6 +32,8 @@ func TestTenantRetentionRunner(t *testing.T) {
 		// One tenant failing must not keep the other (DAT-006).
 		expectPurge(mock, 7, assert.AnError)
 		expectPurge(mock, 8, nil)
+		// Expired slug tombstones are pruned (MTN-018).
+		mock.ExpectExec(`DELETE FROM tenant_slug_history WHERE released_at < \$1`).WillReturnResult(sqlmock.NewResult(0, 1))
 
 		runTenantRetention(context.Background(), db, time.Hour)
 

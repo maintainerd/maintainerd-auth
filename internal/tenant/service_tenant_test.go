@@ -458,7 +458,7 @@ func TestTenantService_Create(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
-		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc", "active")
+		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "name err")
 	})
@@ -471,7 +471,7 @@ func TestTenantService_Create(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
-		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc", "active")
+		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
 	})
@@ -480,7 +480,7 @@ func TestTenantService_Create(t *testing.T) {
 		repo := &mockTenantRepo{}
 		db, _ := newMockGormDB(t)
 		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
-		_, err := svc.Create(context.Background(), "console", "Console", "desc", "active")
+		_, err := svc.Create(context.Background(), "console", "Console", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "reserved")
 	})
@@ -493,7 +493,7 @@ func TestTenantService_Create(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
-		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc", "active")
+		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create err")
 	})
@@ -506,7 +506,7 @@ func TestTenantService_Create(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
-		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc", "active")
+		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
 	})
@@ -521,7 +521,7 @@ func TestTenantService_Create(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
-		res, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc", "active")
+		res, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.NoError(t, err)
 		assert.Equal(t, "acme", res.Name)
 	})
@@ -555,7 +555,7 @@ func TestTenantService_SlugNamedByPolicies(t *testing.T) {
 
 	t.Run("create with a slug other tenants' grants name", func(t *testing.T) {
 		err := run(t, &mockTenantRepo{slugNamedFn: named("acme")}, func(s TenantService) error {
-			_, err := s.Create(context.Background(), "acme", "Acme", "d", "active")
+			_, err := s.Create(context.Background(), "acme", "Acme", "d")
 			return err
 		})
 		require.Error(t, err)

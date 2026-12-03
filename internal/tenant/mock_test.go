@@ -15,7 +15,7 @@ type mockTenantService struct {
 	getByUUIDFn       func(uuid.UUID) (*TenantServiceDataResult, error)
 	getSystemFn       func() (*TenantServiceDataResult, error)
 	getByNameFn       func(string) (*TenantServiceDataResult, error)
-	createFn          func(string, string, string, string) (*TenantServiceDataResult, error)
+	createFn          func(string, string, string) (*TenantServiceDataResult, error)
 	updateFn          func(uuid.UUID, string, string, string, string) (*TenantServiceDataResult, error)
 	setStatusByUUIDFn func(uuid.UUID, string) (*TenantServiceDataResult, error)
 	deleteByUUIDFn    func(uuid.UUID) (*TenantServiceDataResult, error)
@@ -45,9 +45,9 @@ func (m *mockTenantService) GetByName(_ context.Context, name string) (*TenantSe
 	}
 	return nil, nil
 }
-func (m *mockTenantService) Create(_ context.Context, n, dn, desc, s string) (*TenantServiceDataResult, error) {
+func (m *mockTenantService) Create(_ context.Context, n, dn, desc string) (*TenantServiceDataResult, error) {
 	if m.createFn != nil {
-		return m.createFn(n, dn, desc, s)
+		return m.createFn(n, dn, desc)
 	}
 	return nil, nil
 }

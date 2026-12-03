@@ -2,6 +2,7 @@ package tenant
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -21,9 +22,21 @@ type mockTenantRepo struct {
 	setStatusByUUIDFn func(tenantUUID uuid.UUID, status string) error
 	deleteByUUIDFn    func(id any) error
 	slugNamedFn       func(slug string) (bool, error)
+	slugReservedFn    func(slug string, tenantID int64, since time.Time) (bool, error)
+	released          []string // slugs ReleaseSlug recorded
 }
 
 func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
+func (m *mockTenantRepo) ReleaseSlug(slug string, tenantID int64) error {
+	m.released = append(m.released, slug)
+	return nil
+}
+func (m *mockTenantRepo) SlugReservedForOther(slug string, tenantID int64, since time.Time) (bool, error) {
+	if m.slugReservedFn != nil {
+		return m.slugReservedFn(slug, tenantID, since)
+	}
+	return false, nil
+}
 func (m *mockTenantRepo) PolicyReferencesSlug(slug string) (bool, error) {
 	if m.slugNamedFn != nil {
 		return m.slugNamedFn(slug)

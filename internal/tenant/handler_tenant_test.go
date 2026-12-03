@@ -583,7 +583,7 @@ func TestTenantHandler_Create(t *testing.T) {
 
 	t.Run("service error returns 500", func(t *testing.T) {
 		svc := systemSvc()
-		svc.createFn = func(n, dn, desc, s string) (*TenantServiceDataResult, error) {
+		svc.createFn = func(n, dn, desc string) (*TenantServiceDataResult, error) {
 			return nil, errors.New("db error")
 		}
 		r := withTenant(jsonReq(t, http.MethodPost, "/tenants", validBody))
@@ -594,7 +594,7 @@ func TestTenantHandler_Create(t *testing.T) {
 
 	t.Run("success returns 201", func(t *testing.T) {
 		svc := systemSvc()
-		svc.createFn = func(n, dn, desc, s string) (*TenantServiceDataResult, error) {
+		svc.createFn = func(n, dn, desc string) (*TenantServiceDataResult, error) {
 			return &TenantServiceDataResult{Name: n}, nil
 		}
 		r := withTenant(jsonReq(t, http.MethodPost, "/tenants", validBody))

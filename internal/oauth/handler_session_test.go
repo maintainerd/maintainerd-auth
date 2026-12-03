@@ -13,6 +13,7 @@ import (
 
 type mockOAuthSessionService struct {
 	endSessionFn        func(context.Context, OAuthEndSessionRequestDTO) (string, *apperror.OAuthError)
+	frontchannelFn      func(context.Context, OAuthEndSessionRequestDTO) []string
 	backchannelLogoutFn func(context.Context, OAuthBackchannelLogoutRequestDTO) *apperror.OAuthError
 }
 
@@ -21,6 +22,12 @@ func (m *mockOAuthSessionService) EndSession(ctx context.Context, req OAuthEndSe
 		return m.endSessionFn(ctx, req)
 	}
 	return "", nil
+}
+func (m *mockOAuthSessionService) FrontchannelLogoutURIs(ctx context.Context, req OAuthEndSessionRequestDTO) []string {
+	if m.frontchannelFn != nil {
+		return m.frontchannelFn(ctx, req)
+	}
+	return nil
 }
 func (m *mockOAuthSessionService) BackchannelLogout(ctx context.Context, req OAuthBackchannelLogoutRequestDTO) *apperror.OAuthError {
 	if m.backchannelLogoutFn != nil {

@@ -131,6 +131,11 @@ type OAuthSessionService interface {
 	// refresh tokens and returns the post-logout redirect URI (if registered).
 	EndSession(ctx context.Context, req OAuthEndSessionRequestDTO) (string, *apperror.OAuthError)
 
+	// FrontchannelLogoutURIs returns, before the session ends, the front-channel
+	// logout URIs (with iss and sid) of the relying parties the session named by
+	// the id_token_hint authenticated to (OIDC Front-Channel Logout 1.0).
+	FrontchannelLogoutURIs(ctx context.Context, req OAuthEndSessionRequestDTO) []string
+
 	// BackchannelLogout processes a POST /oauth/logout/backchannel request.
 	// Validates the logout_token JWT and revokes all sessions for the identified
 	// user/client combination.

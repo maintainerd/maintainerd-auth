@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -759,6 +760,7 @@ func (m *mockRoleRepo) FindByUUID(id any, p ...string) (*Role, error) {
 // to succeed has to say what the actor holds.
 type mockGrantAuthorityRepo struct {
 	actorPermissionNamesFn func(userID, tenantID int64) ([]string, error)
+	actorPermissionsFn     func(userID, tenantID int64) ([]shared.PermissionRef, error)
 	rolePermissionNamesFn  func(roleID int64) ([]string, error)
 	servicePolicyDocsFn    func(serviceID int64) ([][]byte, error)
 }
@@ -771,15 +773,20 @@ func (m *mockGrantAuthorityRepo) ServicePolicyDocuments(serviceID int64) ([][]by
 }
 
 func (m *mockGrantAuthorityRepo) WithTx(*gorm.DB) GrantAuthorityRepository { return m }
-func (m *mockGrantAuthorityRepo) ActorPermissionNames(userID, tenantID int64) ([]string, error) {
+func (m *mockGrantAuthorityRepo) ActorPermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
+	if m.actorPermissionsFn != nil {
+		return m.actorPermissionsFn(userID, tenantID)
+	}
 	if m.actorPermissionNamesFn != nil {
-		return m.actorPermissionNamesFn(userID, tenantID)
+		names, err := m.actorPermissionNamesFn(userID, tenantID)
+		return namedRefs(names), err
 	}
 	return nil, nil
 }
-func (m *mockGrantAuthorityRepo) RolePermissionNames(roleID int64) ([]string, error) {
+func (m *mockGrantAuthorityRepo) RolePermissions(roleID int64) ([]shared.PermissionRef, error) {
 	if m.rolePermissionNamesFn != nil {
-		return m.rolePermissionNamesFn(roleID)
+		names, err := m.rolePermissionNamesFn(roleID)
+		return namedRefs(names), err
 	}
 	return nil, nil
 }
@@ -799,4 +806,13 @@ func buildConnSvc(gormDB *gorm.DB, clientRepo *mockClientRepo, idpRepo *mockIden
 	return NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 		&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
+}
+
+// namedRefs turns the names a test says the actor holds into rows with ID 0.
+func namedRefs(names []string) []shared.PermissionRef {
+	refs := make([]shared.PermissionRef, len(names))
+	for i, n := range names {
+		refs[i] = shared.PermissionRef{Name: n}
+	}
+	return refs
 }

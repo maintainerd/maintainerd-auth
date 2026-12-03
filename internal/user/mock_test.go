@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -1175,9 +1176,12 @@ func (m *mockUserMFABackupCodeRepo) DeleteAllByUserID(userID int64) error {
 
 // Defaults to an empty set, so the privilege-escalation guard fails CLOSED
 // unless a test states what the actor holds.
-func (m *mockUserRepo) EffectivePermissionNames(userID, tenantID int64) ([]string, error) {
+// The fn names what the actor holds; the rows carry ID 0, which matches a
+// granted row only when the test leaves its ID unset too.
+func (m *mockUserRepo) EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
 	if m.effectivePermissionNamesFn != nil {
-		return m.effectivePermissionNamesFn(userID, tenantID)
+		names, err := m.effectivePermissionNamesFn(userID, tenantID)
+		return namedRefs(names), err
 	}
 	return nil, nil
 }
@@ -1248,4 +1252,13 @@ func (m *mockAccessTokenMinter) MintAccessToken(ctx context.Context, req jwt.Acc
 		return m.mintFn(ctx, req)
 	}
 	return jwt.Minter{}.MintAccessToken(ctx, req)
+}
+
+// namedRefs turns the names a test says the actor holds into rows with ID 0.
+func namedRefs(names []string) []shared.PermissionRef {
+	refs := make([]shared.PermissionRef, len(names))
+	for i, n := range names {
+		refs[i] = shared.PermissionRef{Name: n}
+	}
+	return refs
 }

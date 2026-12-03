@@ -160,22 +160,21 @@ func (m *mockClientRepo) DeleteByUUIDAndTenantID(id uuid.UUID, tID int64) error 
 // ---------------------------------------------------------------------------
 
 type mockUserRepo struct {
-	effectivePermissionNamesFn func(int64, int64) ([]string, error)
-	findByUsernameFn           func(username string) (*User, error)
-	findByEmailFn              func(email string) (*User, error)
-	findByEmailAndTenantIDFn   func(email string, tenantID int64) (*User, error)
-	findByUUIDFn               func(id any, preloads ...string) (*User, error)
-	findByIDFn                 func(id any, preloads ...string) (*User, error)
-	findSuperAdminFn           func() (*User, error)
-	findPaginatedFn            func(UserRepositoryGetFilter) (*PaginationResult[User], error)
-	createFn                   func(*User) (*User, error)
-	updateByUUIDFn             func(id, data any) (*User, error)
-	updateByIDFn               func(id, data any) (*User, error)
-	findRolesFn                func(userID int64) ([]Role, error)
-	findByPhoneFn              func(phone string) (*User, error)
-	setStatusFn                func(id uuid.UUID, s string) error
-	deleteByUUIDFn             func(id any) error
-	findBySubAndClientIDFn     func(sub, clientID string) (*User, error)
+	findByUsernameFn         func(username string) (*User, error)
+	findByEmailFn            func(email string) (*User, error)
+	findByEmailAndTenantIDFn func(email string, tenantID int64) (*User, error)
+	findByUUIDFn             func(id any, preloads ...string) (*User, error)
+	findByIDFn               func(id any, preloads ...string) (*User, error)
+	findSuperAdminFn         func() (*User, error)
+	findPaginatedFn          func(UserRepositoryGetFilter) (*PaginationResult[User], error)
+	createFn                 func(*User) (*User, error)
+	updateByUUIDFn           func(id, data any) (*User, error)
+	updateByIDFn             func(id, data any) (*User, error)
+	findRolesFn              func(userID int64) ([]Role, error)
+	findByPhoneFn            func(phone string) (*User, error)
+	setStatusFn              func(id uuid.UUID, s string) error
+	deleteByUUIDFn           func(id any) error
+	findBySubAndClientIDFn   func(sub, clientID string) (*User, error)
 }
 
 func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
@@ -2102,13 +2101,4 @@ func TestConnectedSystemIdentityProviderID(t *testing.T) {
 		client := &Client{IdentityProviderID: 9, IdentityProvider: externalMaintainerd}
 		assert.Nil(t, connectedSystemIdentityProviderID(client))
 	})
-}
-
-// Defaults to an empty set, so the privilege-escalation guard fails CLOSED
-// unless a test states what the actor holds.
-func (m *mockUserRepo) EffectivePermissionNames(userID, tenantID int64) ([]string, error) {
-	if m.effectivePermissionNamesFn != nil {
-		return m.effectivePermissionNamesFn(userID, tenantID)
-	}
-	return nil, nil
 }

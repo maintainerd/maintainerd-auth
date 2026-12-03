@@ -1289,13 +1289,13 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 // needs no special case. Only elevated permissions are gated — account:…:self
 // and public:… confer nothing beyond the holder's own account.
 func (s *userService) assertCanGrantRoles(repo UserRepository, actorUserUUID uuid.UUID, tenantID int64, roles []Role) error {
-	var granting []string
+	var granting []shared.PermissionRef
 	for _, role := range roles {
 		for _, rp := range role.RolePermissions {
-			granting = append(granting, rp.Permission.Name)
+			granting = append(granting, shared.PermissionRef{ID: rp.Permission.PermissionID, Name: rp.Permission.Name})
 		}
 	}
-	if shared.FirstElevatedPermission(granting) == "" {
+	if shared.FirstElevatedPermission(shared.PermissionNames(granting)) == "" {
 		return nil
 	}
 
@@ -1303,12 +1303,12 @@ func (s *userService) assertCanGrantRoles(repo UserRepository, actorUserUUID uui
 	if err != nil || actor == nil {
 		return apperror.NewForbidden("the acting user could not be resolved")
 	}
-	held, err := repo.EffectivePermissionNames(actor.UserID, tenantID)
+	held, err := repo.EffectivePermissions(actor.UserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable actor permission set is not "holds everything".
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)
 	}
-	if unheld := shared.FirstUnheldElevatedPermission(granting, held); unheld != "" {
+	if unheld := shared.FirstUnheldElevatedPermissionRef(granting, held); unheld != "" {
 		return apperror.NewForbidden(fmt.Sprintf(
 			"you cannot assign a role granting %q because you do not hold it", unheld))
 	}
@@ -1348,19 +1348,19 @@ func assertCanManageUser(repo UserRepository, actor *User, target *User, tenantI
 	if isOwner {
 		return apperror.NewForbidden("only the tenant owner can manage the tenant owner's account")
 	}
-	targetHeld, err := repo.EffectivePermissionNames(target.UserID, tenantID)
+	targetHeld, err := repo.EffectivePermissions(target.UserID, tenantID)
 	if err != nil {
 		return apperror.NewInternal("could not resolve the target user's permissions", err)
 	}
-	if shared.FirstElevatedPermission(targetHeld) == "" {
+	if shared.FirstElevatedPermission(shared.PermissionNames(targetHeld)) == "" {
 		return nil
 	}
-	actorHeld, err := repo.EffectivePermissionNames(actor.UserID, tenantID)
+	actorHeld, err := repo.EffectivePermissions(actor.UserID, tenantID)
 	if err != nil {
 		// Fail CLOSED, as assertCanGrantRoles does.
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)
 	}
-	if unheld := shared.FirstUnheldElevatedPermission(targetHeld, actorHeld); unheld != "" {
+	if unheld := shared.FirstUnheldElevatedPermissionRef(targetHeld, actorHeld); unheld != "" {
 		return apperror.NewForbidden(fmt.Sprintf(
 			"you cannot manage a user holding %q because you do not hold it", unheld))
 	}

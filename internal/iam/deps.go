@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
 
@@ -85,10 +86,10 @@ type UserRepository interface {
 	BaseRepositoryMethods[User]
 	WithTx(tx *gorm.DB) UserRepository
 	FindByUUID(uuid any, preloads ...string) (*User, error)
-	// EffectivePermissionNames returns the permission names a user actually holds
-	// in a tenant, through active, non-deleted roles and permissions. It is the
+	// EffectivePermissions returns the permission rows a user actually holds in
+	// a tenant, through active, non-deleted roles and permissions. It is the
 	// authority for "may this actor grant this?" — see assertNoPrivilegeEscalation.
-	EffectivePermissionNames(userID, tenantID int64) ([]string, error)
+	EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error)
 }
 
 type ClientRepository interface {

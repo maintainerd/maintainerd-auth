@@ -13,6 +13,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// IAM-003: the escalation guard compares permission rows, so the query returns
+// each row's id with its name.
+func TestUserRepository_EffectivePermissions(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	repo := NewUserRepository(db)
+	mock.ExpectQuery(`SELECT DISTINCT permissions\.permission_id AS id,permissions\.name AS name FROM "user_roles"`).
+		WithArgs(int64(42), int64(1), shared.StatusActive, shared.StatusActive).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "name"}).AddRow(7, "reports:read").AddRow(9, "reports:read"))
+
+	held, err := repo.EffectivePermissions(42, 1)
+	require.NoError(t, err)
+	assert.Equal(t, []shared.PermissionRef{{ID: 7, Name: "reports:read"}, {ID: 9, Name: "reports:read"}}, held)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestNewUserRepository(t *testing.T) {
 	db, _ := newMockGormDB(t)
 	repo := NewUserRepository(db)

@@ -1896,7 +1896,7 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 		Name:           "tenant:delete",
 	}
 
-	build := func(db *gorm.DB, held []string) RoleService {
+	build := func(db *gorm.DB, held []shared.PermissionRef) RoleService {
 		role := newRole(1, "support", tenantID)
 		return NewRoleService(db,
 			&mockRoleRepo{findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil }},
@@ -1908,7 +1908,7 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 			&mockRolePermissionRepo{},
 			&mockUserRepo{
 				findByUUIDFn: func(any, ...string) (*User, error) { return roleActorUser(tenantID), nil },
-				effectivePermissionNamesFn: func(int64, int64) ([]string, error) {
+				effectivePermissionsFn: func(int64, int64) ([]shared.PermissionRef, error) {
 					return held, nil
 				},
 			},
@@ -1920,7 +1920,7 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		svc := build(db, []string{"role:permission:create"})
+		svc := build(db, []shared.PermissionRef{{ID: 1, Name: "role:permission:create"}})
 		result, err := svc.AddRolePermissions(context.Background(), uuid.New(), tenantID,
 			[]uuid.UUID{permissionUUID}, UserActor(actorUUID))
 
@@ -1966,11 +1966,27 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 
-		svc := build(db, []string{"role:permission:create", "tenant:delete"})
+		svc := build(db, []shared.PermissionRef{{ID: 1, Name: "role:permission:create"}, {ID: 2, Name: "tenant:delete"}})
 		_, err := svc.AddRolePermissions(context.Background(), uuid.New(), tenantID,
 			[]uuid.UUID{permissionUUID}, UserActor(actorUUID))
 
 		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// IAM-003: names are unique only per API, so another API's same-named
+	// permission does not satisfy this one.
+	t.Run("refuses when only another API's same-named permission is held", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+
+		svc := build(db, []shared.PermissionRef{{ID: 1, Name: "role:permission:create"}, {ID: 99, Name: "tenant:delete"}})
+		_, err := svc.AddRolePermissions(context.Background(), uuid.New(), tenantID,
+			[]uuid.UUID{permissionUUID}, UserActor(actorUUID))
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "tenant:delete")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

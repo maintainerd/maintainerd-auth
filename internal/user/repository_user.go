@@ -57,10 +57,10 @@ type UserRepository interface {
 	FindByPhoneAndTenantID(phone string, tenantID int64) (*User, error)
 	FindSuperAdmin() (*User, error)
 	FindRoles(userID int64) ([]Role, error)
-	// EffectivePermissionNames returns the permission names a user actually holds
-	// in a tenant, through active, non-deleted roles and permissions. It is the
+	// EffectivePermissions returns the permission rows a user actually holds in
+	// a tenant, through active, non-deleted roles and permissions. It is the
 	// authority for "may this actor grant this?".
-	EffectivePermissionNames(userID, tenantID int64) ([]string, error)
+	EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error)
 	// IsTenantOwner reports whether the user is the tenant's owner.
 	IsTenantOwner(userID, tenantID int64) (bool, error)
 	FindRolesPaginated(filter GetUserRolesFilter) (*PaginationResult[Role], error)
@@ -254,11 +254,11 @@ func (r *userRepository) FindBySubAndClientID(sub string, clientID string) (*Use
 	return &user, nil
 }
 
-// EffectivePermissionNames resolves what the actor can actually do in a tenant
+// EffectivePermissions resolves what the actor can actually do in a tenant
 // right now, filtered exactly the way the request auth context is filtered so a
 // deleted or deactivated grant cannot satisfy the escalation guard.
-func (r *userRepository) EffectivePermissionNames(userID, tenantID int64) ([]string, error) {
-	var names []string
+func (r *userRepository) EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
+	var held []shared.PermissionRef
 	err := r.DB().
 		Table("user_roles").
 		Joins("JOIN roles ON roles.role_id = user_roles.role_id").
@@ -267,9 +267,9 @@ func (r *userRepository) EffectivePermissionNames(userID, tenantID int64) ([]str
 		Where("user_roles.user_id = ?", userID).
 		Where("roles.tenant_id = ? AND roles.deleted_at IS NULL AND roles.status = ?", tenantID, shared.StatusActive).
 		Where("permissions.deleted_at IS NULL AND permissions.status = ?", shared.StatusActive).
-		Distinct().
-		Pluck("permissions.name", &names).Error
-	return names, err
+		Distinct("permissions.permission_id AS id", "permissions.name AS name").
+		Scan(&held).Error
+	return held, err
 }
 
 func (r *userRepository) IsTenantOwner(userID, tenantID int64) (bool, error) {

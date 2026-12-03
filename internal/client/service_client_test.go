@@ -3416,13 +3416,27 @@ func TestClientService_AddClientAPIPermissions_EscalationGuard(t *testing.T) {
 
 	t.Run("an actor may attach a permission they already hold", func(t *testing.T) {
 		svc, created := buildSvc(t, true, &mockGrantAuthorityRepo{
-			actorPermissionNamesFn: func(int64, int64) ([]string, error) {
-				return []string{"tenant:delete"}, nil
+			actorPermissionsFn: func(int64, int64) ([]shared.PermissionRef, error) {
+				return []shared.PermissionRef{{ID: 1, Name: "tenant:delete"}}, nil
 			},
 		})
 		require.NoError(t, svc.AddClientAPIPermissions(
 			context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID))
 		assert.True(t, *created)
+	})
+
+	// IAM-003: names are unique only per API, so holding another API's
+	// same-named permission does not satisfy this one.
+	t.Run("a same-named permission of another API does not count", func(t *testing.T) {
+		svc, created := buildSvc(t, false, &mockGrantAuthorityRepo{
+			actorPermissionsFn: func(int64, int64) ([]shared.PermissionRef, error) {
+				return []shared.PermissionRef{{ID: 99, Name: "tenant:delete"}}, nil
+			},
+		})
+		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
+		var forbidden *apperror.ForbiddenError
+		assert.ErrorAs(t, err, &forbidden)
+		assert.False(t, *created)
 	})
 
 	t.Run("an unreadable actor permission set denies the grant", func(t *testing.T) {

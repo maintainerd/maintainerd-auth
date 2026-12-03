@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -187,9 +188,16 @@ func IPWhitelistMiddleware(allowedCIDRs []string) func(http.Handler) http.Handle
 // a managed load balancer that overwrites X-Forwarded-For). It restores the old
 // trust-anything behaviour and is logged as a warning at startup; production
 // refuses to start with it (config.Init).
+//
+// TRUSTED_PROXY_HOPS=N (optional) switches X-Forwarded-For to the hop-count
+// model: the client is the Nth entry from the right, the address the outermost
+// of our N proxies saw. Use it when a trusted CIDR also holds clients (a VPN
+// pool inside the proxy range), where the right-to-left CIDR walk would skip a
+// private client and accept the address it typed.
 var (
 	trustedProxyNets []*net.IPNet
 	trustAllProxies  bool
+	trustedProxyHops int
 	trustedProxyOnce sync.Once
 )
 
@@ -199,6 +207,15 @@ const (
 )
 
 func initTrustedProxies() {
+	trustedProxyHops = 0
+	if raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXY_HOPS")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			trustedProxyHops = n
+			slog.Info("client IP uses the X-Forwarded-For hop count", "hops", n)
+		} else {
+			slog.Error("ignoring invalid TRUSTED_PROXY_HOPS; it must be a positive integer", "value", raw)
+		}
+	}
 	trustAllProxies = strings.EqualFold(strings.TrimSpace(os.Getenv("TRUST_ALL_PROXIES")), "true")
 	if trustAllProxies {
 		slog.Warn("TRUST_ALL_PROXIES is enabled: forwarding headers are accepted from any peer, " +
@@ -282,6 +299,10 @@ func extractClientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 
+	if trustedProxyHops > 0 {
+		return hopCountClientIP(r, remoteIP)
+	}
+
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 		parts := strings.Split(xff, ",")
 		for i := len(parts) - 1; i >= 0; i-- {
@@ -304,6 +325,27 @@ func extractClientIP(r *http.Request) string {
 		return cfip.String()
 	}
 
+	if remoteIP != nil {
+		return remoteIP.String()
+	}
+	return r.RemoteAddr
+}
+
+// hopCountClientIP returns the X-Forwarded-For entry trustedProxyHops from the
+// right: each of our proxies appends the address it saw, so that entry was
+// written by the outermost one and everything left of it is client-supplied.
+// A shorter chain yields its leftmost entry (the Express "trust proxy" count
+// rule); a malformed entry falls back to the peer address.
+func hopCountClientIP(r *http.Request, remoteIP net.IP) string {
+	var parts []string
+	for _, h := range r.Header.Values("X-Forwarded-For") {
+		parts = append(parts, strings.Split(h, ",")...)
+	}
+	if len(parts) > 0 {
+		if ip := net.ParseIP(strings.TrimSpace(parts[max(len(parts)-trustedProxyHops, 0)])); ip != nil {
+			return ip.String()
+		}
+	}
 	if remoteIP != nil {
 		return remoteIP.String()
 	}

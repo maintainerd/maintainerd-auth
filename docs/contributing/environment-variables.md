@@ -42,6 +42,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 | `CORS_ALLOWED_ORIGINS` | (empty) | Comma-separated extra allowed origins. Tenant/client origins are always allowed; wildcard is never combined with credentials. |
 | `TRUST_ALL_PROXIES` | `false` | `true` trusts `X-Forwarded-For` from any hop (local development only). **Startup fails with it in production.** |
 | `TRUSTED_PROXY_CIDRS` | production: loopback only; development: loopback + RFC1918/ULA | Comma-separated CIDRs (or IPs) whose forwarding headers are trusted for client-IP resolution. Set it to your ingress / load-balancer ranges in production, or every client is seen as the proxy's IP. The effective set is logged at startup. |
+| `TRUSTED_PROXY_HOPS` | (unset) | Number of proxies in front of the app. When set, the client IP is the `X-Forwarded-For` entry that many places from the right (the address your outermost proxy saw), instead of the right-to-left walk that skips addresses inside `TRUSTED_PROXY_CIDRS`. Use it when the proxy range also contains clients (for example a VPN pool). Only consulted when the peer is a trusted proxy. |
 | `WEBAUTHN_RP_ID` | (empty) | WebAuthn Relying Party ID (registrable domain). Required only if you enable WebAuthn/passkeys. Every origin under it (all surfaces + tenant subdomains) is allowed automatically — each ceremony's origin is validated against this RP ID at runtime. |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error`. |
 

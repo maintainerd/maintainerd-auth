@@ -178,6 +178,19 @@ func TestGetDummyBcryptHash_Idempotent(t *testing.T) {
 	assert.Equal(t, GetDummyBcryptHash(), GetDummyBcryptHash())
 }
 
+// PLT-004: the unknown-user dummy must run the tenant's KDF, not always bcrypt.
+func TestDummyPasswordHash_UsesTheTenantAlgorithm(t *testing.T) {
+	for _, alg := range []string{"argon2id", "scrypt", "pbkdf2"} {
+		h := DummyPasswordHash(alg)
+		assert.True(t, strings.HasPrefix(string(h), passwordHashEnvelope+alg+"$"), alg)
+		assert.False(t, ComparePassword(h, []byte("wrong")), alg)
+		assert.Equal(t, h, DummyPasswordHash(" "+strings.ToUpper(alg)), "cached and normalized")
+	}
+	assert.True(t, strings.HasPrefix(string(DummyPasswordHash("")), "$2"), "empty means bcrypt")
+	assert.True(t, strings.HasPrefix(string(DummyPasswordHash("bcrypt")), "$2"))
+	assert.Equal(t, GetDummyBcryptHash(), DummyPasswordHash("md5"), "unknown falls back to bcrypt")
+}
+
 func TestHashPassword_PreventsBcrypt72ByteCollision(t *testing.T) {
 	passwordA := []byte(strings.Repeat("a", 72) + "X")
 	passwordB := []byte(strings.Repeat("a", 72) + "Y")

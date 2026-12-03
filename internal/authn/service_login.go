@@ -24,7 +24,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -370,7 +369,8 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		}
 	}
 
-	passwordValid := verifyLoginPassword(user, password, userLookupErr == nil)
+	passwordValid := verifyLoginPassword(user, password, userLookupErr == nil,
+		secpolicy.LoadPasswordPolicy(s.securitySettingRepo, tenantIDForRL).HashAlgorithm)
 
 	// Check if authentication succeeded
 	if !passwordValid || user == nil || user.Password == nil {
@@ -1044,11 +1044,14 @@ func filterMFAMethodsByPolicy(enrolled []string, policyMethods []string) []strin
 	return out
 }
 
-func verifyLoginPassword(user *User, password string, lookupOK bool) bool {
+// verifyLoginPassword compares against the user's hash, or, when there is no
+// usable user, against a dummy in the tenant's hash algorithm so both paths
+// cost the same (PLT-004).
+func verifyLoginPassword(user *User, password string, lookupOK bool, hashAlgorithm string) bool {
 	if lookupOK && user != nil && user.Password != nil {
 		return security.ComparePassword([]byte(*user.Password), []byte(password))
 	}
-	_ = bcrypt.CompareHashAndPassword(security.GetDummyBcryptHash(), []byte(password)) // intentional dummy hash comparison
+	_ = security.ComparePassword(security.DummyPasswordHash(hashAlgorithm), []byte(password))
 	return false
 }
 

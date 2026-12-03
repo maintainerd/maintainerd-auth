@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // ClientRoleAssignRequestDTO submits a role assignment to a client.
@@ -43,7 +44,7 @@ type ClientRoleResponseDTO struct {
 //
 // POST /clients/{client_uuid}/roles
 func (h *ClientHandler) AssignRole(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -100,7 +101,7 @@ func (h *ClientHandler) AssignRole(w http.ResponseWriter, r *http.Request) {
 //
 // DELETE /clients/{client_uuid}/roles/{role_uuid}
 func (h *ClientHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -144,7 +145,7 @@ func (h *ClientHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 //
 // GET /clients/{client_uuid}/roles
 func (h *ClientHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

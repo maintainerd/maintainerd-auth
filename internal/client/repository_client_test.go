@@ -77,7 +77,7 @@ func TestClientRepository_FindByNameAndIdentityProvider(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.name = \$1.*clients\.tenant_id = \$2.*client_identity_providers\.identity_provider_id = \$3.*client_identity_providers\.deleted_at IS NULL.*AND "clients"\."deleted_at" IS NULL`).
+		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.name = \$1.*client_identity_providers\.identity_provider_id = \$2.*client_identity_providers\.deleted_at IS NULL.*clients\.tenant_id = \$3.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("test-client", int64(1), int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, id, 1, "test-client", "active", now, now))
@@ -90,7 +90,7 @@ func TestClientRepository_FindByNameAndIdentityProvider(t *testing.T) {
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.name = \$1.*clients\.tenant_id = \$2.*client_identity_providers\.identity_provider_id = \$3.*client_identity_providers\.deleted_at IS NULL.*AND "clients"\."deleted_at" IS NULL`).
+		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.name = \$1.*client_identity_providers\.identity_provider_id = \$2.*client_identity_providers\.deleted_at IS NULL.*clients\.tenant_id = \$3.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("test-client", int64(1), int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
 		result, err := NewClientRepository(gdb).FindByNameAndIdentityProvider("test-client", 1, 1)
@@ -101,7 +101,7 @@ func TestClientRepository_FindByNameAndIdentityProvider(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.name = \$1.*clients\.tenant_id = \$2.*client_identity_providers\.identity_provider_id = \$3`).
+		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.name = \$1.*client_identity_providers\.identity_provider_id = \$2.*clients\.tenant_id = \$3`).
 			WithArgs("test-client", int64(1), int64(1), 1).
 			WillReturnError(assert.AnError)
 		result, err := NewClientRepository(gdb).FindByNameAndIdentityProvider("test-client", 1, 1)
@@ -330,8 +330,8 @@ func TestClientRepository_FindDefaultByTenantID(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*tenant_id = \$1.*is_default = true.*status = \$2.*AND "clients"\."deleted_at" IS NULL`).
-			WithArgs(int64(1), "active", 1).
+		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*is_default = true.*status = \$1.*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
+			WithArgs("active", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "status", "is_default", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 1, "default-client", "active", true, now, now))
 		mock.ExpectQuery(`SELECT \* FROM "client_identity_providers" WHERE "client_identity_providers"\."client_id" = \$1 AND enabled = \$2.*"client_identity_providers"\."deleted_at" IS NULL`).
@@ -359,8 +359,8 @@ func TestClientRepository_FindDefaultByTenantID(t *testing.T) {
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*tenant_id = \$1.*is_default = true.*status = \$2.*AND "clients"\."deleted_at" IS NULL`).
-			WithArgs(int64(1), "active", 1).
+		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*is_default = true.*status = \$1.*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
+			WithArgs("active", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
 		result, err := NewClientRepository(gdb).FindDefaultByTenantID(1)
 		require.NoError(t, err)
@@ -370,8 +370,8 @@ func TestClientRepository_FindDefaultByTenantID(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*tenant_id = \$1.*is_default = true.*status = \$2`).
-			WithArgs(int64(1), "active", 1).
+		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*is_default = true.*status = \$1.*tenant_id = \$2`).
+			WithArgs("active", int64(1), 1).
 			WillReturnError(assert.AnError)
 		result, err := NewClientRepository(gdb).FindDefaultByTenantID(1)
 		require.Error(t, err)
@@ -572,11 +572,11 @@ func TestClientRepository_FindPaginated(t *testing.T) {
 		isSys := false
 		idpID := int64(5)
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT count\(\*\) FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.tenant_id = \$1.*clients\.status IN \(\$2\).*clients\.is_default = \$3.*clients\.is_system = \$4.*clients\.client_type IN \(\$5\).*client_identity_providers\.identity_provider_id = \$6.*client_identity_providers\.deleted_at IS NULL`).
-			WithArgs(int64(1), "active", true, false, "public", int64(5)).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.status IN \(\$1\).*clients\.is_default = \$2.*clients\.is_system = \$3.*clients\.client_type IN \(\$4\).*client_identity_providers\.identity_provider_id = \$5.*client_identity_providers\.deleted_at IS NULL.*clients\.tenant_id = \$6`).
+			WithArgs("active", true, false, "public", int64(5), int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.tenant_id = \$1.*clients\.status IN \(\$2\).*clients\.is_default = \$3.*clients\.is_system = \$4.*clients\.client_type IN \(\$5\).*client_identity_providers\.identity_provider_id = \$6.*client_identity_providers\.deleted_at IS NULL.*ORDER BY clients\.created_at DESC.*LIMIT \$\d+`).
-			WithArgs(int64(1), "active", true, false, "public", int64(5), 10).
+		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.status IN \(\$1\).*clients\.is_default = \$2.*clients\.is_system = \$3.*clients\.client_type IN \(\$4\).*client_identity_providers\.identity_provider_id = \$5.*client_identity_providers\.deleted_at IS NULL.*clients\.tenant_id = \$6.*ORDER BY clients\.created_at DESC.*LIMIT \$\d+`).
+			WithArgs("active", true, false, "public", int64(5), int64(1), 10).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 5, "test-client", "active", now, now))
 		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE "client_uris"\."client_id" = \$1`).

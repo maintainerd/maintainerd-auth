@@ -103,7 +103,7 @@ func (r *clientRepository) findByUUIDAndTenantID(db *gorm.DB, clientUUID uuid.UU
 		Preload("Branding").
 		Preload("ConnectedProviders.IdentityProvider").
 		Preload("ClientURIs").
-		Where("client_uuid = ? AND tenant_id = ?", clientUUID, tenantID).
+		Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).
 		First(&client).Error
 
 	if err != nil {
@@ -118,7 +118,7 @@ func (r *clientRepository) findByUUIDAndTenantID(db *gorm.DB, clientUUID uuid.UU
 
 func (r *clientRepository) FindByNameAndIdentityProvider(name string, identityProviderID int64, tenantID int64) (*Client, error) {
 	var client Client
-	query := r.DB().Where("clients.name = ? AND clients.tenant_id = ?", name, tenantID)
+	query := r.DB().Where("clients.name = ?", name).Scopes(database.TenantScopeOn("clients", tenantID))
 	if identityProviderID > 0 {
 		query = query.
 			Joins("JOIN client_identity_providers ON client_identity_providers.client_id = clients.client_id").
@@ -174,7 +174,7 @@ func (r *clientRepository) ExistsByIdentifier(identifier string) (bool, error) {
 
 func (r *clientRepository) FindByClientID(clientID string, tenantID int64) (*Client, error) {
 	var client Client
-	err := r.DB().Where("client_id = ? AND tenant_id = ?", clientID, tenantID).First(&client).Error
+	err := r.DB().Where("client_id = ?", clientID).Scopes(database.TenantScope(tenantID)).First(&client).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -187,7 +187,7 @@ func (r *clientRepository) FindByClientID(clientID string, tenantID int64) (*Cli
 func (r *clientRepository) FindAllByTenantID(tenantID int64) ([]Client, error) {
 	var clients []Client
 	err := r.DB().
-		Where("clients.tenant_id = ?", tenantID).
+		Scopes(database.TenantScopeOn("clients", tenantID)).
 		Find(&clients).Error
 	return clients, err
 }
@@ -254,7 +254,7 @@ func (r *clientRepository) FindSystemByTenantIdentifierAndName(tenantIdentifier,
 func (r *clientRepository) FindByNameAndTenantID(name string, tenantID int64) (*Client, error) {
 	var client Client
 	err := r.DB().
-		Where("name = ? AND tenant_id = ?", name, tenantID).
+		Where("name = ?", name).Scopes(database.TenantScope(tenantID)).
 		Preload("Tenant").
 		// Callers create user identities against this client, and an identity
 		// names its provider (migration 030). Without these preloads the
@@ -275,7 +275,7 @@ func (r *clientRepository) FindByNameAndTenantID(name string, tenantID int64) (*
 func (r *clientRepository) FindDefaultByTenantID(tenantID int64) (*Client, error) {
 	var client Client
 	err := r.DB().
-		Where("tenant_id = ? AND is_default = true AND status = ?", tenantID, shared.StatusActive).
+		Where("is_default = true AND status = ?", shared.StatusActive).Scopes(database.TenantScope(tenantID)).
 		Preload("Tenant").
 		Preload("ConnectedProviders", "enabled = ?", true).
 		Preload("ConnectedProviders.IdentityProvider").
@@ -293,7 +293,7 @@ func (r *clientRepository) FindDefaultByTenantID(tenantID int64) (*Client, error
 }
 
 func (r *clientRepository) FindPaginated(filter ClientRepositoryGetFilter) (*PaginationResult[Client], error) {
-	query := r.DB().Model(&Client{}).Where("clients.tenant_id = ?", filter.TenantID)
+	query := r.DB().Model(&Client{}).Scopes(database.TenantScopeOn("clients", filter.TenantID))
 
 	// Filters with LIKE
 	query = database.ApplyILike(query, "clients.name", filter.Name)
@@ -331,7 +331,7 @@ func (r *clientRepository) FindPaginated(filter ClientRepositoryGetFilter) (*Pag
 
 func (r *clientRepository) SetStatusByUUID(clientUUID uuid.UUID, tenantID int64, status string) error {
 	return r.DB().Model(&Client{}).
-		Where("client_uuid = ? AND tenant_id = ?", clientUUID, tenantID).
+		Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
 
@@ -365,7 +365,7 @@ func (r *clientRepository) FindByClientIDAndIdentityProvider(clientID, identityP
 }
 
 func (r *clientRepository) DeleteByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) error {
-	result := r.DB().Where("client_uuid = ? AND tenant_id = ?", clientUUID, tenantID).Delete(&Client{})
+	result := r.DB().Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).Delete(&Client{})
 	if result.Error != nil {
 		return result.Error
 	}

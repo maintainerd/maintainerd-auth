@@ -45,6 +45,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 | `TRUSTED_PROXY_HOPS` | (unset) | Number of proxies in front of the app. When set, the client IP is the `X-Forwarded-For` entry that many places from the right (the address your outermost proxy saw), instead of the right-to-left walk that skips addresses inside `TRUSTED_PROXY_CIDRS`. Use it when the proxy range also contains clients (for example a VPN pool). Only consulted when the peer is a trusted proxy. |
 | `WEBAUTHN_RP_ID` | (empty) | WebAuthn Relying Party ID (registrable domain). Required only if you enable WebAuthn/passkeys. Every origin under it (all surfaces + tenant subdomains) is allowed automatically — each ceremony's origin is validated against this RP ID at runtime. |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error`. |
+| `SMS_GLOBAL_DAILY_LIMIT` | `10000` | Deployment-wide cap on SMS sends per UTC day, across every tenant, on top of each tenant SMS config `daily_send_limit`. Sends past it fail like a tenant budget does. `0` disables it. Counted in Redis (per replica when Redis is down). |
 
 ## Cookies
 

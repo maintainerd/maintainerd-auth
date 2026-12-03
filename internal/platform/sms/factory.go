@@ -89,6 +89,11 @@ func (b *budgetedProvider) Send(ctx context.Context, to, body string) error {
 	if err := security.CheckAndRecordSMSDailyBudget(ctx, b.scope, b.limit); err != nil {
 		return err
 	}
+	// The deployment-wide ceiling bounds the bill when many tenants (or a
+	// tenant with no limit) are pumped at once.
+	if err := security.CheckAndRecordSMSDailyBudget(ctx, "global", config.SMSGlobalDailyLimit); err != nil {
+		return err
+	}
 	return b.Provider.Send(ctx, to, body)
 }
 

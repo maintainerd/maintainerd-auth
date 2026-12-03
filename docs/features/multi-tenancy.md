@@ -46,16 +46,16 @@ Without `?domain`, `GET /tenant` returns the **system tenant** public projection
 
 - **Create** (`tenantService.Create`, `service_tenant.go:173`) — only system-tenant members may call it (enforced in the handler, `handler_tenant.go:447`, and on the gRPC surface). The `name` is validated as a DNS slug and rejected if reserved (below). Inside one transaction it creates the row, runs the per-tenant baseline **seed** (roles, permissions, client, IdP, branding, …) when a seeder is wired, and emits `tenant.created`. Seeding requires a transactional unit of work — the whole tenant is provisioned or not created at all.
 - **Ownership → active** — a new tenant starts `pending` and becomes complete only when its first **owner** is assigned; assigning an owner flips a `pending` tenant to `active` (`service_member.go:143`). Assigning the owner role is reserved to system-tenant administrators and implicitly grants the tenant-wide `super-admin` role (`service_member.go:138`).
-- **Update / SetStatus** (`service_tenant.go:256`, `:342`) — authorized via `CanManageTenant` (member of the target tenant **or** the system tenant). Both rewrite privileged fields (the subdomain `name`, the lifecycle `status`), so both routes require **step-up** (`internal/tenant/routes.go:62`).
+- **Update / SetStatus** (`service_tenant.go:256`, `:342`) — authorized via `CanManageTenant` (member of the target tenant **or** the system tenant), then the owner rule (TEN-003, `authorizeTenantLifecycleChange`, shared by REST and gRPC): changing the subdomain `name` or the `status` (deactivate/reactivate) is an **owner** action; a plain member holding `tenant:update` may still edit `display_name` and `description`. `suspended` and `pending` are platform states: only a system-tenant actor sets them or lifts a suspension, so a suspended tenant cannot reactivate itself. System-tenant actors keep every change. Both routes require **step-up** (`internal/tenant/routes.go:62`).
 - **Delete** (`service_tenant.go:389`) — only system-tenant members; the **system tenant can never be deleted**; the actor must hold system-tenant membership. Deletion soft-deletes the row and runs `DeleteTenantCascade` for tenant-scoped children.
 - **Retention purge** (`internal/tenant/retention.go`) — a background runner hard-deletes soft-deleted **non-system** tenants after a retention period (default 30 days, 24 h interval). The purge runs in one transaction that sets two transaction-local GUCs so the `ON DELETE CASCADE` can pass the append-only audit tables' immutability triggers.
 
 ### Members and roles
 
-`tenant_members` binds a `user_id` to a `tenant_id` with a `role` of `owner`, `admin`, or `member` (CHECK constraint, migration `050`). A live tenant has **at most one owner** (partial unique index `uq_tenant_members_one_owner`).
+`tenant_members` binds a `user_id` to a `tenant_id` with a `role` of `owner`, `admin`, or `member` (CHECK constraint, migration `050`). A live tenant has **at most one owner** (partial unique index `uq_tenant_members_one_owner`). The owner owns the tenant; `admin` and `member` only belong to it (TEN-003). Owner-only actions: rename, (de)activate, member role changes, ownership transfer. System-tenant administrators keep rename, status and role changes for every tenant; tenant deletion stays system-only (`tenant:delete` is a system-only permission).
 
 - Members/owners are always sourced from the **system tenant's shared user pool**; `CreateByUserUUID` refuses a user that lives in another tenant, blocking cross-tenant credential/PII copy (`service_member.go:205`).
-- **Ownership transfer** (`UpdateRole`, `service_member.go:348`) is the only way to change an owner (direct demote/removal is blocked). It atomically demotes the old owner to `member`, revokes their `super-admin`, promotes the target, grants `super-admin`, and emits `tenant.ownership_transferred`. Only the current owner or a system-tenant admin may transfer.
+- **Ownership transfer** (`UpdateRole`, `service_member.go:348`) is the only way to change an owner (direct demote/removal is blocked). It atomically demotes the old owner to `member`, revokes their `super-admin`, promotes the target, grants `super-admin`, and emits `tenant.ownership_transferred`, all in one transaction. Only the **current owner** may transfer (a system-tenant admin assigns the first owner of an ownerless tenant through `POST …/members`, but cannot take ownership from an existing owner), the target must be an existing **active** member of the same tenant, and the system tenant's ownership is not transferable. REST `PATCH …/members/{uuid}/role` with `role=owner` and gRPC `UpdateTenantMemberRole` are both step-up gated.
 - Every member **mutation** route is step-up gated (`routes.go:83`): adding/promoting an owner grants tenant-wide super-admin, and removal strips access — as privileged as a tenant rename.
 
 ### Tenant-scoped runtime settings
@@ -110,12 +110,12 @@ Management (port 8080, JWT + permission middleware, `internal/tenant/routes.go`)
 | `GET /tenants` | `tenant:read` | Listing scoped: system-tenant members see all; others see only their own (`handler_tenant.go:135`) |
 | `GET /tenants/{tenant_uuid}` | `tenant:read` | Non-system caller may only read own tenant |
 | `POST /tenants` | `tenant:create` | System-tenant members only |
-| `PUT /tenants/{tenant_uuid}` | `tenant:update` + **step-up** | |
-| `PUT /tenants/{tenant_uuid}/status` | `tenant:update` + **step-up** | |
+| `PUT /tenants/{tenant_uuid}` | `tenant:update` + **step-up** | Rename/status change: owner or system tenant only |
+| `PUT /tenants/{tenant_uuid}/status` | `tenant:update` + **step-up** | Owner or system tenant; suspend/lift suspension: system tenant only |
 | `DELETE /tenants/{tenant_uuid}` | `tenant:delete` + **step-up** | System-tenant members only; system tenant undeletable |
 | `GET /tenants/{tenant_uuid}/members` | `tenant:read` | |
 | `POST /tenants/{tenant_uuid}/members` | `tenant:update` + **step-up** | Owner role reserved to system-tenant admins |
-| `PATCH /tenants/{tenant_uuid}/members/{tenant_member_uuid}/role` | `tenant:update` + **step-up** | Includes ownership transfer |
+| `PATCH /tenants/{tenant_uuid}/members/{tenant_member_uuid}/role` | `tenant:update` + **step-up** | Owner (or system tenant) only; `role=owner` is the ownership transfer, current owner only |
 | `DELETE /tenants/{tenant_uuid}/members/{tenant_member_uuid}` | `tenant:update` + **step-up** | Owner cannot be removed directly |
 | `GET/PUT /tenant-settings/{rate-limit\|audit\|maintenance}` | `tenant-setting:read` / `:update` | JSONB section per config type |
 | `GET/POST /ip-restriction-rules`, `GET/PUT/DELETE /ip-restriction-rules/{uuid}`, `PATCH …/status` | `ip-restriction-rule:{read,create,update,delete}` | `internal/secpolicy/routes.go` |

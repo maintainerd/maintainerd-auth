@@ -172,3 +172,9 @@ func TestGRPCStepUp_AuditConfigWrite(t *testing.T) {
 	_, gated = grpcStepUpMethods[grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateRateLimitConfig")]
 	assert.False(t, gated)
 }
+
+// TEN-003: member role changes carry the ownership transfer, step-up like REST.
+func TestGRPCStepUp_TenantMemberRoleChange(t *testing.T) {
+	_, gated := grpcStepUpMethods[grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenantMemberRole")]
+	assert.True(t, gated)
+}

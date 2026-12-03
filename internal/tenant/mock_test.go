@@ -85,6 +85,7 @@ type mockTenantMemberService struct {
 	deleteByUUIDFn       func(int64, uuid.UUID) error
 	isUserInTenantFn     func(int64, uuid.UUID) (bool, error)
 	canManageTenantFn    func(int64, uuid.UUID) (bool, error)
+	isTenantOwnerFn      func(int64, int64) (bool, error)
 
 	// lastActorUserID records the acting user the caller passed in, so tests can
 	// assert the actor came from the verified token and not the request body.
@@ -158,6 +159,15 @@ func (m *mockTenantMemberService) IsUserInTenant(_ context.Context, userID int64
 func (m *mockTenantMemberService) CanManageTenant(_ context.Context, userID int64, tenantUUID uuid.UUID) (bool, error) {
 	if m.canManageTenantFn != nil {
 		return m.canManageTenantFn(userID, tenantUUID)
+	}
+	return true, nil
+}
+
+// IsTenantOwner defaults to owner, like CanManageTenant; set isTenantOwnerFn
+// to test the member (non-owner) path.
+func (m *mockTenantMemberService) IsTenantOwner(_ context.Context, userID int64, tenantID int64) (bool, error) {
+	if m.isTenantOwnerFn != nil {
+		return m.isTenantOwnerFn(userID, tenantID)
 	}
 	return true, nil
 }

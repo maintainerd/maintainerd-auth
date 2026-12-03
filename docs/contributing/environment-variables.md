@@ -27,7 +27,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_NAME` | PostgreSQL connection. |
 | `DB_PASSWORD` | PostgreSQL password (loaded via the secret provider). |
 | `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | RS256 token-signing keypair, PEM (loaded via the secret provider). |
-| `APP_ENCRYPTION_KEY` | AES-256 key for encryption-at-rest — **must be exactly 32 bytes** (loaded via the secret provider). |
+| `APP_ENCRYPTION_KEY` | AES-256 key for encryption-at-rest — **must be exactly 32 bytes** (loaded via the secret provider). Generate with `openssl rand -base64 32` and set as `base64:<value>`; production refuses a key made only of printable characters. |
 | `HMAC_SECRET_KEY` | HMAC key for signed URLs (loaded via the secret provider). |
 
 ## Application & networking
@@ -109,7 +109,7 @@ live in env vars or a vault. With the default `env` provider these are plain env
 
 | Variable | Default | Description |
 |---|---|---|
-| `APP_ENCRYPTION_KEYS_PREVIOUS` | (empty) | Comma-separated **decrypt-only** retired 32-byte keys, kept during a rotation until every row is re-encrypted. |
+| `APP_ENCRYPTION_KEYS_PREVIOUS` | (empty) | Comma-separated **decrypt-only** retired 32-byte keys (each may use the `base64:` form), kept during a rotation until every row is re-encrypted. |
 | `JWT_KEY_ID` | `maintainerd-auth-key-1` | `kid` of the `JWT_PRIVATE_KEY` key. Give a replacement key a new `JWT_KEY_ID`: startup fails if the id already names a different key in `signing_keys`. |
 
 ## Control plane (orchestrated deployments only — OFF by default)

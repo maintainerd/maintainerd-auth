@@ -135,7 +135,7 @@ func TestEmailConfigService_Update(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotEmpty(t, existing.PasswordEncrypted)
 		assert.NotEqual(t, "new-secret", existing.PasswordEncrypted)
-		pw, decErr := crypto.DecryptAtRest(existing.PasswordEncrypted)
+		pw, decErr := crypto.DecryptAtRest(existing.PasswordEncrypted, crypto.AtRestContext(crypto.PurposeEmailPassword, existing.TenantID))
 		require.NoError(t, decErr)
 		assert.Equal(t, "new-secret", pw)
 	})
@@ -210,7 +210,7 @@ func TestEmailConfigService_Update(t *testing.T) {
 	t.Run("encrypt password error", func(t *testing.T) {
 		original := crypto.EncryptAtRest
 		t.Cleanup(func() { crypto.EncryptAtRest = original })
-		crypto.EncryptAtRest = func(string) (string, error) { return "", errors.New("encrypt failed") }
+		crypto.EncryptAtRest = func(string, string) (string, error) { return "", errors.New("encrypt failed") }
 		svc := newEmailConfigSvc(&mockEmailConfigRepo{
 			findByTenantIDFn: func(_ int64) (*EmailConfig, error) { return nil, nil },
 		})

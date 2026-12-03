@@ -176,7 +176,7 @@ func TestWebhookEndpointService_Create(t *testing.T) {
 
 	t.Run("encrypt secret error", func(t *testing.T) {
 		original := crypto.EncryptAtRest
-		crypto.EncryptAtRest = func(string) (string, error) {
+		crypto.EncryptAtRest = func(string, string) (string, error) {
 			return "", assert.AnError
 		}
 		t.Cleanup(func() {
@@ -280,7 +280,7 @@ func TestWebhookEndpointService_Update(t *testing.T) {
 
 	t.Run("encrypt secret error", func(t *testing.T) {
 		original := crypto.EncryptAtRest
-		crypto.EncryptAtRest = func(string) (string, error) {
+		crypto.EncryptAtRest = func(string, string) (string, error) {
 			return "", assert.AnError
 		}
 		t.Cleanup(func() {

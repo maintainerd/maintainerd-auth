@@ -20,7 +20,7 @@ func TestInit(t *testing.T) {
 		t.Setenv("APP_FRONTEND_CONSOLE_HOSTNAME", "https://auth.example.com")
 		t.Setenv("JWT_PRIVATE_KEY", "private-key-data")
 		t.Setenv("JWT_PUBLIC_KEY", "public-key-data")
-		t.Setenv("APP_ENCRYPTION_KEY", "12345678901234567890123456789012")
+		t.Setenv("APP_ENCRYPTION_KEY", "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
 		t.Setenv("HMAC_SECRET_KEY", "hmac-secret-data-of-32-bytes-ok!")
 		t.Setenv("DB_HOST", "localhost")
 		t.Setenv("DB_PORT", "5432")
@@ -94,7 +94,11 @@ func TestInit(t *testing.T) {
 		assert.Equal(t, "pass", DBPassword)
 		assert.Equal(t, "authdb", DBName)
 		assert.Equal(t, "disable", DBSSLMode)
-		assert.Equal(t, []byte("12345678901234567890123456789012"), AppEncryptionKey)
+		wantKey := make([]byte, 32)
+		for i := range wantKey {
+			wantKey[i] = byte(i)
+		}
+		assert.Equal(t, wantKey, AppEncryptionKey)
 	})
 
 	t.Run("invalid secret provider", func(t *testing.T) {
@@ -248,6 +252,28 @@ func TestInit(t *testing.T) {
 
 	})
 
+	t.Run("printable APP_ENCRYPTION_KEY refused in production", func(t *testing.T) {
+		saveGlobals(t)
+		setRequiredEnv(t)
+		t.Setenv("APP_ENCRYPTION_KEY", "12345678901234567890123456789012")
+
+		err := Init()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "printable text")
+	})
+
+	t.Run("retired keys accept the base64 form", func(t *testing.T) {
+		saveGlobals(t)
+		setRequiredEnv(t)
+		origPrev := AppEncryptionPreviousKeys
+		t.Cleanup(func() { AppEncryptionPreviousKeys = origPrev })
+		t.Setenv("APP_ENCRYPTION_KEYS_PREVIOUS", "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+
+		require.NoError(t, Init())
+		require.Len(t, AppEncryptionPreviousKeys, 1)
+		assert.Len(t, AppEncryptionPreviousKeys[0], 32)
+	})
+
 	t.Run("APP_ENCRYPTION_KEY wrong size", func(t *testing.T) {
 		saveGlobals(t)
 		setRequiredEnv(t)
@@ -386,4 +412,16 @@ func TestNormalizeIssuer(t *testing.T) {
 	}
 	_, err = normalizeIssuer("http://localhost:8081", "production")
 	assert.Error(t, err, "plain http is for local development only")
+}
+
+// PLT-018: production refuses a typed passphrase as the master key.
+func TestCheckEncryptionKeyMaterial(t *testing.T) {
+	printable := []byte("12345678901234567890123456789012")
+	random := make([]byte, 32)
+	for i := range random {
+		random[i] = byte(i)
+	}
+	assert.Error(t, checkEncryptionKeyMaterial("production", printable))
+	assert.NoError(t, checkEncryptionKeyMaterial("production", random))
+	assert.NoError(t, checkEncryptionKeyMaterial("development", printable), "dev keeps the sample keys")
 }

@@ -267,6 +267,9 @@ func Init() error {
 	if len(AppEncryptionKey) != 32 {
 		return fmt.Errorf("APP_ENCRYPTION_KEY must be 32 bytes (AES-256), got %d", len(AppEncryptionKey))
 	}
+	if err := checkEncryptionKeyMaterial(AppEnv, AppEncryptionKey); err != nil {
+		return err
+	}
 
 	// Retired keys, kept only so data written before a rotation still decrypts.
 	AppEncryptionPreviousKeys = nil
@@ -276,7 +279,12 @@ func Init() error {
 	}
 	if previous != "" {
 		for _, entry := range strings.Split(previous, ",") {
-			key := []byte(strings.TrimSpace(entry))
+			// Same "base64:" form as APP_ENCRYPTION_KEY, so a rotated-out key can be
+			// moved here verbatim.
+			key, decErr := normalizeSecret("APP_ENCRYPTION_KEYS_PREVIOUS", []byte(entry))
+			if decErr != nil {
+				return decErr
+			}
 			if len(key) == 0 {
 				continue
 			}
@@ -463,6 +471,23 @@ func normalizeListenAddr(port string) string {
 // checkTrustAllProxies refuses TRUST_ALL_PROXIES=true in production: it lets any
 // caller pick its own client IP, which defeats every per-IP rate limit and IP
 // restriction (PLT-005). Name the proxies in TRUSTED_PROXY_CIDRS instead.
+// checkEncryptionKeyMaterial refuses, in production, an APP_ENCRYPTION_KEY made
+// only of printable ASCII: that is a typed passphrase, not 32 random bytes, and
+// it holds far less than 256 bits of entropy (PLT-018). Generate one with
+// `openssl rand -base64 32` and set it as base64:<value>. Development keeps
+// accepting the sample keys.
+func checkEncryptionKeyMaterial(appEnv string, key []byte) error {
+	if appEnv != "production" {
+		return nil
+	}
+	for _, b := range key {
+		if b < 0x20 || b > 0x7e {
+			return nil
+		}
+	}
+	return fmt.Errorf("APP_ENCRYPTION_KEY is printable text, not random key material; generate one with: openssl rand -base64 32, set as base64:<value>")
+}
+
 func checkTrustAllProxies(appEnv, value string) error {
 	if appEnv == "production" && strings.EqualFold(strings.TrimSpace(value), "true") {
 		return fmt.Errorf("TRUST_ALL_PROXIES=true is not allowed when APP_ENV=production; set TRUSTED_PROXY_CIDRS to your proxy CIDRs")

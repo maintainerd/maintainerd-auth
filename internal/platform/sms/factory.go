@@ -52,7 +52,7 @@ func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provid
 		// bare base64, so it choked on the envelope's ':' — every send failed with
 		// "invalid base64: illegal base64 data at input byte 2", and no mail or
 		// SMS could ever go out.
-		decrypted, decErr := crypto.DecryptAtRest(token)
+		decrypted, decErr := crypto.DecryptAtRest(token, crypto.AtRestContext(crypto.PurposeSMSAuthToken, cfg.TenantID))
 		if decErr != nil {
 			return nil, fmt.Errorf("sms: decrypt auth token: %w", decErr)
 		}

@@ -194,7 +194,7 @@ func TestAuthenticateClientSecretJWT(t *testing.T) {
 
 	origDecrypt := crypto.DecryptAtRest
 	t.Cleanup(func() { crypto.DecryptAtRest = origDecrypt })
-	crypto.DecryptAtRest = func(ciphertext string) (string, error) {
+	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		switch ciphertext {
 		case secretEncrypted:
 			return secret, nil
@@ -476,7 +476,7 @@ func TestAuthenticateOAuthClient_EmptyClientID(t *testing.T) {
 func TestClientSecretJWTSecrets_DecryptError(t *testing.T) {
 	origDecrypt := crypto.DecryptAtRest
 	t.Cleanup(func() { crypto.DecryptAtRest = origDecrypt })
-	crypto.DecryptAtRest = func(ciphertext string) (string, error) {
+	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		return "", assert.AnError
 	}
 
@@ -493,7 +493,7 @@ func TestClientSecretJWTSecrets_PreviousSecretDecryptError(t *testing.T) {
 	t.Cleanup(func() { crypto.DecryptAtRest = origDecrypt })
 	expireTime := time.Now().Add(time.Hour)
 	callCount := 0
-	crypto.DecryptAtRest = func(ciphertext string) (string, error) {
+	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		callCount++
 		if callCount == 1 {
 			return "valid-secret", nil
@@ -516,7 +516,7 @@ func TestClientSecretJWTSecrets_PreviousSecretDecryptError(t *testing.T) {
 func TestClientSecretJWTSecrets_PreviousSecretEmpty(t *testing.T) {
 	origDecrypt := crypto.DecryptAtRest
 	t.Cleanup(func() { crypto.DecryptAtRest = origDecrypt })
-	crypto.DecryptAtRest = func(ciphertext string) (string, error) {
+	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		return ciphertext, nil
 	}
 
@@ -537,7 +537,7 @@ func TestClientSecretJWTSecrets_PreviousSecretEmpty(t *testing.T) {
 func TestClientSecretJWTSecrets_PreviousSecretExpired(t *testing.T) {
 	origDecrypt := crypto.DecryptAtRest
 	t.Cleanup(func() { crypto.DecryptAtRest = origDecrypt })
-	crypto.DecryptAtRest = func(ciphertext string) (string, error) {
+	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		return "decrypted-" + ciphertext, nil
 	}
 
@@ -561,7 +561,7 @@ func TestAuthenticateClientSecretJWT_DecryptError(t *testing.T) {
 
 	origDecrypt := crypto.DecryptAtRest
 	t.Cleanup(func() { crypto.DecryptAtRest = origDecrypt })
-	crypto.DecryptAtRest = func(ciphertext string) (string, error) {
+	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		return "", assert.AnError
 	}
 
@@ -714,7 +714,7 @@ func TestAuthenticateClientSecretJWT_BadClaims(t *testing.T) {
 
 	origDecrypt := crypto.DecryptAtRest
 	t.Cleanup(func() { crypto.DecryptAtRest = origDecrypt })
-	crypto.DecryptAtRest = func(ciphertext string) (string, error) {
+	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		return secret, nil
 	}
 

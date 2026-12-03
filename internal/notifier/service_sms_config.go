@@ -140,7 +140,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 	}
 
 	if authToken != "" {
-		enc, encErr := crypto.EncryptAtRest(authToken)
+		enc, encErr := crypto.EncryptAtRest(authToken, crypto.AtRestContext(crypto.PurposeSMSAuthToken, config.TenantID))
 		if encErr != nil {
 			span.RecordError(encErr)
 			span.SetStatus(codes.Error, "encrypt sms auth token failed")

@@ -226,7 +226,7 @@ func promoteIDPConfigColumns(idp *IdentityProvider) {
 		idp.ProviderClientID = &s
 	}
 	if v, ok := m["client_secret"].(string); ok && v != "" {
-		if enc, err := crypto.EncryptAtRest(v); err == nil {
+		if enc, err := crypto.EncryptAtRest(v, crypto.AtRestContext(crypto.PurposeIdPClientSecret, idp.TenantID)); err == nil {
 			idp.ProviderClientSecretEncrypted = &enc
 		}
 	}

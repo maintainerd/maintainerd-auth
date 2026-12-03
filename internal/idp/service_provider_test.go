@@ -565,7 +565,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 	t.Run("client secret encryption failure", func(t *testing.T) {
 		orig := crypto.EncryptAtRest
 		defer func() { crypto.EncryptAtRest = orig }()
-		crypto.EncryptAtRest = func(string) (string, error) { return "", errors.New("encrypt failure") }
+		crypto.EncryptAtRest = func(string, string) (string, error) { return "", errors.New("encrypt failure") }
 
 		cfgWithSecret := datatypes.JSON(json.RawMessage(`{"client_secret":"secret"}`))
 		gormDB, mock := newMockGormDB(t)
@@ -898,7 +898,7 @@ func TestIdentityProviderService_Update(t *testing.T) {
 	t.Run("client secret encryption failure", func(t *testing.T) {
 		orig := crypto.EncryptAtRest
 		defer func() { crypto.EncryptAtRest = orig }()
-		crypto.EncryptAtRest = func(string) (string, error) { return "", errors.New("encrypt failure") }
+		crypto.EncryptAtRest = func(string, string) (string, error) { return "", errors.New("encrypt failure") }
 
 		cfgWithSecret := datatypes.JSON(json.RawMessage(`{"client_secret":"secret"}`))
 		gormDB, mock := newMockGormDB(t)

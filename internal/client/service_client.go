@@ -772,7 +772,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		// credential store with no consumer. It is written after
 		// applyConfigToClientColumns because that is what resolves the auth method.
 		if plaintextSecret != "" && newClient.TokenEndpointAuthMethod == TokenAuthMethodClientSecretJWT {
-			secretEncrypted, err := encryptClientSecret(plaintextSecret)
+			secretEncrypted, err := encryptClientSecret(plaintextSecret, crypto.AtRestContext(crypto.PurposeClientSecret, newClient.TenantID))
 			if err != nil {
 				return err
 			}
@@ -999,7 +999,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		// client that has moved OFF client_secret_jwt clears the stale copy.
 		var newEncrypted *string
 		if client.TokenEndpointAuthMethod == TokenAuthMethodClientSecretJWT {
-			enc, err := encryptClientSecret(rawSecret)
+			enc, err := encryptClientSecret(rawSecret, crypto.AtRestContext(crypto.PurposeClientSecret, client.TenantID))
 			if err != nil {
 				return err
 			}

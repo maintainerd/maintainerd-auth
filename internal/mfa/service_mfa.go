@@ -308,7 +308,7 @@ func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TO
 	if secret.Period <= 0 {
 		secret.Period = totpPeriod
 	}
-	enc, encErr := crypto.EncryptAtRest(secret.Secret)
+	enc, encErr := crypto.EncryptAtRest(secret.Secret, totpSecretContext(userID))
 	if encErr != nil {
 		span.RecordError(encErr)
 		span.SetStatus(codes.Error, "totp secret encryption failed")
@@ -354,7 +354,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 		return nil, apperror.NewForbidden("TOTP MFA is not permitted by tenant policy")
 	}
 
-	dec := crypto.SafeDecryptAtRest(record.Secret)
+	dec := crypto.SafeDecryptAtRest(record.Secret, totpSecretContext(record.UserID))
 	digits := digitsFromInt(record.Digits)
 	period := record.Period
 	if period <= 0 {
@@ -437,7 +437,7 @@ func (s *mfaService) VerifyTOTP(ctx context.Context, userID int64, code string) 
 		return false, apperror.NewUnauthorized("too many attempts; try again later")
 	}
 
-	dec := crypto.SafeDecryptAtRest(record.Secret)
+	dec := crypto.SafeDecryptAtRest(record.Secret, totpSecretContext(record.UserID))
 	digits := digitsFromInt(record.Digits)
 	period := record.Period
 	if period <= 0 {

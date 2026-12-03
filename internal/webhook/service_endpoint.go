@@ -148,7 +148,7 @@ func (s *webhookEndpointService) Create(ctx context.Context, tenantID int64, url
 		span.SetStatus(codes.Error, "generate webhook secret failed")
 		return nil, apperror.NewInternal("failed to generate webhook signing secret", secretErr)
 	}
-	encrypted, encErr := crypto.EncryptAtRest(rawSecret)
+	encrypted, encErr := crypto.EncryptAtRest(rawSecret, crypto.AtRestContext(crypto.PurposeWebhookSecret, tenantID))
 	if encErr != nil {
 		span.RecordError(encErr)
 		span.SetStatus(codes.Error, "encrypt webhook secret failed")
@@ -222,7 +222,7 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 			span.SetStatus(codes.Error, "generate webhook secret failed")
 			return nil, apperror.NewInternal("failed to generate webhook signing secret", secretErr)
 		}
-		enc, encErr := crypto.EncryptAtRest(rawSecret)
+		enc, encErr := crypto.EncryptAtRest(rawSecret, crypto.AtRestContext(crypto.PurposeWebhookSecret, ep.TenantID))
 		if encErr != nil {
 			span.RecordError(encErr)
 			span.SetStatus(codes.Error, "encrypt webhook secret failed")

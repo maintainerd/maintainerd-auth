@@ -15,10 +15,10 @@ var testEncryptionKey = []byte{
 }
 
 func TestMain(m *testing.M) {
-	crypto.EncryptAtRest = func(plaintext string) (string, error) {
+	crypto.EncryptAtRest = func(plaintext, _ string) (string, error) {
 		return crypto.EncryptString(plaintext, testEncryptionKey)
 	}
-	crypto.DecryptAtRest = func(ciphertext string) (string, error) {
+	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		return crypto.DecryptString(ciphertext, testEncryptionKey)
 	}
 	os.Exit(m.Run())

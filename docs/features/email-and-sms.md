@@ -118,7 +118,7 @@ There are **no SMTP or SMS provider env vars** — all delivery config lives in 
 | Env | Used by | Purpose |
 |-----|---------|---------|
 | `APP_ENCRYPTION_KEY` | `crypto.EncryptAtRest` / `DecryptAtRest` | Encrypts/decrypts `password_encrypted` and `auth_token_encrypted`. |
-| `APP_ENCRYPTION_KEYS_PREVIOUS` | `crypto.DecryptAtRest` | Retired decrypt-only keys for key rotation (`k1:<key-id>:` envelope selects the right one). |
+| `APP_ENCRYPTION_KEYS_PREVIOUS` | `crypto.DecryptAtRest` | Retired decrypt-only keys for key rotation (the `k2:`/`k1:` `<key-id>` envelope selects the right one). |
 | `AWS_REGION` / standard AWS credential chain | SMS `sns` provider | Region + credentials for `sns.Publish` (since region isn't sourced from the DB row). |
 
 Per-tenant settings (via `PUT /email-config` / `PUT /sms-config`): email — `provider` (`smtp`), `host`, `port`, `username`, `password`, `from_address`, `from_name`, `reply_to`, `encryption`, `logo_url`, `test_mode`; SMS — `provider`, `account_sid`, `auth_token`, `from_number`, `sender_id`, `daily_send_limit`, `test_mode`. Templates (subject/body/message) are managed as their own per-tenant resources and cached in Redis.

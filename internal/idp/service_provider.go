@@ -323,7 +323,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 		identifier := fmt.Sprintf("idp-%s", idSuffix)
 
 		// Encrypt the upstream client secret into the dedicated column.
-		encSecret, encErr := encryptProviderClientSecret(in.ProviderClientSecret)
+		encSecret, encErr := encryptProviderClientSecret(in.ProviderClientSecret, tenant.TenantID)
 		if encErr != nil {
 			return encErr
 		}
@@ -463,7 +463,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 
 		// Preserve the stored secret when the request omits/blanks/redacts it,
 		// otherwise encrypt the newly provided plaintext.
-		encSecret, encErr := preserveProviderClientSecret(in.ProviderClientSecret, idp.ProviderClientSecretEncrypted)
+		encSecret, encErr := preserveProviderClientSecret(in.ProviderClientSecret, idp.ProviderClientSecretEncrypted, idp.TenantID)
 		if encErr != nil {
 			return encErr
 		}

@@ -208,7 +208,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		// Only client_secret_jwt needs the plaintext back (to verify the HMAC),
 		// as on the console path; every other method keeps the hash alone.
 		if tokenEndpointAuthMethod == TokenAuthMethodClientSecretJWT {
-			secretEncrypted, encErr := crypto.EncryptAtRest(rawSecret)
+			secretEncrypted, encErr := crypto.EncryptAtRest(rawSecret, crypto.AtRestContext(crypto.PurposeClientSecret, client.TenantID))
 			if encErr != nil {
 				span.RecordError(encErr)
 				return nil, apperror.NewOAuthServerError("an unexpected error occurred")

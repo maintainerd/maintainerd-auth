@@ -267,3 +267,21 @@ func TestComposeUserDisplayName(t *testing.T) {
 		assert.Equal(t, "Legacy User", composeUserDisplayName(u))
 	})
 }
+
+// OAU-031 / ECO-028: the profile scope returns the OIDC standard name claims.
+func TestOAuthUserInfoHandler_UserInfo_StandardNameClaims(t *testing.T) {
+	last := "Doe"
+	r := httptest.NewRequest(http.MethodGet, "/oauth/userinfo", nil)
+	r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Sub: "s", Scope: "openid profile"})
+	r = middleware.WithAuthContext(r, &authctx.AuthContext{
+		User: &User{UserUUID: uuid.New(), Profile: &Profile{FirstName: "Jane", LastName: &last}},
+	})
+	w := httptest.NewRecorder()
+
+	NewOAuthUserInfoHandler().UserInfo(w, r)
+
+	var resp map[string]any
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
+	assert.Equal(t, "Jane", resp["given_name"])
+	assert.Equal(t, "Doe", resp["family_name"])
+}

@@ -69,8 +69,14 @@ func (h *OAuthUserInfoHandler) UserInfo(w http.ResponseWriter, r *http.Request) 
 	if _, ok := tokenScopes["profile"]; ok {
 		resp.Name = composeUserDisplayName(user)
 		resp.UpdatedAt = user.UpdatedAt.Unix()
-		if user.Profile != nil && user.Profile.ProfileURL != nil {
-			resp.Picture = *user.Profile.ProfileURL
+		if user.Profile != nil {
+			resp.GivenName = user.Profile.FirstName
+			if user.Profile.LastName != nil {
+				resp.FamilyName = *user.Profile.LastName
+			}
+			if user.Profile.ProfileURL != nil {
+				resp.Picture = *user.Profile.ProfileURL
+			}
 		}
 	}
 

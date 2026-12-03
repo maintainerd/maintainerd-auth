@@ -739,6 +739,15 @@ func toClientProto(result *ClientServiceDataResult) *authv1.Client {
 			CreatedAt:          timestamppb.New(result.IdentityProvider.CreatedAt),
 			UpdatedAt:          timestamppb.New(result.IdentityProvider.UpdatedAt),
 		}
+		// The per-connection token-exchange permission lives on the default connection.
+		if result.Connections != nil {
+			for _, c := range *result.Connections {
+				if c.IsDefault && c.IdentityProvider.IdentityProviderUUID == result.IdentityProvider.IdentityProviderUUID {
+					idp.AllowTokenExchange = c.AllowTokenExchange
+					break
+				}
+			}
+		}
 	}
 	var uris []*authv1.ClientURI
 	if result.ClientURIs != nil {

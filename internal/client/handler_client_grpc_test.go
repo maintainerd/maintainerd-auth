@@ -1157,6 +1157,19 @@ func TestClientHelpersFull(t *testing.T) {
 		}
 	})
 
+	t.Run("toClientProto reports the default connection's token-exchange permission", func(t *testing.T) {
+		idp := IdentityProviderServiceDataResult{IdentityProviderUUID: id, Name: "google"}
+		other := IdentityProviderServiceDataResult{IdentityProviderUUID: uuid.New(), Name: "github"}
+		conns := []ClientIdentityProviderServiceDataResult{
+			{IdentityProvider: other, AllowTokenExchange: false},
+			{IdentityProvider: idp, IsDefault: true, AllowTokenExchange: true},
+		}
+		result := &ClientServiceDataResult{ClientUUID: id, IdentityProvider: &idp, Connections: &conns}
+		require.True(t, toClientProto(result).IdentityProvider.GetAllowTokenExchange())
+		conns[1].AllowTokenExchange = false
+		require.False(t, toClientProto(result).IdentityProvider.GetAllowTokenExchange())
+	})
+
 	t.Run("toClientProto with ClientURIs", func(t *testing.T) {
 		uri := ClientURIServiceDataResult{ClientURIUUID: id, URI: "https://example.com", Type: "redirect", CreatedAt: now, UpdatedAt: now}
 		uris := []ClientURIServiceDataResult{uri}

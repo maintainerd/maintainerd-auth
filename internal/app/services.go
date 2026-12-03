@@ -96,6 +96,7 @@ type svcs struct {
 	tenantEventTypeConfigService event.TenantEventTypeConfigService
 	eventRouteService            event.EventRouteService
 	writeGate                    *event.WriteGate
+	amqpClose                    func()
 	relay                        *event.Relay
 	retrier                      *event.BackgroundRetrier
 	retentionRunner              *event.RetentionRunner
@@ -157,7 +158,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// activates the moment RABBITMQ_URL is set — matching the "disables
 	// cleanly when RabbitMQ config is absent" contract.
 	amqpCfg := event.NewAMQPConfigFromEnv()
-	amqpPublish, _, amqpErr := event.ConnectAMQP(ctx, amqpCfg)
+	amqpPublish, amqpClose, amqpErr := event.ConnectAMQP(ctx, amqpCfg)
 	if amqpErr != nil {
 		return nil, fmt.Errorf("init services: amqp: %w", amqpErr)
 	}
@@ -390,6 +391,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		tenantEventTypeConfigService: tenantEventTypeConfigSvc,
 		eventRouteService:            eventRouteSvc,
 		writeGate:                    writeGate,
+		amqpClose:                    amqpClose,
 		relay:                        relay,
 		retrier:                      retrier,
 		retentionRunner:              retentionRunner,

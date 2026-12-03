@@ -117,6 +117,7 @@ type App struct {
 	retrier         *event.BackgroundRetrier
 	retentionRunner *event.RetentionRunner
 	writeGate       *event.WriteGate
+	amqpClose       func() // nil when the broker is disabled
 }
 
 // Shutdown stops the event workers NewApp started (relay first, so no new
@@ -134,6 +135,10 @@ func (a *App) Shutdown() {
 	}
 	if a.writeGate != nil {
 		a.writeGate.Shutdown()
+	}
+	// After the relay: it is the only broker publisher.
+	if a.amqpClose != nil {
+		a.amqpClose()
 	}
 	if a.RedisClient != nil {
 		_ = a.RedisClient.Close()
@@ -244,5 +249,6 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		retrier:                           s.retrier,
 		retentionRunner:                   s.retentionRunner,
 		writeGate:                         s.writeGate,
+		amqpClose:                         s.amqpClose,
 	}, nil
 }

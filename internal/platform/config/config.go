@@ -95,6 +95,10 @@ var (
 	// of each sms_config daily_send_limit (PLT-003). 0 disables it.
 	SMSGlobalDailyLimit int
 
+	// ShutdownDelaySeconds is how long SIGTERM keeps the listeners open after
+	// readiness turns 503, so load balancers stop routing first (PLT-021).
+	ShutdownDelaySeconds int
+
 	// HMAC Secret for signed URLs
 	HMACSecretKey []byte
 
@@ -261,6 +265,7 @@ func Init() error {
 	slog.Info("JWT keys loaded successfully")
 	SecretRefreshPeriodSeconds = parseIntDefault(GetEnvOrDefault("SECRET_REFRESH_PERIOD_SECONDS", "300"), 300)
 	SMSGlobalDailyLimit = parseIntDefault(GetEnvOrDefault("SMS_GLOBAL_DAILY_LIMIT", "10000"), 10000)
+	ShutdownDelaySeconds = parseIntDefault(GetEnvOrDefault("SHUTDOWN_DELAY_SECONDS", "0"), 0)
 
 	// Application encryption key — loaded via the configured secret provider.
 	slog.Info("Loading application encryption key from secret provider")

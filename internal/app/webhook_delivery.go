@@ -170,6 +170,14 @@ func attemptOnce(
 	)
 	cancel()
 
+	if deliveryErr != nil && ctx.Err() != nil {
+		// Aborted by our own shutdown, not by the receiver: reschedule now without
+		// spending an attempt, so another replica picks it up (PLT-021).
+		now := time.Now().UTC()
+		_ = historyRepo.UpdateAttempt(history.DeliveryHistoryID, history.AttemptCount, nil, summary, "interrupted by shutdown", &now, "pending")
+		return
+	}
+
 	if deliveryErr == nil {
 		_ = historyRepo.UpdateAttempt(history.DeliveryHistoryID, attempt, &statusCode, summary, "", nil, "success")
 		_ = endpointRepo.ResetConsecutiveFailures(ep.WebhookEndpointID)

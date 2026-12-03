@@ -3,6 +3,7 @@ package authn
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -166,4 +167,51 @@ func TestResetTokenLogRef_NeverExposesTheToken(t *testing.T) {
 	assert.Len(t, ref, len("reset:")+8)
 
 	assert.Equal(t, "none", resetTokenLogRef(""))
+}
+
+// UIX-101: /login/password-change sets the password and signs the user in with
+// cookies, carrying the factors the login ticket recorded.
+func TestResetPasswordHandler_PasswordChangeLoginPublic(t *testing.T) {
+	body := func() *bytes.Reader {
+		b, _ := json.Marshal(map[string]string{"new_password": "NewPass@1234"})
+		return bytes.NewReader(b)
+	}
+	userUUID := uuid.New()
+
+	t.Run("an emailed reset link (no amr) is not a sign-in", func(t *testing.T) {
+		q := validSignedQuery(t, map[string]string{"client_id": "c1", "token": "tok123"})
+		called := false
+		h := NewResetPasswordHandler(&mockResetPasswordService{resetPasswordFn: func(string, string, *string, *string) (*ResetPasswordResponseDTO, error) {
+			called = true
+			return &ResetPasswordResponseDTO{}, nil
+		}}, &mockLoginService{})
+		r := withSecurityCtx(httptest.NewRequest(http.MethodPost, "/login/password-change?"+q, body()))
+		w := httptest.NewRecorder()
+		h.PasswordChangeLoginPublic(w, r)
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.False(t, called, "the password must not change")
+	})
+
+	t.Run("login ticket: password set, session cookies issued", func(t *testing.T) {
+		q := validSignedQuery(t, map[string]string{"client_id": "c1", "token": "tok123", "amr": "pwd,otp"})
+		var gotAMR []string
+		var gotUser uuid.UUID
+		reset := &mockResetPasswordService{resetPasswordFn: func(string, string, *string, *string) (*ResetPasswordResponseDTO, error) {
+			return &ResetPasswordResponseDTO{Success: true, UserUUID: userUUID}, nil
+		}}
+		h := NewResetPasswordHandler(reset, &mockLoginService{issuePwChangeFn: func(u uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error) {
+			gotUser, gotAMR = u, amr
+			assert.Equal(t, "c1", clientID)
+			return &LoginResponseDTO{AccessToken: "at", RefreshToken: "rt", ExpiresIn: 60}, nil
+		}})
+		r := withSecurityCtx(httptest.NewRequest(http.MethodPost, "/login/password-change?"+q, body()))
+		r.Header.Set("X-Token-Delivery", "cookie")
+		w := httptest.NewRecorder()
+		h.PasswordChangeLoginPublic(w, r)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		assert.Equal(t, userUUID, gotUser)
+		assert.Equal(t, []string{"pwd", "otp"}, gotAMR)
+		assert.NotEmpty(t, w.Result().Cookies(), "cookie mode sets the session cookies")
+		assert.NotContains(t, w.Body.String(), `"rt"`, "no bearer values in the body")
+	})
 }

@@ -5608,6 +5608,40 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+  /login/password-change:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: Finish a forced password change and sign in
+      operationId: authnPasswordChangeLoginPublic
+      description: >-
+        Redeems the signed ticket a login answered with
+        `require_password_change` (query: `client_id`, `token`, `amr`,
+        `expires`, `sig`, exactly as returned in `password_change_params`).
+        Sets the new password with the same policy, history and revocation
+        rules as `/reset-password`, then issues the session carrying the
+        factors the login already proved, so MFA is not asked twice. With
+        `X-Token-Delivery: cookie` the session is set as httpOnly cookies.
+        An emailed reset link (no `amr`) is refused with 400.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_password]
+              properties:
+                new_password:
+                  type: string
+                  format: password
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
   /logout:
     servers:
       - url: http://localhost:8081/api/v1

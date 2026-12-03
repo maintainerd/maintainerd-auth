@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -15,15 +16,56 @@ import (
 
 type ResetPasswordHandler struct {
 	resetPasswordService ResetPasswordService
+	// loginService signs the user in after a forced change (PasswordChangeLoginPublic).
+	loginService LoginService
 }
 
-func NewResetPasswordHandler(resetPasswordService ResetPasswordService) *ResetPasswordHandler {
-	return &ResetPasswordHandler{
-		resetPasswordService: resetPasswordService,
+// NewResetPasswordHandler builds the handler. loginService is optional; without
+// it /login/password-change is not served.
+func NewResetPasswordHandler(resetPasswordService ResetPasswordService, loginService ...LoginService) *ResetPasswordHandler {
+	h := &ResetPasswordHandler{resetPasswordService: resetPasswordService}
+	if len(loginService) > 0 {
+		h.loginService = loginService[0]
 	}
+	return h
 }
 
 func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *http.Request) {
+	response, _, ok := h.resetFromSignedURL(w, r, "/reset-password", false)
+	if ok {
+		resp.Success(w, response, "Password reset successfully")
+	}
+}
+
+// PasswordChangeLoginPublic finishes a forced password change that login
+// answered with require_password_change (AUN-022, UIX-101): it sets the new
+// password exactly as /reset-password does, then issues the session with the
+// factors the login already proved, so the user is not asked for MFA twice.
+// Only a login-issued ticket (signed amr) is accepted; an emailed reset link
+// is not a sign-in.
+func (h *ResetPasswordHandler) PasswordChangeLoginPublic(w http.ResponseWriter, r *http.Request) {
+	if h.loginService == nil {
+		resp.Error(w, http.StatusNotFound, "Not found")
+		return
+	}
+	response, signedParams, ok := h.resetFromSignedURL(w, r, "/login/password-change", true)
+	if !ok {
+		return
+	}
+	tokenResponse, err := h.loginService.IssuePasswordChangeSession(
+		r.Context(), response.UserUUID, signedParams["client_id"], strings.Split(signedParams[passwordChangeTicketAMRParam], ","),
+	)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Password changed; sign in with the new password", err)
+		return
+	}
+	resp.SuccessWithCookies(w, r, tokenResponse, "Password changed")
+}
+
+// resetFromSignedURL validates the signed ticket and body and sets the new
+// password, writing the error response itself when it fails. loginTicket
+// requires the amr parameter only a login-issued ticket carries.
+func (h *ResetPasswordHandler) resetFromSignedURL(w http.ResponseWriter, r *http.Request, endpoint string, loginTicket bool) (*ResetPasswordResponseDTO, map[string]string, bool) {
 	startTime := time.Now()
 
 	// Extract security context
@@ -54,14 +96,14 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
 			RequestID: requestIDStr,
-			Endpoint:  "/reset-password",
+			Endpoint:  endpoint,
 			Method:    r.Method,
 			Timestamp: startTime,
 			Details:   "Invalid signed URL",
 			Severity:  "HIGH",
 		})
 		resp.Error(w, http.StatusBadRequest, "Invalid or expired reset link")
-		return
+		return nil, nil, false
 	}
 
 	// Extract validated parameters from signed URL
@@ -69,20 +111,20 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 	tenantID := signedParams["tenant_id"]
 	urlToken := signedParams["token"]
 
-	if clientID == "" || tenantID != "" || urlToken == "" {
+	if clientID == "" || tenantID != "" || urlToken == "" || (loginTicket && signedParams[passwordChangeTicketAMRParam] == "") {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "reset_password_missing_signed_params",
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
 			RequestID: requestIDStr,
-			Endpoint:  "/reset-password",
+			Endpoint:  endpoint,
 			Method:    r.Method,
 			Timestamp: startTime,
 			Details:   "Missing required parameters in signed URL",
 			Severity:  "HIGH",
 		})
 		resp.Error(w, http.StatusBadRequest, "Invalid reset link parameters")
-		return
+		return nil, nil, false
 	}
 
 	// Parse request body
@@ -93,14 +135,14 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
 			RequestID: requestIDStr,
-			Endpoint:  "/reset-password",
+			Endpoint:  endpoint,
 			Method:    r.Method,
 			Timestamp: startTime,
 			Details:   "Invalid request body",
 			Severity:  "MEDIUM",
 		})
 		resp.BadRequestBody(w)
-		return
+		return nil, nil, false
 	}
 
 	// Validate request
@@ -111,14 +153,14 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
 			RequestID: requestIDStr,
-			Endpoint:  "/reset-password",
+			Endpoint:  endpoint,
 			Method:    r.Method,
 			Timestamp: startTime,
 			Details:   "Request validation failed",
 			Severity:  "MEDIUM",
 		})
 		resp.ValidationError(w, err)
-		return
+		return nil, nil, false
 	}
 
 	// Use token from signed URL (more secure) - no fallback needed for public route
@@ -132,14 +174,14 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
 			RequestID: requestIDStr,
-			Endpoint:  "/reset-password",
+			Endpoint:  endpoint,
 			Method:    r.Method,
 			Timestamp: startTime,
 			Details:   "Rate limit exceeded for password reset",
 			Severity:  "HIGH",
 		})
 		resp.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
-		return
+		return nil, nil, false
 	}
 
 	// Process reset password request
@@ -151,7 +193,7 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 			ClientIP:  clientIPStr,
 			UserAgent: userAgentStr,
 			RequestID: requestIDStr,
-			Endpoint:  "/reset-password",
+			Endpoint:  endpoint,
 			Method:    r.Method,
 			Timestamp: startTime,
 			Details:   "Password reset failed",
@@ -159,7 +201,7 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 		})
 		security.RecordFailedAttempt(token)
 		resp.HandleServiceError(w, r, "Failed to reset password", err)
-		return
+		return nil, nil, false
 	}
 
 	// authevent.Log successful password reset
@@ -169,14 +211,14 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 		ClientIP:  clientIPStr,
 		UserAgent: userAgentStr,
 		RequestID: requestIDStr,
-		Endpoint:  "/reset-password",
+		Endpoint:  endpoint,
 		Method:    r.Method,
 		Timestamp: startTime,
 		Details:   "Password reset completed successfully",
 		Severity:  "INFO",
 	})
 
-	resp.Success(w, response, "Password reset successfully")
+	return response, signedParams, true
 }
 
 // resetTokenLogRef returns a short, non-reversible reference for a reset token.

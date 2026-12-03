@@ -6,24 +6,29 @@ import { FormPasswordField, FormSubmitButton, PasswordRequirements } from "@/com
 import { Button } from "@/components/ui/button"
 import { buildResetPasswordSchema, type ResetPasswordFormData } from "@/lib/validations"
 import { useTenant } from "@/hooks/useTenant"
-import { resetPassword } from "@/services/api/auth"
-import type { ResetPasswordQueryParams } from "@/services/api/auth/types"
+import { useAuth } from "@/hooks/useAuth"
+import { completePasswordChangeLogin } from "@/services/api/auth"
+import type { AccountEntity, ResetPasswordQueryParams } from "@/services/api/auth/types"
 
 interface LoginPasswordChangeStepProps {
-  /** Signed /reset-password ticket returned by the login call. */
+  /** Signed ticket returned by the login call. */
   params: ResetPasswordQueryParams
-  /** Called with the new password once it is set; the caller signs in with it. */
-  onChanged: (newPassword: string) => Promise<void> | void
+  /** The sign-in identifier, so password managers save the new password against it. */
+  identifier: string
+  /** Called once the password is set and the session exists. */
+  onChanged: (account: AccountEntity | null) => void
   /** Return to the username/password form. */
   onCancel: () => void
 }
 
 /**
- * Shown when login answers require_password_change. No session exists yet: the
- * new password is set through the same /reset-password endpoint an emailed
- * link uses (same policy and history checks), then the login continues.
+ * Shown when login answers require_password_change. No session exists yet:
+ * /login/password-change sets the new password under the same policy and
+ * history checks as an emailed reset, then signs in with the factors the login
+ * already proved, so the user is not asked for MFA again (UIX-101).
  */
-export function LoginPasswordChangeStep({ params, onChanged, onCancel }: LoginPasswordChangeStepProps) {
+export function LoginPasswordChangeStep({ params, identifier, onChanged, onCancel }: LoginPasswordChangeStepProps) {
+  const { refreshAccount } = useAuth()
   const passwordConfig = useTenant().getCurrentTenant()?.password_config
   const schema = useMemo(() => buildResetPasswordSchema(passwordConfig), [passwordConfig])
   const [error, setError] = useState<string | null>(null)
@@ -41,12 +46,12 @@ export function LoginPasswordChangeStep({ params, onChanged, onCancel }: LoginPa
   const onSubmit = async (data: ResetPasswordFormData) => {
     setError(null)
     try {
-      await resetPassword({ new_password: data.password }, params)
+      await completePasswordChangeLogin({ new_password: data.password }, params)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to change password. Please sign in again.")
       return
     }
-    await onChanged(data.password)
+    onChanged(await refreshAccount())
   }
 
   return (
@@ -56,6 +61,8 @@ export function LoginPasswordChangeStep({ params, onChanged, onCancel }: LoginPa
         temporary password or asked you to change it, when your password has expired, or when it was found in a
         known data breach.
       </p>
+      {/* Hidden identifier so password managers update the right saved entry. */}
+      <input type="text" name="username" autoComplete="username" value={identifier} readOnly hidden />
       {error && (
         <div
           role="alert"

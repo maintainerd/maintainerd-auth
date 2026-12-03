@@ -109,7 +109,7 @@ func initHandlers(application *Application) *handlers {
 		userSetting:         user.NewUserSettingHandler(application.UserSettingService),
 		invite:              invite.NewInviteHandler(application.InviteService),
 		forgotPassword:      authn.NewForgotPasswordHandler(application.ForgotPasswordService),
-		resetPassword:       authn.NewResetPasswordHandler(application.ResetPasswordService),
+		resetPassword:       authn.NewResetPasswordHandler(application.ResetPasswordService, application.LoginService),
 		emailVerification:   authn.NewEmailVerificationHandler(application.EmailVerificationService),
 		magicLink:           authn.NewMagicLinkHandler(application.MagicLinkService),
 		setup:               setup.NewSetupHandler(application.SetupService),

@@ -320,6 +320,23 @@ export async function resetPassword(
   return response
 }
 
+/**
+ * Finish a forced password change that login answered with
+ * require_password_change, and sign in (UIX-101). The ticket records the
+ * factors the login already proved, so MFA is not asked a second time; the
+ * session arrives as httpOnly cookies.
+ */
+export async function completePasswordChangeLogin(
+  data: ResetPasswordRequest,
+  ticket: ResetPasswordQueryParams,
+): Promise<LoginResponse> {
+  // Every signed parameter goes back verbatim: the signature covers all of them.
+  const params = new URLSearchParams(Object.entries(ticket).filter(([, v]) => v != null) as [string, string][])
+  return post<LoginResponse>(`${API_ENDPOINTS.AUTH.LOGIN_PASSWORD_CHANGE}?${params.toString()}`, data, {
+    headers: TOKEN_DELIVERY_HEADER,
+  })
+}
+
 export interface InviteContextResponse {
   invite_token: string
   email: string

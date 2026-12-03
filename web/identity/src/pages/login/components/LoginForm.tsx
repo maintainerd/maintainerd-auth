@@ -214,8 +214,8 @@ const LoginForm = () => {
         setMfaChallenge({ token: response.challengeToken ?? '', methods: response.allowedMethods ?? [], totpDigits: response.totpDigits ?? 6 })
         return
       }
-      // Password must be changed first — no session yet. Set it with the
-      // returned ticket, then sign in again with the new password.
+      // Password must be changed first — no session yet. The change step sets
+      // it with the returned ticket and signs in.
       if (response.passwordChangeRequired) {
         if (response.passwordChangeParams) {
           setPasswordChange({ identifier: data.email, params: response.passwordChangeParams })
@@ -321,11 +321,8 @@ const LoginForm = () => {
         <AuthPageHeading title="Set a new password" subtitle="Choose a new password to finish signing in." />
         <LoginPasswordChangeStep
           params={passwordChange.params}
-          onChanged={async (newPassword) => {
-            const identifier = passwordChange.identifier
-            setPasswordChange(null)
-            await onSubmit({ email: identifier, password: newPassword })
-          }}
+          identifier={passwordChange.identifier}
+          onChanged={finishLogin}
           onCancel={() => setPasswordChange(null)}
         />
       </div>
@@ -343,7 +340,8 @@ const LoginForm = () => {
           clientId={clientId}
           tenantId={tenantId}
           onVerified={(result) => {
-            // Forced password change comes after MFA: set it, then sign in again.
+            // Forced password change comes after MFA; the change step signs in
+            // without asking for the second factor again.
             if (result.passwordChangeRequired) {
               setMfaChallenge(null)
               if (result.passwordChangeParams) {

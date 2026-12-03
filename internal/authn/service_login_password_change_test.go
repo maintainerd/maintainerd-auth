@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	jwtlib "github.com/golang-jwt/jwt/v5"
 	"net/url"
 	"testing"
 	"time"
@@ -126,4 +127,76 @@ func TestCompleteMFALogin_ForcePasswordChange_IssuesTicketNotTokens(t *testing.T
 	assert.Empty(t, resp.RefreshToken)
 	require.NotNil(t, created)
 	assert.Equal(t, shared.TokenTypePasswordReset, created.TokenType)
+}
+
+// UIX-101: the ticket records the factors already proven, so the forced-change
+// sign-in does not ask for MFA again. Password-only login records pwd; the
+// MFA step records the verified amr.
+func TestPasswordChangeTicket_RecordsProvenFactors(t *testing.T) {
+	initTestJWTKeysService(t)
+	user := &User{UserID: 42, UserUUID: uuid.New(), TenantID: 1, Status: shared.StatusActive}
+	svc := &loginService{userTokenRepo: &mockUserTokenRepo{createFn: func(tok *UserToken) (*UserToken, error) { return tok, nil }}}
+
+	for _, tc := range []struct {
+		amr  []string
+		want string
+	}{{[]string{"pwd"}, "pwd"}, {[]string{"pwd", "otp"}, "pwd,otp"}} {
+		resp, err := svc.passwordChangeRequiredLoginResponse(user, buildActiveClient(), tc.amr)
+		require.NoError(t, err)
+		values := url.Values{}
+		for k, v := range resp.PasswordChangeParams {
+			values.Set(k, v)
+		}
+		signed, err := signedurl.ValidateSignedURL(signedurl.PurposeResetPassword, values)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, signed[passwordChangeTicketAMRParam])
+	}
+}
+
+// UIX-101: after the change the session carries the proven factors: acr=2 when
+// MFA was passed before the change, acr=1 for a password-only account.
+func TestIssuePasswordChangeSession(t *testing.T) {
+	initTestJWTKeysService(t)
+	userUUID := uuid.New()
+	newSvc := func(user *User) LoginService {
+		return NewLoginService(nil,
+			&mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return buildActiveClient(), nil }},
+			nil,
+			&mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
+			&mockUserTokenRepo{},
+			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-42"}, nil }},
+			&mockIdentityProviderRepo{}, &mockAuthEventService{}, nil, nil, platformjwt.Minter{})
+	}
+	active := func() *User {
+		return &User{UserID: 42, UserUUID: userUUID, TenantID: 1, Status: shared.StatusActive}
+	}
+	acrOf := func(t *testing.T, res *LoginResponseDTO) any {
+		claims := jwtlib.MapClaims{}
+		_, _, err := jwtlib.NewParser().ParseUnverified(res.AccessToken, claims)
+		require.NoError(t, err)
+		return claims["acr"]
+	}
+
+	t.Run("mfa proven before the change gives acr 2", func(t *testing.T) {
+		res, err := newSvc(active()).IssuePasswordChangeSession(context.Background(), userUUID, "test-client", []string{"pwd", "otp"})
+		require.NoError(t, err)
+		assert.Equal(t, "2", acrOf(t, res))
+	})
+	t.Run("password only gives acr 1", func(t *testing.T) {
+		res, err := newSvc(active()).IssuePasswordChangeSession(context.Background(), userUUID, "test-client", []string{"pwd"})
+		require.NoError(t, err)
+		assert.Equal(t, "1", acrOf(t, res))
+	})
+	t.Run("still flagged is refused", func(t *testing.T) {
+		u := active()
+		u.ForcePasswordChange = true
+		_, err := newSvc(u).IssuePasswordChangeSession(context.Background(), userUUID, "test-client", []string{"pwd"})
+		require.Error(t, err)
+	})
+	t.Run("inactive is refused", func(t *testing.T) {
+		u := active()
+		u.Status = "inactive"
+		_, err := newSvc(u).IssuePasswordChangeSession(context.Background(), userUUID, "test-client", []string{"pwd"})
+		require.Error(t, err)
+	})
 }

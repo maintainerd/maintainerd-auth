@@ -172,6 +172,8 @@ export interface ResetPasswordQueryParams {
   expires: string
   sig: string
   token: string
+  /** Factors a login already proved; only on a login-issued ticket. */
+  amr?: string
 }
 
 export type ResetPasswordResponse = ApiResponse

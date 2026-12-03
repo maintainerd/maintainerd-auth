@@ -50,6 +50,7 @@ type LoginService interface {
 	FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, identityProviderID int64, upstreamSID string) (*LoginResponseDTO, error)
 	IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error)
 	IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error)
+	IssuePasswordChangeSession(ctx context.Context, userUUID uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error)
 	EnforcePhoneVerification(ctx context.Context, user *User, tenantID int64) error
 	SMSMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 }
@@ -169,12 +170,18 @@ func findLoginUser(repo UserRepository, usernameOrEmail string, tenantID int64) 
 // out; the user is on the change screen right now, so minutes are enough.
 const passwordChangeTicketTTL = 10 * time.Minute
 
+// passwordChangeTicketAMRParam is the signed ticket parameter recording the
+// factors this login already proved. Only a login-issued ticket carries it, so
+// an emailed reset link can never be redeemed at /login/password-change.
+const passwordChangeTicketAMRParam = "amr"
+
 // passwordChangeRequiredLoginResponse still issues no session or credential.
 // It mints a short-lived password-reset ticket, signed exactly as an emailed
 // reset link, so the client can finish the change through the existing public
-// /reset-password endpoint (policy, history, flag clear, session revocation)
-// and then sign in again. Without it the forced change was a dead end.
-func (s *loginService) passwordChangeRequiredLoginResponse(user *User, client *Client) (*LoginResponseDTO, error) {
+// /reset-password endpoint (policy, history, flag clear, session revocation),
+// or through /login/password-change, which also signs the user in with the
+// factors already proven (amr) instead of asking for them a second time.
+func (s *loginService) passwordChangeRequiredLoginResponse(user *User, client *Client, amr []string) (*LoginResponseDTO, error) {
 	if client == nil || client.Identifier == nil || *client.Identifier == "" {
 		return nil, apperror.NewInternal("cannot issue password change ticket: client has no identifier", nil)
 	}
@@ -188,7 +195,7 @@ func (s *loginService) passwordChangeRequiredLoginResponse(user *User, client *C
 	}); err != nil {
 		return nil, apperror.NewInternal("failed to create password change ticket", err)
 	}
-	signed, err := signedurl.GenerateSignedURL(signedurl.PurposeResetPassword, "", map[string]string{"token": ticket, "client_id": *client.Identifier}, passwordChangeTicketTTL)
+	signed, err := signedurl.GenerateSignedURL(signedurl.PurposeResetPassword, "", map[string]string{"token": ticket, "client_id": *client.Identifier, passwordChangeTicketAMRParam: strings.Join(amr, ",")}, passwordChangeTicketTTL)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to sign password change ticket", err)
 	}
@@ -468,7 +475,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	}
 
 	if user.ForcePasswordChange {
-		return s.passwordChangeRequiredLoginResponse(user, client)
+		return s.passwordChangeRequiredLoginResponse(user, client, []string{platformjwt.AMRPassword})
 	}
 
 	// Record threat success after successful authentication.
@@ -1068,6 +1075,34 @@ func (s *loginService) IssueRecoveryCodeSession(ctx context.Context, sub string,
 	return s.generateTokenResponseWithAuth(ctx, sub, user, client, []string{platformjwt.AMRPassword, platformjwt.AMRMFA}, platformjwt.ACRLevel2)
 }
 
+// IssuePasswordChangeSession signs the user in after a forced password change
+// redeemed a login-issued ticket (AUN-022, UIX-101). The ticket recorded the
+// factors the login already proved, so the session carries them and the user
+// is not asked for MFA a second time; the change itself has already revoked the
+// old sessions and trusted devices.
+func (s *loginService) IssuePasswordChangeSession(ctx context.Context, userUUID uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error) {
+	client, err := resolvePublicClient(ctx, s.tenants, s.clientRepo, &clientID, nil)
+	if err != nil || client == nil || client.Status != shared.StatusActive {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	user, err := s.userRepo.FindByUUID(userUUID)
+	if err != nil || user == nil || user.Status != shared.StatusActive || user.ForcePasswordChange {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	if len(amr) == 0 {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	identity, err := s.ensureUserIdentityForClient(ctx, user, client)
+	if err != nil {
+		return nil, err
+	}
+	acr := platformjwt.ACRLevel1
+	if len(amr) > 1 {
+		acr = platformjwt.ACRLevel2
+	}
+	return s.generateTokenResponseWithAuth(ctx, identity.Sub, user, client, amr, acr)
+}
+
 // hasPrimaryMFAFactor reports whether the enrolled list contains a primary
 // factor (anything other than backup_code). Backup codes are recovery-only and
 // never keep MFA active on their own.
@@ -1439,7 +1474,7 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 	// Password login deferred a forced change until after this second factor;
 	// still no session, only the change ticket.
 	if primaryAMR == "" && user.ForcePasswordChange {
-		return s.passwordChangeRequiredLoginResponse(user, client)
+		return s.passwordChangeRequiredLoginResponse(user, client, amr)
 	}
 	identity, err := s.ensureUserIdentityForClient(ctx, user, client)
 	if err != nil {

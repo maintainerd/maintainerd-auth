@@ -119,7 +119,7 @@ Resend and revoke are **idempotent under races**: the status predicate lives in 
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `self_registration_enabled` | `true` | Allow `POST /register`; `false` = invite-only |
+| `self_registration_enabled` | `true` (`false` for the root tenant, whose system clients are also seeded with `allow_registration=false`; MTN-010) | Allow `POST /register`; `false` = invite-only |
 | `require_email_verification` | `true` | Account stays `pending` until email is verified (unless auto-confirm) |
 | `require_phone_verification` | `false` | Phone is mandatory at registration |
 | `allowed_email_domains` | `[]` | If non-empty, email domain must match (exact or `*.domain`); **self-signup only** |

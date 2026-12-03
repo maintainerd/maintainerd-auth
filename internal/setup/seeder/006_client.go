@@ -57,17 +57,23 @@ func SeedClients(db *gorm.DB, tenantID int64, identityProviderID int64) error {
 	if err != nil {
 		return fmt.Errorf("failed to generate identity identifier: %w", err)
 	}
+	// MTN-010: the root tenant is for platform IT, so its public surfaces do not
+	// take self-sign-up by default (like Keycloak's master realm). Regular
+	// tenants keep the column default (open). Set on create only, so an
+	// operator's later choice survives re-provisioning.
+	allowRegistration := boolPtr(!tenantIsSystem)
 
 	clients := []model.Client{
 		{
-			ClientUUID:  uuid.New(),
-			TenantID:    tenantID,
-			Name:        shared.SystemClientNameAuthConsole,
-			DisplayName: "Maintainerd Auth Console",
-			ClientType:  shared.ClientTypeSPA,
-			Domain:      strPtr(consoleHostName),
-			Identifier:  strPtr(consoleID),
-			SecretHash:  nil, // public client (TokenAuthMethodNone) — no secret
+			ClientUUID:        uuid.New(),
+			TenantID:          tenantID,
+			Name:              shared.SystemClientNameAuthConsole,
+			DisplayName:       "Maintainerd Auth Console",
+			ClientType:        shared.ClientTypeSPA,
+			Domain:            strPtr(consoleHostName),
+			Identifier:        strPtr(consoleID),
+			AllowRegistration: allowRegistration,
+			SecretHash:        nil, // public client (TokenAuthMethodNone) — no secret
 			Config: datatypes.JSON([]byte(`{
 				"grant_types": ["authorization_code", "refresh_token"],
 				"response_type": "code",
@@ -85,14 +91,15 @@ func SeedClients(db *gorm.DB, tenantID int64, identityProviderID int64) error {
 			UpdatedAt:               time.Now(),
 		},
 		{
-			ClientUUID:  uuid.New(),
-			TenantID:    tenantID,
-			Name:        shared.SystemClientNameAuthIdentity,
-			DisplayName: "Maintainerd Auth Identity",
-			ClientType:  shared.ClientTypeSPA,
-			Domain:      strPtr(identityHostName),
-			Identifier:  strPtr(identityID),
-			SecretHash:  nil, // public client (TokenAuthMethodNone) — no secret
+			ClientUUID:        uuid.New(),
+			TenantID:          tenantID,
+			Name:              shared.SystemClientNameAuthIdentity,
+			DisplayName:       "Maintainerd Auth Identity",
+			ClientType:        shared.ClientTypeSPA,
+			Domain:            strPtr(identityHostName),
+			Identifier:        strPtr(identityID),
+			AllowRegistration: allowRegistration,
+			SecretHash:        nil, // public client (TokenAuthMethodNone) — no secret
 			Config: datatypes.JSON([]byte(`{
 				"grant_types": ["authorization_code", "refresh_token"],
 				"response_type": "code",

@@ -10,10 +10,6 @@ const (
 
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
-	"internal/authevent/handler_event.go: CountByType",
-	"internal/authevent/handler_event.go: Export",
-	"internal/authevent/handler_event.go: Get",
-	"internal/authevent/handler_event.go: GetAll",
 	"internal/authn/handler_account_link.go: Confirm",
 	"internal/client/handler_client.go: AddAPIPermissions",
 	"internal/client/handler_client.go: AddAPIs",
@@ -210,15 +206,11 @@ var handlerAuthTenantAllowList = []string{
 var repositoryUnscopedAllowList = map[string]string{
 	"internal/auditlog/repository_management_audit_log.go: managementAuditLogRepository.Create":                                  pending,
 	"internal/auditlog/repository_management_audit_log.go: managementAuditLogRepository.FindByUUIDAndTenantID":                   pending,
-	"internal/authevent/repository_event.go: authEventRepository.CountByEventType":                                               pending,
 	"internal/authevent/repository_event.go: authEventRepository.CreateOrUpdate":                                                 pending,
 	"internal/authevent/repository_event.go: authEventRepository.DeleteByID":                                                     pending,
 	"internal/authevent/repository_event.go: authEventRepository.DeleteByUUID":                                                   pending,
 	"internal/authevent/repository_event.go: authEventRepository.DeleteExpiredByAuditConfig":                                     pending,
 	"internal/authevent/repository_event.go: authEventRepository.DeleteOlderThan":                                                pending,
-	"internal/authevent/repository_event.go: authEventRepository.FindByDateRange":                                                pending,
-	"internal/authevent/repository_event.go: authEventRepository.FindByUUIDAndTenantID":                                          pending,
-	"internal/authevent/repository_event.go: authEventRepository.FindPaginated":                                                  pending,
 	"internal/authevent/repository_event.go: authEventRepository.UpdateByID":                                                     pending,
 	"internal/authevent/repository_event.go: authEventRepository.UpdateByUUID":                                                   pending,
 	"internal/authn/repository_account_link_request.go: accountLinkRequestRepository.DeleteExpired":                              pending,

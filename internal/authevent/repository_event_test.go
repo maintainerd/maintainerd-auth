@@ -53,12 +53,12 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 	eventUUID := uuid.New()
 
 	// Tenant-scoped exact count runs FIRST (before keyset pagination).
-	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE tenant_id = \$1 AND actor_user_id = \$2 AND target_user_id = \$3 AND category = \$4 AND event_type ILIKE \$5 AND severity = \$6 AND result = \$7 AND created_at >= \$8 AND created_at <= \$9`).
-		WithArgs(tenantID, actorID, targetID, category, eventType+"%", severity, resultValue, from, to).
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9`).
+		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
-	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 AND actor_user_id = \$2 AND target_user_id = \$3 AND category = \$4 AND event_type ILIKE \$5 AND severity = \$6 AND result = \$7 AND created_at >= \$8 AND created_at <= \$9 ORDER BY auth_event_id DESC LIMIT \$10`).
-		WithArgs(tenantID, actorID, targetID, category, eventType+"%", severity, resultValue, from, to, 11).
+	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 ORDER BY auth_event_id DESC LIMIT \$10`).
+		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID, 11).
 		WillReturnRows(authEventRows().AddRow(1, eventUUID, tenantID, "10.0.0.1", category, eventType, severity, resultValue, []byte(`{}`), to))
 
 	repo := NewAuthEventRepository(db)
@@ -136,8 +136,8 @@ func TestAuthEventRepository_FindByDateRange(t *testing.T) {
 	to := time.Now().UTC()
 	eventUUID := uuid.New()
 
-	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 AND created_at BETWEEN \$2 AND \$3 ORDER BY created_at DESC`).
-		WithArgs(int64(1), from, to).
+	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE \(created_at BETWEEN \$1 AND \$2\) AND tenant_id = \$3 ORDER BY created_at DESC`).
+		WithArgs(from, to, int64(1)).
 		WillReturnRows(authEventRows().AddRow(1, eventUUID, 1, "10.0.0.1", AuthEventCategoryAuthn, AuthEventTypeLoginSuccess, AuthEventSeverityInfo, AuthEventResultSuccess, []byte(`{}`), to))
 
 	events, err := NewAuthEventRepository(db).FindByDateRange(1, from, to)

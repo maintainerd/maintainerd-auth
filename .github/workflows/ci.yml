@@ -128,6 +128,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    # An empty database for the opt-in real-DB unit tests (MIGCHECK_DSN): the
+    # migration set from scratch, every GORM projection against the migrated
+    # schema (TST-011 case 1), and the tenant/audit retention queries. Without
+    # it those tests skip everywhere.
+    services:
+      migcheck:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: migcheck
+          POSTGRES_PASSWORD: migcheck
+          POSTGRES_DB: migcheck
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U migcheck -d migcheck"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,6 +167,17 @@ jobs:
 
       - name: Run integration tests
         run: make test-integration
+
+      - name: Schema and real-DB unit tests (fresh migrations, projections vs schema)
+        env:
+          MIGCHECK_DSN: "host=127.0.0.1 port=5433 user=migcheck password=migcheck dbname=migcheck sslmode=disable"
+        run: |
+          out=$(go test -p 1 -count=1 -v ./internal/platform/runner/ ./internal/tenant/ ./internal/auditlog/ 2>&1) || { echo "$out"; exit 1; }
+          echo "$out" | grep -E '^(ok|FAIL|--- FAIL)'
+          if echo "$out" | grep -q 'MIGCHECK_DSN not set'; then
+            echo "::error::a real-DB test skipped although MIGCHECK_DSN is set"
+            exit 1
+          fi
 
   # ─────────────────────────────────────────────────────────────────────────────
   # E2E — relying-party, hosted-login and machine flows against the production

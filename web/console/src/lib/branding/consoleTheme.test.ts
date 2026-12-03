@@ -290,6 +290,22 @@ describe("console theme runtime", () => {
     expect(vars?.["--sidebar-primary-foreground"]).toBe(expected)
   })
 
+  it.each([
+    [{ mode: "dark" }, "dark"],
+    [{ mode: "light", colors: { appBackground: "#0d1117" } }, "light"],
+    [{ colors: { appBackground: "#0d1117" } }, "dark"],
+    [{ colors: { appBackground: "#f6f7f9" } }, "light"],
+  ])("sets .dark and color-scheme from the theme mode %j (UIX-205)", (metadata, mode) => {
+    applyConsoleTheme(branding(metadata))
+    const root = document.documentElement
+    expect(root.classList.contains("dark")).toBe(mode === "dark")
+    expect(root.style.getPropertyValue("color-scheme")).toBe(mode)
+
+    clearConsoleTheme()
+    expect(root.classList.contains("dark")).toBe(false)
+    expect(root.style.getPropertyValue("color-scheme")).toBe("")
+  })
+
   it("activates only when bootstrap branding exists and clears back to hardcoded fallback", () => {
     applyConsoleTheme(branding({ colors: { topPanelBackground: "#010203" } }, "Tenant Name"))
 

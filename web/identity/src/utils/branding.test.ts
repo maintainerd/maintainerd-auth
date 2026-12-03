@@ -236,6 +236,22 @@ describe('applyBranding', () => {
     expect(document.documentElement.style.getPropertyValue('--sidebar-primary-foreground')).toBe(expected)
   })
 
+  it.each([
+    [{ mode: 'dark' }, 'dark'],
+    [{ mode: 'light', colors: { appBackground: '#0d1117' } }, 'light'],
+    [{ colors: { appBackground: '#0d1117' } }, 'dark'],
+    [{ colors: { appBackground: '#f6f7f9' } }, 'light'],
+  ] as const)('sets .dark and color-scheme from the theme mode %j, and cleanup restores light (UIX-205)', (metadata, mode) => {
+    const root = document.documentElement
+    const cleanup = applyBranding({ layout: 'centered', company_name: 'Acme', metadata } as never)
+    expect(root.classList.contains('dark')).toBe(mode === 'dark')
+    expect(root.style.getPropertyValue('color-scheme')).toBe(mode)
+
+    cleanup()
+    expect(root.classList.contains('dark')).toBe(false)
+    expect(root.style.getPropertyValue('color-scheme')).toBe('')
+  })
+
   it('ignores unsafe or malformed theme values', () => {
     applyBranding(
       { primary: 'url(https://example.test/pixel)', appBackground: 'red; color: transparent' },

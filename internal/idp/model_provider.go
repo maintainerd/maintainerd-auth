@@ -17,7 +17,7 @@ type IdentityProvider struct {
 	DisplayName          string    `gorm:"column:display_name"`
 	Provider             string    `gorm:"column:provider"`
 	ProviderType         string    `gorm:"column:provider_type"`
-	Identifier           string    `gorm:"column:identifier"`
+	Identifier           string    `gorm:"column:identifier;serializer:nullempty"`
 	// Security-critical and queried fields promoted out of the config JSONB blob.
 	// Issuer and ProviderClientID are columns (indexed; issuer is unique where set).
 	// ProviderClientSecretEncrypted holds the upstream OAuth2 client secret

@@ -34,7 +34,7 @@ type OAuthDeviceCode struct {
 	Audience *string `gorm:"column:audience"`
 	// UserID is set once the user approves the request at the verification URI.
 	UserID   *int64         `gorm:"column:user_id"`
-	AuthACR  string         `gorm:"column:auth_acr"`
+	AuthACR  string         `gorm:"column:auth_acr;serializer:nullempty"`
 	AuthAMR  datatypes.JSON `gorm:"column:auth_amr;type:jsonb;default:'[]'"`
 	Status   string         `gorm:"column:status;not null;default:'pending'"`
 	Interval int            `gorm:"column:interval;not null;default:5"`

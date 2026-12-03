@@ -17,8 +17,10 @@ CREATE TABLE IF NOT EXISTS webhook_delivery_history (
     tenant_id               BIGINT NOT NULL,
     attempt_count           INTEGER NOT NULL DEFAULT 1,
     response_status         INTEGER,
-    response_summary        TEXT,
-    error_reason            TEXT,
+    -- DAT-017: optional text is NOT NULL DEFAULT '' (the Go models are non-pointer
+    -- strings), so '' is the one spelling of "not set".
+    response_summary        TEXT NOT NULL DEFAULT '',
+    error_reason            TEXT NOT NULL DEFAULT '',
     next_retry_time         TIMESTAMPTZ,
     final_status            VARCHAR(20) NOT NULL DEFAULT 'pending',
     is_replay               BOOLEAN NOT NULL DEFAULT false,

@@ -14,11 +14,13 @@ CREATE TABLE IF NOT EXISTS webhook_endpoints (
     webhook_endpoint_uuid   UUID NOT NULL UNIQUE,
     tenant_id               BIGINT NOT NULL,
     url                     VARCHAR(2048) NOT NULL,
-    secret_encrypted        TEXT,
+    -- DAT-017: optional text is NOT NULL DEFAULT '' (the Go models are non-pointer
+    -- strings), so '' is the one spelling of "not set".
+    secret_encrypted        TEXT NOT NULL DEFAULT '',
     subscribe_all           BOOLEAN NOT NULL DEFAULT false,
     max_retries             INTEGER NOT NULL DEFAULT 3,
     timeout_seconds         INTEGER NOT NULL DEFAULT 30,
-    description             TEXT,
+    description             TEXT NOT NULL DEFAULT '',
     metadata                JSONB NOT NULL DEFAULT '{}',
     status                  VARCHAR(20) NOT NULL DEFAULT 'active',
     consecutive_failures    INTEGER NOT NULL DEFAULT 0,

@@ -40,7 +40,51 @@ var projectionDebt = map[string]string{}
 // deleted_at scope and soft-deleted rows leak back into live flows.
 func TestProjectionsMatchSchema(t *testing.T) {
 	db := freshMigratedDB(t)
-	models := []any{
+	models := projectionModels()
+	deletedAtType := reflect.TypeOf(gorm.DeletedAt{})
+	for _, m := range models {
+		name := strings.TrimPrefix(reflect.TypeOf(m).String(), "*")
+		s, err := schema.Parse(m, &sync.Map{}, db.NamingStrategy)
+		if err != nil {
+			if projectionDebt[name+".parse"] == "" {
+				t.Errorf("parse %s: %v", name, err)
+			}
+			continue
+		}
+		var cols []string
+		if err := db.Raw(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?`, s.Table).
+			Scan(&cols).Error; err != nil || len(cols) == 0 {
+			t.Errorf("%s: table %q not found (%v)", name, s.Table, err)
+			continue
+		}
+		have := map[string]bool{}
+		for _, c := range cols {
+			have[c] = true
+		}
+		for _, f := range s.Fields {
+			// Read-only (`->`) fields are filled by a join, not stored here.
+			if f.DBName == "" || (!f.Creatable && !f.Updatable) {
+				continue
+			}
+			if !have[f.DBName] && projectionDebt[name+"."+f.DBName] == "" {
+				t.Errorf("%s maps %s.%s, which does not exist", name, s.Table, f.DBName)
+			}
+		}
+		if have["deleted_at"] && projectionDebt[name+".DeletedAt"] == "" {
+			ok := false
+			for _, f := range s.Fields {
+				ok = ok || f.FieldType == deletedAtType
+			}
+			if !ok {
+				t.Errorf("%s maps soft-delete table %s without DeletedAt", name, s.Table)
+			}
+		}
+	}
+}
+
+// projectionModels is every struct with a TableName() outside tests.
+func projectionModels() []any {
+	return []any{
 		&auditlog.ManagementAuditLog{},
 		&authevent.AuthEvent{},
 		&authn.AccountLinkRequest{},
@@ -173,42 +217,71 @@ func TestProjectionsMatchSchema(t *testing.T) {
 		&webhook.WebhookEndpoint{},
 		&webhook.WebhookEndpointEvent{},
 	}
-	deletedAtType := reflect.TypeOf(gorm.DeletedAt{})
-	for _, m := range models {
+}
+
+// nullabilityAllowed lists the deliberate mismatches between a column's
+// nullability and its Go field (DAT-017). A non-pointer string on a nullable
+// column must carry `serializer:nullempty` (absent is NULL) or the column must
+// be NOT NULL DEFAULT ”. Never add an entry to silence a new mismatch.
+var nullabilityAllowed = map[string]string{
+	// Tri-state request flags: nil means "use the column default" on create
+	// (client/model_client.go documents each); the column itself is NOT NULL.
+	"authn.Client.RequirePKCE":                       "tri-state create flag",
+	"oauth.Client.RequirePKCE":                       "tri-state create flag",
+	"client.Client.AllowRegistration":                "tri-state create flag",
+	"client.Client.AllowMagicLink":                   "tri-state create flag",
+	"client.Client.RequireConsent":                   "tri-state create flag",
+	"client.Client.RequirePKCE":                      "tri-state create flag",
+	"client.ClientIdentityProvider.Enabled":          "tri-state create flag",
+	"federation.WorkloadIdentityFederation.IsActive": "tri-state create flag",
+	// autoUpdateTime fills it on every write; the pointer is never written nil.
+	"authn.UserToken.UpdatedAt": "autoUpdateTime",
+	"user.UserToken.UpdatedAt":  "autoUpdateTime",
+	// default:'' tag: nil inserts the column default and leaves it unchanged on
+	// a struct Updates; the API carries an optional description.
+	"iam.Policy.Description": "optional on update, default '' on create",
+}
+
+// TestProjectionNullabilityMatchesSchema fails when a nullable column is
+// mapped to a non-pointer string (absent is written as ” by some paths and
+// NULL by others), or a NOT NULL column to a pointer (DAT-017).
+func TestProjectionNullabilityMatchesSchema(t *testing.T) {
+	db := freshMigratedDB(t)
+	for _, m := range projectionModels() {
 		name := strings.TrimPrefix(reflect.TypeOf(m).String(), "*")
 		s, err := schema.Parse(m, &sync.Map{}, db.NamingStrategy)
 		if err != nil {
-			if projectionDebt[name+".parse"] == "" {
-				t.Errorf("parse %s: %v", name, err)
-			}
-			continue
+			continue // TestProjectionsMatchSchema reports parse failures
 		}
-		var cols []string
-		if err := db.Raw(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?`, s.Table).
-			Scan(&cols).Error; err != nil || len(cols) == 0 {
-			t.Errorf("%s: table %q not found (%v)", name, s.Table, err)
-			continue
+		var rows []struct {
+			ColumnName string
+			IsNullable string
 		}
-		have := map[string]bool{}
-		for _, c := range cols {
-			have[c] = true
+		if err := db.Raw(`SELECT column_name, is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?`, s.Table).
+			Scan(&rows).Error; err != nil {
+			t.Fatal(err)
+		}
+		nullable := map[string]bool{}
+		for _, r := range rows {
+			nullable[r.ColumnName] = r.IsNullable == "YES"
 		}
 		for _, f := range s.Fields {
-			// Read-only (`->`) fields are filled by a join, not stored here.
 			if f.DBName == "" || (!f.Creatable && !f.Updatable) {
 				continue
 			}
-			if !have[f.DBName] && projectionDebt[name+"."+f.DBName] == "" {
-				t.Errorf("%s maps %s.%s, which does not exist", name, s.Table, f.DBName)
-			}
-		}
-		if have["deleted_at"] && projectionDebt[name+".DeletedAt"] == "" {
-			ok := false
-			for _, f := range s.Fields {
-				ok = ok || f.FieldType == deletedAtType
-			}
+			isNullable, ok := nullable[f.DBName]
 			if !ok {
-				t.Errorf("%s maps soft-delete table %s without DeletedAt", name, s.Table)
+				continue
+			}
+			key := name + "." + f.Name
+			if nullabilityAllowed[key] != "" {
+				continue
+			}
+			switch {
+			case isNullable && f.FieldType.Kind() == reflect.String && f.TagSettings["SERIALIZER"] != "nullempty":
+				t.Errorf("%s: nullable %s.%s mapped to a non-pointer string", key, s.Table, f.DBName)
+			case !isNullable && f.FieldType.Kind() == reflect.Pointer:
+				t.Errorf("%s: NOT NULL %s.%s mapped to a pointer", key, s.Table, f.DBName)
 			}
 		}
 	}

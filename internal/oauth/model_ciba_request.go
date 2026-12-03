@@ -32,7 +32,7 @@ type OAuthCIBARequest struct {
 	// Audience is the API the token is for (RFC 8707), verified at initiation.
 	Audience           *string        `gorm:"column:audience"`
 	BindingMessage     *string        `gorm:"column:binding_message"`
-	AuthACR            string         `gorm:"column:auth_acr"`
+	AuthACR            string         `gorm:"column:auth_acr;serializer:nullempty"`
 	AuthAMR            datatypes.JSON `gorm:"column:auth_amr;type:jsonb;default:'[]'"`
 	Status             string         `gorm:"column:status;not null;default:'pending'"`
 	Interval           int            `gorm:"column:interval;not null;default:5"`

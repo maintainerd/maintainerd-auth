@@ -80,7 +80,7 @@ type IdentityProvider struct {
 	DisplayName          string
 	Provider             string
 	ProviderType         string
-	Identifier           string
+	Identifier           string `gorm:"column:identifier;serializer:nullempty"`
 	Config               datatypes.JSON
 	Status               string
 	IsDefault            bool

@@ -56,7 +56,7 @@ type IdentityProvider struct {
 	DisplayName          string
 	Provider             string
 	ProviderType         string
-	Identifier           string
+	Identifier           string `gorm:"column:identifier;serializer:nullempty"`
 	Status               string
 	IsDefault            bool
 	IsSystem             bool

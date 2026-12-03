@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -440,6 +441,9 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
+	if refuseWhenControlled(w) {
+		return
+	}
 	systemTenant, err := h.tenantService.GetSystem(r.Context())
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to resolve system tenant", err)
@@ -604,6 +608,9 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
+	if refuseWhenControlled(w) {
+		return
+	}
 
 	tenantUUID, err := uuid.Parse(chi.URLParam(r, "tenant_uuid"))
 	if err != nil {
@@ -655,12 +662,28 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	resp.Success(w, dtoRes, "Tenant deleted successfully")
 }
 
+// refuseWhenControlled answers 403 tenant_managed_by_controller when this
+// instance runs controlled (CONTROL_PLANE_ENABLED): core owns tenant lifecycle
+// there, and two writers drift (TEN-017). Display name and description stay
+// editable; members and settings are not lifecycle.
+func refuseWhenControlled(w http.ResponseWriter) bool {
+	if !config.ControlPlaneEnabled {
+		return false
+	}
+	resp.ErrorWithCode(w, http.StatusForbidden, "tenant_managed_by_controller",
+		"Tenant creation, renaming, status changes and deletion are managed by the control plane on this instance")
+	return true
+}
+
 // authorizeLifecycleChange applies the owner-only rename/status rule (TEN-003)
 // and writes the error response when it refuses.
 func (h *TenantHandler) authorizeLifecycleChange(w http.ResponseWriter, r *http.Request, actorUserID int64, tenantUUID uuid.UUID, name, status string) bool {
 	current, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update tenant", err)
+		return false
+	}
+	if current != nil && ((name != "" && name != current.Name) || (status != "" && status != current.Status)) && refuseWhenControlled(w) {
 		return false
 	}
 	if err := authorizeTenantLifecycleChange(r.Context(), h.tenantMemberService, h.isSystemTenantMember(r), actorUserID, current, name, status); err != nil {

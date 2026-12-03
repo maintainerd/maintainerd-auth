@@ -603,6 +603,55 @@ func TestTenantHandler_Create(t *testing.T) {
 	})
 }
 
+// TEN-017: on a controlled instance core owns tenant lifecycle; the REST
+// create, rename, status and delete answer 403 tenant_managed_by_controller,
+// while display fields stay editable.
+func TestTenantHandler_ControlledModeRefusesLifecycle(t *testing.T) {
+	orig := config.ControlPlaneEnabled
+	config.ControlPlaneEnabled = true
+	t.Cleanup(func() { config.ControlPlaneEnabled = orig })
+
+	svc := &mockTenantService{
+		getSystemFn: func() (*TenantServiceDataResult, error) { return &TenantServiceDataResult{TenantID: tenantID}, nil },
+		getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) {
+			return &TenantServiceDataResult{TenantID: tenantID, Name: "acme", Status: "active"}, nil
+		},
+		updateFn: func(_ uuid.UUID, n, dn, desc, s string) (*TenantServiceDataResult, error) {
+			return &TenantServiceDataResult{Name: n, DisplayName: dn, Status: s}, nil
+		},
+	}
+	members := &mockTenantMemberService{canManageTenantFn: func(int64, uuid.UUID) (bool, error) { return true, nil }}
+	refused := func(t *testing.T, w *httptest.ResponseRecorder) {
+		t.Helper()
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Contains(t, w.Body.String(), "tenant_managed_by_controller")
+	}
+
+	t.Run("create", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		newTenantHandler(svc, members).Create(w, withTenant(jsonReq(t, http.MethodPost, "/tenants",
+			map[string]any{"name": "beta", "display_name": "Beta", "description": "A long enough description", "status": "active"})))
+		refused(t, w)
+	})
+	t.Run("delete", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		newTenantHandler(svc, members).Delete(w, withChiParam(withTenantAndUser(httptest.NewRequest(http.MethodDelete, "/", nil)), "tenant_uuid", testResourceUUID.String()))
+		refused(t, w)
+	})
+	t.Run("rename", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		newTenantHandler(svc, members).Update(w, withUser(withChiParam(jsonReq(t, http.MethodPut, "/",
+			map[string]any{"name": "renamed", "display_name": "Acme", "description": "A long enough description", "status": "active"}), "tenant_uuid", testResourceUUID.String())))
+		refused(t, w)
+	})
+	t.Run("display name only is allowed", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		newTenantHandler(svc, members).Update(w, withUser(withChiParam(jsonReq(t, http.MethodPut, "/",
+			map[string]any{"name": "acme", "display_name": "Acme Corp", "description": "A long enough description", "status": "active"}), "tenant_uuid", testResourceUUID.String())))
+		assert.NotContains(t, w.Body.String(), "tenant_managed_by_controller")
+	})
+}
+
 func TestTenantHandler_Update(t *testing.T) {
 	validBody := map[string]any{"name": "updated", "display_name": "Updated", "description": "A long enough description", "status": "active"}
 

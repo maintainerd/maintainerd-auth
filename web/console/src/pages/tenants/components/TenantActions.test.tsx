@@ -29,6 +29,11 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: showSuccessMock, showError: showErrorMock }),
 }))
 
+const controlledMode = vi.hoisted(() => ({ value: false }))
+vi.mock("@/hooks/useSetup", () => ({
+  useControlledMode: () => controlledMode.value,
+}))
+
 function makeTenant(overrides: Partial<TenantEntity> = {}): TenantEntity {
   return {
     tenant_id: "t-1",
@@ -51,9 +56,19 @@ async function openMenu() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  controlledMode.value = false
 })
 
 describe("TenantActions", () => {
+  it("offers no status or delete actions on a controlled instance (TEN-017)", async () => {
+    controlledMode.value = true
+    renderWithProviders(<TenantActions tenant={makeTenant()} />)
+    await openMenu()
+    expect(screen.queryByText("Delete Tenant")).not.toBeInTheDocument()
+    expect(screen.queryByText("Suspend Tenant")).not.toBeInTheDocument()
+    expect(screen.getByText("Edit Tenant")).toBeInTheDocument()
+  })
+
   it("renders the always-available actions for an active tenant", async () => {
     renderWithProviders(<TenantActions tenant={makeTenant()} />)
     await openMenu()

@@ -1441,7 +1441,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		// fires. Without this, client_uris and client_identity_providers keep
 		// deleted_at IS NULL, and client_apis / client_permissions / client_roles —
 		// which have no deleted_at at all — become permanent orphans that still
-		// resolve: ResolvePermissions would keep granting permissions for a deleted
+		// resolve: the token path's ResolvePermissions would keep granting permissions for a deleted
 		// client, and its APIs would keep listing.
 		//
 		// GORM picks the right semantics per model: soft delete where the model has

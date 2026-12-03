@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type PolicyHandler struct {
@@ -35,7 +36,7 @@ func (h *PolicyHandler) logAudit(r *http.Request, tenantID int64, actorUserID *i
 // Get policies with filtering and pagination
 func (h *PolicyHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -142,7 +143,7 @@ func (h *PolicyHandler) Get(w http.ResponseWriter, r *http.Request) {
 // Get policy by UUID
 func (h *PolicyHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -168,7 +169,7 @@ func (h *PolicyHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 // Create policy
 func (h *PolicyHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -213,7 +214,7 @@ func (h *PolicyHandler) Create(w http.ResponseWriter, r *http.Request) {
 // Update policy
 func (h *PolicyHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -273,7 +274,7 @@ func (h *PolicyHandler) Update(w http.ResponseWriter, r *http.Request) {
 // Update policy status
 func (h *PolicyHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -320,7 +321,7 @@ func (h *PolicyHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 // Delete policy
 func (h *PolicyHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -352,7 +353,7 @@ func (h *PolicyHandler) Delete(w http.ResponseWriter, r *http.Request) {
 // Get services that use a specific policy
 func (h *PolicyHandler) GetServicesByPolicyUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

@@ -79,7 +79,7 @@ func (r *roleRepository) WithTx(tx *gorm.DB) RoleRepository {
 func (r *roleRepository) FindByNameAndTenantID(name string, tenantID int64) (*Role, error) {
 	var role Role
 	err := r.DB().
-		Where("name = ? AND tenant_id = ?", name, tenantID).
+		Where("name = ?", name).Scopes(database.TenantScope(tenantID)).
 		First(&role).Error
 
 	// If no record is found, return nil record and nil error
@@ -97,7 +97,7 @@ func (r *roleRepository) FindByNameAndTenantID(name string, tenantID int64) (*Ro
 func (r *roleRepository) FindByUUIDAndTenantID(roleUUID uuid.UUID, tenantID int64) (*Role, error) {
 	var role Role
 	err := r.DB().
-		Where("role_uuid = ? AND tenant_id = ?", roleUUID, tenantID).
+		Where("role_uuid = ?", roleUUID).Scopes(database.TenantScope(tenantID)).
 		First(&role).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -111,7 +111,7 @@ func (r *roleRepository) FindByUUIDAndTenantID(roleUUID uuid.UUID, tenantID int6
 func (r *roleRepository) FindAllByTenantID(tenantID int64) ([]Role, error) {
 	var roles []Role
 	err := r.DB().
-		Where("tenant_id = ?", tenantID).
+		Scopes(database.TenantScope(tenantID)).
 		Find(&roles).Error
 	return roles, err
 }
@@ -130,7 +130,7 @@ func (r *roleRepository) FindPaginated(filter RoleRepositoryGetFilter) (*Paginat
 	query := r.DB().Model(&Role{})
 
 	// Always filter
-	query = query.Where("tenant_id = ?", filter.TenantID)
+	query = query.Scopes(database.TenantScope(filter.TenantID))
 
 	// Search across name and description with OR
 	if filter.Search != nil && *filter.Search != "" {
@@ -160,8 +160,7 @@ func (r *roleRepository) FindPaginated(filter RoleRepositoryGetFilter) (*Paginat
 
 func (r *roleRepository) FindRegisteredRoleForSetup(tenantID int64) (*Role, error) {
 	var role Role
-	err := r.DB().Where("tenant_id = ? AND name = ? AND is_default = ? AND is_system = ?",
-		tenantID, shared.RoleRegistered, true, true).First(&role).Error
+	err := r.DB().Where("name = ? AND is_default = ? AND is_system = ?", shared.RoleRegistered, true, true).Scopes(database.TenantScope(tenantID)).First(&role).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -173,8 +172,7 @@ func (r *roleRepository) FindRegisteredRoleForSetup(tenantID int64) (*Role, erro
 
 func (r *roleRepository) FindSuperAdminRoleForSetup(tenantID int64) (*Role, error) {
 	var role Role
-	err := r.DB().Where("tenant_id = ? AND name = ? AND is_system = ?",
-		tenantID, shared.RoleSuperAdmin, true).First(&role).Error
+	err := r.DB().Where("name = ? AND is_system = ?", shared.RoleSuperAdmin, true).Scopes(database.TenantScope(tenantID)).First(&role).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

@@ -8,6 +8,7 @@ import (
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -38,8 +39,8 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 		return nil, status.Error(codes.PermissionDenied, "this token has no principal to authorize")
 	}
 	tenantID := claims.TenantID
-	if auth := middleware.AuthFromContext(ctx); auth != nil && auth.Tenant != nil {
-		tenantID = auth.Tenant.TenantID
+	if scope := tenancy.FromContext(ctx); scope != nil {
+		tenantID = scope.TenantID
 	}
 	if tenantID == 0 {
 		// A tenant-less decision would be evaluated against whichever tenant's

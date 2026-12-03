@@ -81,7 +81,7 @@ func (r *serviceRepository) FindByName(serviceName string) (*Service, error) {
 func (r *serviceRepository) FindByNameAndTenantID(serviceName string, tenantID int64) (*Service, error) {
 	var service Service
 	err := r.DB().
-		Where("services.name = ? AND services.tenant_id = ?", serviceName, tenantID).
+		Where("services.name = ?", serviceName).Scopes(database.TenantScopeOn("services", tenantID)).
 		First(&service).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -95,7 +95,7 @@ func (r *serviceRepository) FindByNameAndTenantID(serviceName string, tenantID i
 func (r *serviceRepository) FindByTenantID(tenantID int64) ([]Service, error) {
 	var services []Service
 	err := r.DB().
-		Where("services.tenant_id = ?", tenantID).
+		Scopes(database.TenantScopeOn("services", tenantID)).
 		Find(&services).Error
 	return services, err
 }
@@ -115,7 +115,7 @@ func (r *serviceRepository) FindPaginated(filter ServiceRepositoryGetFilter) (*P
 
 	// Filters with exact match
 	if filter.TenantID != nil {
-		query = query.Where("services.tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScopeOn("services", *filter.TenantID))
 	}
 	if len(filter.Status) > 0 {
 		query = query.Where("status IN ?", filter.Status)
@@ -142,7 +142,7 @@ func (r *serviceRepository) FindServicesByPolicyUUID(policyUUID uuid.UUID, filte
 		Joins("INNER JOIN service_policies ON services.service_id = service_policies.service_id").
 		Joins("INNER JOIN policies ON service_policies.policy_id = policies.policy_id").
 		Where("policies.policy_uuid = ?", policyUUID).
-		Where("services.tenant_id = ?", *filter.TenantID)
+		Scopes(database.TenantScopeOn("services", *filter.TenantID))
 
 	// Apply filters with LIKE
 	query = database.ApplyILike(query, "services.name", filter.Name)
@@ -178,7 +178,7 @@ func (r *serviceRepository) FindServicesByPolicyUUID(policyUUID uuid.UUID, filte
 // CreateOrUpdate), but an unusable-safely method is worse than an unused one.
 func (r *serviceRepository) SetStatusByUUID(serviceUUID uuid.UUID, tenantID int64, status string) error {
 	return r.DB().Model(&Service{}).
-		Where("service_uuid = ? AND tenant_id = ?", serviceUUID, tenantID).
+		Where("service_uuid = ?", serviceUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
 

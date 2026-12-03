@@ -81,7 +81,7 @@ func (r *apiRepository) FindByUUIDAndTenantID(apiUUID uuid.UUID, tenantID int64)
 	var api API
 	err := r.DB().
 		Preload("Service").
-		Where("api_uuid = ? AND tenant_id = ?", apiUUID, tenantID).
+		Where("api_uuid = ?", apiUUID).Scopes(database.TenantScope(tenantID)).
 		First(&api).Error
 
 	if err != nil {
@@ -98,7 +98,7 @@ func (r *apiRepository) FindByName(apiName string, tenantID int64) (*API, error)
 	var api API
 	err := r.DB().
 		Preload("Service").
-		Where("name = ? AND tenant_id = ?", apiName, tenantID).
+		Where("name = ?", apiName).Scopes(database.TenantScope(tenantID)).
 		First(&api).Error
 
 	if err != nil {
@@ -131,7 +131,7 @@ func (r *apiRepository) FindPaginated(filter APIRepositoryGetFilter) (*Paginatio
 	query := r.DB().Model(&API{})
 
 	// Filter by tenant_id
-	query = query.Where("tenant_id = ?", filter.TenantID)
+	query = query.Scopes(database.TenantScope(filter.TenantID))
 
 	// Filters with LIKE
 	query = database.ApplyILike(query, "name", filter.Name)
@@ -158,23 +158,23 @@ func (r *apiRepository) FindPaginated(filter APIRepositoryGetFilter) (*Paginatio
 
 func (r *apiRepository) SetStatusByUUID(apiUUID uuid.UUID, tenantID int64, status string) error {
 	return r.DB().Model(&API{}).
-		Where("api_uuid = ? AND tenant_id = ?", apiUUID, tenantID).
+		Where("api_uuid = ?", apiUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
 
 func (r *apiRepository) CountByServiceID(serviceID int64, tenantID int64) (int64, error) {
 	var count int64
 	err := r.DB().Model(&API{}).
-		Where("service_id = ? AND tenant_id = ?", serviceID, tenantID).
+		Where("service_id = ?", serviceID).Scopes(database.TenantScope(tenantID)).
 		Count(&count).Error
 	return count, err
 }
 
 // CountByServiceIDs counts a page of services' APIs in one grouped query.
 func (r *apiRepository) CountByServiceIDs(serviceIDs []int64, tenantID int64) (map[int64]int64, error) {
-	return countGrouped(r.DB().Model(&API{}).Where("service_id IN ? AND tenant_id = ?", serviceIDs, tenantID))
+	return countGrouped(r.DB().Model(&API{}).Where("service_id IN ?", serviceIDs).Scopes(database.TenantScope(tenantID)))
 }
 
 func (r *apiRepository) DeleteByUUIDAndTenantID(apiUUID uuid.UUID, tenantID int64) error {
-	return r.DB().Where("api_uuid = ? AND tenant_id = ?", apiUUID, tenantID).Delete(&API{}).Error
+	return r.DB().Where("api_uuid = ?", apiUUID).Scopes(database.TenantScope(tenantID)).Delete(&API{}).Error
 }

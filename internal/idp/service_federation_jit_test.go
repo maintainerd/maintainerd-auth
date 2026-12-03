@@ -2,6 +2,7 @@ package idp
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"regexp"
 	"strings"
@@ -134,5 +135,16 @@ func TestIDPUser_EmptyEmailIsInsertedAsNULL(t *testing.T) {
 	stmt := res.Statement
 	require.Contains(t, stmt.SQL.String(), "INSERT INTO")
 	columns, _, _ := strings.Cut(stmt.SQL.String(), "VALUES")
-	assert.NotContains(t, columns, `"email"`, "an omitted column is NULL; '' would collide on uq_users_tenant_email")
+	// The nullempty serializer binds "" as NULL; '' would collide on
+	// uq_users_tenant_email and is rejected by chk_users_email_not_blank (DAT-007).
+	cols := strings.Split(strings.Trim(strings.TrimSpace(strings.TrimPrefix(columns, `INSERT INTO "users" `)), "()"), ",")
+	for i, c := range cols {
+		if c == `"email"` || c == `"phone"` {
+			valuer, ok := stmt.Vars[i].(driver.Valuer)
+			require.True(t, ok, c)
+			v, err := valuer.Value()
+			require.NoError(t, err)
+			assert.Nil(t, v, c)
+		}
+	}
 }

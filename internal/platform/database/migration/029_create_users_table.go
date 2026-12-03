@@ -16,8 +16,12 @@ CREATE TABLE IF NOT EXISTS users (
     -- email-shaped username would capture that address's login (IDP-013).
     username                    VARCHAR(255) NOT NULL
         CONSTRAINT chk_users_username_no_at CHECK (position('@' in username) = 0),
-    email                       VARCHAR(255),
-    phone                       VARCHAR(20),
+    -- NULL is the only spelling of "no email/phone": every users model maps
+    -- these with the nullempty serializer, which writes '' as NULL (DAT-007).
+    email                       VARCHAR(255)
+        CONSTRAINT chk_users_email_not_blank CHECK (email IS NULL OR btrim(email) <> ''),
+    phone                       VARCHAR(20)
+        CONSTRAINT chk_users_phone_not_blank CHECK (phone IS NULL OR btrim(phone) <> ''),
     password                    TEXT,
     is_email_verified           BOOLEAN NOT NULL DEFAULT FALSE,
     is_phone_verified           BOOLEAN NOT NULL DEFAULT FALSE,
@@ -58,11 +62,11 @@ CREATE TABLE IF NOT EXISTS users (
 -- Email and username are unique and matched case-insensitively (PLT-016):
 -- Alice@x.io and alice@x.io are one account. Lookups use lower(...) to hit these.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, lower(username)) WHERE deleted_at IS NULL;
--- '' means "no email" too: the Go models write it for a missing address, and
--- without excluding it a tenant could hold only one email-less user (DAT-007).
+-- A missing email is NULL (chk_users_email_not_blank), so any number of
+-- email-less users can live in one tenant (DAT-007).
 -- lower(): mailbox addresses are matched case-insensitively (AUN-005); the
 -- FindByEmailAndTenantID lookups use the same expression, so they hit this index.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, lower(email)) WHERE deleted_at IS NULL AND email IS NOT NULL AND email <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, lower(email)) WHERE deleted_at IS NULL AND email IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_tenant_phone ON users (tenant_id, phone) WHERE deleted_at IS NULL AND phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at);
 CREATE INDEX IF NOT EXISTS idx_users_password_changed_at ON users(password_changed_at)

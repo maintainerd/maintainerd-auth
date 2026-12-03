@@ -683,8 +683,10 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		}
 		emailChanged := email != nil && emailStr != user.Email
 		phoneChanged := phone != nil && phoneStr != user.Phone
+		// A map update bypasses the model's nullempty serializer, so a cleared
+		// address is written as NULL here (DAT-007).
 		if email != nil {
-			updates["email"] = emailStr
+			updates["email"] = ptr.PtrOrNil(emailStr)
 		}
 		if emailChanged {
 			changed = append(changed, "email")
@@ -700,7 +702,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 			previousEmail, replacementEmail = user.Email, emailStr
 		}
 		if phone != nil {
-			updates["phone"] = phoneStr
+			updates["phone"] = ptr.PtrOrNil(phoneStr)
 		}
 		if phoneChanged {
 			changed = append(changed, "phone")

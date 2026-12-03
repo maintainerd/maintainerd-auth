@@ -120,8 +120,8 @@ type User struct {
 	TenantID                   int64
 	Username                   string
 	Fullname                   string `gorm:"-"`
-	Email                      string
-	Phone                      string
+	Email                      string `gorm:"column:email;serializer:nullempty"`
+	Phone                      string `gorm:"column:phone;serializer:nullempty"`
 	Password                   *string
 	IsEmailVerified            bool
 	IsPhoneVerified            bool

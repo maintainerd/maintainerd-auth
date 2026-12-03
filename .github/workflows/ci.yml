@@ -99,6 +99,12 @@ jobs:
             exit 1;
           }
 
+      - name: Enforce per-package coverage floors
+        if: ${{ always() && hashFiles('coverage_filtered.out') != '' }}
+        # The total above can hold while one security package drops sharply;
+        # each package has its own floor (TST-023 case 1).
+        run: scripts/coverage-floors.sh coverage_filtered.out .github/coverage-floors.txt
+
       - name: Upload coverage to Codecov
         if: ${{ always() && hashFiles('coverage.out') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
@@ -146,12 +152,15 @@ jobs:
         run: make test-integration
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # E2E — the tests/e2e tier (TST-023). Several suites are still stub-backed;
-  # TST-014 replaces them with the real router.
+  # E2E — relying-party, hosted-login and machine flows against the production
+  # routers on the same real stack (TST-014): go-oidc/x/oauth2 RP, cookie +
+  # CSRF browser sessions, client_credentials/private_key_jwt, device flow,
+  # CORS for a cross-site SPA, RP-initiated logout.
   # ─────────────────────────────────────────────────────────────────────────────
   e2e:
     name: E2E
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout code
@@ -162,6 +171,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+
+      - name: E2E tier must drive the real routers (no stub handlers)
+        run: |
+          if grep -rnE 'chi\.NewRouter\(|http\.HandlerFunc\(func|httptest\.NewServer\(|newE2ERouter' tests/e2e; then
+            echo "::error::tests/e2e must drive the production routers through tests/integration/harness, not inline stub handlers (TST-014)"
+            exit 1
+          fi
 
       - name: Run e2e tests
         run: make test-e2e
@@ -293,3 +309,35 @@ jobs:
 
       - name: Type-check and build
         run: npm run build
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # CI gate — the single check branch protection requires (TST-023 case 3).
+  # Requiring this one name makes every job above required, including
+  # Integration and E2E, without listing each job in the ruleset; a job added
+  # here is required as soon as it is added to `needs`.
+  #
+  # Branch protection is repository configuration, not workflow: an admin adds
+  # "CI gate" as a required status check on main and develop once (Settings →
+  # Rules → Rulesets → "Require status checks to pass", or
+  #   gh api -X PATCH repos/OWNER/REPO/branches/main/protection/required_status_checks \
+  #     -F strict=true -f 'checks[][context]=CI gate'
+  # on a branch that already has protection).
+  # ─────────────────────────────────────────────────────────────────────────────
+  ci-gate:
+    name: CI gate
+    if: ${{ always() }}
+    needs: [proto, test, integration, e2e, lint, build, docker-image, frontend]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Every required job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: ${RESULTS}"
+          for r in ${RESULTS}; do
+            if [ "$r" != "success" ]; then
+              echo "::error::a required job did not succeed (${r})"
+              exit 1
+            fi
+          done

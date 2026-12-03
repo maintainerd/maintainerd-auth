@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // SMSConfigHandler handles tenant SMS delivery configuration endpoints.
@@ -22,7 +22,7 @@ func NewSMSConfigHandler(smsConfigService SMSConfigService) *SMSConfigHandler {
 //
 // GET /sms-config
 func (h *SMSConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -42,7 +42,7 @@ func (h *SMSConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
 //
 // GET /sms-config/status
 func (h *SMSConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -65,7 +65,7 @@ func (h *SMSConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
 //
 // PUT /sms-config
 func (h *SMSConfigHandler) Update(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

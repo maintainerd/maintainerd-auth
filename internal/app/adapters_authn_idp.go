@@ -18,16 +18,6 @@ func (a *authnIDPRepoAdapter) WithTx(tx *gorm.DB) authn.IdentityProviderReposito
 	return &authnIDPRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnIDPRepoAdapter) Create(e *authn.IdentityProvider) (*authn.IdentityProvider, error) {
-	r, err := a.repo.Create(toIdpIDP(e))
-	return toAuthnIDPFromIdp(r), err
-}
-
-func (a *authnIDPRepoAdapter) CreateOrUpdate(e *authn.IdentityProvider) (*authn.IdentityProvider, error) {
-	r, err := a.repo.CreateOrUpdate(toIdpIDP(e))
-	return toAuthnIDPFromIdp(r), err
-}
-
 func (a *authnIDPRepoAdapter) FindAll(p ...string) ([]authn.IdentityProvider, error) {
 	r, err := a.repo.FindAll(p...)
 	return mapAuthnIDPs(r), err

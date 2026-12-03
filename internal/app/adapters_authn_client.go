@@ -19,16 +19,6 @@ func (a *authnClientRepoAdapter) WithTx(tx *gorm.DB) authn.ClientRepository {
 	return &authnClientRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnClientRepoAdapter) Create(e *authn.Client) (*authn.Client, error) {
-	r, err := a.repo.Create(toClientClient(e))
-	return toAuthnClient(r), err
-}
-
-func (a *authnClientRepoAdapter) CreateOrUpdate(e *authn.Client) (*authn.Client, error) {
-	r, err := a.repo.CreateOrUpdate(toClientClient(e))
-	return toAuthnClient(r), err
-}
-
 func (a *authnClientRepoAdapter) FindAll(p ...string) ([]authn.Client, error) {
 	r, err := a.repo.FindAll(p...)
 	return mapAuthnClients(r), err

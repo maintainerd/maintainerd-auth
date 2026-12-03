@@ -19,16 +19,6 @@ func (a *authnRoleRepoAdapter) WithTx(tx *gorm.DB) authn.RoleRepository {
 	return &authnRoleRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnRoleRepoAdapter) Create(e *authn.Role) (*authn.Role, error) {
-	r, err := a.repo.Create(toIamRole(e))
-	return toAuthnRole(r), err
-}
-
-func (a *authnRoleRepoAdapter) CreateOrUpdate(e *authn.Role) (*authn.Role, error) {
-	r, err := a.repo.CreateOrUpdate(toIamRole(e))
-	return toAuthnRole(r), err
-}
-
 func (a *authnRoleRepoAdapter) FindAll(p ...string) ([]authn.Role, error) {
 	r, err := a.repo.FindAll(p...)
 	return mapAuthnRoles(r), err
@@ -110,11 +100,6 @@ func (a *authnUserRoleRepoAdapter) WithTx(tx *gorm.DB) authn.UserRoleRepository 
 
 func (a *authnUserRoleRepoAdapter) Create(e *authn.UserRole) (*authn.UserRole, error) {
 	r, err := a.repo.Create(toUserUserRole(e))
-	return toAuthnUserRole(r), err
-}
-
-func (a *authnUserRoleRepoAdapter) CreateOrUpdate(e *authn.UserRole) (*authn.UserRole, error) {
-	r, err := a.repo.CreateOrUpdate(toUserUserRole(e))
 	return toAuthnUserRole(r), err
 }
 

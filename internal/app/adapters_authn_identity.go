@@ -23,11 +23,6 @@ func (a *authnUserIdentityRepoAdapter) Create(e *authn.UserIdentity) (*authn.Use
 	return toAuthnUserIdentity(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) CreateOrUpdate(e *authn.UserIdentity) (*authn.UserIdentity, error) {
-	r, err := a.repo.CreateOrUpdate(toUserUserIdentity(e))
-	return toAuthnUserIdentity(r), err
-}
-
 func (a *authnUserIdentityRepoAdapter) FindAll(p ...string) ([]authn.UserIdentity, error) {
 	r, err := a.repo.FindAll(p...)
 	return mapAuthnUserIdentities(r), err

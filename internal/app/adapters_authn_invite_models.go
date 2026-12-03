@@ -17,18 +17,6 @@ func toAuthnInvite(i *invite.Invite) *authn.Invite {
 	}
 }
 
-func toInviteInvite(i *authn.Invite) *invite.Invite {
-	if i == nil {
-		return nil
-	}
-	return &invite.Invite{
-		InviteID: i.InviteID, InviteUUID: i.InviteUUID, TenantID: i.TenantID,
-		InvitedEmail: i.InvitedEmail, RegistrationFlowID: i.RegistrationFlowID,
-		Status: i.Status, ExpiresAt: i.ExpiresAt,
-		CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt,
-	}
-}
-
 func mapAuthnInvites(items []invite.Invite) []authn.Invite {
 	out := make([]authn.Invite, len(items))
 	for i := range items {

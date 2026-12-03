@@ -49,7 +49,7 @@ type IdentityProvider struct {
 	Name                 string
 	Provider             string
 	ProviderType         string
-	Identifier           string
+	Identifier           string `gorm:"column:identifier;serializer:nullempty"`
 	Status               string
 	IsSystem             bool
 	IsDefault            bool
@@ -281,7 +281,8 @@ type AccessTokenMinter interface {
 }
 
 type ClientRepository interface {
-	BaseRepositoryMethods[Client]
+	// No Create/CreateOrUpdate: authn never writes a client, and a save through
+	// this projection would zero every column it does not carry (DAT-019).
 	WithTx(tx *gorm.DB) ClientRepository
 	FindByClientIDAndIdentityProvider(clientID, providerID string) (*Client, error)
 	FindByIdentifier(identifier string) (*Client, error)
@@ -300,7 +301,7 @@ type ClientRepository interface {
 }
 
 type UserRepository interface {
-	BaseRepositoryMethods[User]
+	Create(entity *User) (*User, error)
 	FindByID(id any, preloads ...string) (*User, error)
 	FindByUUID(uuid any, preloads ...string) (*User, error)
 	UpdateByID(id any, updatedData any) (*User, error)
@@ -320,7 +321,7 @@ type UserRepository interface {
 }
 
 type UserIdentityRepository interface {
-	BaseRepositoryMethods[UserIdentity]
+	Create(entity *UserIdentity) (*UserIdentity, error)
 	WithTx(tx *gorm.DB) UserIdentityRepository
 	FindByUserIDAndClientReachable(userID, clientID int64) (*UserIdentity, error)
 	FindByUserID(userID int64) ([]UserIdentity, error)
@@ -330,7 +331,7 @@ type UserIdentityRepository interface {
 }
 
 type IdentityProviderRepository interface {
-	BaseRepositoryMethods[IdentityProvider]
+	// Read-only projection (DAT-019).
 	WithTx(tx *gorm.DB) IdentityProviderRepository
 	FindByIdentifier(identifier string) (*IdentityProvider, error)
 	FindByName(name string, tenantID int64) (*IdentityProvider, error)
@@ -341,7 +342,7 @@ type IdentityProviderRepository interface {
 }
 
 type UserTokenRepository interface {
-	BaseRepositoryMethods[UserToken]
+	Create(entity *UserToken) (*UserToken, error)
 	WithTx(tx *gorm.DB) UserTokenRepository
 	FindByUserID(userID int64) ([]UserToken, error)
 	FindActiveTokensByUserID(userID int64) ([]UserToken, error)
@@ -362,20 +363,20 @@ type UserTokenRepository interface {
 }
 
 type RoleRepository interface {
-	BaseRepositoryMethods[Role]
+	// Read-only projection (DAT-019).
 	WithTx(tx *gorm.DB) RoleRepository
 	FindPaginated(filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
 	FindByNameAndTenantID(name string, tenantID int64) (*Role, error)
 }
 
 type UserRoleRepository interface {
-	BaseRepositoryMethods[UserRole]
+	Create(entity *UserRole) (*UserRole, error)
 	WithTx(tx *gorm.DB) UserRoleRepository
 	FindByUserIDAndRoleID(userID, roleID int64) (*UserRole, error)
 }
 
 type InviteRepository interface {
-	BaseRepositoryMethods[Invite]
+	// Read-only projection (DAT-019).
 	WithTx(tx *gorm.DB) InviteRepository
 	FindByToken(token string) (*Invite, error)
 	FindByTokenForUpdate(token string) (*Invite, error)

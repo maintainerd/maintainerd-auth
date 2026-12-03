@@ -159,6 +159,17 @@ func revokeTenantSessions(db *gorm.DB, tenantID int64) error {
 		tenantID).Error
 }
 
+// deactivateTenantUsers ends every account of a deleted tenant at once rather
+// than at the purge: users are set inactive and every session and refresh
+// token is revoked (MTN-008).
+func deactivateTenantUsers(db *gorm.DB, tenantID int64) error {
+	if err := db.Exec(`UPDATE users SET status = ? WHERE tenant_id = ? AND status <> ?`,
+		shared.StatusInactive, tenantID, shared.StatusInactive).Error; err != nil {
+		return err
+	}
+	return revokeTenantSessions(db, tenantID)
+}
+
 // deactivateRemovedMember ends a removed member's access to the tenant: their
 // tenant-local account (the copy made when they were added) is set inactive and
 // its sessions and OAuth refresh tokens are revoked. Deleting only the

@@ -165,12 +165,33 @@ paths:
     delete:
       tags: [Tenants]
       summary: Delete tenant
+      description: |
+        The tenant's owner deletes its own tenant; root IT deletes another tenant
+        through the cross-tenant rule. Requires step-up and the tenant's name typed
+        again in `confirm_name`. The tenant's users are set inactive and their
+        sessions and refresh tokens revoked at once; data is purged after the
+        retention period. The root tenant is never deleted.
       operationId: deleteTenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm_name]
+              properties:
+                confirm_name:
+                  type: string
+                  description: The tenant's name (slug), repeated to confirm.
       responses:
         '200':
           $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -6200,6 +6221,13 @@ components:
 
     Unauthorized:
       description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Forbidden:
+      description: Authenticated but not allowed (permission, ownership, cross-tenant grant or step-up)
       content:
         application/json:
           schema:

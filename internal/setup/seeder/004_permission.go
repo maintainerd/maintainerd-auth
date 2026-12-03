@@ -13,9 +13,10 @@ import (
 	"gorm.io/gorm"
 )
 
+// tenant:delete is not here: a regular tenant's owner deletes its own tenant
+// (MTN-008); authorizeTenantDelete keeps every other caller out.
 var systemOnlyPermissions = []string{
 	"tenant:create",
-	"tenant:delete",
 	// The signing-key surface is deployment-global, not tenant-scoped: Rotate
 	// mints the tenant_id IS NULL key, and Retire/MarkCompromised resolve a bare
 	// kid with no tenant predicate. Seeding this into an ordinary tenant would let

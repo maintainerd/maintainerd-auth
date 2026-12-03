@@ -642,6 +642,39 @@ func authorizeTenantManagement(ctx context.Context, ms TenantMemberService, acti
 	return ctx, nil
 }
 
+// authorizeTenantDelete is the one delete rule for REST and gRPC (MTN-008):
+// the owner deletes its own tenant, root IT deletes another through the
+// cross-tenant rule. confirmName must repeat the tenant's name. The root
+// tenant is refused by the service (refuseSystemTenantChange).
+func authorizeTenantDelete(ctx context.Context, ms TenantMemberService, action string, target *TenantServiceDataResult, actorUserID int64, confirmName string) (context.Context, error) {
+	scope := tenancy.FromContext(ctx)
+	if scope == nil {
+		return ctx, apperror.NewUnauthorized("authenticated actor is required")
+	}
+	if target.TenantID != scope.ActorTenant {
+		granted, err := middleware.AuthorizeCrossTenant(ctx, action, target.TenantID)
+		if err != nil {
+			return ctx, err
+		}
+		ctx = granted
+	} else {
+		owner := false
+		if actorUserID > 0 {
+			var err error
+			if owner, err = ms.IsTenantOwner(ctx, actorUserID, target.TenantID); err != nil {
+				return ctx, err
+			}
+		}
+		if !owner {
+			return ctx, apperror.NewForbidden("only the tenant owner can delete the tenant")
+		}
+	}
+	if confirmName != target.Name {
+		return ctx, apperror.NewValidation("confirm_name must repeat the tenant's name to confirm the deletion")
+	}
+	return ctx, nil
+}
+
 func isOwner(m *TenantMember) bool { return m != nil && m.Role == shared.TenantRoleOwner }
 
 // authorizeTenantLifecycleChange enforces TEN-003 on a tenant update, shared by

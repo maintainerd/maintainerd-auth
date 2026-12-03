@@ -163,6 +163,12 @@ type TenantSetStatusRequestDTO struct {
 	Status string `json:"status"`
 }
 
+// TenantDeleteRequestDTO is the request body for deleting a tenant: its name
+// (slug) typed again to confirm (MTN-008).
+type TenantDeleteRequestDTO struct {
+	ConfirmName string `json:"confirm_name"`
+}
+
 // API listing / filter DTO
 type TenantFilterDTO struct {
 	Name        *string  `json:"name"`

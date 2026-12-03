@@ -22,6 +22,7 @@ import type {
   ClientUri,
   CreateClientUriRequest,
   UpdateClientUriRequest,
+  ReplaceClientUrisRequest,
   ClientApisResponse,
   AddClientApisRequest,
   AddClientApiPermissionsRequest,
@@ -243,6 +244,19 @@ export async function updateClientUri(clientId: string, clientUriId: string, dat
   }
 
   throw new Error(response.message || 'Failed to update client URI')
+}
+
+/**
+ * Replace the client's URIs in one transactional write (one step-up).
+ */
+export async function replaceClientUris(clientId: string, data: ReplaceClientUrisRequest): Promise<ClientUrisResponse> {
+  const response = await put<ApiResponse<ClientUrisResponse>>(`${API_ENDPOINTS.CLIENT}/${clientId}/uris`, data)
+
+  if (response.success && response.data) {
+    return response.data
+  }
+
+  throw new Error(response.message || 'Failed to save client URIs')
 }
 
 /**

@@ -63,6 +63,17 @@ func ClientRoute(
 		r.With(middleware.PermissionMiddleware([]string{"client:uri:update"}), middleware.RequireStepUp).
 			Put("/{client_uuid}/uris/{client_uri_uuid}", ClientHandler.UpdateURI)
 
+		// Replaces the URI set in one write (creates, keeps and deletes), so it
+		// needs every URI permission (PermissionMiddleware is any-of, so one
+		// per permission) (UIX-003).
+		r.With(
+			middleware.PermissionMiddleware([]string{"client:uri:create"}),
+			middleware.PermissionMiddleware([]string{"client:uri:update"}),
+			middleware.PermissionMiddleware([]string{"client:uri:delete"}),
+			middleware.RequireStepUp,
+		).
+			Put("/{client_uuid}/uris", ClientHandler.ReplaceURIs)
+
 		r.With(middleware.PermissionMiddleware([]string{"client:uri:delete"}), middleware.RequireStepUp).
 			Delete("/{client_uuid}/uris/{client_uri_uuid}", ClientHandler.DeleteURI)
 

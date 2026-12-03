@@ -10,9 +10,8 @@ const {
   useClientConfigMock,
   createMutateAsync,
   updateMutateAsync,
-  createUriMutateAsync,
-  deleteUriMutateAsync,
-  updateUriMutateAsync,
+  replaceUrisMutateAsync,
+  createResetMock,
   navigateMock,
   showSuccessMock,
   showErrorMock,
@@ -22,9 +21,8 @@ const {
   useClientConfigMock: vi.fn(),
   createMutateAsync: vi.fn(),
   updateMutateAsync: vi.fn(),
-  createUriMutateAsync: vi.fn(),
-  deleteUriMutateAsync: vi.fn(),
-  updateUriMutateAsync: vi.fn(),
+  replaceUrisMutateAsync: vi.fn(),
+  createResetMock: vi.fn(),
   navigateMock: vi.fn(),
   showSuccessMock: vi.fn(),
   showErrorMock: vi.fn(),
@@ -43,12 +41,10 @@ vi.mock("react-router-dom", async () => {
 
 vi.mock("@/hooks/useClients", () => ({
   useClient: (...args: unknown[]) => useClientMock(...args),
-  useCreateClient: () => ({ mutateAsync: createMutateAsync, isPending: false }),
+  useCreateClient: () => ({ mutateAsync: createMutateAsync, reset: createResetMock, isPending: false }),
   useUpdateClient: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
   useClientConfig: (...args: unknown[]) => useClientConfigMock(...args),
-  useCreateClientUri: () => ({ mutateAsync: createUriMutateAsync, isPending: false }),
-  useDeleteClientUri: () => ({ mutateAsync: deleteUriMutateAsync, isPending: false }),
-  useUpdateClientUri: () => ({ mutateAsync: updateUriMutateAsync, isPending: false }),
+  useReplaceClientUris: () => ({ mutateAsync: replaceUrisMutateAsync, isPending: false }),
 }))
 
 vi.mock("@/hooks/useBranding", () => ({
@@ -194,6 +190,57 @@ describe("ClientAddOrUpdateForm", () => {
 
     expect(await screen.findByText("display name is already taken")).toBeInTheDocument()
     expect(showErrorMock).toHaveBeenCalledWith(err)
+  })
+
+  // ── One-time secret and the URI write (UIX-003) ─────────────────────────
+  async function fillAndCreate() {
+    await u().type(screen.getByLabelText(/^name/i), "my-client")
+    await u().type(screen.getByLabelText(/^display name/i), "My Client App")
+    await u().type(screen.getByPlaceholderText("https://your-app.com/callback"), "https://app.example.com/cb")
+    await u().click(screen.getByRole("button", { name: /create client/i }))
+  }
+
+  it("saves every URI in one replace write after create", async () => {
+    createMutateAsync.mockResolvedValueOnce({ client: { client_id: "c9" } })
+    replaceUrisMutateAsync.mockResolvedValueOnce({ uris: [] })
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    await fillAndCreate()
+
+    await waitFor(() => expect(replaceUrisMutateAsync).toHaveBeenCalledTimes(1))
+    expect(replaceUrisMutateAsync).toHaveBeenCalledWith({
+      clientId: "c9",
+      data: expect.objectContaining({ redirect_uri: ["https://app.example.com/cb"] }),
+    })
+    expect(navigateMock).toHaveBeenCalledWith("/clients")
+  })
+
+  it("keeps the one-time secret on screen when the URI write fails", async () => {
+    createMutateAsync.mockResolvedValueOnce({
+      client: { client_id: "c9" },
+      credentials: { oauth_client_id: "cid-9", client_secret: "s3cret-once" },
+    })
+    replaceUrisMutateAsync.mockRejectedValueOnce(new Error("redirect URI must be https"))
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    await fillAndCreate()
+
+    expect(await screen.findByText("Client credentials")).toBeInTheDocument()
+    expect(screen.getAllByText(/s3cret-once/).length).toBeGreaterThan(0)
+    expect(await screen.findByText(/its URIs were not saved: redirect URI must be https/)).toBeInTheDocument()
+    expect(navigateMock).not.toHaveBeenCalled()
+
+    await u().click(screen.getByRole("button", { name: /i have stored these credentials/i }))
+    expect(createResetMock).toHaveBeenCalled()
+    expect(navigateMock).toHaveBeenCalledWith("/clients")
+  })
+
+  it("never resubmits a create: a URI failure without a secret goes to the new client's edit page", async () => {
+    createMutateAsync.mockResolvedValueOnce({ client: { client_id: "c9" } })
+    replaceUrisMutateAsync.mockRejectedValueOnce(new Error("redirect URI must be https"))
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    await fillAndCreate()
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/clients/c9/edit"))
+    expect(showErrorMock).toHaveBeenCalledWith("Client created, but its URIs were not saved: redirect URI must be https")
   })
 
   // ── Unsaved-changes guard ────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
 )
 
@@ -227,6 +228,31 @@ type ClientURICreateOrUpdateRequestDTO struct {
 }
 
 // Validation
+
+// ClientURIsReplaceRequestDTO replaces a client's URIs per type in one write
+// (PUT /clients/{client_uuid}/uris). A type left out is unchanged; an empty
+// list clears it.
+type ClientURIsReplaceRequestDTO struct {
+	RedirectURIs []string `json:"redirect_uri"`
+	LogoutURIs   []string `json:"logout_uri"`
+	CORSOrigins  []string `json:"cors_origin_uri"`
+}
+
+// byType maps the request onto the service's per-type input, keeping "absent"
+// (nil) distinct from "clear" (empty).
+func (r ClientURIsReplaceRequestDTO) byType() map[string][]string {
+	out := map[string][]string{}
+	for uriType, list := range map[string][]string{
+		shared.ClientURITypeRedirect:   r.RedirectURIs,
+		shared.ClientURITypeLogout:     r.LogoutURIs,
+		shared.ClientURITypeCORSOrigin: r.CORSOrigins,
+	} {
+		if list != nil {
+			out[uriType] = list
+		}
+	}
+	return out
+}
 
 // Auth client listing / filter DTO
 type ClientFilterDTO struct {

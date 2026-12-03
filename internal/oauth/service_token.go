@@ -919,7 +919,7 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 		// can do. RFC 7662 §2.2: a token the caller is not authorized to introspect
 		// is reported as inactive, not as an error, so the answer is
 		// indistinguishable from an unknown token.
-		if !s.callerMayIntrospect(claims, client) {
+		if !s.callerMayIntrospect(claims, client) || !s.introspectedSessionIsLive(ctx, claims) {
 			span.SetStatus(codes.Ok, "token inactive")
 			return &OAuthIntrospectResponseDTO{Active: false}, nil
 		}
@@ -998,6 +998,28 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 
 func (s *oauthTokenService) SetClientPermissionResolver(r ClientPermissionResolver) {
 	s.permResolver = r
+}
+
+// introspectedSessionIsLive applies the request path's session rule to an
+// introspected token (TOK-020): a token bound to a session (sid) is active only
+// while that session is, so a resource server and maintainerd agree after
+// logout, revocation or idle-out. Tokens without a session are not checked.
+func (s *oauthTokenService) introspectedSessionIsLive(ctx context.Context, claims map[string]any) bool {
+	sid, _ := claims["sid"].(string)
+	if strings.TrimSpace(sid) == "" || s.sessionValidator == nil {
+		return true
+	}
+	sessionUUID, err := uuid.Parse(sid)
+	if err != nil {
+		return false
+	}
+	sub, _ := claims["sub"].(string)
+	clientID, _ := claims["client_id"].(string)
+	user, err := s.userRepo.FindBySubAndClientID(sub, clientID)
+	if err != nil || user == nil {
+		return false
+	}
+	return s.sessionValidator.ValidateAndTouch(ctx, sessionUUID, user.UserID) == nil
 }
 
 // callerMayIntrospect reports whether the authenticated client is entitled to

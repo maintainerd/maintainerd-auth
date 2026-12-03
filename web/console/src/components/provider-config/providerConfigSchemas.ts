@@ -442,7 +442,7 @@ export const PROVIDER_CONFIG_SCHEMAS: Record<ProviderOption, ProviderConfigSchem
             label: "Allowed tenant IDs",
             type: "list",
             placeholder: "00000000-0000-0000-0000-000000000000",
-            description: "Entra tenant IDs whose users may sign in through a multi-tenant issuer. Empty refuses every tenant; * admits any.",
+            description: "Optional. Restrict a multi-tenant issuer to these Entra tenant IDs. Empty admits any tenant.",
           },
         ],
       },

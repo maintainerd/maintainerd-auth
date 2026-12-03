@@ -8,8 +8,8 @@ import (
 	"gorm.io/datatypes"
 )
 
-// IDP-007: a Microsoft common/organizations authority admits only the Entra
-// tenants the provider lists; empty refuses all, "*" admits any.
+// IDP-007: a Microsoft common/organizations authority admits any Entra tenant
+// unless the provider sets allowed_tenant_ids; then only those ("*" = any).
 func TestCheckMicrosoftTenantAllowed(t *testing.T) {
 	const tidA = "11111111-1111-1111-1111-111111111111"
 	const tidB = "22222222-2222-2222-2222-222222222222"
@@ -19,7 +19,7 @@ func TestCheckMicrosoftTenantAllowed(t *testing.T) {
 	common := "https://login.microsoftonline.com/common/v2.0"
 	claims := map[string]any{"tid": tidB}
 
-	assert.Error(t, checkMicrosoftTenantAllowed(provider(common, `{}`), claims), "empty list refuses")
+	assert.NoError(t, checkMicrosoftTenantAllowed(provider(common, `{}`), claims), "no list admits any tenant")
 	assert.Error(t, checkMicrosoftTenantAllowed(provider(common, `{"allowed_tenant_ids":["`+tidA+`"]}`), claims), "unlisted tenant")
 	assert.NoError(t, checkMicrosoftTenantAllowed(provider(common, `{"allowed_tenant_ids":["`+tidA+`","`+tidB+`"]}`), claims))
 	assert.NoError(t, checkMicrosoftTenantAllowed(provider(common, `{"allowed_tenant_ids":["*"]}`), claims))

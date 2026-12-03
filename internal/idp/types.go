@@ -93,9 +93,10 @@ type OIDCProviderConfig struct {
 	// not at the issuer root.
 	AuthorizationEndpoint string `json:"authorization_endpoint,omitempty"`
 	TokenEndpoint         string `json:"token_endpoint,omitempty"`
-	// AllowedTenantIDs lists the Entra tenant ids (`tid`) a Microsoft
-	// multi-tenant authority (common/organizations) accepts. Empty refuses
-	// every tenant; "*" admits any (IDP-007).
+	// AllowedTenantIDs optionally restricts a Microsoft multi-tenant authority
+	// (common/organizations) to these Entra tenant ids (`tid`). Empty admits
+	// any tenant, whose `iss` must still match its own `tid`; "*" admits any
+	// (IDP-007).
 	AllowedTenantIDs []string `json:"allowed_tenant_ids,omitempty"`
 }
 

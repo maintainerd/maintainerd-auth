@@ -81,8 +81,9 @@ func (r TenantCreateRequestDTO) Validate() error {
 			validation.Required.Error("Description is required"),
 			validation.Length(8, 200).Error("Description must be between 8 and 200 characters"),
 		),
+		// Status is accepted for compatibility and ignored: a tenant is always
+		// created pending (MTN-018).
 		validation.Field(&r.Status,
-			validation.Required.Error("Status is required"),
 			validation.In(shared.StatusActive, shared.StatusInactive, shared.StatusPending, shared.StatusSuspended).Error("Status must be active, inactive, pending, or suspended"),
 		),
 	)

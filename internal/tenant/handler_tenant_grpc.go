@@ -216,7 +216,7 @@ func (h *TenantGRPCHandler) CreateTenant(ctx context.Context, req *authv1.Tenant
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
-	tenant, err := h.tenantService.Create(ctx, dto.Name, dto.DisplayName, dto.Description, dto.Status)
+	tenant, err := h.tenantService.Create(ctx, dto.Name, dto.DisplayName, dto.Description)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}

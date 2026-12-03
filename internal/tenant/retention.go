@@ -85,4 +85,9 @@ func runTenantRetention(ctx context.Context, db *gorm.DB, retentionPeriod time.D
 	if purged > 0 {
 		slog.Info("tenant retention purged deleted tenants", "count", purged)
 	}
+	// Released slugs past their reservation are free again (MTN-018).
+	if err := db.WithContext(ctx).Exec(`DELETE FROM tenant_slug_history WHERE released_at < ?`,
+		time.Now().Add(-SlugReservationPeriod)).Error; err != nil {
+		slog.Error("tenant slug history prune failed", "error", err)
+	}
 }

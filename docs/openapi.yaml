@@ -6324,14 +6324,17 @@ components:
     # ── Tenant ───────────────────────────────────────────────
     TenantCreateRequest:
       type: object
-      required: [name, description, status]
+      required: [name, description]
       properties:
         name:
           type: string
           minLength: 3
           maxLength: 50
           pattern: '^[a-z0-9-]+$'
-          description: Unique slug-style identifier (lowercase alphanumeric + hyphens)
+          description: |
+            Unique slug-style identifier (lowercase alphanumeric + hyphens). A slug
+            another tenant released by a rename or a delete is reserved for 30
+            days (409).
         display_name:
           type: string
           maxLength: 255
@@ -6342,6 +6345,8 @@ components:
         status:
           type: string
           enum: [active, inactive, pending, suspended]
+          deprecated: true
+          description: Ignored. A tenant is always created `pending` and becomes `active` when its first owner is assigned.
         is_public:
           type: boolean
           default: false

@@ -3,6 +3,7 @@ package tenant
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -43,6 +44,12 @@ type TenantRepository interface {
 	// PolicyReferencesSlug reports whether any live policy names slug as the
 	// tenant segment of an MRN resource (IAM-015).
 	PolicyReferencesSlug(slug string) (bool, error)
+	// ReleaseSlug records that tenantID gave up slug by a rename or a delete
+	// (MTN-018).
+	ReleaseSlug(slug string, tenantID int64) error
+	// SlugReservedForOther reports whether another tenant than tenantID (0 for
+	// a new tenant) released slug after since.
+	SlugReservedForOther(slug string, tenantID int64, since time.Time) (bool, error)
 }
 
 type tenantRepository struct {
@@ -55,6 +62,18 @@ func (r *tenantRepository) PolicyReferencesSlug(slug string) (bool, error) {
 	var n int64
 	err := r.DB().Table("policies").
 		Where("deleted_at IS NULL AND document::text ~ ?", "mrn:[a-z0-9*-]*:"+slug+":").
+		Count(&n).Error
+	return n > 0, err
+}
+
+func (r *tenantRepository) ReleaseSlug(slug string, tenantID int64) error {
+	return r.DB().Exec(`INSERT INTO tenant_slug_history (slug, tenant_id) VALUES (?, ?)`, slug, tenantID).Error
+}
+
+func (r *tenantRepository) SlugReservedForOther(slug string, tenantID int64, since time.Time) (bool, error) {
+	var n int64
+	err := r.DB().Table("tenant_slug_history").
+		Where("slug = ? AND tenant_id <> ? AND released_at > ?", slug, tenantID, since).
 		Count(&n).Error
 	return n > 0, err
 }

@@ -58,7 +58,8 @@ type TenantService interface {
 	GetByUUID(ctx context.Context, tenantUUID uuid.UUID) (*TenantServiceDataResult, error)
 	GetSystem(ctx context.Context) (*TenantServiceDataResult, error)
 	GetByName(ctx context.Context, name string) (*TenantServiceDataResult, error)
-	Create(ctx context.Context, name string, displayName string, description string, status string) (*TenantServiceDataResult, error)
+	// Create makes a pending tenant; its first owner activates it (MTN-018).
+	Create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error)
 	Update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error)
 	SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, actorUserID int64) (*TenantServiceDataResult, error)
@@ -190,7 +191,7 @@ func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServ
 	return toTenantServiceDataResult(tenant), nil
 }
 
-func (s *tenantService) Create(ctx context.Context, name string, displayName string, description string, status string) (*TenantServiceDataResult, error) {
+func (s *tenantService) Create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "tenant.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.name", name))
@@ -218,15 +219,17 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 		if err := refuseSlugNamedByPolicies(txTenantRepo, name); err != nil {
 			return err
 		}
+		if err := refuseReservedSlug(txTenantRepo, name, 0); err != nil {
+			return err
+		}
 
-		// A tenant becomes complete only after its first owner is assigned.
-		// The baseline is seeded here, but ownership is a separate privileged
-		// transition performed by tenant member management.
+		// A tenant is always created pending: it becomes active only when its
+		// first owner is assigned by tenant member management (MTN-018).
 		newTenant := &Tenant{
 			Name:        name,
 			DisplayName: displayName,
 			Description: description,
-			Status:      status,
+			Status:      shared.StatusPending,
 		}
 
 		_, err = txTenantRepo.CreateOrUpdate(newTenant)
@@ -325,6 +328,9 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 			if err := refuseSlugNamedByPolicies(txTenantRepo, name); err != nil {
 				return err
 			}
+			if err := refuseReservedSlug(txTenantRepo, name, tenant.TenantID); err != nil {
+				return err
+			}
 			// Its own MRN grants name the old slug; a rename would orphan them,
 			// and a later tenant taking the old slug would inherit them.
 			if named, err := txTenantRepo.PolicyReferencesSlug(tenant.Name); err != nil {
@@ -364,6 +370,11 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 			return err
 		}
 		updatedTenant = tenant
+		if oldName != name {
+			if err := txTenantRepo.ReleaseSlug(oldName, tenant.TenantID); err != nil {
+				return err
+			}
+		}
 		if db := tx.Tx(); db != nil && oldName != name {
 			if err := retargetSystemClientHosts(db, tenant.TenantID, oldName, name); err != nil {
 				return err
@@ -496,6 +507,9 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 				return err
 			}
 		}
+		if err := txTenantRepo.ReleaseSlug(tenant.Name, id); err != nil {
+			return err
+		}
 		if err := tx.DeleteTenantCascade(ctx, id); err != nil {
 			return err
 		}
@@ -618,6 +632,26 @@ func validateTenantAccessByID(actor AccessActor, targetTenantID int64) error {
 	}
 
 	return apperror.NewForbidden("access denied: user does not have access to this tenant")
+}
+
+// SlugReservationPeriod is how long a slug released by a rename or a delete
+// stays reserved for the tenant that released it (MTN-018). It equals the
+// purge period, so old links never reach another tenant while the released
+// tenant's data still exists.
+const SlugReservationPeriod = DefaultTenantRetentionPeriod
+
+// refuseReservedSlug refuses a slug another tenant released within the
+// reservation period: it is still in old links, emails and bookmarks of that
+// tenant's users. tenantID 0 is a new tenant.
+func refuseReservedSlug(repo TenantRepository, slug string, tenantID int64) error {
+	reserved, err := repo.SlugReservedForOther(slug, tenantID, time.Now().Add(-SlugReservationPeriod))
+	if err != nil {
+		return err
+	}
+	if reserved {
+		return apperror.NewConflict("tenant name " + strconv.Quote(slug) + " was released recently and is reserved for 30 days")
+	}
+	return nil
 }
 
 // refuseSlugNamedByPolicies refuses a slug that existing MRN policy grants

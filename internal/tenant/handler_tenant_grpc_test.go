@@ -201,7 +201,7 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 	t.Run("create tenant validates request and maps service", func(t *testing.T) {
 		h := NewTenantGRPCHandler(&mockTenantService{
 			getSystemFn: getSys,
-			createFn: func(name, displayName, description, status string) (*TenantServiceDataResult, error) {
+			createFn: func(name, displayName, description string) (*TenantServiceDataResult, error) {
 				assert.Equal(t, "tenant-one", name)
 				return sample, nil
 			}}, nil)
@@ -216,7 +216,7 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 
 		_, err = NewTenantGRPCHandler(&mockTenantService{
 			getSystemFn: getSys,
-			createFn: func(string, string, string, string) (*TenantServiceDataResult, error) {
+			createFn: func(string, string, string) (*TenantServiceDataResult, error) {
 				return nil, apperror.NewConflict("exists")
 			}}, nil).CreateTenant(sysCtx, &authv1.TenantServiceCreateTenantRequest{
 			Name: "tenant-one", Description: "Long enough description", Status: shared.StatusActive,

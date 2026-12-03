@@ -214,3 +214,60 @@ func TestOAuthAuthorizeService_HandleCallback_MFARequiredRunsMFAStep(t *testing.
 	assert.Equal(t, "https://api.example.com", returnTo.Query().Get("audience"))
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
+
+// OAU-006: an app's acr_values=2 runs the MFA step after the federated sign-in
+// even when the tenant and client do not require it, and the resumed authorize
+// request still carries acr_values.
+func TestOAuthAuthorizeService_HandleCallback_ACRValuesRunMFAStep(t *testing.T) {
+	db, mock := newMockDB(t)
+	mock.ExpectQuery(`SELECT \* FROM "oauth_broker_sessions" WHERE idp_state = .*consumed_at IS NULL`).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"oauth_broker_session_id", "oauth_broker_session_uuid", "tenant_id", "client_id",
+			"identity_provider_id", "identity_provider_identifier", "app_redirect_uri", "app_state", "app_scope",
+			"app_code_challenge", "app_code_challenge_method", "app_acr_values", "idp_state", "idp_pkce_verifier",
+			"expires_at",
+		}).AddRow(
+			int64(1), uuid.New(), int64(1), int64(10),
+			int64(100), "google", "https://example.com/callback", "app-state", pq.StringArray{"openid"},
+			strings.Repeat("A", 43), "S256", "2", "state-1", "pkce-verifier",
+			time.Now().Add(time.Minute),
+		))
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE "oauth_broker_sessions" SET "consumed_at"`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	mock.ExpectQuery(`SELECT "name","is_system" FROM "tenants"`).
+		WillReturnRows(sqlmock.NewRows([]string{"name", "is_system"}).AddRow("acme", false))
+
+	var gotPending bool
+	origResolver, origChallenger := brokerCallbackResolver, brokerMFAChallenger
+	brokerCallbackResolver = &mockBrokerCallbackResolver{
+		resolveFn: func(_ context.Context, _ int64, _, _, _, _ string, _ int64, mfaPending bool) (*BrokerResolvedUser, error) {
+			gotPending = mfaPending
+			return &BrokerResolvedUser{UserID: 50}, nil
+		},
+	}
+	brokerMFAChallenger = &mockBrokerMFAChallenger{fn: func(int64, uuid.UUID, int64) (*BrokerMFAChallenge, error) {
+		return &BrokerMFAChallenge{Token: "challenge-token", AllowedMethods: []string{"totp"}, TOTPDigits: 6}, nil
+	}}
+	t.Cleanup(func() { brokerCallbackResolver, brokerMFAChallenger = origResolver, origChallenger })
+
+	svc := newOAuthAuthorizeSvc(db,
+		&mockClientRepo{findByIDFn: func(any, ...string) (*Client, error) { return activeClient(), nil }},
+		&mockClientURIRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthConsentGrantRepo{}, &mockOAuthConsentChallRepo{}, &mockAuthEventService{})
+
+	redirectURL, _, oerr := svc.HandleCallback(context.Background(), "google", "provider-code", "state-1")
+	require.Nil(t, oerr)
+	assert.True(t, gotPending)
+	u, err := url.Parse(redirectURL)
+	require.NoError(t, err)
+	returnTo, err := url.Parse(u.Query().Get("return_to"))
+	require.NoError(t, err)
+	assert.Equal(t, "2", returnTo.Query().Get("acr_values"))
+}
+
+func TestAcrValuesAccept(t *testing.T) {
+	assert.True(t, acrValuesAccept("", "1"))
+	assert.True(t, acrValuesAccept("1 2", "1"))
+	assert.False(t, acrValuesAccept("2", "1"))
+	assert.True(t, acrValuesAccept("2", "2"))
+}

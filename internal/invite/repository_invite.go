@@ -97,7 +97,7 @@ func (r *inviteRepository) WithTx(tx *gorm.DB) InviteRepository {
 
 func (r *inviteRepository) FindByUUIDAndTenantID(inviteUUID uuid.UUID, tenantID int64, preloads ...string) (*Invite, error) {
 	var invite Invite
-	query := r.DB().Where("invite_uuid = ? AND tenant_id = ?", inviteUUID, tenantID)
+	query := r.DB().Where("invite_uuid = ?", inviteUUID).Scopes(database.TenantScope(tenantID))
 
 	for _, preload := range preloads {
 		query = query.Preload(preload)
@@ -164,7 +164,7 @@ func (r *inviteRepository) FindAllByClientID(clientID int64) ([]Invite, error) {
 func (r *inviteRepository) FindAllByTenantID(tenantID int64) ([]Invite, error) {
 	var invites []Invite
 	err := r.DB().
-		Where("tenant_id = ?", tenantID).
+		Scopes(database.TenantScope(tenantID)).
 		Preload("RegistrationFlow").
 		Find(&invites).Error
 	return invites, err

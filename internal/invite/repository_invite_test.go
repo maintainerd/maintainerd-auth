@@ -37,7 +37,7 @@ func TestInviteRepository_FindByUUIDAndTenantID(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "invites" WHERE \(invite_uuid = \$1 AND tenant_id = \$2\) AND "invites"\."deleted_at" IS NULL ORDER BY "invites"\."invite_id" LIMIT \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "invites" WHERE invite_uuid = \$1 AND tenant_id = \$2 AND "invites"\."deleted_at" IS NULL ORDER BY "invites"\."invite_id" LIMIT \$3`).
 			WithArgs(testUUID, int64(10), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, testUUID, 10, 5, "user@example.com", "token123", shared.StatusPending, now, now, nil))
@@ -53,7 +53,7 @@ func TestInviteRepository_FindByUUIDAndTenantID(t *testing.T) {
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "invites" WHERE \(invite_uuid = \$1 AND tenant_id = \$2\) AND "invites"\."deleted_at" IS NULL ORDER BY "invites"\."invite_id" LIMIT \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "invites" WHERE invite_uuid = \$1 AND tenant_id = \$2 AND "invites"\."deleted_at" IS NULL ORDER BY "invites"\."invite_id" LIMIT \$3`).
 			WithArgs(testUUID, int64(10), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid"}))
 
@@ -66,7 +66,7 @@ func TestInviteRepository_FindByUUIDAndTenantID(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "invites" WHERE \(invite_uuid = \$1 AND tenant_id = \$2\) AND "invites"\."deleted_at" IS NULL`).
+		mock.ExpectQuery(`SELECT \* FROM "invites" WHERE invite_uuid = \$1 AND tenant_id = \$2 AND "invites"\."deleted_at" IS NULL`).
 			WithArgs(testUUID, int64(10), 1).
 			WillReturnError(assert.AnError)
 
@@ -80,7 +80,7 @@ func TestInviteRepository_FindByUUIDAndTenantID(t *testing.T) {
 	t.Run("invalid preload name returns error", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mainUUID := testUUID
-		mock.ExpectQuery(`SELECT \* FROM "invites" WHERE \(invite_uuid = \$1 AND tenant_id = \$2\) AND "invites"\."deleted_at" IS NULL ORDER BY "invites"\."invite_id" LIMIT \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "invites" WHERE invite_uuid = \$1 AND tenant_id = \$2 AND "invites"\."deleted_at" IS NULL ORDER BY "invites"\."invite_id" LIMIT \$3`).
 			WithArgs(mainUUID, int64(10), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, mainUUID, 10, 5, "user@example.com", "token123", shared.StatusPending, now, now, nil))

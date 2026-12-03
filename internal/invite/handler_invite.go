@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -40,7 +41,7 @@ func (h *InviteHandler) logAudit(r *http.Request, tenantID int64, actorUserID *i
 // The invite is automatically associated with the tenant from context.
 func (h *InviteHandler) Send(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -84,7 +85,7 @@ func (h *InviteHandler) Send(w http.ResponseWriter, r *http.Request) {
 //
 // POST /invite/{invite_uuid}/resend
 func (h *InviteHandler) Resend(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -117,7 +118,7 @@ func (h *InviteHandler) Resend(w http.ResponseWriter, r *http.Request) {
 //
 // GET /invite
 func (h *InviteHandler) List(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -140,7 +141,7 @@ func (h *InviteHandler) List(w http.ResponseWriter, r *http.Request) {
 //
 // DELETE /invite/{invite_uuid}
 func (h *InviteHandler) Revoke(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -171,7 +172,7 @@ func (h *InviteHandler) Revoke(w http.ResponseWriter, r *http.Request) {
 //
 // GET /invite/{invite_uuid}
 func (h *InviteHandler) Get(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

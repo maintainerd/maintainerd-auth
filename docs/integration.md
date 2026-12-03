@@ -90,7 +90,7 @@ Access tokens are JWTs. Check all of these:
 | `exp`, `nbf` | with a small leeway (about 30 s) |
 | `token_type` claim | `access_token`, or `DPoP` for a DPoP-bound token (see step 7) |
 
-Authorize on the `permissions` array. `tenant_id` holds the tenant's UUID, `sub` the user (for M2M, the client's service name or `client_id`), `client_id` the calling app, `sid` the login session, `acr`/`amr`/`auth_time` how the user signed in.
+Authorize on the `permissions` array. `tenant_id` holds the tenant's UUID, `sub` the user (for M2M, the client's service name or `client_id`), `client_id` the calling app, `sid` the login session, `acr`/`amr`/`auth_time` how the user signed in. A service-bound M2M client's token also carries `svc` (the service name). These are the only tenant and authorization claims auth mints: there is no `tenant`, `tenant_slug` or `permissions_by_service` claim, and `scope` is not a permission list.
 
 Cache JWKS and refetch on an unknown `kid`, at most every few seconds. Keys rotate; old keys stay published until retired.
 

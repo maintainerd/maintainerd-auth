@@ -1126,6 +1126,38 @@ func TestVerifyEmail(t *testing.T) {
 		assert.Equal(t, []string{"sub-abc"}, inv.subs)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
+
+	// AUN-016: proving the email drops a phone nobody proved (the SQL itself is
+	// pinned on a real DB by TestEmailVerified_ClearsUnverifiedPhone).
+	t.Run("success clears an unverified phone", func(t *testing.T) {
+		futureTime := time.Now().Add(1 * time.Hour)
+		gormDB, mock := newMockGormDBRegex(t)
+		mock.ExpectBegin()
+		mock.ExpectQuery(`SELECT \* FROM "user_tokens" WHERE .+`).
+			WithArgs("user:email:verification", otpHash).
+			WillReturnRows(sqlmock.NewRows([]string{"user_token_id", "user_token_uuid", "user_id", "token_type", "token", "expires_at", "is_revoked", "ip_address", "user_agent", "last_used_at", "idle_timeout_seconds", "absolute_expires_at", "created_at", "updated_at"}).
+				AddRow(1, uuid.New(), userID, "user:email:verification", otpHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
+		mock.ExpectCommit()
+
+		var updates map[string]any
+		userRepo := &mockUserRepo{
+			findByEmailFn: func(_ string) (*User, error) {
+				return &User{UserID: userID, UserUUID: userUUID, Email: emailAddr, Phone: "+15550000001", Status: shared.StatusActive}, nil
+			},
+			updateByIDFn: func(_ any, data any) (*User, error) {
+				updates, _ = data.(map[string]any)
+				return &User{UserID: userID, UserUUID: userUUID, IsEmailVerified: true}, nil
+			},
+		}
+		userTokenRepo := &mockUserTokenRepo{
+			findByUserIDAndTokenTypeFn: func(_ int64, _ string) ([]UserToken, error) { return nil, nil },
+		}
+
+		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, &mockEmailTemplateRepo{}, nil, nil)
+		_, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
+		require.NoError(t, err)
+		assert.Equal(t, gorm.Expr(shared.ClearUnverifiedPhoneSQL), updates["phone"])
+	})
 }
 
 // recordingInvalidator is a cache.Invalidator test double that records the subs

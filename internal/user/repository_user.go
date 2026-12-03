@@ -284,6 +284,7 @@ func (r *userRepository) SetEmailVerified(userUUID uuid.UUID, verified bool) err
 	updates := map[string]any{"is_email_verified": verified}
 	if verified {
 		updates["email_verified_at"] = time.Now()
+		updates["phone"] = gorm.Expr(shared.ClearUnverifiedPhoneSQL)
 	}
 	return r.DB().Model(&User{}).
 		Where("user_uuid = ?", userUUID).

@@ -55,7 +55,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 		// The service-facing PDP (policy bundle + authorize) is called with a
 		// service's own client_credentials token, so it sits outside the
 		// management-client guard below (IAM-007).
-		iam.PDPRoute(v1, h.authorization)
+		iam.PDPRoute(v1, h.authorization, application.TenantStatusReader)
 
 		v1.Group(func(api chi.Router) {
 			// Audience guard: the internal API is the first-party management surface.

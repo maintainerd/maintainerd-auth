@@ -33,7 +33,7 @@ func TestToUserContext(t *testing.T) {
 				TenantID:           42,
 				Sub:                "sub-from-provider-b",
 				IdentityProviderID: 9,
-				Tenant:             &user.Tenant{TenantID: 42, TenantUUID: tenantUUID},
+				Tenant:             &user.Tenant{TenantID: 42, TenantUUID: tenantUUID, Status: "suspended"},
 				IdentityProvider: &user.IdentityProvider{
 					IdentityProviderID:   9,
 					IdentityProviderUUID: idpUUID,
@@ -57,6 +57,8 @@ func TestToUserContext(t *testing.T) {
 		require.NotNil(t, uc.Tenant)
 		assert.Equal(t, int64(42), uc.Tenant.TenantID)
 		assert.Equal(t, tenantUUID, uc.Tenant.TenantUUID)
+		// MTN-003: UserContextMiddleware refuses a non-active tenant from this.
+		assert.Equal(t, "suspended", uc.Tenant.Status)
 
 		require.NotNil(t, uc.Provider)
 		assert.Equal(t, int64(9), uc.Provider.IdentityProviderID)

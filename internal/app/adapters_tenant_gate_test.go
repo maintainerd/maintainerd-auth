@@ -66,4 +66,27 @@ func TestTenantGateResolver(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+
+	// MTN-003: the post-auth check on session-less credentials.
+	t.Run("status by id reads a live tenant", func(t *testing.T) {
+		r, mock := newGateResolverMock(t)
+		mock.ExpectQuery(`SELECT "status" FROM "tenants" WHERE tenant_id = \$1 AND deleted_at IS NULL`).WithArgs(int64(7), 1).
+			WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow("suspended"))
+		status, ok, err := r.TenantStatusByID(t.Context(), 7)
+		if err != nil || !ok || status != "suspended" {
+			t.Fatalf("status=%q ok=%v err=%v", status, ok, err)
+		}
+	})
+
+	t.Run("status by id keeps a miss apart from an error", func(t *testing.T) {
+		r, mock := newGateResolverMock(t)
+		mock.ExpectQuery(`FROM "tenants"`).WillReturnRows(sqlmock.NewRows([]string{"status"}))
+		if _, ok, err := r.TenantStatusByID(t.Context(), 7); ok || err != nil {
+			t.Fatalf("ok=%v err=%v", ok, err)
+		}
+		mock.ExpectQuery(`FROM "tenants"`).WillReturnError(errors.New("db down"))
+		if _, _, err := r.TenantStatusByID(t.Context(), 7); err == nil {
+			t.Fatal("want error")
+		}
+	})
 }

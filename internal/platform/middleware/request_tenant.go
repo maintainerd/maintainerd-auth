@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 
+	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -95,8 +96,8 @@ type GateTenant struct {
 	ID     int64
 	Status string
 	// Console marks the operator path: the tenant's seeded console client, or
-	// the console host. Status and maintenance never block it, so an operator can
-	// always reach the console to lift them. IP rules still apply.
+	// the console host. Maintenance never blocks it, so an operator can always
+	// reach the console to lift it. Status does (MTN-003). IP rules still apply.
 	Console bool
 }
 
@@ -176,6 +177,16 @@ func requestClientIDs(r *http.Request) []string {
 	// parse here fails in the handler too.
 	_ = r.ParseMultipartForm(32 << 20)
 	ids = append(ids, r.Form["client_id"]...)
+	// RFC 7523 §3: a private_key_jwt client may omit client_id and name itself
+	// only in the assertion's sub, which the token endpoint then uses (MTN-003).
+	// Unverified is enough here: naming a client can only add policy.
+	for _, a := range r.Form["client_assertion"] {
+		claims := jwtlib.MapClaims{}
+		if _, _, err := jwtlib.NewParser().ParseUnverified(a, claims); err == nil {
+			sub, _ := claims["sub"].(string)
+			ids = append(ids, sub)
+		}
+	}
 
 	out := ids[:0]
 	for _, id := range ids {

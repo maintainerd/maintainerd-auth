@@ -296,6 +296,12 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 	if claims.Service == "" && claims.SubjectType != "service" {
 		return ctx, status.Error(codes.PermissionDenied, "service account token required")
 	}
+	// Service tokens carry no session, so revoking a suspended tenant's sessions
+	// did not reach them (MTN-003). The tenant is the caller's own: root IT acting
+	// on a suspended tenant is judged on the root tenant, which is always active.
+	if !middleware.TokenTenantActive(ctx, application.TenantStatusReader, claims.TenantID) {
+		return ctx, status.Error(codes.PermissionDenied, "tenant_unavailable: this token's tenant is not active")
+	}
 	// After the svc check, so user tokens (refused above) never create buckets.
 	if !limiter.Allow(grpcPrincipalKey(claims), time.Now()) {
 		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")

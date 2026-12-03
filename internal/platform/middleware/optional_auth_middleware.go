@@ -106,7 +106,7 @@ func OptionalUserContextMiddleware(userProvider UserContextProvider, appCache *c
 			// same gates as UserContextMiddleware, but they mean login_required
 			// here, never a code minted from a dead login (OAU-005).
 			authed := WithAuthContext(r, auth)
-			if u := uc.User; u != nil && u.Status != "" && u.Status != shared.StatusActive {
+			if u := uc.User; (u != nil && u.Status != "" && u.Status != shared.StatusActive) || !authTenantActive(uc.Tenant) {
 				next.ServeHTTP(w, r)
 				return
 			}

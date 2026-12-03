@@ -111,4 +111,7 @@ type Application struct {
 	// TenantGateResolver keys the pre-auth IP, maintenance and status gates on
 	// the tenant a request authenticates against (TEN-001).
 	TenantGateResolver middleware.TenantGateResolver
+	// TenantStatusReader backs the post-auth tenant status check on session-less
+	// credentials (MTN-003).
+	TenantStatusReader middleware.TenantStatusReader
 }

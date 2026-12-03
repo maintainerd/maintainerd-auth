@@ -89,7 +89,7 @@ func UserContextMiddleware(
 					Provider: uc.Provider,
 					Client:   uc.Client,
 				}
-				if !userStatusGrantsAccess(w, auth.User) {
+				if !userStatusGrantsAccess(w, auth.User) || !tenantStatusGrantsAccess(w, auth.Tenant) {
 					return
 				}
 				AuditTrailFromContext(ctx).SetAuth(auth)
@@ -114,7 +114,7 @@ func UserContextMiddleware(
 				return
 			}
 
-			if !userStatusGrantsAccess(w, uc.User) {
+			if !userStatusGrantsAccess(w, uc.User) || !tenantStatusGrantsAccess(w, uc.Tenant) {
 				return
 			}
 
@@ -155,4 +155,24 @@ func userStatusGrantsAccess(w http.ResponseWriter, u *authctx.AuthUser) bool {
 	}
 	resp.Error(w, http.StatusUnauthorized, "This account is no longer active")
 	return false
+}
+
+// tenantStatusGrantsAccess refuses every authenticated request of a principal
+// whose own tenant is not active (MTN-003). The pre-auth gate only stopped new
+// sign-ins; a still-valid credential, including a session-less one, kept the
+// whole management API. The tenant is the caller's own, so root IT managing a
+// suspended tenant from the root console is unaffected.
+func tenantStatusGrantsAccess(w http.ResponseWriter, t *authctx.AuthTenant) bool {
+	if authTenantActive(t) {
+		return true
+	}
+	resp.ErrorWithCode(w, http.StatusForbidden, "tenant_unavailable", tenantUnavailableMessage)
+	return false
+}
+
+// authTenantActive treats an absent status as active, as userStatusGrantsAccess
+// does: contexts built without the tenant row (or cached before the field
+// existed, until the next invalidation) carry none.
+func authTenantActive(t *authctx.AuthTenant) bool {
+	return t == nil || t.Status == "" || tenantStatusActive(t.Status)
 }

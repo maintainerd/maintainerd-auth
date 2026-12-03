@@ -77,13 +77,30 @@ func (h *OAuthUserInfoHandler) UserInfo(w http.ResponseWriter, r *http.Request) 
 			if user.Profile.ProfileURL != nil {
 				resp.Picture = *user.Profile.ProfileURL
 			}
+			resp.MiddleName = derefString(user.Profile.MiddleName)
+			resp.Gender = derefString(user.Profile.Gender)
+			resp.Zoneinfo = derefString(user.Profile.Zoneinfo)
+			resp.Locale = derefString(user.Profile.Locale)
+			if user.Profile.Birthdate != nil {
+				resp.Birthdate = user.Profile.Birthdate.Format("2006-01-02")
+			}
 		}
+	}
+	if _, ok := tokenScopes["address"]; ok && user.Profile != nil {
+		resp.Address = user.Profile.Address
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(resp)
+}
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // bearerChallenge adds the RFC 6750 §3 challenge to a 401 written by the auth

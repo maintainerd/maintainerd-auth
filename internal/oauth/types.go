@@ -273,8 +273,15 @@ type OAuthUserInfoResponseDTO struct {
 	Name          string `json:"name,omitempty"`
 	GivenName     string `json:"given_name,omitempty"`
 	FamilyName    string `json:"family_name,omitempty"`
+	MiddleName    string `json:"middle_name,omitempty"`
 	Picture       string `json:"picture,omitempty"`
+	Gender        string `json:"gender,omitempty"`
+	Birthdate     string `json:"birthdate,omitempty"`
+	Zoneinfo      string `json:"zoneinfo,omitempty"`
+	Locale        string `json:"locale,omitempty"`
 	UpdatedAt     int64  `json:"updated_at,omitempty"`
+	// Address is the OIDC structured address claim (Core §5.1.1).
+	Address map[string]any `json:"address,omitempty"`
 }
 
 // Consent Grant Management (admin)

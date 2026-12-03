@@ -32,9 +32,17 @@ type mockSMSOtpRepo struct {
 	findValidFn     func(userID int64, channel, recipient string) (*notifier.UserOTP, error)
 	recordFailureFn func(int64, int) error
 	markUsedFn      func(int64) error
+	// txRepo, when set, is what WithTx returns, so a test can tell
+	// transaction-bound writes from committed ones.
+	txRepo *mockSMSOtpRepo
 }
 
-func (m *mockSMSOtpRepo) WithTx(_ *gorm.DB) notifier.UserOTPRepository { return m }
+func (m *mockSMSOtpRepo) WithTx(_ *gorm.DB) notifier.UserOTPRepository {
+	if m.txRepo != nil {
+		return m.txRepo
+	}
+	return m
+}
 func (m *mockSMSOtpRepo) Create(e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -689,6 +697,49 @@ func TestVerifyOTP_RecordFailureError(t *testing.T) {
 	require.Error(t, err)
 	assert.Nil(t, resp)
 	assert.Contains(t, err.Error(), "failed to record OTP attempt")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// TestVerifyOTP_WrongCodeAttemptSurvivesRollback pins DAT-005 item 8: a wrong
+// code returns an error, which rolls the verify transaction back, so the failed
+// attempt must be counted outside it or the 3-attempt cap never triggers.
+func TestVerifyOTP_WrongCodeAttemptSurvivesRollback(t *testing.T) {
+	phone := "+1234567890"
+	clientID := "test-client"
+	gormDB, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectRollback()
+
+	var inTx, committed int
+	txRepo := &mockSMSOtpRepo{
+		findValidByPhoneFn: func(_ string) (*notifier.UserOTP, error) {
+			return &notifier.UserOTP{UserOTPID: 7, OTPHash: "wrong-hash"}, nil
+		},
+		recordFailureFn: func(int64, int) error { inTx++; return nil },
+	}
+	smsOtpRepo := &mockSMSOtpRepo{
+		txRepo: txRepo,
+		recordFailureFn: func(id int64, max int) error {
+			assert.Equal(t, int64(7), id)
+			assert.Equal(t, smsOTPMaxFailedAttempts, max)
+			committed++
+			return nil
+		},
+	}
+	userRepo := &mockUserRepo{findByPhoneFn: func(_ string) (*User, error) {
+		return &User{UserID: 1, Phone: phone, Status: shared.StatusActive}, nil
+	}}
+	clientRepo := &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
+		return buildActiveClient(), nil
+	}}
+
+	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
+	_, err := svc.VerifyOTP(context.Background(), phone, "123456", &clientID, nil)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "invalid or expired OTP")
+	assert.Equal(t, 0, inTx, "the attempt must not be written inside the rolled-back transaction")
+	assert.Equal(t, 1, committed, "the attempt must be written once, outside the transaction")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

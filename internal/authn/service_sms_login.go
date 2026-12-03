@@ -209,8 +209,11 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	var user *User
 	var client *Client
 	var userIdentitySub string
+	// A wrong code's attempt is counted outside the transaction: the error that
+	// follows rolls the transaction back and would undo the count (DAT-005).
+	var failedOTPID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
@@ -247,9 +250,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(expectedHash)) != 1 {
 			// Feeds the per-phone verify throttle checked above (read-only gate).
 			security.RecordFailedAttempt("sms-otp:verify:" + phone)
-			if txErr := txSmsOtpRepo.RecordFailure(otpRecord.UserOTPID, smsOTPMaxFailedAttempts); txErr != nil {
-				return apperror.NewInternal("failed to record OTP attempt", txErr)
-			}
+			failedOTPID = otpRecord.UserOTPID
 			return apperror.NewUnauthorized("invalid or expired OTP")
 		}
 
@@ -294,6 +295,11 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		return nil
 	})
 
+	if failedOTPID != 0 {
+		if recErr := s.smsOtpRepo.RecordFailure(failedOTPID, smsOTPMaxFailedAttempts); recErr != nil {
+			err = apperror.NewInternal("failed to record OTP attempt", recErr)
+		}
+	}
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "SMS OTP verification failed")

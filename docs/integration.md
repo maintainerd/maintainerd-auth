@@ -13,6 +13,18 @@ The example deployment:
 
 Ports 8080 (control plane) and 8082 (metrics, probes) are never part of an integration. Keep them private.
 
+**Step-by-step guides by app type**, each with console steps, the values to copy, a library snippet and a troubleshooting table:
+
+| App type | Guide | Library in the snippet |
+|---|---|---|
+| Single-page app | [integration/spa.md](integration/spa.md) | oidc-client-ts |
+| Server-side web app | [integration/web-app.md](integration/web-app.md) | openid-client (Node) |
+| API / resource server | [integration/api.md](integration/api.md) | jose (Node), maintainerd-sdk (Go) |
+| Machine-to-machine | [integration/m2m.md](integration/m2m.md) | curl, maintainerd SDKs |
+| Native / mobile | [integration/native.md](integration/native.md) | AppAuth |
+
+This page is the reference they share.
+
 ## 1. Register the app
 
 In the console, under the tenant your users belong to, create a **client**:
@@ -41,7 +53,7 @@ Discovery advertises:
 - `token_endpoint`, `userinfo_endpoint`, `jwks_uri`, `revocation_endpoint`, `introspection_endpoint`, `pushed_authorization_request_endpoint` on the issuer, under `/api/v1/oauth/…`.
 - `code` flow only, `S256` PKCE only, `RS256`/`PS256` ID tokens, DPoP algorithms.
 
-**Non-system tenants:** discovery always names the system tenant's login host. A client of tenant `acme` must send the browser to `https://acme.identity.auth.example.com/oauth/authorize`. On the wrong host the authorize call fails with `client_id is not registered for the tenant of this login host`. Override the authorization (and end-session) endpoint in your library for such clients. The issuer and every other endpoint stay the same.
+**Non-system tenants:** discovery always names the system tenant's login host. When a client of tenant `acme` sends the browser there, auth forwards it to `https://acme.identity.auth.example.com/oauth/authorize` with the same query (only when the `redirect_uri` is registered for that client). Silent (`prompt=none`) and PAR requests cannot be forwarded and fail with `client_id is not registered for the tenant of this login host`. For such clients, override the authorization and end-session endpoints in your library with the tenant's login host. The issuer and every other endpoint stay the same.
 
 ## 3. Sign a user in
 
@@ -52,24 +64,24 @@ https://identity.auth.example.com/oauth/authorize
   ?response_type=code&client_id=…&redirect_uri=…
   &scope=openid%20profile%20email%20offline_access
   &code_challenge=…&code_challenge_method=S256&state=…&nonce=…
-  &audience=api-3k9x…            (optional, see step 4)
+  &audience=urn:maintainerd:api:3k9x…   (optional, see step 4)
 ```
 
 - PKCE is required for public clients, and for every client while the tenant's `require_pkce` policy is on (the default).
 - Scopes: `openid`, `profile`, `email`, `offline_access`. A refresh token is issued only with `offline_access`.
 - Exchange the code at `token_endpoint`. Public clients send `client_id` and `code_verifier`; confidential clients authenticate as registered.
 - **Refresh tokens rotate.** Send each refresh once and keep the new one. A second use within the reuse window (10 s by default) gets `invalid_grant`; a later reuse revokes the whole token family and signs the user out. Do not refresh concurrently from several tabs.
-- Profile claims in the ID token and userinfo use maintainerd's names: `first_name`, `last_name`, `middle_name`, `phone`, `phone_verified` (not `given_name`, `family_name`, `phone_number`).
+- Profile claims: `/userinfo` uses the OIDC names (`given_name`, `family_name`, `middle_name`, `phone_number`, `phone_number_verified`, structured `address`). The ID token still uses maintainerd's names (`first_name`, `last_name`, `phone`, `phone_verified`); read profile data from userinfo.
 - Log out by sending the browser to `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`. No access token is needed. Back-channel logout (a signed logout token posted to the client's registered URI) is also supported.
 
 ## 4. Tokens for your API (`audience`)
 
 Without an audience, an access token's `aud` is your `client_id`. That token is only good for your app and userinfo. To call **your API**:
 
-1. In the console, create a service and an **API** under it. Note its **identifier** (generated, `api-…`).
+1. In the console, create a service and an **API** under it. Its **identifier** is an absolute `https://` URI you choose, or a generated `urn:maintainerd:api:…`. Identifiers are unique across all tenants.
 2. Add the API's permissions, and grant them to users through roles.
 3. **Link the client to the API** (client → APIs). A client can only ask for APIs it is linked to.
-4. Send `audience=<identifier>` on the authorize request (or the `client_credentials` request). `resource=` (RFC 8707) also works, but it must be an absolute URI, so it cannot name a generated `api-…` identifier. Sending both with different values fails.
+4. Send `audience=<identifier>` on the authorize request (or the `client_credentials` request). `resource=<identifier>` (RFC 8707) works too, since every identifier is an absolute URI. Sending both with different values fails. (The seeded API and APIs created before identifiers became URIs keep an `api-…` identifier, which only `audience` can name.)
 
 The token then has `aud` = the API identifier and a `permissions` array with the user's permissions **for that API**. An audience the client is not linked to fails with `invalid_target`.
 
@@ -124,9 +136,11 @@ An API that receives a DPoP-bound token must require `Authorization: DPoP <token
 | `@maintainerd/maintainerd-sdk-javascript` | `OAuthClient` (browser login, from `/browser`), `TokenVerifier` (Node), `clientCredentials` / `privateKeyJwt`, `introspect`, `revoke`, `discover` |
 | `github.com/maintainerd/sdk` (Go, repo `maintainerd-sdk`) | `auth.Verifier` and HTTP middleware (iss, aud, `token_type`, RS256/PS256, 30 s leeway, DPoP), `ClientCredentials` / `PrivateKeyJWT` credentials, `auth.Discover` |
 
-Configure both with the **issuer**, never the login UI host. Both verifiers require issuer and audience. Also check that the `tenant_id` claim equals your tenant's UUID (step 5); if your SDK version does not check it, do it in your middleware. The Go module currently resolves only inside the maintainerd workspace (ECO-023).
+Configure both with the **issuer**, never the login UI host. Both verifiers require issuer and audience. Set the expected tenant (`Verifier.ExpectedTenant` in Go, `expectedTenant` in JS) to your tenant's UUID (step 5). The Go module path `github.com/maintainerd/sdk` does not yet match its repository, so `go get` does not resolve it outside the maintainerd workspace.
 
 ## Production edge
+
+The full layout is in [Reference production topology](operations/reference-topology.md).
 
 - Route `/.well-known/` and `/api/` on the issuer host to port 8081.
 - The proxy must forward `Host`, `X-Forwarded-Proto` and `X-Forwarded-For`. Set `TRUSTED_PROXY_CIDRS` to the proxy's addresses (avoid `TRUST_ALL_PROXIES`).
@@ -137,7 +151,7 @@ Configure both with the **issuer**, never the login UI host. Both verifiers requ
 | Error | Cause |
 |---|---|
 | Library says the issuer does not match | It was configured with the login UI host. Use `APP_PUBLIC_HOSTNAME` |
-| `client_id is not registered for the tenant of this login host` | The browser is on another tenant's login host. Use `{tenant}.identity.<base>` |
+| `client_id is not registered for the tenant of this login host` | A silent (`prompt=none`) or PAR request went to another tenant's login host, or the `redirect_uri` is not registered. Use `{tenant}.identity.<base>` |
 | Browser blocks the token call (CORS) | The page's origin is not the origin of a redirect URI or a CORS Origin of an active client |
 | `invalid_target` | The client is not linked to that API, the API is inactive, `resource` is not an absolute URI, or a refresh named a different audience |
 | API rejects the token after login | `aud` is the `client_id` because no `audience` was sent, or the API's verifier checks the wrong issuer |

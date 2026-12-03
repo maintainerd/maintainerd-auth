@@ -37,6 +37,33 @@ func GRPCActor(ctx context.Context, operation string) (*authctx.AuthUser, error)
 		operation + " requires a user principal; this token carries no user identity to act as"))
 }
 
+// GRPCAssertCallerMayActOnTenant is the gRPC tenant boundary. The interceptor
+// authorizes the ACTION against the token's own tenant and never looks at the
+// tenant a request names, so every tenant-taking RPC applies this: a token may
+// act on its own tenant, and only a token bound to the system tenant (the
+// control plane) may act on another. systemTenantID is asked only for a
+// cross-tenant call; nil, an error or a zero id fails closed.
+func GRPCAssertCallerMayActOnTenant(ctx context.Context, targetTenantID int64, systemTenantID func(context.Context) (int64, error)) error {
+	claims := JWTClaimsFromContext(ctx)
+	if claims == nil || claims.TenantID == 0 {
+		return apperror.ToGRPCError(apperror.NewForbidden("this token is not bound to a tenant"))
+	}
+	if claims.TenantID == targetTenantID {
+		return nil
+	}
+	if systemTenantID == nil {
+		return apperror.ToGRPCError(apperror.NewForbidden("cross-tenant access cannot be verified"))
+	}
+	sysID, err := systemTenantID(ctx)
+	if err != nil || sysID == 0 {
+		return apperror.ToGRPCError(apperror.NewForbidden("cross-tenant access cannot be verified"))
+	}
+	if sysID != claims.TenantID {
+		return apperror.ToGRPCError(apperror.NewForbidden("this token may only act on its own tenant"))
+	}
+	return nil
+}
+
 // GRPCActorUUID is GRPCActor for the callers that only need the actor's UUID.
 func GRPCActorUUID(ctx context.Context, operation string) (uuid.UUID, error) {
 	actor, err := GRPCActor(ctx, operation)

@@ -1,13 +1,13 @@
 package setup
 
 import (
-	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"regexp"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
+
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 )
 
@@ -148,77 +148,6 @@ func (dto CreateAdminRequestDTO) Validate() error {
 			validation.Required.Error("Email is required"),
 			valid.Email.Error("Invalid email format"),
 			validation.Length(0, 100).Error("Email must not exceed 100 characters"),
-		),
-	)
-}
-
-func (dto CreateProfileRequestDTO) Validate() error {
-	return validation.ValidateStruct(&dto,
-		validation.Field(&dto.FirstName,
-			validation.Required.Error("First name is required"),
-			validation.RuneLength(1, 100).Error("First name must be 1-100 characters"),
-		),
-		validation.Field(&dto.MiddleName,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 100).Error("Middle name must be at most 100 characters"),
-		),
-		validation.Field(&dto.LastName,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 100).Error("Last name must be at most 100 characters"),
-		),
-		validation.Field(&dto.Suffix,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 50).Error("Suffix must be at most 50 characters"),
-		),
-		validation.Field(&dto.DisplayName,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 100).Error("Display name must be at most 100 characters"),
-		),
-		validation.Field(&dto.Birthdate,
-			validation.NilOrNotEmpty,
-			validation.By(validateDateFormat),
-		),
-		validation.Field(&dto.Gender,
-			validation.NilOrNotEmpty,
-			validation.In(shared.GenderMale, shared.GenderFemale, shared.GenderOther, shared.GenderPreferNotToSay).Error("Gender must be male, female, other, or prefer_not_to_say"),
-		),
-		validation.Field(&dto.Bio,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 1000).Error("Bio must be at most 1000 characters"),
-		),
-		validation.Field(&dto.Phone,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 20).Error("Phone must be at most 20 characters"),
-		),
-		validation.Field(&dto.Email,
-			validation.NilOrNotEmpty,
-			valid.Email.Error("Invalid email format"),
-			validation.RuneLength(0, 255).Error("Email must be at most 255 characters"),
-		),
-		validation.Field(&dto.Address,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 500).Error("Address must be at most 500 characters"),
-		),
-		validation.Field(&dto.City,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 100).Error("City must be at most 100 characters"),
-		),
-		validation.Field(&dto.Country,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(2, 2).Error("Country must be a 2-character ISO code (e.g., US, PH, CA)"),
-		),
-		validation.Field(&dto.Timezone,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 50).Error("Timezone must be at most 50 characters"),
-		),
-		validation.Field(&dto.Language,
-			validation.NilOrNotEmpty,
-			validation.RuneLength(0, 10).Error("Language must be at most 10 characters"),
-		),
-		validation.Field(&dto.ProfileURL,
-			validation.NilOrNotEmpty,
-			is.URL.Error("Invalid profile URL format"),
-			validation.RuneLength(0, 1000).Error("Profile URL must be at most 1000 characters"),
 		),
 	)
 }

@@ -16,7 +16,6 @@ func restSetupMutations(h *SetupHandler) map[string]func(http.ResponseWriter, *h
 	return map[string]func(http.ResponseWriter, *http.Request){
 		"create_tenant":            h.CreateTenant,
 		"create_admin":             h.CreateAdmin,
-		"create_profile":           h.CreateProfile,
 		"register-control-service": h.RegisterControlService,
 		"complete":                 h.CompleteSetup,
 	}

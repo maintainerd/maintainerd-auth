@@ -39,4 +39,12 @@ func TestSetupRoute(t *testing.T) {
 
 		assert.Equal(t, http.StatusCreated, w.Code)
 	})
+
+	// TEN-023: create_profile could never succeed (CreateAdmin locks setup), so
+	// it is removed; the profile is collected at first sign-in.
+	t.Run("does not register create_profile", func(t *testing.T) {
+		router := chi.NewRouter()
+		SetupRoute(router, NewSetupHandler(&mockSetupService{}))
+		assert.False(t, router.Match(chi.NewRouteContext(), http.MethodPost, "/setup/create_profile"))
+	})
 }

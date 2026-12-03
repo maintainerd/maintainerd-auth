@@ -3970,17 +3970,6 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
-  /setup/create_profile:
-    post:
-      tags: [Setup]
-      summary: Create Profile (Setup)
-      operationId: setupSetupCreateProfile
-      security: []
-      responses:
-        '2XX':
-          description: Success
-        default:
-          description: Error envelope (see the error schemas)
   /setup/create_tenant:
     post:
       tags: [Setup]

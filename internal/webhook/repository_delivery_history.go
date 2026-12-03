@@ -89,7 +89,7 @@ func (r *deliveryHistoryRepository) FindByEndpointID(endpointID int64, limit int
 }
 
 func (r *deliveryHistoryRepository) FindByTenantID(tenantID int64, page, limit int) (*PaginationResult[DeliveryHistory], error) {
-	query := r.DB().Model(&DeliveryHistory{}).Where("tenant_id = ?", tenantID).Order("created_at DESC")
+	query := r.DB().Model(&DeliveryHistory{}).Scopes(database.TenantScope(tenantID)).Order("created_at DESC")
 	return database.PaginateQuery[DeliveryHistory](query, page, limit)
 }
 

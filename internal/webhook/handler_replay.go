@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 const (
@@ -28,7 +28,7 @@ func RateLimitAndCapMiddleware(repo WebhookEndpointRepository) func(http.Handler
 				next.ServeHTTP(w, r)
 				return
 			}
-			tenant := middleware.AuthFromRequest(r).Tenant
+			tenant := tenancy.FromContext(r.Context())
 			if tenant == nil {
 				next.ServeHTTP(w, r)
 				return
@@ -90,7 +90,7 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 		resp.Error(w, http.StatusServiceUnavailable, "Webhook replay is not available on this deployment")
 		return
 	}
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

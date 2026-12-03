@@ -69,7 +69,7 @@ func (r *webhookEndpointRepository) WithTx(tx *gorm.DB) WebhookEndpointRepositor
 // FindByTenantID retrieves all webhook endpoints belonging to a tenant.
 func (r *webhookEndpointRepository) FindByTenantID(tenantID int64) ([]WebhookEndpoint, error) {
 	var endpoints []WebhookEndpoint
-	err := r.DB().Where("tenant_id = ?", tenantID).Find(&endpoints).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).Find(&endpoints).Error
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (r *webhookEndpointRepository) FindByTenantID(tenantID int64) ([]WebhookEnd
 // a tenant. Returns nil, nil when no record exists.
 func (r *webhookEndpointRepository) FindByUUIDAndTenantID(webhookEndpointUUID uuid.UUID, tenantID int64) (*WebhookEndpoint, error) {
 	var endpoint WebhookEndpoint
-	err := r.DB().Where("webhook_endpoint_uuid = ? AND tenant_id = ?", webhookEndpointUUID, tenantID).First(&endpoint).Error
+	err := r.DB().Where("webhook_endpoint_uuid = ?", webhookEndpointUUID).Scopes(database.TenantScope(tenantID)).First(&endpoint).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -99,7 +99,7 @@ func (r *webhookEndpointRepository) FindPaginated(filter WebhookEndpointReposito
 	query := r.DB().Model(&WebhookEndpoint{})
 
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	if len(filter.Status) > 0 {
 		query = query.Where("status IN ?", filter.Status)
@@ -116,7 +116,7 @@ func (r *webhookEndpointRepository) FindPaginated(filter WebhookEndpointReposito
 // FindActiveByTenantID retrieves all active (non-deleted) webhook endpoints for a tenant.
 func (r *webhookEndpointRepository) FindActiveByTenantID(tenantID int64) ([]WebhookEndpoint, error) {
 	var endpoints []WebhookEndpoint
-	err := r.DB().Where("tenant_id = ? AND status = ?", tenantID, shared.StatusActive).Find(&endpoints).Error
+	err := r.DB().Where("status = ?", shared.StatusActive).Scopes(database.TenantScope(tenantID)).Find(&endpoints).Error
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func (r *webhookEndpointRepository) UpdateLastTriggeredAt(webhookEndpointID int6
 // CountByTenantID returns the number of non-deleted endpoints for a tenant.
 func (r *webhookEndpointRepository) CountByTenantID(tenantID int64) (int64, error) {
 	var count int64
-	err := r.DB().Model(&WebhookEndpoint{}).Where("tenant_id = ?", tenantID).Count(&count).Error
+	err := r.DB().Model(&WebhookEndpoint{}).Scopes(database.TenantScope(tenantID)).Count(&count).Error
 	return count, err
 }
 

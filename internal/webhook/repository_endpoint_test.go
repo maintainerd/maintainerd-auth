@@ -113,7 +113,7 @@ func TestWebhookEndpointRepository_FindByUUIDAndTenantID(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		db, mock := newWebhookEndpointMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE \(webhook_endpoint_uuid = \$1 AND tenant_id = \$2\) AND "webhook_endpoints"."deleted_at" IS NULL ORDER BY "webhook_endpoints"."webhook_endpoint_id" LIMIT \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE webhook_endpoint_uuid = \$1 AND tenant_id = \$2 AND "webhook_endpoints"\."deleted_at" IS NULL ORDER BY "webhook_endpoints"\."webhook_endpoint_id" LIMIT \$3`).
 			WithArgs(endpointUUID.String(), int64(1), 1).
 			WillReturnRows(addWebhookEndpointRow(webhookEndpointRows(), 1, endpointUUID, 1, shared.StatusActive, now))
 
@@ -127,7 +127,7 @@ func TestWebhookEndpointRepository_FindByUUIDAndTenantID(t *testing.T) {
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		db, mock := newWebhookEndpointMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE \(webhook_endpoint_uuid = \$1 AND tenant_id = \$2\) AND "webhook_endpoints"."deleted_at" IS NULL ORDER BY "webhook_endpoints"."webhook_endpoint_id" LIMIT \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE webhook_endpoint_uuid = \$1 AND tenant_id = \$2 AND "webhook_endpoints"\."deleted_at" IS NULL ORDER BY "webhook_endpoints"\."webhook_endpoint_id" LIMIT \$3`).
 			WithArgs(endpointUUID.String(), int64(1), 1).
 			WillReturnRows(webhookEndpointRows())
 
@@ -140,7 +140,7 @@ func TestWebhookEndpointRepository_FindByUUIDAndTenantID(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		db, mock := newWebhookEndpointMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE \(webhook_endpoint_uuid = \$1 AND tenant_id = \$2\)`).
+		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE webhook_endpoint_uuid = \$1 AND tenant_id = \$2`).
 			WithArgs(endpointUUID.String(), int64(1), 1).
 			WillReturnError(assert.AnError)
 
@@ -158,11 +158,11 @@ func TestWebhookEndpointRepository_FindPaginated(t *testing.T) {
 		tenantID := int64(1)
 		endpointUUID := uuid.New()
 		now := time.Now().UTC()
-		mock.ExpectQuery(`SELECT count\(\*\) FROM "webhook_endpoints" WHERE tenant_id = \$1 AND status IN \(\$2\) AND "webhook_endpoints"."deleted_at" IS NULL`).
-			WithArgs(tenantID, shared.StatusActive).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM "webhook_endpoints" WHERE status IN \(\$1\) AND tenant_id = \$2 AND "webhook_endpoints"\."deleted_at" IS NULL`).
+			WithArgs(shared.StatusActive, tenantID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE tenant_id = \$1 AND status IN \(\$2\) AND "webhook_endpoints"."deleted_at" IS NULL ORDER BY status ASC LIMIT \$3`).
-			WithArgs(tenantID, shared.StatusActive, 10).
+		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE status IN \(\$1\) AND tenant_id = \$2 AND "webhook_endpoints"\."deleted_at" IS NULL ORDER BY status ASC LIMIT \$3`).
+			WithArgs(shared.StatusActive, tenantID, 10).
 			WillReturnRows(addWebhookEndpointRow(webhookEndpointRows(), 1, endpointUUID, tenantID, shared.StatusActive, now))
 
 		page, err := NewWebhookEndpointRepository(db).FindPaginated(WebhookEndpointRepositoryGetFilter{
@@ -200,8 +200,8 @@ func TestWebhookEndpointRepository_FindActiveByTenantID(t *testing.T) {
 		db, mock := newWebhookEndpointMockGormDB(t)
 		now := time.Now().UTC()
 		endpointUUID := uuid.New()
-		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE \(tenant_id = \$1 AND status = \$2\) AND "webhook_endpoints"."deleted_at" IS NULL`).
-			WithArgs(int64(1), shared.StatusActive).
+		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE status = \$1 AND tenant_id = \$2 AND "webhook_endpoints"\."deleted_at" IS NULL`).
+			WithArgs(shared.StatusActive, int64(1)).
 			WillReturnRows(addWebhookEndpointRow(webhookEndpointRows(), 1, endpointUUID, 1, shared.StatusActive, now))
 
 		endpoints, err := NewWebhookEndpointRepository(db).FindActiveByTenantID(1)
@@ -214,8 +214,8 @@ func TestWebhookEndpointRepository_FindActiveByTenantID(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		db, mock := newWebhookEndpointMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE \(tenant_id = \$1 AND status = \$2\)`).
-			WithArgs(int64(1), shared.StatusActive).
+		mock.ExpectQuery(`SELECT \* FROM "webhook_endpoints" WHERE status = \$1 AND tenant_id = \$2`).
+			WithArgs(shared.StatusActive, int64(1)).
 			WillReturnError(assert.AnError)
 
 		endpoints, err := NewWebhookEndpointRepository(db).FindActiveByTenantID(1)

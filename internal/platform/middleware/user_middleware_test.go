@@ -195,3 +195,40 @@ func TestUserContextMiddleware_PopulatesTenant(t *testing.T) {
 	assert.Equal(t, int64(42), capturedTenant.TenantID)
 	assert.Equal(t, tenantUUID, capturedTenant.TenantUUID)
 }
+
+// MTN-003: a still-valid credential of a suspended or deactivated tenant is
+// refused on every authenticated route, from the database and from the cache.
+// Before, only the pre-auth gate looked at the tenant, so existing tokens kept
+// the whole management API.
+func TestUserContextMiddleware_RefusesNonActiveTenant(t *testing.T) {
+	const sub, clientID = "sub-mtn003", "console"
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	serve := func(mw func(http.Handler) http.Handler) *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		mw(ok).ServeHTTP(rr, withJWTContext(httptest.NewRequest(http.MethodGet, "/", nil), sub, clientID))
+		return rr
+	}
+	for _, status := range []string{"suspended", "inactive", "pending"} {
+		uc := &authctx.UserContext{
+			User:   &authctx.AuthUser{UserID: 1, Status: "active"},
+			Tenant: &authctx.AuthTenant{TenantID: 7, Status: status},
+		}
+		t.Run(status+" from the database", func(t *testing.T) {
+			rr := serve(UserContextMiddleware(&mockContextProvider{findFn: func(_, _ string) (*authctx.UserContext, error) { return uc, nil }}, newFakeCache()))
+			assert.Equal(t, http.StatusForbidden, rr.Code)
+			assert.Contains(t, rr.Body.String(), "tenant_unavailable")
+		})
+		t.Run(status+" from the cache", func(t *testing.T) {
+			_, redisCli := newMiniredisClient(t)
+			appCache := cache.New(redisCli)
+			appCache.SetUserContext(context.Background(), sub, clientID, uc)
+			assert.Equal(t, http.StatusForbidden, serve(UserContextMiddleware(&mockContextProvider{}, appCache)).Code)
+		})
+	}
+
+	t.Run("active tenant passes", func(t *testing.T) {
+		uc := &authctx.UserContext{User: &authctx.AuthUser{UserID: 1}, Tenant: &authctx.AuthTenant{TenantID: 7, Status: "active"}}
+		rr := serve(UserContextMiddleware(&mockContextProvider{findFn: func(_, _ string) (*authctx.UserContext, error) { return uc, nil }}, newFakeCache()))
+		assert.Equal(t, http.StatusOK, rr.Code)
+	})
+}

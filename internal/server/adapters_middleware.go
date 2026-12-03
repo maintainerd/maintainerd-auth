@@ -61,6 +61,7 @@ func toUserContext(u *user.User, sub string, requestClient *user.Client) *authct
 				Name:        identity.Tenant.Name,
 				DisplayName: identity.Tenant.DisplayName,
 				Identifier:  identity.Tenant.Name,
+				Status:      identity.Tenant.Status,
 			}
 		} else if identity.TenantID != 0 {
 			tenantID = identity.TenantID
@@ -106,6 +107,7 @@ func toUserContextByTenant(u *user.User, tenantID int64) *authctx.UserContext {
 					Name:        identity.Tenant.Name,
 					DisplayName: identity.Tenant.DisplayName,
 					Identifier:  identity.Tenant.Name,
+					Status:      identity.Tenant.Status,
 				}
 			} else {
 				tenant = &authctx.AuthTenant{TenantID: tenantID}

@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -20,9 +21,11 @@ import (
 // The tenants checked are the ones the request authenticates against (every
 // client it names) and its trusted request host (see gateTenants); keyed on the
 // host alone, any caller off the tenant's subdomain, and the whole token
-// endpoint, skipped it (TEN-001). The operator path — the tenant's console
-// client or console host — is not gated, so operators can still reach the
-// console for the tenant they need to un-suspend. An identity that names no
+// endpoint, skipped it (TEN-001). The tenant's own console is gated too
+// (MTN-003): a suspended or deactivated tenant admits no sign-in at all, its own
+// admins included, as a disabled Keycloak realm does. Root IT lifts the state
+// from the root tenant's console, which the root tenant's clients and host
+// reach (the root tenant cannot be suspended). An identity that names no
 // tenant is passed through (the handler rejects an unknown client), but a
 // resolver error fails CLOSED, because "we could not read the tenant's status"
 // must not silently mean "active".
@@ -40,7 +43,7 @@ func AuthEndpointTenantStatusMiddleware(resolver TenantGateResolver) func(http.H
 				return
 			}
 			for _, t := range tenants {
-				if !t.Console && !strings.EqualFold(strings.TrimSpace(t.Status), shared.StatusActive) {
+				if !tenantStatusActive(t.Status) {
 					resp.ErrorWithCode(w, http.StatusForbidden, "tenant_unavailable", tenantUnavailableMessage)
 					return
 				}
@@ -54,3 +57,42 @@ func AuthEndpointTenantStatusMiddleware(resolver TenantGateResolver) func(http.H
 // end user cannot act on the difference, and the distinction would disclose
 // tenant lifecycle state to anonymous callers.
 const tenantUnavailableMessage = "This organization is not available. Please contact your administrator."
+
+func tenantStatusActive(status string) bool {
+	return strings.EqualFold(strings.TrimSpace(status), shared.StatusActive)
+}
+
+// TenantStatusReader reads a tenant's lifecycle status by its internal id. ok is
+// false when no live tenant has that id; err is a lookup failure.
+type TenantStatusReader interface {
+	TenantStatusByID(ctx context.Context, tenantID int64) (status string, ok bool, err error)
+}
+
+// TokenTenantActive reports whether a credential bound to tenantID may still be
+// used. Session-less credentials (client_credentials, exchanged and delegated
+// tokens) are never session-checked, so suspending a tenant did not reach them
+// until they expired (MTN-003). A lookup failure or a missing tenant fails
+// closed. tenantID 0 (an unbound token) and an unwired reader are left to the
+// caller's other checks.
+func TokenTenantActive(ctx context.Context, reader TenantStatusReader, tenantID int64) bool {
+	if reader == nil || tenantID == 0 {
+		return true
+	}
+	status, ok, err := reader.TenantStatusByID(ctx, tenantID)
+	return err == nil && ok && tenantStatusActive(status)
+}
+
+// TokenTenantStatusMiddleware refuses a bearer token whose tenant is not active.
+// It is for routes that take service credentials and do not run
+// UserContextMiddleware, which checks the tenant of user principals itself.
+func TokenTenantStatusMiddleware(reader TenantStatusReader) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if c := JWTClaimsFromRequest(r); c != nil && !TokenTenantActive(r.Context(), reader, c.TenantID) {
+				resp.ErrorWithCode(w, http.StatusForbidden, "tenant_unavailable", tenantUnavailableMessage)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}

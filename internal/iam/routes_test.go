@@ -111,7 +111,7 @@ func TestIAMRoutesRegister(t *testing.T) {
 		{
 			name: "authorize",
 			register: func(r chi.Router) {
-				PDPRoute(r, NewAuthorizationHandler(&mockAuthorizationService{}))
+				PDPRoute(r, NewAuthorizationHandler(&mockAuthorizationService{}), nil)
 			},
 			routes: []struct {
 				method string

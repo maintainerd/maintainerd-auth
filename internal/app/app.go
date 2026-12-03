@@ -110,6 +110,9 @@ type App struct {
 	OAuthDPoPNonceRepo                oauth.OAuthDPoPNonceRepository
 	DPoPRequirementResolver           oauth.DPoPRequirementResolver
 	TenantGateResolver                middleware.TenantGateResolver
+	// TenantStatusReader backs the post-auth tenant status check on session-less
+	// credentials (MTN-003).
+	TenantStatusReader middleware.TenantStatusReader
 
 	// Background workers started by NewApp; Shutdown stops them (PLT-021).
 	relay           *event.Relay
@@ -243,6 +246,7 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		OAuthDPoPNonceRepo:                r.oauthDPoPNonceRepo,
 		DPoPRequirementResolver:           newOAuthDPoPRequirementResolver(db),
 		TenantGateResolver:                newTenantGateResolver(db),
+		TenantStatusReader:                newTenantGateResolver(db),
 		relay:                             s.relay,
 		retrier:                           s.retrier,
 		retentionRunner:                   s.retentionRunner,

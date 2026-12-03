@@ -307,6 +307,30 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		assert.NotNil(t, middleware.JWTClaimsFromContext(authCtx))
 	})
 
+	// MTN-003: a service token carries no session, so revoking a suspended
+	// tenant's sessions did not reach it; it kept calling gRPC until it expired.
+	t.Run("service token of a non-active tenant is refused", func(t *testing.T) {
+		initServerTestJWTKeys(t)
+		tenantUUID := uuid.New()
+		shared.SetTenantRefResolver(staticServerTenantRef{id: 1, id2uuid: tenantUUID})
+		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
+			Service:     "auth",
+			SubjectType: "service",
+			ExtraClaims: map[string]any{"tenant_id": tenantUUID.String()},
+		})
+		require.NoError(t, err)
+		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
+		grpcServicePermissions["/test.Service/NeedsPermission"] = "tenant:read"
+		t.Cleanup(func() { delete(grpcServicePermissions, "/test.Service/NeedsPermission") })
+
+		for status_, want := range map[string]codes.Code{"suspended": codes.PermissionDenied, "inactive": codes.PermissionDenied, "active": codes.OK} {
+			app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}, TenantStatusReader: grpcStatusReader(status_)}
+			_, err = authenticateAndAuthorizeGRPC(ctx, app, newGRPCLimiter(5, time.Minute), "/test.Service/NeedsPermission")
+			assert.Equal(t, want, status.Code(err), status_)
+		}
+	})
+
 	// Without a tenant the policy lookup resolved the principal across all tenants
 	// and returned the lowest service_id — the system tenant's service — collapsing
 	// every service principal onto the platform's own policies.
@@ -844,6 +868,13 @@ func initServerTestJWTKeys(t *testing.T) {
 
 	// The only accepted issuer is APP_PUBLIC_HOSTNAME, unset in a test binary.
 	config.AppPublicHostname = "https://auth.example.com"
+}
+
+// grpcStatusReader is a middleware.TenantStatusReader answering one status.
+type grpcStatusReader string
+
+func (s grpcStatusReader) TenantStatusByID(context.Context, int64) (string, bool, error) {
+	return string(s), true, nil
 }
 
 type mockGRPCAuthz struct {

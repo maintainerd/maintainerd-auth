@@ -237,9 +237,11 @@ func ServiceRoute(
 // authorize check. Its callers are services holding their own client_credentials
 // token, so it must be mounted OUTSIDE the management-client guard that fronts
 // console CRUD (which admits only the auth-console client).
-func PDPRoute(r chi.Router, authorizationHandler *AuthorizationHandler) {
+// tenantStatus refuses a service token whose tenant is suspended or inactive
+// (MTN-003); this route runs no UserContextMiddleware to do it.
+func PDPRoute(r chi.Router, authorizationHandler *AuthorizationHandler, tenantStatus middleware.TenantStatusReader) {
 	r.Group(func(r chi.Router) {
-		r.Use(middleware.JWTAuthMiddleware, requireSelfAudience)
+		r.Use(middleware.JWTAuthMiddleware, requireSelfAudience, middleware.TokenTenantStatusMiddleware(tenantStatus))
 		r.Get("/services/me/policy-bundle", authorizationHandler.PolicyBundle)
 		r.Post("/authorize", authorizationHandler.Authorize)
 	})

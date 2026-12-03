@@ -18,7 +18,7 @@ type tenantGateResolver struct {
 	db *gorm.DB
 }
 
-func newTenantGateResolver(db *gorm.DB) middleware.TenantGateResolver {
+func newTenantGateResolver(db *gorm.DB) *tenantGateResolver {
 	return &tenantGateResolver{db: db}
 }
 
@@ -42,7 +42,7 @@ func (a *tenantGateResolver) ResolveTenantBySlug(ctx context.Context, slug strin
 
 // ResolveTenantByClientID resolves the tenant that owns a client identifier.
 // Console marks the tenant's seeded admin-console client, the operator path the
-// status and maintenance gates leave open.
+// maintenance gate leaves open (the status gate does not, MTN-003).
 func (a *tenantGateResolver) ResolveTenantByClientID(ctx context.Context, clientID string) (middleware.GateTenant, bool, error) {
 	var row struct {
 		TenantID int64
@@ -60,6 +60,18 @@ func (a *tenantGateResolver) ResolveTenantByClientID(ctx context.Context, client
 		Status:  row.Status,
 		Console: row.IsSystem && row.Name == shared.SystemClientNameAuthConsole,
 	}, err)
+}
+
+// TenantStatusByID reads a live tenant's status for the post-auth check on
+// session-less credentials (middleware.TokenTenantActive, MTN-003).
+func (a *tenantGateResolver) TenantStatusByID(ctx context.Context, tenantID int64) (string, bool, error) {
+	var row struct{ Status string }
+	err := a.db.WithContext(ctx).Table("tenants").
+		Select("status").
+		Where("tenant_id = ? AND deleted_at IS NULL", tenantID).
+		Take(&row).Error
+	t, ok, err := gateResult(middleware.GateTenant{Status: row.Status}, err)
+	return t.Status, ok, err
 }
 
 func gateResult(t middleware.GateTenant, err error) (middleware.GateTenant, bool, error) {

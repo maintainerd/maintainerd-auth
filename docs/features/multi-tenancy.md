@@ -77,7 +77,9 @@ Evaluation (`ipAllowed`, `ip_restriction.go:136`): a matching `deny` blocks; if 
 
 ### Lifecycle status gate
 
-`AuthEndpointTenantStatusMiddleware` (`middleware/tenant_status.go`) refuses end-user authentication for a tenant whose status isn't `active`, returning `403 tenant_unavailable`. It resolves the same tenants as the pre-auth IP gate (every `client_id`'s owner plus the subdomain tenant), leaves the tenant's console client and console host open for operators, passes through identities that name no tenant, and **fails closed** on a resolver error. It deliberately doesn't distinguish suspended/inactive/unknown, to avoid disclosing tenant lifecycle state to anonymous callers.
+`AuthEndpointTenantStatusMiddleware` (`middleware/tenant_status.go`) refuses end-user authentication for a tenant whose status isn't `active`, returning `403 tenant_unavailable`. It resolves the same tenants as the pre-auth IP gate (every `client_id`'s owner, including the `sub` of a `client_assertion`, plus the subdomain tenant), passes through identities that name no tenant, and **fails closed** on a resolver error. It deliberately doesn't distinguish suspended/inactive/unknown, to avoid disclosing tenant lifecycle state to anonymous callers.
+
+A suspended or inactive regular tenant admits **no** sign-in, its own console and admins included (Keycloak realm `enabled=false`). Only root-tenant IT manages it, from the root tenant's console; the root tenant can never be suspended. The maintenance gate still leaves a tenant's console open. After sign-in the tenant is checked again on every request (MTN-003): `UserContextMiddleware` refuses a principal whose own tenant is not active (the status rides on the cached user context, which a status change invalidates), the service-facing PDP route and the gRPC interceptor refuse a token whose `tenant_id` names a non-active tenant, so session-less credentials (`client_credentials`, exchange, device, CIBA) stop working at once. Suspension also revokes the tenant's sessions and refresh tokens.
 
 ### Token binding (id ↔ uuid)
 

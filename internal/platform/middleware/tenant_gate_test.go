@@ -150,11 +150,13 @@ func TestAuthEndpointTenantStatus_KeyedOnClientNotHost(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, rec.Code)
 	})
 
-	t.Run("console client stays open so operators can reactivate", func(t *testing.T) {
+	// MTN-003: the suspended tenant's own console is closed too; root IT lifts
+	// the suspension from the root tenant's console.
+	t.Run("suspended tenant's console client is refused", func(t *testing.T) {
 		r := formRequest("/api/v1/oauth/token", url.Values{"grant_type": {"authorization_code"}, "client_id": {"acme-console"}})
 		var called bool
 		serve(AuthEndpointTenantStatusMiddleware(resolver), r, func(http.ResponseWriter, *http.Request) { called = true })
-		assert.True(t, called)
+		assert.False(t, called)
 	})
 }
 

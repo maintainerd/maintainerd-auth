@@ -100,6 +100,10 @@ type AuthTenant struct {
 	Name        string    `json:"name"`
 	DisplayName string    `json:"display_name"`
 	Identifier  string    `json:"identifier"`
+	// Status is the tenant's lifecycle status when the context was loaded.
+	// UserContextMiddleware refuses a non-active tenant (MTN-003); a status
+	// change bumps the tenant's cache generation, so a cached value is current.
+	Status string `json:"status,omitempty"`
 }
 
 type AuthProvider struct {

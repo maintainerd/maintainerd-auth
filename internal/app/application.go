@@ -86,5 +86,6 @@ func (a *App) ServerApplication() *server.Application {
 		OAuthDPoPNonceRepo:                a.OAuthDPoPNonceRepo,
 		DPoPRequirementResolver:           a.DPoPRequirementResolver,
 		TenantGateResolver:                a.TenantGateResolver,
+		TenantStatusReader:                a.TenantStatusReader,
 	}
 }

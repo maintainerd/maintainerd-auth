@@ -2,9 +2,11 @@ package oauth
 
 import (
 	"context"
-	"github.com/google/uuid"
 	"net/http"
+	"net/url"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
@@ -172,6 +174,12 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 
 	requirePKCE := true
 	client := &Client{
+		// Login refuses a client with no domain; the registry's convention is
+		// the app's host, so take it from the first redirect URI (TEN-013).
+		Domain: ptr.Ptr(registeredClientDomain(redirectURIs[0])),
+		// A dynamically registered client is third-party: the user consents
+		// before it gets a token (Keycloak's anonymous-DCR default).
+		RequireConsent: true,
 		// GORM writes a nil pointer and a zero UUID literally; the columns are
 		// NOT NULL (require_pkce defaults TRUE), so set both as the DB would.
 		ClientUUID:  uuid.New(),
@@ -230,7 +238,8 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		false,
 	); err != nil {
 		span.SetStatus(codes.Error, "client matrix rejected")
-		return nil, apperror.NewOAuthInvalidRequest(err.Error())
+		// RFC 7591 §3.2.2.
+		return nil, &apperror.OAuthError{Code: "invalid_client_metadata", Description: err.Error(), StatusCode: http.StatusBadRequest}
 	}
 
 	// The client and its redirect URIs are one write: a URI that fails to insert
@@ -242,6 +251,22 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 			return err
 		}
 		createdClient = created
+		// Connect the tenant's built-in identity provider, as the console's
+		// create does, so the hosted login has a sign-in method to offer.
+		var idp IdentityProvider
+		if err := tx.Where("tenant_id = ? AND provider = ? AND is_system = ? AND status = ?",
+			tenantID, shared.IDPProviderMaintainerd, true, shared.StatusActive).First(&idp).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&ClientIdentityProvider{
+			TenantID:           tenantID,
+			ClientID:           created.ClientID,
+			IdentityProviderID: idp.IdentityProviderID,
+			IsDefault:          true,
+			Enabled:            true,
+		}).Error; err != nil {
+			return err
+		}
 		uriRepo := s.clientURIRepo.WithTx(tx)
 		for _, safeURI := range redirectURIs {
 			if _, err := uriRepo.Create(&ClientURI{
@@ -334,4 +359,14 @@ func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string
 		ResponseTypes:           []string(client.ResponseTypes),
 		TokenEndpointAuthMethod: client.TokenEndpointAuthMethod,
 	}, nil
+}
+
+// registeredClientDomain is the host of a redirect URI (already validated as
+// an absolute https or loopback URI).
+func registeredClientDomain(redirectURI string) string {
+	u, err := url.Parse(redirectURI)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }

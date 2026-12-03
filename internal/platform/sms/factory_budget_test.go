@@ -2,7 +2,6 @@ package sms
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -11,6 +10,7 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
@@ -48,4 +48,39 @@ func TestNewProviderFromDB_EnforcesDailySendLimit(t *testing.T) {
 	}
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "budget exceeded")
+}
+
+// PLT-003: the deployment-wide ceiling applies across tenants, including
+// tenants whose own config sets no limit.
+func TestNewProviderFromDB_EnforcesGlobalDailyCeiling(t *testing.T) {
+	security.InitRateLimiter(nil)
+	security.ResetSMSDailyBudgetCounters()
+	t.Cleanup(security.ResetSMSDailyBudgetCounters)
+	origEnv, origGlobal := config.AppEnv, config.SMSGlobalDailyLimit
+	config.AppEnv, config.SMSGlobalDailyLimit = "development", 2
+	t.Cleanup(func() { config.AppEnv, config.SMSGlobalDailyLimit = origEnv, origGlobal })
+
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
+	require.NoError(t, err)
+
+	columns := []string{"tenant_id", "provider", "account_sid", "auth_token_encrypted", "from_number", "status", "daily_send_limit"}
+	for _, tenant := range []int64{7, 8, 9} {
+		mock.ExpectQuery(`FROM "?sms_config"?`).
+			WillReturnRows(sqlmock.NewRows(columns).AddRow(tenant, "log", "", "", "", "active", 0))
+	}
+
+	ctx := context.Background()
+	for _, tenant := range []int64{7, 8} {
+		p, err := NewProviderFromDB(ctx, db, tenant)
+		require.NoError(t, err)
+		require.NoError(t, p.Send(ctx, "+15550001111", "code"))
+	}
+	p, err := NewProviderFromDB(ctx, db, 9)
+	require.NoError(t, err)
+	err = p.Send(ctx, "+15550001111", "code")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "global")
 }

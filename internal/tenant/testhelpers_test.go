@@ -1,15 +1,23 @@
 package tenant
 
 import (
+	"context"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
+
+// rootITOn is the context the cross-tenant rule returns when it grants root IT
+// a call on tenantID (middleware.AuthorizeCrossTenant).
+func rootITOn(tenantID int64) context.Context {
+	return tenancy.With(context.Background(), &tenancy.Scope{TenantID: tenantID, ActorTenant: 999, CrossTenant: true})
+}
 
 func newMockGormDB(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
 	t.Helper()

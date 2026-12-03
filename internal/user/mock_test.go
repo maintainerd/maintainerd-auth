@@ -780,7 +780,7 @@ type mockUserService struct {
 }
 
 // ListMembershipCandidates is exercised via the HTTP handler test, not here.
-func (m *mockUserService) ListMembershipCandidates(_ context.Context, _ int64, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
+func (m *mockUserService) ListMembershipCandidates(_ context.Context, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
 	if m.listMembershipCandidatesFn != nil {
 		return m.listMembershipCandidatesFn(search, page, limit)
 	}

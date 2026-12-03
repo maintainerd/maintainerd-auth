@@ -98,7 +98,7 @@ func TestTenantMemberService_Delete_InvalidatesRemovedMember(t *testing.T) {
 	inv := &recordingAccessInvalidator{}
 	SetMemberAccessInvalidator(svc, inv)
 
-	require.NoError(t, svc.DeleteByUUID(context.Background(), 1, uuid.New(), 99))
+	require.NoError(t, svc.DeleteByUUID(rootITOn(1), 1, uuid.New(), 99))
 	assert.Equal(t, []int64{42}, inv.users)
 }
 

@@ -36,12 +36,9 @@ func (h *TenantSettingGRPCHandler) resolveAndAuthorize(ctx context.Context, tena
 	if err != nil {
 		return 0, err
 	}
-	if err := grpcAuthorizeTenantManagement(ctx, h.tenantService, h.tenantMemberService, tenantUUID); err != nil {
-		return 0, err
-	}
-	t, err := h.tenantService.GetByUUID(ctx, tenantUUID)
+	_, t, err := grpcAuthorizeTenantManagement(ctx, h.tenantService, h.tenantMemberService, tenantUUID)
 	if err != nil {
-		return 0, apperror.ToGRPCError(err)
+		return 0, err
 	}
 	return t.TenantID, nil
 }

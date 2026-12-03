@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
@@ -122,22 +123,15 @@ func (h *TenantHandler) Get(w http.ResponseWriter, r *http.Request) {
 		SortOrder:   reqParams.SortOrder,
 	}
 
-	// Scope the listing: members of the system tenant see all tenants; everyone
-	// else sees only their own (context) tenant. This keeps tenant records
-	// tenant-bound while letting system-tenant admins enumerate every tenant.
-	auth := middleware.AuthFromRequest(r)
+	// Scope the listing: root-tenant principals see every tenant; everyone else
+	// sees only their own (context) tenant.
 	tenant := tenancy.FromContext(r.Context())
-	if auth == nil || tenant == nil {
+	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	systemTenant, err := h.tenantService.GetSystem(r.Context())
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to resolve system tenant", err)
-		return
-	}
-	if systemTenant == nil || tenant.TenantID != systemTenant.TenantID {
-		tenantFilter.TenantIDs = []int64{tenant.TenantID}
+	if root, err := middleware.IsRootActor(r.Context()); err != nil || !root {
+		tenantFilter.TenantIDs = []int64{tenant.ActorTenant}
 	}
 
 	// Fetch Tenants
@@ -167,8 +161,8 @@ func (h *TenantHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 // Get Tenant by UUID
 func (h *TenantHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
-	auth := middleware.AuthFromRequest(r)
-	if auth == nil || tenancy.FromContext(r.Context()) == nil {
+	scope := tenancy.FromContext(r.Context())
+	if scope == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -179,14 +173,25 @@ func (h *TenantHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !h.isSystemTenantMember(r) && tenancy.FromContext(r.Context()).TenantUUID != tenantUUID {
-		resp.Error(w, http.StatusForbidden, "Access denied", "You can only view your own tenant")
-		return
+	// Another tenant's record: refused before the lookup unless the caller is
+	// root, so a regular tenant learns nothing; then the cross-tenant rule.
+	if scope.TenantUUID != tenantUUID {
+		if root, err := middleware.IsRootActor(r.Context()); err != nil || !root {
+			resp.Error(w, http.StatusForbidden, "Access denied", "You can only view your own tenant")
+			return
+		}
 	}
 
 	tenant, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
+	if err == nil && tenant == nil {
+		err = apperror.NewNotFound("tenant not found")
+	}
 	if err != nil {
 		resp.HandleServiceError(w, r, "Tenant not found", err)
+		return
+	}
+	if _, err := middleware.AuthorizeCrossTenant(r.Context(), "tenant:read", tenant.TenantID); err != nil {
+		resp.HandleServiceError(w, r, "Access denied", err)
 		return
 	}
 
@@ -439,19 +444,15 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// user is forbidden here even if their own tenant's super-admin role carries
 	// the tenant:create permission.
 	auth := middleware.AuthFromRequest(r)
-	if auth == nil || tenancy.FromContext(r.Context()) == nil {
+	scope := tenancy.FromContext(r.Context())
+	if scope == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if refuseWhenControlled(w) {
 		return
 	}
-	systemTenant, err := h.tenantService.GetSystem(r.Context())
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to resolve system tenant", err)
-		return
-	}
-	if systemTenant == nil || tenancy.FromContext(r.Context()).TenantID != systemTenant.TenantID {
+	if root, err := middleware.IsRootActor(r.Context()); err != nil || !root {
 		resp.Error(w, http.StatusForbidden, "Access denied", "Only members of the system tenant can create tenants")
 		return
 	}
@@ -475,16 +476,12 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	dtoRes := toTenantResponseDTO(*tenant)
 
-	tenantID := int64(0)
-	if tenancy.FromContext(r.Context()) != nil {
-		tenantID = tenancy.FromContext(r.Context()).TenantID
-	}
 	var actorUserID *int64
 	if auth.User != nil {
 		actorUserID = &auth.User.UserID
 	}
 	changesJSON, _ := json.Marshal(map[string]any{"after": dtoRes})
-	h.logAudit(r, tenantID, actorUserID, "tenant.create", "tenant", tenant.TenantUUID.String(), &tenant.TenantUUID, string(changesJSON), "success")
+	h.logAudit(r, scope.ActorTenant, actorUserID, "tenant.create", "tenant", tenant.TenantUUID.String(), &tenant.TenantUUID, string(changesJSON), "success")
 
 	resp.Created(w, dtoRes, "Tenant created successfully")
 }
@@ -503,14 +500,8 @@ func (h *TenantHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Tenant-management access: a member of this tenant or of the system tenant.
-	canManage, err := h.tenantMemberService.CanManageTenant(r.Context(), user.UserID, tenantUUID)
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to verify tenant access", err)
-		return
-	}
-	if !canManage {
-		resp.Error(w, http.StatusForbidden, "Access denied", "You do not have access to update this tenant")
+	r, ok := h.authorizeManagement(w, r, "tenant:update", tenantUUID, user.UserID)
+	if !ok {
 		return
 	}
 
@@ -561,13 +552,8 @@ func (h *TenantHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	canManage, err := h.tenantMemberService.CanManageTenant(r.Context(), user.UserID, tenantUUID)
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to verify tenant access", err)
-		return
-	}
-	if !canManage {
-		resp.Error(w, http.StatusForbidden, "Access denied", "You do not have access to update this tenant")
+	r, ok := h.authorizeManagement(w, r, "tenant:update", tenantUUID, user.UserID)
+	if !ok {
 		return
 	}
 
@@ -621,13 +607,22 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	systemTenant, err := h.tenantService.GetSystem(r.Context())
+	// Only root IT deletes, and only another tenant: the cross-tenant rule
+	// with tenant:delete (MTN-004).
+	target, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
+	if err == nil && target == nil {
+		err = apperror.NewNotFound("tenant not found")
+	}
 	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to resolve system tenant", err)
+		resp.HandleServiceError(w, r, "Failed to delete tenant", err)
 		return
 	}
-	if systemTenant == nil || tenant.TenantID != systemTenant.TenantID {
+	if target.TenantID == tenant.ActorTenant {
 		resp.Error(w, http.StatusForbidden, "Access denied", "Only members of the system tenant can delete tenants")
+		return
+	}
+	if _, err := middleware.AuthorizeCrossTenant(r.Context(), "tenant:delete", target.TenantID); err != nil {
+		resp.HandleServiceError(w, r, "Access denied", err)
 		return
 	}
 
@@ -641,10 +636,7 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	dtoRes := toTenantResponseDTO(*deletedTenant)
 
-	actorTenantID := int64(0)
-	if tenant != nil {
-		actorTenantID = tenant.TenantID
-	}
+	actorTenantID := tenant.ActorTenant
 	var actorUserID *int64
 	if auth.User != nil {
 		actorUserID = &auth.User.UserID
@@ -679,24 +671,32 @@ func (h *TenantHandler) authorizeLifecycleChange(w http.ResponseWriter, r *http.
 	if current != nil && ((name != "" && name != current.Name) || (status != "" && status != current.Status)) && refuseWhenControlled(w) {
 		return false
 	}
-	if err := authorizeTenantLifecycleChange(r.Context(), h.tenantMemberService, h.isSystemTenantMember(r), actorUserID, current, name, status); err != nil {
+	rootIT := current != nil && middleware.RootITOn(r.Context(), current.TenantID)
+	if err := authorizeTenantLifecycleChange(r.Context(), h.tenantMemberService, rootIT, actorUserID, current, name, status); err != nil {
 		resp.HandleServiceError(w, r, "Access denied", err)
 		return false
 	}
 	return true
 }
 
-func (h *TenantHandler) isSystemTenantMember(r *http.Request) bool {
-	auth := middleware.AuthFromRequest(r)
-	tenant := tenancy.FromContext(r.Context())
-	if auth == nil || tenant == nil {
-		return false
+// authorizeManagement resolves the route's tenant and applies the one
+// tenant-management gate (authorizeTenantManagement), writing the error
+// response when it refuses. The returned request carries the target's scope.
+func (h *TenantHandler) authorizeManagement(w http.ResponseWriter, r *http.Request, action string, tenantUUID uuid.UUID, actorUserID int64) (*http.Request, bool) {
+	target, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
+	if err == nil && target == nil {
+		err = apperror.NewNotFound("tenant not found")
 	}
-	systemTenant, err := h.tenantService.GetSystem(r.Context())
-	if err != nil || systemTenant == nil {
-		return false
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to verify tenant access", err)
+		return r, false
 	}
-	return tenant.TenantID == systemTenant.TenantID
+	ctx, err := authorizeTenantManagement(r.Context(), h.tenantMemberService, action, target, actorUserID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Access denied", err)
+		return r, false
+	}
+	return r.WithContext(ctx), true
 }
 
 // Convert service result to DTO

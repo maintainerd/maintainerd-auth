@@ -184,7 +184,6 @@ func (h *UserHandler) ListMembershipCandidates(w http.ResponseWriter, r *http.Re
 	page := pagination.ParseQuery(r)
 	candidates, total, err := h.userService.ListMembershipCandidates(
 		r.Context(),
-		tenant.TenantID,
 		ptr.PtrOrNil(r.URL.Query().Get("search")),
 		page.Page,
 		page.Limit,

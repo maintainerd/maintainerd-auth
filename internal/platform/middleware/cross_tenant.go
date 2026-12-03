@@ -1,0 +1,179 @@
+package middleware
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/google/uuid"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
+)
+
+// CrossTenantPolicy is what the cross-tenant authorizer needs from the
+// platform. internal/app implements it over the tenant service and the PDP.
+type CrossTenantPolicy interface {
+	// RootTenantID is the root (system) tenant's id, from the database or its
+	// cache, never from the request.
+	RootTenantID(ctx context.Context) (int64, error)
+	// AllowOnTenant asks the PDP whether principal may perform action on the
+	// target tenant (resource mrn:auth:<slug>::tenant/<uuid>).
+	AllowOnTenant(ctx context.Context, principal CrossTenantPrincipal, action string, targetTenantID int64) error
+}
+
+// CrossTenantPrincipal is the PDP principal of the verified credential: its
+// service (a service token, or the actor of a delegated token), else its user.
+type CrossTenantPrincipal struct {
+	Service  string
+	UserUUID uuid.UUID
+	TenantID int64 // the principal's own tenant
+}
+
+type crossTenantKey struct{}
+
+type crossTenantInstall struct {
+	policy   CrossTenantPolicy
+	mutating bool
+}
+
+// WithCrossTenantPolicy installs the cross-tenant policy for one request.
+// mutating says whether the call changes state, which decides step-up. The
+// REST router and the gRPC interceptor install it from the one instance the
+// composition root builds.
+func WithCrossTenantPolicy(ctx context.Context, p CrossTenantPolicy, mutating bool) context.Context {
+	return context.WithValue(ctx, crossTenantKey{}, crossTenantInstall{policy: p, mutating: mutating})
+}
+
+// CrossTenantPolicyMiddleware installs p on every REST request. A request is
+// mutating unless it is a GET, HEAD or OPTIONS.
+func CrossTenantPolicyMiddleware(p CrossTenantPolicy) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mutating := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
+			next.ServeHTTP(w, r.WithContext(WithCrossTenantPolicy(r.Context(), p, mutating)))
+		})
+	}
+}
+
+func crossTenantDenied(msg string) error { return apperror.NewForbidden(msg) }
+
+// IsRootActor reports whether the caller's own tenant is the root tenant. It
+// is the only place a caller's tenant is compared with the root tenant
+// (MTN-004); create-tenant and the tenant listing use it, since they have no
+// target tenant to authorize against.
+func IsRootActor(ctx context.Context) (bool, error) {
+	in, _ := ctx.Value(crossTenantKey{}).(crossTenantInstall)
+	scope := tenancy.FromContext(ctx)
+	if in.policy == nil || scope == nil || scope.ActorTenant == 0 {
+		return false, crossTenantDenied("cross-tenant access cannot be verified")
+	}
+	root, err := in.policy.RootTenantID(ctx)
+	if err != nil || root == 0 {
+		return false, crossTenantDenied("cross-tenant access cannot be verified")
+	}
+	return scope.ActorTenant == root, nil
+}
+
+// AuthorizeCrossTenant is the one rule (R2 in
+// tickets/13-multi-tenancy/TARGET-MODEL.md) that lets a caller act on a tenant
+// other than its own, for REST and gRPC alike:
+//
+//  1. The caller's own tenant may always be named; same-tenant rules apply.
+//  2. Otherwise the caller's own tenant must be the root tenant.
+//  3. A user must hold action (the route or RPC permission) themselves.
+//  4. The PDP must allow action on the target tenant's MRN, so root IT can be
+//     granted some tenants and not others. Membership rows play no part.
+//  5. A human changing state needs a fresh step-up.
+//
+// On success the returned context carries the target's scope, marked
+// CrossTenant when it is another tenant. Every failure is a 403 and fails
+// closed: no policy installed, no root tenant, no credential, zero ids.
+func AuthorizeCrossTenant(ctx context.Context, action string, targetTenantID int64) (context.Context, error) {
+	scope := tenancy.FromContext(ctx)
+	if scope == nil || scope.ActorTenant == 0 || targetTenantID == 0 {
+		return ctx, crossTenantDenied("this caller is not bound to a tenant")
+	}
+	if targetTenantID == scope.ActorTenant {
+		return ctx, nil
+	}
+	root, err := IsRootActor(ctx)
+	if err != nil {
+		return ctx, err
+	}
+	if !root {
+		return ctx, crossTenantDenied("this caller may only act on its own tenant")
+	}
+	auth := AuthFromContext(ctx)
+	claims := JWTClaimsFromContext(ctx)
+	principal := CrossTenantPrincipal{TenantID: scope.ActorTenant}
+	if claims != nil {
+		principal.Service = claims.Service
+	}
+	if auth.User != nil {
+		principal.UserUUID = auth.User.UserUUID
+		if action == "" || !UserHasPermission(auth.User, action) {
+			return ctx, crossTenantDenied("you do not hold the permission for this action")
+		}
+	}
+	if principal.Service == "" && principal.UserUUID == uuid.Nil {
+		return ctx, crossTenantDenied("this credential names no principal")
+	}
+	in, _ := ctx.Value(crossTenantKey{}).(crossTenantInstall)
+	if err := in.policy.AllowOnTenant(ctx, principal, action, targetTenantID); err != nil {
+		return ctx, err
+	}
+	if auth.User != nil && in.mutating && (claims == nil || claims.ACR != jwt.ACRLevel2 || !StepUpIsFresh(claims, DefaultStepUpTTLSeconds)) {
+		return ctx, apperror.NewForbidden("step-up authentication required")
+	}
+	return tenancy.With(ctx, &tenancy.Scope{
+		TenantID:    targetTenantID,
+		TenantUUID:  shared.TenantUUIDByID(ctx, targetTenantID),
+		ActorTenant: scope.ActorTenant,
+		CrossTenant: true,
+	}), nil
+}
+
+// RootITOn reports whether ctx is root IT acting on tenantID: a granted
+// cross-tenant scope on it, or a root-tenant caller on the root tenant itself.
+// Services use it for the platform-only parts of the member rules (adding
+// members, assigning an owner); it never grants access by itself.
+func RootITOn(ctx context.Context, tenantID int64) bool {
+	scope := tenancy.FromContext(ctx)
+	if scope == nil || scope.TenantID != tenantID {
+		return false
+	}
+	if scope.CrossTenant {
+		return true
+	}
+	root, err := IsRootActor(ctx)
+	return err == nil && root
+}
+
+// FixedCrossTenantPolicy is a CrossTenantPolicy with a fixed root tenant whose
+// PDP answers Deny (nil allows). It is intended for tests.
+type FixedCrossTenantPolicy struct {
+	RootID int64
+	Deny   error
+}
+
+func (p FixedCrossTenantPolicy) RootTenantID(context.Context) (int64, error) { return p.RootID, nil }
+
+func (p FixedCrossTenantPolicy) AllowOnTenant(context.Context, CrossTenantPrincipal, string, int64) error {
+	return p.Deny
+}
+
+// RequireRootTenant refuses a REST caller whose own tenant is not the root
+// tenant, for deployment-global surfaces such as the signing keys. The route
+// permission is seeded only in the root tenant; this is the defence in depth.
+func RequireRootTenant(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if root, err := IsRootActor(r.Context()); err != nil || !root {
+			resp.Error(w, http.StatusForbidden, "This operation is reserved to the root tenant")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

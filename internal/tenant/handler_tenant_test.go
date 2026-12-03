@@ -18,11 +18,12 @@ import (
 
 func newTenantHandler(ts *mockTenantService, ms *mockTenantMemberService) *TenantHandler {
 	if ts == nil {
-		ts = &mockTenantService{}
+		ts = &mockTenantService{getByUUIDFn: currentTenant}
 	}
 	if ms == nil {
 		ms = &mockTenantMemberService{}
 	}
+	handlerTenants = ts
 	return NewTenantHandler(ts, ms, nil, nil)
 }
 
@@ -145,9 +146,9 @@ func TestTenantHandler_GetByUUID(t *testing.T) {
 
 	t.Run("success returns 200", func(t *testing.T) {
 		svc := systemSvc(func(uuid.UUID) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{Name: "tenant1"}, nil
+			return &TenantServiceDataResult{TenantID: 2, Name: "tenant1"}, nil
 		})
-		r := withTenant(withChiParam(httptest.NewRequest(http.MethodGet, "/", nil), "tenant_uuid", testResourceUUID.String()))
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodGet, "/", nil), "tenant_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		newTenantHandler(svc, nil).GetByUUID(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -857,11 +858,22 @@ func TestTenantHandler_SetStatus(t *testing.T) {
 	})
 }
 
+// MTN-004: only root IT deletes, only another tenant, and only through the
+// cross-tenant rule.
 func TestTenantHandler_Delete(t *testing.T) {
-	systemSvc := func() *mockTenantService {
-		return &mockTenantService{getSystemFn: func() (*TenantServiceDataResult, error) {
+	other := func(uuid.UUID) (*TenantServiceDataResult, error) {
+		return &TenantServiceDataResult{TenantID: tenantID + 1, Name: "other"}, nil
+	}
+	rootSvc := func() *mockTenantService {
+		return &mockTenantService{getByUUIDFn: other, getSystemFn: func() (*TenantServiceDataResult, error) {
 			return &TenantServiceDataResult{TenantID: tenantID}, nil
 		}}
+	}
+	del := func(ts *mockTenantService) int {
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		newTenantHandler(ts, nil).Delete(w, r)
+		return w.Code
 	}
 
 	t.Run("no user returns 401", func(t *testing.T) {
@@ -878,72 +890,54 @@ func TestTenantHandler_Delete(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
-	t.Run("GetSystem error returns 500", func(t *testing.T) {
-		ts := &mockTenantService{getSystemFn: func() (*TenantServiceDataResult, error) {
-			return nil, errors.New("db error")
-		}}
-		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
-		w := httptest.NewRecorder()
-		newTenantHandler(ts, nil).Delete(w, r)
-		assert.Equal(t, http.StatusInternalServerError, w.Code)
-	})
-
-	t.Run("non-system tenant returns 403", func(t *testing.T) {
-		ts := &mockTenantService{getSystemFn: func() (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{TenantID: tenantID + 999}, nil
-		}}
-		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
-		w := httptest.NewRecorder()
-		newTenantHandler(ts, nil).Delete(w, r)
-		assert.Equal(t, http.StatusForbidden, w.Code)
-	})
-
 	t.Run("missing tenant returns 404", func(t *testing.T) {
-		ts := systemSvc()
-		ts.deleteByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) { return nil, errNotFound }
-		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
-		w := httptest.NewRecorder()
-		newTenantHandler(ts, nil).Delete(w, r)
-		assert.Equal(t, http.StatusNotFound, w.Code)
+		ts := rootSvc()
+		ts.getByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) { return nil, errNotFound }
+		assert.Equal(t, http.StatusNotFound, del(ts))
+	})
+
+	t.Run("root lookup error refuses", func(t *testing.T) {
+		ts := rootSvc()
+		ts.getSystemFn = func() (*TenantServiceDataResult, error) { return nil, errors.New("db error") }
+		assert.Equal(t, http.StatusForbidden, del(ts))
+	})
+
+	t.Run("a regular tenant cannot delete another tenant", func(t *testing.T) {
+		ts := rootSvc()
+		ts.getSystemFn = func() (*TenantServiceDataResult, error) {
+			return &TenantServiceDataResult{TenantID: tenantID + 999}, nil
+		}
+		assert.Equal(t, http.StatusForbidden, del(ts))
+	})
+
+	t.Run("a tenant cannot delete itself", func(t *testing.T) {
+		ts := rootSvc()
+		ts.getByUUIDFn = currentTenant
+		assert.Equal(t, http.StatusForbidden, del(ts))
 	})
 
 	// The service refuses the system tenant (refuseSystemTenantChange), so REST
 	// answers what gRPC DeleteTenant does (MTN-011).
 	t.Run("system tenant refusal returns 400", func(t *testing.T) {
-		ts := systemSvc()
+		ts := rootSvc()
 		ts.deleteByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
 			return nil, refuseSystemTenantChange(&Tenant{IsSystem: true}, "delete")
 		}
-		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
-		w := httptest.NewRecorder()
-		newTenantHandler(ts, nil).Delete(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Equal(t, http.StatusBadRequest, del(ts))
 	})
 
 	t.Run("DeleteByUUID error returns 500", func(t *testing.T) {
-		ts := systemSvc()
-		ts.getByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{}, nil
-		}
+		ts := rootSvc()
 		ts.deleteByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) { return nil, errors.New("delete error") }
-		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
-		w := httptest.NewRecorder()
-		newTenantHandler(ts, nil).Delete(w, r)
-		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.Equal(t, http.StatusInternalServerError, del(ts))
 	})
 
-	t.Run("success returns 200", func(t *testing.T) {
-		ts := systemSvc()
-		ts.getByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{IsSystem: false}, nil
-		}
+	t.Run("root IT deletes another tenant", func(t *testing.T) {
+		ts := rootSvc()
 		ts.deleteByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
 			return &TenantServiceDataResult{Name: "t1"}, nil
 		}
-		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
-		w := httptest.NewRecorder()
-		newTenantHandler(ts, nil).Delete(w, r)
-		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, http.StatusOK, del(ts))
 	})
 }
 
@@ -1086,7 +1080,7 @@ func TestTenantHandler_AddMember(t *testing.T) {
 
 	t.Run("CreateByUserUUID error returns 400", func(t *testing.T) {
 		ts := &mockTenantService{getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{}, nil
+			return &TenantServiceDataResult{TenantID: tenantID}, nil
 		}}
 		ms := &mockTenantMemberService{createByUserUUIDFn: func(int64, uuid.UUID, string) (*TenantMemberServiceDataResult, error) {
 			return nil, errValidation
@@ -1100,7 +1094,7 @@ func TestTenantHandler_AddMember(t *testing.T) {
 
 	t.Run("success returns 201", func(t *testing.T) {
 		ts := &mockTenantService{getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{}, nil
+			return &TenantServiceDataResult{TenantID: tenantID}, nil
 		}}
 		ms := &mockTenantMemberService{createByUserUUIDFn: func(int64, uuid.UUID, string) (*TenantMemberServiceDataResult, error) {
 			return &TenantMemberServiceDataResult{Role: "member"}, nil

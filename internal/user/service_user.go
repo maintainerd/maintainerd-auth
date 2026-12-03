@@ -143,7 +143,7 @@ type UserService interface {
 	// Only a caller in the system tenant may list them (TEN-002): the system
 	// tenant holds the platform's operators, and every tenant's admins hold the
 	// route permission.
-	ListMembershipCandidates(ctx context.Context, callerTenantID int64, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error)
+	ListMembershipCandidates(ctx context.Context, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error)
 	// FindByUserID loads a user by primary key with roles, permissions,
 	// identities, and identity tenants preloaded. Used by multi-issuer
 	// middleware to build AuthContext for federated principals.
@@ -2060,7 +2060,7 @@ type MembershipCandidateDTO struct {
 //
 // The system tenant is resolved server-side rather than taken as a parameter,
 // so this cannot be pointed at an arbitrary tenant.
-func (s *userService) ListMembershipCandidates(ctx context.Context, callerTenantID int64, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
+func (s *userService) ListMembershipCandidates(ctx context.Context, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
 	_, span := otel.Tracer("service").Start(ctx, "user.listMembershipCandidates")
 	defer span.End()
 
@@ -2075,7 +2075,7 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, callerTenant
 	// let any customer tenant's admin enumerate the platform operators. Only a
 	// system-tenant caller may add members (tenant.CreateByUserUUID), so only it
 	// may list the pool.
-	if callerTenantID != systemTenant.TenantID {
+	if root, err := middleware.IsRootActor(ctx); err != nil || !root {
 		return nil, 0, apperror.NewForbidden("only system tenant administrators can list membership candidates")
 	}
 

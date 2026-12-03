@@ -294,26 +294,6 @@ func TestTenantService_DeleteByUUID(t *testing.T) {
 	}
 }
 
-func TestTenantService_DeleteByUUID_RequiresSystemTenantMembership(t *testing.T) {
-	tenantUUID := uuid.New()
-	db, mock := newMockGormDB(t)
-	mock.ExpectBegin()
-	mock.ExpectRollback()
-	repo := &mockTenantRepo{findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-		return newTenant(1, "acme"), nil
-	}}
-	memberRepo := &mockTenantMemberRepo{findByTenantAndUserFn: func(int64, int64) (*TenantMember, error) {
-		return nil, nil
-	}}
-	svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, memberRepo, testCascadeModels()), nil)
-
-	_, err := svc.DeleteByUUID(context.Background(), tenantUUID, 10)
-
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "only system tenant administrators")
-	assert.NoError(t, mock.ExpectationsWereMet())
-}
-
 // ---------------------------------------------------------------------------
 // TenantService.SetStatusByUUID
 // ---------------------------------------------------------------------------

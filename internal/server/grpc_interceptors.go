@@ -19,7 +19,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"google.golang.org/grpc"
@@ -355,6 +354,7 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 	}
 
 	ctx = middleware.WithAuthContextValue(middleware.ContextWithJWTClaims(ctx, claims), auth)
+	ctx = middleware.WithCrossTenantPolicy(ctx, application.CrossTenantPolicy, grpcMutating(method))
 	if permission != "" {
 		ctx = middleware.WithGRPCCallAuthorizer(ctx, grpcCallAuthorizer(application, claims, permission))
 	}
@@ -362,8 +362,8 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 }
 
 // grpcCallAuthorizer re-asks the PDP about this call's action on a concrete
-// target (IAM-013): another tenant (mrn:auth:<tenant>::tenant/<uuid>) or an
-// object such as a permission being wired. The coarse check above only asked
+// target (IAM-013), such as a permission being wired. Another tenant is the
+// cross-tenant rule's (middleware.AuthorizeCrossTenant). The coarse check above only asked
 // about the RPC, so without this a system-tenant principal granted an action
 // held it in every tenant. A policy resource of "*" still matches everything.
 func grpcCallAuthorizer(application *Application, claims *middleware.JWTClaims, permission string) middleware.GRPCCallAuthorizer {
@@ -380,18 +380,8 @@ func grpcCallAuthorizer(application *Application, claims *middleware.JWTClaims, 
 		return nil
 	}
 	return middleware.GRPCCallAuthorizer{
+		Action:   permission,
 		Resource: resource,
-		Tenant: func(ctx context.Context, tenantID int64) error {
-			tenantUUID := shared.TenantUUIDByID(ctx, tenantID)
-			if tenantUUID == uuid.Nil || application.TenantService == nil {
-				return status.Error(codes.PermissionDenied, "cross-tenant access cannot be verified")
-			}
-			t, err := application.TenantService.GetByUUID(ctx, tenantUUID)
-			if err != nil || t == nil {
-				return status.Error(codes.PermissionDenied, "cross-tenant access cannot be verified")
-			}
-			return resource(ctx, mrn.MRN{Service: "auth", Tenant: t.Name, ResourcePath: "tenant/" + tenantUUID.String()}.String())
-		},
 	}
 }
 

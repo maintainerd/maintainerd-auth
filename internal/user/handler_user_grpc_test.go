@@ -49,7 +49,7 @@ type testUserService struct {
 }
 
 // ListMembershipCandidates is exercised via the HTTP handler test, not here.
-func (m *testUserService) ListMembershipCandidates(context.Context, int64, *string, int, int) ([]MembershipCandidateDTO, int64, error) {
+func (m *testUserService) ListMembershipCandidates(context.Context, *string, int, int) ([]MembershipCandidateDTO, int64, error) {
 	return nil, 0, nil
 }
 

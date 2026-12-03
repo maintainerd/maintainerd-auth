@@ -14,7 +14,7 @@ import (
 
 // GetMembers retrieves all members in a tenant.
 func (h *TenantHandler) GetMembers(w http.ResponseWriter, r *http.Request) {
-	tenant, ok := h.resolveTenantFromRoute(w, r)
+	tenant, r, ok := h.resolveTenantFromRoute(w, r)
 	if !ok {
 		return
 	}
@@ -59,7 +59,7 @@ func (h *TenantHandler) GetMembers(w http.ResponseWriter, r *http.Request) {
 
 // AddMember adds a member to a tenant.
 func (h *TenantHandler) AddMember(w http.ResponseWriter, r *http.Request) {
-	tenant, ok := h.resolveTenantFromRoute(w, r)
+	tenant, r, ok := h.resolveTenantFromRoute(w, r)
 	if !ok {
 		return
 	}
@@ -99,7 +99,7 @@ func (h *TenantHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 
 // UpdateMemberRole updates a member's role in a tenant.
 func (h *TenantHandler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
-	tenant, ok := h.resolveTenantFromRoute(w, r)
+	tenant, r, ok := h.resolveTenantFromRoute(w, r)
 	if !ok {
 		return
 	}
@@ -144,7 +144,7 @@ func (h *TenantHandler) UpdateMemberRole(w http.ResponseWriter, r *http.Request)
 
 // RemoveMember removes a member from a tenant.
 func (h *TenantHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
-	tenant, ok := h.resolveTenantFromRoute(w, r)
+	tenant, r, ok := h.resolveTenantFromRoute(w, r)
 	if !ok {
 		return
 	}
@@ -174,45 +174,44 @@ func (h *TenantHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 	resp.Success(w, nil, "Member removed successfully")
 }
 
-func (h *TenantHandler) resolveTenantFromRoute(w http.ResponseWriter, r *http.Request) (*TenantServiceDataResult, bool) {
+func (h *TenantHandler) resolveTenantFromRoute(w http.ResponseWriter, r *http.Request) (*TenantServiceDataResult, *http.Request, bool) {
 	tenantUUIDStr := chi.URLParam(r, "tenant_uuid")
 	if tenantUUIDStr == "" {
 		resp.Error(w, http.StatusBadRequest, "Invalid tenant UUID", "UUID parameter is required")
-		return nil, false
+		return nil, r, false
 	}
 
 	tenantUUID, err := uuid.Parse(tenantUUIDStr)
 	if err != nil {
 		resp.Error(w, http.StatusBadRequest, "Invalid UUID format")
-		return nil, false
+		return nil, r, false
 	}
 
 	tenant, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Tenant not found", err)
-		return nil, false
+		return nil, r, false
 	}
 
-	// Tenant-management access gate: the actor must be a member of this tenant
-	// or of the system tenant. This keeps members scoped per-tenant (a regular
-	// tenant's user cannot read or modify another tenant's members) while still
-	// letting system-tenant admins manage any tenant.
+	// The one tenant-management gate: a member of this tenant, or root IT
+	// through the cross-tenant rule (MTN-004). Reads need tenant:read, changes
+	// tenant:update, as the routes do.
 	auth := middleware.AuthFromRequest(r)
 	if auth == nil || auth.User == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return nil, false
+		return nil, r, false
 	}
-	allowed, err := h.tenantMemberService.CanManageTenant(r.Context(), auth.User.UserID, tenantUUID)
+	action := "tenant:update"
+	if r.Method == http.MethodGet {
+		action = "tenant:read"
+	}
+	ctx, err := authorizeTenantManagement(r.Context(), h.tenantMemberService, action, tenant, auth.User.UserID)
 	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to verify tenant access", err)
-		return nil, false
-	}
-	if !allowed {
-		resp.Error(w, http.StatusForbidden, "Access denied", "You do not have access to manage this tenant")
-		return nil, false
+		resp.HandleServiceError(w, r, "Access denied", err)
+		return nil, r, false
 	}
 
-	return tenant, true
+	return tenant, r.WithContext(ctx), true
 }
 
 func parseTenantMemberUUIDFromRoute(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {

@@ -7,6 +7,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -27,28 +28,19 @@ import (
 // token): verified claims carrying a `svc` name and a tenant, and NO user in
 // the auth context — there is no on_behalf_of human to resolve.
 func grpcServiceCallerCtx(tenantID int64, serviceName string) context.Context {
-	// Like the interceptor, install a call authorizer (its policy allows any target).
-	return middleware.WithGRPCCallAuthorizer(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+	// Like the interceptor, install the principal (and so the request scope), the
+	// cross-tenant policy (tenant 2 is root; it allows any target) and a call
+	// authorizer whose policy allows any target.
+	ctx := middleware.WithAuthContextValue(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
 		TenantID: tenantID,
 		Service:  serviceName,
 		Sub:      serviceName,
-	}), middleware.GRPCCallAuthorizer{
+	}), &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: tenantID}})
+	ctx = middleware.WithCrossTenantPolicy(ctx, middleware.FixedCrossTenantPolicy{RootID: 2}, true)
+	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Action:   "client:create",
 		Resource: func(context.Context, string) error { return nil },
-		Tenant:   func(context.Context, int64) error { return nil },
 	})
-}
-
-// mockSystemClientTenantResolver additionally answers GetSystem, which is what
-// lets a system-tenant caller pass the cross-tenant boundary in resolveTenant —
-// needed to prove the SERVICE-actor path still pins a bare machine token to its
-// own tenant even where a system-tenant USER would be allowed through.
-type mockSystemClientTenantResolver struct {
-	mockClientTenantResolver
-	systemTenantID int64
-}
-
-func (m *mockSystemClientTenantResolver) GetSystem(_ context.Context) (*TenantServiceDataResult, error) {
-	return &TenantServiceDataResult{TenantID: m.systemTenantID}, nil
 }
 
 func TestClientGRPCHandler_ServiceBinding(t *testing.T) {
@@ -147,8 +139,7 @@ func TestClientGRPCHandler_ServiceBinding(t *testing.T) {
 	// would wave through for a user actor — may not provision clients into
 	// another tenant on the bare service-actor path.
 	t.Run("service principal from tenant A targeting tenant B is refused", func(t *testing.T) {
-		systemResolver := &mockSystemClientTenantResolver{systemTenantID: 2}
-		h := NewClientGRPCHandler(systemResolver, &testClientService{})
+		h := NewClientGRPCHandler(resolver, &testClientService{})
 		_, err := h.CreateClient(grpcServiceCallerCtx(2, "core"), validCreateReq()) // target resolves to tenant 1
 		assertGRPCErrCode(t, err, codes.PermissionDenied)
 		assert.Contains(t, status.Convert(err).Message(), "own tenant")

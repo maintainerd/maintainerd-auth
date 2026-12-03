@@ -114,4 +114,7 @@ type Application struct {
 	// TenantStatusReader backs the post-auth tenant status check on session-less
 	// credentials (MTN-003).
 	TenantStatusReader middleware.TenantStatusReader
+	// CrossTenantPolicy backs the one cross-tenant (root IT) authorizer,
+	// middleware.AuthorizeCrossTenant, on REST and gRPC (MTN-004).
+	CrossTenantPolicy middleware.CrossTenantPolicy
 }

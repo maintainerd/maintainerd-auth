@@ -43,6 +43,8 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 	)
 
 	mountCommonMiddleware(r, securityMiddleware.InternalCORSMiddleware)
+	// The one cross-tenant authorizer reads its policy from the request (MTN-004).
+	r.Use(securityMiddleware.CrossTenantPolicyMiddleware(application.CrossTenantPolicy))
 
 	// Health / readiness probes (no auth, no rate-limit)
 	r.Get("/health", handleHealth)
@@ -216,6 +218,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	)
 
 	mountCommonMiddleware(r, securityMiddleware.CORSMiddleware)
+	r.Use(securityMiddleware.CrossTenantPolicyMiddleware(application.CrossTenantPolicy))
 
 	// Health / readiness probes: registered on the bare mux so a load balancer
 	// sharing one egress IP is never throttled, and status-only — dependency

@@ -113,6 +113,9 @@ type App struct {
 	// TenantStatusReader backs the post-auth tenant status check on session-less
 	// credentials (MTN-003).
 	TenantStatusReader middleware.TenantStatusReader
+	// CrossTenantPolicy backs the one cross-tenant (root IT) authorizer,
+	// middleware.AuthorizeCrossTenant, on REST and gRPC (MTN-004).
+	CrossTenantPolicy middleware.CrossTenantPolicy
 
 	// Background workers started by NewApp; Shutdown stops them (PLT-021).
 	relay           *event.Relay
@@ -247,6 +250,7 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		DPoPRequirementResolver:           newOAuthDPoPRequirementResolver(db),
 		TenantGateResolver:                newTenantGateResolver(db),
 		TenantStatusReader:                newTenantGateResolver(db),
+		CrossTenantPolicy:                 newCrossTenantPolicy(s.tenantService, s.authorizationService),
 		relay:                             s.relay,
 		retrier:                           s.retrier,
 		retentionRunner:                   s.retentionRunner,

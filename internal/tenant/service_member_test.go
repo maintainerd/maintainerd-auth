@@ -123,7 +123,7 @@ func TestTenantMemberService_CreateByUserUUID(t *testing.T) {
 		svc := newTenantMemberServiceForTest(db, &mockTenantMemberRepo{}, &mockUserRepo{
 			findByUUIDFn: func(_ uuid.UUID) (*MemberUser, error) { return nil, nil },
 		}, &mockTenantRepo{})
-		_, err := svc.CreateByUserUUID(context.Background(), 1, userUUID, "member", 99)
+		_, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
@@ -139,7 +139,7 @@ func TestTenantMemberService_CreateByUserUUID(t *testing.T) {
 				return &MemberUser{UserID: 5, TenantID: 999}, nil // 999 = mock system tenant (source pool)
 			},
 		}, &mockTenantRepo{})
-		_, err := svc.CreateByUserUUID(context.Background(), 1, userUUID, "member", 99)
+		_, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already a member")
 	})
@@ -155,7 +155,7 @@ func TestTenantMemberService_CreateByUserUUID(t *testing.T) {
 				return &MemberUser{UserID: 5, TenantID: 999}, nil // 999 = mock system tenant (source pool)
 			},
 		}, &mockTenantRepo{})
-		_, err := svc.CreateByUserUUID(context.Background(), 1, userUUID, "member", 99)
+		_, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to verify tenant membership")
 	})
@@ -175,7 +175,7 @@ func TestTenantMemberService_CreateByUserUUID(t *testing.T) {
 				return &MemberUser{UserID: 5, TenantID: 999}, nil // 999 = mock system tenant (source pool)
 			},
 		}, &mockTenantRepo{})
-		res, err := svc.CreateByUserUUID(context.Background(), 1, userUUID, "member", 99)
+		res, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.NoError(t, err)
 		assert.Equal(t, int64(5), res.UserID)
 	})
@@ -191,7 +191,7 @@ func TestTenantMemberService_CreateByUserUUID(t *testing.T) {
 				return &MemberUser{UserID: 5, TenantID: 55}, nil
 			},
 		}, &mockTenantRepo{})
-		_, err := svc.CreateByUserUUID(context.Background(), 1, userUUID, "member", 99)
+		_, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "must exist in the system tenant")
 	})
@@ -235,7 +235,7 @@ func TestTenantMemberService_DeleteByUUID(t *testing.T) {
 		svc := newTenantMemberServiceForTest(db, &mockTenantMemberRepo{
 			findByTenantMemberUUIDFn: func(_ uuid.UUID) (*TenantMember, error) { return nil, nil },
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		err := svc.DeleteByUUID(context.Background(), 1, id, 99)
+		err := svc.DeleteByUUID(rootITOn(1), 1, id, 99)
 		require.Error(t, err)
 	})
 
@@ -256,7 +256,7 @@ func TestTenantMemberService_DeleteByUUID(t *testing.T) {
 				return &TenantMember{TenantMemberUUID: i, TenantID: 1, UserID: 42}, nil
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		err := svc.DeleteByUUID(context.Background(), 1, id, 99)
+		err := svc.DeleteByUUID(rootITOn(1), 1, id, 99)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -370,7 +370,7 @@ func TestTenantMemberService_Create(t *testing.T) {
 		}}
 		svc := NewTenantMemberService(memberRepo, &mockUserRepo{}, tenantRepo, NewGormUnitOfWork(db, tenantRepo, memberRepo, nil), nil, provisioner)
 
-		result, err := svc.Create(context.Background(), 1, 2, "owner", 99)
+		result, err := svc.Create(rootITOn(1), 1, 2, "owner", 99)
 
 		require.NoError(t, err)
 		assert.Equal(t, "owner", result.Role)
@@ -387,7 +387,7 @@ func TestTenantMemberService_Create(t *testing.T) {
 				return nil, errors.New("create failed")
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.Create(context.Background(), 1, 2, "member", 99)
+		_, err := svc.Create(rootITOn(1), 1, 2, "member", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create failed")
 	})
@@ -403,7 +403,7 @@ func TestTenantMemberService_Create(t *testing.T) {
 				return e, nil
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		res, err := svc.Create(context.Background(), 1, 2, "admin", 99)
+		res, err := svc.Create(rootITOn(1), 1, 2, "admin", 99)
 		require.NoError(t, err)
 		assert.Equal(t, mid, res.TenantMemberUUID)
 		assert.Equal(t, "admin", res.Role)
@@ -431,7 +431,7 @@ func TestTenantMemberService_CreateByUserUUID_Extra(t *testing.T) {
 				return &MemberUser{UserID: 5, UserUUID: userUUID, TenantID: 999}, nil // 999 = mock system tenant
 			},
 		}, &mockTenantRepo{})
-		_, err := svc.CreateByUserUUID(context.Background(), 1, userUUID, "member", 99)
+		_, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create failed")
 	})
@@ -443,7 +443,7 @@ func TestTenantMemberService_CreateByUserUUID_Extra(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}, &mockTenantRepo{})
-		_, err := svc.CreateByUserUUID(context.Background(), 1, userUUID, "member", 99)
+		_, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
@@ -588,7 +588,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		svc := newTenantMemberServiceForTest(db, &mockTenantMemberRepo{
 			findByTenantMemberUUIDFn: func(_ uuid.UUID) (*TenantMember, error) { return nil, nil },
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -602,7 +602,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return nil, errors.New("find error")
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "find error")
 	})
@@ -619,7 +619,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return nil, errors.New("update error")
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "admin", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "update error")
 	})
@@ -633,7 +633,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return &TenantMember{TenantMemberUUID: id, TenantID: 99, UserID: 5, Role: "member"}, nil
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -651,7 +651,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return &MemberUser{UserID: 5, Email: "test@test.com"}, nil
 			},
 		}, &mockTenantRepo{})
-		res, err := svc.UpdateRole(context.Background(), 1, tmUUID, "admin", 99)
+		res, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", 99)
 		require.NoError(t, err)
 		assert.Equal(t, "admin", res.Role)
 		require.NotNil(t, res.User)
@@ -671,7 +671,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return nil, errors.New("user gone")
 			},
 		}, &mockTenantRepo{})
-		res, err := svc.UpdateRole(context.Background(), 1, tmUUID, "admin", 99)
+		res, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", 99)
 		require.NoError(t, err)
 		assert.Equal(t, "admin", res.Role)
 		assert.Nil(t, res.User)
@@ -745,7 +745,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		}}
 		svc := NewTenantMemberService(memberRepo, &mockUserRepo{}, tenantRepo, NewGormUnitOfWork(db, tenantRepo, memberRepo, nil), nil)
 
-		_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", 99)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "cannot transfer ownership of the system tenant")
@@ -760,7 +760,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		}}
 		svc := newTenantMemberServiceForTest(db, memberRepo, &mockUserRepo{}, &mockTenantRepo{})
 
-		_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "member", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "member", 99)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "transfer ownership")
@@ -818,7 +818,7 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleOwner, 99)
+		_, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(rootITOn(1), 1, tmUUID, shared.TenantRoleOwner, 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "only the tenant owner can transfer tenant ownership")
 	})
@@ -869,7 +869,7 @@ func TestTenantMemberService_DeleteByUUID_Extra(t *testing.T) {
 				return nil, errors.New("find error")
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		err := svc.DeleteByUUID(context.Background(), 1, id, 99)
+		err := svc.DeleteByUUID(rootITOn(1), 1, id, 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "find error")
 	})
@@ -884,7 +884,7 @@ func TestTenantMemberService_DeleteByUUID_Extra(t *testing.T) {
 			},
 			deleteByUUIDFn: func(_ any) error { return errors.New("delete failed") },
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		err := svc.DeleteByUUID(context.Background(), 1, id, 99)
+		err := svc.DeleteByUUID(rootITOn(1), 1, id, 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "delete failed")
 	})
@@ -898,7 +898,7 @@ func TestTenantMemberService_DeleteByUUID_Extra(t *testing.T) {
 				return &TenantMember{TenantMemberUUID: i, TenantID: 99}, nil
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		err := svc.DeleteByUUID(context.Background(), 1, id, 99)
+		err := svc.DeleteByUUID(rootITOn(1), 1, id, 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -911,7 +911,7 @@ func TestTenantMemberService_DeleteByUUID_Extra(t *testing.T) {
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
 
-		err := svc.DeleteByUUID(context.Background(), 1, id, 99)
+		err := svc.DeleteByUUID(rootITOn(1), 1, id, 99)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "transfer ownership")
@@ -921,7 +921,7 @@ func TestTenantMemberService_DeleteByUUID_Extra(t *testing.T) {
 func TestTenantMemberService_NewWithNilUnitOfWork(t *testing.T) {
 	svc := NewTenantMemberService(&mockTenantMemberRepo{}, &mockUserRepo{}, &mockTenantRepo{}, nil, nil)
 
-	result, err := svc.Create(context.Background(), 1, 2, "member", 99)
+	result, err := svc.Create(rootITOn(1), 1, 2, "member", 99)
 
 	require.NoError(t, err)
 	require.NotNil(t, result)

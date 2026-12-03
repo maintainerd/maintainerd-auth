@@ -273,7 +273,7 @@ func (h *ServiceGRPCHandler) resolveTenant(ctx context.Context, tenantUUID strin
 	// This handler resolves the tenant itself rather than through resolveIAMTenant,
 	// so the boundary check has to be applied here too — otherwise the service RPCs
 	// would be the one IAM surface where a caller can still name any tenant.
-	if err := assertCallerMayActOnTenant(ctx, h.tenantService, result.TenantID); err != nil {
+	if err := assertCallerMayActOnTenant(ctx, result.TenantID); err != nil {
 		return nil, err
 	}
 	return result, nil

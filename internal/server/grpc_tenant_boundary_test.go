@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/federation"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -23,8 +24,8 @@ const (
 	boundaryTenantB        int64 = 20
 )
 
-// boundaryTenantService resolves every tenant UUID to tenant A and reports
-// tenant 1 as the system tenant. Every other method panics if reached.
+// boundaryTenantService resolves every tenant UUID to tenant A. Every other
+// method panics if reached.
 type boundaryTenantService struct {
 	tenant.TenantService
 }
@@ -33,19 +34,19 @@ func (boundaryTenantService) GetByUUID(_ context.Context, id uuid.UUID) (*tenant
 	return &tenant.TenantServiceDataResult{TenantID: boundaryTenantA, TenantUUID: id}, nil
 }
 
-func (boundaryTenantService) GetSystem(context.Context) (*tenant.TenantServiceDataResult, error) {
-	return &tenant.TenantServiceDataResult{TenantID: boundarySystemTenantID, IsSystem: true}, nil
-}
-
-// Like the interceptor it installs a call authorizer; this policy allows any
-// target, so the boundary alone decides.
+// Like the interceptor it installs the principal, the cross-tenant policy
+// (tenant 1 is root) and a call authorizer; both policies allow any target,
+// so the boundary alone decides.
 func boundaryCtx(callerTenantID int64) context.Context {
-	return middleware.WithGRPCCallAuthorizer(
-		middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "svc", TenantID: callerTenantID}),
-		middleware.GRPCCallAuthorizer{
-			Resource: func(context.Context, string) error { return nil },
-			Tenant:   func(context.Context, int64) error { return nil },
-		})
+	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "svc", TenantID: callerTenantID})
+	if callerTenantID != 0 {
+		ctx = middleware.WithAuthContextValue(ctx, &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: callerTenantID}})
+	}
+	ctx = middleware.WithCrossTenantPolicy(ctx, middleware.FixedCrossTenantPolicy{RootID: boundarySystemTenantID}, false)
+	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Action:   "user:read",
+		Resource: func(context.Context, string) error { return nil },
+	})
 }
 
 // IAM-001: every User, UserProfile and WorkloadIdentityFederation RPC must

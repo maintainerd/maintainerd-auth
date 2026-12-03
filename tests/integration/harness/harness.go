@@ -1,7 +1,7 @@
-//go:build integration
+//go:build integration || e2e
 
-// Package harness boots the real dependencies the integration tier runs
-// against: Postgres 17 and Redis 7 in testcontainers, the live migration
+// Package harness boots the real dependencies the integration and e2e tiers
+// run against: Postgres 17 and Redis 7 in testcontainers, the live migration
 // registry, the fully wired app.App, and the production public and internal
 // routers in httptest servers. Nothing here is a mock (TST-011).
 //

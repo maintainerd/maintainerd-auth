@@ -200,7 +200,8 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		return nil, oerr
 	}
 
-	accessTokenOpts := oauthAccessTokenOptions(s.securitySettingRepo, client)
+	// The exchanged token carries no roles: the subject's are not loaded here.
+	accessTokenOpts := oauthAccessTokenOptions(s.securitySettingRepo, client, nil)
 	// Never outlive the subject token, or chained exchanges launder a
 	// short-lived token into an endless one (OAU-019).
 	expiresIn := oauthAccessTokenExpiresIn(s.securitySettingRepo, client)

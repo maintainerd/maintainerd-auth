@@ -691,7 +691,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 		serviceName = client.Service.Name
 		subjectType = "service"
 	}
-	opts := s.clientAccessTokenOpts(client)
+	opts := s.clientAccessTokenOpts(client, nil) // client_credentials: no user, no roles
 	opts.Service = serviceName
 	opts.SubjectType = subjectType
 
@@ -1093,7 +1093,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	// The ID token carries the issuer the minter stamps on the access token.
 	issuer := jwt.TokenIssuerPtr(client.Domain)
 
-	accessTokenOpts := s.clientAccessTokenOpts(client)
+	accessTokenOpts := s.clientAccessTokenOpts(client, roleNames(user))
 	if dpopThumbprint != "" {
 		accessTokenOpts.DPoPThumbprint = dpopThumbprint
 	}
@@ -1368,8 +1368,8 @@ func tokenRealm(client *Client) string {
 	return jwt.TokenRealm(name, client.TenantID)
 }
 
-func (s *oauthTokenService) clientAccessTokenOpts(client *Client) *jwt.AccessTokenOptions {
-	return oauthAccessTokenOptions(s.securitySettingRepo, client)
+func (s *oauthTokenService) clientAccessTokenOpts(client *Client, userRoles []string) *jwt.AccessTokenOptions {
+	return oauthAccessTokenOptions(s.securitySettingRepo, client, userRoles)
 }
 
 func buildUserProfile(user *User) *jwt.UserProfile {

@@ -1202,7 +1202,9 @@ func (s *loginService) generateTokenResponseWithAuth(ctx context.Context, sub st
 		sessionID = sess.UserSessionUUID.String()
 	}
 
-	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, Client, tokenAuthContextWithPolicy(amr, acr, sessionID, policy, tokenPolicy))
+	authCtx := tokenAuthContextWithPolicy(amr, acr, sessionID, policy, tokenPolicy)
+	authCtx.Roles = s.userRepo
+	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, Client, authCtx)
 	if err != nil {
 		return nil, err
 	}

@@ -333,7 +333,9 @@ func (s *smsLoginService) generateSMSTokenResponse(ctx context.Context, sub stri
 		}
 		sessionID = sess.UserSessionUUID.String()
 	}
-	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, client, tokenAuthContextWithPolicy([]string{jwt.AMRSMS}, jwt.ACRLevel1, sessionID, policy, tokenPolicy))
+	authCtx := tokenAuthContextWithPolicy([]string{jwt.AMRSMS}, jwt.ACRLevel1, sessionID, policy, tokenPolicy)
+	authCtx.Roles = s.userRepo
+	accessToken, idToken, refreshToken, err := generateTokenSetWithAuthContext(ctx, s.minter, sub, user, client, authCtx)
 	if err != nil {
 		return nil, err
 	}

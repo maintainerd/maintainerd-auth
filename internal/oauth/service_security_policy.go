@@ -87,7 +87,9 @@ func isPublicOAuthClient(client *Client) bool {
 // oauthAccessTokenOptions is the base for every access token an OAuth token
 // endpoint issues. It marks the token as handed to a client, so the token can
 // never act as the user's hosted login session (OAU-001).
-func oauthAccessTokenOptions(repo secpolicy.SecuritySettingRepository, client *Client) *jwt.AccessTokenOptions {
+// userRoles are the user's role names for the `roles` claim; nil when there is
+// no user (client_credentials) or none is loaded.
+func oauthAccessTokenOptions(repo secpolicy.SecuritySettingRepository, client *Client, userRoles []string) *jwt.AccessTokenOptions {
 	opts := &jwt.AccessTokenOptions{ExtraClaims: map[string]any{middleware.OAuthIssuedClaim: true}}
 	sessionPolicy := oauthEffectiveSessionPolicy(repo, client)
 	tokenPolicy := oauthEffectiveTokenPolicy(repo, client)
@@ -107,6 +109,12 @@ func oauthAccessTokenOptions(repo secpolicy.SecuritySettingRepository, client *C
 			// and cannot be displaced by a claim of the same name.
 			if client != nil && client.TenantID > 0 {
 				opts.TenantUUID = shared.TenantUUIDStringByID(context.Background(), client.TenantID)
+			}
+		case "roles":
+			// Offered in the console and on by default, but never stamped on
+			// an access token before (TOK-022). Same source as the ID token.
+			if len(userRoles) > 0 {
+				opts.ExtraClaims["roles"] = userRoles
 			}
 		}
 	}

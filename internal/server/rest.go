@@ -95,7 +95,7 @@ func StartRESTServer(application *Application) error {
 		)
 		identitySrv := newHTTPServer(
 			portOrDefault(os.Getenv("APP_IDENTITY_PORT"), defaultIdentityPort),
-			webui.Identity(publicRouter),
+			webui.Identity(publicRouter, os.Getenv("APP_FRONTEND_CONSOLE_HOSTNAME")),
 		)
 		servers = append(servers,
 			namedServer{"console", consoleSrv},

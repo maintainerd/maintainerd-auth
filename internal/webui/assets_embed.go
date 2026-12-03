@@ -35,10 +35,9 @@ func Console(control, data http.Handler, identityURL string) http.Handler {
 
 // Identity serves the hosted identity SPA. It talks only to the data plane, at
 // /api plus the root-level OIDC discovery under /.well-known.
-func Identity(data http.Handler) http.Handler {
+// consoleHost is the console's system hostname, allowed to frame the identity
+// SPA for silent renew.
+func Identity(data http.Handler, consoleHost string) http.Handler {
 	static, _ := fs.Sub(identityAssets, "identity")
-	return buildSPA(static, identityConfigJS(), []mount{
-		{pattern: "/api/", handler: data},
-		{pattern: "/.well-known/", handler: data},
-	})
+	return buildFramedSPA(static, identityConfigJS(), identityMounts(data), identityFrameAncestors(consoleHost))
 }

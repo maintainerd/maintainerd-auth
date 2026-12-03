@@ -119,3 +119,42 @@ func TestBuildSPA_APIMountAndStrip(t *testing.T) {
 		t.Errorf("data handler saw %q, want /api/v1/token (stripped)", sawData)
 	}
 }
+
+// OAU-002: a form-POST logout is re-issued as the GET the SPA route reads.
+func TestIdentitySPA_EndSessionPostBecomesGet(t *testing.T) {
+	h := buildFramedSPA(newTestFS(), nil, identityMounts(http.NotFoundHandler()), "'self'")
+	req := httptest.NewRequest(http.MethodPost, "/oauth/end_session", strings.NewReader("id_token_hint=abc&post_logout_redirect_uri=https%3A%2F%2Fapp.example.com%2F"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", rec.Code)
+	}
+	if got := rec.Header().Get("Location"); got != "/oauth/end_session?id_token_hint=abc&post_logout_redirect_uri=https%3A%2F%2Fapp.example.com%2F" {
+		t.Errorf("Location = %q", got)
+	}
+	if res := do(t, h, http.MethodGet, "/oauth/end_session?id_token_hint=abc"); res.StatusCode != http.StatusOK {
+		t.Errorf("GET still serves the SPA shell, got %d", res.StatusCode)
+	}
+}
+
+// OAU-013: the identity SPA may be framed by the console (silent renew);
+// the console itself, and an unset host, keep framing locked down.
+func TestIdentityFrameAncestors(t *testing.T) {
+	if got := identityFrameAncestors("https://console.example.com/"); got != "'self' https://console.example.com https://*.console.example.com" {
+		t.Errorf("frame-ancestors = %q", got)
+	}
+	if got := identityFrameAncestors(""); got != "'self'" {
+		t.Errorf("empty host = %q", got)
+	}
+	res := do(t, buildFramedSPA(newTestFS(), nil, nil, identityFrameAncestors("console.example.com")), http.MethodGet, "/")
+	if csp := res.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'self' https://console.example.com") {
+		t.Errorf("CSP = %q", csp)
+	}
+	if res.Header.Get("X-Frame-Options") != "" {
+		t.Error("X-Frame-Options DENY would override the allow-list")
+	}
+	if res := do(t, buildSPA(newTestFS(), nil, nil), http.MethodGet, "/"); res.Header.Get("X-Frame-Options") != "DENY" {
+		t.Error("the console keeps X-Frame-Options DENY")
+	}
+}

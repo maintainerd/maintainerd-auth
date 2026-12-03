@@ -95,7 +95,7 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 	var token string
 	var linkTenantID *string
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
@@ -209,7 +209,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 	var Client *Client
 	var userIdentitySub string
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)

@@ -632,7 +632,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 	// forgery. The service name is carried in the auth-event description instead.
 	var capturedActorID *int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txIdpRepo := s.idpRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -948,7 +948,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 	var capturedActorID int64
 	var rotatedClientName string
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -1111,7 +1111,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 	// nil when the actor is a service principal — see Create.
 	var capturedActorID *int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -1319,7 +1319,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -1404,7 +1404,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 	var deletedClient *Client
 	var capturedActorID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
@@ -1515,7 +1515,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 	var createdClient *Client
 	var capturedActorID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txURIRepo := s.clientURIRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -1638,7 +1638,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txURIRepo := s.clientURIRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -1735,7 +1735,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 	var deletedClient *Client
 	var capturedActorID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txURIRepo := s.clientURIRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -1853,7 +1853,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 	var capturedActorID int64
 	var providerName string
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txConnectionRepo := s.clientIdentityProviderRepo.WithTx(tx)
 		txIDPRepo := s.idpRepo.WithTx(tx)
@@ -1959,7 +1959,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txConnectionRepo := s.clientIdentityProviderRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -2073,7 +2073,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txConnectionRepo := s.clientIdentityProviderRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
@@ -2314,7 +2314,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
 		apiRepo := s.apiRepo.WithTx(tx)
@@ -2392,7 +2392,7 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 		attribute.String("api.uuid", apiUUID.String()),
 	)
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
 
@@ -2486,7 +2486,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		attribute.String("api.uuid", apiUUID.String()),
 	)
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
 		txClientPermissionRepo := s.clientPermissionRepo.WithTx(tx)
@@ -2592,7 +2592,7 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		attribute.String("permission.uuid", permissionUUID.String()),
 	)
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
 		txClientPermissionRepo := s.clientPermissionRepo.WithTx(tx)

@@ -97,7 +97,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 	var user *User
 	var userToken *UserToken
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)

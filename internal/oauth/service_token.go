@@ -506,7 +506,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	rotate := sessionPolicy.RotateRefreshTokens
 
 	var result *OAuthTokenResult
-	txErr := s.db.Transaction(func(tx *gorm.DB) error {
+	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txRefreshRepo := s.refreshTokenRepo.WithTx(tx)
 
 		if rotate {

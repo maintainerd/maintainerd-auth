@@ -308,7 +308,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	var userIdentitySub string
 
 	// All database operations in transaction (read-only for consistency)
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)

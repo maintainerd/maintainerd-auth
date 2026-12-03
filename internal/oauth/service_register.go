@@ -236,7 +236,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	// The client and its redirect URIs are one write: a URI that fails to insert
 	// must not leave a client nobody can redirect to (OAU-034).
 	var createdClient *Client
-	if err := s.db.Transaction(func(tx *gorm.DB) error {
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		created, err := s.clientRepo.WithTx(tx).Create(client)
 		if err != nil {
 			return err

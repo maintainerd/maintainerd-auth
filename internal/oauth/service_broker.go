@@ -434,7 +434,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// code bound to the app client + resolved user.
 	redirectURL := ""
 	var issueOErr *apperror.OAuthError
-	if err := s.db.Transaction(func(tx *gorm.DB) error {
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := sessionRepo.WithTx(tx).Consume(session.OAuthBrokerSessionID, time.Now()); err != nil {
 			return err
 		}
@@ -552,7 +552,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	// be bound to.
 	var redirectURL string
 	var issueOErr *apperror.OAuthError
-	if txErr := s.db.Transaction(func(tx *gorm.DB) error {
+	if txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := sessionRepo.WithTx(tx).Consume(session.OAuthBrokerSessionID, time.Now()); err != nil {
 			return err
 		}

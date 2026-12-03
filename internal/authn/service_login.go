@@ -220,7 +220,8 @@ func (s *loginService) enforceLoginEmailVerification(user *User, tenantID int64)
 // IsPhoneVerified on success — a successful OTP IS proof of phone possession, so
 // SMS login is the canonical way a user satisfies this requirement (no separate
 // pre-auth phone-verification flow is introduced; the existing SMS OTP flow is
-// reused).
+// reused). SMS login verifies an unverified phone only on an email-verified
+// account (AUN-016).
 func (s *loginService) enforceLoginPhoneVerification(user *User, tenantID int64) error {
 	if user == nil || user.IsPhoneVerified || s.securitySettingRepo == nil {
 		return nil

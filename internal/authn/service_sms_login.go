@@ -263,6 +263,14 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		// auto-verifies email on use. This is the canonical, non-duplicated way a
 		// user verifies their phone; no separate pre-auth phone-verification flow
 		// is introduced.
+		//
+		// AUN-016 (Cognito model): possession proves the phone, not that it is the
+		// account owner's. An unverified phone is accepted only on an account whose
+		// email is already verified; otherwise a registrant could attach their own
+		// phone to someone else's unverified email and keep SMS access.
+		if !user.IsPhoneVerified && !user.IsEmailVerified {
+			return apperror.NewUnauthorized("invalid phone or OTP")
+		}
 		if !user.IsPhoneVerified {
 			if _, txErr := txUserRepo.UpdateByID(user.UserID, map[string]any{
 				"is_phone_verified": true,

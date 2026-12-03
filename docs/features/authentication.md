@@ -47,6 +47,10 @@ Email is delivered **over SMTP only**. Any relay (Amazon SES, Mailgun, SendGrid,
 - **Send** (`:83`): opt-in per client (`AllowMagicLink`, enforced server-side). Looks up the user by email in the client's tenant, revokes outstanding magic-link tokens, mints a **32-byte opaque token** (64 hex), stores only its hash (`hashUserBearerToken`) with a **15-minute** TTL (`MagicLinkTokenTTL`), and emails a **signed URL** to `/api/v1/magic-link/verify`.
 - **Verify** (`LoginWithMagicLink:189`): matches the hashed token, checks expiry, resolves the tenant-matched active user, **single-use revokes** it (and any siblings), marks the email verified (possession proves email ownership), then hands off to the login coordinator for the phone-verification gate → login-MFA policy → session issuance. With no coordinator it **fails closed** (a token with no `sid` can't be revoked and is rejected by session middleware).
 
+### SMS-OTP login (`SMSLoginService`, `service_sms_login.go`)
+
+- Looks the user up by phone in the client's tenant, sends a 6-digit OTP, and on a correct OTP issues a session. Cognito model: a **verified** phone always works; an **unverified** phone is accepted (and then marked verified, which satisfies `require_phone_verification`) only when the account's email is already verified. Otherwise the OTP is refused with the generic `invalid phone or OTP` (AUN-016), so a registrant cannot attach their own phone to someone else's unproven email and keep SMS access. A user with neither verified verifies the email first (verification OTP or magic link).
+
 ### Email-verification OTP (`EmailVerificationService`, `service_email_verification.go`)
 
 - **Send** (`:80`): tenant-scoped user lookup; no-op (masked success) if the address is unknown, already verified, or the account is suspended. Revokes prior tokens, generates a **6-digit OTP** (`crypto.GenerateOTP`), stores its hash (`crypto.HashAuthorizationCode`) with a **1-hour** TTL (overridable by `registration.verification_token_ttl_hours`), and emails it.

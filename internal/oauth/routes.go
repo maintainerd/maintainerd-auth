@@ -72,6 +72,7 @@ func OAuthPublicRoute(
 		// client_id ↔ tenant binding. Never rejects; unrecognized hosts fall back
 		// to the existing session-tenant binding.
 		r.Use(middleware.RequestTenantMiddleware)
+		r.Use(basicAuthChallenge)
 
 		// ── Authorization endpoint — session-aware ────────────────────────
 		// It returns login_required (not a hard 401) when no session is present,
@@ -325,4 +326,26 @@ func missingInternalOAuthHandlers(
 		missing = append(missing, "a client-registration handler (RFC 7591/7592 /oauth/register)")
 	}
 	return missing
+}
+
+// basicAuthChallenge adds the HTTP Basic challenge RFC 6749 §5.2 requires when
+// a client that authenticated with Basic is refused with 401. Applied once here
+// so every protocol endpoint (token, revoke, introspect, PAR, device, CIBA)
+// gets it without each handler remembering to.
+func basicAuthChallenge(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := r.BasicAuth(); ok {
+			w = &basicChallengeWriter{ResponseWriter: w}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+type basicChallengeWriter struct{ http.ResponseWriter }
+
+func (b *basicChallengeWriter) WriteHeader(code int) {
+	if code == http.StatusUnauthorized && b.Header().Get("WWW-Authenticate") == "" {
+		b.Header().Set("WWW-Authenticate", `Basic realm="maintainerd"`)
+	}
+	b.ResponseWriter.WriteHeader(code)
 }

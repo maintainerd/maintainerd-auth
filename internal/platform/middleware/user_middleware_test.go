@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -141,16 +140,11 @@ func TestUserContextMiddleware_CacheHit(t *testing.T) {
 	const clientID = "client-cache"
 	userUUID := uuid.New()
 
-	// Seed the cache via the cache package
-	payload := authctx.UserContext{User: &authctx.AuthUser{UserUUID: userUUID}}
-	data, err := json.Marshal(payload)
-	require.NoError(t, err)
-
-	mr, redisCli := newMiniredisClient(t)
-	cacheKey := cache.UserContextKeyFor(sub, clientID)
-	require.NoError(t, mr.Set(cacheKey, string(data)))
-
+	// Seed through the cache itself: entries carry the invalidation generation
+	// they were written under (DAT-009), so a raw JSON value is a miss.
+	_, redisCli := newMiniredisClient(t)
 	appCache := cache.New(redisCli)
+	appCache.SetUserContext(context.Background(), sub, clientID, &authctx.UserContext{User: &authctx.AuthUser{UserUUID: userUUID}})
 
 	var captured *authctx.AuthUser
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

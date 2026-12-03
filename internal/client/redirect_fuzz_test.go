@@ -188,7 +188,6 @@ func effectivePort(u *url.URL) string {
 // it can never grant CORS; it is junk that should be refused at write time.
 // Fix: return "" from middleware.NormalizeOrigin when u.Hostname() is empty.
 func TestValidateRegisteredCORSOrigin_RefusesHostlessOrigin(t *testing.T) {
-	t.Skip("BUG: host-less origin accepted at registration; remove this Skip once NormalizeOrigin requires a hostname")
 	for _, raw := range []string{"https://:443", "http://:80", "https://:8443"} {
 		if err := ValidateRegisteredCORSOrigin(raw); err == nil {
 			t.Errorf("%q has no host but was accepted", raw)

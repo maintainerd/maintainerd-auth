@@ -1201,6 +1201,9 @@ func ValidateTokenWithContext(ctx context.Context, tokenString string) (jwtlib.M
 	// tokenValidationLeeway for why this is not a per-tenant value.
 	parser := jwtlib.NewParser(
 		jwtlib.WithLeeway(tokenValidationLeeway),
+		// golang-jwt reads "exp":0 as not set; a token without a real expiry
+		// must not validate forever.
+		jwtlib.WithExpirationRequired(),
 	)
 	token, err := parser.Parse(tokenString, func(t *jwtlib.Token) (interface{}, error) {
 		// Validate signing method (prevent algorithm confusion attacks)

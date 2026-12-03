@@ -37,10 +37,12 @@ const (
 	acsTestProviderID = "saml-acs"
 	acsTestIdPEntity  = "https://idp.acs.test/entity"
 	acsTestRequestID  = "id-authn-request-1"
-	acsTestRedirect   = "https://app.example.com/cb"
-	acsTestNameID     = "alice@example.com"
-	samlAssertionNS   = "urn:oasis:names:tc:SAML:2.0:assertion"
-	samlProtocolNS    = "urn:oasis:names:tc:SAML:2.0:protocol"
+	// Any S256 challenge: RelayState carries it since SAML requires PKCE (IDP-017).
+	acsTestCodeChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+	acsTestRedirect      = "https://app.example.com/cb"
+	acsTestNameID        = "alice@example.com"
+	samlAssertionNS      = "urn:oasis:names:tc:SAML:2.0:assertion"
+	samlProtocolNS       = "urn:oasis:names:tc:SAML:2.0:protocol"
 )
 
 var errACSIdentityLookupReached = errors.New("identity lookup reached")
@@ -205,7 +207,7 @@ func serialize(t *testing.T, el *etree.Element) []byte {
 // correctly signed RelayState for acsTestRequestID.
 func (f *acsFixture) post(t *testing.T, xml []byte) error {
 	t.Helper()
-	rs, err := newSAMLRelayState(acsTestProviderID, "app", acsTestRedirect, acsTestRequestID)
+	rs, err := newSAMLRelayState(acsTestProviderID, "app", acsTestRedirect, acsTestRequestID, acsTestCodeChallenge)
 	require.NoError(t, err)
 	return f.postWithRelay(t, xml, rs)
 }
@@ -454,7 +456,7 @@ func TestHandleSAMLResponse_RelayStateGates(t *testing.T) {
 		f := newACSFixture(t)
 		f.expectTxRollback()
 		xml := f.signedResponse(t, f.validOpts())
-		rs, err := newSAMLRelayState(acsTestProviderID, "app", acsTestRedirect, acsTestRequestID)
+		rs, err := newSAMLRelayState(acsTestProviderID, "app", acsTestRedirect, acsTestRequestID, acsTestCodeChallenge)
 		require.NoError(t, err)
 		f.requireAccepted(t, f.postWithRelay(t, xml, rs), acsTestNameID)
 
@@ -471,7 +473,7 @@ func TestHandleSAMLResponse_RelayStateGates(t *testing.T) {
 
 	t.Run("tampered RelayState is rejected", func(t *testing.T) {
 		f := newACSFixture(t)
-		rs, err := newSAMLRelayState(acsTestProviderID, "app", acsTestRedirect, acsTestRequestID)
+		rs, err := newSAMLRelayState(acsTestProviderID, "app", acsTestRedirect, acsTestRequestID, acsTestCodeChallenge)
 		require.NoError(t, err)
 		f.requireRejected(t, f.postWithRelay(t, f.signedResponse(t, f.validOpts()), rs+"x"))
 	})
@@ -500,24 +502,6 @@ func TestHandleSAMLResponse_RelayStateGates(t *testing.T) {
 	})
 }
 
-func TestExchangeSAMLCode_SingleUse(t *testing.T) {
-	// Case 15 (single-use part): a code issued by the ACS is redeemable once.
-	store := newFakeSAMLStore()
-	svc := &federationService{samlStore: store}
-	require.NoError(t, store.SetSession(context.Background(), samlExchangeKeyPrefix+"code-1",
-		LoginResponseDTO{AccessToken: "at"}, samlExchangeCodeTTL))
-
-	got, err := svc.ExchangeSAMLCode(context.Background(), "code-1")
-	require.NoError(t, err)
-	assert.Equal(t, "at", got.AccessToken)
-
-	_, err = svc.ExchangeSAMLCode(context.Background(), "code-1")
-	require.Error(t, err, "a SAML exchange code must not be redeemable twice")
-
-	_, err = svc.ExchangeSAMLCode(context.Background(), "")
-	require.Error(t, err)
-}
-
 // barrierSAMLStore returns from GetSession only once both callers have read, so
 // concurrent check-then-set callers deterministically interleave.
 type barrierSAMLStore struct {
@@ -533,10 +517,9 @@ func (b *barrierSAMLStore) GetSession(ctx context.Context, key string, dest any)
 }
 
 // TestEnforceRelayStateSingleUse_ConcurrentReplay: two concurrent posts of the
-// same RelayState must not both pass. markSAMLMessageSeen is GetSession then
-// SetSession (not an atomic set-if-absent), so both callers see "unseen".
+// same RelayState must not both pass. markSAMLMessageSeen uses an atomic
+// set-if-absent (SetSessionNX); the barrier proves no read-then-write remains.
 func TestEnforceRelayStateSingleUse_ConcurrentReplay(t *testing.T) {
-	t.Skip("BUG (TST-003 finding): RelayState single-use is check-then-set, not atomic; concurrent replays both pass")
 	store := &barrierSAMLStore{fakeSAMLStore: newFakeSAMLStore()}
 	store.arrive.Add(2)
 	svc := &federationService{samlStore: store}

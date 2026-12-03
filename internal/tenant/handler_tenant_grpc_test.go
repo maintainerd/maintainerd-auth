@@ -202,6 +202,7 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 	t.Run("update status public and delete", func(t *testing.T) {
 		h := NewTenantGRPCHandler(&mockTenantService{
 			getSystemFn: getSys,
+			getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) { return sample, nil },
 			updateFn: func(id uuid.UUID, name, displayName, description, status string) (*TenantServiceDataResult, error) {
 				assert.Equal(t, tenantUUID, id)
 				return sample, nil
@@ -261,8 +262,34 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 		_, err = deniedH.UpdateTenant(regularCtx, &authv1.TenantServiceUpdateTenantRequest{TenantId: tenantUUID.String(), Name: "tenant-one", Description: "Long enough description", Status: shared.StatusActive})
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 
+		// TEN-003: a plain member of the target tenant (not its owner) may edit
+		// the description but not rename or change status; the owner may.
+		memberUpdated := false
+		memberTS := &mockTenantService{
+			getSystemFn: getSys,
+			getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) { return sample, nil },
+			updateFn: func(uuid.UUID, string, string, string, string) (*TenantServiceDataResult, error) {
+				memberUpdated = true
+				return sample, nil
+			},
+			setStatusByUUIDFn: func(uuid.UUID, string) (*TenantServiceDataResult, error) { memberUpdated = true; return sample, nil },
+		}
+		memberH := NewTenantGRPCHandler(memberTS, &mockTenantMemberService{isTenantOwnerFn: func(int64, int64) (bool, error) { return false, nil }})
+		_, err = memberH.UpdateTenant(regularCtx, &authv1.TenantServiceUpdateTenantRequest{TenantId: tenantUUID.String(), Name: "renamed-one", Description: "Long enough description", Status: sample.Status})
+		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		_, err = memberH.SetTenantStatus(regularCtx, &authv1.SetTenantStatusRequest{TenantId: tenantUUID.String(), Status: shared.StatusInactive})
+		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.False(t, memberUpdated)
+		_, err = memberH.UpdateTenant(regularCtx, &authv1.TenantServiceUpdateTenantRequest{TenantId: tenantUUID.String(), Name: sample.Name, Description: "Another long description", Status: sample.Status})
+		require.NoError(t, err)
+		assert.True(t, memberUpdated)
+		ownerH := NewTenantGRPCHandler(memberTS, &mockTenantMemberService{})
+		_, err = ownerH.SetTenantStatus(regularCtx, &authv1.SetTenantStatusRequest{TenantId: tenantUUID.String(), Status: shared.StatusInactive})
+		require.NoError(t, err)
+
 		errorSvc := &mockTenantService{
 			getSystemFn: getSys,
+			getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) { return sample, nil },
 			updateFn: func(uuid.UUID, string, string, string, string) (*TenantServiceDataResult, error) {
 				return nil, errors.New("db")
 			},

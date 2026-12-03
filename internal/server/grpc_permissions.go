@@ -134,15 +134,17 @@ var grpcServicePermissions = map[string]string{
 }
 
 var grpcStepUpMethods = map[string]struct{}{
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "SetTenantStatus"):       {},
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "DeleteTenant"):          {},
-	grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "GetClientSecret"):       {},
-	grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "RotateClientSecret"):    {},
-	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "SetUserStatus"):           {},
-	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "DeleteUser"):              {},
-	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "ForceUserPasswordChange"): {},
-	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "AssignUserRoles"):         {},
-	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "RemoveUserRole"):          {},
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "SetTenantStatus"): {},
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "DeleteTenant"):    {},
+	// Role changes include the ownership transfer (TEN-003), step-up like REST.
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenantMemberRole"): {},
+	grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "GetClientSecret"):        {},
+	grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "RotateClientSecret"):     {},
+	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "SetUserStatus"):            {},
+	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "DeleteUser"):               {},
+	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "ForceUserPasswordChange"):  {},
+	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "AssignUserRoles"):          {},
+	grpcMethod(authv1.UserService_ServiceDesc.ServiceName, "RemoveUserRole"):           {},
 	// The audit config can switch off or purge the evidence trail (TEN-008).
 	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateAuditConfig"): {},
 

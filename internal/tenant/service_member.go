@@ -56,6 +56,9 @@ type TenantMemberService interface {
 	// member of that tenant OR a member of the system tenant (the system-tenant
 	// override, scoped to tenant-management only).
 	CanManageTenant(ctx context.Context, userID int64, tenantUUID uuid.UUID) (bool, error)
+	// IsTenantOwner reports whether the user is the tenant's owner (not merely
+	// a member). Owner-only actions: rename, (de)activate, role changes, transfer.
+	IsTenantOwner(ctx context.Context, userID int64, tenantID int64) (bool, error)
 }
 
 type tenantMemberService struct {
@@ -355,9 +358,15 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
 
-	_, actorIsSystem, err := s.authorizeManager(tenantID, actorUserID)
+	actorMember, actorIsSystem, err := s.authorizeManager(tenantID, actorUserID)
 	if err != nil {
 		return nil, err
+	}
+	// TEN-003: owner and member differ. Changing a member's role is an owner
+	// action; system-tenant administrators keep it for every tenant (they
+	// provision members). Ownership transfer is stricter, see below.
+	if !isOwner(actorMember) && !actorIsSystem {
+		return nil, apperror.NewForbidden("only the tenant owner can change member roles")
 	}
 
 	var updated *TenantMember
@@ -385,13 +394,14 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			if oErr != nil {
 				return apperror.NewInternal("failed to check existing owner", oErr)
 			}
-			// Rule #11: the CURRENT owner may transfer their ownership; a system-tenant
-			// administrator may also do so (they provision ownership). The transfer
-			// target (tu) is already a member of this tenant — it was looked up by
+			// TEN-003 (owner decision): only the CURRENT owner may transfer
+			// ownership, re-read inside the transaction. A system-tenant
+			// administrator still assigns the first owner of an ownerless tenant
+			// (Create) but cannot take ownership from an existing owner. The target
+			// (tu) is already a member of this tenant: it was looked up by
 			// tenant_member UUID scoped to the tenant above.
-			actorIsOwner := existingOwner != nil && existingOwner.UserID == actorUserID
-			if !actorIsSystem && !actorIsOwner {
-				return apperror.NewForbidden("only the tenant owner or a system tenant administrator can transfer tenant ownership")
+			if existingOwner == nil || existingOwner.UserID != actorUserID {
+				return apperror.NewForbidden("only the tenant owner can transfer tenant ownership")
 			}
 			tenantRecord, tErr := tx.TenantRepository().FindByID(tenantID)
 			if tErr != nil {
@@ -403,11 +413,14 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			if tenantRecord.IsSystem {
 				return apperror.NewValidation("cannot transfer ownership of the system tenant")
 			}
+			ownerUser, uErr := s.userRepo.FindByID(tu.UserID)
+			if uErr != nil || ownerUser == nil {
+				return apperror.NewInternal("failed to resolve user for ownership transfer", uErr)
+			}
+			if ownerUser.Status != shared.StatusActive {
+				return apperror.NewValidation("ownership can only be transferred to an active member")
+			}
 			if s.userProvisioner != nil {
-				ownerUser, uErr := s.userRepo.FindByID(tu.UserID)
-				if uErr != nil || ownerUser == nil {
-					return apperror.NewInternal("failed to resolve user for ownership transfer", uErr)
-				}
 				sysTenant, sErr := s.tenantRepo.FindSystem()
 				if sErr != nil {
 					return apperror.NewInternal("failed to resolve system tenant for provisioning", sErr)
@@ -546,29 +559,73 @@ func (s *tenantMemberService) ResolveUserID(_ context.Context, userUUID uuid.UUI
 	return user.UserID, nil
 }
 
-func (s *tenantMemberService) authorizeManager(tenantID, actorUserID int64) (bool, bool, error) {
+// authorizeManager verifies the actor belongs to the target tenant or the system
+// tenant. It returns the actor's membership row in the target tenant (nil when
+// the actor is only a system-tenant member) so callers can check its role.
+func (s *tenantMemberService) authorizeManager(tenantID, actorUserID int64) (*TenantMember, bool, error) {
 	if actorUserID <= 0 {
-		return false, false, apperror.NewForbidden("actor user is required")
+		return nil, false, apperror.NewForbidden("actor user is required")
 	}
 	targetMember, err := s.tenantMemberRepo.FindByTenantAndUser(tenantID, actorUserID)
 	if err != nil {
-		return false, false, apperror.NewInternal("failed to verify tenant membership", err)
+		return nil, false, apperror.NewInternal("failed to verify tenant membership", err)
 	}
 	systemTenant, err := s.tenantRepo.FindSystem()
 	if err != nil {
-		return false, false, apperror.NewInternal("failed to resolve system tenant", err)
+		return nil, false, apperror.NewInternal("failed to resolve system tenant", err)
 	}
 	var systemMember *TenantMember
 	if systemTenant != nil {
 		systemMember, err = s.tenantMemberRepo.FindByTenantAndUser(systemTenant.TenantID, actorUserID)
 		if err != nil {
-			return false, false, apperror.NewInternal("failed to verify system tenant membership", err)
+			return nil, false, apperror.NewInternal("failed to verify system tenant membership", err)
 		}
 	}
 	if targetMember == nil && systemMember == nil {
-		return false, false, apperror.NewForbidden("actor cannot manage this tenant")
+		return nil, false, apperror.NewForbidden("actor cannot manage this tenant")
 	}
-	return targetMember != nil, systemMember != nil, nil
+	return targetMember, systemMember != nil, nil
+}
+
+func isOwner(m *TenantMember) bool { return m != nil && m.Role == shared.TenantRoleOwner }
+
+// authorizeTenantLifecycleChange enforces TEN-003 on a tenant update, shared by
+// REST and gRPC. Renaming (name is the DNS slug, the tenant's identity) and
+// changing status (deactivate/reactivate) are owner actions: a plain member
+// holding tenant:update may still edit display name and description. Suspension
+// and pending are platform lifecycle states that only a system-tenant actor sets
+// or lifts, so a suspended tenant cannot reactivate itself. name "" means the
+// caller is not changing the name.
+func authorizeTenantLifecycleChange(ctx context.Context, ms TenantMemberService, actorIsSystem bool, actorUserID int64, current *TenantServiceDataResult, name, status string) error {
+	if current == nil {
+		return apperror.NewNotFound("tenant not found")
+	}
+	nameChanged := name != "" && name != current.Name
+	statusChanged := status != current.Status
+	if actorIsSystem || (!nameChanged && !statusChanged) {
+		return nil
+	}
+	if statusChanged && (current.Status == shared.StatusSuspended || status == shared.StatusSuspended || status == shared.StatusPending) {
+		return apperror.NewForbidden("only the platform operator can suspend a tenant or lift a suspension")
+	}
+	owner, err := ms.IsTenantOwner(ctx, actorUserID, current.TenantID)
+	if err != nil {
+		return err
+	}
+	if !owner {
+		return apperror.NewForbidden("only the tenant owner can rename the tenant or change its status")
+	}
+	return nil
+}
+
+// IsTenantOwner reports whether the user holds the owner role in the tenant
+// (TEN-003: owner-only tenant actions such as rename and deactivate).
+func (s *tenantMemberService) IsTenantOwner(_ context.Context, userID int64, tenantID int64) (bool, error) {
+	m, err := s.tenantMemberRepo.FindByTenantAndUser(tenantID, userID)
+	if err != nil {
+		return false, apperror.NewInternal("failed to verify tenant ownership", err)
+	}
+	return isOwner(m), nil
 }
 
 // IsUserInTenant checks if a user is a member of the specified tenant

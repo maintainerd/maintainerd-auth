@@ -657,7 +657,7 @@ func TestTenantHandler_Update(t *testing.T) {
 	t.Run("service error returns 500", func(t *testing.T) {
 		ts := &mockTenantService{updateFn: func(uuid.UUID, string, string, string, string) (*TenantServiceDataResult, error) {
 			return nil, errors.New("update error")
-		}}
+		}, getByUUIDFn: currentTenant}
 		ms := &mockTenantMemberService{canManageTenantFn: func(int64, uuid.UUID) (bool, error) { return true, nil }}
 		r := withUser(withChiParam(jsonReq(t, http.MethodPut, "/", validBody), "tenant_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
@@ -668,11 +668,92 @@ func TestTenantHandler_Update(t *testing.T) {
 	t.Run("success returns 200", func(t *testing.T) {
 		ts := &mockTenantService{updateFn: func(id uuid.UUID, n, dn, desc, s string) (*TenantServiceDataResult, error) {
 			return &TenantServiceDataResult{Name: n}, nil
-		}}
+		}, getByUUIDFn: currentTenant}
 		ms := &mockTenantMemberService{canManageTenantFn: func(int64, uuid.UUID) (bool, error) { return true, nil }}
 		r := withUser(withChiParam(jsonReq(t, http.MethodPut, "/", validBody), "tenant_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		newTenantHandler(ts, ms).Update(w, r)
+		assert.Equal(t, http.StatusOK, w.Code)
+	})
+}
+
+// currentTenant is the stored tenant the TEN-003 rule compares a change to.
+func currentTenant(uuid.UUID) (*TenantServiceDataResult, error) {
+	return &TenantServiceDataResult{TenantID: 1, Name: "current", Status: "active"}, nil
+}
+
+// TEN-003: renaming and status changes are owner actions; a plain member may
+// still edit display name and description; suspension is platform-only.
+func TestTenantHandler_OwnerOnlyLifecycle(t *testing.T) {
+	notOwner := func(int64, int64) (bool, error) { return false, nil }
+	body := func(name, status string) map[string]any {
+		return map[string]any{"name": name, "display_name": "Shown", "description": "A long enough description", "status": status}
+	}
+	updated := false
+	ts := &mockTenantService{
+		getByUUIDFn: currentTenant,
+		updateFn: func(_ uuid.UUID, n, _, _, s string) (*TenantServiceDataResult, error) {
+			updated = true
+			return &TenantServiceDataResult{Name: n, Status: s}, nil
+		},
+		setStatusByUUIDFn: func(_ uuid.UUID, s string) (*TenantServiceDataResult, error) {
+			updated = true
+			return &TenantServiceDataResult{Status: s}, nil
+		},
+	}
+	run := func(t *testing.T, ms *mockTenantMemberService, method string, payload map[string]any, status bool) int {
+		updated = false
+		r := withUser(withChiParam(jsonReq(t, method, "/", payload), "tenant_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		if status {
+			newTenantHandler(ts, ms).SetStatus(w, r)
+		} else {
+			newTenantHandler(ts, ms).Update(w, r)
+		}
+		return w.Code
+	}
+
+	t.Run("member rename is 403", func(t *testing.T) {
+		assert.Equal(t, http.StatusForbidden, run(t, &mockTenantMemberService{isTenantOwnerFn: notOwner}, http.MethodPut, body("renamed", "active"), false))
+		assert.False(t, updated)
+	})
+	t.Run("member status change via update is 403", func(t *testing.T) {
+		assert.Equal(t, http.StatusForbidden, run(t, &mockTenantMemberService{isTenantOwnerFn: notOwner}, http.MethodPut, body("current", "inactive"), false))
+		assert.False(t, updated)
+	})
+	t.Run("member status endpoint is 403", func(t *testing.T) {
+		assert.Equal(t, http.StatusForbidden, run(t, &mockTenantMemberService{isTenantOwnerFn: notOwner}, http.MethodPut, map[string]any{"status": "inactive"}, true))
+		assert.False(t, updated)
+	})
+	t.Run("member display name and description edit is 200", func(t *testing.T) {
+		assert.Equal(t, http.StatusOK, run(t, &mockTenantMemberService{isTenantOwnerFn: notOwner}, http.MethodPut, body("current", "active"), false))
+		assert.True(t, updated)
+	})
+	t.Run("owner may rename and deactivate", func(t *testing.T) {
+		assert.Equal(t, http.StatusOK, run(t, &mockTenantMemberService{}, http.MethodPut, body("renamed", "inactive"), false))
+		assert.Equal(t, http.StatusOK, run(t, &mockTenantMemberService{}, http.MethodPut, map[string]any{"status": "active"}, true))
+	})
+	t.Run("owner cannot suspend or lift a suspension", func(t *testing.T) {
+		assert.Equal(t, http.StatusForbidden, run(t, &mockTenantMemberService{}, http.MethodPut, map[string]any{"status": "suspended"}, true))
+		suspended := &mockTenantService{getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) {
+			return &TenantServiceDataResult{TenantID: 1, Name: "current", Status: "suspended"}, nil
+		}}
+		r := withUser(withChiParam(jsonReq(t, http.MethodPut, "/", map[string]any{"status": "active"}), "tenant_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		newTenantHandler(suspended, &mockTenantMemberService{}).SetStatus(w, r)
+		assert.Equal(t, http.StatusForbidden, w.Code)
+	})
+	t.Run("system tenant actor may suspend", func(t *testing.T) {
+		sys := &mockTenantService{
+			getByUUIDFn: currentTenant,
+			getSystemFn: func() (*TenantServiceDataResult, error) {
+				return &TenantServiceDataResult{TenantID: tenantID, IsSystem: true}, nil
+			},
+			setStatusByUUIDFn: ts.setStatusByUUIDFn,
+		}
+		r := withTenantAndUser(withChiParam(jsonReq(t, http.MethodPut, "/", map[string]any{"status": "suspended"}), "tenant_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		newTenantHandler(sys, &mockTenantMemberService{isTenantOwnerFn: notOwner}).SetStatus(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -709,7 +790,7 @@ func TestTenantHandler_SetStatus(t *testing.T) {
 	t.Run("service error returns 500", func(t *testing.T) {
 		ts := &mockTenantService{setStatusByUUIDFn: func(uuid.UUID, string) (*TenantServiceDataResult, error) {
 			return nil, errors.New("status error")
-		}}
+		}, getByUUIDFn: currentTenant}
 		r := withUser(withChiParam(jsonReq(t, http.MethodPatch, "/", map[string]any{"status": "active"}), "tenant_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		newTenantHandler(ts, nil).SetStatus(w, r)
@@ -719,7 +800,7 @@ func TestTenantHandler_SetStatus(t *testing.T) {
 	t.Run("success returns 200", func(t *testing.T) {
 		ts := &mockTenantService{setStatusByUUIDFn: func(id uuid.UUID, s string) (*TenantServiceDataResult, error) {
 			return &TenantServiceDataResult{Status: s}, nil
-		}}
+		}, getByUUIDFn: currentTenant}
 		r := withUser(withChiParam(jsonReq(t, http.MethodPatch, "/", map[string]any{"status": "active"}), "tenant_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		newTenantHandler(ts, nil).SetStatus(w, r)

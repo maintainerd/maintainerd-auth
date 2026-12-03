@@ -519,6 +519,10 @@ func (h *TenantHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !h.authorizeLifecycleChange(w, r, user.UserID, tenantUUID, req.Name, req.Status) {
+		return
+	}
+
 	tenant, err := h.tenantService.Update(r.Context(), tenantUUID, req.Name, req.DisplayName, req.Description, req.Status)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update tenant", err)
@@ -568,6 +572,10 @@ func (h *TenantHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := req.Validate(); err != nil {
 		resp.ValidationError(w, err)
+		return
+	}
+
+	if !h.authorizeLifecycleChange(w, r, user.UserID, tenantUUID, "", req.Status) {
 		return
 	}
 
@@ -645,6 +653,21 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	h.logAudit(r, actorTenantID, actorUserID, "tenant.delete", "tenant", deletedTenant.TenantUUID.String(), &deletedTenant.TenantUUID, string(changesJSON), "success")
 
 	resp.Success(w, dtoRes, "Tenant deleted successfully")
+}
+
+// authorizeLifecycleChange applies the owner-only rename/status rule (TEN-003)
+// and writes the error response when it refuses.
+func (h *TenantHandler) authorizeLifecycleChange(w http.ResponseWriter, r *http.Request, actorUserID int64, tenantUUID uuid.UUID, name, status string) bool {
+	current, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to update tenant", err)
+		return false
+	}
+	if err := authorizeTenantLifecycleChange(r.Context(), h.tenantMemberService, h.isSystemTenantMember(r), actorUserID, current, name, status); err != nil {
+		resp.HandleServiceError(w, r, "Access denied", err)
+		return false
+	}
+	return true
 }
 
 func (h *TenantHandler) isSystemTenantMember(r *http.Request) bool {

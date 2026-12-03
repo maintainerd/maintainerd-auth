@@ -37,6 +37,28 @@ func (h *TenantGRPCHandler) authorizeTenantManagement(ctx context.Context, tenan
 	return grpcAuthorizeTenantManagement(ctx, h.tenantService, h.tenantMemberService, tenantUUID)
 }
 
+// authorizeLifecycleChange applies the owner-only rename/status rule (TEN-003)
+// after authorizeTenantManagement: a system-tenant principal passes, a user must
+// be the target tenant's owner. name "" means the name is not being changed.
+func (h *TenantGRPCHandler) authorizeLifecycleChange(ctx context.Context, tenantUUID uuid.UUID, name, status string) error {
+	current, err := h.tenantService.GetByUUID(ctx, tenantUUID)
+	if err != nil {
+		return apperror.ToGRPCError(err)
+	}
+	_, isSystem, err := grpcCallerTenantScope(ctx, h.tenantService)
+	if err != nil {
+		return err
+	}
+	var actorUserID int64
+	if !isSystem {
+		actorUserID, err = h.tenantMemberService.ResolveUserID(ctx, middleware.JWTClaimsFromContext(ctx).UserUUID)
+		if err != nil {
+			return apperror.ToGRPCError(err)
+		}
+	}
+	return apperror.ToGRPCError(authorizeTenantLifecycleChange(ctx, h.tenantMemberService, isSystem, actorUserID, current, name, status))
+}
+
 // grpcRequireSystemTenantActor authorizes an operation only the system tenant may
 // perform (creating tenants). The caller's tenant binding comes from the
 // issuer-stamped, unforgeable `tenant_id` claim, so a regular-tenant principal —
@@ -261,6 +283,9 @@ func (h *TenantGRPCHandler) UpdateTenant(ctx context.Context, req *authv1.Tenant
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
+	if err := h.authorizeLifecycleChange(ctx, tenantUUID, dto.Name, dto.Status); err != nil {
+		return nil, err
+	}
 	tenant, err := h.tenantService.Update(ctx, tenantUUID, dto.Name, dto.DisplayName, dto.Description, dto.Status)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
@@ -279,6 +304,9 @@ func (h *TenantGRPCHandler) SetTenantStatus(ctx context.Context, req *authv1.Set
 	dto := TenantSetStatusRequestDTO{Status: req.GetStatus()}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
+	if err := h.authorizeLifecycleChange(ctx, tenantUUID, "", dto.Status); err != nil {
+		return nil, err
 	}
 	tenant, err := h.tenantService.SetStatusByUUID(ctx, tenantUUID, dto.Status)
 	if err != nil {

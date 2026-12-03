@@ -10,8 +10,6 @@ const (
 
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
-	"internal/auditlog/handler_management_audit_log.go: Get",
-	"internal/auditlog/handler_management_audit_log.go: List",
 	"internal/authevent/handler_event.go: CountByType",
 	"internal/authevent/handler_event.go: Export",
 	"internal/authevent/handler_event.go: Get",
@@ -212,7 +210,6 @@ var handlerAuthTenantAllowList = []string{
 var repositoryUnscopedAllowList = map[string]string{
 	"internal/auditlog/repository_management_audit_log.go: managementAuditLogRepository.Create":                                  pending,
 	"internal/auditlog/repository_management_audit_log.go: managementAuditLogRepository.FindByUUIDAndTenantID":                   pending,
-	"internal/auditlog/repository_management_audit_log.go: managementAuditLogRepository.FindPaginated":                           pending,
 	"internal/authevent/repository_event.go: authEventRepository.CountByEventType":                                               pending,
 	"internal/authevent/repository_event.go: authEventRepository.CreateOrUpdate":                                                 pending,
 	"internal/authevent/repository_event.go: authEventRepository.DeleteByID":                                                     pending,

@@ -95,7 +95,8 @@ func (r TenantUpdateRequestDTO) Validate() error {
 			validation.Required.Error("Name is required"),
 			validation.Length(3, 63).Error("Name must be between 3 and 63 characters"),
 			validation.Match(tenantNamePattern).Error("Name must be a DNS-safe slug: lowercase letters, numbers, and hyphens, starting and ending with an alphanumeric"),
-			validation.By(reservedSlugRule),
+			// No reserved-slug rule here: the service checks it on a rename only,
+			// so the root keeps its reserved name and edits its display name (MTN-022).
 		),
 		validation.Field(&r.Description,
 			validation.Required.Error("Description is required"),

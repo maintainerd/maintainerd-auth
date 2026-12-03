@@ -12,6 +12,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -140,38 +141,58 @@ func parseSAMLConfig(idp *IdentityProvider) (*SAMLProviderConfig, error) {
 	return &cfg, nil
 }
 
-// parsePEMCertificate decodes a PEM-encoded X.509 certificate string.
-func parsePEMCertificate(pemStr string) (*x509.Certificate, error) {
-	block, _ := pem.Decode([]byte(pemStr))
-	if block == nil {
+// parsePEMCertificates decodes every certificate in a PEM string. The IdP's
+// `certificate` may hold several concatenated PEM blocks: during an IdP key
+// rollover both the current and the next certificate are trusted (IDP-018).
+func parsePEMCertificates(pemStr string) ([]*x509.Certificate, error) {
+	var certs []*x509.Certificate
+	rest := []byte(pemStr)
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse X.509 certificate: %w", err)
+		}
+		certs = append(certs, cert)
+	}
+	if len(certs) == 0 {
 		return nil, fmt.Errorf("failed to decode PEM block from certificate")
 	}
-	cert, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse X.509 certificate: %w", err)
-	}
-	return cert, nil
+	return certs, nil
 }
 
-// ParsePEMCertExpiry returns the NotAfter time from a PEM certificate.
+// ParsePEMCertExpiry returns the latest NotAfter among the PEM certificates:
+// the provider stays usable until its last trusted certificate expires.
 // Exported for use in service_provider.go.
 func ParsePEMCertExpiry(pemStr string) (*time.Time, error) {
-	cert, err := parsePEMCertificate(pemStr)
+	certs, err := parsePEMCertificates(pemStr)
 	if err != nil {
 		return nil, err
 	}
-	t := cert.NotAfter
+	t := certs[0].NotAfter
+	for _, c := range certs[1:] {
+		if c.NotAfter.After(t) {
+			t = c.NotAfter
+		}
+	}
 	return &t, nil
 }
 
 // buildIDPEntityDescriptor constructs the crewjam/saml EntityDescriptor that
 // describes the remote IdP from our stored SAMLProviderConfig.
 func buildIDPEntityDescriptor(cfg *SAMLProviderConfig) (*crewsaml.EntityDescriptor, error) {
-	cert, err := parsePEMCertificate(cfg.Certificate)
+	certs, err := parsePEMCertificates(cfg.Certificate)
 	if err != nil {
 		return nil, fmt.Errorf("invalid IdP certificate: %w", err)
 	}
-	certDER := base64.StdEncoding.EncodeToString(cert.Raw)
+	x509Certs := make([]crewsaml.X509Certificate, len(certs))
+	for i, c := range certs {
+		x509Certs[i] = crewsaml.X509Certificate{Data: base64.StdEncoding.EncodeToString(c.Raw)}
+	}
 
 	ed := &crewsaml.EntityDescriptor{
 		EntityID: cfg.EntityID,
@@ -182,9 +203,7 @@ func buildIDPEntityDescriptor(cfg *SAMLProviderConfig) (*crewsaml.EntityDescript
 						Use: "signing",
 						KeyInfo: crewsaml.KeyInfo{
 							X509Data: crewsaml.X509Data{
-								X509Certificates: []crewsaml.X509Certificate{{
-									Data: certDER,
-								}},
+								X509Certificates: x509Certs,
 							},
 						},
 					}},
@@ -209,25 +228,55 @@ func buildIDPEntityDescriptor(cfg *SAMLProviderConfig) (*crewsaml.EntityDescript
 	return ed, nil
 }
 
-// buildSAMLServiceProvider constructs a crewjam/saml ServiceProvider from the
-// IdP config and our SP endpoint URLs.
 // samlSPCerts caches the SP certificate per signing kid: it is derived
 // deterministically from the key, so metadata stays stable until rotation.
 var samlSPCerts sync.Map // kid -> *x509.Certificate
 
-// samlSPKeyPair returns the active signing key and its SP certificate, or nils
-// when no key is loaded (the SP then neither signs nor decrypts, as before).
-//
-// shortcut: only the ACTIVE key is published and decrypts; after a rotation an
-// IdP must re-import the SP metadata. Publish the retiring keys too if IdPs
-// need an overlap window.
-func samlSPKeyPair() (*rsa.PrivateKey, *x509.Certificate, error) {
-	key, kid := jwtlib.ActiveSigningKey()
-	if key == nil {
-		return nil, nil, nil
+// samlSPKeyRollover is how long a new signing key is only published as the
+// "next" SP key before the SP signs with it (IDP-018). It equals the SP
+// metadata's validity (MetadataValidDuration): an IdP that refreshes our
+// metadata by its validUntil already trusts the key when we switch to it.
+const samlSPKeyRollover = 24 * time.Hour
+
+type samlSPKey struct {
+	key  *rsa.PrivateKey
+	cert *x509.Certificate
+}
+
+// samlSPKeys returns the SP keys newest first and the index of the current
+// one, which signs and is the primary key. Keys before it are "next" (published
+// in metadata, not yet signing); keys after it are older and still decrypt. The
+// current key is the newest one published for at least samlSPKeyRollover, or
+// the oldest when none is. The keys are the signing_keys rows this process
+// holds (jwt.PrivateKeyRing), so they rotate with the signing-key lifecycle.
+// No keys (nothing loaded) returns nil: the SP then neither signs nor decrypts.
+func samlSPKeys(now time.Time) ([]samlSPKey, int, error) {
+	ring := jwtlib.PrivateKeyRing()
+	if len(ring) == 0 {
+		key, kid := jwtlib.ActiveSigningKey()
+		if key == nil {
+			return nil, 0, nil
+		}
+		ring = []jwtlib.PrivateKeyEntry{{KID: kid, Key: key}}
 	}
+	keys := make([]samlSPKey, len(ring))
+	current := len(ring) - 1
+	for i := len(ring) - 1; i >= 0; i-- {
+		cert, err := samlSPCertificate(ring[i].KID, ring[i].Key)
+		if err != nil {
+			return nil, 0, err
+		}
+		keys[i] = samlSPKey{key: ring[i].Key, cert: cert}
+		if !ring[i].CreatedAt.After(now.Add(-samlSPKeyRollover)) {
+			current = i
+		}
+	}
+	return keys, current, nil
+}
+
+func samlSPCertificate(kid string, key *rsa.PrivateKey) (*x509.Certificate, error) {
 	if c, ok := samlSPCerts.Load(kid); ok {
-		return key, c.(*x509.Certificate), nil
+		return c.(*x509.Certificate), nil
 	}
 	sum := sha256.Sum256([]byte(kid))
 	tmpl := &x509.Certificate{
@@ -240,16 +289,68 @@ func samlSPKeyPair() (*rsa.PrivateKey, *x509.Certificate, error) {
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	if err != nil {
-		return nil, nil, fmt.Errorf("SAML SP certificate: %w", err)
+		return nil, fmt.Errorf("SAML SP certificate: %w", err)
 	}
 	cert, err := x509.ParseCertificate(der)
 	if err != nil {
-		return nil, nil, fmt.Errorf("SAML SP certificate: %w", err)
+		return nil, fmt.Errorf("SAML SP certificate: %w", err)
 	}
 	samlSPCerts.Store(kid, cert)
-	return key, cert, nil
+	return cert, nil
 }
 
+// samlSPMetadata is the SP metadata with the "next" SP keys published beside
+// the current one, for both uses the current key has, so an IdP that imports
+// it during a rotation keeps working when the SP switches keys.
+func samlSPMetadata(sp *crewsaml.ServiceProvider) (*crewsaml.EntityDescriptor, error) {
+	md := sp.Metadata()
+	keys, current, err := samlSPKeys(time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if len(md.SPSSODescriptors) == 0 {
+		return md, nil
+	}
+	desc := &md.SPSSODescriptors[0]
+	published := desc.KeyDescriptors
+	for _, next := range keys[:current] {
+		for _, kd := range published {
+			kd.KeyInfo.X509Data.X509Certificates = []crewsaml.X509Certificate{{Data: base64.StdEncoding.EncodeToString(next.cert.Raw)}}
+			desc.KeyDescriptors = append(desc.KeyDescriptors, kd)
+		}
+	}
+	return md, nil
+}
+
+// parseSAMLResponse is sp.ParseResponse, retried with each other SP key when
+// it fails: an IdP may encrypt the assertion to the "next" key it imported, or
+// to the previous key until it refreshes our metadata. crewjam decrypts with
+// sp.Key only. The first attempt's error is the one returned.
+func parseSAMLResponse(sp *crewsaml.ServiceProvider, r *http.Request, requestIDs []string) (*crewsaml.Assertion, error) {
+	assertion, err := sp.ParseResponse(r, requestIDs)
+	if err == nil || sp.Key == nil {
+		return assertion, err
+	}
+	keys, _, keyErr := samlSPKeys(time.Now())
+	if keyErr != nil {
+		return nil, err
+	}
+	primary := sp.Key
+	defer func() { sp.Key = primary }()
+	for _, k := range keys {
+		if k.key == primary {
+			continue
+		}
+		sp.Key = k.key
+		if a, retryErr := sp.ParseResponse(r, requestIDs); retryErr == nil {
+			return a, nil
+		}
+	}
+	return nil, err
+}
+
+// buildSAMLServiceProvider constructs a crewjam/saml ServiceProvider from the
+// IdP config and our SP endpoint URLs.
 func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metadataURL, sloURL string) (*crewsaml.ServiceProvider, error) {
 	idpMeta, err := buildIDPEntityDescriptor(cfg)
 	if err != nil {
@@ -291,9 +392,16 @@ func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metad
 	// certificate for it. Publishing it in metadata lets an IdP verify signed
 	// requests and encrypt assertions to us (crewjam decrypts EncryptedAssertion
 	// with sp.Key). It rotates with the signing keys, as Keycloak's realm key does.
-	spKey, spCert, keyErr := samlSPKeyPair()
+	// It is the current key of samlSPKeys: a new key signs only after it has been
+	// published as the "next" key for samlSPKeyRollover.
+	var spKey *rsa.PrivateKey
+	var spCert *x509.Certificate
+	spKeys, current, keyErr := samlSPKeys(time.Now())
 	if keyErr != nil {
 		return nil, keyErr
+	}
+	if spKeys != nil {
+		spKey, spCert = spKeys[current].key, spKeys[current].cert
 	}
 
 	sp := &crewsaml.ServiceProvider{
@@ -321,6 +429,12 @@ func buildSAMLServiceProvider(cfg *SAMLProviderConfig, spEntityID, acsURL, metad
 			return fmt.Errorf("assertion has no AudienceRestriction for %q", spEntityID)
 		},
 	}
+	// Trust every configured IdP certificate, each on its own (IDP-018 rollover).
+	idpCerts, err := parsePEMCertificates(cfg.Certificate)
+	if err != nil {
+		return nil, fmt.Errorf("invalid IdP certificate: %w", err)
+	}
+	sp.SignatureVerifier = samlCertsVerifier(idpCerts)
 	if cfg.SignAuthnRequests && spKey != nil {
 		sp.SignatureMethod = dsig.RSASHA256SignatureMethod
 	}

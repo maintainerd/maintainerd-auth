@@ -140,7 +140,7 @@ func TestVerifySAMLRedirectSignature(t *testing.T) {
 
 	t.Run("valid detached signature is accepted", func(t *testing.T) {
 		query := idp.signRedirectQuery(t, "SAMLRequest", body, "relay-1")
-		require.NoError(t, verifySAMLRedirectSignature(query, "SAMLRequest", idp.cert))
+		require.NoError(t, verifySAMLRedirectSignature(query, "SAMLRequest", []*x509.Certificate{idp.cert}))
 	})
 
 	t.Run("tampered message is rejected", func(t *testing.T) {
@@ -151,7 +151,7 @@ func TestVerifySAMLRedirectSignature(t *testing.T) {
 			"&RelayState=" + mustRawValue(t, query, "RelayState") +
 			"&SigAlg=" + mustRawValue(t, query, "SigAlg") +
 			"&Signature=" + mustRawValue(t, query, "Signature")
-		require.Error(t, verifySAMLRedirectSignature(tampered, "SAMLRequest", idp.cert))
+		require.Error(t, verifySAMLRedirectSignature(tampered, "SAMLRequest", []*x509.Certificate{idp.cert}))
 	})
 
 	t.Run("tampered relay state is rejected", func(t *testing.T) {
@@ -160,12 +160,12 @@ func TestVerifySAMLRedirectSignature(t *testing.T) {
 			"&RelayState=relay-2" +
 			"&SigAlg=" + mustRawValue(t, query, "SigAlg") +
 			"&Signature=" + mustRawValue(t, query, "Signature")
-		require.Error(t, verifySAMLRedirectSignature(tampered, "SAMLRequest", idp.cert))
+		require.Error(t, verifySAMLRedirectSignature(tampered, "SAMLRequest", []*x509.Certificate{idp.cert}))
 	})
 
 	t.Run("unsigned message is rejected", func(t *testing.T) {
 		unsigned := "SAMLRequest=" + url.QueryEscape("anything")
-		require.Error(t, verifySAMLRedirectSignature(unsigned, "SAMLRequest", idp.cert))
+		require.Error(t, verifySAMLRedirectSignature(unsigned, "SAMLRequest", []*x509.Certificate{idp.cert}))
 	})
 
 	t.Run("sha-1 is refused", func(t *testing.T) {
@@ -176,7 +176,7 @@ func TestVerifySAMLRedirectSignature(t *testing.T) {
 	t.Run("signature from another key is rejected", func(t *testing.T) {
 		other := newSAMLTestIdP(t)
 		query := other.signRedirectQuery(t, "SAMLRequest", body, "")
-		require.Error(t, verifySAMLRedirectSignature(query, "SAMLRequest", idp.cert))
+		require.Error(t, verifySAMLRedirectSignature(query, "SAMLRequest", []*x509.Certificate{idp.cert}))
 	})
 }
 
@@ -193,7 +193,7 @@ func TestVerifySAMLEnvelopedSignature(t *testing.T) {
 
 	t.Run("valid signature is accepted", func(t *testing.T) {
 		signed := idp.signEnveloped(t, el.Copy())
-		require.NoError(t, verifySAMLEnvelopedSignature(signed, idp.cert))
+		require.NoError(t, verifySAMLEnvelopedSignature(signed, []*x509.Certificate{idp.cert}))
 	})
 
 	t.Run("unsigned message is rejected", func(t *testing.T) {
@@ -201,13 +201,13 @@ func TestVerifySAMLEnvelopedSignature(t *testing.T) {
 		doc.SetRoot(el.Copy())
 		raw, err := doc.WriteToBytes()
 		require.NoError(t, err)
-		require.Error(t, verifySAMLEnvelopedSignature(raw, idp.cert))
+		require.Error(t, verifySAMLEnvelopedSignature(raw, []*x509.Certificate{idp.cert}))
 	})
 
 	t.Run("signature from another key is rejected", func(t *testing.T) {
 		other := newSAMLTestIdP(t)
 		signed := other.signEnveloped(t, el.Copy())
-		require.Error(t, verifySAMLEnvelopedSignature(signed, idp.cert),
+		require.Error(t, verifySAMLEnvelopedSignature(signed, []*x509.Certificate{idp.cert}),
 			"only the provider's configured certificate may authorise a logout")
 	})
 }

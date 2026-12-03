@@ -73,6 +73,9 @@ type keyStore struct {
 	activePubKey  *rsa.PublicKey
 	activeKID     string
 	retiringKeys  []retiredKey
+	// privateRing: every key of the set whose private key this process holds,
+	// newest first (see InstallPrivateKeyRing).
+	privateRing []PrivateKeyEntry
 }
 
 var defaultKeyStore = &keyStore{}
@@ -162,6 +165,7 @@ func (ks *keyStore) reset() {
 	ks.activePubKey = nil
 	ks.activeKID = ""
 	ks.retiringKeys = nil
+	ks.privateRing = nil
 }
 
 func (ks *keyStore) hasPublicKey() bool {
@@ -340,6 +344,31 @@ func ParseSigningKeyPEM(privPEM []byte) (*rsa.PrivateKey, error) {
 // which is how a retired or compromised key is disowned.
 func InstallKeySet(signer *rsa.PrivateKey, kid string, verifyOnly []PublicKeyEntry) {
 	defaultKeyStore.replace(signer, kid, verifyOnly)
+}
+
+// PrivateKeyEntry is a key of the shared set whose private key this process
+// holds, with when it was created.
+type PrivateKeyEntry struct {
+	KID       string
+	Key       *rsa.PrivateKey
+	CreatedAt time.Time
+}
+
+// InstallPrivateKeyRing records every key of the set whose private key this
+// process holds, newest first. Tokens never sign with it; the SAML service
+// provider uses it to roll its key over (IDP-018): a new key is published as
+// the "next" SP key before it signs, and older keys still decrypt.
+func InstallPrivateKeyRing(keys []PrivateKeyEntry) {
+	defaultKeyStore.mu.Lock()
+	defer defaultKeyStore.mu.Unlock()
+	defaultKeyStore.privateRing = append([]PrivateKeyEntry(nil), keys...)
+}
+
+// PrivateKeyRing returns a copy of the ring InstallPrivateKeyRing recorded.
+func PrivateKeyRing() []PrivateKeyEntry {
+	defaultKeyStore.mu.RLock()
+	defer defaultKeyStore.mu.RUnlock()
+	return append([]PrivateKeyEntry(nil), defaultKeyStore.privateRing...)
 }
 
 // ActiveSigningKey returns the private key currently signing tokens and its

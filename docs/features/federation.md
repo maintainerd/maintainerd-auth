@@ -159,7 +159,8 @@ The `config` JSONB holds the polymorphic fields only — `OIDCProviderConfig` (`
 | `email_domains` | HRD routing + (SAML) the allow-list that makes an asserted email verified. |
 | `config.allowed_tenant_ids` (microsoft) | Optional restriction: the Entra tenant ids a `common`/`organizations` issuer admits. Empty (the default) admits any tenant, as Auth0 and Keycloak do; `*` also admits any. Ignored for a single-tenant issuer. |
 | `config.scopes` / `attribute_mapping` / endpoints | OAuth scopes, claim→field mapping, and explicit endpoints (else derived via discovery). |
-| `config.entity_id/sso_url/slo_url/certificate/name_id_format` | SAML trust config (`certificate` populates `certificate_expires_at`). |
+| `config.entity_id/sso_url/slo_url/certificate/name_id_format` | SAML trust config. `certificate` may hold several concatenated PEM certificates: during an IdP key rollover a message signed by any of them is accepted (ACS and SLO), and `certificate_expires_at` is the latest expiry. |
+| SP key (`/federation/saml/metadata/{id}`) | The deployment's signing keys. A newly rotated key is published as the "next" SP key for 24 h (the metadata validity) before the SP signs with it; every held key decrypts assertions, so an IdP that refreshes SP metadata needs no re-import at rotation. `config.sign_authn_requests` signs AuthnRequests/LogoutRequests. |
 | `status` (`active`/`inactive`), `is_default` | Only active providers participate in any flow; the default is HRD's fallback. |
 
 ## Security considerations

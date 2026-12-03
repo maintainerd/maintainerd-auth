@@ -152,6 +152,7 @@ func syncSigningKeys(ctx context.Context, repo SigningKeyRepository) error {
 	var signer *rsa.PrivateKey
 	var signerKID string
 	verifyOnly := make([]jwtplatform.PublicKeyEntry, 0, len(rows))
+	ring := make([]jwtplatform.PrivateKeyEntry, 0, len(rows))
 	for i := range rows { // newest first: the newest row that can sign, signs
 		row := &rows[i]
 		pub, err := jwtlib.ParseRSAPublicKeyFromPEM([]byte(row.PublicKeyPEM))
@@ -159,11 +160,18 @@ func syncSigningKeys(ctx context.Context, repo SigningKeyRepository) error {
 			slog.WarnContext(ctx, "signing key: unreadable public key, key not trusted", "kid", row.KID, "error", err)
 			continue
 		}
-		if signer == nil {
-			priv, err := rowPrivateKey(row)
-			if err != nil {
+		priv, err := rowPrivateKey(row)
+		if err != nil {
+			if signer == nil { // older rows only feed the SAML key ring; don't log them every sync
 				slog.WarnContext(ctx, "signing key: private key unusable, key verifies only", "kid", row.KID, "error", err)
-			} else if priv != nil && priv.PublicKey.Equal(pub) {
+			}
+			priv = nil
+		} else if priv != nil && !priv.PublicKey.Equal(pub) {
+			priv = nil
+		}
+		if priv != nil {
+			ring = append(ring, jwtplatform.PrivateKeyEntry{KID: row.KID, Key: priv, CreatedAt: row.CreatedAt})
+			if signer == nil {
 				signer, signerKID = priv, row.KID
 				continue
 			}
@@ -173,6 +181,7 @@ func syncSigningKeys(ctx context.Context, repo SigningKeyRepository) error {
 	// Installed even without a signer: a set whose every key was disowned must
 	// stop verifying them, and an outage is better than signing with one.
 	jwtplatform.InstallKeySet(signer, signerKID, verifyOnly)
+	jwtplatform.InstallPrivateKeyRing(ring)
 	if signer == nil {
 		return errors.New("signing key: no active signing key can sign; rotate a new key in")
 	}

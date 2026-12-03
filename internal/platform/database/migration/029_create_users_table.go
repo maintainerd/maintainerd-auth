@@ -68,6 +68,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, 
 -- FindByEmailAndTenantID lookups use the same expression, so they hit this index.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, lower(email)) WHERE deleted_at IS NULL AND email IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_tenant_phone ON users (tenant_id, phone) WHERE deleted_at IS NULL AND phone IS NOT NULL;
+-- SMS sign-in resolves the account by phone, so a VERIFIED phone belongs to one
+-- account per tenant (IDP-022). Unverified numbers may repeat.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_verified_phone ON users (tenant_id, phone) WHERE deleted_at IS NULL AND phone IS NOT NULL AND is_phone_verified;
 -- Substring search (ApplyILike: LOWER(col) LIKE '%x%') cannot use a btree.
 -- pg_trgm is a trusted extension on Postgres 13+, so the database owner can
 -- create it without superuser (DAT-011).

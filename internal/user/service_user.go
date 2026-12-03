@@ -1015,6 +1015,9 @@ func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenan
 		"is_phone_verified": true,
 		"phone_verified_at": time.Now(),
 	})
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return nil, apperror.NewConflict("another account in this tenant already uses this phone number")
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -2200,6 +2203,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 		Result:       authevent.AuthEventResultSuccess,
 		Description:  ptr.Ptr(fmt.Sprintf("Password set by an administrator: %s", user.Username)),
 	})
+	email.SendSecurityNotice(ctx, s.db, tenantID, user.Email, email.NoticePasswordSetByAdmin)
 	span.SetStatus(codes.Ok, "")
 	return nil
 }
@@ -2325,6 +2329,7 @@ func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 		Result:       authevent.AuthEventResultSuccess,
 		Description:  ptr.Ptr(fmt.Sprintf("Identity linked by an administrator: %s", provider.Name)),
 	})
+	email.SendSecurityNotice(ctx, s.db, tenantID, user.Email, email.NoticeIdentityLinked)
 
 	span.SetStatus(codes.Ok, "")
 	idpUUID := provider.IdentityProviderUUID

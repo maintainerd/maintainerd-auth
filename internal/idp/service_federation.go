@@ -22,6 +22,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -653,6 +654,12 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("linked external identity: %s", idp.Provider)),
 	})
+	// Tell the account holder a new way into the account exists (IDP-003/IDP-005).
+	if s.userRepo != nil {
+		if user, uerr := s.userRepo.FindByID(userID); uerr == nil && user != nil {
+			email.SendSecurityNotice(ctx, s.db, idp.TenantID, user.Email, email.NoticeIdentityLinked)
+		}
+	}
 	return identityToDTO(created), nil
 }
 

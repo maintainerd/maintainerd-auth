@@ -16,6 +16,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	authjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -797,6 +798,32 @@ func TestMFAService_BeginWebAuthnLoginPolicyGate(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotEmpty(t, got)
 	})
+}
+
+// IDP-005: adding or removing a sign-in factor mails the account holder.
+func TestMFAService_FactorChangesNotifyTheOwner(t *testing.T) {
+	orig := email.SendEmail
+	t.Cleanup(func() { email.SendEmail = orig })
+	var sent []email.SendEmailParams
+	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+		sent = append(sent, p)
+		return nil
+	}
+	owner := &User{UserID: mfaTestUserID, TenantID: 4, Email: "owner@example.com", IsTOTPEnabled: true}
+	svc := &mfaService{
+		userRepo:     &mockUserRepo{findByID: owner},
+		mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
+	}
+
+	require.NoError(t, svc.DisableSMS(t.Context(), mfaTestUserID))
+	require.NoError(t, svc.DisableEmailOTP(t.Context(), mfaTestUserID))
+
+	require.Len(t, sent, 2)
+	for _, m := range sent {
+		assert.Equal(t, "owner@example.com", m.To)
+		assert.Equal(t, int64(4), m.TenantID)
+		assert.Contains(t, m.BodyPlain, email.NoticeMFARemoved)
+	}
 }
 
 func TestMFAService_DisableAndRegenerateBackupCodes(t *testing.T) {

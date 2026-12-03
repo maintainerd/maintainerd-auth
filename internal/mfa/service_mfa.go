@@ -411,6 +411,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("TOTP enrollment completed"),
 	})
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return plainCodes, nil
@@ -531,6 +532,7 @@ func (s *mfaService) DisableTOTP(ctx context.Context, userID int64) error {
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("TOTP disabled by user"),
 	})
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -591,6 +593,7 @@ func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([
 		span.SetStatus(codes.Error, "regenerate failed")
 		return nil, err
 	}
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeBackupCodesRenewed)
 	span.SetStatus(codes.Ok, "")
 	return plainCodes, nil
 }
@@ -920,6 +923,7 @@ func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, a
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Admin reset MFA for user %s", targetUserUUID)),
 	})
+	notifyMFAChange(ctx, s.db, s.userRepo, targetUserID, email.NoticeMFAResetByAdmin)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -1022,6 +1026,7 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Admin reset %s MFA for user %s", method, targetUserUUID)),
 	})
+	notifyMFAChange(ctx, s.db, s.userRepo, targetUserID, email.NoticeMFAResetByAdmin)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -1082,6 +1087,7 @@ func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("User reset their own MFA"),
 	})
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -1304,6 +1310,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 	}
 
 	s.ensureMFAFlag(ctx, userID)
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -1313,6 +1320,7 @@ func (s *mfaService) DisableSMS(ctx context.Context, userID int64) error {
 	if err := s.mfaPhoneRepo.DeleteByUserID(userID); err != nil {
 		return apperror.NewInternal("failed to disable SMS MFA", err)
 	}
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 	return s.SyncMFAState(ctx, userID)
 }
 
@@ -1502,6 +1510,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 	}
 
 	s.ensureMFAFlag(ctx, userID)
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -1511,7 +1520,22 @@ func (s *mfaService) DisableEmailOTP(ctx context.Context, userID int64) error {
 	if err := s.emailOTPRepo.DeleteByUserID(userID); err != nil {
 		return apperror.NewInternal("failed to disable email OTP MFA", err)
 	}
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 	return s.SyncMFAState(ctx, userID)
+}
+
+// notifyMFAChange emails the account holder that a sign-in verification method
+// changed (Keycloak's UPDATE_TOTP/REMOVE_TOTP notices, IDP-005/IDP-022): the
+// owner learns of a factor an attacker added or removed. Best effort.
+func notifyMFAChange(ctx context.Context, db *gorm.DB, users UserRepository, userID int64, change string) {
+	if users == nil {
+		return
+	}
+	user, err := users.FindByID(userID)
+	if err != nil || user == nil {
+		return
+	}
+	email.SendSecurityNotice(ctx, db, user.TenantID, user.Email, change)
 }
 
 // ensureMFAFlag stamps first_mfa_enrolled_at the first time any factor is

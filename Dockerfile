@@ -63,17 +63,15 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
     -o /auth ./cmd/server
 
 # --- Stage 4: runtime (just the single binary) ---
-FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
+# Distroless static: CA certificates, tzdata and a nonroot user (65532), no
+# shell or package manager (PLT-027).
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="maintainerd-auth" \
       org.opencontainers.image.description="All-in-one maintainerd auth stack (backend + console + identity), single binary" \
       org.opencontainers.image.version="$VERSION" \
       org.opencontainers.image.source="https://github.com/maintainerd/maintainerd-auth"
-
-RUN apk add --no-cache ca-certificates curl tini \
-    && addgroup -g 65532 m9d \
-    && adduser -D -u 65532 -G m9d m9d
 
 COPY --from=backend /auth /usr/local/bin/auth
 
@@ -85,15 +83,13 @@ COPY --from=backend /auth /usr/local/bin/auth
 EXPOSE 8080 8081 8082 3000 3001
 
 # Generous start-period: the backend runs schema migrations in-process at boot.
+# The probe is built in (`auth healthcheck`): the image has no curl.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
-    CMD curl -fsS http://localhost:8080/readyz >/dev/null \
-     && curl -fsS http://localhost:8081/readyz >/dev/null \
-     && curl -fsS http://localhost:3000/ >/dev/null \
-     && curl -fsS http://localhost:3001/ >/dev/null || exit 1
+    CMD ["/usr/local/bin/auth", "healthcheck"]
 
-USER m9d
+USER nonroot:nonroot
 
-# tini is PID 1: reaps zombies and forwards SIGTERM to the backend, which turns
-# readiness to 503, waits SHUTDOWN_DELAY_SECONDS, drains the HTTP servers (30s)
-# and the gRPC server (25s), stops the event workers, then exits.
-ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/auth"]
+# The backend is PID 1 and spawns no children, so no init is needed: on SIGTERM
+# it turns readiness to 503, waits SHUTDOWN_DELAY_SECONDS, drains the HTTP
+# servers (30s) and the gRPC server (25s), stops the event workers, then exits.
+ENTRYPOINT ["/usr/local/bin/auth"]

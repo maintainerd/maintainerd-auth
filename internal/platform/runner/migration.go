@@ -111,6 +111,7 @@ var migrations = []migrationEntry{
 	{"078_create_event_routes_table", migration.CreateEventRoutesTable},
 	{"079_create_tenant_event_types_table", migration.CreateTenantEventTypesTable},
 	{"080_create_integration_event_outbox_table", migration.CreateIntegrationEventOutboxTable},
+	{"081_create_role_policies_table", migration.CreateRolePoliciesTable},
 }
 
 // RunMigrations bootstraps the schema_migrations tracking table, acquires a

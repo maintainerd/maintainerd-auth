@@ -9,15 +9,24 @@ service AuthorizationService {
 }
 
 message AuthorizeRequest {
-  // The decision is always about the calling principal (its token's svc).
-  // Leave empty; any other value is refused with INVALID_ARGUMENT, since
-  // delegated decisions are not supported.
+  // Empty (or the caller's own service name) asks about the caller. Another
+  // principal of the caller's tenant is answered only when the caller's policy
+  // allows policy:decision:query on that principal's MRN
+  // (mrn:auth:<tenant>::service/<name> or ::user/<uuid>); otherwise
+  // PERMISSION_DENIED.
   string principal = 1;
   string action = 2;
   string resource = 3;
+  // "service" (default; principal is a service name) or "user" (principal is
+  // the user's uuid; the user's policies are those attached to its roles).
+  string principal_type = 4;
 }
 
 message AuthorizeResponse {
   bool allowed = 1;
   string reason = 2;
+  // Version of the principal's policy set that was evaluated.
+  string policy_version = 3;
+  // Statement ids (sid) that decided: the deny, or every matching allow.
+  repeated string matched_statements = 4;
 }

@@ -59,7 +59,7 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	// Asking about another principal of this tenant is itself authorized
 	// (IAM-008, permDecisionQuery); otherwise the answer is about the caller.
 	caller := principal
-	principal, err := decisionQueryPrincipal(ctx, h.authorizationService, claims, caller, req.GetPrincipal(), tenantID)
+	principal, err := decisionQueryPrincipal(ctx, h.authorizationService, claims, caller, req.GetPrincipal(), req.GetPrincipalType(), tenantID)
 	switch {
 	case errors.Is(err, errDecisionUnavailable):
 		return nil, status.Error(codes.Unavailable, err.Error())
@@ -70,10 +70,11 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	}
 
 	authzReq := AuthzRequest{
-		Principal: principal,
-		Action:    req.GetAction(),
-		Resource:  req.GetResource(),
-		TenantID:  tenantID,
+		Principal:     principal,
+		PrincipalType: req.GetPrincipalType(),
+		Action:        req.GetAction(),
+		Resource:      req.GetResource(),
+		TenantID:      tenantID,
 	}
 	decision := h.authorizationService.Authorize(ctx, authzReq)
 	if decision.Unavailable {
@@ -89,5 +90,6 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 			return &authv1.AuthorizeResponse{Allowed: false, Reason: "the delegating user does not hold this action"}, nil
 		}
 	}
-	return &authv1.AuthorizeResponse{Allowed: decision.Allowed, Reason: decision.Reason}, nil
+	return &authv1.AuthorizeResponse{Allowed: decision.Allowed, Reason: decision.Reason,
+		PolicyVersion: decision.PolicyVersion, MatchedStatements: decision.MatchedStatements}, nil
 }

@@ -141,6 +141,9 @@ type PolicyDocument struct {
 
 // PolicyStatement represents a single statement in a policy
 type PolicyStatement struct {
+	// Sid names the statement; a decision reports the sids that decided it
+	// (IAM-008). Optional.
+	Sid      string   `json:"sid,omitempty"`
 	Effect   string   `json:"effect"`   // "allow" or "deny"
 	Action   []string `json:"action"`   // e.g., ["user:*", "role:create"]
 	Resource []string `json:"resource"` // e.g., ["auth:*", "account:profile"]

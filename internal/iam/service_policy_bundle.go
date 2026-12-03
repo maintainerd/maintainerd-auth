@@ -8,8 +8,10 @@ import (
 	"errors"
 	"log/slog"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -39,14 +41,16 @@ type ServiceAuthorizationService interface {
 type serviceAuthorizationService struct {
 	serviceRepo       ServiceRepository
 	servicePolicyRepo ServicePolicyRepository
+	rolePolicyRepo    RolePolicyRepository
 	clock             func() time.Time
 }
 
 // NewServiceAuthorizationService creates the IAM enforcement service.
-func NewServiceAuthorizationService(serviceRepo ServiceRepository, servicePolicyRepo ServicePolicyRepository) ServiceAuthorizationService {
+func NewServiceAuthorizationService(serviceRepo ServiceRepository, servicePolicyRepo ServicePolicyRepository, rolePolicyRepo RolePolicyRepository) ServiceAuthorizationService {
 	return &serviceAuthorizationService{
 		serviceRepo:       serviceRepo,
 		servicePolicyRepo: servicePolicyRepo,
+		rolePolicyRepo:    rolePolicyRepo,
 		clock:             time.Now,
 	}
 }
@@ -73,6 +77,21 @@ func (s *serviceAuthorizationService) PolicyBundle(ctx context.Context, identity
 		return nil, "", err
 	}
 
+	docs, version, err := activePolicyDocuments(policies)
+	if err != nil {
+		return nil, "", err
+	}
+	return &PolicyBundle{
+		Service:     service.Name,
+		Version:     version,
+		Policies:    docs,
+		GeneratedAt: s.clock().UTC(),
+	}, `"` + version + `"`, nil
+}
+
+// activePolicyDocuments parses a principal's active policies and versions the
+// set, so a service bundle and a user's role policies are read by one rule.
+func activePolicyDocuments(policies []Policy) ([]PolicyDocument, string, error) {
 	docs := make([]PolicyDocument, 0, len(policies))
 	versionInputs := make([]string, 0, len(policies))
 	for _, policy := range policies {
@@ -85,23 +104,49 @@ func (s *serviceAuthorizationService) PolicyBundle(ctx context.Context, identity
 			// unparseable document may have carried a deny, and serving the
 			// remaining allows without it would widen access.
 			return nil, "", apperror.NewInternal(
-				"a policy attached to this service could not be parsed", err)
+				"a policy attached to this principal could not be parsed", err)
 		}
 		docs = append(docs, doc)
 		versionInputs = append(versionInputs, policy.PolicyUUID.String()+":"+policy.UpdatedAt.UTC().Format(time.RFC3339Nano)+":"+string(policy.Document))
 	}
+	return docs, policyBundleVersion(versionInputs), nil
+}
 
-	version := policyBundleVersion(versionInputs)
-	return &PolicyBundle{
-		Service:     service.Name,
-		Version:     version,
-		Policies:    docs,
-		GeneratedAt: s.clock().UTC(),
-	}, `"` + version + `"`, nil
+// userPolicies resolves a user principal (by uuid) to the policies of its
+// active roles in the tenant (IAM-008).
+func (s *serviceAuthorizationService) userPolicies(req AuthzRequest) ([]PolicyDocument, string, error) {
+	userUUID, err := uuid.Parse(strings.TrimSpace(req.Principal))
+	if err != nil {
+		return nil, "", apperror.NewNotFoundWithReason("user principal must be a user uuid")
+	}
+	if req.TenantID <= 0 {
+		return nil, "", apperror.NewForbidden("this token is not bound to a tenant")
+	}
+	if s.rolePolicyRepo == nil {
+		return nil, "", apperror.NewInternal("user principals are not wired", nil)
+	}
+	policies, err := s.rolePolicyRepo.FindPoliciesByUserUUID(userUUID, req.TenantID)
+	if err != nil {
+		return nil, "", err
+	}
+	return activePolicyDocuments(policies)
 }
 
 func (s *serviceAuthorizationService) Authorize(ctx context.Context, req AuthzRequest) Decision {
-	bundle, _, err := s.PolicyBundle(ctx, ServiceIdentity{ServiceName: req.Principal, TenantID: req.TenantID})
+	var docs []PolicyDocument
+	var version string
+	var err error
+	switch req.PrincipalType {
+	case "", PrincipalTypeService:
+		var bundle *PolicyBundle
+		if bundle, _, err = s.PolicyBundle(ctx, ServiceIdentity{ServiceName: req.Principal, TenantID: req.TenantID}); err == nil {
+			docs, version = bundle.Policies, bundle.Version
+		}
+	case PrincipalTypeUser:
+		docs, version, err = s.userPolicies(req)
+	default:
+		return Decision{Allowed: false, Reason: "unknown principal type"}
+	}
 	if err != nil {
 		var notFound *apperror.NotFoundError
 		var forbidden *apperror.ForbiddenError
@@ -112,7 +157,9 @@ func (s *serviceAuthorizationService) Authorize(ctx context.Context, req AuthzRe
 			"principal", req.Principal, "tenant_id", req.TenantID, "error", err)
 		return Decision{Allowed: false, Reason: "principal bundle unavailable", Unavailable: true}
 	}
-	return Evaluate(bundle.Policies, req)
+	decision := Evaluate(docs, req)
+	decision.PolicyVersion = version
+	return decision
 }
 
 func policyBundleVersion(inputs []string) string {

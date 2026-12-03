@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
@@ -107,7 +108,7 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	caller := req.Principal
-	principal, err := decisionQueryPrincipal(r.Context(), h.service, claims, caller, bodyPrincipal, req.TenantID)
+	principal, err := decisionQueryPrincipal(r.Context(), h.service, claims, caller, bodyPrincipal, req.PrincipalType, req.TenantID)
 	switch {
 	case errors.Is(err, errDecisionUnavailable):
 		resp.Error(w, http.StatusServiceUnavailable, "Authorization decision could not be evaluated")
@@ -146,15 +147,30 @@ var (
 // own name is the caller. Another service principal of the same tenant is
 // answered only when the caller holds permDecisionQuery on that principal's
 // MRN; a delegated (act) token never asks about others.
-func decisionQueryPrincipal(ctx context.Context, svc ServiceAuthorizationService, claims *middleware.JWTClaims, caller, requested string, tenantID int64) (string, error) {
+//
+// A user principal (principalType "user", requested = the user uuid) is always
+// another principal: it needs permDecisionQuery on mrn:auth:<tenant>::user/<uuid>.
+func decisionQueryPrincipal(ctx context.Context, svc ServiceAuthorizationService, claims *middleware.JWTClaims, caller, requested, principalType string, tenantID int64) (string, error) {
 	requested = strings.TrimSpace(requested)
-	if requested == "" || requested == caller {
-		return caller, nil
+	resourceType := "service/"
+	switch principalType {
+	case "", PrincipalTypeService:
+		if requested == "" || requested == caller {
+			return caller, nil
+		}
+	case PrincipalTypeUser:
+		u, err := uuid.Parse(requested)
+		if err != nil {
+			return "", errors.New("a user principal must be the user's uuid")
+		}
+		requested, resourceType = u.String(), "user/"
+	default:
+		return "", errors.New("principal_type must be \"service\" or \"user\"")
 	}
 	if claims.Actor != "" {
 		return "", errDecisionQueryForbidden
 	}
-	resource := mrn.MRN{Service: "auth", Tenant: claims.ProviderID, ResourcePath: "service/" + requested}.String()
+	resource := mrn.MRN{Service: "auth", Tenant: claims.ProviderID, ResourcePath: resourceType + requested}.String()
 	if _, err := mrn.Parse(resource); err != nil {
 		return "", fmt.Errorf("principal cannot be addressed as an MRN: %w", err)
 	}
@@ -175,8 +191,9 @@ func auditDecisionQuery(ctx context.Context, caller string, req AuthzRequest, d 
 		return
 	}
 	slog.InfoContext(ctx, "pdp decision queried for another principal",
-		"caller", caller, "principal", req.Principal, "action", req.Action,
-		"resource", req.Resource, "tenant_id", req.TenantID, "allowed", d.Allowed)
+		"caller", caller, "principal", req.Principal, "principal_type", req.PrincipalType, "action", req.Action,
+		"resource", req.Resource, "tenant_id", req.TenantID, "allowed", d.Allowed,
+		"matched_statements", d.MatchedStatements, "policy_version", d.PolicyVersion)
 }
 
 // requireSelfAudience admits only a token the client asked for itself

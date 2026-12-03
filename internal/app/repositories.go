@@ -50,6 +50,7 @@ type repos struct {
 	smsTemplateRepo           branding.SMSTemplateRepository
 	policyRepo                iam.PolicyRepository
 	servicePolicyRepo         iam.ServicePolicyRepository
+	rolePolicyRepo            iam.RolePolicyRepository
 	registrationFlowRepo      idp.RegistrationFlowRepository
 	registrationFlowRoleRepo  idp.RegistrationFlowRoleRepository
 	securitySettingRepo       secpolicy.SecuritySettingRepository
@@ -125,6 +126,7 @@ func initRepos(db *gorm.DB) *repos {
 		smsTemplateRepo:           branding.NewSMSTemplateRepository(db),
 		policyRepo:                iam.NewPolicyRepository(db),
 		servicePolicyRepo:         iam.NewServicePolicyRepository(db),
+		rolePolicyRepo:            iam.NewRolePolicyRepository(db),
 		registrationFlowRepo:      idp.NewRegistrationFlowRepository(db),
 		registrationFlowRoleRepo:  idp.NewRegistrationFlowRoleRepository(db),
 		securitySettingRepo:       secpolicy.NewSecuritySettingRepository(db),

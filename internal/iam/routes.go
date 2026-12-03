@@ -174,6 +174,14 @@ func RoleRoute(
 
 		r.With(middleware.PermissionMiddleware([]string{"role:permission:delete"}), middleware.RequireStepUp).
 			Delete("/{role_uuid}/permissions/{permission_uuid}", roleHandler.RemovePermission)
+
+		// Attaching a policy to a role grants it to every holder, the same
+		// escalation surface as attaching permissions, so the same guards (IAM-008).
+		r.With(middleware.PermissionMiddleware([]string{"role:permission:create"}), middleware.RequireStepUp).
+			Post("/{role_uuid}/policies/{policy_uuid}", roleHandler.AttachPolicy)
+
+		r.With(middleware.PermissionMiddleware([]string{"role:permission:delete"}), middleware.RequireStepUp).
+			Delete("/{role_uuid}/policies/{policy_uuid}", roleHandler.DetachPolicy)
 	})
 }
 

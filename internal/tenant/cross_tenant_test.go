@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -14,6 +15,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -120,5 +122,41 @@ func TestRootITAction_AuditedInBothTenants(t *testing.T) {
 		assert.Equal(t, root, *repo.rows[0].ActorTenantID)
 		assert.Equal(t, root, *repo.rows[1].TenantID)
 		assert.Equal(t, "tenant.set_status", repo.rows[1].Action)
+	}
+}
+
+// MTN-007: root IT's owner reassignment on another tenant needs a fresh
+// step-up like every cross-tenant change; the service is not reached without it.
+func TestRootITOwnerRecovery_NeedsStepUp(t *testing.T) {
+	const root, acme = int64(1), int64(44)
+	ts := &mockTenantService{
+		getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) {
+			return &TenantServiceDataResult{TenantID: acme}, nil
+		},
+		getSystemFn: func() (*TenantServiceDataResult, error) { return &TenantServiceDataResult{TenantID: root}, nil },
+	}
+	reached := false
+	ms := &mockTenantMemberService{updateRoleFn: func(int64, uuid.UUID, string) (*TenantMemberServiceDataResult, error) {
+		reached = true
+		return &TenantMemberServiceDataResult{}, nil
+	}}
+	body := map[string]any{"role": "owner", "reason": "owner left"}
+	for _, tc := range []struct {
+		name   string
+		claims *middleware.JWTClaims
+		code   int
+	}{
+		{"stale step-up", &middleware.JWTClaims{ACR: "1", AuthTime: time.Now().Unix()}, http.StatusForbidden},
+		{"fresh step-up", &middleware.JWTClaims{ACR: jwt.ACRLevel2, AuthTime: time.Now().Unix()}, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reached = false
+			r := withTenantAndUser(withChiParam(withChiParam(jsonReq(t, http.MethodPatch, "/", body), "tenant_uuid", testResourceUUID.String()), "tenant_member_uuid", uuid.NewString()))
+			r = middleware.WithJWTClaims(r, tc.claims)
+			w := httptest.NewRecorder()
+			newTenantHandler(ts, ms).UpdateMemberRole(w, r)
+			assert.Equal(t, tc.code, w.Code, w.Body.String())
+			assert.Equal(t, tc.code == http.StatusOK, reached)
+		})
 	}
 }

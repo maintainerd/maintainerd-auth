@@ -178,6 +178,9 @@ message UpdateTenantMemberRoleRequest {
   string tenant_member_id = 2;
   string role = 3;
   string actor_user_id = 4;
+  // Required when root IT reassigns the owner of another tenant (recovery,
+  // MTN-007); recorded with the event.
+  string reason = 5;
 }
 
 message UpdateTenantMemberRoleResponse {

@@ -4340,7 +4340,25 @@ paths:
       tags: [Tenants]
       summary: Update Member Role (Tenant)
       operationId: tenantTenantUpdateMemberRole
-      description: Requires a step-up (acr 2) session.
+      description: |
+        Requires a step-up (acr 2) session. `role: owner` transfers ownership: the
+        current owner transfers it, or root IT granted this tenant reassigns it to
+        recover a tenant whose owner lost access, with a required `reason`; the
+        previous owner is notified. The root tenant's owner never changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [owner, admin, member]
+                reason:
+                  type: string
+                  description: Required for a root-IT owner reassignment.
       responses:
         '2XX':
           description: Success

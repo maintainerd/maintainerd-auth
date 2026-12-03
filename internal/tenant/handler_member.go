@@ -124,7 +124,7 @@ func (h *TenantHandler) UpdateMemberRole(w http.ResponseWriter, r *http.Request)
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	member, err := h.tenantMemberService.UpdateRole(r.Context(), tenant.TenantID, tenantMemberUUID, req.Role, auth.User.UserID)
+	member, err := h.tenantMemberService.UpdateRole(r.Context(), tenant.TenantID, tenantMemberUUID, req.Role, req.Reason, auth.User.UserID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update member role", err)
 		return

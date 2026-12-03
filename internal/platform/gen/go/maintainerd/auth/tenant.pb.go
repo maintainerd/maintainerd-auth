@@ -1450,8 +1450,11 @@ type UpdateTenantMemberRoleRequest struct {
 	TenantMemberId string                 `protobuf:"bytes,2,opt,name=tenant_member_id,json=tenantMemberId,proto3" json:"tenant_member_id,omitempty"`
 	Role           string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
 	ActorUserId    string                 `protobuf:"bytes,4,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Required when root IT reassigns the owner of another tenant (recovery,
+	// MTN-007); recorded with the event.
+	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateTenantMemberRoleRequest) Reset() {
@@ -1508,6 +1511,13 @@ func (x *UpdateTenantMemberRoleRequest) GetRole() string {
 func (x *UpdateTenantMemberRoleRequest) GetActorUserId() string {
 	if x != nil {
 		return x.ActorUserId
+	}
+	return ""
+}
+
+func (x *UpdateTenantMemberRoleRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
 	}
 	return ""
 }
@@ -2330,12 +2340,13 @@ const file_maintainerd_auth_v1_tenant_proto_rawDesc = "" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12\"\n" +
 	"\ractor_user_id\x18\x04 \x01(\tR\vactorUserId\"T\n" +
 	"\x17AddTenantMemberResponse\x129\n" +
-	"\x06member\x18\x01 \x01(\v2!.maintainerd.auth.v1.TenantMemberR\x06member\"\x9e\x01\n" +
+	"\x06member\x18\x01 \x01(\v2!.maintainerd.auth.v1.TenantMemberR\x06member\"\xb6\x01\n" +
 	"\x1dUpdateTenantMemberRoleRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12(\n" +
 	"\x10tenant_member_id\x18\x02 \x01(\tR\x0etenantMemberId\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12\"\n" +
-	"\ractor_user_id\x18\x04 \x01(\tR\vactorUserId\"[\n" +
+	"\ractor_user_id\x18\x04 \x01(\tR\vactorUserId\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"[\n" +
 	"\x1eUpdateTenantMemberRoleResponse\x129\n" +
 	"\x06member\x18\x01 \x01(\v2!.maintainerd.auth.v1.TenantMemberR\x06member\"\x86\x01\n" +
 	"\x19RemoveTenantMemberRequest\x12\x1b\n" +

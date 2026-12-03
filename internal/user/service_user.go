@@ -1210,8 +1210,10 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 		}
 		// users: scrub the sign-in identity + credential, clear the MFA /
 		// verification flags so nothing implies a usable factor survives, and
-		// deactivate the account so it no longer lists as active.
-		if e := tx.Model(&User{}).Where("user_id = ?", userID).Updates(map[string]any{
+		// deactivate the account so it no longer lists as active. Unscoped: an
+		// admin soft-delete keeps every column, so a soft-deleted account is
+		// erased too (IDP-019).
+		if e := tx.Unscoped().Model(&User{}).Where("user_id = ?", userID).Updates(map[string]any{
 			"status":              shared.StatusInactive,
 			"email":               placeholder,
 			"username":            "deleted_" + erasedID, // no '@': chk_users_username_no_at
@@ -1221,18 +1223,34 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 			"is_phone_verified":   false,
 			"is_totp_enabled":     false,
 			"is_webauthn_enabled": false,
+			"metadata":            datatypes.JSON(`{}`),
+			"external_id":         nil,
+			"last_login_at":       nil,
 		}).Error; e != nil {
 			return e
 		}
 
-		// profiles: scrub names + avatar.
-		if e := tx.Model(&Profile{}).Where("user_id = ?", userID).Updates(map[string]any{
+		// profiles (including soft-deleted ones): scrub names, avatar and the
+		// remaining personal fields.
+		if e := tx.Unscoped().Model(&Profile{}).Where("user_id = ?", userID).Updates(map[string]any{
 			"first_name":   "Erased",
 			"middle_name":  nil,
 			"last_name":    nil,
 			"display_name": nil,
 			"profile_url":  nil,
+			"birthdate":    nil,
+			"gender":       nil,
+			"metadata":     datatypes.JSON(`{}`),
 		}).Error; e != nil {
+			return e
+		}
+
+		// Pending account links (the upstream email and claims of a provider the
+		// user was asked to link) and lockout records (IP addresses) carry PII too.
+		if e := tx.Exec("DELETE FROM account_link_requests WHERE existing_user_id = ?", userID).Error; e != nil {
+			return e
+		}
+		if e := tx.Exec("DELETE FROM user_lockouts WHERE user_id = ?", userID).Error; e != nil {
 			return e
 		}
 

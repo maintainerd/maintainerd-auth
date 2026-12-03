@@ -49,6 +49,58 @@ func TestHandlersReadTenantFromScope(t *testing.T) {
 	ratchet(t, "MTN-005 handlers read the tenant from tenancy.Scope", got, handlerAuthTenantAllowList)
 }
 
+// MTN-004, R2: "may this caller act on that tenant" is decided only by
+// middleware.AuthorizeCrossTenant (and IsRootActor). A function that loads the
+// root tenant (GetSystem/FindSystem) and compares its TenantID is a second,
+// hand-written cross-tenant rule. The allow-list holds data rules that are not
+// about the caller, each with its reason.
+func TestOnlyTheAuthorizerComparesWithTheRootTenant(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if strings.HasPrefix(f.pkg, "internal/setup") {
+			continue // setup creates and seeds the root tenant
+		}
+		for _, d := range f.ast.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			roots := map[string]bool{}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if as, ok := n.(*ast.AssignStmt); ok {
+					for i, rhs := range as.Rhs {
+						call, ok := rhs.(*ast.CallExpr)
+						if !ok || i >= len(as.Lhs) && len(as.Rhs) != 1 {
+							continue
+						}
+						if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "GetSystem" || sel.Sel.Name == "FindSystem") {
+							if id, ok := as.Lhs[0].(*ast.Ident); ok {
+								roots[id.Name] = true
+							}
+						}
+					}
+				}
+				return true
+			})
+			isRootID := func(e ast.Expr) bool {
+				sel, ok := e.(*ast.SelectorExpr)
+				if !ok || sel.Sel.Name != "TenantID" {
+					return false
+				}
+				id, ok := sel.X.(*ast.Ident)
+				return ok && roots[id.Name]
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if be, ok := n.(*ast.BinaryExpr); ok && (be.Op.String() == "==" || be.Op.String() == "!=") && (isRootID(be.X) || isRootID(be.Y)) {
+					got[f.path+": "+fn.Name.Name] = true
+				}
+				return true
+			})
+		}
+	}
+	ratchet(t, "MTN-004 only the cross-tenant authorizer compares with the root tenant", got, rootComparisonAllowList)
+}
+
 // isAuthContextCall reports whether e is middleware.AuthFromRequest(...) or
 // middleware.AuthFromContext(...).
 func isAuthContextCall(e ast.Expr) bool {

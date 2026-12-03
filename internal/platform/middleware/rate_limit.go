@@ -188,7 +188,10 @@ func TenantRequestRateLimitMiddleware(rdb *redis.Client, reader TenantRateLimitR
 			}
 
 			limit := cfg.RequestsPerWindow
-			if override, ok := cfg.EndpointOverrides[r.URL.Path]; ok {
+			pattern := routePattern(r)
+			if override, ok := cfg.EndpointOverrides[pattern]; ok {
+				limit = override
+			} else if override, ok := cfg.EndpointOverrides[r.URL.Path]; ok {
 				limit = override
 			}
 			if limit <= 0 {
@@ -201,7 +204,7 @@ func TenantRequestRateLimitMiddleware(rdb *redis.Client, reader TenantRateLimitR
 				window = time.Minute
 			}
 
-			keys := tenantRateLimitKeys(auth, ip, r, cfg)
+			keys := tenantRateLimitKeys(auth, ip, pattern, cfg)
 			counts, ok := recordRateLimitHits(context.Background(), rdb, keys, window)
 			if !ok {
 				next.ServeHTTP(w, r)
@@ -209,24 +212,8 @@ func TenantRequestRateLimitMiddleware(rdb *redis.Client, reader TenantRateLimitR
 			}
 			for _, count := range counts {
 				if count > limit {
-					retryAfter := int(window.Seconds())
-					security.LogSecurityEvent(security.SecurityEvent{
-						EventType: "tenant_rate_limited",
-						ClientIP:  ip,
-						Endpoint:  r.URL.Path,
-						Method:    r.Method,
-						Timestamp: time.Now(),
-						Details: fmt.Sprintf(
-							"tenant %d exceeded %d req/%v limit",
-							auth.Tenant.TenantID,
-							limit,
-							window,
-						),
-						Severity: "HIGH",
-					})
-					telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialRateLimit)
-					w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
-					writeRateLimited(w, r)
+					writeTenantRateLimited(w, r, ip, "tenant_rate_limited", fmt.Sprintf(
+						"tenant %d exceeded %d req/%v limit", auth.Tenant.TenantID, limit, window), window)
 					return
 				}
 			}
@@ -234,6 +221,70 @@ func TenantRequestRateLimitMiddleware(rdb *redis.Client, reader TenantRateLimitR
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// ManagementTenantRateLimitMiddleware is the platform's own ceiling on one
+// tenant's traffic to each management route (MTN-019). The tenant's
+// rate_limit_config is tenant-editable (it can be disabled, or IPs exempted),
+// so it cannot also be what protects the shared API from a noisy tenant. This
+// limit comes from the deployment's env, applies whatever the tenant set, and
+// counts per tenant and route pattern, so walking resource UUIDs does not buy
+// fresh budgets. It runs after UserContextMiddleware (it needs the tenant). A
+// nil rdb or perMinute <= 0 disables it; a Redis error fails open, as the tenant
+// limiter does.
+func ManagementTenantRateLimitMiddleware(rdb *redis.Client, perMinute int) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			auth := AuthFromRequest(r)
+			if rdb == nil || perMinute <= 0 || auth.Tenant == nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			key := fmt.Sprintf("rl:platform:tenant:%d:route:%s", auth.Tenant.TenantID, routePattern(r))
+			if count, ok := recordRateLimitHit(r.Context(), rdb, key, time.Minute); ok && count > perMinute {
+				writeTenantRateLimited(w, r, extractClientIP(r), "platform_tenant_rate_limited", fmt.Sprintf(
+					"tenant %d exceeded the platform ceiling of %d req/min on %s", auth.Tenant.TenantID, perMinute, routePattern(r)), time.Minute)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func writeTenantRateLimited(w http.ResponseWriter, r *http.Request, ip, eventType, details string, window time.Duration) {
+	security.LogSecurityEvent(security.SecurityEvent{
+		EventType: eventType,
+		ClientIP:  ip,
+		Endpoint:  r.URL.Path,
+		Method:    r.Method,
+		Timestamp: time.Now(),
+		Details:   details,
+		Severity:  "HIGH",
+	})
+	telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialRateLimit)
+	w.Header().Set("Retry-After", strconv.Itoa(int(window.Seconds())))
+	writeRateLimited(w, r) // OAuth-format body on protocol endpoints
+}
+
+// routePattern is the chi route pattern that serves r, such as
+// /api/v1/users/{user_uuid}, never the raw path: keyed on the raw path, every
+// resource UUID got its own budget and its own Redis key (MTN-019). Middleware
+// inside a subrouter has only seen the mount prefix so far, so the full pattern
+// is looked up from the root router. An unmatched request shares one bucket.
+func routePattern(r *http.Request) string {
+	rctx := chi.RouteContext(r.Context())
+	if rctx == nil {
+		return "unmatched"
+	}
+	if rctx.Routes != nil {
+		if p := rctx.Routes.Find(chi.NewRouteContext(), r.Method, r.URL.Path); p != "" {
+			return p
+		}
+	}
+	if p := rctx.RoutePattern(); p != "" {
+		return p
+	}
+	return "unmatched"
 }
 
 func recordRateLimitHit(ctx context.Context, rdb *redis.Client, key string, window time.Duration) (int, bool) {
@@ -308,16 +359,12 @@ func mapToRequestRateLimitConfig(cfg map[string]any) *RequestRateLimitConfig {
 	return rc
 }
 
-func tenantRateLimitKeys(auth *authctx.AuthContext, ip string, r *http.Request, cfg *RequestRateLimitConfig) []string {
-	keys := make([]string, 0, 2)
+func tenantRateLimitKeys(auth *authctx.AuthContext, ip, pattern string, cfg *RequestRateLimitConfig) []string {
 	base := fmt.Sprintf("rl:tenant:%d", auth.Tenant.TenantID)
 	if cfg.PerIP {
-		keys = append(keys, fmt.Sprintf("%s:ip:%s:%s", base, ip, r.URL.Path))
+		return []string{fmt.Sprintf("%s:ip:%s:%s", base, ip, pattern)}
 	}
-	if len(keys) == 0 {
-		keys = append(keys, fmt.Sprintf("%s:path:%s", base, r.URL.Path))
-	}
-	return keys
+	return []string{fmt.Sprintf("%s:path:%s", base, pattern)}
 }
 
 func boolFromAny(v any) bool {

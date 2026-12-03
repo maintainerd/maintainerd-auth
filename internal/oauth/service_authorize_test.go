@@ -244,6 +244,52 @@ func TestOAuthAuthorizeService_StartBroker(t *testing.T) {
 		assert.Contains(t, result.RedirectURI, "nonce=")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
+
+	// IDP-017: a SAML connection is brokered like OIDC; the upstream leg is the
+	// AuthnRequest, carrying the broker session's state.
+	t.Run("a SAML connection starts an AuthnRequest bound to the broker session", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		mock.ExpectQuery(`SELECT \* FROM "client_identity_providers" WHERE.*client_id = \$1.*enabled = \$2`).
+			WithArgs(int64(10), true).
+			WillReturnRows(sqlmock.NewRows([]string{
+				"client_identity_provider_id", "client_identity_provider_uuid", "client_id", "tenant_id",
+				"identity_provider_id", "is_default", "enabled", "display_order",
+			}).AddRow(1, uuid.New(), 10, 1, 100, false, true, 0))
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).
+			WillReturnRows(sqlmock.NewRows([]string{
+				"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "display_name",
+				"provider", "provider_type", "identifier", "status", "is_default", "is_system",
+			}).AddRow(100, uuid.New(), 1, "okta", "Okta", "saml", "saml", "okta-saml", shared.StatusActive, false, false))
+		var storedState string
+		mock.ExpectBegin()
+		mock.ExpectQuery(`INSERT INTO "oauth_broker_sessions"`).
+			WillReturnRows(sqlmock.NewRows([]string{"oauth_broker_session_id"}).AddRow(int64(1)))
+		mock.ExpectCommit()
+
+		samlReq := req
+		samlReq.IdpHint = "okta-saml"
+		brokerProviderResolver = &mockBrokerProviderResolver{
+			resolveFn: func(context.Context, string) (*BrokerProvider, error) {
+				t.Fatal("a SAML connection has no OAuth authorize endpoint to resolve")
+				return nil, nil
+			},
+			samlFn: func(_ context.Context, idpHint, brokerState string) (string, error) {
+				assert.Equal(t, "okta-saml", idpHint)
+				storedState = brokerState
+				return "https://okta.example.com/sso?SAMLRequest=abc&RelayState=signed", nil
+			},
+		}
+		svc := newOAuthAuthorizeSvc(db,
+			&mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return activeClient(), nil }},
+			&mockClientURIRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthConsentGrantRepo{}, &mockOAuthConsentChallRepo{}, &mockAuthEventService{})
+
+		result, oerr := svc.StartBroker(ctx, samlReq)
+		require.Nil(t, oerr)
+		assert.Equal(t, "https://okta.example.com/sso?SAMLRequest=abc&RelayState=signed", result.RedirectURI)
+		assert.NotEmpty(t, storedState, "the broker state rides in the RelayState")
+		assert.NotEmpty(t, result.BrowserBinding)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
 }
 
 func TestOAuthAuthorizeService_HandleCallback(t *testing.T) {

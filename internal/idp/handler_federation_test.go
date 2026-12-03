@@ -66,6 +66,9 @@ func (m *mockFederationService) ResolveBrokerProvider(_ context.Context, idpIden
 	}
 	return &BrokerProviderInfo{AuthorizationEndpoint: "https://idp.example.com/authorize", ClientID: "upstream-client"}, nil
 }
+func (m *mockFederationService) BrokerSAMLRequestURL(_ context.Context, _, _ string) (string, error) {
+	return "", nil
+}
 func (m *mockFederationService) ResolveBrokerUser(_ context.Context, idpID int64, code, verifier, nonce, redirectURI string, clientID int64, _ bool) (*BrokerResolvedUser, error) {
 	if m.resolveBrokerUserFn != nil {
 		return m.resolveBrokerUserFn(idpID, code, verifier, nonce, redirectURI, clientID)

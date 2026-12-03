@@ -172,6 +172,9 @@ type FederationService interface {
 	// scopes), decrypting the provider config and resolving the endpoint via the
 	// explicit authorization_endpoint or OIDC discovery. No secrets are returned.
 	ResolveBrokerProvider(ctx context.Context, idpIdentifier string) (*BrokerProviderInfo, error)
+	// BrokerSAMLRequestURL starts the SAML leg of an /authorize?idp_hint
+	// sign-in; the ACS finishes it at the OAuth broker callback (IDP-017).
+	BrokerSAMLRequestURL(ctx context.Context, providerIdentifier, brokerState string) (string, error)
 
 	// SetIdentityLinkStore wires the in-flight account-link request store.
 	SetIdentityLinkStore(store IdentityLinkRequestStore)
@@ -1196,6 +1199,54 @@ func (s *federationService) fetchUserinfoClaims(
 // ResolveBrokerUser implements FederationService.
 // mfaPending means the caller runs the login MFA step next (OAU-006): no
 // session is created here, the MFA step creates the acr=2 one.
+// brokerUpstreamIdentity is the verified upstream identity of a broker sign-in:
+// for OIDC/OAuth2 the code exchange, for SAML the assertion the ACS verified
+// and handed over under code (IDP-017). upstreamSID is the provider's session
+// (OIDC sid, SAML SessionIndex).
+func (s *federationService) brokerUpstreamIdentity(ctx context.Context, idp *IdentityProvider, code, pkceVerifier, nonce, redirectURI string) (externalSub, email string, meta IdentityMetadata, upstreamSID string, err error) {
+	if idp.ProviderType == shared.IDPTypeSAML {
+		a, err := s.takeSAMLBrokerAssertion(ctx, code, idp.Identifier)
+		if err != nil {
+			return "", "", meta, "", err
+		}
+		return a.ExternalSub, a.Meta.Email, a.Meta, a.SessionIndex, nil
+	}
+
+	cfg, err := buildOIDCConfig(idp)
+	if err != nil {
+		return "", "", meta, "", apperror.NewValidation("identity provider configuration is invalid")
+	}
+	// Fail closed: a key/corruption failure must abort the exchange, never POST the
+	// raw ciphertext blob upstream as if it were the client secret.
+	clientSecret, err := idp.DecryptedProviderClientSecretStrict()
+	if err != nil {
+		return "", "", meta, "", apperror.NewInternal("provider client secret unavailable", err)
+	}
+	if idp.ProviderClientIDOrEmpty() == "" || clientSecret == "" {
+		return "", "", meta, "", apperror.NewValidation("identity provider missing OAuth2 client credentials")
+	}
+
+	_, claims, err := s.exchangeUpstreamCode(ctx, idp, cfg, clientSecret, code, pkceVerifier, nonce, redirectURI)
+	if err != nil {
+		return "", "", meta, "", err
+	}
+
+	// stringClaim (not a bare type assertion): GitHub/Twitter subjects arrive as
+	// JSON numbers, which would otherwise read as "" and fail here.
+	externalSub = stringClaim(claims, "sub")
+	if externalSub == "" {
+		return "", "", meta, "", apperror.NewUnauthorized("provider returned no subject claim")
+	}
+
+	meta = extractMetadata(claims, cfg.AttributeMapping)
+	email = meta.Email
+	if email == "" {
+		email = stringClaim(claims, "email")
+	}
+	upstreamSID, _ = claims["sid"].(string)
+	return externalSub, email, meta, upstreamSID, nil
+}
+
 func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error) {
 	idp, err := s.idpRepo.FindByID(idpID)
 	if err != nil || idp == nil {
@@ -1212,37 +1263,9 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 		}
 	}
 
-	cfg, err := buildOIDCConfig(idp)
-	if err != nil {
-		return nil, apperror.NewValidation("identity provider configuration is invalid")
-	}
-	// Fail closed: a key/corruption failure must abort the exchange, never POST the
-	// raw ciphertext blob upstream as if it were the client secret.
-	clientSecret, err := idp.DecryptedProviderClientSecretStrict()
-	if err != nil {
-		return nil, apperror.NewInternal("provider client secret unavailable", err)
-	}
-	if idp.ProviderClientIDOrEmpty() == "" || clientSecret == "" {
-		return nil, apperror.NewValidation("identity provider missing OAuth2 client credentials")
-	}
-
-	rawIDTok, claims, err := s.exchangeUpstreamCode(ctx, idp, cfg, clientSecret, code, pkceVerifier, nonce, redirectURI)
+	externalSub, email, meta, upstreamSID, err := s.brokerUpstreamIdentity(ctx, idp, code, pkceVerifier, nonce, redirectURI)
 	if err != nil {
 		return nil, err
-	}
-	_ = rawIDTok
-
-	// stringClaim (not a bare type assertion): GitHub/Twitter subjects arrive as
-	// JSON numbers, which would otherwise read as "" and fail here.
-	externalSub := stringClaim(claims, "sub")
-	if externalSub == "" {
-		return nil, apperror.NewUnauthorized("provider returned no subject claim")
-	}
-
-	meta := extractMetadata(claims, cfg.AttributeMapping)
-	email := meta.Email
-	if email == "" {
-		email = stringClaim(claims, "email")
 	}
 
 	var user *User
@@ -1323,7 +1346,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 		ACR:                "1",
 		IdentityProviderID: &idp.IdentityProviderID,
 	}
-	if upstreamSID, _ := claims["sid"].(string); strings.TrimSpace(upstreamSID) != "" {
+	if strings.TrimSpace(upstreamSID) != "" {
 		brokerAttrs.IDPSessionID = &upstreamSID
 	}
 	sessionID, err := s.createBrokerSession(ctx, user, clientID, brokerAttrs)

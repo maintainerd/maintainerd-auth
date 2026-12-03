@@ -53,6 +53,10 @@ The former `POST /federation/oauth2/callback` (redeem any upstream code with the
 
 ### 3. SAML 2.0 SP-initiated SSO
 
+**Through `/authorize` (recommended, IDP-017).** `GET /oauth/authorize?...&idp_hint=<saml provider identifier>` brokers a SAML connection exactly like an OIDC one: `StartBroker` creates the broker session and redirects to the IdP with an `AuthnRequest` whose RelayState (purpose `broker`) carries the session's state. The ACS verifies the Response as below, hands the verified identity (NameID, attributes, SessionIndex) to the OAuth broker callback under a single-use 60-second code, and redirects there. The callback resolves the user, runs the account-link, MFA and consent steps, and issues a standard authorization code for the app's `redirect_uri`, with its PKCE, scopes and audience. The app redeems it at `/oauth/token`.
+
+The standalone flow below (`/federation/saml/initiate` + `/federation/saml/exchange`) remains for existing integrations:
+
 | Step | Endpoint | Action |
 |------|----------|--------|
 | Initiate | `GET /federation/saml/initiate` | Requires `code_challenge` + `code_challenge_method=S256` (PKCE). Build an `AuthnRequest`, validate `redirect_uri` against the client's registered URIs, sign a `RelayState` (HMAC-SHA256, purpose=`sso`, carries provider/client/redirect/`AuthnRequest.ID`/nonce/code challenge), redirect to the IdP. |

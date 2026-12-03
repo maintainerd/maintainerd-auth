@@ -121,22 +121,23 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	}
 	idp := conn.IdentityProvider
 
-	// SAML providers do not speak OAuth2 and have no provider_client_id, so the
-	// broker leg cannot start one. Reject with an actionable error instead of
-	// letting it round-trip into an opaque server_error deep in provider
-	// resolution — a SAML connection is reached through the SAML initiate
-	// endpoint, not idp_hint on /authorize.
-	if idp != nil && idp.ProviderType == shared.IDPTypeSAML {
-		return nil, apperror.NewOAuthInvalidRequest("this identity provider uses SAML; start it from the SAML sign-in endpoint, not idp_hint")
-	}
+	// A SAML connection is brokered too: the upstream leg is an AuthnRequest
+	// instead of an OAuth authorize request, and the ACS finishes at the same
+	// broker callback, so consent, the MFA step, audience and the code are the
+	// same as for OIDC (IDP-017, Keycloak's SAML identity brokering).
+	isSAML := idp != nil && idp.ProviderType == shared.IDPTypeSAML
 
 	// Resolve the upstream provider's authorize endpoint + client_id + scopes
 	// (decrypts the provider config — secrets never leave this call).
-	provider, perr := brokerProviderResolver.ResolveBrokerProvider(ctx, req.IdpHint)
-	if perr != nil {
-		span.RecordError(perr)
-		span.SetStatus(codes.Error, "provider resolution failed")
-		return nil, apperror.NewOAuthServerError("failed to resolve identity provider configuration")
+	var provider *BrokerProvider
+	if !isSAML {
+		var perr error
+		provider, perr = brokerProviderResolver.ResolveBrokerProvider(ctx, req.IdpHint)
+		if perr != nil {
+			span.RecordError(perr)
+			span.SetStatus(codes.Error, "provider resolution failed")
+			return nil, apperror.NewOAuthServerError("failed to resolve identity provider configuration")
+		}
 	}
 
 	// Per-attempt state, PKCE, and nonce for the upstream (OAuth #2) leg.
@@ -155,7 +156,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	// runs as a plain confidential-client authorization_code flow (no challenge,
 	// no verifier). An empty verifier signals the exchange to omit code_verifier.
 	var verifier, challenge string
-	if upstreamSupportsPKCE(idp.Provider) {
+	if !isSAML && upstreamSupportsPKCE(idp.Provider) {
 		verifier, err = crypto.GenerateRandomString(48)
 		if err != nil {
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -196,7 +197,17 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	}
 
 	// Build the upstream provider's authorize URL.
-	redirectURL := buildBrokerAuthorizeURL(provider, req.IdpHint, idpState, challenge, idpNonce)
+	var redirectURL string
+	if isSAML {
+		var serr error
+		redirectURL, serr = brokerProviderResolver.BrokerSAMLRequestURL(ctx, req.IdpHint, idpState)
+		if serr != nil {
+			span.RecordError(serr)
+			return nil, apperror.NewOAuthServerError("failed to start the SAML sign-in")
+		}
+	} else {
+		redirectURL = buildBrokerAuthorizeURL(provider, req.IdpHint, idpState, challenge, idpNonce)
+	}
 
 	span.SetStatus(codes.Ok, "")
 	return &OAuthAuthorizeResult{RedirectURI: redirectURL, BrowserBinding: binding}, nil

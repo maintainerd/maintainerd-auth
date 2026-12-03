@@ -4324,6 +4324,46 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+  /tenants/{tenant_uuid}/members/invites:
+    parameters:
+      - name: tenant_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Tenants]
+      summary: Invite Member (Tenant)
+      operationId: tenantTenantInviteMember
+      description: |
+        Requires a step-up (acr 2) session. Emails an invite to join the tenant; the
+        invitee registers an account of this tenant (nothing is copied from the root
+        tenant) and becomes a member with `role` on acceptance. The owner and admins
+        invite `admin` and `member`; root IT (cross-tenant rule) invites the first
+        `owner` of an ownerless tenant, which activates a pending tenant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email:
+                  type: string
+                  format: email
+                role:
+                  type: string
+                  enum: [owner, admin, member]
+      responses:
+        '201':
+          description: Invite sent; body `data.invite_id`
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The tenant already has an owner
   /tenants/{tenant_uuid}/members/{tenant_member_uuid}/role:
     parameters:
       - name: tenant_uuid

@@ -215,6 +215,8 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	// access to the tenant they need to reactivate.
 	authEndpointTenantStatus := securityMiddleware.AuthEndpointTenantStatusMiddleware(
 		application.TenantGateResolver,
+		// A pending tenant's first owner registers from root IT's invite (MTN-006).
+		"/api/v1/register/invite",
 	)
 
 	mountCommonMiddleware(r, securityMiddleware.CORSMiddleware)

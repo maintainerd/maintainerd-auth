@@ -2743,16 +2743,16 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 			return apperror.NewInternal("failed to find system client in target tenant", txErr)
 		}
 
+		// No password: one credential must not open two tenants (MTN-006).
+		// The copy signs in through a set-password link or federation.
 		copied := &User{
-			TenantID:          targetTenantID,
-			Username:          source.Username,
-			Email:             source.Email,
-			Phone:             source.Phone,
-			Password:          source.Password,
-			IsEmailVerified:   source.IsEmailVerified,
-			IsPhoneVerified:   source.IsPhoneVerified,
-			Status:            shared.StatusActive,
-			PasswordChangedAt: source.PasswordChangedAt,
+			TenantID:        targetTenantID,
+			Username:        source.Username,
+			Email:           source.Email,
+			Phone:           source.Phone,
+			IsEmailVerified: source.IsEmailVerified,
+			IsPhoneVerified: source.IsPhoneVerified,
+			Status:          shared.StatusActive,
 		}
 
 		created, txErr := txUserRepo.Create(copied)

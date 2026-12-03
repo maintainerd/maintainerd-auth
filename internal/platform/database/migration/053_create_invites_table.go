@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS invites (
     registration_flow_id BIGINT,               -- FK cluster
     invited_by_user_id  BIGINT,                -- the human who invited (displayed to the recipient)
     invited_email       VARCHAR(255) NOT NULL,
+    -- Set on a tenant-membership invite (MTN-006): accepting it makes the new
+    -- account a member of the invite's tenant with this role.
+    member_role         VARCHAR(20),
     invite_token        VARCHAR(512) NOT NULL UNIQUE,
     callback_url        VARCHAR(2048),
     status              VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -84,6 +87,14 @@ BEGIN
         ALTER TABLE invites
             ADD CONSTRAINT chk_invites_status
             CHECK (status IN ('pending', 'accepted', 'expired', 'revoked'));
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_invites_member_role'
+    ) THEN
+        ALTER TABLE invites
+            ADD CONSTRAINT chk_invites_member_role
+            CHECK (member_role IS NULL OR member_role IN ('owner', 'admin', 'member'));
     END IF;
 END$$;
 

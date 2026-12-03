@@ -2,6 +2,7 @@ package tenant
 
 import (
 	"context"
+	"gorm.io/gorm"
 
 	"github.com/google/uuid"
 )
@@ -86,6 +87,7 @@ type mockTenantMemberService struct {
 	isUserInTenantFn     func(int64, uuid.UUID) (bool, error)
 	canManageTenantFn    func(int64, uuid.UUID) (bool, error)
 	isTenantOwnerFn      func(int64, int64) (bool, error)
+	inviteMemberFn       func(tenantID int64, email, role string) (uuid.UUID, error)
 
 	// lastActorUserID records the acting user the caller passed in, so tests can
 	// assert the actor came from the verified token and not the request body.
@@ -161,6 +163,18 @@ func (m *mockTenantMemberService) CanManageTenant(_ context.Context, userID int6
 		return m.canManageTenantFn(userID, tenantUUID)
 	}
 	return true, nil
+}
+
+func (m *mockTenantMemberService) InviteMember(_ context.Context, tenantID int64, email, role string, actorUserID int64) (uuid.UUID, error) {
+	m.lastActorUserID = actorUserID
+	if m.inviteMemberFn != nil {
+		return m.inviteMemberFn(tenantID, email, role)
+	}
+	return uuid.New(), nil
+}
+
+func (m *mockTenantMemberService) JoinByInvite(context.Context, *gorm.DB, int64, int64, string) error {
+	return nil
 }
 
 // IsTenantOwner defaults to owner, like CanManageTenant; set isTenantOwnerFn

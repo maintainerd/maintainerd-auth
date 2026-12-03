@@ -97,6 +97,39 @@ func (h *TenantHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 	resp.Created(w, response, "Member added successfully")
 }
 
+// InviteMember emails an invitation to join the tenant (MTN-006). The invitee
+// registers an account of this tenant; root IT invites a pending tenant's
+// first owner, the owner and admins invite members.
+func (h *TenantHandler) InviteMember(w http.ResponseWriter, r *http.Request) {
+	tenant, r, ok := h.resolveTenantFromRoute(w, r)
+	if !ok {
+		return
+	}
+
+	var req TenantMemberInviteRequestDTO
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
+
+	auth := middleware.AuthFromRequest(r)
+	inviteUUID, err := h.tenantMemberService.InviteMember(r.Context(), tenant.TenantID, req.Email, req.Role, auth.User.UserID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to invite member", err)
+		return
+	}
+
+	actorUserID := auth.User.UserID
+	changesJSON, _ := json.Marshal(map[string]any{"after": map[string]any{"invite_id": inviteUUID, "email": req.Email, "role": req.Role}})
+	h.logAudit(r, tenant.TenantID, &actorUserID, "tenant_member.invite", "invite", inviteUUID.String(), &inviteUUID, string(changesJSON), "success")
+
+	resp.Created(w, TenantMemberInviteResponseDTO{InviteUUID: inviteUUID}, "Member invited successfully")
+}
+
 // UpdateMemberRole updates a member's role in a tenant.
 func (h *TenantHandler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 	tenant, r, ok := h.resolveTenantFromRoute(w, r)

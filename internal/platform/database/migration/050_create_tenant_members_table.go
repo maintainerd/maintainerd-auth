@@ -39,12 +39,14 @@ BEGIN
             REFERENCES tenants(tenant_id) ON DELETE CASCADE;
     END IF;
 
+    -- A member is an account of the tenant it belongs to (MTN-006): the
+    -- composite key rejects a membership row pointing at another tenant's user.
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'fk_tenant_members_user_id'
     ) THEN
         ALTER TABLE tenant_members
-            ADD CONSTRAINT fk_tenant_members_user_id FOREIGN KEY (user_id)
-            REFERENCES users(user_id) ON DELETE CASCADE;
+            ADD CONSTRAINT fk_tenant_members_user_id FOREIGN KEY (tenant_id, user_id)
+            REFERENCES users(tenant_id, user_id) ON DELETE CASCADE;
     END IF;
 
     IF NOT EXISTS (
@@ -67,6 +69,7 @@ END$$;
 -- ADD INDEXES
 CREATE INDEX IF NOT EXISTS idx_tenant_members_tenant_id ON tenant_members (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_tenant_members_user_id ON tenant_members (user_id);
+CREATE INDEX IF NOT EXISTS idx_tenant_members_tenant_user_fk ON tenant_members (tenant_id, user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_tenant_members_tenant_user ON tenant_members (tenant_id, user_id) WHERE deleted_at IS NULL;
 -- A live tenant can have at most one owner. The service layer additionally
 -- prevents removing/demoting that owner without an atomic ownership transfer.

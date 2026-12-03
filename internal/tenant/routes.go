@@ -89,6 +89,10 @@ func TenantRoute(
 			r.With(middleware.PermissionMiddleware([]string{"tenant:update"}), middleware.RequireStepUp).
 				Post("/", tenantHandler.AddMember)
 
+			// Invite an email to join the tenant (MTN-006)
+			r.With(middleware.PermissionMiddleware([]string{"tenant:update"}), middleware.RequireStepUp).
+				Post("/invites", tenantHandler.InviteMember)
+
 			// Update member role (includes ownership transfer)
 			r.With(middleware.PermissionMiddleware([]string{"tenant:update"}), middleware.RequireStepUp).
 				Patch("/{tenant_member_uuid}/role", tenantHandler.UpdateMemberRole)

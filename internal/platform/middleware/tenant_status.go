@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
@@ -29,7 +30,11 @@ import (
 // tenant is passed through (the handler rejects an unknown client), but a
 // resolver error fails CLOSED, because "we could not read the tenant's status"
 // must not silently mean "active".
-func AuthEndpointTenantStatusMiddleware(resolver TenantGateResolver) func(http.Handler) http.Handler {
+//
+// A pending tenant (created, no owner yet) is admitted only on
+// pendingInvitePaths: the invite registration through which its first owner
+// joins (MTN-006). Only an invite token root IT sent can register there.
+func AuthEndpointTenantStatusMiddleware(resolver TenantGateResolver, pendingInvitePaths ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if resolver == nil {
@@ -43,6 +48,9 @@ func AuthEndpointTenantStatusMiddleware(resolver TenantGateResolver) func(http.H
 				return
 			}
 			for _, t := range tenants {
+				if strings.EqualFold(strings.TrimSpace(t.Status), shared.StatusPending) && slices.Contains(pendingInvitePaths, r.URL.Path) {
+					continue
+				}
 				if !tenantStatusActive(t.Status) {
 					resp.ErrorWithCode(w, http.StatusForbidden, "tenant_unavailable", tenantUnavailableMessage)
 					return

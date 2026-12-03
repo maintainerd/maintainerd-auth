@@ -196,7 +196,7 @@ func TestTenantMemberService_CreateByUserUUID(t *testing.T) {
 		}, &mockTenantRepo{})
 		_, err := svc.CreateByUserUUID(rootITOn(1), 1, userUUID, "member", 99)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "must exist in the system tenant")
+		assert.Contains(t, err.Error(), "user not found") // MTN-006: no cross-tenant oracle
 	})
 }
 
@@ -225,7 +225,7 @@ func TestTenantMemberService_CreateByUserUUID_NonSystemActorForbidden(t *testing
 
 	_, err := svc.CreateByUserUUID(context.Background(), 1, uuid.New(), "member", actorID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "only system tenant administrators can add tenant members")
+	assert.Contains(t, err.Error(), "only the tenant owner or an admin can manage members")
 }
 
 func TestTenantMemberService_DeleteByUUID(t *testing.T) {
@@ -343,7 +343,7 @@ func TestTenantMemberService_Create(t *testing.T) {
 		_, err := svc.Create(context.Background(), 1, 2, "owner", 10)
 
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "only system tenant administrators")
+		assert.Contains(t, err.Error(), "only root IT can assign a tenant owner")
 	})
 
 	t.Run("first owner completes tenant and receives super-admin atomically", func(t *testing.T) {

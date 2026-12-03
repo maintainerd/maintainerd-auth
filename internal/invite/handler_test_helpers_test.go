@@ -36,6 +36,10 @@ func (m *mockInviteService) SendInvite(_ context.Context, tenantID int64, email 
 	return nil, nil
 }
 
+func (m *mockInviteService) SendMemberInvite(context.Context, int64, string, int64, string) (*Invite, error) {
+	return nil, nil
+}
+
 func (m *mockInviteService) ResendInvite(_ context.Context, inviteUUID uuid.UUID, tenantID int64) (*Invite, error) {
 	if m.resendInviteFn != nil {
 		return m.resendInviteFn(inviteUUID, tenantID)

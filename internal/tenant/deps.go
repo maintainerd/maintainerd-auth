@@ -47,6 +47,12 @@ type UserReader interface {
 	FindByID(userID int64) (*MemberUser, error)
 }
 
+// MemberInviter emails a tenant-membership invite (the invite service in
+// production, MTN-006) and returns the invite's UUID.
+type MemberInviter interface {
+	SendMemberInvite(ctx context.Context, tenantID int64, email string, inviterUserID int64, role string) (uuid.UUID, error)
+}
+
 // SecurityNotifier tells the account holder at to about a security-relevant
 // change, best effort (email.SendSecurityNotice in production).
 type SecurityNotifier func(ctx context.Context, tenantID int64, to, change string)

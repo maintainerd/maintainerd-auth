@@ -49,6 +49,10 @@ func inviteTTL() time.Duration {
 
 type InviteService interface {
 	SendInvite(ctx context.Context, tenantID int64, email string, userID int64, registrationFlowUUID *string, callbackURL *string) (*Invite, error)
+	// SendMemberInvite invites email to become a member of tenantID with role
+	// (MTN-006). The invitee registers a tenant-local account; who may invite
+	// is the tenant member service's rule.
+	SendMemberInvite(ctx context.Context, tenantID int64, email string, inviterUserID int64, role string) (*Invite, error)
 	ResendInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) (*Invite, error)
 	ListInvites(ctx context.Context, tenantID int64) ([]Invite, error)
 	RevokeInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) error
@@ -87,6 +91,22 @@ func (s *inviteService) SendInvite(
 	userID int64,
 	registrationFlowUUID *string,
 	callbackURL *string,
+) (*Invite, error) {
+	return s.send(ctx, tenantID, email, userID, registrationFlowUUID, callbackURL, nil)
+}
+
+func (s *inviteService) SendMemberInvite(ctx context.Context, tenantID int64, email string, inviterUserID int64, role string) (*Invite, error) {
+	return s.send(ctx, tenantID, email, inviterUserID, nil, nil, &role)
+}
+
+func (s *inviteService) send(
+	ctx context.Context,
+	tenantID int64,
+	email string,
+	userID int64,
+	registrationFlowUUID *string,
+	callbackURL *string,
+	memberRole *string,
 ) (*Invite, error) {
 	_, span := otel.Tracer("service").Start(ctx, "invite.send")
 	defer span.End()
@@ -131,6 +151,7 @@ func (s *inviteService) SendInvite(
 			TenantID:        tenantID,
 			ClientID:        Client.ClientID,
 			InvitedEmail:    email,
+			MemberRole:      memberRole,
 			InvitedByUserID: &userID,
 			InviteTokenHash: hashInviteToken(inviteToken),
 			Status:          shared.StatusPending,

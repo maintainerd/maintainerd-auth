@@ -86,7 +86,7 @@ func (m *testUserService) AnonymizeUser(_ context.Context, _ int64) error {
 func (m *testUserService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, roleUUIDs []uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	return m.assignUserRolesFn(ctx, userUUID, roleUUIDs, tenantID)
 }
-func (m *testUserService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (m *testUserService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, _ uuid.UUID) (*UserServiceDataResult, error) {
 	return m.removeUserRoleFn(ctx, userUUID, roleUUID, tenantID)
 }
 func (m *testUserService) GetUserRoles(ctx context.Context, userUUID uuid.UUID, tenantID int64, filter GetUserRolesFilter) ([]RoleServiceDataResult, int64, error) {
@@ -113,7 +113,7 @@ func (m *testUserService) FindClientByIdentifier(ctx context.Context, identifier
 func (m *testUserService) FindByUserID(ctx context.Context, userID int64) (*User, error) {
 	return nil, nil
 }
-func (m *testUserService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool) error {
+func (m *testUserService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, _ uuid.UUID) error {
 	return m.forcePasswordChangeFn(ctx, userUUID, force)
 }
 func (m *testUserService) SetPassword(_ context.Context, _ uuid.UUID, _ int64, _ string, _ bool, _ uuid.UUID) error {

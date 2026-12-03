@@ -123,6 +123,14 @@ func TestUserService_ManageOperationsRefuseMorePrivilegedTarget(t *testing.T) {
 			_, err := s.AdminLinkIdentity(context.Background(), targetUUID, guardTenantID, uuid.New(), "attacker-sub", actorUUID)
 			return err
 		},
+		"RemoveUserRole": func(s UserService, expectTx func()) error {
+			expectTx()
+			_, err := s.RemoveUserRole(context.Background(), targetUUID, uuid.New(), guardTenantID, actorUUID)
+			return err
+		},
+		"ForcePasswordChange": func(s UserService, _ func()) error {
+			return s.ForcePasswordChange(context.Background(), targetUUID, guardTenantID, true, actorUUID)
+		},
 	}
 	for name, op := range ops {
 		t.Run(name, func(t *testing.T) {

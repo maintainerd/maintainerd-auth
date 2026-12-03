@@ -844,7 +844,7 @@ func (m *mockUserService) AssignUserRoles(_ context.Context, userUUID uuid.UUID,
 	}
 	return &UserServiceDataResult{}, nil
 }
-func (m *mockUserService) RemoveUserRole(_ context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (m *mockUserService) RemoveUserRole(_ context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, _ uuid.UUID) (*UserServiceDataResult, error) {
 	if m.removeUserRoleFn != nil {
 		return m.removeUserRoleFn(userUUID, roleUUID, tenantID)
 	}
@@ -890,7 +890,7 @@ func (m *mockUserService) FindByUserID(_ context.Context, userID int64) (*User, 
 	}
 	return nil, nil
 }
-func (m *mockUserService) ForcePasswordChange(_ context.Context, userUUID uuid.UUID, tenantID int64, force bool) error {
+func (m *mockUserService) ForcePasswordChange(_ context.Context, userUUID uuid.UUID, tenantID int64, force bool, _ uuid.UUID) error {
 	if m.forcePasswordChangeFn != nil {
 		return m.forcePasswordChangeFn(userUUID, force)
 	}

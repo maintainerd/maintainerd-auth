@@ -534,7 +534,7 @@ func TestUserHandler_RemoveRole(t *testing.T) {
 		svc := &mockUserService{removeUserRoleFn: func(uuid.UUID, uuid.UUID, int64) (*UserServiceDataResult, error) {
 			return nil, errors.New("remove error")
 		}}
-		r := withTenant(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "user_uuid", testResourceUUID.String()), "role_uuid", roleID.String()))
+		r := withTenantAndUser(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "user_uuid", testResourceUUID.String()), "role_uuid", roleID.String()))
 		w := httptest.NewRecorder()
 		NewUserHandler(svc).RemoveRole(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
@@ -543,7 +543,7 @@ func TestUserHandler_RemoveRole(t *testing.T) {
 		svc := &mockUserService{removeUserRoleFn: func(uuid.UUID, uuid.UUID, int64) (*UserServiceDataResult, error) {
 			return &UserServiceDataResult{}, nil
 		}}
-		r := withTenant(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "user_uuid", testResourceUUID.String()), "role_uuid", roleID.String()))
+		r := withTenantAndUser(withChiParam(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "user_uuid", testResourceUUID.String()), "role_uuid", roleID.String()))
 		w := httptest.NewRecorder()
 		NewUserHandler(svc).RemoveRole(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -951,14 +951,21 @@ func TestUserHandler_ForcePasswordChange(t *testing.T) {
 		svc := &mockUserService{
 			forcePasswordChangeFn: func(uuid.UUID, bool) error { return errors.New("db error") },
 		}
-		r := withTenant(withChiParam(httptest.NewRequest(http.MethodPut, "/", nil), "user_uuid", testResourceUUID.String()))
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodPut, "/", nil), "user_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		NewUserHandler(svc).ForcePasswordChange(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
-	t.Run("success returns 200", func(t *testing.T) {
+	t.Run("no acting user returns 401", func(t *testing.T) {
 		r := withTenant(withChiParam(httptest.NewRequest(http.MethodPut, "/", nil), "user_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		NewUserHandler(&mockUserService{}).ForcePasswordChange(w, r)
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+	})
+
+	t.Run("success returns 200", func(t *testing.T) {
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodPut, "/", nil), "user_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
 		NewUserHandler(&mockUserService{}).ForcePasswordChange(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)

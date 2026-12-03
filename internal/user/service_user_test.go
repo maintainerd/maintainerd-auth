@@ -1582,7 +1582,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
@@ -1595,7 +1595,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "access denied")
 	})
@@ -1609,7 +1609,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role err")
 	})
@@ -1623,7 +1623,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
 	})
@@ -1633,7 +1633,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		callCount := 0
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
 			callCount++
-			if callCount == 1 {
+			if callCount <= 2 { // target, then actor
 				return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
 			}
 			return nil, errors.New("fetch err")
@@ -1642,7 +1642,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
 	})
@@ -1665,7 +1665,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		mock.ExpectQuery(`tenant_members.*deleted_at IS NULL`).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectRollback()
-		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "transfer ownership first")
 	})
@@ -1680,7 +1680,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "del ur err")
 	})
@@ -1699,7 +1699,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		res, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		res, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.NoError(t, err)
 		assert.NotNil(t, res)
 	})
@@ -1721,7 +1721,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		svcImpl.userTokenRepo = mockTokenRepo
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		res, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1)
+		res, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.NoError(t, err)
 		assert.NotNil(t, res)
 	})
@@ -1990,7 +1990,7 @@ func TestUserService_ForcePasswordChange(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		ur.findByUUIDFn = func(any, ...string) (*User, error) { return nil, nil }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		err := svc.ForcePasswordChange(context.Background(), uuid.New(), 1, true)
+		err := svc.ForcePasswordChange(context.Background(), uuid.New(), 1, true, uuid.New())
 		require.Error(t, err)
 	})
 
@@ -2001,7 +2001,7 @@ func TestUserService_ForcePasswordChange(t *testing.T) {
 			return &User{UserUUID: userUUID, UserID: 100}, nil
 		}
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		err := svc.ForcePasswordChange(context.Background(), userUUID, 1, true)
+		err := svc.ForcePasswordChange(context.Background(), userUUID, 1, true, userUUID)
 		require.Error(t, err)
 	})
 
@@ -2019,7 +2019,7 @@ func TestUserService_ForcePasswordChange(t *testing.T) {
 		}
 		ur.setForcePasswordChangeFn = func(uuid.UUID, bool) error { return nil }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		err := svc.ForcePasswordChange(context.Background(), userUUID, 1, true)
+		err := svc.ForcePasswordChange(context.Background(), userUUID, 1, true, userUUID)
 		require.NoError(t, err)
 	})
 
@@ -2037,7 +2037,7 @@ func TestUserService_ForcePasswordChange(t *testing.T) {
 		}
 		ur.setForcePasswordChangeFn = func(uuid.UUID, bool) error { return errors.New("db error") }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
-		err := svc.ForcePasswordChange(context.Background(), userUUID, 1, true)
+		err := svc.ForcePasswordChange(context.Background(), userUUID, 1, true, userUUID)
 		require.Error(t, err)
 	})
 }

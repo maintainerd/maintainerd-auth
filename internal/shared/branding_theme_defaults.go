@@ -24,7 +24,7 @@ var (
 	defaultBrandingMetadata = mustBrandingMetadata(themePalette{
 		Primary:             "#2563eb",
 		PrimaryHover:        "#1d4ed8",
-		Secondary:           "#eef1f5",
+		Secondary:           "#f0f2f5",
 		Accent:              "#e9edf3",
 		AppBackground:       "#f6f7f9",
 		TopPanelBackground:  "#0f172a",
@@ -44,17 +44,17 @@ var (
 		AuthSecurityBg:      "#ffffff",
 		SidePanelBackground: "#f6f7f9",
 		SidePanelBorder:     "#cfd6e0",
-		SideSectionText:     "#667085",
-		SideItemIcon:        "#647084",
+		SideSectionText:     "#5a6576",
+		SideItemIcon:        "#5a6576",
 		SideItemIconHover:   "#2d3748",
 		SideItemActiveIcon:  "#2563eb",
-		SideItemHoverText:   "#111827",
+		SideItemHoverText:   "#1f252e",
 		SideChevron:         "#7b8797",
 		CardBackground:      "#ffffff",
 		TextPrimary:         "#1f252e",
-		TextMuted:           "#647084",
+		TextMuted:           "#5a6576",
 		Border:              "#dce1e8",
-		InputBorder:         "#d1d8e2",
+		InputBorder:         "#838b98",
 		TopControlBg:        "rgba(255,255,255,0.05)",
 		TopControlHover:     "rgba(255,255,255,0.10)",
 		TopControlBorder:    "transparent",
@@ -70,26 +70,33 @@ var (
 		TopProfileBg:        "rgba(255,255,255,0.05)",
 		TopProfileHover:     "rgba(255,255,255,0.10)",
 		TopProfileText:      "#ffffff",
-		SwitchThumbColor:    "#f6f7f9",
+		SwitchThumbColor:    "#ffffff",
 		SideItemText:        "#475569",
-		SideItemHover:       "#edf1f6",
+		SideItemHover:       "#e9edf3",
 		SideItemActiveBg:    "#e4eaf2",
-		SideItemActiveText:  "#111827",
-		SideSubItemText:     "#5b677a",
+		SideItemActiveText:  "#1f252e",
+		SideSubItemText:     "#5a6576",
+		DestructiveBg:       "#c72e2b",
+		DestructiveHover:    "#a92321",
+		DestructiveText:     "#ffffff",
+		DotPositive:         "#2b9667",
+		DotProgress:         "#c97a26",
+		DotNegative:         "#c72e2b",
+		DotNeutral:          "#7b8797",
 	})
 	lightBrandingMetadata = mustBrandingMetadata(themePalette{
 		Primary:             "#2563eb",
 		PrimaryHover:        "#1d4ed8",
-		Secondary:           "#eef1f5",
+		Secondary:           "#f0f2f5",
 		Accent:              "#e9edf3",
-		AppBackground:       "#f8fafc",
+		AppBackground:       "#f6f7f9",
 		TopPanelBackground:  "#ffffff",
 		TopPanelBorder:      "#e2e8f0",
 		TopPanelText:        "#0f172a",
-		AuthPageBackground:  "#f8fafc",
+		AuthPageBackground:  "#f6f7f9",
 		AuthFormBg:          "#ffffff",
-		AuthFormBorder:      "#e2e8f0",
-		AuthFormText:        "#0f172a",
+		AuthFormBorder:      "#dce1e8",
+		AuthFormText:        "#1f252e",
 		AuthFormShadow:      "0 1px 2px rgba(15,23,42,0.04), 0 16px 40px -20px rgba(15,23,42,0.22)",
 		AuthVisualBg:        "#2563eb",
 		AuthVisualText:      "#ffffff",
@@ -99,18 +106,18 @@ var (
 		AuthProgressBg:      "#ffffff",
 		AuthSecurityBg:      "#ffffff",
 		SidePanelBackground: "#f6f7f9",
-		SidePanelBorder:     "#e2e8f0",
-		SideSectionText:     "#667085",
-		SideItemIcon:        "#647084",
+		SidePanelBorder:     "#cfd6e0",
+		SideSectionText:     "#5a6576",
+		SideItemIcon:        "#5a6576",
 		SideItemIconHover:   "#2d3748",
 		SideItemActiveIcon:  "#2563eb",
-		SideItemHoverText:   "#111827",
+		SideItemHoverText:   "#1f252e",
 		SideChevron:         "#7b8797",
 		CardBackground:      "#ffffff",
-		TextPrimary:         "#0f172a",
-		TextMuted:           "#64748b",
-		Border:              "#e2e8f0",
-		InputBorder:         "#cbd5e1",
+		TextPrimary:         "#1f252e",
+		TextMuted:           "#5a6576",
+		Border:              "#dce1e8",
+		InputBorder:         "#838b98",
 		TopControlBg:        "rgba(15,23,42,0.04)",
 		TopControlHover:     "rgba(15,23,42,0.08)",
 		TopControlBorder:    "transparent",
@@ -126,12 +133,19 @@ var (
 		TopProfileBg:        "rgba(15,23,42,0.04)",
 		TopProfileHover:     "rgba(15,23,42,0.08)",
 		TopProfileText:      "#0f172a",
-		SwitchThumbColor:    "#f8fafc",
+		SwitchThumbColor:    "#ffffff",
 		SideItemText:        "#475569",
-		SideItemHover:       "#edf1f6",
+		SideItemHover:       "#e9edf3",
 		SideItemActiveBg:    "#e4eaf2",
-		SideItemActiveText:  "#111827",
-		SideSubItemText:     "#5b677a",
+		SideItemActiveText:  "#1f252e",
+		SideSubItemText:     "#5a6576",
+		DestructiveBg:       "#c72e2b",
+		DestructiveHover:    "#a92321",
+		DestructiveText:     "#ffffff",
+		DotPositive:         "#2b9667",
+		DotProgress:         "#c97a26",
+		DotNegative:         "#c72e2b",
+		DotNeutral:          "#7b8797",
 	})
 	darkBrandingMetadata = mustBrandingMetadata(themePalette{
 		Primary:             "#3b82f6",
@@ -188,6 +202,13 @@ var (
 		SideItemActiveBg:    "#1f2a3a",
 		SideItemActiveText:  "#f8fafc",
 		SideSubItemText:     "#cbd5e1",
+		DestructiveBg:       "#dc2626",
+		DestructiveHover:    "#b91c1c",
+		DestructiveText:     "#ffffff",
+		DotPositive:         "#00bc7d",
+		DotProgress:         "#f0b100",
+		DotNegative:         "#fb2c36",
+		DotNeutral:          "#647084",
 	})
 )
 
@@ -246,6 +267,13 @@ type themePalette struct {
 	SideItemActiveBg    string
 	SideItemActiveText  string
 	SideSubItemText     string
+	DestructiveBg       string
+	DestructiveHover    string
+	DestructiveText     string
+	DotPositive         string
+	DotProgress         string
+	DotNegative         string
+	DotNeutral          string
 }
 
 func mustBrandingMetadata(p themePalette) string {
@@ -313,10 +341,10 @@ func mustBrandingMetadata(p themePalette) string {
 			"primaryButton":           componentTheme(p.Primary, p.PrimaryHover, "transparent", "0px", "3px", "#ffffff", "md"),
 			"secondaryButton":         componentTheme(p.Secondary, p.Accent, "transparent", "0px", "3px", p.TextPrimary, "md"),
 			"outlineButton":           componentTheme(p.CardBackground, p.Accent, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
-			"destructiveButton":       componentTheme("#dc2626", "#b91c1c", "transparent", "0px", "3px", "#ffffff", "md"),
+			"destructiveButton":       componentTheme(p.DestructiveBg, p.DestructiveHover, "transparent", "0px", "3px", p.DestructiveText, "md"),
 			"ghostButton":             componentTheme("transparent", p.Accent, "transparent", "0px", "3px", p.TextPrimary, "md"),
 			"tableContainer":          componentTheme(p.CardBackground, p.CardBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"tableHeader":             componentTheme(p.AppBackground, p.AppBackground, p.Border, "1px", "0px", p.TextPrimary, "md"),
+			"tableHeader":             componentTheme(p.AppBackground, p.AppBackground, p.Border, "1px", "0px", p.TextMuted, "md"),
 			"tableRow":                componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "0px", p.TextPrimary, "md"),
 			"tableCell":               componentTheme("transparent", "transparent", "transparent", "0px", "0px", p.TextPrimary, "md"),
 			"iconContainer":           componentTheme(p.Secondary, p.Accent, "transparent", "0px", "3px", p.TextMuted, "md"),
@@ -326,14 +354,14 @@ func mustBrandingMetadata(p themePalette) string {
 			"listingSubContainer":     componentTheme(p.AppBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
 			"optionCard":              componentTheme(p.CardBackground, p.Accent, p.Border, "1px", "3px", p.TextPrimary, "md"),
 			"card":                    componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"alert":                   componentTheme(p.CardBackground, p.CardBackground, p.Border, "1px", "0.5rem", p.TextPrimary, "md"),
+			"alert":                   componentTheme(p.CardBackground, p.CardBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
 			"input":                   componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
 			"textarea":                componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
 			"datePicker":              componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
 			"switch":                  switchTheme(p.Primary, p.PrimaryHover, p.InputBorder, p.SwitchThumbColor, "transparent", "0px", "999px", "#ffffff", "md"),
 			"switchSubContainer":      componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
 			"checkboxSubContainer":    componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"badges":                  badgeThemes(p.AppBackground, p.AppBackground, p.Border, p.TextPrimary),
+			"badges":                  badgeThemes(p),
 		},
 	}
 
@@ -363,17 +391,17 @@ func switchTheme(background, hoverColor, uncheckedBackground, thumbColor, border
 	return theme
 }
 
-func badgeThemes(background, hoverColor, borderColor, textColor string) map[string]any {
+func badgeThemes(p themePalette) map[string]any {
 	dots := map[string]string{
-		"positive":    "#00bc7d",
-		"in-progress": "#f0b100",
-		"neutral":     "#647084",
-		"negative":    "#fb2c36",
+		"positive":    p.DotPositive,
+		"in-progress": p.DotProgress,
+		"neutral":     p.DotNeutral,
+		"negative":    p.DotNegative,
 	}
 
 	out := make(map[string]any, len(dots))
 	for group, dot := range dots {
-		theme := componentTheme(background, hoverColor, borderColor, "1px", "3px", textColor, "sm")
+		theme := componentTheme(p.AppBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "sm")
 		theme["dotColor"] = dot
 		out[group] = theme
 	}

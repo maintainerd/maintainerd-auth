@@ -130,6 +130,8 @@ const (
 	SessionRevokeSuspicious     = "suspicious_activity"
 	SessionRevokeUserRevoke     = "user_revoke"
 	SessionRevokeRoleChange     = "role_change"
+	// SessionRevokeIdentifierChange: the sign-in email, phone or username moved (IDP-022).
+	SessionRevokeIdentifierChange = "identifier_change"
 )
 
 // ClearUnverifiedPhoneSQL is the `phone` update applied whenever an account's

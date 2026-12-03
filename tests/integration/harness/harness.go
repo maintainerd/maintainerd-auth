@@ -84,10 +84,13 @@ func StartRedis(ctx context.Context) (*redis.Client, func(), error) {
 // way cmd/server does, applies every migration, wires app.NewApp, and serves the
 // real routers. The public server's URL is the configured issuer.
 func Boot(ctx context.Context) (env *Env, err error) {
-	env = &Env{}
+	// e outlives the named result: an early `return nil, err` nils env before
+	// this defer runs, which used to panic here and leak the containers.
+	e := &Env{}
+	env = e
 	defer func() {
 		if err != nil {
-			env.Close()
+			e.Close()
 			env = nil
 		}
 	}()

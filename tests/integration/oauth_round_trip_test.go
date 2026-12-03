@@ -122,11 +122,14 @@ type registeredClient struct{ ClientID string }
 
 func registerSPA(t *testing.T, session string, admin *harness.Admin, redirectURI string) registeredClient {
 	t.Helper()
+	// One client per redirect host, so several tests can register their own.
+	u, err := url.Parse(redirectURI)
+	require.NoError(t, err)
 	status, body, err := harness.Do(http.MethodPost, env.Internal.URL+"/api/v1/clients", session, map[string]any{
-		"name":         "external-spa",
+		"name":         "spa-" + u.Hostname(),
 		"display_name": "External SPA",
 		"client_type":  "spa",
-		"domain":       "app.external.test",
+		"domain":       u.Hostname(),
 		"status":       "active",
 		"config": map[string]any{
 			"grant_types":                []string{"authorization_code", "refresh_token"},

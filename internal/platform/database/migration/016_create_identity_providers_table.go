@@ -15,7 +15,10 @@ CREATE TABLE IF NOT EXISTS identity_providers (
     display_name            VARCHAR(255) NOT NULL,
     provider                VARCHAR(100) NOT NULL,
     provider_type           VARCHAR(100) NOT NULL,
-    identifier              VARCHAR(512),
+    -- Globally unique when present; absent is NULL (nullempty serializer), never
+    -- '', which would hold the single '' slot of the unique key (DAT-017).
+    identifier              VARCHAR(512)
+        CONSTRAINT chk_identity_providers_identifier_not_blank CHECK (identifier IS NULL OR btrim(identifier) <> ''),
     issuer                          VARCHAR(512),
     provider_client_id              VARCHAR(512),
     provider_client_secret_encrypted TEXT,

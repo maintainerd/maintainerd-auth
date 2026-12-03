@@ -30,7 +30,7 @@ func (TenantRecord) TableName() string { return "tenants" }
 type IdentityProvider struct {
 	IdentityProviderID int64
 	TenantID           int64
-	Identifier         string
+	Identifier         string `gorm:"column:identifier;serializer:nullempty"`
 	Status             string
 	Tenant             *Tenant `gorm:"-"` // navigational, not a real FK join in this package
 	CreatedAt          time.Time

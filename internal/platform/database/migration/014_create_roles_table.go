@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS roles (
     role_uuid   UUID UNIQUE NOT NULL,
     tenant_id   BIGINT NOT NULL,
     name        VARCHAR(255) NOT NULL,
-    description TEXT,
+    -- DAT-017: optional text is NOT NULL DEFAULT '' (the Go models are non-pointer
+    -- strings), so '' is the one spelling of "not set".
+    description TEXT NOT NULL DEFAULT '',
     status      VARCHAR(16) NOT NULL DEFAULT 'inactive',
     is_default  BOOLEAN NOT NULL DEFAULT FALSE,
     is_system   BOOLEAN NOT NULL DEFAULT FALSE,

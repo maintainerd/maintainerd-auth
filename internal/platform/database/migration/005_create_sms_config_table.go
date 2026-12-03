@@ -14,10 +14,12 @@ CREATE TABLE IF NOT EXISTS sms_config (
     sms_config_uuid         UUID NOT NULL UNIQUE,
     tenant_id               BIGINT NOT NULL,
     provider                VARCHAR(50) NOT NULL,
-    account_sid             VARCHAR(255),
-    auth_token_encrypted    TEXT,
-    from_number             VARCHAR(50),
-    sender_id               VARCHAR(50),
+    -- DAT-017: optional text is NOT NULL DEFAULT '' (the Go models are non-pointer
+    -- strings), so '' is the one spelling of "not set".
+    account_sid             VARCHAR(255) NOT NULL DEFAULT '',
+    auth_token_encrypted    TEXT NOT NULL DEFAULT '',
+    from_number             VARCHAR(50) NOT NULL DEFAULT '',
+    sender_id               VARCHAR(50) NOT NULL DEFAULT '',
     test_mode               BOOLEAN NOT NULL DEFAULT false,
     daily_send_limit        INTEGER NOT NULL DEFAULT 1000,
     status                  VARCHAR(20) NOT NULL DEFAULT 'active',

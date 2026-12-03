@@ -7,6 +7,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"gorm.io/gorm"
 )
 
@@ -121,7 +122,7 @@ func (r *oauthDeviceCodeRepository) UpdateApproval(id int64, userID int64, acr s
 		Updates(map[string]any{
 			"status":   DeviceCodeStatusApproved,
 			"user_id":  userID,
-			"auth_acr": acr,
+			"auth_acr": ptr.PtrOrNil(acr), // absent is NULL, as the model writes it (DAT-017)
 			"auth_amr": amrJSON,
 		})
 	if result.Error != nil {

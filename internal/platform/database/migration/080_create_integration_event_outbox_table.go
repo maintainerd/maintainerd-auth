@@ -18,12 +18,14 @@ CREATE TABLE IF NOT EXISTS integration_event_outbox (
     tenant_id           BIGINT NOT NULL,
     actor_user_id       BIGINT,
     subject_uuid        UUID,
-    subject_type        VARCHAR(50),
+    -- DAT-017: optional text is NOT NULL DEFAULT '' (the Go models are non-pointer
+    -- strings), so '' is the one spelling of "not set".
+    subject_type        VARCHAR(50) NOT NULL DEFAULT '',
     changed_fields      JSONB NOT NULL DEFAULT '[]',
     payload             JSONB NOT NULL DEFAULT '{}',
     occurred_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    trace_id            VARCHAR(255),
-    request_id          VARCHAR(255),
+    trace_id            VARCHAR(255) NOT NULL DEFAULT '',
+    request_id          VARCHAR(255) NOT NULL DEFAULT '',
     is_published        BOOLEAN NOT NULL DEFAULT false,
     published_at        TIMESTAMPTZ,
     -- Per-arm delivery state. The relay hands each event to two independent arms

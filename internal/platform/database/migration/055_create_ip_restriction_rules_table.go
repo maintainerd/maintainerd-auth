@@ -16,7 +16,9 @@ CREATE TABLE IF NOT EXISTS ip_restriction_rules (
     ip_restriction_rule_id   BIGSERIAL PRIMARY KEY,
     ip_restriction_rule_uuid UUID NOT NULL UNIQUE,
     tenant_id                BIGINT NOT NULL,
-    description              TEXT,
+    -- DAT-017: optional text is NOT NULL DEFAULT '' (the Go models are non-pointer
+    -- strings), so '' is the one spelling of "not set".
+    description              TEXT NOT NULL DEFAULT '',
     type                     VARCHAR(20) NOT NULL,
     ip_address               INET NOT NULL,
     status                   VARCHAR(20) NOT NULL DEFAULT 'active',

@@ -11,8 +11,10 @@ CREATE TABLE IF NOT EXISTS tenants (
     tenant_id      BIGSERIAL PRIMARY KEY,
     tenant_uuid    UUID NOT NULL UNIQUE,
     name           VARCHAR(63) NOT NULL,
-    display_name   VARCHAR(255),
-    description    TEXT,
+    -- DAT-017: optional text is NOT NULL DEFAULT '' (the Go models are non-pointer
+    -- strings), so '' is the one spelling of "not set".
+    display_name   VARCHAR(255) NOT NULL DEFAULT '',
+    description    TEXT NOT NULL DEFAULT '',
     status         VARCHAR(20) NOT NULL DEFAULT 'active',
     is_system      BOOLEAN NOT NULL DEFAULT FALSE,
     metadata       JSONB NOT NULL DEFAULT '{}',

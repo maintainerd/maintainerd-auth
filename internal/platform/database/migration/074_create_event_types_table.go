@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS event_types (
     tenant_id               BIGINT NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     key                     VARCHAR(100) NOT NULL,
     category                VARCHAR(50) NOT NULL,
-    description             TEXT,
+    -- DAT-017: optional text is NOT NULL DEFAULT '' (the Go models are non-pointer
+    -- strings), so '' is the one spelling of "not set".
+    description             TEXT NOT NULL DEFAULT '',
     version                 INTEGER NOT NULL DEFAULT 1,
     is_active               BOOLEAN NOT NULL DEFAULT true,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),

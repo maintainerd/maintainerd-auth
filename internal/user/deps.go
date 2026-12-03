@@ -5,16 +5,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
-
-// AccessTokenMinter issues the access token of a recovery login. It owns `iss`
-// and `aud`; wired in internal/app (ARC-022).
-type AccessTokenMinter interface {
-	MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error)
-}
 
 type SessionService interface {
 	ListSessions(ctx context.Context, userID int64) ([]*SessionDataResult, error)

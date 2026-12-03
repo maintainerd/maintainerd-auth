@@ -279,6 +279,10 @@ func (m *mockLoginService) EnforcePhoneVerification(context.Context, *User, int6
 	return nil
 }
 
+func (m *mockLoginService) IssueRecoveryCodeSession(context.Context, string, int64, string) (*LoginResponseDTO, error) {
+	return nil, nil
+}
+
 func (m *mockLoginService) IssueMagicLinkSession(context.Context, string, *User, *Client) (*LoginResponseDTO, error) {
 	return nil, nil
 }

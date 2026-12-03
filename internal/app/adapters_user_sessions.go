@@ -32,20 +32,28 @@ func (a sessionRevokerAdapter) RevokeAllExceptUUID(userID int64, keepSessionUUID
 	return a.sessions.RevokeAllExceptUUID(userID, keepSessionUUID, reason)
 }
 
-// sessionCreatorAdapter satisfies user.SessionCreator over authn's session
+// recoveryLoginAdapter satisfies user.RecoveryLoginIssuer over authn's login
 // service. The user package cannot import authn (authn already depends on it),
-// so the adapter lives here; it returns the bare UUID because that is all the
-// consumer needs to stamp a `sid`.
-type sessionCreatorAdapter struct {
-	sessions authn.SessionService
+// so the adapter lives here and copies the response into user's DTO.
+type recoveryLoginAdapter struct {
+	login authn.LoginService
 }
 
-func (a sessionCreatorAdapter) CreateSession(ctx context.Context, userID, tenantID int64, ipAddress, userAgent string) (uuid.UUID, error) {
-	sess, err := a.sessions.CreateSession(ctx, userID, tenantID, ipAddress, userAgent)
-	if err != nil {
-		return uuid.Nil, err
+func (a recoveryLoginAdapter) IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*user.LoginResponseDTO, error) {
+	r, err := a.login.IssueRecoveryCodeSession(ctx, sub, userID, clientID)
+	if err != nil || r == nil {
+		return nil, err
 	}
-	return sess.UserSessionUUID, nil
+	return &user.LoginResponseDTO{
+		AccessToken:           r.AccessToken,
+		IDToken:               r.IDToken,
+		RefreshToken:          r.RefreshToken,
+		ExpiresIn:             r.ExpiresIn,
+		TokenType:             r.TokenType,
+		IssuedAt:              r.IssuedAt,
+		RequirePasswordChange: r.RequirePasswordChange,
+		SessionID:             r.SessionID,
+	}, nil
 }
 
 // userSessionBackedTokenRepo makes the user service's session-admin operations

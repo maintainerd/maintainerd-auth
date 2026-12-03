@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
@@ -44,9 +43,8 @@ func recoveryFixture(t *testing.T, storedPassword *string, codeHash string) *acc
 	}
 
 	return &accountService{
-		minter:           jwt.Minter{},
 		db:               db,
-		sessionCreator:   stubSessionCreator{},
+		recoveryLogin:    &stubRecoveryLogin{},
 		authEventService: authevent.NoopService(),
 		identityProviderRepo: &mockIdentityProviderRepo{
 			findByIdentifierFn: func(string) (*IdentityProvider, error) {
@@ -189,13 +187,88 @@ func TestRecoveryBackupCodeThrottleKeyIsDistinct(t *testing.T) {
 
 }
 
-// stubSessionCreator stands in for authn's session service. Recovery binds its
-// token to a real session, so a fixture without one correctly fails closed.
-type stubSessionCreator struct{ err error }
+// stubRecoveryLogin stands in for authn's login service, which issues the
+// policy-bound session and tokens of a recovery login.
+type stubRecoveryLogin struct {
+	err      error
+	sub      string
+	userID   int64
+	clientID string
+}
 
-func (s stubSessionCreator) CreateSession(context.Context, int64, int64, string, string) (uuid.UUID, error) {
+func (s *stubRecoveryLogin) IssueRecoveryCodeSession(_ context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error) {
+	s.sub, s.userID, s.clientID = sub, userID, clientID
 	if s.err != nil {
-		return uuid.Nil, s.err
+		return nil, s.err
 	}
-	return uuid.New(), nil
+	sid := uuid.NewString()
+	return &LoginResponseDTO{AccessToken: "at", IDToken: "it", RefreshToken: "rt", TokenType: "Bearer", SessionID: &sid}, nil
+}
+
+// recordingAuthEvents captures the auth events a service logs.
+type recordingAuthEvents struct {
+	authevent.AuthEventService
+	events []authevent.AuthEventInput
+}
+
+func (r *recordingAuthEvents) Log(_ context.Context, in authevent.AuthEventInput) {
+	r.events = append(r.events, in)
+}
+
+// AUN-011: recovery hands the session and tokens to the login path (tenant
+// policy, acr 2) and records the recovery in the auth event stream.
+func TestAccountService_VerifyBackupCode_IssuesThroughLoginAndLogsEvent(t *testing.T) {
+	const password = "correct-horse-battery"
+	const code = "12345678"
+	pwHash, err := security.HashPassword(context.Background(), []byte(password))
+	require.NoError(t, err)
+	pwStr := string(pwHash)
+	codeHash, err := bcrypt.GenerateFromPassword([]byte(code), bcrypt.MinCost)
+	require.NoError(t, err)
+	req := VerifyBackupCodeDTO{Email: "test@example.com", Password: password, Code: code, ClientID: "test-client", ProviderID: "test-provider"}
+
+	t.Run("success", func(t *testing.T) {
+		svc := recoveryFixture(t, &pwStr, string(codeHash))
+		issuer := &stubRecoveryLogin{}
+		events := &recordingAuthEvents{}
+		svc.recoveryLogin, svc.authEventService = issuer, events
+
+		res, err := svc.VerifyBackupCode(context.Background(), req)
+
+		require.NoError(t, err)
+		require.NotNil(t, res.SessionID)
+		assert.Equal(t, "test-sub", issuer.sub)
+		assert.Equal(t, int64(42), issuer.userID)
+		assert.Equal(t, "test-client", issuer.clientID)
+		require.Len(t, events.events, 1)
+		assert.Equal(t, authevent.AuthEventTypeLoginSuccess, events.events[0].EventType)
+		assert.Equal(t, authevent.AuthEventResultSuccess, events.events[0].Result)
+		require.NotNil(t, events.events[0].ActorUserID)
+		assert.Equal(t, int64(42), *events.events[0].ActorUserID)
+	})
+
+	t.Run("wrong code is logged as a failed login", func(t *testing.T) {
+		svc := recoveryFixture(t, &pwStr, string(codeHash))
+		issuer := &stubRecoveryLogin{}
+		events := &recordingAuthEvents{}
+		svc.recoveryLogin, svc.authEventService = issuer, events
+		bad := req
+		bad.Code = "87654321"
+
+		_, err := svc.VerifyBackupCode(context.Background(), bad)
+
+		require.Error(t, err)
+		assert.Empty(t, issuer.sub, "no session may be issued")
+		require.Len(t, events.events, 1)
+		assert.Equal(t, authevent.AuthEventTypeLoginFail, events.events[0].EventType)
+	})
+
+	t.Run("no issuer fails closed", func(t *testing.T) {
+		svc := recoveryFixture(t, &pwStr, string(codeHash))
+		svc.recoveryLogin = nil
+
+		_, err := svc.VerifyBackupCode(context.Background(), req)
+
+		require.Error(t, err)
+	})
 }

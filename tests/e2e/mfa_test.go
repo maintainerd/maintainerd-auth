@@ -16,6 +16,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/tests/integration/harness"
 )
 
 // authenticator is the user's TOTP app. Codes are generated for consecutive
@@ -310,5 +311,49 @@ func TestMFA_GuardsAroundFactors(t *testing.T) {
 		assert.Equal(t, "2", accessClaims(t, tok.AccessToken)["acr"])
 		again := login(auth.backup[0])
 		assert.Equal(t, http.StatusUnauthorized, again.status, "a used backup code is spent: %s", again.body)
+	})
+
+	// Decided by the login service: with mode "enforced" the policy is applied
+	// at sign-in, not by refusing to remove a factor. Removing the last one
+	// (fresh step-up required) leaves a factorless account, which signs in at
+	// acr=1 only inside the enrolment grace window from account creation and
+	// is refused after it.
+	t.Run("case 13: enforced MFA is applied at sign-in after the last factor is removed", func(t *testing.T) {
+		const sys = `(SELECT tenant_id FROM tenants WHERE is_system)`
+		var before string
+		require.NoError(t, env.DB.Raw(`SELECT mfa_config::text FROM security_settings WHERE tenant_id = `+sys).Scan(&before).Error)
+		user, pass := newUser(t, op)
+		res := passwordLogin(t, user, pass)
+		var first struct {
+			AccessToken string `json:"access_token"`
+		}
+		res.decode(t, &first)
+		enrolTOTP(t, first.AccessToken)
+
+		require.NoError(t, env.DB.Exec(`UPDATE security_settings SET mfa_config = mfa_config || '{"mode": "enforced", "grace_period_days": 30}' WHERE tenant_id = `+sys).Error)
+		t.Cleanup(func() {
+			_ = env.DB.Exec(`UPDATE security_settings SET mfa_config = ?::jsonb WHERE tenant_id = `+sys, before).Error
+			flushSettingsCache(t)
+		})
+		flushSettingsCache(t)
+
+		res = newAgent(t).do(http.MethodDelete, pub("/api/v1/mfa/totp"), first.AccessToken, nil)
+		assert.Equal(t, http.StatusForbidden, res.status, "removing a factor needs a fresh step-up: %s", res.body)
+		tok, err := harness.StepUp(first.AccessToken)
+		require.NoError(t, err)
+		res = newAgent(t).do(http.MethodDelete, pub("/api/v1/mfa/totp"), tok, nil)
+		require.Equal(t, http.StatusOK, res.status, string(res.body))
+
+		res = passwordLogin(t, user, pass)
+		require.Equal(t, http.StatusOK, res.status, "inside the grace window: %s", res.body)
+		var in struct {
+			AccessToken string `json:"access_token"`
+		}
+		res.decode(t, &in)
+		assert.Equal(t, "1", accessClaims(t, in.AccessToken)["acr"])
+
+		require.NoError(t, env.DB.Exec(`UPDATE users SET created_at = now() - interval '31 days' WHERE username = ?`, user).Error)
+		res = passwordLogin(t, user, pass)
+		assert.NotContains(t, string(res.body), "access_token", "after the grace window a factorless account gets no session")
 	})
 }

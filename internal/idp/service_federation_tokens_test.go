@@ -14,7 +14,7 @@ import (
 
 type mockTokenAudienceResolver struct {
 	resolveFn func(tenantID, clientID int64, audience, resource string) (string, error)
-	permsFn   func(ctx context.Context, userID, tenantID int64, apiAudience string) ([]string, error)
+	permsFn   func(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error)
 }
 
 func (m *mockTokenAudienceResolver) ResolveAudience(tenantID, clientID int64, audience, resource string) (string, error) {
@@ -24,9 +24,9 @@ func (m *mockTokenAudienceResolver) ResolveAudience(tenantID, clientID int64, au
 	return "", nil
 }
 
-func (m *mockTokenAudienceResolver) PermissionNames(ctx context.Context, userID, tenantID int64, apiAudience string) ([]string, error) {
+func (m *mockTokenAudienceResolver) PermissionNames(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
 	if m.permsFn != nil {
-		return m.permsFn(ctx, userID, tenantID, apiAudience)
+		return m.permsFn(ctx, userID, tenantID, clientID, apiAudience)
 	}
 	return nil, nil
 }
@@ -66,7 +66,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 	t.Run("no audience requested: aud is the client, no permissions, amr is not mfa", func(t *testing.T) {
 		got := captureFederationTokens(t)
 		svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
-			permsFn: func(context.Context, int64, int64, string) ([]string, error) {
+			permsFn: func(context.Context, int64, int64, int64, string) ([]string, error) {
 				t.Fatal("permissions must not be looked up without an API audience")
 				return nil, nil
 			},
@@ -89,7 +89,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 				assert.Equal(t, "https://api.example.com", audience)
 				return audience, nil
 			},
-			permsFn: func(_ context.Context, userID, tenantID int64, apiAudience string) ([]string, error) {
+			permsFn: func(_ context.Context, userID, tenantID, _ int64, apiAudience string) ([]string, error) {
 				assert.Equal(t, int64(7), userID)
 				assert.Equal(t, int64(1), tenantID)
 				assert.Equal(t, "https://api.example.com", apiAudience)
@@ -127,7 +127,7 @@ func TestFederationService_GenerateTokens_AudienceAndPermissions(t *testing.T) {
 		captureFederationTokens(t)
 		svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}, audienceResolver: &mockTokenAudienceResolver{
 			resolveFn: func(_, _ int64, audience, _ string) (string, error) { return audience, nil },
-			permsFn: func(context.Context, int64, int64, string) ([]string, error) {
+			permsFn: func(context.Context, int64, int64, int64, string) ([]string, error) {
 				return nil, errors.New("db down")
 			},
 		}}

@@ -966,6 +966,7 @@ func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenan
 	_, err = s.userRepo.UpdateByUUID(userUUID, map[string]any{
 		"is_email_verified": true,
 		"email_verified_at": time.Now(),
+		"phone":             gorm.Expr(shared.ClearUnverifiedPhoneSQL),
 	})
 	if err != nil {
 		return nil, err

@@ -131,3 +131,9 @@ const (
 	SessionRevokeUserRevoke     = "user_revoke"
 	SessionRevokeRoleChange     = "role_change"
 )
+
+// ClearUnverifiedPhoneSQL is the `phone` update applied whenever an account's
+// email becomes verified: an unverified phone is dropped. It may have been
+// typed by whoever registered the email before its owner proved it, and SMS
+// login would otherwise let that registrant in (AUN-016, Cognito's rule).
+const ClearUnverifiedPhoneSQL = "CASE WHEN is_phone_verified THEN phone END"

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -76,4 +77,21 @@ func TestParseBasicAuth_FormURLDecodes(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "my:client", id)
 	assert.Equal(t, "p@ss w%rd", secret)
+}
+
+// ECO-004: with a client assertion, client_id is optional (RFC 7521 section
+// 4.2); the client is the assertion's sub, verified afterwards with its keys.
+func TestClientCredentials_ClientIDFromAssertionSubject(t *testing.T) {
+	assertion, err := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{"iss": "my-client", "sub": "my-client"}).SignedString([]byte("k"))
+	require.NoError(t, err)
+	form := url.Values{
+		"client_assertion_type": {"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"},
+		"client_assertion":      {assertion},
+	}
+
+	creds := extractOAuthClientCredentials(formReq(t, "/oauth/token", form), "", "")
+	assert.Equal(t, "my-client", creds.ClientID)
+
+	creds = extractOAuthClientCredentials(formReq(t, "/oauth/token", form), "explicit", "")
+	assert.Equal(t, "explicit", creds.ClientID, "an explicit client_id is kept; the assertion must then match it")
 }

@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
 
@@ -89,6 +91,24 @@ func TestDataErasureService_RequestErasure(t *testing.T) {
 		delta := time.Until(created.ScheduledAt)
 		assert.Greater(t, delta, 29*24*time.Hour)
 		assert.Less(t, delta, 31*24*time.Hour)
+	})
+
+	// IDP-019: the subject hears about an admin-requested erasure before it runs.
+	t.Run("an admin request emails the subject; a self request does not", func(t *testing.T) {
+		sent := captureSecurityNotices(t)
+		db, _ := newMockGormDB(t)
+		svc := NewDataErasureService(&mockErasureRepo{}, &mockAnonymizer{})
+		svc.(*dataErasureService).SetMailer(db)
+		admin, self := int64(5), int64(10)
+
+		_, err := svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 9, RequestedByAdminID: &admin, NotifyEmail: "subject@example.com"})
+		require.NoError(t, err)
+		_, err = svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 10, RequestedByUserID: &self, NotifyEmail: "self@example.com"})
+		require.NoError(t, err)
+
+		require.Len(t, *sent, 1)
+		assert.Equal(t, "subject@example.com", (*sent)[0].To)
+		assert.Contains(t, (*sent)[0].BodyPlain, email.NoticeErasureRequested)
 	})
 
 	t.Run("is idempotent when a pending request already exists", func(t *testing.T) {

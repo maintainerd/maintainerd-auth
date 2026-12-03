@@ -55,6 +55,8 @@ type UserRepository interface {
 	FindByEmailAndTenantID(email string, tenantID int64) (*User, error)
 	FindByUsernameAndTenantID(username string, tenantID int64) (*User, error)
 	FindByPhoneAndTenantID(phone string, tenantID int64) (*User, error)
+	// FindByUUIDIncludingDeleted also returns an admin soft-deleted account.
+	FindByUUIDIncludingDeleted(userUUID uuid.UUID) (*User, error)
 	FindSuperAdmin() (*User, error)
 	FindRoles(userID int64) ([]Role, error)
 	// EffectivePermissions returns the permission rows a user actually holds in
@@ -125,6 +127,18 @@ func (r *userRepository) FindByUsernameAndTenantID(username string, tenantID int
 		return nil, err
 	}
 
+	return &user, nil
+}
+
+func (r *userRepository) FindByUUIDIncludingDeleted(userUUID uuid.UUID) (*User, error) {
+	var user User
+	err := r.DB().Unscoped().Where("user_uuid = ?", userUUID).First(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	return &user, nil
 }
 

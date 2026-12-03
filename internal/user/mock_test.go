@@ -176,8 +176,9 @@ func (m *mockUserOTPRepo) MarkUsed(id int64) error {
 func (m *mockUserOTPRepo) DeleteExpired(time.Time) (int64, error) { return 0, nil }
 
 type mockUserRepo struct {
-	effectivePermissionNamesFn func(int64, int64) ([]string, error)
-	isTenantOwnerFn            func(int64, int64) (bool, error)
+	findByUUIDIncludingDeletedFn func(uuid.UUID) (*User, error)
+	effectivePermissionNamesFn   func(int64, int64) ([]string, error)
+	isTenantOwnerFn              func(int64, int64) (bool, error)
 	mockBaseRepo[User]
 	findByUUIDFn             func(any, ...string) (*User, error)
 	findByIDFn               func(any, ...string) (*User, error)
@@ -213,6 +214,13 @@ func (m *mockUserRepo) FindByUUID(id any, p ...string) (*User, error) {
 		return m.findByUUIDFn(id, p...)
 	}
 	return nil, nil
+}
+func (m *mockUserRepo) FindByUUIDIncludingDeleted(id uuid.UUID) (*User, error) {
+	if m.findByUUIDIncludingDeletedFn != nil {
+		return m.findByUUIDIncludingDeletedFn(id)
+	}
+	// Default: behave like FindByUUID, so handler tests stubbing that keep working.
+	return m.FindByUUID(id)
 }
 func (m *mockUserRepo) FindByID(id any, p ...string) (*User, error) {
 	if m.findByIDFn != nil {

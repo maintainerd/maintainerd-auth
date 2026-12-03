@@ -119,7 +119,9 @@ func (s *eventRouteServiceImpl) Create(ctx context.Context, tenantID int64, even
 	}
 	if et.TenantID != tenantID {
 		span.SetStatus(codes.Error, "event type tenant mismatch")
-		return nil, apperror.NewForbidden("event type does not belong to your tenant")
+		// Same answer as a missing event type, so no cross-tenant existence
+		// oracle (MTN-020).
+		return nil, apperror.NewNotFound("event type")
 	}
 	if !et.IsActive {
 		span.SetStatus(codes.Error, "event type is not active")

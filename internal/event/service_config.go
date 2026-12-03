@@ -147,7 +147,9 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 	}
 	if et.TenantID != tenantID {
 		span.SetStatus(codes.Error, "event type tenant mismatch")
-		return nil, apperror.NewForbidden("event type does not belong to your tenant")
+		// Same answer as a missing event type, so no cross-tenant existence
+		// oracle (MTN-020).
+		return nil, apperror.NewNotFound("event type")
 	}
 	eventTypeID := et.EventTypeID
 

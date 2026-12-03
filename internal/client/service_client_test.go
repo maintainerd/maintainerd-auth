@@ -1543,6 +1543,15 @@ func TestClientService_GetClientAPIPermissions(t *testing.T) {
 		_, err := svc.GetClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "auth client not found")
+
+		// MTN-020: a client/API pair that does not exist anywhere answers the
+		// same. The unscoped pair lookup ran first and said "relationship not
+		// found" for it, so the two messages told another tenant's pair apart.
+		missing := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockAPIRepo{}, &mockUserRepo{}, &mockTenantRepo{}, nil)
+		_, missingErr := missing.GetClientAPIPermissions(context.Background(), tenantID, uuid.New(), uuid.New())
+		require.Error(t, missingErr)
+		assert.Equal(t, missingErr.Error(), err.Error())
 	})
 
 	t.Run("success", func(t *testing.T) {

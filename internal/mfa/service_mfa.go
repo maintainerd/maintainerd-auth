@@ -869,7 +869,9 @@ func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, a
 
 	targetTenantID := mfaUserTenantID(ctx, s.db, targetUserID)
 	if targetTenantID == 0 || targetTenantID != tenantID {
-		return apperror.NewForbidden("target user does not belong to your tenant")
+		// Same answer as a missing user: a 403 told the caller the UUID exists in
+		// another tenant (MTN-020).
+		return apperror.NewNotFound("target user not found")
 	}
 
 	if err := s.mfaTotpRepo.Disable(targetUserID); err != nil {
@@ -956,7 +958,9 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 
 	targetTenantID := mfaUserTenantID(ctx, s.db, targetUserID)
 	if targetTenantID == 0 || targetTenantID != tenantID {
-		return apperror.NewForbidden("target user does not belong to your tenant")
+		// Same answer as a missing user: a 403 told the caller the UUID exists in
+		// another tenant (MTN-020).
+		return apperror.NewNotFound("target user not found")
 	}
 
 	switch method {

@@ -113,7 +113,7 @@ type UserService interface {
 	// forbid mutation.
 	AnonymizeUser(ctx context.Context, userID int64) error
 	AssignUserRoles(ctx context.Context, userUUID uuid.UUID, roleUUIDs []uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error)
-	RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error)
+	RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUUID uuid.UUID) (*UserServiceDataResult, error)
 	GetUserRoles(ctx context.Context, userUUID uuid.UUID, tenantID int64, filter GetUserRolesFilter) ([]RoleServiceDataResult, int64, error)
 	GetUserIdentities(ctx context.Context, userUUID uuid.UUID, tenantID int64, filter GetUserIdentitiesFilter) ([]UserIdentityServiceDataResult, int64, error)
 	GetUserSessions(ctx context.Context, userUUID uuid.UUID, tenantID int64) ([]*SessionDataResult, error)
@@ -141,7 +141,7 @@ type UserService interface {
 	// middleware to build AuthContext for federated principals.
 	FindByUserID(ctx context.Context, userID int64) (*User, error)
 	// ForcePasswordChange sets or clears the force_password_change flag for a user.
-	ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool) error
+	ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error
 	// SetPassword sets a user's password administratively, held to the same
 	// tenant policy and reuse history as self-service rotation and always
 	// evicting the target's live credentials. temporary=true forces the user to
@@ -1478,7 +1478,7 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 	return toUserServiceDataResult(userWithRoles), nil
 }
 
-func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
+func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUUID uuid.UUID) (*UserServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "user.removeRole")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -1499,6 +1499,15 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		// Validate tenant ownership.
 		if !userHasTenantAccess(user, tenantID) {
 			return apperror.NewNotFoundWithReason("user not found or access denied")
+		}
+		// Stripping a role from a more privileged user is a takeover step too
+		// (IDP-005): same actor rule as Update/SetStatus.
+		actor, err := txUserRepo.FindByUUID(actorUUID, "UserIdentities.Tenant")
+		if err != nil || actor == nil {
+			return apperror.NewNotFoundWithReason("actor user not found")
+		}
+		if err := assertCanManageUser(txUserRepo, actor, user, tenantID); err != nil {
+			return err
 		}
 
 		// Find role by UUID
@@ -1956,7 +1965,7 @@ func (s *userService) FindClientByIdentifier(_ context.Context, identifier strin
 	return s.clientRepo.FindByIdentifier(identifier)
 }
 
-func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool) error {
+func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
 	_, span := otel.Tracer("service").Start(ctx, "user.forcePasswordChange")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
@@ -1971,6 +1980,13 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 	if !userHasTenantAccess(user, tenantID) {
 		span.SetStatus(codes.Error, "tenant access denied")
 		return apperror.NewForbidden("access denied: user does not belong to your tenant")
+	}
+	actor, err := s.userRepo.FindByUUID(actorUUID, "UserIdentities.Tenant")
+	if err != nil || actor == nil {
+		return apperror.NewNotFoundWithReason("actor user not found")
+	}
+	if err := assertCanManageUser(s.userRepo, actor, user, tenantID); err != nil {
+		return err
 	}
 
 	if err := s.userRepo.SetForcePasswordChange(userUUID, force); err != nil {

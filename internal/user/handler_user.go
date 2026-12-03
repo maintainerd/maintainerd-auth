@@ -689,8 +689,14 @@ func (h *UserHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Remove role from user (service validates tenant ownership)
-	user, err := h.userService.RemoveUserRole(r.Context(), userUUID, roleUUID, tenant.TenantID)
+	actor := middleware.AuthFromRequest(r).User
+	if actor == nil {
+		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		return
+	}
+
+	// Remove role from user (service validates tenant ownership and the actor)
+	user, err := h.userService.RemoveUserRole(r.Context(), userUUID, roleUUID, tenant.TenantID, actor.UserUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to remove role from user", err)
 		return
@@ -728,7 +734,12 @@ func (h *UserHandler) ForcePasswordChange(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.userService.ForcePasswordChange(r.Context(), userUUID, tenant.TenantID, true); err != nil {
+	actor := middleware.AuthFromRequest(r).User
+	if actor == nil {
+		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		return
+	}
+	if err := h.userService.ForcePasswordChange(r.Context(), userUUID, tenant.TenantID, true, actor.UserUUID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to set force password change", err)
 		return
 	}

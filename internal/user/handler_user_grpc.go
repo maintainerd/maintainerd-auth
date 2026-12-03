@@ -237,7 +237,11 @@ func (h *UserGRPCHandler) ForceUserPasswordChange(ctx context.Context, req *auth
 	if err != nil {
 		return nil, err
 	}
-	if err := h.userService.ForcePasswordChange(ctx, userUUID, tenant.TenantID, req.GetForce()); err != nil {
+	actorUUID, err := userGRPCActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.userService.ForcePasswordChange(ctx, userUUID, tenant.TenantID, req.GetForce(), actorUUID); err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
 	return &authv1.ForceUserPasswordChangeResponse{Success: true}, nil
@@ -350,7 +354,11 @@ func (h *UserGRPCHandler) RemoveUserRole(ctx context.Context, req *authv1.Remove
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.userService.RemoveUserRole(ctx, userUUID, roleUUID, tenant.TenantID)
+	actorUUID, err := userGRPCActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.userService.RemoveUserRole(ctx, userUUID, roleUUID, tenant.TenantID, actorUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}

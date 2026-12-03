@@ -694,6 +694,11 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	opts := s.clientAccessTokenOpts(client, nil) // client_credentials: no user, no roles
 	opts.Service = serviceName
 	opts.SubjectType = subjectType
+	// A service name is unique only per tenant, so a service token always says
+	// which tenant, whatever the tenant's additional-claims policy (IAM-016).
+	if serviceName != "" && opts.TenantUUID == "" {
+		opts.TenantUUID = shared.TenantUUIDStringByID(ctx, client.TenantID)
+	}
 
 	// Resolve inherited permissions (client_roles → role_permissions) +
 	// direct client_permissions for M2M tokens.

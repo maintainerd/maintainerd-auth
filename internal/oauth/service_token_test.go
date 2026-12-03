@@ -18,6 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1646,6 +1647,9 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 
 	t.Run("success with linked service principal", func(t *testing.T) {
 		initTestJWTKeysService(t)
+		serviceTenantUUID := uuid.New()
+		shared.SetTenantRefResolver(staticTenantRef{id: 1, id2uuid: serviceTenantUUID})
+		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
 		db, mock := newMockDB(t)
 		rows := sqlmock.NewRows([]string{
 			"client_id", "client_uuid", "tenant_id", "service_id", "identity_provider_id", "name", "display_name",
@@ -1665,9 +1669,11 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 		mock.ExpectQuery(`FROM "tenants"`).WillReturnRows(mockTenantRows())
 		mock.ExpectQuery(`FROM "services"`).WillReturnRows(sqlmock.NewRows([]string{"service_id", "name", "status"}).AddRow(42, "serviceA", "active"))
 
-		svc := newOAuthTokenSvc(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
+		// The tenant's token policy does not ask for tenant_id.
+		svc := NewOAuthTokenService(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
-			&mockAuthEventService{})
+			&mockAuthEventService{}, cache.NopJTIDenylister{}, jwt.Minter{},
+			tokenPolicyRepo{config: datatypes.JSON(`{"additional_access_token_claims":["roles"]}`)})
 
 		result, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
 			GrantType: "client_credentials",
@@ -1678,6 +1684,8 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 		assert.Equal(t, "serviceA", claims["sub"])
 		assert.Equal(t, "serviceA", claims["svc"])
 		assert.Equal(t, "service", claims["sub_type"])
+		// IAM-016: stamped although the tenant policy names no extra claims.
+		assert.Equal(t, serviceTenantUUID.String(), claims["tenant_id"])
 	})
 
 	t.Run("success with custom access token ttl", func(t *testing.T) {
@@ -2987,6 +2995,30 @@ type staticPermResolver []string
 
 func (s staticPermResolver) ResolvePermissions(context.Context, int64, string) ([]string, error) {
 	return s, nil
+}
+
+// tokenPolicyRepo answers FindByTenantID with one token config.
+type tokenPolicyRepo struct {
+	secpolicy.SecuritySettingRepository
+	config datatypes.JSON
+}
+
+func (r tokenPolicyRepo) FindByTenantID(int64) (*secpolicy.SecuritySetting, error) {
+	return &secpolicy.SecuritySetting{TokenConfig: r.config}, nil
+}
+
+// staticTenantRef maps one tenant id to one uuid.
+type staticTenantRef struct {
+	id      int64
+	id2uuid uuid.UUID
+}
+
+func (s staticTenantRef) TenantUUIDByID(_ context.Context, id int64) (uuid.UUID, bool) {
+	return s.id2uuid, id == s.id
+}
+
+func (s staticTenantRef) TenantIDByUUID(_ context.Context, u uuid.UUID) (int64, bool) {
+	return s.id, u == s.id2uuid
 }
 
 // ARC-022: the realm (provider_id) of an OAuth token is the tenant slug, else

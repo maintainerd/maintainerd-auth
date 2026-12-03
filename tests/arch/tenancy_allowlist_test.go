@@ -11,8 +11,6 @@ const (
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
 	"internal/authn/handler_account_link.go: Confirm",
-	"internal/mfa/handler_mfa.go: AdminResetMFA",
-	"internal/mfa/handler_mfa.go: AdminResetMFAMethod",
 	"internal/notifier/handler_email_config.go: Get",
 	"internal/notifier/handler_email_config.go: Status",
 	"internal/notifier/handler_email_config.go: Update",

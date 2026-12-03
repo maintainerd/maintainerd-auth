@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // MFAHandler handles all MFA self-service endpoints (TOTP, backup codes, WebAuthn, step-up).
@@ -631,7 +632,7 @@ func (h *MFAHandler) AdminResetMFA(w http.ResponseWriter, r *http.Request) {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	tenant := auth.Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -660,7 +661,7 @@ func (h *MFAHandler) AdminResetMFAMethod(w http.ResponseWriter, r *http.Request)
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	tenant := auth.Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

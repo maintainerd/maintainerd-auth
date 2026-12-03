@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -515,4 +516,39 @@ func TestExchangeSAMLCode_SingleUse(t *testing.T) {
 
 	_, err = svc.ExchangeSAMLCode(context.Background(), "")
 	require.Error(t, err)
+}
+
+// barrierSAMLStore returns from GetSession only once both callers have read, so
+// concurrent check-then-set callers deterministically interleave.
+type barrierSAMLStore struct {
+	*fakeSAMLStore
+	arrive sync.WaitGroup
+}
+
+func (b *barrierSAMLStore) GetSession(ctx context.Context, key string, dest any) error {
+	err := b.fakeSAMLStore.GetSession(ctx, key, dest)
+	b.arrive.Done()
+	b.arrive.Wait() // both callers have read before either writes
+	return err
+}
+
+// TestEnforceRelayStateSingleUse_ConcurrentReplay: two concurrent posts of the
+// same RelayState must not both pass. markSAMLMessageSeen is GetSession then
+// SetSession (not an atomic set-if-absent), so both callers see "unseen".
+func TestEnforceRelayStateSingleUse_ConcurrentReplay(t *testing.T) {
+	t.Skip("BUG (TST-003 finding): RelayState single-use is check-then-set, not atomic; concurrent replays both pass")
+	store := &barrierSAMLStore{fakeSAMLStore: newFakeSAMLStore()}
+	store.arrive.Add(2)
+	svc := &federationService{samlStore: store}
+	errs := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() { errs <- svc.enforceRelayStateSingleUse(context.Background(), "nonce-race") }()
+	}
+	var passed int
+	for i := 0; i < 2; i++ {
+		if <-errs == nil {
+			passed++
+		}
+	}
+	assert.Equal(t, 1, passed, "exactly one concurrent use of a RelayState may pass")
 }

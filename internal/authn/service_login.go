@@ -184,7 +184,7 @@ func (s *loginService) passwordChangeRequiredLoginResponse(user *User, client *C
 	}); err != nil {
 		return nil, apperror.NewInternal("failed to create password change ticket", err)
 	}
-	signed, err := signedurl.GenerateSignedURL("", map[string]string{"token": ticket, "client_id": *client.Identifier}, passwordChangeTicketTTL)
+	signed, err := signedurl.GenerateSignedURL(signedurl.PurposeResetPassword, "", map[string]string{"token": ticket, "client_id": *client.Identifier}, passwordChangeTicketTTL)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to sign password change ticket", err)
 	}

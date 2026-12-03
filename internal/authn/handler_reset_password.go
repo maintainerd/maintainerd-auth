@@ -47,7 +47,7 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 	}
 
 	// Validate signed URL parameters first (security critical)
-	signedParams, err := signedurl.ValidateSignedURL(r.URL.Query())
+	signedParams, err := signedurl.ValidateSignedURL(signedurl.PurposeResetPassword, r.URL.Query())
 	if err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "reset_password_invalid_signature",

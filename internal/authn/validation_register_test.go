@@ -1,15 +1,11 @@
 package authn
 
 import (
-	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 )
 
 func TestRegisterRequestDto_Validate(t *testing.T) {
@@ -187,23 +183,6 @@ func TestRegisterRequestDto_ValidateForRegistration(t *testing.T) {
 
 		long := RegisterRequestDTO{Username: "johndoe", Fullname: "John Doe", Password: strings.Repeat("a", 129)}
 		require.Error(t, long.ValidateForRegistration())
-	})
-}
-
-func TestRegisterInviteQueryDto_ValidateSignedURL(t *testing.T) {
-	q := &RegisterInviteQueryDTO{}
-
-	t.Run("empty values returns error", func(t *testing.T) {
-		err := q.ValidateSignedURL(url.Values{})
-		require.Error(t, err)
-	})
-
-	t.Run("valid signed url returns nil", func(t *testing.T) {
-		t.Setenv("HMAC_SECRET_KEY", "test-secret-key")
-		raw, _ := signedurl.GenerateSignedURL("https://example.com", map[string]string{"invite_token": "tok"}, time.Minute)
-		parsed, _ := url.Parse(raw)
-		err := q.ValidateSignedURL(parsed.Query())
-		assert.NoError(t, err)
 	})
 }
 

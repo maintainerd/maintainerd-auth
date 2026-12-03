@@ -371,7 +371,7 @@ func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token str
 	} else {
 		params["client_id"] = *Client.Identifier
 	}
-	signedAPIURL, err := signedurl.GenerateSignedURL(baseURL, params, MagicLinkTokenTTL)
+	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeMagicLink, baseURL, params, MagicLinkTokenTTL)
 	if err != nil {
 		return apperror.NewInternal("failed to create signed URL", err)
 	}

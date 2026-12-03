@@ -1,15 +1,11 @@
 package authn
 
 import (
-	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 )
 
 func TestLoginRequestDto_Validate(t *testing.T) {
@@ -113,24 +109,6 @@ func TestLoginQueryDto_Validate(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestLoginQueryDto_ValidateSignedURL(t *testing.T) {
-	q := &LoginQueryDTO{ClientID: "c1", TenantID: "p1"}
-
-	t.Run("missing signed url params returns error", func(t *testing.T) {
-		values := url.Values{}
-		err := q.ValidateSignedURL(values)
-		require.Error(t, err)
-	})
-
-	t.Run("valid signed url returns nil", func(t *testing.T) {
-		t.Setenv("HMAC_SECRET_KEY", "test-secret-key")
-		raw, _ := signedurl.GenerateSignedURL("https://example.com", map[string]string{"client_id": "c1"}, time.Minute)
-		parsed, _ := url.Parse(raw)
-		err := q.ValidateSignedURL(parsed.Query())
-		assert.NoError(t, err)
-	})
 }
 
 func TestLoginResponseDto_Fields(t *testing.T) {

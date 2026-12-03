@@ -837,7 +837,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_GenerateSignedURLError(t *
 
 	origGenerateSignedURL := signedurl.GenerateSignedURL
 	defer func() { signedurl.GenerateSignedURL = origGenerateSignedURL }()
-	signedurl.GenerateSignedURL = func(_ string, _ map[string]string, _ time.Duration) (string, error) {
+	signedurl.GenerateSignedURL = func(_, _ string, _ map[string]string, _ time.Duration) (string, error) {
 		return "", errors.New("signed url failure")
 	}
 

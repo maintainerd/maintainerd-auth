@@ -164,7 +164,7 @@ func (h *RegisterHandler) RegisterInvitePublic(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	if _, err := signedurl.ValidateSignedURL(r.URL.Query()); err != nil {
+	if _, err := signedurl.ValidateSignedURL(signedurl.PurposeInvite, r.URL.Query()); err != nil {
 		resp.ValidationError(w, err)
 		return
 	}

@@ -143,7 +143,7 @@ func TestMagicLinkService_RemainingBranches(t *testing.T) {
 
 	t.Run("signed url generation error", func(t *testing.T) {
 		orig := signedurl.GenerateSignedURL
-		signedurl.GenerateSignedURL = func(string, map[string]string, time.Duration) (string, error) {
+		signedurl.GenerateSignedURL = func(string, string, map[string]string, time.Duration) (string, error) {
 			return "", errors.New("signed url error")
 		}
 		t.Cleanup(func() { signedurl.GenerateSignedURL = orig })

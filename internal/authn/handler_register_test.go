@@ -119,7 +119,7 @@ func TestRegisterHandler_RegisterPublic_Success(t *testing.T) {
 
 func testInvitePublicURL(clientID, inviteToken string) string {
 	params := map[string]string{"client_id": clientID, "invite_token": inviteToken}
-	u, _ := signedurl.GenerateSignedURL("/public/register/invite", params, time.Hour)
+	u, _ := signedurl.GenerateSignedURL(signedurl.PurposeInvite, "/public/register/invite", params, time.Hour)
 	parsed, _ := url.Parse(u)
 	return "/public/register/invite?" + parsed.RawQuery
 }

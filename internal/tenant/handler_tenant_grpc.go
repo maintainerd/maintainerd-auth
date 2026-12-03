@@ -282,21 +282,20 @@ func (h *TenantGRPCHandler) DeleteTenant(ctx context.Context, req *authv1.Delete
 	if err != nil {
 		return nil, err
 	}
-	// Parity with the HTTP handler (handler_tenant.go Delete): only root IT
-	// deletes, only another tenant, through the cross-tenant rule.
+	// Parity with the HTTP handler (handler_tenant.go Delete).
 	target, err := h.tenantService.GetByUUID(ctx, tenantUUID)
+	if err == nil && target == nil {
+		err = apperror.NewNotFound("tenant not found")
+	}
 	if err != nil {
-		return nil, apperror.ToGRPCError(err)
-	}
-	if scope := tenancy.FromContext(ctx); target == nil || scope == nil || target.TenantID == scope.ActorTenant {
-		return nil, apperror.ToGRPCError(apperror.NewForbidden("only members of the system tenant can delete tenants"))
-	}
-	if _, err := middleware.AuthorizeCrossTenant(ctx, middleware.GRPCCallAction(ctx), target.TenantID); err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
 	actorUserID, err := grpcActorUserID(ctx, "tenant deletion")
 	if err != nil {
 		return nil, err
+	}
+	if ctx, err = authorizeTenantDelete(ctx, h.tenantMemberService, middleware.GRPCCallAction(ctx), target, actorUserID, req.GetConfirmName()); err != nil {
+		return nil, apperror.ToGRPCError(err)
 	}
 	tenant, err := h.tenantService.DeleteByUUID(ctx, tenantUUID, actorUserID)
 	if err != nil {

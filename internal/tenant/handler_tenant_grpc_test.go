@@ -263,7 +263,7 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 		// The actor now comes from the token; the body's actor_user_uuid is
 		// ignored, so a spoofed one cannot stand in for a real principal.
 		sysUserCtx := middleware.WithGRPCCallAuthorizer(grpcAuthCtx(sysTID, 7), middleware.GRPCCallAuthorizer{Action: "tenant:delete"})
-		deleteResp, err := h.DeleteTenant(sysUserCtx, &authv1.DeleteTenantRequest{TenantId: tenantUUID.String(), ActorUserId: uuid.New().String()})
+		deleteResp, err := h.DeleteTenant(sysUserCtx, &authv1.DeleteTenantRequest{TenantId: tenantUUID.String(), ActorUserId: uuid.New().String(), ConfirmName: sample.Name})
 		require.NoError(t, err)
 		assert.Equal(t, sample.Name, deleteResp.Tenant.Name)
 
@@ -334,8 +334,18 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 		assert.Equal(t, codes.Internal, status.Code(err))
 		_, err = errHandler.SetTenantStatus(sysCtx, &authv1.SetTenantStatusRequest{TenantId: tenantUUID.String(), Status: shared.StatusActive})
 		assert.Equal(t, codes.Internal, status.Code(err))
-		_, err = errHandler.DeleteTenant(sysUserCtx, &authv1.DeleteTenantRequest{TenantId: tenantUUID.String()})
+		_, err = errHandler.DeleteTenant(sysUserCtx, &authv1.DeleteTenantRequest{TenantId: tenantUUID.String(), ConfirmName: sample.Name})
 		assert.Equal(t, codes.Internal, status.Code(err))
+
+		// MTN-008: the owner deletes its own tenant with the typed confirmation; a
+		// member does not, and a wrong confirmation is refused.
+		ownerDelCtx := middleware.WithGRPCCallAuthorizer(regularCtx, middleware.GRPCCallAuthorizer{Action: "tenant:delete"})
+		_, err = memberH.DeleteTenant(ownerDelCtx, &authv1.DeleteTenantRequest{TenantId: tenantUUID.String(), ConfirmName: sample.Name})
+		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		_, err = ownerH.DeleteTenant(ownerDelCtx, &authv1.DeleteTenantRequest{TenantId: tenantUUID.String(), ConfirmName: "wrong"})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
+		_, err = ownerH.DeleteTenant(ownerDelCtx, &authv1.DeleteTenantRequest{TenantId: tenantUUID.String(), ConfirmName: sample.Name})
+		require.NoError(t, err)
 	})
 }
 

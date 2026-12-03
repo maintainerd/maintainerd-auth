@@ -869,12 +869,13 @@ func TestTenantHandler_Delete(t *testing.T) {
 			return &TenantServiceDataResult{TenantID: tenantID}, nil
 		}}
 	}
-	del := func(ts *mockTenantService) int {
-		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
+	delAs := func(ts *mockTenantService, ms *mockTenantMemberService, confirm string) int {
+		r := withTenantAndUser(withChiParam(jsonReq(t, http.MethodDelete, "/", map[string]any{"confirm_name": confirm}), "tenant_uuid", testResourceUUID.String()))
 		w := httptest.NewRecorder()
-		newTenantHandler(ts, nil).Delete(w, r)
+		newTenantHandler(ts, ms).Delete(w, r)
 		return w.Code
 	}
+	del := func(ts *mockTenantService) int { return delAs(ts, nil, "other") }
 
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String())
@@ -887,6 +888,13 @@ func TestTenantHandler_Delete(t *testing.T) {
 		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", "bad"))
 		w := httptest.NewRecorder()
 		newTenantHandler(nil, nil).Delete(w, r)
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+
+	t.Run("missing body returns 400", func(t *testing.T) {
+		r := withTenantAndUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "tenant_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		newTenantHandler(rootSvc(), nil).Delete(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -910,10 +918,35 @@ func TestTenantHandler_Delete(t *testing.T) {
 		assert.Equal(t, http.StatusNotFound, del(ts), "answered like a missing tenant (TST-013)")
 	})
 
-	t.Run("a tenant cannot delete itself", func(t *testing.T) {
+	// MTN-008: the owner deletes its own tenant; a member holding tenant:delete
+	// does not.
+	t.Run("a member cannot delete its own tenant", func(t *testing.T) {
 		ts := rootSvc()
 		ts.getByUUIDFn = currentTenant
-		assert.Equal(t, http.StatusForbidden, del(ts))
+		ms := &mockTenantMemberService{isTenantOwnerFn: func(int64, int64) (bool, error) { return false, nil }}
+		assert.Equal(t, http.StatusForbidden, delAs(ts, ms, "current"))
+	})
+
+	t.Run("the owner deletes its own tenant", func(t *testing.T) {
+		ts := rootSvc()
+		ts.getByUUIDFn = currentTenant
+		deleted := 0
+		ts.deleteByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
+			deleted++
+			return &TenantServiceDataResult{TenantID: 1, Name: "current"}, nil
+		}
+		assert.Equal(t, http.StatusOK, delAs(ts, &mockTenantMemberService{}, "current"))
+		assert.Equal(t, 1, deleted)
+	})
+
+	t.Run("a wrong confirmation is refused before deleting", func(t *testing.T) {
+		ts := rootSvc()
+		ts.getByUUIDFn = currentTenant
+		ts.deleteByUUIDFn = func(uuid.UUID) (*TenantServiceDataResult, error) {
+			t.Fatal("must not delete")
+			return nil, nil
+		}
+		assert.Equal(t, http.StatusBadRequest, delAs(ts, &mockTenantMemberService{}, "Current"))
 	})
 
 	// The service refuses the system tenant (refuseSystemTenantChange), so REST

@@ -352,3 +352,10 @@ func repoRoot(t *testing.T) string {
 		dir = parent
 	}
 }
+
+// MTN-008: a regular tenant's owner (its super-admin) may delete the tenant, so
+// tenant:delete reaches regular tenants; creating tenants stays root-only.
+func TestTenantDeleteReachesRegularTenants(t *testing.T) {
+	assert.True(t, isSeedableForTenant("tenant:delete", false))
+	assert.False(t, isSeedableForTenant("tenant:create", false))
+}

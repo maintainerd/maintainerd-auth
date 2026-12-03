@@ -143,6 +143,8 @@ message SetTenantStatusResponse {
 message DeleteTenantRequest {
   string tenant_id = 1;
   string actor_user_id = 2;
+  // The tenant's name (slug), typed again to confirm the deletion (MTN-008).
+  string confirm_name = 3;
 }
 
 message DeleteTenantResponse {

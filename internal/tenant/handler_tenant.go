@@ -608,8 +608,12 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Only root IT deletes, and only another tenant: the cross-tenant rule
-	// with tenant:delete (MTN-004).
+	var req TenantDeleteRequestDTO
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		resp.BadRequestBody(w)
+		return
+	}
+
 	target, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
 	if err == nil && target == nil {
 		err = apperror.NewNotFound("tenant not found")
@@ -618,14 +622,12 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Failed to delete tenant", err)
 		return
 	}
-	if target.TenantID == tenant.ActorTenant {
-		resp.Error(w, http.StatusForbidden, "Access denied", "Only members of the system tenant can delete tenants")
-		return
-	}
-	if _, err := middleware.AuthorizeCrossTenant(r.Context(), "tenant:delete", target.TenantID); err != nil {
+	ctx, err := authorizeTenantDelete(r.Context(), h.tenantMemberService, "tenant:delete", target, auth.User.UserID, req.ConfirmName)
+	if err != nil {
 		resp.HandleServiceError(w, r, "Access denied", err)
 		return
 	}
+	r = r.WithContext(ctx)
 
 	// DeleteByUUID refuses the system tenant (refuseSystemTenantChange), the
 	// same answer gRPC DeleteTenant gives.

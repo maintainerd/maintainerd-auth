@@ -266,6 +266,11 @@ func TestTenantService_DeleteByUUID(t *testing.T) {
 			},
 			setupSQL: func(mock sqlmock.Sqlmock) {
 				mock.ExpectBegin()
+				// MTN-008: every account of the tenant ends at deletion, not at
+				// the purge: users inactive, sessions and refresh tokens revoked.
+				mock.ExpectExec(`UPDATE users SET status = \$1 WHERE tenant_id = \$2`).WithArgs("inactive", int64(1), "inactive").WillReturnResult(sqlmock.NewResult(0, 3))
+				mock.ExpectExec(`UPDATE user_sessions SET revoked_at`).WillReturnResult(sqlmock.NewResult(0, 2))
+				mock.ExpectExec(`UPDATE oauth_refresh_tokens SET is_revoked`).WillReturnResult(sqlmock.NewResult(0, 1))
 				for i := 0; i < cascadeCount; i++ {
 					mock.ExpectExec(".*").WillReturnResult(sqlmock.NewResult(0, 0))
 				}
@@ -772,7 +777,7 @@ func TestTenantService_DeleteByUUID_DeleteError(t *testing.T) {
 	tenantUUID := uuid.New()
 	db, mock := newMockGormDB(t)
 	mock.ExpectBegin()
-	for i := 0; i < 30; i++ {
+	for i := 0; i < 3+30; i++ { // deactivation, then the cascade
 		mock.ExpectExec(".*").WillReturnResult(sqlmock.NewResult(0, 0))
 	}
 	mock.ExpectRollback()

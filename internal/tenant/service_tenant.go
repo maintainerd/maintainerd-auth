@@ -478,7 +478,7 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 		if err := refuseSystemTenantChange(tenant, "delete"); err != nil {
 			return err
 		}
-		// Who may delete is the handlers' cross-tenant rule (MTN-004).
+		// Who may delete is authorizeTenantDelete, shared by REST and gRPC.
 
 		result = toTenantServiceDataResult(tenant)
 		id := tenant.TenantID
@@ -491,6 +491,11 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 			return err
 		}
 
+		if db := tx.Tx(); db != nil {
+			if err := deactivateTenantUsers(db, id); err != nil {
+				return err
+			}
+		}
 		if err := tx.DeleteTenantCascade(ctx, id); err != nil {
 			return err
 		}

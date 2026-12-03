@@ -412,7 +412,7 @@ func TestVerifyOTP(t *testing.T) {
 		}
 		userRepo := &mockUserRepo{
 			findByPhoneFn: func(_ string) (*User, error) {
-				return &User{UserID: 1, Phone: phone, Status: shared.StatusActive, Email: "test@example.com", Username: "testuser"}, nil
+				return &User{UserID: 1, Phone: phone, Status: shared.StatusActive, IsEmailVerified: true, Email: "test@example.com", Username: "testuser"}, nil
 			},
 		}
 		smsOtpRepo := &mockSMSOtpRepo{
@@ -717,7 +717,7 @@ func TestVerifyOTP_UserIdentityNil(t *testing.T) {
 	}
 	userRepo := &mockUserRepo{
 		findByPhoneFn: func(_ string) (*User, error) {
-			return &User{UserID: 1, Phone: phone, Status: shared.StatusActive}, nil
+			return &User{UserID: 1, Phone: phone, Status: shared.StatusActive, IsEmailVerified: true}, nil
 		},
 	}
 	smsOtpRepo := &mockSMSOtpRepo{
@@ -770,7 +770,7 @@ func TestVerifyOTP_WithSession(t *testing.T) {
 	}
 	userRepo := &mockUserRepo{
 		findByPhoneFn: func(_ string) (*User, error) {
-			return &User{UserID: 1, UserUUID: uuid.New(), Phone: phone, Status: shared.StatusActive, Email: "test@example.com", Username: "testuser"}, nil
+			return &User{UserID: 1, UserUUID: uuid.New(), Phone: phone, Status: shared.StatusActive, IsEmailVerified: true, Email: "test@example.com", Username: "testuser"}, nil
 		},
 	}
 	smsOtpRepo := &mockSMSOtpRepo{
@@ -831,7 +831,7 @@ func TestVerifyOTP_EnforceConcurrentLimitError(t *testing.T) {
 	}
 	userRepo := &mockUserRepo{
 		findByPhoneFn: func(_ string) (*User, error) {
-			return &User{UserID: 1, UserUUID: uuid.New(), Phone: phone, Status: shared.StatusActive, Email: "test@example.com", Username: "testuser"}, nil
+			return &User{UserID: 1, UserUUID: uuid.New(), Phone: phone, Status: shared.StatusActive, IsEmailVerified: true, Email: "test@example.com", Username: "testuser"}, nil
 		},
 	}
 	smsOtpRepo := &mockSMSOtpRepo{
@@ -885,7 +885,7 @@ func TestVerifyOTP_CreateSessionError(t *testing.T) {
 	}
 	userRepo := &mockUserRepo{
 		findByPhoneFn: func(_ string) (*User, error) {
-			return &User{UserID: 1, UserUUID: uuid.New(), Phone: phone, Status: shared.StatusActive, Email: "test@example.com", Username: "testuser"}, nil
+			return &User{UserID: 1, UserUUID: uuid.New(), Phone: phone, Status: shared.StatusActive, IsEmailVerified: true, Email: "test@example.com", Username: "testuser"}, nil
 		},
 	}
 	smsOtpRepo := &mockSMSOtpRepo{
@@ -941,7 +941,7 @@ func TestVerifyOTP_GenerateTokenSetError(t *testing.T) {
 	}
 	userRepo := &mockUserRepo{
 		findByPhoneFn: func(_ string) (*User, error) {
-			return &User{UserID: 1, UserUUID: uuid.New(), Phone: phone, Status: shared.StatusActive, Email: "test@example.com", Username: "testuser"}, nil
+			return &User{UserID: 1, UserUUID: uuid.New(), Phone: phone, Status: shared.StatusActive, IsEmailVerified: true, Email: "test@example.com", Username: "testuser"}, nil
 		},
 	}
 	smsOtpRepo := &mockSMSOtpRepo{
@@ -966,3 +966,53 @@ func TestVerifyOTP_GenerateTokenSetError(t *testing.T) {
 type stubSMSProvider struct{}
 
 func (stubSMSProvider) Send(context.Context, string, string) error { return nil }
+
+// AUN-016: an unverified phone is trusted for SMS login only on an account whose
+// email is already verified (Cognito model). A registrant who attached their own
+// phone to an unproven email must get no tokens.
+func TestVerifyOTP_UnverifiedPhoneRequiresVerifiedEmail(t *testing.T) {
+	phone := "+1234567890"
+	clientID := "test-client"
+	otp := "123456"
+
+	run := func(t *testing.T, user User, commit bool) (*LoginResponseDTO, error) {
+		initTestJWTKeysService(t)
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		if commit {
+			mock.ExpectCommit()
+		} else {
+			mock.ExpectRollback()
+		}
+		userRepo := &mockUserRepo{findByPhoneFn: func(string) (*User, error) { u := user; return &u, nil }}
+		smsOtpRepo := &mockSMSOtpRepo{findValidByPhoneFn: func(string) (*notifier.UserOTP, error) {
+			return &notifier.UserOTP{UserOTPID: 1, OTPHash: crypto.HashAuthorizationCode(otp)}, nil
+		}}
+		clientRepo := &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }}
+		identityRepo := &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-123"}, nil }}
+		idpRepo := &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }}
+		svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, identityRepo, idpRepo, &mockAuthEventService{}, jwt.Minter{})
+		resp, err := svc.VerifyOTP(context.Background(), phone, otp, &clientID, nil)
+		assert.NoError(t, mock.ExpectationsWereMet())
+		return resp, err
+	}
+
+	t.Run("unverified phone and unverified email is refused generically", func(t *testing.T) {
+		resp, err := run(t, User{UserID: 1, Phone: phone, Status: shared.StatusActive, Email: "victim@example.com"}, false)
+		require.Error(t, err)
+		assert.Nil(t, resp)
+		assert.Contains(t, err.Error(), "invalid phone or OTP")
+	})
+
+	t.Run("unverified phone on an email-verified account signs in", func(t *testing.T) {
+		resp, err := run(t, User{UserID: 1, Phone: phone, Status: shared.StatusActive, Email: "a@example.com", IsEmailVerified: true}, true)
+		require.NoError(t, err)
+		assert.NotEmpty(t, resp.AccessToken)
+	})
+
+	t.Run("verified phone signs in without a verified email", func(t *testing.T) {
+		resp, err := run(t, User{UserID: 1, Phone: phone, Status: shared.StatusActive, IsPhoneVerified: true}, true)
+		require.NoError(t, err)
+		assert.NotEmpty(t, resp.AccessToken)
+	})
+}

@@ -73,7 +73,7 @@ func (r *workloadIdentityFederationRepository) WithTx(tx *gorm.DB) WorkloadIdent
 func (r *workloadIdentityFederationRepository) FindByUUIDAndTenantID(federationUUID uuid.UUID, tenantID int64) (*WorkloadIdentityFederation, error) {
 	var federation WorkloadIdentityFederation
 	err := r.DB().
-		Where("workload_identity_federation_uuid = ? AND tenant_id = ?", federationUUID, tenantID).
+		Where("workload_identity_federation_uuid = ?", federationUUID).Scopes(database.TenantScope(tenantID)).
 		First(&federation).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -91,7 +91,7 @@ func (r *workloadIdentityFederationRepository) FindPaginated(filter WorkloadIden
 	}
 
 	query := r.DB().Model(&WorkloadIdentityFederation{}).
-		Where("tenant_id = ?", *filter.TenantID)
+		Scopes(database.TenantScope(*filter.TenantID))
 
 	query = database.ApplyILike(query, "name", filter.Name)
 	if filter.IsActive != nil {

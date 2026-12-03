@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // WorkloadIdentityFederationHandler handles HTTP requests for workload identity
@@ -69,7 +70,7 @@ func auditChanges(d *WorkloadIdentityFederationServiceDataResult) string {
 //
 // GET /workload-identity-federations
 func (h *WorkloadIdentityFederationHandler) GetAll(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -130,7 +131,7 @@ func (h *WorkloadIdentityFederationHandler) GetAll(w http.ResponseWriter, r *htt
 //
 // GET /workload-identity-federations/{workload_identity_federation_uuid}
 func (h *WorkloadIdentityFederationHandler) Get(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -156,7 +157,8 @@ func (h *WorkloadIdentityFederationHandler) Get(w http.ResponseWriter, r *http.R
 // POST /workload-identity-federations
 func (h *WorkloadIdentityFederationHandler) Create(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
 	}
@@ -184,7 +186,7 @@ func (h *WorkloadIdentityFederationHandler) Create(w http.ResponseWriter, r *htt
 		return
 	}
 
-	result, err := h.service.Create(r.Context(), auth.Tenant.TenantID, WorkloadIdentityFederationCreateInput{
+	result, err := h.service.Create(r.Context(), tenant.TenantID, WorkloadIdentityFederationCreateInput{
 		ClientUUID:       clientUUID,
 		Name:             req.Name,
 		Description:      req.Description,
@@ -198,12 +200,12 @@ func (h *WorkloadIdentityFederationHandler) Create(w http.ResponseWriter, r *htt
 		ActorUserID:      actorUserID(auth),
 	})
 	if err != nil {
-		h.logAudit(r, auth.Tenant.TenantID, actorUserID(auth), "create", req.Name, nil, "", "failure")
+		h.logAudit(r, tenant.TenantID, actorUserID(auth), "create", req.Name, nil, "", "failure")
 		resp.HandleServiceError(w, r, "Failed to create workload identity federation", err)
 		return
 	}
 
-	h.logAudit(r, auth.Tenant.TenantID, actorUserID(auth), "create",
+	h.logAudit(r, tenant.TenantID, actorUserID(auth), "create",
 		result.WorkloadIdentityFederationUUID.String(), &result.WorkloadIdentityFederationUUID,
 		auditChanges(result), "success")
 
@@ -215,7 +217,8 @@ func (h *WorkloadIdentityFederationHandler) Create(w http.ResponseWriter, r *htt
 // PUT /workload-identity-federations/{workload_identity_federation_uuid}
 func (h *WorkloadIdentityFederationHandler) Update(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
 	}
@@ -242,7 +245,7 @@ func (h *WorkloadIdentityFederationHandler) Update(w http.ResponseWriter, r *htt
 		return
 	}
 
-	result, err := h.service.Update(r.Context(), auth.Tenant.TenantID, federationUUID, WorkloadIdentityFederationUpdateInput{
+	result, err := h.service.Update(r.Context(), tenant.TenantID, federationUUID, WorkloadIdentityFederationUpdateInput{
 		Name:             req.Name,
 		Description:      req.Description,
 		IssuerURL:        req.IssuerURL,
@@ -255,13 +258,13 @@ func (h *WorkloadIdentityFederationHandler) Update(w http.ResponseWriter, r *htt
 		ActorUserID:      actorUserID(auth),
 	})
 	if err != nil {
-		h.logAudit(r, auth.Tenant.TenantID, actorUserID(auth), "update",
+		h.logAudit(r, tenant.TenantID, actorUserID(auth), "update",
 			federationUUID.String(), &federationUUID, "", "failure")
 		resp.HandleServiceError(w, r, "Failed to update workload identity federation", err)
 		return
 	}
 
-	h.logAudit(r, auth.Tenant.TenantID, actorUserID(auth), "update",
+	h.logAudit(r, tenant.TenantID, actorUserID(auth), "update",
 		federationUUID.String(), &federationUUID, auditChanges(result), "success")
 
 	resp.Success(w, toResponseDTO(*result), "Workload identity federation updated successfully")
@@ -272,7 +275,8 @@ func (h *WorkloadIdentityFederationHandler) Update(w http.ResponseWriter, r *htt
 // DELETE /workload-identity-federations/{workload_identity_federation_uuid}
 func (h *WorkloadIdentityFederationHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
 	}
@@ -282,8 +286,6 @@ func (h *WorkloadIdentityFederationHandler) Delete(w http.ResponseWriter, r *htt
 		resp.Error(w, http.StatusUnauthorized, "User not found in context")
 		return
 	}
-	tenant := auth.Tenant
-
 	federationUUID, err := uuid.Parse(chi.URLParam(r, "workload_identity_federation_uuid"))
 	if err != nil {
 		resp.Error(w, http.StatusBadRequest, "Invalid workload identity federation UUID")

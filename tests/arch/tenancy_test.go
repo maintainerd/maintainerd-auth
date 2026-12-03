@@ -149,11 +149,11 @@ func TestTenantOwnedRepositoriesUseTenantScope(t *testing.T) {
 		}
 	}
 	allowed := make([]string, 0, len(repositoryUnscopedAllowList))
-	for k, reason := range repositoryUnscopedAllowList {
-		if strings.TrimSpace(reason) == "" {
-			t.Errorf("R3 allow-list entry %q has no reason", k)
+	for _, u := range repositoryUnscopedAllowList {
+		if strings.TrimSpace(u.reason) == "" {
+			t.Errorf("R3 allow-list entry %q has no reason", u.method)
 		}
-		allowed = append(allowed, k)
+		allowed = append(allowed, u.method)
 	}
 	ratchet(t, "MTN-005 R3 tenant-owned repositories use database.TenantScope", got, allowed)
 }
@@ -173,6 +173,9 @@ func tableNameOf(fn *ast.FuncDecl) string {
 	}
 	return strings.Trim(lit.Value, "`\"")
 }
+
+// unscoped is one allowlisted repository method and why it needs no tenant.
+type unscoped struct{ method, reason string }
 
 // recvType is the receiver's type name, pointer or not.
 func recvType(fn *ast.FuncDecl) string {

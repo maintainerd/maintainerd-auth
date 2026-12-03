@@ -754,7 +754,7 @@ func (m *mockAPIService) Create(_ context.Context, tenantID int64, name, display
 	}
 	return &APIServiceDataResult{}, nil
 }
-func (m *mockAPIService) Update(_ context.Context, id uuid.UUID, tenantID int64, name, displayName, description, status, serviceUUID string) (*APIServiceDataResult, error) {
+func (m *mockAPIService) Update(_ context.Context, id uuid.UUID, tenantID int64, name, displayName, description, status, serviceUUID string, _ *bool) (*APIServiceDataResult, error) {
 	if m.updateFn != nil {
 		return m.updateFn(id, tenantID, name, displayName, description, status, serviceUUID)
 	}

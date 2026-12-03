@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS apis (
     identifier      VARCHAR(512) NOT NULL,
     status          VARCHAR(20) NOT NULL DEFAULT 'inactive' CHECK (status IN ('active', 'inactive')),
     is_system       BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Auth0's "Add Permissions in the Access Token": when true, a user token
+    -- addressed to this API carries the user's permissions on it (OAU-027).
+    include_permissions_in_token BOOLEAN NOT NULL DEFAULT TRUE,
     created_by      BIGINT,
     updated_by      BIGINT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),

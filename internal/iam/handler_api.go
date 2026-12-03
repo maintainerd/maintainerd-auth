@@ -225,7 +225,7 @@ func (h *APIHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	api, err := h.apiService.Update(r.Context(), apiUUID, tenant.TenantID, req.Name, req.DisplayName, req.Description, req.Status, req.ServiceUUID)
+	api, err := h.apiService.Update(r.Context(), apiUUID, tenant.TenantID, req.Name, req.DisplayName, req.Description, req.Status, req.ServiceUUID, req.IncludePermissionsInToken)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update API", err)
 		return
@@ -328,6 +328,8 @@ func toAPIResponseDTO(r APIServiceDataResult) APIResponseDTO {
 		IsSystem:    r.IsSystem,
 		CreatedAt:   r.CreatedAt,
 		UpdatedAt:   r.UpdatedAt,
+		// Only on the API's own responses; nested API summaries omit it.
+		IncludePermissionsInToken: &r.IncludePermissionsInToken,
 	}
 
 	if r.Service != nil {

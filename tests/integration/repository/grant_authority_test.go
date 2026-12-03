@@ -3,6 +3,7 @@
 package repository_test
 
 import (
+	"context"
 	"sort"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/maintainerd/maintainerd-auth/internal/client"
+	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -95,4 +97,27 @@ func TestGrantAuthority_ActorAndRolePermissions(t *testing.T) {
 		assert.Equal(t, []string{"held:read", "other-api:write", "parked:write"}, names(got),
 			"an inactive permission is still attached and must count; only a deleted one is gone")
 	})
+}
+
+// OAU-027: the `permissions` claim of a user token follows the API's
+// "add permissions to the access token" switch.
+func TestPermissionNamesForAudience_FollowsTheAPISwitch(t *testing.T) {
+	a := seedTenant(t)
+	exec := func(sql string, args ...any) { t.Helper(); require.NoError(t, env.DB.Exec(sql, args...).Error, sql) }
+	exec(`UPDATE apis SET status = 'active' WHERE api_id = ?`, a.api)
+	exec(`UPDATE permissions SET status = 'active' WHERE permission_id = ?`, a.perm)
+	exec(`UPDATE roles SET status = 'active' WHERE role_id = ?`, a.role)
+	exec(`INSERT INTO role_permissions (role_permission_uuid, tenant_id, role_id, permission_id) VALUES (gen_random_uuid(), ?, ?, ?)`, a.tenant, a.role, a.perm)
+	exec(`INSERT INTO user_roles (user_role_uuid, tenant_id, user_id, role_id) VALUES (gen_random_uuid(), ?, ?, ?)`, a.tenant, a.user, a.role)
+	var audience string
+	require.NoError(t, env.DB.Raw(`SELECT identifier FROM apis WHERE api_id = ?`, a.api).Scan(&audience).Error)
+
+	got, err := oauth.PermissionNamesForAudience(context.Background(), env.DB, a.user, a.tenant, a.client, audience)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"p:read"}, got, "a new API includes permissions by default")
+
+	exec(`UPDATE apis SET include_permissions_in_token = FALSE WHERE api_id = ?`, a.api)
+	got, err = oauth.PermissionNamesForAudience(context.Background(), env.DB, a.user, a.tenant, a.client, audience)
+	require.NoError(t, err)
+	assert.Empty(t, got, "switched off: no permissions claim")
 }

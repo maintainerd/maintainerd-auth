@@ -23,8 +23,10 @@ type APIServiceDataResult struct {
 	Service     *ServiceServiceDataResult
 	Status      string
 	IsSystem    bool
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// IncludePermissionsInToken: see API.IncludePermissionsInToken.
+	IncludePermissionsInToken bool
+	CreatedAt                 time.Time
+	UpdatedAt                 time.Time
 }
 
 type APIServiceGetFilter struct {
@@ -55,7 +57,7 @@ type APIService interface {
 	GetServiceIDByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (int64, error)
 	// Create registers an API. identifier is its audience; empty generates a URN.
 	Create(ctx context.Context, tenantID int64, name string, displayName string, description string, status string, isSystem bool, serviceUUID string, identifier string) (*APIServiceDataResult, error)
-	Update(ctx context.Context, apiUUID uuid.UUID, tenantID int64, name string, displayName string, description string, status string, serviceUUID string) (*APIServiceDataResult, error)
+	Update(ctx context.Context, apiUUID uuid.UUID, tenantID int64, name string, displayName string, description string, status string, serviceUUID string, includePermissionsInToken *bool) (*APIServiceDataResult, error)
 	SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64, status string) (*APIServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*APIServiceDataResult, error)
 }
@@ -270,7 +272,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 	return toAPIServiceDataResult(createdAPI), nil
 }
 
-func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int64, name string, displayName string, description string, status string, serviceUUID string) (*APIServiceDataResult, error) {
+func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int64, name string, displayName string, description string, status string, serviceUUID string, includePermissionsInToken *bool) (*APIServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "api.update")
 	defer span.End()
 	span.SetAttributes(
@@ -341,6 +343,9 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		api.DisplayName = displayName
 		api.Description = description
 		api.Status = status
+		if includePermissionsInToken != nil {
+			api.IncludePermissionsInToken = *includePermissionsInToken
+		}
 		api.ServiceID = service.ServiceID // Update the service assignment
 		// api.Service is the association preloaded when the API was fetched. Moving
 		// only the FK left it pointing at the OLD service, and the handler serialises
@@ -503,15 +508,16 @@ func toAPIServiceDataResult(api *API) *APIServiceDataResult {
 	}
 
 	result := &APIServiceDataResult{
-		APIUUID:     api.APIUUID,
-		Name:        api.Name,
-		DisplayName: api.DisplayName,
-		Description: api.Description,
-		Identifier:  api.Identifier,
-		Status:      api.Status,
-		IsSystem:    api.IsSystem,
-		CreatedAt:   api.CreatedAt,
-		UpdatedAt:   api.UpdatedAt,
+		APIUUID:                   api.APIUUID,
+		Name:                      api.Name,
+		DisplayName:               api.DisplayName,
+		Description:               api.Description,
+		Identifier:                api.Identifier,
+		Status:                    api.Status,
+		IsSystem:                  api.IsSystem,
+		IncludePermissionsInToken: api.IncludePermissionsInToken,
+		CreatedAt:                 api.CreatedAt,
+		UpdatedAt:                 api.UpdatedAt,
 	}
 
 	if api.Service != nil {

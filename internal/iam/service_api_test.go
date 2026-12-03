@@ -459,7 +459,7 @@ func TestAPIService_Update(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) { return nil, nil },
 		}
 		svc := NewAPIService(db, apiRepo, &mockServiceRepo{})
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -474,7 +474,7 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, &mockServiceRepo{})
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 	})
 
@@ -488,7 +488,7 @@ func TestAPIService_Update(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) { return api, nil },
 		}
 		svc := NewAPIService(db, apiRepo, &mockServiceRepo{})
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system API")
 	})
@@ -503,7 +503,7 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, &mockServiceRepo{})
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", "bad-uuid")
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", "bad-uuid", nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid service UUID")
 	})
@@ -521,7 +521,7 @@ func TestAPIService_Update(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
 	})
@@ -542,7 +542,7 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found or access denied")
 	})
@@ -566,7 +566,7 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "new-name", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "new-name", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
 	})
@@ -589,7 +589,7 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "old", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "old", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save failed")
 	})
@@ -608,10 +608,38 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		result, err := svc.Update(context.Background(), apiUUID, tenantID, "old", "New Display", "desc", "active", serviceUUID)
+		result, err := svc.Update(context.Background(), apiUUID, tenantID, "old", "New Display", "desc", "active", serviceUUID, nil)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("the permissions-in-token switch is saved; absent leaves it unchanged (OAU-027)", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		api := newAPI(1, "old", tenantID)
+		api.IncludePermissionsInToken = true
+		var saved []bool
+		apiRepo := &mockAPIRepo{
+			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) { return api, nil },
+			createOrUpdateFn:        func(a *API) (*API, error) { saved = append(saved, a.IncludePermissionsInToken); return a, nil },
+		}
+		svcRepo := &mockServiceRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+				return &Service{ServiceID: 5, TenantID: tenantID}, nil
+			},
+		}
+		svc := NewAPIService(db, apiRepo, svcRepo)
+		off := false
+		result, err := svc.Update(context.Background(), apiUUID, tenantID, "old", "d", "desc", "active", serviceUUID, &off)
+		require.NoError(t, err)
+		assert.False(t, result.IncludePermissionsInToken)
+		_, err = svc.Update(context.Background(), apiUUID, tenantID, "old", "d", "desc", "active", serviceUUID, nil)
+		require.NoError(t, err)
+		assert.Equal(t, []bool{false, false}, saved)
 	})
 
 	// IAM-003: names are unique per service, so moving an API whose permission
@@ -636,7 +664,7 @@ func TestAPIService_Update(t *testing.T) {
 				return &Service{ServiceID: 9, TenantID: tenantID}, nil
 			},
 		}
-		_, err := NewAPIService(db, apiRepo, svcRepo).Update(context.Background(), apiUUID, tenantID, "old", "d", "desc", "active", serviceUUID)
+		_, err := NewAPIService(db, apiRepo, svcRepo).Update(context.Background(), apiUUID, tenantID, "old", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already defines a permission")
 		assert.Equal(t, int64(9), gotService)
@@ -662,7 +690,7 @@ func TestAPIService_Update(t *testing.T) {
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
 
-		result, err := svc.Update(context.Background(), apiUUID, tenantID, "old", "New Display", "desc", "active", newService.ServiceUUID.String())
+		result, err := svc.Update(context.Background(), apiUUID, tenantID, "old", "New Display", "desc", "active", newService.ServiceUUID.String(), nil)
 
 		require.NoError(t, err)
 		assert.Equal(t, newService.ServiceID, api.ServiceID)
@@ -687,7 +715,7 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
 	})
@@ -708,7 +736,7 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found or access denied")
 	})
@@ -731,7 +759,7 @@ func TestAPIService_Update(t *testing.T) {
 			},
 		}
 		svc := NewAPIService(db, apiRepo, svcRepo)
-		_, err := svc.Update(context.Background(), apiUUID, tenantID, "new-name", "d", "desc", "active", serviceUUID)
+		_, err := svc.Update(context.Background(), apiUUID, tenantID, "new-name", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "name lookup err")
 	})

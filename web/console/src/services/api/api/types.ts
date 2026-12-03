@@ -28,6 +28,8 @@ export type Api = {
   service?: Service
   status: ApiStatus
   is_system: boolean
+  /** User access tokens for this API carry the user's `permissions` (OAU-027). */
+  include_permissions_in_token?: boolean
   created_at: string
   updated_at: string
 }
@@ -80,6 +82,7 @@ export interface UpdateApiRequest {
   description: string
   status: ApiStatus
   service_id: string
+  include_permissions_in_token?: boolean
 }
 
 /**

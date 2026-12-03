@@ -15,7 +15,8 @@ coverage:
 # This list MUST stay in sync with the "Folders that do NOT need a unit test"
 # table in docs/contributing/testing.md. They are intentionally untested at the
 # unit level for one of three reasons:
-#   1. Pure wiring / DI  — no branching logic (cmd/server, internal/app, internal/server)
+#   1. Pure wiring / DI  — no branching logic (cmd/server, internal/app). internal/server
+#      is measured: it holds the router authz composition (TST-023 case 2).
 #   2. Generated code    — should not be hand-tested (internal/platform/gen)
 #   3. Infra-dependent   — covered by the integration/e2e tiers instead
 #                          (internal/platform/database[/migration], internal/platform/runner,
@@ -28,7 +29,6 @@ coverage:
 ignore:
   - "cmd/server"
   - "internal/app"
-  - "internal/server"
   - "internal/platform/database"      # also covers internal/platform/database/migration
   - "internal/platform/runner"
   - "internal/platform/gen"

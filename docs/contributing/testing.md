@@ -41,10 +41,13 @@ This document describes how to run, write, and organise tests when contributing 
 These standards are **normative**. A test (or test file) is "done" only when it meets the
 standard for its tier. This section defines *what "done" means*; the living checklist of
 *which* tests still need writing (per package, per endpoint, per repository) is tracked in
-the test-coverage checklist — update the boxes
-there, keep this file as the standard.
+[`docs/planning/test-coverage.md`](../planning/test-coverage.md) — update it there, keep
+this file as the standard.
 
-**Coverage targets.** ≥80% per domain package is the CI floor. Security-critical and
+**Coverage targets.** CI enforces a per-package floor for every package listed in
+`.github/coverage-floors.txt` (the measured value minus one point; see
+[Coverage](#coverage)) plus the 68% total floor. Targets above the floors: 95% for
+security-critical packages, 85% for domain packages. Security-critical and
 pure-logic units target **100% branch coverage**. Throughout this section "100%" means *every
 branch/path of the unit under test* (each `if`/`switch`/`for`/early-return), not just line %.
 
@@ -61,7 +64,6 @@ and verified through the integration/e2e tiers instead:
 |--------|------------------|--------------------|
 | `cmd/server` | Process entrypoint / bootstrap wiring | e2e (server boots) |
 | `internal/app` | DI composition root — only constructs & connects deps | e2e |
-| `internal/server` | HTTP/gRPC transport routing & server setup | e2e + middleware integration |
 | `internal/platform/database` | GORM engine/driver setup (needs a real DB) | repository integration |
 | `internal/platform/database/migration` | Schema migrations | applied by the integration harness |
 | `internal/platform/runner` | Process/worker lifecycle (background loops, signals) | e2e / manual |
@@ -207,8 +209,8 @@ runs setup once (system tenant + admin), `env.Login` signs in through the public
 
 The concrete, living checklist of **which** unit, e2e, and integration tests still need
 writing — per package, per endpoint, per repository, with priorities — is maintained in
-the test-coverage checklist. Update the boxes
-there as you complete work. Keep *this* file as the standard (the "definition of done"
+[`docs/planning/test-coverage.md`](../planning/test-coverage.md). Update it as you
+complete work. Keep *this* file as the standard (the "definition of done"
 each of those boxes must satisfy).
 
 ---
@@ -253,7 +255,9 @@ All commands below are available via `make` or raw `go test`.
 | Run tests for one package     | `go test ./internal/tenant/... -v`                 |
 | Run a single test by name     | `go test ./internal/tenant/... -run TestTenantHandler_Update` |
 | Run integration tests (Docker) | `make test-integration`                           |
-| Run e2e tests                 | `make test-e2e`                                    |
+| Run e2e tests (Docker)        | `make test-e2e`                                    |
+| Fuzz every parser briefly     | `make fuzz-smoke` (`FUZZTIME=1m` to lengthen)      |
+| Check per-package floors      | `go test ./... -coverprofile=c.out && scripts/coverage-floors.sh c.out` |
 
 > **Before every pull request**, run `make test-race` to catch data races that the standard runner will miss.
 
@@ -1048,10 +1052,19 @@ make test-cover        # generates coverage.html
 
 Open `coverage.html` in a browser to see per-line coverage. Red lines are uncovered.
 
-**Target:** every new public function must have at least one test. There is no hard percentage gate, but reviewers will ask for tests on any uncovered public function.
+**Gates (CI `test` job):**
+- the total, generated code excluded, must stay at or above 68%;
+- every package in `.github/coverage-floors.txt` must stay at or above its floor
+  (`scripts/coverage-floors.sh`). A floor is the measured value minus one point of
+  tolerance. Raise it in the PR that raises the coverage; lowering one needs a reason
+  in review.
+
+Every new public function must also have at least one test.
 
 **Paths excluded from coverage** (`codecov.yml`):
-- `cmd/server`, `internal/app`, `internal/server` — pure wiring, no branching logic
+- `cmd/server`, `internal/app` — pure wiring, no branching logic (`internal/server`
+  is measured: it holds the router's authorization composition, pinned by
+  `route_authz_table_test.go`)
 - `internal/platform/gen` — generated code
 - `internal/platform/database`, `internal/platform/runner`, `internal/setup/seeder` — infrastructure-dependent; covered by integration/e2e tiers
 
@@ -1059,35 +1072,33 @@ Open `coverage.html` in a browser to see per-line coverage. Red lines are uncove
 
 ## Integration Tests
 
-Integration tests require a running PostgreSQL database and Redis instance and are **not** run by `go test ./...`.
-
-They live under `tests/integration/` and are gated by a build tag:
+Integration tests run against real Postgres 17 and Redis 7 started by
+testcontainers (Docker is the only prerequisite) and are **not** run by `go test ./...`.
+`tests/integration/harness` boots the stack the way `cmd/server` does: `config.Init`,
+the live migrations, `app.NewApp`, and the production public and internal routers in
+`httptest` servers. Nothing in this tier is a mock; CI fails if it imports
+`go-sqlmock` or `miniredis`.
 
 ```go
 //go:build integration
 
-package repository
+package integration_test
 ```
 
 ### Directory structure
 
 ```
 tests/integration/
-├── repository/          # Repository-layer tests against real Postgres schema
-│   ├── placeholder_test.go
-│   ├── tenant_test.go
-│   └── user_test.go
-├── cache/               # Cache-layer tests against real Redis
-│   └── user_context_test.go
-└── middleware/           # Full middleware chain with real context resolution
-    └── auth_chain_test.go
+├── harness/      # Boot, Bootstrap (setup wizard), Login, StepUp, Do
+├── repository/   # repositories on real Postgres: FKs, tenant scoping, races
+├── cache/        # cache layer on real Redis
+└── *_test.go     # router-level flows, at-rest encryption, log scans, revocation
 ```
 
-Run them explicitly:
+Run them:
 
 ```bash
-docker-compose up -d postgres-db redis-db
-go test -tags integration ./tests/integration/... -v
+make test-integration   # go test -tags integration -p 1 -race ./tests/integration/...
 ```
 
 ### What to test at the integration level
@@ -1101,7 +1112,10 @@ go test -tags integration ./tests/integration/... -v
 
 ## End-to-End Tests
 
-E2E tests require the full HTTP stack running (Postgres, Redis, and the server binary) and are gated by a build tag:
+E2E tests drive the production routers on the same harness the integration tier uses,
+the way clients drive them: a go-oidc + x/oauth2 relying party configured from
+discovery alone, cookie-carrying hosted-login sessions with the CSRF double-submit,
+and plain HTTP for machine flows. They are gated by a build tag:
 
 ```go
 //go:build e2e
@@ -1113,19 +1127,23 @@ package e2e_test
 
 ```
 tests/e2e/
-├── placeholder_test.go
-├── auth_test.go          # Login → JWT → call protected endpoint
-├── tenant_test.go        # Create tenant → list tenants → delete tenant
-├── oauth_flow_test.go    # Full OAuth authorization code grant flow
-└── multi_tenant_test.go  # Cross-tenant isolation at the API level
+├── main_test.go           # boots the harness; each test is its own client IP
+├── helpers_test.go        # agent (cookies + CSRF), registerClient, hostedLogin
+├── rp_oidc_test.go        # code + PKCE via go-oidc, refresh rotation, revocation
+├── token_endpoint_test.go # client_secret_basic/post, private_key_jwt, introspection
+├── web_surface_test.go    # security headers, cookies, CSRF, logout, lockout, sessions
+├── cross_site_test.go     # cross-site SPA CORS, redirect_uri variants, logout, device flow
+└── discovery_test.go      # metadata advertises only what is served
 ```
 
 Run them:
 
 ```bash
-docker-compose up -d
-go test -tags e2e ./tests/e2e/... -v
+make test-e2e
 ```
+
+Never build a router with inline handlers here: CI fails the `e2e` job if
+`tests/e2e` contains `chi.NewRouter(`, `http.HandlerFunc(func` or `httptest.NewServer(`.
 
 ### What to test at the E2E level
 

@@ -1,0 +1,48 @@
+# Per-package unit-coverage floors (TST-023 case 1), checked by scripts/coverage-floors.sh.
+# Measured 2026-12-03 per package (go test -cover); floor = measured, rounded down, minus one point.
+# Ratchet: raise a floor in the PR that raises the coverage. Targets: 95 security, 85 domain.
+# Not listed: wiring, generated and infrastructure packages (app, database, migration, seeder, runner, gen).
+internal/auditlog                        35
+internal/authevent                       72
+internal/authn                           83
+internal/branding                        76
+internal/client                          85
+internal/dashboard                       19
+internal/event                           18
+internal/federation                      53
+internal/iam                             93
+internal/idp                             78
+internal/invite                          43
+internal/mfa                             70
+internal/notifier                        81
+internal/oauth                           79
+internal/platform/apperror               91
+internal/platform/cache                  83
+internal/platform/config                 86
+internal/platform/cookie                 85
+internal/platform/crypto                 88
+internal/platform/dpop                   95
+internal/platform/email                  47
+internal/platform/geoip                  38
+internal/platform/jsonutil               99
+internal/platform/jwt                    90
+internal/platform/logging                75
+internal/platform/middleware             84
+internal/platform/mrn                    97
+internal/platform/pagination             89
+internal/platform/ptr                    99
+internal/platform/response               88
+internal/platform/security               73
+internal/platform/signedurl              96
+internal/platform/sms                    52
+internal/platform/telemetry              51
+internal/platform/valid                  99
+internal/secpolicy                       84
+internal/server                          76
+internal/server/grpctest                 99
+internal/setup                           62
+internal/shared                          75
+internal/tenant                          84
+internal/user                            79
+internal/webhook                         72
+internal/webui                           89

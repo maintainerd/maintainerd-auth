@@ -62,3 +62,26 @@ jobs:
         with:
           name: fuzz-crasher-${{ matrix.target }}
           path: "**/testdata/fuzz/${{ matrix.target }}/"
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Shuffled unit tier (TST-023 case 4, TST-027 case 8): the PR job runs tests
+  # in source order; this run randomises it so order-dependent tests surface.
+  # The seed is printed; reproduce with `go test -shuffle=<seed> ./pkg`.
+  # ─────────────────────────────────────────────────────────────────────────────
+  unit-shuffled:
+    name: Unit tests (shuffled)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run unit tests shuffled, twice
+        run: go test ./... -count=2 -race -shuffle=on -timeout=900s

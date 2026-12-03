@@ -27,7 +27,6 @@ var stepUpExemptions = map[string]string{
 	"POST /api/v1/mfa/webauthn/auth/finish":       "is the step-up itself (passkey factor)",
 	"POST /api/v1/setup/complete":                 "first-run setup, gated by the bootstrap token before any account exists",
 	"POST /api/v1/setup/create_admin":             "first-run setup, as above",
-	"POST /api/v1/setup/create_profile":           "first-run setup, as above",
 	"POST /api/v1/setup/create_tenant":            "first-run setup, as above",
 	"POST /api/v1/setup/register-control-service": "first-run setup, as above",
 	"POST /api/v1/apis/":                          "a new IAM row grants nothing until wired to a role or service; those edges are gated (iam/routes.go)",

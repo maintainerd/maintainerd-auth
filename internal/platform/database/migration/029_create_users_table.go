@@ -68,6 +68,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_username ON users (tenant_id, 
 -- FindByEmailAndTenantID lookups use the same expression, so they hit this index.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, lower(email)) WHERE deleted_at IS NULL AND email IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_tenant_phone ON users (tenant_id, phone) WHERE deleted_at IS NULL AND phone IS NOT NULL;
+-- Substring search (ApplyILike: LOWER(col) LIKE '%x%') cannot use a btree.
+-- pg_trgm is a trusted extension on Postgres 13+, so the database owner can
+-- create it without superuser (DAT-011).
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX IF NOT EXISTS idx_users_username_trgm ON users USING gin (lower(username) gin_trgm_ops) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_users_email_trgm ON users USING gin (lower(email) gin_trgm_ops) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_users_phone_trgm ON users USING gin (lower(phone) gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at);
 CREATE INDEX IF NOT EXISTS idx_users_password_changed_at ON users(password_changed_at)
     WHERE password_changed_at IS NOT NULL;

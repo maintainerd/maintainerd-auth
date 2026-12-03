@@ -220,7 +220,9 @@ func TestOAuthCIBAService_Initiate(t *testing.T) {
 
 		_, oerr := svc.Initiate(ctx, OAuthCIBARequestDTO{LoginHint: "a@b.com"}, OAuthClientCredentials{ClientID: "my-client"})
 		require.NotNil(t, oerr)
-		assert.Equal(t, "invalid_request", oerr.Code)
+		// OAU-009: CIBA Core 1.0 §13 error code.
+		assert.Equal(t, "unknown_user_id", oerr.Code)
+		assert.Equal(t, 400, oerr.StatusCode)
 		assert.Contains(t, oerr.Description, "no user found")
 	})
 

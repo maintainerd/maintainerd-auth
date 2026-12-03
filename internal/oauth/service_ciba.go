@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -121,7 +122,8 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 	if user == nil {
-		return nil, apperror.NewOAuthInvalidRequest("no user found for the provided login_hint")
+		// CIBA Core 1.0 §13: the hint does not identify an end-user.
+		return nil, &apperror.OAuthError{Code: "unknown_user_id", Description: "no user found for the provided login_hint", StatusCode: http.StatusBadRequest}
 	}
 
 	rawAuthReqID, err := crypto.GenerateRandomString(cibaRequestLength)

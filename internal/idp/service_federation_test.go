@@ -2965,7 +2965,7 @@ func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
 			userRepo:         suspended(),
 			sessionService:   sessions,
 		}
-		resolved, err := svc.ResolveBrokerUser(context.Background(), 1, "code", "", "", "https://example.com/cb", 10)
+		resolved, err := svc.ResolveBrokerUser(context.Background(), 1, "code", "", "", "https://example.com/cb", 10, false)
 		assertNotActive(t, err)
 		assert.Nil(t, resolved)
 	})

@@ -271,6 +271,10 @@ func (m *mockLoginService) MagicLinkMFAChallenge(context.Context, *User, *Client
 	return nil, nil
 }
 
+func (m *mockLoginService) FederatedMFAChallenge(context.Context, int64, uuid.UUID, int64) (*LoginResponseDTO, error) {
+	return nil, nil
+}
+
 func (m *mockLoginService) SMSMFAChallenge(context.Context, *User, *Client) (*LoginResponseDTO, error) {
 	return nil, nil
 }

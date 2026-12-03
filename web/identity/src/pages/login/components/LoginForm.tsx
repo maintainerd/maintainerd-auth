@@ -46,6 +46,16 @@ function oauthAuthorizeTargetFromLoginParams(searchParams: URLSearchParams): OAu
   }
 }
 
+// A social sign-in for a tenant or client that requires MFA lands here with the
+// login MFA challenge instead of a session (OAU-006). Verifying it creates the
+// acr=2 session; return_to then resumes the original authorize request.
+function federatedMfaChallengeFromParams(searchParams: URLSearchParams): { token: string; methods: string[]; totpDigits: number } | null {
+  const token = searchParams.get('mfa_challenge')
+  if (!token) return null
+  const methods = (searchParams.get('mfa_methods') ?? '').split(',').filter(Boolean)
+  return { token, methods, totpDigits: searchParams.get('mfa_totp_digits') === '8' ? 8 : 6 }
+}
+
 function providerButtonLabel(connection: OAuthConnection): string {
   const name = connection.display_name || connection.provider || connection.identifier
   return `Continue with ${name}`
@@ -58,7 +68,7 @@ const LoginForm = () => {
   const { getCurrentTenant, bootstrap } = useTenant()
   const { showSuccess } = useToast()
   const [loginError, setLoginError] = useState<string | null>(null)
-  const [mfaChallenge, setMfaChallenge] = useState<{ token: string; methods: string[]; totpDigits: number } | null>(null)
+  const [mfaChallenge, setMfaChallenge] = useState<{ token: string; methods: string[]; totpDigits: number } | null>(() => federatedMfaChallengeFromParams(searchParams))
   const [passwordChange, setPasswordChange] = useState<{ identifier: string; params: ResetPasswordQueryParams } | null>(null)
   const [isSendingMagicLink, setIsSendingMagicLink] = useState(false)
   const [magicLinkSent, setMagicLinkSent] = useState(false)

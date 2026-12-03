@@ -1780,6 +1780,49 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 	})
 }
 
+// OAU-006: a federated login of an MFA-required tenant or client is followed by
+// the login MFA step instead of being refused.
+func TestFederatedMFAChallenge(t *testing.T) {
+	user := &User{UserID: 1, UserUUID: uuid.New(), Status: "active", CreatedAt: time.Now()}
+	newSvc := func(mode string, enrolled []string) *loginService {
+		return &loginService{
+			userRepo: &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return user, nil }},
+			clientRepo: &mockClientRepo{findByUUIDAndTenantIDFn: func(id uuid.UUID, tenantID int64) (*Client, error) {
+				return &Client{ClientID: 7, ClientUUID: id, TenantID: tenantID}, nil
+			}},
+			securitySettingRepo: &mockSecuritySettingRepo{findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
+				return &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON(`{"mode":"` + mode + `"}`)}, nil
+			}},
+			mfaAuthenticator: &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return enrolled, nil }},
+		}
+	}
+
+	t.Run("challenges with the federated first factor even when the tenant mode is optional", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		resp, err := newSvc("optional", []string{"totp"}).FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1)
+		require.NoError(t, err)
+		require.NotNil(t, resp)
+		assert.True(t, resp.MFARequired)
+		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
+		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+		require.NoError(t, err)
+		assert.Equal(t, jwt.AMRFederated, claims["primary_amr"])
+	})
+
+	t.Run("refuses when the user has no second factor", func(t *testing.T) {
+		resp, err := newSvc("enforced", nil).FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1)
+		require.Error(t, err)
+		assert.Nil(t, resp)
+	})
+
+	t.Run("unknown user is refused", func(t *testing.T) {
+		svc := newSvc("enforced", []string{"totp"})
+		svc.userRepo = &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return nil, nil }}
+		_, err := svc.FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1)
+		require.Error(t, err)
+	})
+}
+
 func TestMagicLinkMFAChallenge(t *testing.T) {
 	settingRepo := func(config string) *mockSecuritySettingRepo {
 		return &mockSecuritySettingRepo{

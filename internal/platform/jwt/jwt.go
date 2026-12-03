@@ -1165,6 +1165,7 @@ const (
 	AMRWebAuthn  = "webauthn"
 	AMRSMS       = "sms"
 	AMRMagicLink = "magic_link"
+	AMRFederated = "federated"
 )
 
 // ACRLevel1 is the ACR value for single-factor authentication (password only).

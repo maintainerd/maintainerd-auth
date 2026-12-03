@@ -225,9 +225,24 @@ type AccountLinkVerifier interface {
 
 // BrokerCallbackResolver resolves the maintainerd user for the broker callback
 // by exchanging the upstream provider's authorization code (with PKCE),
-// validating the id_token, and provisioning the user identity.
+// validating the id_token, and provisioning the user identity. mfaPending
+// means the caller runs the login MFA step next, so no session is created.
 type BrokerCallbackResolver interface {
-	ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64) (*BrokerResolvedUser, error)
+	ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error)
+}
+
+// BrokerMFAChallenge is the login MFA challenge issued after a federated
+// sign-in of a tenant or client that requires MFA.
+type BrokerMFAChallenge struct {
+	Token          string
+	AllowedMethods []string
+	TOTPDigits     int
+}
+
+// BrokerMFAChallenger issues that challenge, bound to the app client. Satisfied
+// by an adapter over the authn login service.
+type BrokerMFAChallenger interface {
+	FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*BrokerMFAChallenge, error)
 }
 
 // AccessTokenMinter issues every access token this package hands out. It owns

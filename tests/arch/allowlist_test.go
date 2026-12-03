@@ -130,3 +130,12 @@ var txWithoutContextAllowList = []string{
 	"internal/authevent/repository_event.go",
 	"internal/platform/database/base_repository.go",
 }
+
+// MTN-004: functions that compare a value with the root tenant's id for a
+// data rule, not to decide what the caller may do.
+var rootComparisonAllowList = []string{
+	// A policy may carry MRN resources only when its owning tenant is root.
+	"internal/iam/service_policy.go: ownerIsSystemTenant",
+	// Members are sourced from the root user pool (MTN-006 changes this).
+	"internal/tenant/service_member.go: CreateByUserUUID",
+}

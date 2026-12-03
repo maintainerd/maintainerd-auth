@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -25,6 +26,7 @@ type authenticator struct {
 	digits otp.Digits
 	t0     time.Time
 	next   int // step offset of the next fresh code, starting at -1
+	backup []string
 }
 
 func (a *authenticator) code(t *testing.T, offset int) string {
@@ -74,6 +76,11 @@ func enrolTOTP(t *testing.T, token string) *authenticator {
 	}
 	res = a.do(http.MethodPost, pub("/api/v1/mfa/totp/verify"), token, map[string]string{"code": auth.fresh(t)})
 	require.Equal(t, http.StatusOK, res.status, string(res.body))
+	var codes struct {
+		Codes []string `json:"codes"`
+	}
+	res.decode(t, &codes)
+	auth.backup = codes.Codes
 	return auth
 }
 
@@ -212,5 +219,96 @@ func TestMFA_TOTPLoginAndStepUp(t *testing.T) {
 		assert.False(t, status(), "a fresh step-up resets every factor")
 		res = passwordLogin(t, user, pass)
 		assert.NotContains(t, string(res.body), `"mfa_required":true`, "with no factor left the password signs in again")
+	})
+}
+
+// TestMFA_GuardsAroundFactors (TST-009 cases 3 and 7).
+func TestMFA_GuardsAroundFactors(t *testing.T) {
+	adm, op := admin(t)
+
+	t.Run("case 7: repeated wrong codes lock the factor, and then the right code is refused too", func(t *testing.T) {
+		user, pass := newUser(t, op)
+		res := passwordLogin(t, user, pass)
+		var first struct {
+			AccessToken string `json:"access_token"`
+		}
+		res.decode(t, &first)
+		auth := enrolTOTP(t, first.AccessToken)
+		res = passwordLogin(t, user, pass)
+		var ch struct {
+			MFAChallengeToken string `json:"mfa_challenge_token"`
+		}
+		res.decode(t, &ch)
+		verify := func(code string) response {
+			return newAgent(t).do(http.MethodPost, pub("/api/v1/login/mfa/verify?client_id="+url.QueryEscape(identityClientID(t))), "",
+				map[string]string{"mfa_challenge_token": ch.MFAChallengeToken, "method": "totp", "code": code})
+		}
+		// The per-user TOTP limiter allows 5 failures (security.MaxLoginAttempts);
+		// the login step reports a locked factor as "invalid TOTP code" too, so
+		// the lock is observed by the right code being refused.
+		for i := 0; i < 6; i++ {
+			res := verify(fmt.Sprintf("%06d", 100000+i))
+			require.Equal(t, http.StatusUnauthorized, res.status, string(res.body))
+		}
+		res = verify(auth.fresh(t))
+		assert.NotEqual(t, http.StatusOK, res.status, "a correct code after the lock is refused: %s", res.body)
+		assert.NotContains(t, string(res.body), "access_token")
+	})
+
+	t.Run("case 3: an admin resetting their own MFA needs a fresh step-up (decided)", func(t *testing.T) {
+		var adminUUID string
+		require.NoError(t, env.DB.Raw(`SELECT user_uuid::text FROM users WHERE username = ? AND tenant_id = ?`, adm.Username, adm.TenantID).Scan(&adminUUID).Error)
+		c := accessClaims(t, op)
+		s := func(k string) string { v, _ := c[k].(string); return v }
+		stale, err := jwt.GenerateAccessTokenWithOptions(s("sub"), s("scope"), config.AppPublicHostname, s("aud"),
+			s("client_id"), s("provider_id"), &jwt.AccessTokenOptions{ACR: jwt.ACRLevel2, AMR: []string{"pwd", "otp"},
+				AuthTime: time.Now().Add(-time.Hour), SessionID: s("sid")})
+		require.NoError(t, err)
+		path := internal("/api/v1/mfa/admin/users/" + adminUUID + "/reset")
+		res := newAgent(t).do(http.MethodPost, path, stale, map[string]any{})
+		assert.Equal(t, http.StatusForbidden, res.status, string(res.body))
+		res = newAgent(t).do(http.MethodPost, path, op, map[string]any{})
+		assert.Equal(t, http.StatusOK, res.status, string(res.body))
+	})
+
+	t.Run("case 15: a backup code is single use, hashed at rest, and a refusal tells no count", func(t *testing.T) {
+		user, pass := newUser(t, op)
+		res := passwordLogin(t, user, pass)
+		var first struct {
+			AccessToken string `json:"access_token"`
+		}
+		res.decode(t, &first)
+		auth := enrolTOTP(t, first.AccessToken)
+		require.NotEmpty(t, auth.backup)
+
+		var stored []string
+		require.NoError(t, env.DB.Raw(`SELECT b.code_hash FROM user_mfa_backup_codes b JOIN users u ON u.user_id = b.user_id WHERE u.username = ?`, user).Scan(&stored).Error)
+		require.Len(t, stored, len(auth.backup))
+		for _, h := range stored {
+			assert.NotContains(t, auth.backup, h, "only a hash is stored")
+		}
+
+		login := func(code string) response {
+			res := passwordLogin(t, user, pass)
+			var ch struct {
+				MFAChallengeToken string `json:"mfa_challenge_token"`
+			}
+			res.decode(t, &ch)
+			return newAgent(t).do(http.MethodPost, pub("/api/v1/login/mfa/verify?client_id="+url.QueryEscape(identityClientID(t))), "",
+				map[string]string{"mfa_challenge_token": ch.MFAChallengeToken, "method": "backup_code", "code": code})
+		}
+		wrong := login("not-a-backup-code")
+		assert.Equal(t, http.StatusUnauthorized, wrong.status, string(wrong.body))
+		assert.NotRegexp(t, `\d+ (backup|recovery) codes? (left|remaining)|remaining`, string(wrong.body))
+
+		ok := login(auth.backup[0])
+		require.Equal(t, http.StatusOK, ok.status, string(ok.body))
+		var tok struct {
+			AccessToken string `json:"access_token"`
+		}
+		ok.decode(t, &tok)
+		assert.Equal(t, "2", accessClaims(t, tok.AccessToken)["acr"])
+		again := login(auth.backup[0])
+		assert.Equal(t, http.StatusUnauthorized, again.status, "a used backup code is spent: %s", again.body)
 	})
 }

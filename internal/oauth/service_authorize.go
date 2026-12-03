@@ -47,17 +47,17 @@ type TenantResolver interface {
 }
 
 // resolveRequestTenantID reports the tenant the browser is actually on, derived
-// server-side from the request host (Origin → X-Forwarded-Host → Host, resolved
-// by middleware.RequestTenantMiddleware) — NEVER from a caller-supplied
-// tenant_id. It returns ok=true, and the request is bound strictly, in two
-// cases:
+// server-side from the request host (Origin → X-Forwarded-Host → Host, the
+// first two only from a trusted proxy; middleware.RequestTenantMiddleware) —
+// NEVER from a caller-supplied tenant_id. It returns ok=true, and the request
+// is bound strictly, in two cases:
 //
 //   - a recognized subdomain tenant whose slug resolves to a real tenant ID; or
 //   - the bare system host (rt.IsSystem), resolved to the system tenant's ID.
 //
 // Only a genuinely unrecognized host (not OK), or a missing/failing resolver,
-// yields ok=false so the caller falls back to the existing session-tenant
-// binding.
+// yields ok=false: the host then adds no binding, and Authorize still binds
+// the client to the session's tenant.
 func resolveRequestTenantID(ctx context.Context, resolver TenantResolver) (int64, bool) {
 	rt, ok := middleware.RequestTenantFromContext(ctx)
 	if !ok || !rt.OK {
@@ -276,18 +276,17 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	// server-side from the request (Origin/Host), not from any caller-supplied
 	// tenant_id — so an external app cannot drive a client_id from tenant A while
 	// the browser is on tenant B's subdomain. This is a hard error: there is NO
-	// fallback to the system tenant. When the request host is NOT recognizable
-	// (e.g. a trusted internal caller with no tenant surface), we preserve the
-	// legacy binding against the authenticated session's tenant. Combined with
+	// fallback to the system tenant. The client must ALSO belong to the
+	// authenticated session's tenant, whether or not the host is recognised: the
+	// two checks are cumulative, never alternatives (MTN-017). Combined with
 	// resolveAuthorizeClient (which rejects seeded system clients as public
 	// client_ids, except the allowed hosted-login client), an external client_id
 	// caller cannot act as another tenant.
-	if requestTenantID, ok := resolveRequestTenantID(ctx, s.tenantResolver); ok {
-		if client.TenantID != requestTenantID {
-			span.SetStatus(codes.Error, "client request-tenant mismatch")
-			return nil, wrongTenantHost(client, req.RedirectURI)
-		}
-	} else if client.TenantID != tenantID {
+	if requestTenantID, ok := resolveRequestTenantID(ctx, s.tenantResolver); ok && client.TenantID != requestTenantID {
+		span.SetStatus(codes.Error, "client request-tenant mismatch")
+		return nil, wrongTenantHost(client, req.RedirectURI)
+	}
+	if client.TenantID != tenantID {
 		span.SetStatus(codes.Error, "client tenant mismatch")
 		return nil, apperror.NewOAuthInvalidRequest("unknown client_id")
 	}

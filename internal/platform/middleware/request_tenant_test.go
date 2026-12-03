@@ -110,6 +110,16 @@ func TestRequestTenantMiddleware_StoresInContext(t *testing.T) {
 	require.True(t, ok)
 	assert.True(t, got.OK)
 	assert.Equal(t, "acme", got.Slug)
+
+	// MTN-017: a forged X-Forwarded-Host / Origin from an untrusted peer (the
+	// httptest default 192.0.2.1) never names the tenant; the real Host does.
+	prev := trustAllProxies
+	trustAllProxies = false
+	t.Cleanup(func() { trustAllProxies = prev })
+	r.Header.Set("X-Forwarded-Host", "victim.auth.example.com")
+	r.Header.Set("Origin", "https://victim.auth.example.com")
+	handler.ServeHTTP(httptest.NewRecorder(), r)
+	assert.Equal(t, "acme", got.Slug)
 }
 
 func TestRequestTenantFromContext_Absent(t *testing.T) {

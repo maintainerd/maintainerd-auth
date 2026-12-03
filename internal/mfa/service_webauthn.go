@@ -15,6 +15,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel"
@@ -258,6 +259,7 @@ func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, 
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("WebAuthn credential registered"),
 	})
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return storedCred, nil
@@ -419,6 +421,7 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 			return apperror.NewInternal("failed to update user WebAuthn state", err)
 		}
 	}
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

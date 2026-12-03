@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -332,6 +333,8 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			}
 		}
 	}
+
+	email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticePasswordChanged)
 
 	span.SetStatus(codes.Ok, "")
 	return &ResetPasswordResponseDTO{

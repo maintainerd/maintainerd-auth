@@ -482,6 +482,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 	}
 	s.invalidateUserContext(ctx, userID)
 	s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
+	email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticeUsernameChanged)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -646,6 +647,7 @@ func (s *accountService) ChangePassword(
 	}
 
 	s.logPasswordChangeEvent(ctx, user, true, "password changed by the account owner")
+	email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticePasswordChanged)
 
 	span.SetStatus(codes.Ok, "")
 	return &ChangePasswordResponseDTO{
@@ -1181,11 +1183,19 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 		"is_phone_verified": true,
 		"phone_verified_at": time.Now(),
 	}); err != nil {
+		// uq_users_tenant_verified_phone: SMS sign-in finds the account by phone,
+		// so two accounts must never share a verified one (IDP-022).
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			return apperror.NewConflict("another account already uses this phone number")
+		}
 		return apperror.NewInternal("failed to update phone", err)
 	}
 	s.invalidateUserContext(ctx, userID)
 	if user, ferr := s.userRepo.FindByID(userID); ferr == nil && user != nil {
 		s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
+		// The email is the out-of-band channel an attacker who moved the phone
+		// does not hold.
+		email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticePhoneChanged)
 	}
 
 	span.SetStatus(codes.Ok, "")

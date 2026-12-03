@@ -24,6 +24,20 @@ const emailChangedNoticeEmailHTML = `<!DOCTYPE html>
 
 const emailChangedNoticeEmailPlain = `The email address on your account was changed from {{.PreviousEmail}} to {{.NewEmail}}. If you did not make this change, contact your administrator immediately — whoever made it can now receive your sign-in and password-reset mail.`
 
+// The security notice tells the account holder about a security-relevant change
+// to their account (Keycloak's password/OTP/identity-link event emails).
+const securityNoticeEmailHTML = `<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; text-align: center;">
+{{if .LogoURL}}<img src="{{.LogoURL}}" alt="Logo" style="max-height: 50px; margin: 20px auto;" />{{end}}
+<h2>Security Alert</h2>
+<p>{{.Change}}</p>
+<p>If you did not make this change, contact your administrator immediately.</p>
+</body>
+</html>`
+
+const securityNoticeEmailPlain = `{{.Change}} If you did not make this change, contact your administrator immediately.`
+
 func SeedEmailTemplates(db *gorm.DB, tenantID int64) error {
 	for _, t := range defaultEmailTemplates(tenantID) {
 		var existing model.EmailTemplate
@@ -160,6 +174,17 @@ func defaultEmailTemplates(tenantID int64) []model.EmailTemplate {
 			`| Parameter | Description |
 |-----------|-------------|
 | `+"`{{.OTP}}`"+` | One-time code for identity verification (step-up / login MFA) |
+| `+"`{{.LogoURL}}`"+` | Your organization's logo URL from the email delivery config |`,
+		),
+		newEmailTemplate(
+			tenantID,
+			"user:security:notice",
+			"Security alert for your account",
+			securityNoticeEmailHTML,
+			securityNoticeEmailPlain,
+			`| Parameter | Description |
+|-----------|-------------|
+| `+"`{{.Change}}`"+` | One sentence naming the change (password changed, verification method added or removed, username or phone changed, identity provider linked) |
 | `+"`{{.LogoURL}}`"+` | Your organization's logo URL from the email delivery config |`,
 		),
 	}

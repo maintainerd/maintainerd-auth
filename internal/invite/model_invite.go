@@ -15,6 +15,8 @@ type Invite struct {
 	RegistrationFlowID *int64    `gorm:"column:registration_flow_id"`
 	InvitedByUserID    *int64    `gorm:"column:invited_by_user_id"`
 	InvitedEmail       string    `gorm:"column:invited_email"`
+	// MemberRole is set on a tenant-membership invite (MTN-006).
+	MemberRole *string `gorm:"column:member_role"`
 	// InviteTokenHash stores only the digest of the emailed invite token. The raw
 	// token is a bearer credential that creates an account and carries the
 	// registration flow's role grants, so persisting it in cleartext turned every

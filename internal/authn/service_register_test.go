@@ -995,6 +995,57 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	// MTN-006: a membership invite makes the new tenant-local account a member
+	// of the invite's tenant in the registration transaction; a failed join
+	// rolls the account back.
+	t.Run("membership invite joins the tenant", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		m := defaultRegPublicMocks()
+		owner := shared.TenantRoleOwner
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) {
+			i := validInvite()
+			i.MemberRole = &owner
+			return i, nil
+		}
+		joiner := &recordingJoiner{}
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{}, WithTenantMembershipJoiner(joiner))
+		_, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"1:owner"}, joiner.joined)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("membership join error rolls back", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		member := shared.TenantRoleMember
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) {
+			i := validInvite()
+			i.MemberRole = &member
+			return i, nil
+		}
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{}, WithTenantMembershipJoiner(&recordingJoiner{err: errors.New("owner exists")}))
+		_, err := svc.RegisterInvitePublic(context.Background(), "u", "vault-crimson-ledger-92", "c", "", "token")
+		require.Error(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+type recordingJoiner struct {
+	joined []string
+	err    error
+}
+
+func (r *recordingJoiner) JoinByInvite(_ context.Context, _ *gorm.DB, tenantID, _ int64, role string) error {
+	r.joined = append(r.joined, fmt.Sprintf("%d:%s", tenantID, role))
+	return r.err
 }
 
 // ---------------------------------------------------------------------------

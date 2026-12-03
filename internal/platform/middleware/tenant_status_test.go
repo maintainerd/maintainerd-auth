@@ -177,3 +177,30 @@ func TestTokenTenantStatusMiddleware(t *testing.T) {
 		})
 	}
 }
+
+// MTN-006: a pending tenant (no owner yet) is admitted only on the invite
+// registration through which its first owner joins; every other credential
+// endpoint and every other non-active state stays refused.
+func TestAuthEndpointTenantStatus_PendingAdmitsOnlyTheOwnerInvite(t *testing.T) {
+	withTenantBases(t)
+	for _, tc := range []struct {
+		status, path string
+		next         bool
+	}{
+		{"pending", "/api/v1/register/invite", true},
+		{"pending", "/api/v1/login", false},
+		{"pending", "/api/v1/register", false},
+		{"suspended", "/api/v1/register/invite", false},
+		{"inactive", "/api/v1/register/invite", false},
+	} {
+		t.Run(tc.status+" "+tc.path, func(t *testing.T) {
+			resolver := &stubTenantStatusResolver{statusBySlug: map[string]string{"acme": tc.status}}
+			called := false
+			h := AuthEndpointTenantStatusMiddleware(resolver, "/api/v1/register/invite")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+			r := httptest.NewRequest(http.MethodPost, tc.path, nil)
+			r.Host = "acme.auth.example.com"
+			h.ServeHTTP(httptest.NewRecorder(), r)
+			assert.Equal(t, tc.next, called)
+		})
+	}
+}

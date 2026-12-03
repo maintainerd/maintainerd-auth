@@ -2360,6 +2360,33 @@ func TestUserService_EnsureUserInTenant_AdoptsOnlyVerifiedSameEmailRow(t *testin
 	}
 }
 
+// MTN-006: the account root IT's platform operator gets in another tenant
+// carries no password, so one credential never opens two tenants.
+func TestUserService_EnsureUserInTenant_CopyHasNoPassword(t *testing.T) {
+	hash := "$argon2id$secret"
+	source := &User{UserID: 1, UserUUID: uuid.New(), Email: "op@root.test", Username: "op", Password: &hash, IsEmailVerified: true}
+	var copied *User
+	ur, ui, urr, rr, tr, idp, cr := defaultMocks()
+	ur.findByUUIDFn = func(any, ...string) (*User, error) { return source, nil }
+	ur.findByEmailAndTenantIDFn = func(string, int64) (*User, error) { return nil, nil }
+	ur.createFn = func(u *User) (*User, error) { copied = u; u.UserID = 50; return u, nil }
+	rr.findByNameAndTenantIDFn = func(string, int64) (*Role, error) { return &Role{RoleID: 3}, nil }
+	_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`identity_providers`).WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id"}).AddRow(4))
+	mock.ExpectQuery(`clients`).WillReturnRows(sqlmock.NewRows([]string{"client_id"}).AddRow(5))
+	mock.ExpectQuery(`profiles`).WillReturnRows(sqlmock.NewRows([]string{"profile_id"}))
+	mock.ExpectCommit()
+
+	id, err := svc.EnsureUserInTenant(context.Background(), source.UserUUID, 7)
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(50), id)
+	require.NotNil(t, copied)
+	assert.Nil(t, copied.Password, "the root password hash is not copied")
+	assert.Equal(t, int64(7), copied.TenantID)
+}
+
 type recordingLogoutNotifier struct{ users []int64 }
 
 func (r *recordingLogoutNotifier) UserSessionsEnded(_ context.Context, userID int64) {

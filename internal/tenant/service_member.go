@@ -15,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"gorm.io/gorm"
 )
 
 type TenantMemberServiceListFilter struct {
@@ -63,6 +64,11 @@ type TenantMemberService interface {
 	// IsTenantOwner reports whether the user is the tenant's owner (not merely
 	// a member). Owner-only actions: rename, (de)activate, role changes, transfer.
 	IsTenantOwner(ctx context.Context, userID int64, tenantID int64) (bool, error)
+	// InviteMember emails an invite to join the tenant with role (MTN-006).
+	InviteMember(ctx context.Context, tenantID int64, email, role string, actorUserID int64) (uuid.UUID, error)
+	// JoinByInvite adds a just-registered account from a membership invite,
+	// inside the registration transaction.
+	JoinByInvite(ctx context.Context, tx *gorm.DB, tenantID, userID int64, role string) error
 }
 
 type tenantMemberService struct {
@@ -77,6 +83,15 @@ type tenantMemberService struct {
 	accessInvalidator UserAccessInvalidator
 	// notify sends an account holder a security notice (MTN-007).
 	notify SecurityNotifier
+	// inviter emails tenant-membership invites (MTN-006).
+	inviter MemberInviter
+}
+
+// SetMemberInviter wires the invite sender InviteMember uses.
+func SetMemberInviter(svc TenantMemberService, inv MemberInviter) {
+	if impl, ok := svc.(*tenantMemberService); ok && inv != nil {
+		impl.inviter = inv
+	}
 }
 
 // NoticeOwnershipReassigned tells a tenant's previous owner that root IT
@@ -134,81 +149,15 @@ func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.Int64("user.id", userID))
 
-	_, actorIsSystem, err := s.authorizeManager(ctx, tenantID, actorUserID)
-	if err != nil {
+	if err := s.authorizeAddMember(ctx, tenantID, actorUserID, role); err != nil {
 		return nil, err
-	}
-	// Assigning the OWNER role is reserved to system-tenant administrators.
-	// Managing a regular member requires only that the actor be a member of the
-	// target tenant (or the system tenant) — authorizeManager verified that, and
-	// the route already gates the required permission, so any member holding it
-	// (not just the owner) may add/remove members of their own tenant.
-	if role == shared.TenantRoleOwner && !actorIsSystem {
-		return nil, apperror.NewForbidden("only system tenant administrators can assign a tenant owner")
 	}
 
 	var created *TenantMember
-	err = s.uow.Do(ctx, func(tx Transaction) error {
-		repo := tx.TenantMemberRepository()
-		if role == shared.TenantRoleOwner {
-			tenantRecord, err := tx.TenantRepository().FindByID(tenantID)
-			if err != nil {
-				return err
-			}
-			if tenantRecord == nil {
-				return apperror.NewNotFound("tenant not found")
-			}
-			// The root's owner is set by setup only.
-			if err := refuseSystemTenantChange(tenantRecord, "assign an owner to"); err != nil {
-				return err
-			}
-			existingOwner, err := repo.FindOwnerByTenantID(tenantID)
-			if err != nil {
-				return apperror.NewInternal("failed to check existing owner", err)
-			}
-			if existingOwner != nil {
-				return apperror.NewConflict("tenant already has an owner — transfer ownership instead")
-			}
-		}
-		tu := &TenantMember{
-			TenantID: tenantID,
-			UserID:   userID,
-			Role:     role,
-		}
+	err := s.uow.Do(ctx, func(tx Transaction) error {
 		var err error
-		created, err = repo.Create(tu)
-		if err != nil {
-			return err
-		}
-		if role == shared.TenantRoleOwner && s.userProvisioner != nil {
-			if err := s.userProvisioner.GrantRoleByName(ctx, tx.Tx(), userID, tenantID, shared.RoleSuperAdmin); err != nil {
-				return apperror.NewInternal("failed to assign super-admin role to owner", err)
-			}
-		}
-		if role == shared.TenantRoleOwner {
-			tenantRecord, err := tx.TenantRepository().FindByID(tenantID)
-			if err != nil {
-				return err
-			}
-			if tenantRecord == nil {
-				return apperror.NewNotFound("tenant not found")
-			}
-			if tenantRecord.Status == "pending" {
-				tenantRecord.Status = "active"
-				if _, err = tx.TenantRepository().CreateOrUpdate(tenantRecord); err != nil {
-					return err
-				}
-			}
-		}
-
-		// Emit tenant_member.added inside the transaction
-		if err := emitTenantEvent(ctx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
-			return event.NewIntegrationEvent(event.EventTypeTenantMemberAdded, 1, id).SetSubject(&created.TenantMemberUUID, "tenant_member")
-		}); err != nil {
-			return err
-		}
-
-		return nil
+		created, err = s.addMember(ctx, tx, tenantID, userID, role)
+		return err
 	})
 	if err != nil {
 		span.RecordError(err)
@@ -219,28 +168,136 @@ func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID
 	return toTenantMemberServiceDataResult(created), nil
 }
 
+// authorizeAddMember is who may add a member (MTN-006): the tenant's owner or
+// an admin, or root IT granted the tenant. Assigning the owner role is root
+// IT's alone, and only to an ownerless tenant (addMember checks that).
+func (s *tenantMemberService) authorizeAddMember(ctx context.Context, tenantID, actorUserID int64, role string) error {
+	actorMember, rootIT, err := s.authorizeManager(ctx, tenantID, actorUserID)
+	if err != nil {
+		return err
+	}
+	if role == shared.TenantRoleOwner && !rootIT {
+		return apperror.NewForbidden("only root IT can assign a tenant owner")
+	}
+	if !rootIT && !managesMembers(actorMember) {
+		return apperror.NewForbidden("only the tenant owner or an admin can manage members")
+	}
+	return nil
+}
+
+// addMember writes the membership inside tx. An owner also gets the tenant's
+// super-admin role and activates a pending tenant; the root's owner is set by
+// setup only, and a tenant has one owner.
+func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, tenantID, userID int64, role string) (*TenantMember, error) {
+	repo := tx.TenantMemberRepository()
+	var tenantRecord *Tenant
+	if role == shared.TenantRoleOwner {
+		var err error
+		if tenantRecord, err = tx.TenantRepository().FindByID(tenantID); err != nil {
+			return nil, err
+		}
+		if tenantRecord == nil {
+			return nil, apperror.NewNotFound("tenant not found")
+		}
+		if err := refuseSystemTenantChange(tenantRecord, "assign an owner to"); err != nil {
+			return nil, err
+		}
+		existingOwner, err := repo.FindOwnerByTenantID(tenantID)
+		if err != nil {
+			return nil, apperror.NewInternal("failed to check existing owner", err)
+		}
+		if existingOwner != nil {
+			return nil, apperror.NewConflict("tenant already has an owner — transfer ownership instead")
+		}
+	}
+	created, err := repo.Create(&TenantMember{TenantID: tenantID, UserID: userID, Role: role})
+	if err != nil {
+		return nil, err
+	}
+	if role == shared.TenantRoleOwner {
+		if s.userProvisioner != nil {
+			if err := s.userProvisioner.GrantRoleByName(ctx, tx.Tx(), userID, tenantID, shared.RoleSuperAdmin); err != nil {
+				return nil, apperror.NewInternal("failed to assign super-admin role to owner", err)
+			}
+		}
+		if tenantRecord.Status == shared.StatusPending {
+			tenantRecord.Status = shared.StatusActive
+			if _, err = tx.TenantRepository().CreateOrUpdate(tenantRecord); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := emitTenantEvent(ctx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
+		return event.NewIntegrationEvent(event.EventTypeTenantMemberAdded, 1, id).SetSubject(&created.TenantMemberUUID, "tenant_member")
+	}); err != nil {
+		return nil, err
+	}
+	return created, nil
+}
+
+// JoinByInvite makes userID, the account just registered from a membership
+// invite, a member of tenantID with role inside the registration transaction
+// (MTN-006). The accepted invite is the authorization: whoever sent it passed
+// InviteMember's rule.
+func (s *tenantMemberService) JoinByInvite(ctx context.Context, tx *gorm.DB, tenantID, userID int64, role string) error {
+	if err := validateMemberRole(role); err != nil {
+		return err
+	}
+	_, err := s.addMember(ctx, &gormTransaction{tx: tx, tenantRepo: s.tenantRepo, tenantMemberRepo: s.tenantMemberRepo}, tenantID, userID, role)
+	return err
+}
+
+// InviteMember emails an invitation to join tenantID with role (MTN-006). The
+// invitee registers an account in this tenant; nothing is copied from the root
+// tenant. Root IT invites a pending tenant's first owner this way; the owner
+// and admins invite members and admins.
+func (s *tenantMemberService) InviteMember(ctx context.Context, tenantID int64, email, role string, actorUserID int64) (uuid.UUID, error) {
+	if err := validateMemberRole(role); err != nil {
+		return uuid.Nil, err
+	}
+	if err := s.authorizeAddMember(ctx, tenantID, actorUserID, role); err != nil {
+		return uuid.Nil, err
+	}
+	if role == shared.TenantRoleOwner {
+		t, err := s.tenantRepo.FindByID(tenantID)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if t == nil {
+			return uuid.Nil, apperror.NewNotFound("tenant not found")
+		}
+		if err := refuseSystemTenantChange(t, "assign an owner to"); err != nil {
+			return uuid.Nil, err
+		}
+		if owner, err := s.tenantMemberRepo.FindOwnerByTenantID(tenantID); err != nil {
+			return uuid.Nil, apperror.NewInternal("failed to check existing owner", err)
+		} else if owner != nil {
+			return uuid.Nil, apperror.NewConflict("tenant already has an owner — transfer ownership instead")
+		}
+	}
+	if s.inviter == nil {
+		return uuid.Nil, apperror.NewInternal("member invites are not available", nil)
+	}
+	return s.inviter.SendMemberInvite(ctx, tenantID, email, actorUserID, role)
+}
+
+func validateMemberRole(role string) error {
+	switch role {
+	case shared.TenantRoleOwner, shared.TenantRoleAdmin, shared.TenantRoleMember:
+		return nil
+	}
+	return apperror.NewValidation("role must be owner, admin or member")
+}
+
 func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int64, userUUID uuid.UUID, role string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "tenantMember.createByUserUUID")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("user.uuid", userUUID.String()))
 
-	_, actorIsSystem, err := s.authorizeManager(ctx, tenantID, actorUserID)
-	if err != nil {
+	if err := s.authorizeAddMember(ctx, tenantID, actorUserID, role); err != nil {
 		return nil, err
 	}
-	// Adding any member is reserved to system-tenant administrators (TEN-002).
-	// Members are always copied from the system tenant's user pool — the platform
-	// operators — together with their credentials and profile, so letting a
-	// tenant's own admin (who holds tenant:member:create in every tenant) do it
-	// handed them a copy of any operator's account.
-	if !actorIsSystem {
-		if role == shared.TenantRoleOwner {
-			return nil, apperror.NewForbidden("only system tenant administrators can assign a tenant owner")
-		}
-		return nil, apperror.NewForbidden("only system tenant administrators can add tenant members")
-	}
 
-	// First get the user to retrieve the user_id
 	user, err := s.userRepo.FindByUUID(userUUID)
 	if err != nil || user == nil {
 		if err != nil {
@@ -250,33 +307,32 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 		return nil, apperror.NewNotFound("user not found")
 	}
 
-	// Cross-tenant isolation: members/owners are always sourced from the SYSTEM
-	// tenant's shared user pool (rules #4/#7). Refuse to copy a user that lives in
-	// another tenant — otherwise an actor could name any user's UUID and have that
-	// user's credentials + PII copied across the tenant boundary into the target
-	// tenant (a cross-tenant credential-exfiltration / account-existence oracle).
-	systemTenant, err := s.tenantRepo.FindSystem()
-	if err != nil {
-		return nil, apperror.NewInternal("failed to resolve system tenant", err)
-	}
-	if systemTenant == nil {
-		return nil, apperror.NewInternal("system tenant not found", nil)
-	}
-	if user.TenantID != systemTenant.TenantID {
-		span.SetStatus(codes.Error, "source user is not in the system tenant")
-		return nil, apperror.NewForbidden("user must exist in the system tenant before being added to a tenant")
-	}
-
-	// Ensure the user has a record in the target tenant (copy credentials if needed)
+	// Members are accounts of the tenant itself (MTN-006). The one exception
+	// is root IT adding a platform operator from the root tenant: the operator
+	// gets an account of their own here, without the root password. Any other
+	// tenant's user does not exist from here (no cross-tenant oracle).
 	userID := user.UserID
-	if s.userProvisioner != nil {
-		provisionedID, err := s.userProvisioner.EnsureUserInTenant(ctx, userUUID, tenantID)
+	if user.TenantID != tenantID {
+		systemTenant, err := s.tenantRepo.FindSystem()
 		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "user provisioning failed")
-			return nil, err
+			return nil, apperror.NewInternal("failed to resolve system tenant", err)
 		}
-		userID = provisionedID
+		if systemTenant == nil || user.TenantID != systemTenant.TenantID {
+			span.SetStatus(codes.Error, "user is not in this tenant")
+			return nil, apperror.NewNotFound("user not found")
+		}
+		if !middleware.RootITOn(ctx, tenantID) {
+			return nil, apperror.NewForbidden("only root IT can add a platform operator to a tenant")
+		}
+		if s.userProvisioner != nil {
+			provisionedID, err := s.userProvisioner.EnsureUserInTenant(ctx, userUUID, tenantID)
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "user provisioning failed")
+				return nil, err
+			}
+			userID = provisionedID
+		}
 	}
 
 	// Check if user is already a member of this tenant
@@ -550,12 +606,15 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
 
-	// A member of the target tenant (or a system-tenant member), holding the
-	// route-gated permission, may remove members — authorizeManager verifies the
-	// actor belongs to the target or system tenant. Removing the OWNER is still
-	// blocked below (ownership must be transferred first).
-	if _, _, err := s.authorizeManager(ctx, tenantID, actorUserID); err != nil {
+	// The owner, an admin, or root IT removes members (MTN-006); a plain
+	// member does not. Removing the OWNER is still blocked below (ownership
+	// must be transferred first).
+	actorMember, rootIT, err := s.authorizeManager(ctx, tenantID, actorUserID)
+	if err != nil {
 		return err
+	}
+	if !rootIT && !managesMembers(actorMember) {
+		return apperror.NewForbidden("only the tenant owner or an admin can manage members")
 	}
 
 	tu, err := s.tenantMemberRepo.FindByTenantMemberUUID(tenantMemberUUID)
@@ -704,6 +763,13 @@ func authorizeTenantDelete(ctx context.Context, ms TenantMemberService, action s
 }
 
 func isOwner(m *TenantMember) bool { return m != nil && m.Role == shared.TenantRoleOwner }
+
+// managesMembers is what the admin role means (MTN-006): the owner and admins
+// add, invite and remove members. Role changes, ownership and the tenant's
+// lifecycle stay the owner's.
+func managesMembers(m *TenantMember) bool {
+	return m != nil && (m.Role == shared.TenantRoleOwner || m.Role == shared.TenantRoleAdmin)
+}
 
 // authorizeTenantLifecycleChange enforces TEN-003 on a tenant update, shared by
 // REST and gRPC. Renaming (name is the DNS slug, the tenant's identity) and

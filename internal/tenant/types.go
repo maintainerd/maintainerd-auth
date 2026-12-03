@@ -212,6 +212,17 @@ type TenantMemberAddMemberRequestDTO struct {
 	Role     string    `json:"role"`
 }
 
+// TenantMemberInviteRequestDTO invites an email to join the tenant (MTN-006).
+type TenantMemberInviteRequestDTO struct {
+	Email string `json:"email"`
+	Role  string `json:"role"`
+}
+
+// TenantMemberInviteResponseDTO names the invite that was sent.
+type TenantMemberInviteResponseDTO struct {
+	InviteUUID uuid.UUID `json:"invite_id"`
+}
+
 // TenantMemberUpdateRoleRequestDTO for updating member role
 type TenantMemberUpdateRoleRequestDTO struct {
 	Role string `json:"role"`

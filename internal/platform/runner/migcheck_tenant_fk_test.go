@@ -19,7 +19,6 @@ import (
 var unconstrainedTenantRefs = map[string]string{
 	"created_by":                                   "audit attribution",
 	"updated_by":                                   "audit attribution",
-	"tenant_members.user_id":                       "super-admin membership may be cross-tenant by design",
 	"management_audit_log.actor_user_id":           "system-tenant operators manage other tenants",
 	"management_audit_log.actor_client_id":         "system-tenant operators manage other tenants",
 	"auth_events.actor_user_id":                    "append-only audit history",

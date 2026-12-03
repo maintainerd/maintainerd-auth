@@ -66,6 +66,9 @@ type registerService struct {
 	registrationFlowRoleRepo RegistrationFlowRoleRepository
 	emailVerificationSvc     EmailVerificationService
 	consentRecorder          UserConsentRecorder
+	// memberships makes an accepted tenant-membership invite a member of the
+	// invite's tenant in the registration transaction (MTN-006).
+	memberships TenantMembershipJoiner
 	// sessionService creates the user_sessions row for a newly registered user.
 	// Nil only in tests that never mint tokens.
 	sessionService SessionService
@@ -119,6 +122,12 @@ func WithEmailVerificationService(svc EmailVerificationService) RegisterServiceO
 
 func WithConsentRecorder(r UserConsentRecorder) RegisterServiceOption {
 	return func(s *registerService) { s.consentRecorder = r }
+}
+
+// WithTenantMembershipJoiner lets an accepted membership invite join its
+// tenant (MTN-006).
+func WithTenantMembershipJoiner(j TenantMembershipJoiner) RegisterServiceOption {
+	return func(s *registerService) { s.memberships = j }
 }
 
 // WithRegisterSessionService gives registration the same session handling as
@@ -815,6 +824,17 @@ func (s *registerService) RegisterInvitePublic(
 		}
 		if s.consentRecorder != nil {
 			_ = s.consentRecorder.Record(ctx, tx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(ctx), "")
+		}
+
+		// A membership invite makes the new tenant-local account a member of
+		// the invite's tenant, atomically with the account (MTN-006).
+		if invite.MemberRole != nil && *invite.MemberRole != "" {
+			if s.memberships == nil {
+				return apperror.NewInternal("tenant membership invites are not available", nil)
+			}
+			if txErr = s.memberships.JoinByInvite(ctx, tx, tenantId, createdUser.UserID, *invite.MemberRole); txErr != nil {
+				return txErr
+			}
 		}
 
 		// Mark invite as used

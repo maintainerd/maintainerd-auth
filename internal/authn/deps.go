@@ -215,14 +215,23 @@ type Invite struct {
 	TenantID           int64
 	InvitedEmail       string
 	RegistrationFlowID *int64
-	Status             string
-	ExpiresAt          *time.Time
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	DeletedAt          gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
+	// MemberRole is set on a tenant-membership invite (MTN-006).
+	MemberRole *string
+	Status     string
+	ExpiresAt  *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	DeletedAt  gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
 }
 
 func (Invite) TableName() string { return "invites" }
+
+// TenantMembershipJoiner adds a newly registered account to its tenant's
+// members inside the registration transaction; the accepted invite is the
+// authorization (the tenant member service in production, MTN-006).
+type TenantMembershipJoiner interface {
+	JoinByInvite(ctx context.Context, tx *gorm.DB, tenantID, userID int64, role string) error
+}
 
 // ---------------------------------------------------------------------------
 // Repository filter types

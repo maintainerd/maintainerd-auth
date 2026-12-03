@@ -127,16 +127,6 @@ func (a *authnInviteRepoAdapter) WithTx(tx *gorm.DB) authn.InviteRepository {
 	return &authnInviteRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnInviteRepoAdapter) Create(e *authn.Invite) (*authn.Invite, error) {
-	r, err := a.repo.Create(toInviteInvite(e))
-	return toAuthnInvite(r), err
-}
-
-func (a *authnInviteRepoAdapter) CreateOrUpdate(e *authn.Invite) (*authn.Invite, error) {
-	r, err := a.repo.CreateOrUpdate(toInviteInvite(e))
-	return toAuthnInvite(r), err
-}
-
 func (a *authnInviteRepoAdapter) FindAll(p ...string) ([]authn.Invite, error) {
 	r, err := a.repo.FindAll(p...)
 	return mapAuthnInvites(r), err

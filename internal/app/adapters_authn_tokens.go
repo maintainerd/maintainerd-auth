@@ -31,14 +31,6 @@ func (a *authnUserTokenRepoAdapter) Create(token *authn.UserToken) (*authn.UserT
 	return toAuthnUserToken(created), nil
 }
 
-func (a *authnUserTokenRepoAdapter) CreateOrUpdate(token *authn.UserToken) (*authn.UserToken, error) {
-	created, err := a.repo.CreateOrUpdate(toUserUserToken(token))
-	if err != nil {
-		return nil, err
-	}
-	return toAuthnUserToken(created), nil
-}
-
 func (a *authnUserTokenRepoAdapter) FindAll(preloads ...string) ([]authn.UserToken, error) {
 	items, err := a.repo.FindAll(preloads...)
 	if err != nil {

@@ -82,24 +82,6 @@ func toAuthnClient(c *client.Client) *authn.Client {
 	}
 }
 
-func toClientClient(c *authn.Client) *client.Client {
-	if c == nil {
-		return nil
-	}
-	return &client.Client{
-		ClientID: c.ClientID, ClientUUID: c.ClientUUID, TenantID: c.TenantID,
-		IdentityProviderID: c.IdentityProviderID, Name: c.Name, DisplayName: c.DisplayName,
-		ClientType: c.ClientType, Domain: c.Domain, Identifier: c.Identifier,
-		Status: c.Status, IsDefault: c.IsDefault, IsSystem: c.IsSystem,
-		AccessTokenTTL: c.AccessTokenTTL, RefreshTokenTTL: c.RefreshTokenTTL,
-		RequiredACR: c.RequiredACR, RequirePKCE: c.RequirePKCE,
-		SessionIdleTimeout: c.SessionIdleTimeout, SessionAbsoluteTimeout: c.SessionAbsoluteTimeout,
-		BrandingID:        c.BrandingID,
-		AllowRegistration: &c.AllowRegistration,
-		CreatedAt:         c.CreatedAt, UpdatedAt: c.UpdatedAt,
-	}
-}
-
 func mapAuthnClients(items []client.Client) []authn.Client {
 	out := make([]authn.Client, len(items))
 	for i := range items {

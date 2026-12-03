@@ -24,11 +24,6 @@ func (a *authnUserRepoAdapter) Create(e *authn.User) (*authn.User, error) {
 	return toAuthnUser(r), err
 }
 
-func (a *authnUserRepoAdapter) CreateOrUpdate(e *authn.User) (*authn.User, error) {
-	r, err := a.repo.CreateOrUpdate(toUserUser(e))
-	return toAuthnUser(r), err
-}
-
 func (a *authnUserRepoAdapter) FindAll(p ...string) ([]authn.User, error) {
 	r, err := a.repo.FindAll(p...)
 	return mapAuthnUsers(r), err

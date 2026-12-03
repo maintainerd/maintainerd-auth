@@ -150,3 +150,24 @@ func TestPublicRouterExposesNoManagement(t *testing.T) {
 		t.Fatalf("management routes must not be on the public listener: %v", offenders)
 	}
 }
+
+// MTN-016: no public route selects a tenant by its internal, sequential id.
+// GET /public/branding?tenant_id=<n> did, so counting from 1 listed every
+// tenant's branding. Branding is served by public identifier through the
+// tenant bootstrap; the logo route stays.
+func TestPublicRouterHasNoInternalTenantIDBrandingLookup(t *testing.T) {
+	application := &Application{}
+	mux := buildPublicRouter(initHandlers(application), application).(*chi.Mux)
+	var routes []string
+	_ = chi.Walk(mux, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		routes = append(routes, method+" "+route)
+		return nil
+	})
+	joined := strings.Join(routes, "\n")
+	if strings.Contains(joined, "GET /api/v1/public/branding\n") || strings.HasSuffix(joined, "GET /api/v1/public/branding") {
+		t.Fatal("GET /api/v1/public/branding is mounted; it selects a tenant by internal id")
+	}
+	if !strings.Contains(joined, "GET /api/v1/public/branding/{branding_id}/logo") {
+		t.Fatal("the public logo route must stay")
+	}
+}

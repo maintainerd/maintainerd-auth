@@ -34,10 +34,14 @@ func BrandingRoute(
 	})
 }
 
-// BrandingPublicRoute registers the unauthenticated public branding endpoint
-// (non-sensitive: colors + logo only). Mounted on the public router (port 8081).
+// BrandingPublicRoute registers the unauthenticated logo endpoint. Mounted on
+// the public router (port 8081).
+//
+// There is no GET /public/branding: it selected a tenant by its internal,
+// sequential id, so counting from 1 listed every tenant's branding (MTN-016).
+// Frontends get branding by public identifier from the tenant bootstrap
+// (GET /tenant?domain=<host>) and GET /tenant/{name}.
 func BrandingPublicRoute(r chi.Router, brandingHandler *BrandingHandler) {
-	r.Get("/public/branding", brandingHandler.GetPublic)
 	r.Get("/public/branding/{branding_id}/logo", brandingHandler.ServeLogo)
 }
 

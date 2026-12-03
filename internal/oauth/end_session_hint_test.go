@@ -64,3 +64,28 @@ func TestOAuthPublicRoute_EndSessionNeedsNoAccessToken(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code, method)
 	}
 }
+
+// OAU-007: client_id is optional when id_token_hint is present; the client is
+// the hint's audience, and a different client_id is refused (RP-Initiated
+// Logout 1.0 §2).
+func TestOAuthSessionService_EndSession_ClientFromHintAudience(t *testing.T) {
+	initTestJWTKeysService(t)
+	ctx := context.Background()
+	var lookedUpClient string
+	svc := newOAuthSessionSvc(nil,
+		&mockUserRepo{findBySubAndClientIDFn: func(_ string, clientID string) (*User, error) {
+			lookedUpClient = clientID
+			return &User{UserID: 42, UserUUID: uuid.New()}, nil
+		}},
+		&mockOAuthRefreshTokenRepo{}, &mockAuthEventService{})
+	idToken, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub", "https://auth.example.com", "my-client", "default-provider", &jwt.UserProfile{}, "", nil)
+	require.NoError(t, err)
+
+	_, oerr := svc.EndSession(ctx, OAuthEndSessionRequestDTO{IDTokenHint: idToken})
+	require.Nil(t, oerr)
+	assert.Equal(t, "my-client", lookedUpClient, "the hint's aud names the client")
+
+	_, oerr = svc.EndSession(ctx, OAuthEndSessionRequestDTO{IDTokenHint: idToken, ClientID: "other-client"})
+	require.NotNil(t, oerr)
+	assert.Equal(t, "invalid_request", oerr.Code)
+}

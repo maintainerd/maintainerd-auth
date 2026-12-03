@@ -326,6 +326,27 @@ func GetDummyBcryptHash() []byte {
 	return dummyBcryptHash
 }
 
+// dummyPasswordHashes caches one dummy hash per storage algorithm.
+var dummyPasswordHashes sync.Map // algorithm -> []byte
+
+// DummyPasswordHash returns a fixed hash in the format HashPasswordWithPolicy
+// writes for algorithm, for the unknown-user path of a login. Comparing against
+// it costs what a real user's comparison costs under the tenant's policy, so a
+// missing account takes as long as a wrong password (PLT-004).
+func DummyPasswordHash(algorithm string) []byte {
+	algorithm = strings.ToLower(strings.TrimSpace(algorithm))
+	if v, ok := dummyPasswordHashes.Load(algorithm); ok {
+		return v.([]byte)
+	}
+	h, err := HashPasswordWithPolicy(context.Background(), []byte("dummy_password_for_timing_safety"), PasswordPolicy{HashAlgorithm: algorithm})
+	if err != nil {
+		// Unknown algorithm: HashPasswordWithPolicy refuses it for real users too.
+		return GetDummyBcryptHash()
+	}
+	v, _ := dummyPasswordHashes.LoadOrStore(algorithm, h)
+	return v.([]byte)
+}
+
 // ============================================================================
 // RATE LIMITING (Redis-backed — works across multiple instances)
 // ============================================================================

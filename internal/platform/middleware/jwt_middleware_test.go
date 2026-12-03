@@ -217,6 +217,10 @@ func makeTokenWithClaims(t *testing.T, claims jwtlib.MapClaims) string {
 	privKey, err := x509.ParsePKCS1PrivateKey(block.Bytes)
 	require.NoError(t, err)
 	tok := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, claims)
+	// Access tokens carry the RFC 9068 header, as the minter sets it.
+	if tt, _ := claims["token_type"].(string); jwt.IsAccessTokenType(tt) {
+		tok.Header["typ"] = "at+jwt"
+	}
 	s, err := tok.SignedString(privKey)
 	require.NoError(t, err)
 	return s

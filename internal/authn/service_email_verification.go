@@ -85,7 +85,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 	var otp string
 	var authClient *Client
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
@@ -214,7 +214,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 
 	var user *User
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
 		expectedTenantID := int64(0)

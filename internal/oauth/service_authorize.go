@@ -763,7 +763,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 
 	// User approved consent — save grant and issue code in a transaction.
 	var redirectURI string
-	txErr := s.db.Transaction(func(tx *gorm.DB) error {
+	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txConsentGrantRepo := s.consentGrantRepo.WithTx(tx)
 		txAuthCodeRepo := s.authCodeRepo.WithTx(tx)
 		txConsentChallRepo := s.consentChallRepo.WithTx(tx)
@@ -1261,7 +1261,7 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 
 	var result *OAuthAuthorizeResult
 	var authOErr *apperror.OAuthError
-	if txErr := s.db.Transaction(func(tx *gorm.DB) error {
+	if txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txConsumeRepo := s.authReqRepo.WithTx(tx)
 		if err := txConsumeRepo.Consume(savedReq.OAuthAuthorizeRequestID, tenantID, time.Now()); err != nil {
 			return err

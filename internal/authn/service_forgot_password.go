@@ -82,7 +82,7 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 	var resetToken string
 	var linkTenantID *string
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)

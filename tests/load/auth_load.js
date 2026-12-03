@@ -2,7 +2,7 @@
 //
 // Validates that the Section-A scalability design (indexes, keyset pagination,
 // auth_events partitioning) holds at scale. Run AFTER seeding the DB to
-// millions of rows (see tests/load/README.md).
+// millions of rows (tests/load/seed_load_data.sql; see docs/operations/load-testing.md).
 //
 //   k6 run \
 //     -e BASE_PUBLIC=https://public-api.auth.maintainerd.local \
@@ -11,7 +11,8 @@
 //     -e TEST_EMAIL=<seeded-user-email> -e TEST_PASSWORD=<password> \
 //     tests/load/auth_load.js
 //
-// Thresholds encode the p95 targets from docs/documentations/observability/load-testing.md.
+// Thresholds encode the p95 targets from docs/operations/load-testing.md.
+// OAuth token, refresh and metadata scenarios live in oauth_load.js.
 // A failing threshold exits non-zero so this can gate a manual pre-release run.
 
 import http from 'k6/http';
@@ -39,6 +40,9 @@ export const options = {
   thresholds: {
     // p95 targets at 1M+ rows. Tighten as needed; a breach fails the run.
     'http_req_duration{name:login}': ['p(95)<400'],
+    'http_req_duration{name:login_failure}': ['p(95)<400'],
+    // Exact statuses: a 401 must never pass as a successful login (TST-026 case 7).
+    'checks{name:login}': ['rate==1'],
     'http_req_duration{name:user_list}': ['p(95)<300'],
     'http_req_duration{name:auth_events_list}': ['p(95)<300'],
     http_req_failed: ['rate<0.01'],
@@ -58,7 +62,16 @@ export default function () {
       JSON.stringify({ username: TEST_EMAIL, password: TEST_PASSWORD }),
       { headers: { 'Content-Type': 'application/json' }, tags: { name: 'login' } },
     );
-    check(res, { 'login ok/expected': (r) => r.status === 200 || r.status === 401 });
+    check(res, { 'login 200': (r) => r.status === 200 }, { name: 'login' });
+
+    // Failure is measured separately and must be exactly 401. Lockout is per
+    // account, so the wrong password goes to an identifier that does not exist.
+    const bad = http.post(
+      `${BASE_PUBLIC}/api/v1/login?client_id=${CLIENT_ID}`,
+      JSON.stringify({ username: `nobody-${__VU}-${__ITER}@load.test`, password: 'wrong' }),
+      { headers: { 'Content-Type': 'application/json' }, tags: { name: 'login_failure' } },
+    );
+    check(bad, { 'login failure 401': (r) => r.status === 401 }, { name: 'login' });
   });
 
   // Hot path 2: deep-paginated user list (keyset pagination — must stay flat).

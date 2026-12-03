@@ -4,7 +4,7 @@ PROTO_SRC := proto
 PROTO_OUT := internal/platform/gen/go
 PROTO_BREAKING_AGAINST ?= ../.git\#branch=origin/main,subdir=proto
 
-.PHONY: run build clean proto proto-lint proto-breaking proto-clean tidy test test-cover test-race test-integration test-e2e fuzz-smoke vet staticcheck lint setup-hooks licenses
+.PHONY: run build clean proto proto-lint proto-breaking proto-clean tidy test test-cover test-race test-integration test-e2e fuzz-smoke mutation vet staticcheck lint setup-hooks licenses
 
 # Run the main application
 run:
@@ -77,6 +77,10 @@ fuzz-smoke:
 		t=$${tp%%:*}; p=$${tp#*:}; echo "== $$t ($$p)"; \
 		go test -run='^$$' -fuzz="^$$t$$" -fuzztime=$(FUZZTIME) $$p; \
 	done
+
+# Curated security-guard mutants (TST-020): each must fail its package's tests.
+mutation:
+	python3 scripts/mutation_guards.py
 
 vet:
 	go vet ./...

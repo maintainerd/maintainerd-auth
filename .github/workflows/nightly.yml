@@ -85,3 +85,25 @@ jobs:
 
       - name: Run unit tests shuffled, twice
         run: go test ./... -count=2 -race -shuffle=on -timeout=900s
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Curated security-guard mutants (TST-020 case 2): each disables one auth,
+  # token or tenant guard via `go test -overlay`; the job fails if any survives.
+  # ─────────────────────────────────────────────────────────────────────────────
+  mutation-guards:
+    name: Mutation (security guards)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Every curated guard mutant is killed
+        run: make mutation

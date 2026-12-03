@@ -163,8 +163,16 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 		challenge = crypto.ComputeS256Challenge(verifier)
 	}
 
+	// Bind the sign-in to this browser: an account-link request it raises can
+	// only be confirmed where it started (IDP-003).
+	binding, err := crypto.GenerateRandomString(32)
+	if err != nil {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+
 	// Persist the broker session that correlates OAuth #1 ↔ OAuth #2.
 	session := &OAuthBrokerSession{
+		BrowserBindingHash:         ptr.Ptr(crypto.HashAuthorizationCode(binding)),
 		TenantID:                   client.TenantID,
 		ClientID:                   client.ClientID,
 		IdentityProviderID:         idp.IdentityProviderID,
@@ -191,7 +199,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	redirectURL := buildBrokerAuthorizeURL(provider, req.IdpHint, idpState, challenge, idpNonce)
 
 	span.SetStatus(codes.Ok, "")
-	return &OAuthAuthorizeResult{RedirectURI: redirectURL}, nil
+	return &OAuthAuthorizeResult{RedirectURI: redirectURL, BrowserBinding: binding}, nil
 }
 
 // findEnabledConnection returns the client_identity_providers row (with its
@@ -395,10 +403,18 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// Account link required: the broker resolved a collision. Redirect to the
 	// identity app for explicit user confirmation instead of issuing an auth code.
 	if resolved.AccountLinkToken != "" {
+		// Only the browser that started this sign-in may confirm the link, and
+		// the URL carries no email or provider: the page reads them over the
+		// bound GET /account-link/{token} (IDP-003).
+		if brokerAccountLinkVerifier == nil || session.BrowserBindingHash == nil {
+			return "", "", apperror.NewOAuthServerError("account linking is not available")
+		}
+		if err := brokerAccountLinkVerifier.BindLinkToBrowser(resolved.AccountLinkToken, *session.BrowserBindingHash); err != nil {
+			span.RecordError(err)
+			return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
+		}
 		linkURL := s.identityFrontendURL(session.TenantID, "/account-link") +
 			"?token=" + url.QueryEscape(resolved.AccountLinkToken) +
-			"&provider=" + url.QueryEscape(resolved.AccountLinkProvider) +
-			"&email=" + url.QueryEscape(resolved.AccountLinkEmail) +
 			"&broker_session=" + url.QueryEscape(session.OAuthBrokerSessionUUID.String())
 		span.SetStatus(codes.Ok, "account_link_required")
 		return linkURL, "", nil

@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS oauth_broker_sessions (
     app_code_challenge        TEXT,
     app_code_challenge_method VARCHAR(10),
     app_audience              TEXT,
+    -- SHA-256 of the browser-binding secret set as a cookie at StartBroker; an
+    -- account-link request raised by this sign-in inherits it (IDP-003).
+    browser_binding_hash      VARCHAR(64),
     CONSTRAINT chk_oauth_broker_sessions_challenge_method
         CHECK (app_code_challenge_method IS NULL OR app_code_challenge_method IN ('S256')),
     CONSTRAINT chk_oauth_broker_sessions_purpose

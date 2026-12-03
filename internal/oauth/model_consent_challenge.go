@@ -30,7 +30,7 @@ type OAuthConsentChallenge struct {
 	// round-trip onto the issued code so the exchange mints `aud` for that API.
 	Audience  *string   `gorm:"column:audience"`
 	ExpiresAt time.Time `gorm:"column:expires_at;not null"`
-	CreatedAt                 time.Time      `gorm:"column:created_at;autoCreateTime;not null"`
+	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime;not null"`
 
 	// Relationships
 	Client *Client `gorm:"foreignKey:ClientID;references:ClientID"`

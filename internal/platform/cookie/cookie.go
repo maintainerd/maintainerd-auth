@@ -273,6 +273,30 @@ func ClearAuthorizeBindingCookie(w http.ResponseWriter) {
 	setAuthCookie(w, authorizeBindingCookieName(), "", "/", -1, authCookieOptions{})
 }
 
+// brokerBindingCookieName binds a social sign-in (and the account-link request
+// it may raise) to the browser that started it (IDP-003). Same properties as
+// the authorize binding.
+func brokerBindingCookieName() string { return "__Host-broker_binding" }
+
+// brokerBindingMaxAge covers the broker leg (10 min) plus the account-link
+// confirmation window (15 min).
+const brokerBindingMaxAge = 30 * 60
+
+// SetBrokerBindingCookie stores the raw broker browser-binding secret; only its
+// hash is persisted server-side.
+func SetBrokerBindingCookie(w http.ResponseWriter, secret string) {
+	setAuthCookie(w, brokerBindingCookieName(), secret, "/", brokerBindingMaxAge, authCookieOptions{})
+}
+
+// BrokerBindingValue returns the broker browser-binding secret, or "".
+func BrokerBindingValue(r *http.Request) string {
+	c, err := r.Cookie(brokerBindingCookieName())
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
 // trustedDeviceCookieName is the httpOnly cookie that lets a previously trusted
 // browser skip the login MFA step until the tenant's trusted-device window
 // expires. The __Host- prefix forces Secure + host-only + Path=/, so it cannot

@@ -20,6 +20,11 @@ type AccountLinkRequestRepository interface {
 	// confirmed_at. It returns the rows changed: 0 means another confirm (or an
 	// expiry) won the race, so the caller must not link (IDP-003).
 	MarkConfirmed(id int64, at time.Time) (int64, error)
+	// RevertConfirmed flips a confirmed request back to pending when the link
+	// itself failed, so confirm-and-link is all or nothing (IDP-003).
+	RevertConfirmed(id int64) error
+	// BindToBrowser records the binding hash on a pending, still unbound request.
+	BindToBrowser(token, bindingHash string) error
 	// MarkExpired flips a pending request to expired and records rejected_at.
 	MarkExpired(id int64, at time.Time) error
 	// MarkUsed flips a confirmed request to used so its confirmation token cannot
@@ -80,6 +85,25 @@ func (r *accountLinkRequestRepository) MarkConfirmed(id int64, at time.Time) (in
 		Where("account_link_request_id = ? AND status = ?", id, "pending").
 		Updates(map[string]any{"status": "confirmed", "confirmed_at": at})
 	return res.RowsAffected, res.Error
+}
+
+func (r *accountLinkRequestRepository) RevertConfirmed(id int64) error {
+	return r.DB().Model(&AccountLinkRequest{}).
+		Where("account_link_request_id = ? AND status = ?", id, "confirmed").
+		Updates(map[string]any{"status": "pending", "confirmed_at": nil}).Error
+}
+
+func (r *accountLinkRequestRepository) BindToBrowser(token, bindingHash string) error {
+	res := r.DB().Model(&AccountLinkRequest{}).
+		Where("confirmation_token = ? AND status = ? AND browser_binding_hash IS NULL", hashUserBearerToken(token), "pending").
+		Update("browser_binding_hash", bindingHash)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return errors.New("account link request not found or already bound")
+	}
+	return nil
 }
 
 func (r *accountLinkRequestRepository) MarkExpired(id int64, at time.Time) error {

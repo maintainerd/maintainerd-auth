@@ -1,9 +1,13 @@
 package app
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 // accountLinkIdentityLinker adapts the user_identities repository to the narrow
@@ -12,10 +16,13 @@ import (
 // identity link is user data, not client data.
 type accountLinkIdentityLinker struct {
 	repo user.UserIdentityRepository
+	// db reaches the account's email and the tenant's mail config for the
+	// owner notice; nil sends none.
+	db *gorm.DB
 }
 
-func newAccountLinkIdentityLinker(repo user.UserIdentityRepository) authn.AccountIdentityLinker {
-	return &accountLinkIdentityLinker{repo: repo}
+func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, db *gorm.DB) authn.AccountIdentityLinker {
+	return &accountLinkIdentityLinker{repo: repo, db: db}
 }
 
 func (a *accountLinkIdentityLinker) FindLinkedUserID(tenantID int64, provider, sub string) (int64, bool, error) {
@@ -33,13 +40,22 @@ func (a *accountLinkIdentityLinker) LinkIdentity(tenantID, userID, identityProvi
 	if len(claims) == 0 {
 		claims = []byte("{}")
 	}
-	_, err := a.repo.Create(&user.UserIdentity{
+	if _, err := a.repo.Create(&user.UserIdentity{
 		TenantID:           tenantID,
 		UserID:             userID,
 		IdentityProviderID: identityProviderID,
 		Provider:           provider,
 		Sub:                sub,
 		Metadata:           datatypes.JSON(claims),
-	})
-	return err
+	}); err != nil {
+		return err
+	}
+	// Tell the account holder a new way into the account exists (IDP-003).
+	if a.db != nil {
+		var to string
+		if a.db.Table("users").Select("email").Where("user_id = ?", userID).Scan(&to).Error == nil {
+			email.SendSecurityNotice(context.Background(), a.db, tenantID, to, email.NoticeIdentityLinked)
+		}
+	}
+	return nil
 }

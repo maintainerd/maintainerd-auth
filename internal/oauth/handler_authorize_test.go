@@ -223,6 +223,27 @@ func TestOAuthAuthorizeHandler_Authorize_BrokerStart(t *testing.T) {
 		assert.Equal(t, "google", captured.IdpHint)
 	})
 
+	// IDP-003: the browser that starts the sign-in gets the binding cookie.
+	t.Run("idp_hint sets the broker binding cookie", func(t *testing.T) {
+		svc := &mockOAuthAuthorizeService{
+			startBrokerFn: func(_ context.Context, _ OAuthAuthorizeRequestDTO) (*OAuthAuthorizeResult, *apperror.OAuthError) {
+				return &OAuthAuthorizeResult{RedirectURI: "https://idp.example.com/authorize", BrowserBinding: "secret-b"}, nil
+			},
+		}
+		w := httptest.NewRecorder()
+		NewOAuthAuthorizeHandler(svc).Authorize(w, httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+validAuthorizeQuery()+"&idp_hint=google", nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		var found bool
+		for _, c := range w.Result().Cookies() {
+			if c.Name == "__Host-broker_binding" {
+				found = true
+				assert.Equal(t, "secret-b", c.Value)
+				assert.True(t, c.HttpOnly)
+			}
+		}
+		assert.True(t, found)
+	})
+
 	t.Run("idp_hint broker error returns oauth error", func(t *testing.T) {
 		svc := &mockOAuthAuthorizeService{
 			startBrokerFn: func(_ context.Context, _ OAuthAuthorizeRequestDTO) (*OAuthAuthorizeResult, *apperror.OAuthError) {

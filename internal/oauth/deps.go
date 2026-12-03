@@ -224,6 +224,9 @@ type AccountLinkVerifier interface {
 	// ConsumeConfirmedLink marks the confirmed token used (single-use). Returns
 	// true only when this call performed the transition; false = already used.
 	ConsumeConfirmedLink(token string) (consumed bool, err error)
+	// BindLinkToBrowser records the binding hash of the broker sign-in that
+	// raised the pending link request, so only that browser can confirm it.
+	BindLinkToBrowser(token, bindingHash string) error
 }
 
 // BrokerCallbackResolver resolves the maintainerd user for the broker callback

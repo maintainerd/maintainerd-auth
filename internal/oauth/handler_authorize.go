@@ -105,6 +105,9 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 			oerr.WriteJSON(w)
 			return
 		}
+		if result.BrowserBinding != "" {
+			cookie.SetBrokerBindingCookie(w, result.BrowserBinding)
+		}
 		resp.Success(w, OAuthAuthorizeResponseDTO{RedirectURI: result.RedirectURI}, "Redirecting to identity provider")
 		return
 	}

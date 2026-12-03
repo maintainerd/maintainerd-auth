@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS account_link_requests (
     provider_claims             JSONB        NOT NULL DEFAULT '{}',
     status                      VARCHAR(20)  NOT NULL DEFAULT 'pending',
     confirmation_token          VARCHAR(255) NOT NULL UNIQUE,
+    -- SHA-256 of the browser-binding secret of the broker sign-in that raised
+    -- this request; only that browser may read or confirm it (IDP-003).
+    browser_binding_hash        VARCHAR(64),
     ip_address                  INET,
     expires_at                  TIMESTAMPTZ  NOT NULL,
     confirmed_at                TIMESTAMPTZ,

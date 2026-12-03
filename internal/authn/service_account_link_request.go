@@ -2,6 +2,8 @@ package authn
 
 import (
 	"context"
+	"crypto/subtle"
+	"encoding/json"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -62,7 +64,12 @@ type AccountLinkRequestService interface {
 	// Confirm finalizes a link request: it validates the token, requires the
 	// caller to be authenticated as the existing account, attaches the external
 	// identity, and marks the request confirmed.
-	Confirm(ctx context.Context, token string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error)
+	// browserBinding is the broker binding cookie of the calling browser: only
+	// the browser that started the sign-in may confirm (IDP-003).
+	Confirm(ctx context.Context, token, browserBinding string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error)
+	// Describe returns what the confirmation page shows, to the bound browser
+	// only, so the link URL carries no email or provider (IDP-003).
+	Describe(ctx context.Context, token, browserBinding string) (*AccountLinkDescription, error)
 	// ExpireStale marks pending requests past their TTL as expired.
 	ExpireStale(ctx context.Context) (int64, error)
 }
@@ -124,8 +131,54 @@ func (s *accountLinkRequestService) Initiate(ctx context.Context, in InitiateAcc
 	return &out, nil
 }
 
+// AccountLinkDescription is the upstream identity a pending link would attach.
+type AccountLinkDescription struct {
+	Provider    string
+	Email       string
+	DisplayName string
+	ExpiresAt   time.Time
+}
+
+// errLinkNotForThisBrowser is the one answer for a request that is missing,
+// finished or bound to another browser, so a forwarded link reveals nothing.
+var errLinkNotForThisBrowser = apperror.NewForbidden("open this link in the browser where you signed in with the provider")
+
+// boundToBrowser reports whether browserBinding is the binding of the sign-in
+// that raised req. A request with no binding is never confirmable here.
+func boundToBrowser(req *AccountLinkRequest, browserBinding string) bool {
+	if req.BrowserBindingHash == nil || browserBinding == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(crypto.HashAuthorizationCode(browserBinding)), []byte(*req.BrowserBindingHash)) == 1
+}
+
+// Describe implements AccountLinkRequestService.
+func (s *accountLinkRequestService) Describe(_ context.Context, token, browserBinding string) (*AccountLinkDescription, error) {
+	req, err := s.repo.FindByToken(token)
+	if err != nil {
+		return nil, apperror.NewInternal("failed to look up link request", err)
+	}
+	if req == nil || req.Status != "pending" || req.IsExpired() || !boundToBrowser(req, browserBinding) {
+		return nil, errLinkNotForThisBrowser
+	}
+	out := &AccountLinkDescription{Provider: req.ProviderName, ExpiresAt: req.ExpiresAt}
+	if req.ProviderEmail != nil {
+		out.Email = *req.ProviderEmail
+	}
+	var claims map[string]any
+	if json.Unmarshal(req.ProviderClaims, &claims) == nil {
+		for _, k := range []string{"preferred_username", "name", "login"} {
+			if v, ok := claims[k].(string); ok && v != "" {
+				out.DisplayName = v
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
 // Confirm implements AccountLinkRequestService.
-func (s *accountLinkRequestService) Confirm(ctx context.Context, token string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error) {
+func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserBinding string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "accountLink.confirm")
 	defer span.End()
 
@@ -137,6 +190,11 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token string, a
 	}
 	if req == nil {
 		return nil, apperror.NewNotFoundWithReason("link request not found")
+	}
+	// A forwarded link is useless: the confirm must come from the browser that
+	// signed in with the provider (IDP-003).
+	if !boundToBrowser(req, browserBinding) {
+		return nil, errLinkNotForThisBrowser
 	}
 
 	// Reject already-finalized requests (confirmed / rejected / expired).
@@ -192,6 +250,9 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token string, a
 	// Attach the external identity (idempotent when it already points at this user).
 	if !found {
 		if err := s.linker.LinkIdentity(req.TenantID, req.ExistingUserID, req.IdentityProviderID, req.ProviderName, req.ProviderSubject, []byte(req.ProviderClaims)); err != nil {
+			// All or nothing: a confirmed request without its identity would
+			// still let BrokerResume sign the user in (IDP-003).
+			_ = s.repo.RevertConfirmed(req.AccountLinkRequestID)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "link creation failed")
 			return nil, apperror.NewInternal("failed to link identity", err)

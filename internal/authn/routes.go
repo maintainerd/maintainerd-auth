@@ -50,6 +50,14 @@ func AccountLinkConfirmRoute(
 
 		r.Post("/account-link/{token}/confirm", handler.Confirm)
 	})
+	// The pending link's upstream identity, for the browser that started the
+	// sign-in (broker binding cookie); no session yet (IDP-003).
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.TimeoutMiddleware(30 * time.Second))
+		r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
+
+		r.Get("/account-link/{token}", handler.Describe)
+	})
 }
 
 // Interactive authentication (login, registration, email verification, password

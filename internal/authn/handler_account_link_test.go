@@ -16,14 +16,22 @@ import (
 
 // mockAccountLinkService is a function-field mock of AccountLinkRequestService.
 type mockAccountLinkService struct {
-	confirmFn func(token string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error)
+	confirmFn  func(token string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error)
+	describeFn func(token, binding string) (*AccountLinkDescription, error)
 }
 
 func (m *mockAccountLinkService) Initiate(_ context.Context, _ InitiateAccountLinkInput) (*AccountLinkRequest, error) {
 	return &AccountLinkRequest{}, nil
 }
 
-func (m *mockAccountLinkService) Confirm(_ context.Context, token string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error) {
+func (m *mockAccountLinkService) Describe(_ context.Context, token, binding string) (*AccountLinkDescription, error) {
+	if m.describeFn != nil {
+		return m.describeFn(token, binding)
+	}
+	return &AccountLinkDescription{Provider: "google"}, nil
+}
+
+func (m *mockAccountLinkService) Confirm(_ context.Context, token, _ string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error) {
 	if m.confirmFn != nil {
 		return m.confirmFn(token, authUserID, authTenantID)
 	}

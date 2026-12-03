@@ -58,6 +58,13 @@ function isAuthPage(pathname: string): boolean {
   return /^\/[^/]+\/login$/.test(pathname)
 }
 
+function loginMustRender(search: string): boolean {
+  const params = new URLSearchParams(search)
+  if (params.has('mfa_challenge')) return true
+  const prompt = (params.get('prompt') ?? '').split(' ')
+  return prompt.includes('login') || prompt.includes('select_account')
+}
+
 export function loginSuccessRoute(): string {
   return LOGIN_SUCCESS_ROUTE
 }
@@ -184,6 +191,10 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
   }
 
   if (isAuthPage(pathname)) {
+    // prompt=login / select_account must show the form even over a live session,
+    // or the continuation answers login_required forever (OAU-014); a federated
+    // sign-in's MFA step must render too (OAU-006).
+    if (isAuthenticated && pathname === LOGIN_ROUTE && loginMustRender(search)) return null
     return isAuthenticated ? authenticatedHome : null
   }
 

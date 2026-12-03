@@ -20,16 +20,16 @@ func FuzzValidateJWT(f *testing.F) {
 	initTestJWTKeys(f)
 
 	valid := `{"sub":"u1","aud":"app","iss":"` + testIssuer + `","iat":1700000000,"exp":4102444800,"jti":"j1","token_type":"access_token"}`
-	f.Add(`{"alg":"RS256","typ":"JWT"}`, valid, uint8(0), []byte{})
+	f.Add(`{"alg":"RS256","typ":"at+jwt"}`, valid, uint8(0), []byte{})
 	{ // the baseline must validate, or every input below is refused for nothing
 		priv, _ := activeSigningKeyForTest()
-		in := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`)) + "." + base64.RawURLEncoding.EncodeToString([]byte(valid))
+		in := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"at+jwt"}`)) + "." + base64.RawURLEncoding.EncodeToString([]byte(valid))
 		sig, _ := jwtlib.SigningMethodRS256.Sign(in, priv)
 		if _, err := ValidateAccessToken(in + "." + base64.RawURLEncoding.EncodeToString(sig)); err != nil {
 			f.Fatalf("baseline token refused: %v", err)
 		}
 	}
-	f.Add(`{"alg":"PS256","typ":"JWT"}`, valid, uint8(1), []byte{})
+	f.Add(`{"alg":"PS256","typ":"at+jwt"}`, valid, uint8(1), []byte{})
 	f.Add(`{"alg":"RS384","typ":"JWT"}`, valid, uint8(0), []byte{})
 	f.Add(`{"alg":"none"}`, valid, uint8(3), []byte{})
 	f.Add(`{"alg":"HS256"}`, valid, uint8(2), []byte("secret"))

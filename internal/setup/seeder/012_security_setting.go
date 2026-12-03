@@ -1,6 +1,7 @@
 package seeder
 
 import (
+	"encoding/json"
 	"log/slog"
 
 	model "github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -24,6 +25,24 @@ func SeedSecuritySettings(db *gorm.DB, tenantID int64) error {
 	}
 
 	securitySetting := model.NewDefaultSecuritySetting(tenantID)
+
+	// MTN-010: the root tenant is for platform IT, so it is closed to public
+	// self-registration by default (like Keycloak's master realm). Regular
+	// tenants keep the open default. The tenant's admins can still change it.
+	_, isSystem, err := loadTenantHostInfo(db, tenantID)
+	if err != nil {
+		return err
+	}
+	if isSystem {
+		var reg map[string]any
+		if err := json.Unmarshal(securitySetting.RegistrationConfig, &reg); err != nil {
+			return err
+		}
+		reg["self_registration_enabled"] = false
+		if securitySetting.RegistrationConfig, err = json.Marshal(reg); err != nil {
+			return err
+		}
+	}
 
 	if err := db.Create(&securitySetting).Error; err != nil {
 		slog.Error("Failed to create security settings", "tenant_id", tenantID, "error", err)

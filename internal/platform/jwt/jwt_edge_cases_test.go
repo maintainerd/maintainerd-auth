@@ -42,7 +42,8 @@ func TestValidateToken_ClaimAndHeaderEdgeCases(t *testing.T) {
 		}
 		return c + "}"
 	}
-	rs256 := `{"alg":"RS256","typ":"JWT"}`
+	// Access tokens carry typ at+jwt (RFC 9068, TOK-008).
+	rs256 := `{"alg":"RS256","typ":"at+jwt"}`
 
 	t.Run("control: a well-formed token is accepted", func(t *testing.T) {
 		_, err := ValidateAccessToken(rawToken(t, rs256, base(itoa(now+600)), true))

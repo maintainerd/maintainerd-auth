@@ -528,7 +528,7 @@ func TestNewSMSLoginService_WithSession(t *testing.T) {
 func TestSendOTP_RateLimited(t *testing.T) {
 	phone := "+1234567890"
 	clientID := "test-client"
-	cleanup := lockedRateLimiterSMS(t, "sms-otp:send:"+phone)
+	cleanup := lockedRateLimiterSMS(t, identifierThrottleKey(1, "sms-otp:send", phone))
 	defer cleanup()
 
 	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
@@ -536,6 +536,19 @@ func TestSendOTP_RateLimited(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "account is locked")
+}
+
+// MTN-015: a phone locked out of SMS sign-in in one tenant is not locked out in
+// another. The key used to be the bare phone, so a few sends through any
+// tenant, the attacker's own included, locked it everywhere.
+func TestSendOTP_ThrottleIsPerTenant(t *testing.T) {
+	phone := "+1234567890"
+	clientID := "tenant-b-app"
+	cleanup := lockedRateLimiterSMS(t, identifierThrottleKey(1, "sms-otp:send", phone))
+	defer cleanup()
+
+	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 2}, nil }}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
+	assert.NoError(t, svc.SendOTP(context.Background(), phone, &clientID, nil), "tenant 2 has its own budget for the phone")
 }
 
 // ---------------------------------------------------------------------------
@@ -606,15 +619,28 @@ func TestSendOTP_SMSProviderPath(t *testing.T) {
 func TestVerifyOTP_RateLimited(t *testing.T) {
 	phone := "+1234567890"
 	clientID := "test-client"
-	cleanup := lockedRateLimiterSMS(t, "sms-otp:verify:"+phone)
+	cleanup := lockedRateLimiterSMS(t, identifierThrottleKey(1, "sms-otp:verify", phone))
 	defer cleanup()
+	gormDB, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectRollback()
 
-	svc := NewSMSLoginService(nil, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return &Client{TenantID: 1}, nil }}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
+	svc := NewSMSLoginService(gormDB, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 	resp, err := svc.VerifyOTP(context.Background(), phone, "123456", &clientID, nil)
 
 	require.Error(t, err)
 	assert.Nil(t, resp)
 	assert.Contains(t, err.Error(), "account is locked")
+
+	// MTN-015: the same phone in another tenant has its own verify budget.
+	other := buildActiveClient()
+	other.TenantID = 2
+	mock.ExpectBegin()
+	mock.ExpectRollback()
+	svc = NewSMSLoginService(gormDB, &mockUserRepo{}, &mockSMSOtpRepo{}, &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return other, nil }}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
+	_, err = svc.VerifyOTP(context.Background(), phone, "123456", &clientID, nil)
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "account is locked")
 }
 
 // ---------------------------------------------------------------------------

@@ -140,7 +140,7 @@ func lockedRateLimiterEV(t *testing.T, identifier string) func() {
 
 func TestEmailVerificationHandler_HandleSendVerification_RateLimited(t *testing.T) {
 	email := "ratelimited-ev@example.com"
-	cleanup := lockedRateLimiterEV(t, emailThrottleKey("email-verification:send", email))
+	cleanup := lockedRateLimiterEV(t, emailThrottleKey(0, "email-verification:send", email))
 	defer cleanup()
 
 	r := withSecurityCtx(evJSONReq(t, http.MethodPost, "/email-verification/send?client_id=app&provider_id=idp",
@@ -152,7 +152,7 @@ func TestEmailVerificationHandler_HandleSendVerification_RateLimited(t *testing.
 
 func TestEmailVerificationHandler_VerifyEmail_RateLimited(t *testing.T) {
 	email := "ratelimited-verify@example.com"
-	cleanup := lockedRateLimiterEV(t, emailThrottleKey("email-verification:verify", email))
+	cleanup := lockedRateLimiterEV(t, emailThrottleKey(0, "email-verification:verify", email))
 	defer cleanup()
 
 	r := withSecurityCtx(evJSONReq(t, http.MethodPost, "/email-verification/verify?client_id=app",

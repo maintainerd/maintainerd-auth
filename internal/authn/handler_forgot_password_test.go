@@ -112,7 +112,7 @@ func lockedRateLimiter(t *testing.T, identifier string) func() {
 
 func TestForgotPasswordHandler_ForgotPasswordPublic_RateLimited(t *testing.T) {
 	email := "ratelimited-public@example.com"
-	cleanup := lockedRateLimiter(t, emailThrottleKey("forgot-password", email))
+	cleanup := lockedRateLimiter(t, emailThrottleKey(0, "forgot-password", email))
 	defer cleanup()
 
 	h := NewForgotPasswordHandler(&mockForgotPasswordService{})

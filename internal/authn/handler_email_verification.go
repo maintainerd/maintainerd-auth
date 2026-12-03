@@ -1,11 +1,14 @@
 package authn
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
@@ -89,7 +92,7 @@ func (h *EmailVerificationHandler) handleSendVerification(
 		return
 	}
 
-	throttleKey := emailThrottleKey("email-verification:send", req.Email)
+	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "email-verification:send", req.Email)
 	if err := security.CheckRateLimit(throttleKey); err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "email_verification_rate_limited",
@@ -191,7 +194,7 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	throttleKey := emailThrottleKey("email-verification:verify", req.Email)
+	throttleKey := emailThrottleKey(publicClientTenant(r.Context(), clientID), "email-verification:verify", req.Email)
 	if err := security.CheckRateLimit(throttleKey); err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "email_verification_rate_limited",
@@ -220,8 +223,26 @@ func (h *EmailVerificationHandler) verifyEmail(w http.ResponseWriter, r *http.Re
 	resp.Success(w, response, "Email verified")
 }
 
-// emailThrottleKey names the per-address send/verify throttle for one flow.
-// The address is lower-cased so casing variants share one budget.
-func emailThrottleKey(flow, email string) string {
-	return flow + ":" + strings.ToLower(strings.TrimSpace(email))
+// emailThrottleKey names the per-address send/verify throttle for one flow in
+// one tenant. The address is lower-cased so casing variants share one budget.
+func emailThrottleKey(tenantID int64, flow, email string) string {
+	return identifierThrottleKey(tenantID, flow, strings.ToLower(strings.TrimSpace(email)))
+}
+
+// identifierThrottleKey names a per-identifier abuse throttle (SMS, email
+// sends, registration). Phones, emails and usernames are unique only within a
+// tenant, so the key starts with the tenant: keyed without it, requests through
+// any tenant, the attacker's own included, locked the identifier out of the
+// same flow in every tenant (MTN-015). Password login keys the same way.
+func identifierThrottleKey(tenantID int64, flow, identifier string) string {
+	return fmt.Sprintf("%d:%s:%s", tenantID, flow, identifier)
+}
+
+// publicClientTenant is the tenant of the client a public credential request
+// names, as the pre-auth gates resolved it; 0 when unresolved.
+func publicClientTenant(ctx context.Context, clientID *string) int64 {
+	if clientID == nil {
+		return 0
+	}
+	return middleware.GateClientTenantID(ctx, *clientID)
 }

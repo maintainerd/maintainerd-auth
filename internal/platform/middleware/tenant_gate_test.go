@@ -135,6 +135,21 @@ func TestAuthEndpointIPRestriction_KeyedOnClientNotHost(t *testing.T) {
 	})
 }
 
+// MTN-015: the identifier throttles behind the gates read each client's tenant
+// from what the gates resolved.
+func TestGateClientTenantID(t *testing.T) {
+	resolver := &stubSlugResolver{idByClient: map[string]int64{"acme-app": 7}}
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/forgot-password?client_id=acme-app", nil)
+	var got, unknown int64
+	serve(AuthEndpointTenantStatusMiddleware(resolver), r, func(_ http.ResponseWriter, r *http.Request) {
+		got = GateClientTenantID(r.Context(), "acme-app")
+		unknown = GateClientTenantID(r.Context(), "nobody")
+	})
+	assert.Equal(t, int64(7), got)
+	assert.Zero(t, unknown)
+	assert.Zero(t, GateClientTenantID(context.Background(), "acme-app"), "no gate ran")
+}
+
 func TestAuthEndpointTenantStatus_KeyedOnClientNotHost(t *testing.T) {
 	withTenantBases(t)
 	resolver := &stubTenantStatusResolver{

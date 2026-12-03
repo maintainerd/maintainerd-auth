@@ -74,12 +74,6 @@ func TestEnumeration_Stance(t *testing.T) {
 	})
 
 	t.Run("case 11: magic link answers the same for known, unknown and inactive", func(t *testing.T) {
-		// The hosted login has allow_magic_link = true here, yet every send is
-		// 403 "magic-link sign-in is not enabled for this application":
-		// app.toAuthnClient (adapters_authn_client_models.go) never copies
-		// client.AllowMagicLink into authn.Client, so the flag reads false on
-		// every request and magic-link sign-in cannot be enabled for any client.
-		t.Skip("BUG: toAuthnClient drops AllowMagicLink, so magic-link sign-in is refused for every client")
 		k := post("/api/v1/magic-link/send", map[string]string{"email": known + "@e2e.test"})
 		require.Equal(t, http.StatusOK, k.status, string(k.body))
 		same(t, k, post("/api/v1/magic-link/send", map[string]string{"email": "nobody-" + known + "@e2e.test"}))

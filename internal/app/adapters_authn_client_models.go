@@ -76,6 +76,8 @@ func toAuthnClient(c *client.Client) *authn.Client {
 		SessionIdleTimeout: c.SessionIdleTimeout, SessionAbsoluteTimeout: c.SessionAbsoluteTimeout,
 		BrandingID:         c.BrandingID,
 		AllowRegistration:  c.AllowRegistration == nil || *c.AllowRegistration,
+		AllowMagicLink:     c.AllowMagicLink != nil && *c.AllowMagicLink,
+		Tenant:             toAuthnTenantFromClient(c.Tenant),
 		IdentityProvider:   toAuthnIDPFromClient(idp),
 		ConnectedProviders: toAuthnClientIdentityProviders(c),
 		CreatedAt:          c.CreatedAt, UpdatedAt: c.UpdatedAt,

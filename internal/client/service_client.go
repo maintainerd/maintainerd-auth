@@ -2442,6 +2442,20 @@ func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID in
 		attribute.String("api.uuid", apiUUID.String()),
 	)
 
+	// Resolve the client in the caller's tenant first: the unscoped pair lookup
+	// ran first and answered differently for another tenant's client than for a
+	// missing one, an existence oracle (MTN-020).
+	Client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to fetch client")
+		return nil, err
+	}
+	if Client == nil {
+		span.SetStatus(codes.Error, "auth client not found")
+		return nil, apperror.NewNotFoundWithReason("auth client not found")
+	}
+
 	// Get auth client API relationship
 	ClientAPI, err := s.clientAPIRepo.FindByClientUUIDAndAPIUUID(ClientUUID, apiUUID)
 	if err != nil {
@@ -2452,18 +2466,6 @@ func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID in
 	if ClientAPI == nil {
 		span.SetStatus(codes.Error, "auth client API relationship not found")
 		return nil, apperror.NewNotFoundWithReason("auth client API relationship not found")
-	}
-
-	// Validate tenant access
-	Client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "failed to fetch client")
-		return nil, err
-	}
-	if Client == nil {
-		span.SetStatus(codes.Error, "auth client not found")
-		return nil, apperror.NewNotFoundWithReason("auth client not found")
 	}
 	// Get permissions for this auth client API
 	ClientPermissions, err := s.clientPermissionRepo.FindByClientAPIID(ClientAPI.ClientAPIID)

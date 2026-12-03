@@ -11,11 +11,6 @@ const (
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
 	"internal/authn/handler_account_link.go: Confirm",
-	"internal/invite/handler_invite.go: Get",
-	"internal/invite/handler_invite.go: List",
-	"internal/invite/handler_invite.go: Resend",
-	"internal/invite/handler_invite.go: Revoke",
-	"internal/invite/handler_invite.go: Send",
 	"internal/mfa/handler_mfa.go: AdminResetMFA",
 	"internal/mfa/handler_mfa.go: AdminResetMFAMethod",
 	"internal/notifier/handler_email_config.go: Get",
@@ -188,10 +183,8 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/idp/repository_provider_email_domain.go: identityProviderEmailDomainRepository.ReplaceForProvider", pending},
 	{"internal/invite/repository_invite.go: inviteRepository.DeleteExpired", pending},
 	{"internal/invite/repository_invite.go: inviteRepository.FindAllByClientID", pending},
-	{"internal/invite/repository_invite.go: inviteRepository.FindAllByTenantID", pending},
 	{"internal/invite/repository_invite.go: inviteRepository.FindByToken", pending},
 	{"internal/invite/repository_invite.go: inviteRepository.FindByTokenForUpdate", pending},
-	{"internal/invite/repository_invite.go: inviteRepository.FindByUUIDAndTenantID", pending},
 	{"internal/invite/repository_invite.go: inviteRepository.MarkAsUsed", pending},
 	{"internal/invite/repository_invite.go: inviteRepository.ResetForResend", pending},
 	{"internal/invite/repository_invite.go: inviteRepository.RevokeByUUID", pending},

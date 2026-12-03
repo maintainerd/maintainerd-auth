@@ -265,12 +265,12 @@ func (s *federationService) HandleSAMLSingleLogout(ctx context.Context, r *http.
 		return nil, apperror.NewValidation("single logout is not configured for this identity provider")
 	}
 
-	cert, err := parsePEMCertificate(cfg.Certificate)
+	certs, err := parsePEMCertificates(cfg.Certificate)
 	if err != nil {
 		return nil, apperror.NewValidation("identity provider certificate is not usable")
 	}
 
-	message, err := readSAMLLogoutMessage(r, cert)
+	message, err := readSAMLLogoutMessage(r, certs)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "saml logout message rejected")

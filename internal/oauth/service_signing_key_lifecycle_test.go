@@ -263,6 +263,13 @@ func TestSigningKeySet_SharedAcrossReplicasAndRestarts(t *testing.T) {
 		assert.Equal(t, "rotated", tokenKID(t, mintTestAccessToken(t)), "the env key must not win back the signer on restart")
 		_, err := jwt.ValidateToken(envToken)
 		require.NoError(t, err)
+
+		// IDP-018: the SAML SP rolls over through the ring of held private keys.
+		ring := jwt.PrivateKeyRing()
+		require.Len(t, ring, 2, "both rows' private keys are held, newest first")
+		assert.Equal(t, "rotated", ring[0].KID)
+		assert.Equal(t, rotated.CreatedAt, ring[0].CreatedAt)
+		assert.Equal(t, env.KID, ring[1].KID)
 	})
 
 	t.Run("a key rotated on another replica verifies here without a restart", func(t *testing.T) {

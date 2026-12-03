@@ -99,15 +99,16 @@ type samlInboundMessage struct {
 }
 
 // readSAMLLogoutMessage pulls the SAML message out of an SLO request, decodes
-// it, and verifies its signature against the provider's configured certificate.
+// it, and verifies its signature against one of the provider's configured
+// certificates (several during an IdP key rollover, IDP-018).
 //
 // A signature is REQUIRED on both directions. The SLO endpoint is
 // unauthenticated by protocol design, so the XML signature is the ONLY proof
 // that the IdP — and not a passer-by with the URL — asked for these sessions to
 // end. An unsigned message is rejected outright rather than trusted because it
 // happened to arrive at the right endpoint.
-func readSAMLLogoutMessage(r *http.Request, cert *x509.Certificate) (*samlInboundMessage, error) {
-	if cert == nil {
+func readSAMLLogoutMessage(r *http.Request, certs []*x509.Certificate) (*samlInboundMessage, error) {
+	if len(certs) == 0 {
 		return nil, fmt.Errorf("provider has no signing certificate configured")
 	}
 
@@ -115,25 +116,25 @@ func readSAMLLogoutMessage(r *http.Request, cert *x509.Certificate) (*samlInboun
 	// signed, carries a DETACHED signature over the raw query parameters
 	// (SAML 2.0 Bindings §3.4.4.1) rather than an enveloped XML signature.
 	if raw := r.URL.Query().Get("SAMLRequest"); raw != "" {
-		return readSAMLRedirectMessage(r, cert, "SAMLRequest", raw, true)
+		return readSAMLRedirectMessage(r, certs, "SAMLRequest", raw, true)
 	}
 	if raw := r.URL.Query().Get("SAMLResponse"); raw != "" {
-		return readSAMLRedirectMessage(r, cert, "SAMLResponse", raw, false)
+		return readSAMLRedirectMessage(r, certs, "SAMLResponse", raw, false)
 	}
 
 	if err := r.ParseForm(); err != nil {
 		return nil, fmt.Errorf("failed to parse form")
 	}
 	if raw := r.PostForm.Get("SAMLRequest"); raw != "" {
-		return readSAMLPostMessage(cert, raw, r.PostForm.Get("RelayState"), true)
+		return readSAMLPostMessage(certs, raw, r.PostForm.Get("RelayState"), true)
 	}
 	if raw := r.PostForm.Get("SAMLResponse"); raw != "" {
-		return readSAMLPostMessage(cert, raw, r.PostForm.Get("RelayState"), false)
+		return readSAMLPostMessage(certs, raw, r.PostForm.Get("RelayState"), false)
 	}
 	return nil, fmt.Errorf("no SAMLRequest or SAMLResponse present")
 }
 
-func readSAMLRedirectMessage(r *http.Request, cert *x509.Certificate, param, raw string, isRequest bool) (*samlInboundMessage, error) {
+func readSAMLRedirectMessage(r *http.Request, certs []*x509.Certificate, param, raw string, isRequest bool) (*samlInboundMessage, error) {
 	decoded, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil {
 		return nil, fmt.Errorf("message is not valid base64")
@@ -147,10 +148,10 @@ func readSAMLRedirectMessage(r *http.Request, cert *x509.Certificate, param, raw
 	// absence of both is not — verifySAMLEnvelopedSignature rejects an unsigned
 	// document, so this fallback can only ever admit a verified message.
 	if _, signed := rawQueryValue(r.URL.RawQuery, "Signature"); signed {
-		if err := verifySAMLRedirectSignature(r.URL.RawQuery, param, cert); err != nil {
+		if err := verifySAMLRedirectSignature(r.URL.RawQuery, param, certs); err != nil {
 			return nil, err
 		}
-	} else if err := verifySAMLEnvelopedSignature(inflated, cert); err != nil {
+	} else if err := verifySAMLEnvelopedSignature(inflated, certs); err != nil {
 		return nil, err
 	}
 	return &samlInboundMessage{
@@ -160,7 +161,7 @@ func readSAMLRedirectMessage(r *http.Request, cert *x509.Certificate, param, raw
 	}, nil
 }
 
-func readSAMLPostMessage(cert *x509.Certificate, raw, relayState string, isRequest bool) (*samlInboundMessage, error) {
+func readSAMLPostMessage(certs []*x509.Certificate, raw, relayState string, isRequest bool) (*samlInboundMessage, error) {
 	decoded, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil {
 		return nil, fmt.Errorf("message is not valid base64")
@@ -168,7 +169,7 @@ func readSAMLPostMessage(cert *x509.Certificate, raw, relayState string, isReque
 	if len(decoded) > samlMaxMessageSize {
 		return nil, fmt.Errorf("message exceeds the maximum accepted size")
 	}
-	if err := verifySAMLEnvelopedSignature(decoded, cert); err != nil {
+	if err := verifySAMLEnvelopedSignature(decoded, certs); err != nil {
 		return nil, err
 	}
 	return &samlInboundMessage{XML: decoded, RelayState: relayState, IsRequest: isRequest}, nil
@@ -198,7 +199,7 @@ func inflateSAMLMessage(compressed []byte) ([]byte, error) {
 // the parsed values would produce a different byte string than the IdP signed
 // (escaping is not canonical), so the segments are lifted straight out of
 // RawQuery.
-func verifySAMLRedirectSignature(rawQuery, messageParam string, cert *x509.Certificate) error {
+func verifySAMLRedirectSignature(rawQuery, messageParam string, certs []*x509.Certificate) error {
 	sigRaw, ok := rawQueryValue(rawQuery, "Signature")
 	if !ok || sigRaw == "" {
 		return fmt.Errorf("logout message is not signed")
@@ -232,7 +233,13 @@ func verifySAMLRedirectSignature(rawQuery, messageParam string, cert *x509.Certi
 	}
 	signed += "&SigAlg=" + sigAlgRaw
 
-	return verifyDetachedSignature([]byte(signed), signature, sigAlg, cert)
+	err = fmt.Errorf("signature verification failed") // no certificate configured
+	for _, cert := range certs {
+		if err = verifyDetachedSignature([]byte(signed), signature, sigAlg, cert); err == nil {
+			return nil
+		}
+	}
+	return err
 }
 
 // rawQueryValue returns a query parameter's value exactly as it appears in the
@@ -293,7 +300,7 @@ func verifyDetachedSignature(signed, signature []byte, sigAlg string, cert *x509
 // nominate its own certificate and — while goxmldsig would still require that
 // certificate to match a root — the intent is to make the configured cert the
 // single source of truth rather than depend on that secondary check.
-func verifySAMLEnvelopedSignature(raw []byte, cert *x509.Certificate) error {
+func verifySAMLEnvelopedSignature(raw []byte, certs []*x509.Certificate) error {
 	doc := etree.NewDocument()
 	if err := doc.ReadFromBytes(raw); err != nil {
 		return fmt.Errorf("message is not valid XML")
@@ -310,8 +317,7 @@ func verifySAMLEnvelopedSignature(raw []byte, cert *x509.Certificate) error {
 		sigEl.RemoveChild(keyInfo)
 	}
 
-	store := dsig.MemoryX509CertificateStore{Roots: []*x509.Certificate{cert}}
-	validationContext := dsig.NewDefaultValidationContext(&store)
+	validationContext := dsig.NewDefaultValidationContext(&dsig.MemoryX509CertificateStore{Roots: certs})
 	validationContext.IdAttribute = "ID"
 
 	nsCtx, err := etreeutils.NSBuildParentContext(el)
@@ -326,10 +332,29 @@ func verifySAMLEnvelopedSignature(raw []byte, cert *x509.Certificate) error {
 	if err != nil {
 		return fmt.Errorf("signature verification failed")
 	}
-	if _, err := validationContext.Validate(detached); err != nil {
+	if err := (samlCertsVerifier(certs)).VerifySignature(validationContext, detached); err != nil {
 		return fmt.Errorf("signature verification failed")
 	}
 	return nil
+}
+
+// samlCertsVerifier checks an XML signature against each trusted IdP
+// certificate in turn (several during a key rollover, IDP-018). goxmldsig
+// refuses a signature without KeyInfo when its store holds more than one root,
+// so each certificate gets a store of its own.
+type samlCertsVerifier []*x509.Certificate
+
+func (v samlCertsVerifier) VerifySignature(base *dsig.ValidationContext, el *etree.Element) error {
+	err := fmt.Errorf("no trusted certificate")
+	for _, cert := range v {
+		ctx := dsig.NewDefaultValidationContext(&dsig.MemoryX509CertificateStore{Roots: []*x509.Certificate{cert}})
+		ctx.IdAttribute = base.IdAttribute
+		ctx.Clock = base.Clock
+		if _, err = ctx.Validate(el); err == nil {
+			return nil
+		}
+	}
+	return err
 }
 
 // parseSAMLLogoutRequest decodes an inbound LogoutRequest and enforces the

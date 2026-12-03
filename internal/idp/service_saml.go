@@ -203,7 +203,7 @@ func (s *federationService) validateSAMLResponse(ctx context.Context, r *http.Re
 	// value. Combined with AllowIDPInitiated=false this rejects unsolicited or
 	// mismatched (injected/replayed cross-session) responses. The IdP assertion
 	// conditions (audience, NotBefore, NotOnOrAfter, recipient) still apply.
-	assertion, err := sp.ParseResponse(r, []string{rs.RequestID})
+	assertion, err := parseSAMLResponse(sp, r, []string{rs.RequestID})
 	if err != nil {
 		return nil, nil, nil, apperror.NewUnauthorized("SAML response validation failed: " + err.Error())
 	}
@@ -479,7 +479,10 @@ func (s *federationService) SAMLMetadata(ctx context.Context, identifier string)
 		return nil, apperror.NewInternal("failed to build SAML SP", err)
 	}
 
-	metadata := sp.Metadata()
+	metadata, err := samlSPMetadata(sp)
+	if err != nil {
+		return nil, apperror.NewInternal("failed to build SAML SP metadata", err)
+	}
 	xmlBytes, err := xml.MarshalIndent(metadata, "", "  ")
 	if err != nil {
 		return nil, apperror.NewInternal("failed to marshal SP metadata", err)

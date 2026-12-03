@@ -79,6 +79,10 @@ only believes forwarded headers from the edge. **Do not** set
 the app refuses to start with it. Left unset, `TRUSTED_PROXY_CIDRS` trusts only
 loopback in production (private ranges too in development), so behind an
 ingress you must set it or every client is seen as the ingress IP.
+If clients can sit inside that range (a VPN pool, a private network sharing the
+proxy subnet), also set `TRUSTED_PROXY_HOPS` to the number of proxies in front of
+the app: the client is then the `X-Forwarded-For` entry that many places from
+the right, so a client cannot hide behind an address it typed.
 
 ### 1c. Which ports the edge exposes (public vs private split)
 

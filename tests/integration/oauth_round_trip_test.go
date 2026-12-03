@@ -176,6 +176,26 @@ func TestDynamicClientRegistration_PersistsOnPostgres(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Equal(t, http.StatusCreated, status, string(body))
+
+		// TEN-013: usable by the hosted login — a domain, the built-in identity
+		// provider connected, consent on.
+		var reg struct {
+			ClientID string `json:"client_id"`
+		}
+		require.NoError(t, json.Unmarshal(unwrap(body), &reg))
+		var row struct {
+			Domain         string
+			RequireConsent bool
+			Connections    int
+		}
+		require.NoError(t, env.DB.Raw(`SELECT c.domain, c.require_consent,
+			(SELECT count(*) FROM client_identity_providers cip
+			  JOIN identity_providers ip ON ip.identity_provider_id = cip.identity_provider_id
+			 WHERE cip.client_id = c.client_id AND ip.is_system AND cip.is_default AND cip.enabled) AS connections
+			FROM clients c WHERE c.identifier = ?`, reg.ClientID).Scan(&row).Error)
+		assert.Equal(t, "dcr.external.test", row.Domain)
+		assert.True(t, row.RequireConsent)
+		assert.Equal(t, 1, row.Connections)
 	}
 }
 

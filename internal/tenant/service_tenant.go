@@ -282,14 +282,6 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))
 
-	// The tenant name is the unique, DNS-safe subdomain slug. Reject reserved
-	// slugs that would shadow a platform host (security-critical).
-	if err := validateTenantSlug(name); err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "invalid tenant name")
-		return nil, err
-	}
-
 	var updatedTenant *Tenant
 
 	err := s.uow.Do(ctx, func(tx Transaction) error {
@@ -318,6 +310,13 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 
 		// Check if tenant name is taken by another tenant
 		if tenant.Name != name {
+			// The tenant name is the unique, DNS-safe subdomain slug. Reject
+			// reserved slugs that would shadow a platform host (security-
+			// critical). Only a new name is checked: the root keeps its
+			// reserved name and may still edit its display name (MTN-022).
+			if err := validateTenantSlug(name); err != nil {
+				return err
+			}
 			existingTenant, err := txTenantRepo.FindByName(name)
 			if err != nil {
 				return err

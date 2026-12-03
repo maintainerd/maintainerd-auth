@@ -79,3 +79,32 @@ func TestTenantService_SlugReservation(t *testing.T) {
 		assert.Equal(t, []string{"umbrella"}, repo.released)
 	})
 }
+
+// MTN-022: the root tenant keeps its (reserved) slug and may edit its display
+// name; its slug and status still cannot change, and no tenant is renamed to
+// a reserved slug.
+func TestTenantService_RootDisplayNameEditable(t *testing.T) {
+	root := func() *mockTenantRepo {
+		return &mockTenantRepo{findByUUIDFn: func(any, ...string) (*Tenant, error) {
+			return &Tenant{TenantID: 999, IsSystem: true, Name: "system", Status: shared.StatusActive}, nil
+		}}
+	}
+	require.NoError(t, TenantUpdateRequestDTO{Name: "system", DisplayName: "Platform IT", Description: "the root tenant", Status: shared.StatusActive}.Validate(),
+		"the DTO accepts the root's own reserved name")
+
+	res, err := NewTenantService(root(), nil, nil).Update(context.Background(), uuid.New(), "system", "Platform IT", "the root tenant", shared.StatusActive)
+	require.NoError(t, err)
+	assert.Equal(t, "Platform IT", res.DisplayName)
+
+	_, err = NewTenantService(root(), nil, nil).Update(context.Background(), uuid.New(), "platform", "Platform IT", "the root tenant", shared.StatusActive)
+	require.Error(t, err, "the root's slug")
+	_, err = NewTenantService(root(), nil, nil).Update(context.Background(), uuid.New(), "system", "Platform IT", "the root tenant", shared.StatusSuspended)
+	require.Error(t, err, "the root's status")
+
+	regular := &mockTenantRepo{findByUUIDFn: func(any, ...string) (*Tenant, error) {
+		return &Tenant{TenantID: 5, Name: "acme", Status: shared.StatusActive}, nil
+	}}
+	_, err = NewTenantService(regular, nil, nil).Update(context.Background(), uuid.New(), "console", "Acme", "desc", shared.StatusActive)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reserved")
+}

@@ -47,7 +47,7 @@ type LoginService interface {
 	SetUserLockoutRepository(r UserLockoutRepository)
 	SetTokenRevoker(r AccessTokenRevoker)
 	MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
-	FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*LoginResponseDTO, error)
+	FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, identityProviderID int64, upstreamSID string) (*LoginResponseDTO, error)
 	IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error)
 	IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error)
 	EnforcePhoneVerification(ctx context.Context, user *User, tenantID int64) error
@@ -921,7 +921,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 func (s *loginService) MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error) {
 	// email_otp is excluded: it reuses the same mailbox the magic link arrived
 	// in, so it proves no distinct second factor.
-	return s.passwordlessMFAChallenge(ctx, user, client, "email_otp", platformjwt.AMRMagicLink, false)
+	return s.passwordlessMFAChallenge(ctx, user, client, "email_otp", platformjwt.AMRMagicLink, false, nil)
 }
 
 // SMSMFAChallenge applies the tenant's login MFA policy after an SMS one-time
@@ -934,15 +934,17 @@ func (s *loginService) SMSMFAChallenge(ctx context.Context, user *User, client *
 	// sms is excluded: it reuses the same phone the OTP arrived on, so offering
 	// it as the "second" factor proves nothing new (same reasoning as email_otp
 	// on the magic-link path).
-	return s.passwordlessMFAChallenge(ctx, user, client, "sms", platformjwt.AMRSMS, false)
+	return s.passwordlessMFAChallenge(ctx, user, client, "sms", platformjwt.AMRSMS, false, nil)
 }
 
 // FederatedMFAChallenge runs the login second step after an external provider
 // signed the user in, for a tenant or client that requires MFA (OAU-006). The
 // upstream login is the first factor and no local channel was used, so none is
 // excluded. As in Auth0 and Keycloak, the IdP's MFA follows the social login
-// instead of refusing it.
-func (s *loginService) FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*LoginResponseDTO, error) {
+// instead of refusing it. The challenge carries the identity provider and its
+// upstream `sid`, so the session the second factor creates is found by that
+// provider's back-channel logout like any federated session.
+func (s *loginService) FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, identityProviderID int64, upstreamSID string) (*LoginResponseDTO, error) {
 	user, err := s.userRepo.FindByID(userID)
 	if err != nil || user == nil || user.Status != shared.StatusActive {
 		return nil, apperror.NewUnauthorized("authentication failed")
@@ -951,8 +953,19 @@ func (s *loginService) FederatedMFAChallenge(ctx context.Context, userID int64, 
 	if err != nil || client == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	return s.passwordlessMFAChallenge(ctx, user, client, "", platformjwt.AMRFederated, true)
+	extra := map[string]any{federatedIDPClaim: identityProviderID}
+	if upstreamSID != "" {
+		extra[federatedIDPSIDClaim] = upstreamSID
+	}
+	return s.passwordlessMFAChallenge(ctx, user, client, "", platformjwt.AMRFederated, true, extra)
 }
+
+// Claims of a federated login MFA challenge: the identity provider and the
+// upstream session the completed session records (OAU-006).
+const (
+	federatedIDPClaim    = "idp_id"
+	federatedIDPSIDClaim = "idp_sid"
+)
 
 // passwordlessMFAChallenge is the shared MFA-policy gate for passwordless
 // first-factor logins (magic link, SMS). It returns a challenge when a second
@@ -963,7 +976,7 @@ func (s *loginService) FederatedMFAChallenge(ctx context.Context, userID int64, 
 // the allowed methods so it cannot masquerade as a distinct second factor.
 // required forces the challenge even when the tenant mode is not enforced (a
 // client whose policy requires acr 2).
-func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User, client *Client, excludedMethod, primaryAMR string, required bool) (*LoginResponseDTO, error) {
+func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User, client *Client, excludedMethod, primaryAMR string, required bool, extra map[string]any) (*LoginResponseDTO, error) {
 	if user == nil || client == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
@@ -1003,13 +1016,14 @@ func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User,
 		return nil, apperror.NewUnauthorized("MFA is required but no supported second factor is enrolled")
 	}
 
-	challengeToken, err := platformjwt.GenerateLoginMFAChallengeTokenWithContext(
+	challengeToken, err := platformjwt.GenerateLoginMFAChallengeTokenWithClaims(
 		ctx,
 		user.UserUUID.String(),
 		client.ClientUUID.String(),
 		time.Duration(mfaStepUpTTLSeconds(policy))*time.Second,
 		primaryAMR,
 		allowedMethods,
+		extra,
 	)
 	if err != nil {
 		return nil, err
@@ -1217,6 +1231,31 @@ func isSystemIdentityProvider(idp *IdentityProvider) bool {
 // amr/acr. Password login uses acr=1; the login MFA second step uses acr=2 so
 // the whole session satisfies step-up routes without per-action re-prompts.
 func (s *loginService) generateTokenResponseWithAuth(ctx context.Context, sub string, user *User, Client *Client, amr []string, acr string) (*LoginResponseDTO, error) {
+	return s.generateTokenResponseForSession(ctx, sub, user, Client, amr, acr, nil)
+}
+
+// federatedSessionAttrs returns the upstream provider and session a federated
+// login MFA challenge carries (nil for any other login), for the session the
+// second factor creates (OAU-006).
+func federatedSessionAttrs(primaryAMR string, claims map[string]any) *SessionAttributes {
+	if primaryAMR != platformjwt.AMRFederated {
+		return nil
+	}
+	idpID, ok := claims[federatedIDPClaim].(float64)
+	if !ok || idpID <= 0 {
+		return nil
+	}
+	id := int64(idpID)
+	attrs := &SessionAttributes{IdentityProviderID: &id}
+	if sid, _ := claims[federatedIDPSIDClaim].(string); sid != "" {
+		attrs.IDPSessionID = &sid
+	}
+	return attrs
+}
+
+// generateTokenResponseForSession is generateTokenResponseWithAuth; federated,
+// when set, names the upstream provider and session the new session records.
+func (s *loginService) generateTokenResponseForSession(ctx context.Context, sub string, user *User, Client *Client, amr []string, acr string, federated *SessionAttributes) (*LoginResponseDTO, error) {
 	// Update last_login_at and atomically increment login_count.
 	s.updateLoginTimestamps(ctx, user)
 
@@ -1242,6 +1281,9 @@ func (s *loginService) generateTokenResponseWithAuth(ctx context.Context, sub st
 		if Client != nil && Client.ClientID > 0 {
 			cid := Client.ClientID
 			attrs.ClientID = &cid
+		}
+		if federated != nil {
+			attrs.IdentityProviderID, attrs.IDPSessionID = federated.IdentityProviderID, federated.IDPSessionID
 		}
 		sess, err := createSessionWithPolicy(ctx, s.sessionService, user.UserID, clientTenantID(Client), ipAddress, userAgent, policy, attrs)
 		if err != nil {
@@ -1416,7 +1458,7 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 		Description: ptr.Ptr(fmt.Sprintf("Login MFA completed via %s", method)),
 	})
 
-	resp, err := s.generateTokenResponseWithAuth(ctx, identity.Sub, user, client, amr, platformjwt.ACRLevel2)
+	resp, err := s.generateTokenResponseForSession(ctx, identity.Sub, user, client, amr, platformjwt.ACRLevel2, federatedSessionAttrs(primaryAMR, claims))
 	if err != nil {
 		return nil, err
 	}

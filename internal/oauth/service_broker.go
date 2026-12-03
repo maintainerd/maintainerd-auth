@@ -186,6 +186,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 		AppCodeChallengeMethod:     ptr.PtrOrNil(req.CodeChallengeMethod),
 		AppAudience:                audience,
 		AppACRValues:               ptr.PtrOrNil(strings.TrimSpace(req.ACRValues)),
+		AppPrompt:                  ptr.PtrOrNil(strings.TrimSpace(req.Prompt)),
 		IdpState:                   idpState,
 		IdpPKCEVerifier:            verifier,
 		IdpNonce:                   ptr.Ptr(idpNonce),
@@ -446,10 +447,11 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
 		Audience:            ptrOrEmpty(session.AppAudience),
 		ACRValues:           ptrOrEmpty(session.AppACRValues),
+		Prompt:              ptrOrEmpty(session.AppPrompt),
 	}
 
 	if mfaPending {
-		mfaURL, oerr := s.brokerMFARedirect(ctx, sessionRepo, session, appClient, resolved.UserID, req)
+		mfaURL, oerr := s.brokerMFARedirect(ctx, sessionRepo, session, appClient, resolved, req)
 		if oerr != nil {
 			span.SetStatus(codes.Error, "federated MFA challenge failed")
 			return "", "", oerr
@@ -462,7 +464,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// identity app routes a third-party idp_hint through its own broker and then
 	// /authorize, which shows consent; only a direct API call lands here, and it
 	// fails closed (OAU-006).
-	needConsent, cerr := s.needsConsent(appClient, resolved.UserID, req.Scope)
+	needConsent, cerr := s.brokerNeedsConsent(appClient, resolved.UserID, req)
 	if cerr != nil {
 		span.RecordError(cerr)
 		return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
@@ -565,7 +567,7 @@ func (s *oauthAuthorizeService) identityFrontendURL(tenantID int64, path string)
 // The broker session is consumed. Once the second factor is verified, the app
 // resumes the original authorize request (return_to) from its new acr=2
 // session, so consent, step-up and audience run through the normal pipeline.
-func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRepo OAuthBrokerSessionRepository, session *OAuthBrokerSession, appClient *Client, userID int64, req OAuthAuthorizeRequestDTO) (string, *apperror.OAuthError) {
+func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRepo OAuthBrokerSessionRepository, session *OAuthBrokerSession, appClient *Client, resolved *BrokerResolvedUser, req OAuthAuthorizeRequestDTO) (string, *apperror.OAuthError) {
 	if brokerMFAChallenger == nil {
 		return "", apperror.NewOAuthServerError("federated MFA is not configured")
 	}
@@ -575,12 +577,27 @@ func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRe
 		}
 		return "", apperror.NewOAuthServerError("an unexpected error occurred")
 	}
-	challenge, err := brokerMFAChallenger.FederatedMFAChallenge(ctx, userID, appClient.ClientUUID, appClient.TenantID)
+	challenge, err := brokerMFAChallenger.FederatedMFAChallenge(ctx, resolved.UserID, appClient.ClientUUID, appClient.TenantID, session.IdentityProviderID, resolved.UpstreamSID)
 	if err != nil {
 		return "", brokerUserError(err)
 	}
 
 	clientID := ptrOrEmpty(appClient.Identifier)
+	authorize := brokerAuthorizeQuery(clientID, req)
+	q := url.Values{}
+	q.Set("client_id", clientID)
+	q.Set("mfa_challenge", challenge.Token)
+	q.Set("mfa_methods", strings.Join(challenge.AllowedMethods, ","))
+	q.Set("mfa_totp_digits", strconv.Itoa(challenge.TOTPDigits))
+	q.Set("return_to", "/oauth/authorize?"+authorize.Encode())
+	return s.identityFrontendURL(session.TenantID, "/login") + "?" + q.Encode(), nil
+}
+
+// brokerAuthorizeQuery rebuilds the app's original authorize request, for the
+// identity app to resume through /oauth/authorize. Of the prompt values only
+// consent is carried: the user has just signed in, and prompt=login there would
+// send them round again (OAU-006).
+func brokerAuthorizeQuery(clientID string, req OAuthAuthorizeRequestDTO) url.Values {
 	authorize := url.Values{}
 	authorize.Set("response_type", "code")
 	authorize.Set("client_id", clientID)
@@ -598,13 +615,20 @@ func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRe
 			authorize.Set(key, value)
 		}
 	}
-	q := url.Values{}
-	q.Set("client_id", clientID)
-	q.Set("mfa_challenge", challenge.Token)
-	q.Set("mfa_methods", strings.Join(challenge.AllowedMethods, ","))
-	q.Set("mfa_totp_digits", strconv.Itoa(challenge.TOTPDigits))
-	q.Set("return_to", "/oauth/authorize?"+authorize.Encode())
-	return s.identityFrontendURL(session.TenantID, "/login") + "?" + q.Encode(), nil
+	if promptHas(req.Prompt, "consent") {
+		authorize.Set("prompt", "consent")
+	}
+	return authorize
+}
+
+// brokerNeedsConsent is Authorize's consent rule on the broker leg: no grant
+// covering the scopes, or prompt=consent for a client that asks consent.
+func (s *oauthAuthorizeService) brokerNeedsConsent(client *Client, userID int64, req OAuthAuthorizeRequestDTO) (bool, error) {
+	need, err := s.needsConsent(client, userID, req.Scope)
+	if err != nil {
+		return false, err
+	}
+	return need || (client.RequireConsent && promptHas(req.Prompt, "consent")), nil
 }
 
 // BrokerResume implements OAuthAuthorizeService.
@@ -675,6 +699,29 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
 		Audience:            ptrOrEmpty(session.AppAudience),
 		ACRValues:           ptrOrEmpty(session.AppACRValues),
+		Prompt:              ptrOrEmpty(session.AppPrompt),
+	}
+
+	// The user is signed in to the identity app here, so consent (needed, or
+	// asked for with prompt=consent) is shown by resuming the original request
+	// at its /oauth/authorize instead of issuing a code without it (OAU-006).
+	needConsent, cerr := s.brokerNeedsConsent(appClient, userID, authorizeReq)
+	if cerr != nil {
+		span.RecordError(cerr)
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if needConsent {
+		if err := sessionRepo.Consume(session.OAuthBrokerSessionID, time.Now()); err != nil {
+			if errors.Is(err, ErrAlreadyConsumed) {
+				return nil, apperror.NewOAuthInvalidRequest("broker session has already been used")
+			}
+			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+		}
+		_, _ = brokerAccountLinkVerifier.ConsumeConfirmedLink(req.AccountLinkToken)
+		span.SetStatus(codes.Ok, "consent_required")
+		return &BrokerResumeResult{
+			RedirectURL: s.identityFrontendURL(session.TenantID, "/oauth/authorize") + "?" + brokerAuthorizeQuery(ptrOrEmpty(appClient.Identifier), authorizeReq).Encode(),
+		}, nil
 	}
 
 	// Issue auth code and consume broker session atomically. BrokerResume runs

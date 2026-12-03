@@ -49,6 +49,7 @@ func (r *oauthBrokerCallbackResolver) ResolveBrokerUser(ctx context.Context, idp
 		UserUUID:            info.UserUUID,
 		IdentitySub:         info.IdentitySub,
 		SessionID:           info.SessionID,
+		UpstreamSID:         info.UpstreamSID,
 		AccountLinkToken:    info.AccountLinkToken,
 		AccountLinkProvider: info.AccountLinkProvider,
 		AccountLinkEmail:    info.AccountLinkEmail,
@@ -61,8 +62,8 @@ type oauthBrokerMFAChallenger struct {
 	login authn.LoginService
 }
 
-func (c *oauthBrokerMFAChallenger) FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64) (*oauth.BrokerMFAChallenge, error) {
-	resp, err := c.login.FederatedMFAChallenge(ctx, userID, clientUUID, tenantID)
+func (c *oauthBrokerMFAChallenger) FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, identityProviderID int64, upstreamSID string) (*oauth.BrokerMFAChallenge, error) {
+	resp, err := c.login.FederatedMFAChallenge(ctx, userID, clientUUID, tenantID, identityProviderID, upstreamSID)
 	if err != nil {
 		return nil, err
 	}

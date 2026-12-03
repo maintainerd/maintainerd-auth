@@ -1112,7 +1112,7 @@ func GenerateStepUpChallengeTokenWithContext(ctx context.Context, userUUID strin
 	if len(allowedMethods) > 0 {
 		methods = allowedMethods[0]
 	}
-	return generateChallengeTokenWithContext(ctx, userUUID, ttl, ChallengePurposeStepUp, "", "", methods)
+	return generateChallengeTokenWithContext(ctx, userUUID, ttl, ChallengePurposeStepUp, "", "", methods, nil)
 }
 
 // GenerateLoginMFAChallengeTokenWithContext issues the login second-step
@@ -1120,10 +1120,17 @@ func GenerateStepUpChallengeTokenWithContext(ctx context.Context, userUUID strin
 // proven against. primaryAMR records the first factor (empty for password) so
 // the completed session's amr reflects passwordless logins accurately.
 func GenerateLoginMFAChallengeTokenWithContext(ctx context.Context, userUUID, clientUUID string, ttl time.Duration, primaryAMR string, allowedMethods []string) (string, error) {
-	return generateChallengeTokenWithContext(ctx, userUUID, ttl, ChallengePurposeLoginMFA, clientUUID, primaryAMR, allowedMethods)
+	return generateChallengeTokenWithContext(ctx, userUUID, ttl, ChallengePurposeLoginMFA, clientUUID, primaryAMR, allowedMethods, nil)
 }
 
-func generateChallengeTokenWithContext(ctx context.Context, userUUID string, ttl time.Duration, purpose, clientUUID, primaryAMR string, allowedMethods []string) (string, error) {
+// GenerateLoginMFAChallengeTokenWithClaims is GenerateLoginMFAChallengeTokenWithContext
+// with extra claims the completed login needs (the federated upstream session,
+// OAU-006). An extra claim never replaces one the challenge sets itself.
+func GenerateLoginMFAChallengeTokenWithClaims(ctx context.Context, userUUID, clientUUID string, ttl time.Duration, primaryAMR string, allowedMethods []string, extra map[string]any) (string, error) {
+	return generateChallengeTokenWithContext(ctx, userUUID, ttl, ChallengePurposeLoginMFA, clientUUID, primaryAMR, allowedMethods, extra)
+}
+
+func generateChallengeTokenWithContext(ctx context.Context, userUUID string, ttl time.Duration, purpose, clientUUID, primaryAMR string, allowedMethods []string, extra map[string]any) (string, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -1151,6 +1158,11 @@ func generateChallengeTokenWithContext(ctx context.Context, userUUID string, ttl
 	}
 	if primaryAMR != "" {
 		claims["primary_amr"] = primaryAMR
+	}
+	for k, v := range extra {
+		if _, taken := claims[k]; !taken {
+			claims[k] = v
+		}
 	}
 	tok, err := generateToken(claims)
 	if err != nil {

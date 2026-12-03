@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -22,6 +23,10 @@ type LogEntry struct {
 	TenantID      int64
 	ActorUserID   *int64
 	ActorClientID *int64
+	// ActorTenantID is the actor's own tenant. 0 takes it from the request's
+	// tenancy scope. When it differs from TenantID (root IT acting on another
+	// tenant) the row is also written to the actor's tenant (MTN-013).
+	ActorTenantID int64
 	Action        string
 	ResourceType  string
 	ResourceID    string
@@ -91,6 +96,14 @@ func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
 	if entry.TenantID != 0 {
 		record.TenantID = &entry.TenantID
 	}
+	actorTenant := entry.ActorTenantID
+	if scope := tenancy.FromContext(ctx); actorTenant == 0 && scope != nil {
+		actorTenant = scope.ActorTenant
+	}
+	crossTenant := actorTenant != 0 && entry.TenantID != 0 && actorTenant != entry.TenantID
+	if crossTenant {
+		record.ActorTenantID = &actorTenant
+	}
 
 	// Populate TraceID from OTel span context.
 	sc := trace.SpanFromContext(ctx).SpanContext()
@@ -113,7 +126,16 @@ func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
 		record.Changes = datatypes.JSON(entry.Changes)
 	}
 
-	if err := l.repo.Create(record); err != nil {
+	err := l.repo.Create(record)
+	if err == nil && crossTenant {
+		// The twin in the actor's tenant: root IT keeps a complete trail of its
+		// operators, which the target tenant's retention cannot shorten.
+		twin := *record
+		twin.ManagementAuditLogID, twin.ManagementAuditLogUUID = 0, uuid.Nil
+		twin.TenantID = &actorTenant
+		err = l.repo.Create(&twin)
+	}
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "audit log write failed")
 		// Audit writes are best-effort (the business action already succeeded), so

@@ -53,11 +53,29 @@ func TestBackstop(t *testing.T) {
 	}
 
 	require.Len(t, logger.entries, 3)
-	assert.Equal(t, LogEntry{TenantID: 4, ActorUserID: ptrInt64(9), Action: "http.put", ResourceType: "route",
+	assert.Equal(t, LogEntry{TenantID: 4, ActorTenantID: 4, ActorUserID: ptrInt64(9), Action: "http.put", ResourceType: "route",
 		ResourceID: "/email-config", Changes: `{"status":200}`, Outcome: "success"}, logger.entries[0])
 	assert.Equal(t, "/webhooks/{id}", logger.entries[1].ResourceID)
 	assert.Equal(t, "failure", logger.entries[1].Outcome)
 	assert.Equal(t, "role.create", logger.entries[2].Action, "a self-audited handler gets no extra row")
+}
+
+// MTN-013: a granted cross-tenant call is logged in the target tenant, with
+// the caller's own tenant as the actor's tenant.
+func TestBackstop_CrossTenantTarget(t *testing.T) {
+	auth := &authctx.AuthContext{User: &authctx.AuthUser{UserID: 9}, Tenant: &authctx.AuthTenant{TenantID: 1}}
+	logger := &recordingAuditLogger{}
+	r := chi.NewRouter()
+	r.Use(Backstop(logger))
+	r.Put("/x", func(w http.ResponseWriter, req *http.Request) {
+		trail := middleware.AuditTrailFromContext(req.Context())
+		trail.SetAuth(auth)
+		trail.SetTarget(7)
+	})
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "/x", nil))
+	require.Len(t, logger.entries, 1)
+	assert.Equal(t, int64(7), logger.entries[0].TenantID)
+	assert.Equal(t, int64(1), logger.entries[0].ActorTenantID)
 }
 
 func ptrInt64(v int64) *int64 { return &v }

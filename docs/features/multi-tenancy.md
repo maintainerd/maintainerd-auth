@@ -161,6 +161,7 @@ Per-tenant `ip_restriction_rules` are managed via `/ip-restriction-rules`. Tenan
 - **Step-up on privileged tenant writes.** Tenant update/status/delete and all member mutations require `RequireStepUp`, so a replayed `acr=1` session can't rename/suspend a tenant or hand itself tenant-wide super-admin.
 - **Cross-tenant member sourcing is blocked.** Members are provisioned only from the system-tenant user pool, preventing a cross-tenant credential/PII copy or account-existence oracle.
 - **Least-disclosure token claims.** The `tenant_id` claim carries the opaque `tenant_uuid`, not the internal bigint PK (RFC 9068).
+- **Root-IT actions are audited in both tenants (MTN-013).** A management audit row for a cross-tenant call is written to the target tenant, with `actor_tenant_id` naming the root so the target's audit list resolves the operator's name, and a twin row is written to the root tenant, whose retention the target cannot shorten. REST handlers, the REST backstop and the gRPC audit interceptor all follow the target the cross-tenant rule granted. `tenant.*` and `tenant_member.*` integration events are also emitted to the root tenant (the copy's payload carries `tenant_uuid`), and `tenant.deleted` is emitted before the cascade removes the tenant's webhook endpoints.
 - **Deletion & retention respect audit immutability.** The retention purge sets transaction-local GUCs so the tenant-delete cascade can pass the append-only audit tables' immutability triggers, rather than weakening those triggers globally.
 
 ## Related

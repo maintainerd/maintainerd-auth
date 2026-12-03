@@ -186,12 +186,10 @@ func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID
 		}
 
 		// Emit tenant_member.added inside the transaction
-		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx.Tx(), event.NewIntegrationEvent(
-				event.EventTypeTenantMemberAdded, 1, tenantID,
-			).SetSubject(&created.TenantMemberUUID, "tenant_member")); emitErr != nil {
-				return emitErr
-			}
+		if err := emitTenantEvent(ctx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
+			return event.NewIntegrationEvent(event.EventTypeTenantMemberAdded, 1, id).SetSubject(&created.TenantMemberUUID, "tenant_member")
+		}); err != nil {
+			return err
 		}
 
 		return nil
@@ -489,11 +487,11 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 		// system-tenant break-glass — so it is never a silent change. Emitted inside
 		// the transaction so it commits atomically with the role and super-admin
 		// reassignment.
-		if ownershipTransferred && s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx.Tx(), event.NewIntegrationEvent(
-				event.EventTypeTenantOwnershipTransferred, 1, tenantID,
-			).SetSubject(&updated.TenantMemberUUID, "tenant_member")); emitErr != nil {
-				return emitErr
+		if ownershipTransferred {
+			if err := emitTenantEvent(ctx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
+				return event.NewIntegrationEvent(event.EventTypeTenantOwnershipTransferred, 1, id).SetSubject(&updated.TenantMemberUUID, "tenant_member")
+			}); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -562,12 +560,10 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 			}
 		}
 
-		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx.Tx(), event.NewIntegrationEvent(
-				event.EventTypeTenantMemberRemoved, 1, tenantID,
-			).SetSubject(&tenantMemberUUID, "tenant_member")); emitErr != nil {
-				return emitErr
-			}
+		if err := emitTenantEvent(ctx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
+			return event.NewIntegrationEvent(event.EventTypeTenantMemberRemoved, 1, id).SetSubject(&tenantMemberUUID, "tenant_member")
+		}); err != nil {
+			return err
 		}
 
 		return nil

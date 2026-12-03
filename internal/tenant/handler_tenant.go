@@ -481,7 +481,8 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 		actorUserID = &auth.User.UserID
 	}
 	changesJSON, _ := json.Marshal(map[string]any{"after": dtoRes})
-	h.logAudit(r, scope.ActorTenant, actorUserID, "tenant.create", "tenant", tenant.TenantUUID.String(), &tenant.TenantUUID, string(changesJSON), "success")
+	// Logged in the new tenant; the logger writes the root's twin (MTN-013).
+	h.logAudit(r, tenant.TenantID, actorUserID, "tenant.create", "tenant", tenant.TenantUUID.String(), &tenant.TenantUUID, string(changesJSON), "success")
 
 	resp.Created(w, dtoRes, "Tenant created successfully")
 }
@@ -636,13 +637,12 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	dtoRes := toTenantResponseDTO(*deletedTenant)
 
-	actorTenantID := tenant.ActorTenant
 	var actorUserID *int64
 	if auth.User != nil {
 		actorUserID = &auth.User.UserID
 	}
 	changesJSON, _ := json.Marshal(map[string]any{"before": map[string]any{"id": deletedTenant.TenantUUID.String()}})
-	h.logAudit(r, actorTenantID, actorUserID, "tenant.delete", "tenant", deletedTenant.TenantUUID.String(), &deletedTenant.TenantUUID, string(changesJSON), "success")
+	h.logAudit(r, deletedTenant.TenantID, actorUserID, "tenant.delete", "tenant", deletedTenant.TenantUUID.String(), &deletedTenant.TenantUUID, string(changesJSON), "success")
 
 	resp.Success(w, dtoRes, "Tenant deleted successfully")
 }

@@ -159,3 +159,22 @@ func TestGRPCAuditInterceptor_ClaimsPathUnchanged(t *testing.T) {
 	assert.Equal(t, int64(42), logger.entries[0].TenantID)
 	assert.Contains(t, logger.entries[0].Changes, `"principal":"core"`)
 }
+
+// MTN-013: a root principal granted a call on another tenant is logged in that
+// tenant, with its own tenant as the actor's (the logger twins it in the root).
+func TestGRPCAuditInterceptor_CrossTenantLogsTheTarget(t *testing.T) {
+	logger := &captureAuditLogger{}
+	interceptor := grpcAuditUnaryInterceptor(&Application{AuditLogger: logger})
+	handler := func(ctx context.Context, req any) (any, error) {
+		middleware.AuditTrailFromContext(ctx).SetTarget(7) // as AuthorizeCrossTenant does
+		return "ok", nil
+	}
+	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "core", TenantID: 1})
+	_, err := interceptor(ctx, nil, &grpc.UnaryServerInfo{
+		FullMethod: grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenant"),
+	}, handler)
+	require.NoError(t, err)
+	require.Len(t, logger.entries, 1)
+	assert.Equal(t, int64(7), logger.entries[0].TenantID)
+	assert.Equal(t, int64(1), logger.entries[0].ActorTenantID)
+}

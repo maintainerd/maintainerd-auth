@@ -45,7 +45,7 @@ func withActorLabels(query *gorm.DB) *gorm.DB {
 		Joins(`
 			LEFT JOIN users
 				ON users.user_id = management_audit_log.actor_user_id
-				AND users.tenant_id = management_audit_log.tenant_id
+				AND users.tenant_id = COALESCE(management_audit_log.actor_tenant_id, management_audit_log.tenant_id)
 				AND users.deleted_at IS NULL
 		`).
 		Joins(`
@@ -57,7 +57,7 @@ func withActorLabels(query *gorm.DB) *gorm.DB {
 		Joins(`
 			LEFT JOIN clients
 				ON clients.client_id = management_audit_log.actor_client_id
-				AND clients.tenant_id = management_audit_log.tenant_id
+				AND clients.tenant_id = COALESCE(management_audit_log.actor_tenant_id, management_audit_log.tenant_id)
 				AND clients.deleted_at IS NULL
 		`)
 }

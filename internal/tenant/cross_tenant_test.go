@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -79,5 +80,45 @@ func TestCrossTenantGrant_SameOutcomeOnRESTAndGRPC(t *testing.T) {
 			assert.Equal(t, codes.PermissionDenied, status.Code(err))
 			assert.Zero(t, updated)
 		})
+	}
+}
+
+// auditRows is an audit repository that keeps every row the real logger writes.
+type auditRows struct {
+	auditlog.ManagementAuditLogRepository
+	rows []auditlog.ManagementAuditLog
+}
+
+func (a *auditRows) Create(r *auditlog.ManagementAuditLog) error {
+	a.rows = append(a.rows, *r)
+	return nil
+}
+
+// MTN-013: root IT's REST action on another tenant is logged in that tenant,
+// naming the root as the actor's tenant, and twinned in the root's own log.
+func TestRootITAction_AuditedInBothTenants(t *testing.T) {
+	const root, acme = int64(1), int64(44)
+	target := &TenantServiceDataResult{TenantID: acme, Name: "acme", Status: shared.StatusActive}
+	ts := &mockTenantService{
+		getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) { return target, nil },
+		getSystemFn: func() (*TenantServiceDataResult, error) { return &TenantServiceDataResult{TenantID: root}, nil },
+		setStatusByUUIDFn: func(uuid.UUID, string) (*TenantServiceDataResult, error) {
+			return target, nil
+		},
+	}
+	repo := &auditRows{}
+	h := newTenantHandler(ts, &mockTenantMemberService{})
+	h.SetAuditLogger(auditlog.NewManagementAuditLogger(repo))
+
+	r := withTenantAndUser(withChiParam(jsonReq(t, http.MethodPatch, "/", map[string]any{"status": shared.StatusSuspended}), "tenant_uuid", testResourceUUID.String()))
+	w := httptest.NewRecorder()
+	h.SetStatus(w, r)
+
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	if assert.Len(t, repo.rows, 2) {
+		assert.Equal(t, acme, *repo.rows[0].TenantID)
+		assert.Equal(t, root, *repo.rows[0].ActorTenantID)
+		assert.Equal(t, root, *repo.rows[1].TenantID)
+		assert.Equal(t, "tenant.set_status", repo.rows[1].Action)
 	}
 }

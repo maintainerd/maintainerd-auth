@@ -79,6 +79,9 @@ type IdentityProviderRepository interface {
 	// FindByUUIDSafe reads a provider by UUID without selecting the encrypted
 	// secret columns. Used by admin get/read paths so the secret never loads.
 	FindByUUIDSafe(uuidVal any, preloads ...string) (*IdentityProvider, error)
+	// LockByUUID row-locks the provider (FOR UPDATE) for the rest of the
+	// caller's transaction; a no-op when the row does not exist.
+	LockByUUID(uuidVal any) error
 	FindDefaultByTenantID(tenantID int64) (*IdentityProvider, error)
 	// FindSystemByTenantID returns the tenant's built-in system identity provider
 	// (is_system = true). This is the authoritative way to identify the built-in
@@ -139,6 +142,10 @@ func (r *identityProviderRepository) FindByIdentifier(identifier string) (*Ident
 	}
 
 	return &provider, nil
+}
+
+func (r *identityProviderRepository) LockByUUID(uuidVal any) error {
+	return r.DB().Exec("SELECT 1 FROM identity_providers WHERE identity_provider_uuid = ? FOR UPDATE", uuidVal).Error
 }
 
 func (r *identityProviderRepository) FindByIssuer(issuer string) (*IdentityProvider, error) {

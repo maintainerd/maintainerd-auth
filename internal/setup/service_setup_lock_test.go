@@ -57,11 +57,10 @@ func TestCompleteSetup_LocksOnTenantAndAdminOnly(t *testing.T) {
 // TEN-004: setup must stay locked once the system tenant has left `pending`,
 // whatever status it carries afterwards. Before the fix only `active` locked it,
 // so an inactive/suspended system tenant reopened the unauthenticated setup
-// surface — and create_profile handed out the super-admin's profile.
+// surface.
 func TestSetupLock_StaysClosedWhenSystemTenantIsNotActive(t *testing.T) {
 	for _, status := range []string{"inactive", "suspended"} {
 		t.Run(status, func(t *testing.T) {
-			profileRead := false
 			svc := NewSetupService(nil,
 				&mockUserRepo{findSuperAdminFn: func() (*User, error) { return &User{UserID: 1}, nil }},
 				&mockTenantRepo{
@@ -70,15 +69,10 @@ func TestSetupLock_StaysClosedWhenSystemTenantIsNotActive(t *testing.T) {
 				},
 				&mockTenantMemberRepo{}, &mockClientRepo{},
 				&mockRoleRepo{}, &mockUserRoleRepo{}, &mockUserIdentityRepo{},
-				&mockProfileRepo{findByUserIDFn: func(int64) (*Profile, error) { profileRead = true; return &Profile{ProfileID: 1}, nil }},
+				&mockProfileRepo{findByUserIDFn: func(int64) (*Profile, error) { return &Profile{ProfileID: 1}, nil }},
 			)
 
-			_, err := svc.CreateProfile(context.Background(), CreateProfileRequestDTO{FirstName: "x"})
-			require.Error(t, err)
-			assert.Contains(t, err.Error(), "setup is complete")
-			assert.False(t, profileRead, "a locked setup must not read the super-admin's profile")
-
-			_, err = svc.RegisterControlService(context.Background(), RegisterControlServiceRequestDTO{Name: "core", DisplayName: "Core"})
+			_, err := svc.RegisterControlService(context.Background(), RegisterControlServiceRequestDTO{Name: "core", DisplayName: "Core"})
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "setup is complete")
 

@@ -86,7 +86,6 @@ export const API_ENDPOINTS = {
     CREATE_ADMIN: '/setup/create_admin',
     // Required before COMPLETE: the backend gates /setup/complete on
     // IsProfileSetup, so skipping this leaves the tenant stuck in `pending`.
-    CREATE_PROFILE: '/setup/create_profile',
     COMPLETE: '/setup/complete',
   },
   AUTH: {

@@ -213,7 +213,6 @@ var grpcBootstrapMethods = map[string]struct{}{
 	grpcMethod(authv1.SetupService_ServiceDesc.ServiceName, "GetSetupStatus"):         {},
 	grpcMethod(authv1.SetupService_ServiceDesc.ServiceName, "CreateTenant"):           {},
 	grpcMethod(authv1.SetupService_ServiceDesc.ServiceName, "CreateAdmin"):            {},
-	grpcMethod(authv1.SetupService_ServiceDesc.ServiceName, "CreateProfile"):          {},
 	grpcMethod(authv1.SetupService_ServiceDesc.ServiceName, "RegisterControlService"): {},
 	grpcMethod(authv1.SetupService_ServiceDesc.ServiceName, "EnsureControlClient"):    {},
 	grpcMethod(authv1.SetupService_ServiceDesc.ServiceName, "EnsureResourceAPI"):      {},

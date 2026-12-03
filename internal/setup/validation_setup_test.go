@@ -204,35 +204,3 @@ func TestCreateAdminRequestDto_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 }
-
-func TestCreateProfileRequestDto_Validate(t *testing.T) {
-	t.Run("valid minimal", func(t *testing.T) {
-		d := CreateProfileRequestDTO{FirstName: "John"}
-		assert.NoError(t, d.Validate())
-	})
-
-	t.Run("missing first_name", func(t *testing.T) {
-		d := CreateProfileRequestDTO{}
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("invalid email", func(t *testing.T) {
-		d := CreateProfileRequestDTO{FirstName: "John", Email: strPtr("bad-email")}
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("country not 2 chars", func(t *testing.T) {
-		d := CreateProfileRequestDTO{FirstName: "John", Country: strPtr("USA")}
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("invalid birthdate format", func(t *testing.T) {
-		d := CreateProfileRequestDTO{FirstName: "John", Birthdate: strPtr("01-25-1990")}
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("valid birthdate format", func(t *testing.T) {
-		d := CreateProfileRequestDTO{FirstName: "John", Birthdate: strPtr("1990-01-25")}
-		assert.NoError(t, d.Validate())
-	})
-}

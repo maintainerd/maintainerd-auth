@@ -116,7 +116,7 @@ func (r *identityProviderRepository) WithTx(tx *gorm.DB) IdentityProviderReposit
 func (r *identityProviderRepository) FindByName(name string, tenantID int64) (*IdentityProvider, error) {
 	var provider IdentityProvider
 	err := r.DB().
-		Where("name = ? AND tenant_id = ?", name, tenantID).
+		Where("name = ?", name).Scopes(database.TenantScope(tenantID)).
 		First(&provider).Error
 
 	if err != nil {
@@ -182,7 +182,7 @@ func (r *identityProviderRepository) FindByUUIDSafe(uuidVal any, preloads ...str
 func (r *identityProviderRepository) FindDefaultByTenantID(tenantID int64) (*IdentityProvider, error) {
 	var provider IdentityProvider
 	err := r.DB().
-		Where("tenant_id = ? AND is_default = true", tenantID).
+		Where("is_default = true").Scopes(database.TenantScope(tenantID)).
 		First(&provider).Error
 	return &provider, err
 }
@@ -190,7 +190,7 @@ func (r *identityProviderRepository) FindDefaultByTenantID(tenantID int64) (*Ide
 func (r *identityProviderRepository) FindSystemByTenantID(tenantID int64) (*IdentityProvider, error) {
 	var provider IdentityProvider
 	err := r.DB().
-		Where("tenant_id = ? AND is_system = true", tenantID).
+		Where("is_system = true").Scopes(database.TenantScope(tenantID)).
 		First(&provider).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -231,7 +231,7 @@ func (r *identityProviderRepository) FindPaginated(filter IdentityProviderReposi
 		query = query.Where("identifier = ?", *filter.Identifier)
 	}
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	if len(filter.Status) > 0 {
 		query = query.Where("status IN ?", filter.Status)
@@ -254,7 +254,7 @@ func (r *identityProviderRepository) FindPaginated(filter IdentityProviderReposi
 func (r *identityProviderRepository) FindByTenantAndProvider(tenantID int64, provider string) (*IdentityProvider, error) {
 	var idp IdentityProvider
 	err := r.DB().
-		Where("tenant_id = ? AND provider = ? AND deleted_at IS NULL", tenantID, provider).
+		Where("provider = ? AND deleted_at IS NULL", provider).Scopes(database.TenantScope(tenantID)).
 		First(&idp).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -268,7 +268,7 @@ func (r *identityProviderRepository) FindByTenantAndProvider(tenantID int64, pro
 func (r *identityProviderRepository) FindAllByTenantID(tenantID int64) ([]IdentityProvider, error) {
 	var idps []IdentityProvider
 	err := r.DB().
-		Where("tenant_id = ? AND deleted_at IS NULL", tenantID).
+		Where("deleted_at IS NULL").Scopes(database.TenantScope(tenantID)).
 		Find(&idps).Error
 	return idps, err
 }

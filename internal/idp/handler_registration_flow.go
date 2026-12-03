@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -47,7 +48,7 @@ func (h *RegistrationFlowHandler) logAudit(r *http.Request, tenantID int64, acto
 // Supports free-text search plus filtering by name, status, client and is_system.
 func (h *RegistrationFlowHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -126,7 +127,7 @@ func (h *RegistrationFlowHandler) Get(w http.ResponseWriter, r *http.Request) {
 // Returns detailed information about a single registration flow. The service layer
 // validates that the registration flow belongs to the tenant.
 func (h *RegistrationFlowHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -156,7 +157,7 @@ func (h *RegistrationFlowHandler) GetByUUID(w http.ResponseWriter, r *http.Reque
 // the flow's registration link.
 func (h *RegistrationFlowHandler) Create(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	tenant := auth.Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -220,7 +221,7 @@ func (h *RegistrationFlowHandler) Create(w http.ResponseWriter, r *http.Request)
 // registration link, so links an external app already published stop resolving.
 func (h *RegistrationFlowHandler) Update(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	tenant := auth.Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -279,7 +280,7 @@ func (h *RegistrationFlowHandler) Update(w http.ResponseWriter, r *http.Request)
 // the flow is still referenced by pending invites, or when it is system-managed.
 func (h *RegistrationFlowHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	tenant := auth.Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -316,7 +317,7 @@ func (h *RegistrationFlowHandler) Delete(w http.ResponseWriter, r *http.Request)
 // dedicated endpoint rather than a general update.
 func (h *RegistrationFlowHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	tenant := auth.Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -364,7 +365,7 @@ func (h *RegistrationFlowHandler) SetStatus(w http.ResponseWriter, r *http.Reque
 // the service caps the set: no system roles, and only roles the actor possesses.
 func (h *RegistrationFlowHandler) AssignRoles(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	tenant := auth.Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -414,7 +415,7 @@ func (h *RegistrationFlowHandler) AssignRoles(w http.ResponseWriter, r *http.Req
 //
 // GET /registration_flows/{registration_flow_uuid}/roles
 func (h *RegistrationFlowHandler) GetRoles(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -454,7 +455,7 @@ func (h *RegistrationFlowHandler) GetRoles(w http.ResponseWriter, r *http.Reques
 // DELETE /registration_flows/{registration_flow_uuid}/roles/{role_uuid}
 func (h *RegistrationFlowHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	tenant := auth.Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

@@ -26,8 +26,8 @@ func TestIdentityProviderEmailDomainRepository_FindByTenantAndDomain(t *testing.
 
 	t.Run("found", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_provider_email_domains" WHERE .*tenant_id = \$1 AND domain = \$2`).
-			WithArgs(int64(1), "example.com", 1).
+		mock.ExpectQuery(`SELECT \* FROM "identity_provider_email_domains" WHERE \(domain = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2 AND "identity_provider_email_domains"\."deleted_at" IS NULL ORDER BY "identity_provider_email_domains"\."identity_provider_email_domain_id" LIMIT \$3`).
+			WithArgs("example.com", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_email_domain_id", "tenant_id", "identity_provider_id", "domain", "created_at"}).
 				AddRow(int64(5), int64(1), int64(9), "example.com", now))
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
@@ -40,8 +40,8 @@ func TestIdentityProviderEmailDomainRepository_FindByTenantAndDomain(t *testing.
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_provider_email_domains" WHERE .*tenant_id = \$1 AND domain = \$2`).
-			WithArgs(int64(1), "missing.com", 1).
+		mock.ExpectQuery(`SELECT \* FROM "identity_provider_email_domains" WHERE \(domain = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2 AND "identity_provider_email_domains"\."deleted_at" IS NULL ORDER BY "identity_provider_email_domains"\."identity_provider_email_domain_id" LIMIT \$3`).
+			WithArgs("missing.com", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_email_domain_id"}))
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
 		result, err := repo.FindByTenantAndDomain(1, "missing.com")
@@ -52,8 +52,8 @@ func TestIdentityProviderEmailDomainRepository_FindByTenantAndDomain(t *testing.
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT .* FROM "identity_provider_email_domains" WHERE .*tenant_id = \$1 AND domain = \$2`).
-			WithArgs(int64(1), "example.com", 1).
+		mock.ExpectQuery(`SELECT \* FROM "identity_provider_email_domains" WHERE \(domain = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2 AND "identity_provider_email_domains"\."deleted_at" IS NULL ORDER BY "identity_provider_email_domains"\."identity_provider_email_domain_id" LIMIT \$3`).
+			WithArgs("example.com", int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
 		result, err := repo.FindByTenantAndDomain(1, "example.com")

@@ -15,6 +15,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -63,7 +64,7 @@ func (h *IdentityProviderHandler) logAudit(r *http.Request, tenantID int64, acto
 // Get identity provider with pagination
 func (h *IdentityProviderHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -166,7 +167,7 @@ func (h *IdentityProviderHandler) Get(w http.ResponseWriter, r *http.Request) {
 // Get identity provider by UUID
 func (h *IdentityProviderHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -192,7 +193,7 @@ func (h *IdentityProviderHandler) GetByUUID(w http.ResponseWriter, r *http.Reque
 // Create identity provider
 func (h *IdentityProviderHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get authentication context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -252,7 +253,7 @@ func (h *IdentityProviderHandler) Create(w http.ResponseWriter, r *http.Request)
 // Update identity provider
 func (h *IdentityProviderHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get authentication context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -320,7 +321,7 @@ func (h *IdentityProviderHandler) Update(w http.ResponseWriter, r *http.Request)
 // Set identity provider status
 func (h *IdentityProviderHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Get authentication context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -367,7 +368,7 @@ func (h *IdentityProviderHandler) SetStatus(w http.ResponseWriter, r *http.Reque
 // Delete identity provider
 func (h *IdentityProviderHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get authentication context
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

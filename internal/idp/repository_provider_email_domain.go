@@ -2,6 +2,7 @@ package idp
 
 import (
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"strings"
 
 	"gorm.io/gorm"
@@ -35,7 +36,7 @@ func (r *identityProviderEmailDomainRepository) WithTx(tx *gorm.DB) IdentityProv
 func (r *identityProviderEmailDomainRepository) FindByTenantAndDomain(tenantID int64, domain string) (*IdentityProviderEmailDomain, error) {
 	var d IdentityProviderEmailDomain
 	err := r.db.
-		Where("tenant_id = ? AND domain = ? AND deleted_at IS NULL", tenantID, strings.ToLower(strings.TrimSpace(domain))).
+		Where("domain = ? AND deleted_at IS NULL", strings.ToLower(strings.TrimSpace(domain))).Scopes(database.TenantScope(tenantID)).
 		First(&d).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

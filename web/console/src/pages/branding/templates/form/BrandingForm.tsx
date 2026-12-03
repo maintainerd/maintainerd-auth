@@ -1291,7 +1291,7 @@ function ThemeTokenRow({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
-          className="border-input h-10 w-full rounded-md border bg-transparent px-3.5 py-2 text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="border-input h-10 w-full rounded-md border bg-transparent px-3.5 py-2 text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
           aria-label={`${token.label} value`}
         >
           {(token.options ?? []).map((option) => (

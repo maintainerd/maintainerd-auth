@@ -115,7 +115,7 @@
     font-size: 17px;
   }
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -823,6 +823,17 @@ html[data-identity-theme="active"] [data-slot="input"]:hover,
 html[data-identity-theme="active"] [data-slot="select-trigger"]:hover,
 html[data-identity-theme="active"] [data-slot="select-trigger"][data-state="open"] {
   background-color: var(--md-input-hover, var(--md-input-bg, transparent)) !important;
+}
+
+/* State rules (UIX-203). The resting rules above use !important, so without
+   these the primitives' focus and invalid borders never show. Higher
+   specificity than the resting rules; invalid is last so it wins over focus. */
+html[data-identity-theme="active"] :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], [data-md-input-button], [data-md-date-picker-trigger], [data-md-phone-country-trigger]):focus-visible {
+  border-color: var(--ring) !important;
+}
+
+html[data-identity-theme="active"] :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], [data-md-input-button], [data-md-date-picker-trigger], [data-md-phone-country-trigger])[aria-invalid="true"] {
+  border-color: var(--destructive) !important;
 }
 
 html[data-identity-theme="active"] [data-slot="select-content"],

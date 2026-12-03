@@ -104,11 +104,8 @@ func (r *managementAuditLogRepository) FindPaginated(tenantID int64, filter Mana
 
 func (r *managementAuditLogRepository) FindByUUIDAndTenantID(auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {
 	var log ManagementAuditLog
-	err := withActorLabels(r.DB().Where(
-		"management_audit_log_uuid = ? AND management_audit_log.tenant_id = ?",
-		auditLogUUID,
-		tenantID,
-	)).First(&log).Error
+	err := withActorLabels(r.DB().Where("management_audit_log_uuid = ?", auditLogUUID).
+		Scopes(database.TenantScopeOn("management_audit_log", tenantID))).First(&log).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

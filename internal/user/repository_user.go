@@ -101,7 +101,7 @@ func (r *userRepository) FindByEmailAndTenantID(email string, tenantID int64) (*
 	}
 	var user User
 	err := r.DB().
-		Where("lower(email) = lower(?) AND tenant_id = ?", email, tenantID).
+		Where("lower(email) = lower(?)", email).Scopes(database.TenantScope(tenantID)).
 		First(&user).Error
 
 	if err != nil {
@@ -117,7 +117,7 @@ func (r *userRepository) FindByEmailAndTenantID(email string, tenantID int64) (*
 func (r *userRepository) FindByUsernameAndTenantID(username string, tenantID int64) (*User, error) {
 	var user User
 	err := r.DB().
-		Where("lower(username) = lower(?) AND tenant_id = ?", username, tenantID). // case-insensitive (PLT-016)
+		Where("lower(username) = lower(?)", username).Scopes(database.TenantScope(tenantID)). // case-insensitive (PLT-016)
 		First(&user).Error
 
 	if err != nil {

@@ -63,7 +63,7 @@ func withActorLabels(query *gorm.DB) *gorm.DB {
 }
 
 func (r *managementAuditLogRepository) FindPaginated(tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
-	query := r.DB().Where("management_audit_log.tenant_id = ?", tenantID)
+	query := r.DB().Scopes(database.TenantScopeOn("management_audit_log", tenantID))
 	if filter.ResourceType != "" {
 		query = query.Where("management_audit_log.resource_type = ?", filter.ResourceType)
 	}

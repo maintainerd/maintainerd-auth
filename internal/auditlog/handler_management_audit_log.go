@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // ManagementAuditLogHandler handles HTTP requests for the management audit log.
@@ -27,8 +27,8 @@ func NewManagementAuditLogHandler(repo ManagementAuditLogRepository) *Management
 //
 // Query params: resource_type, action, actor_user_id, page, limit (max 100).
 func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
-	auth := middleware.AuthFromRequest(r)
-	if auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
 	}
@@ -76,7 +76,7 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 		filter.Limit = maxLimit
 	}
 
-	logs, total, err := h.repo.FindPaginated(auth.Tenant.TenantID, filter)
+	logs, total, err := h.repo.FindPaginated(tenant.TenantID, filter)
 	if err != nil {
 		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve audit log")
 		return
@@ -100,8 +100,8 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 //
 // GET /management-audit-log/{audit_log_uuid}
 func (h *ManagementAuditLogHandler) Get(w http.ResponseWriter, r *http.Request) {
-	auth := middleware.AuthFromRequest(r)
-	if auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
 	}
@@ -112,7 +112,7 @@ func (h *ManagementAuditLogHandler) Get(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	log, err := h.repo.FindByUUIDAndTenantID(auditLogUUID, auth.Tenant.TenantID)
+	log, err := h.repo.FindByUUIDAndTenantID(auditLogUUID, tenant.TenantID)
 	if err != nil {
 		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve audit log entry")
 		return

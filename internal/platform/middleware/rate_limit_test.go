@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
@@ -320,4 +321,66 @@ func TestTenantRequestRateLimitMiddleware_TenantWideLimitWhenNotPerIP(t *testing
 	handler.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusTooManyRequests, w.Code)
+}
+
+// managementRouter mounts mw the way the management routes do: inside an
+// r.Route subrouter, after the auth context is populated, so the middleware
+// runs before the subrouter has matched the full pattern.
+func managementRouter(tenantID int64, mw ...Middleware) http.Handler {
+	r := chi.NewRouter()
+	r.Route("/api/v1/users", func(sr chi.Router) {
+		sr.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				next.ServeHTTP(w, WithAuthContext(req, &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: tenantID}}))
+			})
+		})
+		sr.Use(OptionalMiddleware(mw...))
+		sr.Get("/{user_uuid}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	})
+	return r
+}
+
+func serveGet(h http.Handler, path string) int {
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.RemoteAddr = "10.0.0.7:1234"
+	h.ServeHTTP(w, req)
+	return w.Code
+}
+
+// MTN-019: the per-endpoint budget is keyed on the route pattern. Keyed on the
+// raw path, every user UUID got a fresh budget (and a fresh Redis key).
+func TestTenantRequestRateLimitMiddleware_KeysOnRoutePattern(t *testing.T) {
+	rdb := newTestRedisClient(t)
+	h := managementRouter(42, TenantRequestRateLimitMiddleware(rdb, &tenantRateLimitReaderStub{config: map[string]any{
+		"enabled": true, "requests_per_window": 2, "window_duration_seconds": 60,
+	}}))
+	assert.Equal(t, http.StatusOK, serveGet(h, "/api/v1/users/"+uuid.NewString()))
+	assert.Equal(t, http.StatusOK, serveGet(h, "/api/v1/users/"+uuid.NewString()))
+	assert.Equal(t, http.StatusTooManyRequests, serveGet(h, "/api/v1/users/"+uuid.NewString()),
+		"different UUIDs on one route share the route's budget")
+	keys, err := rdb.Keys(context.Background(), "rl:tenant:42:*").Result()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"rl:tenant:42:path:/api/v1/users/{user_uuid}"}, keys)
+}
+
+// MTN-019: the platform ceiling holds when the tenant switched its own limiter
+// off or exempted the caller's IP, and it is per tenant.
+func TestManagementTenantRateLimitMiddleware_CeilingTheTenantCannotLift(t *testing.T) {
+	rdb := newTestRedisClient(t)
+	tenantOwn := TenantRequestRateLimitMiddleware(rdb, &tenantRateLimitReaderStub{config: map[string]any{
+		"enabled": false, "exempt_ips": []any{"10.0.0.7"},
+	}})
+	h := managementRouter(42, ManagementTenantRateLimitMiddleware(rdb, 2), tenantOwn)
+	assert.Equal(t, http.StatusOK, serveGet(h, "/api/v1/users/"+uuid.NewString()))
+	assert.Equal(t, http.StatusOK, serveGet(h, "/api/v1/users/"+uuid.NewString()))
+	assert.Equal(t, http.StatusTooManyRequests, serveGet(h, "/api/v1/users/"+uuid.NewString()))
+
+	other := managementRouter(43, ManagementTenantRateLimitMiddleware(rdb, 2), tenantOwn)
+	assert.Equal(t, http.StatusOK, serveGet(other, "/api/v1/users/"+uuid.NewString()), "another tenant has its own ceiling")
+
+	off := managementRouter(44, ManagementTenantRateLimitMiddleware(rdb, 0))
+	for range 4 {
+		assert.Equal(t, http.StatusOK, serveGet(off, "/api/v1/users/x"), "0 disables the ceiling")
+	}
 }

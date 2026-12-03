@@ -63,7 +63,7 @@ Without `?domain`, `GET /tenant` returns the **system tenant** public projection
 `tenant_settings` holds one JSONB row per tenant with three config sections — `rate_limit_config`, `audit_config`, `maintenance_config` — auto-created with defaults on first read (`getOrCreate`, `service_setting.go:205`). Updates **merge** incoming keys over the stored JSONB rather than replacing the column, so saving one console form never drops another form's keys (`service_setting.go:165`). These feed public-port middleware:
 
 - **Maintenance** (`middleware/maintenance.go`) — when a tenant's window is active, requests get `503 maintenance_mode` (with `Retry-After` when a scheduled end is known). Health probes are excluded. A pre-auth variant gates the credential and OAuth surface for the tenant the request authenticates against; the tenant's console client and console host stay open, so operators can always reach the console to lift it.
-- **Rate limit** — `TenantRequestRateLimitMiddleware` consumes `rate_limit_config` (Redis-backed).
+- **Rate limit** — `TenantRequestRateLimitMiddleware` consumes `rate_limit_config` (Redis-backed). Budgets are keyed by tenant and chi route pattern (`/api/v1/users/{user_uuid}`), never the raw path; `endpoint_overrides` match the pattern, or the literal path. On the management API, `ManagementTenantRateLimitMiddleware` runs first: a platform ceiling per tenant and route pattern (`MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE`, default 600) that a tenant cannot disable or exempt IPs from (MTN-019).
 - **IP restriction** — see below.
 
 ### IP restriction

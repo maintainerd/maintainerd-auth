@@ -21,6 +21,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/mfa"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	securityMiddleware "github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
@@ -34,9 +35,11 @@ import (
 func buildInternalRouter(h *handlers, application *Application) http.Handler {
 	r := chi.NewRouter()
 	userProvider := newMiddlewareUserContextProvider(application.UserService)
-	tenantRateLimit := securityMiddleware.TenantRequestRateLimitMiddleware(
-		application.RedisClient,
-		application.TenantSettingService,
+	// Every management route gets the platform's per-tenant ceiling first, then
+	// the tenant's own (editable) limiter, which can only be stricter (MTN-019).
+	tenantRateLimit := securityMiddleware.OptionalMiddleware(
+		securityMiddleware.ManagementTenantRateLimitMiddleware(application.RedisClient, config.ManagementTenantRateLimitPerMinute),
+		securityMiddleware.TenantRequestRateLimitMiddleware(application.RedisClient, application.TenantSettingService),
 	)
 
 	mountCommonMiddleware(r, securityMiddleware.InternalCORSMiddleware)

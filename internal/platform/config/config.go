@@ -95,6 +95,11 @@ var (
 	// of each sms_config daily_send_limit (PLT-003). 0 disables it.
 	SMSGlobalDailyLimit int
 
+	// ManagementTenantRateLimitPerMinute is the platform ceiling on one tenant's
+	// requests to each management route pattern, per minute (MTN-019). Tenants
+	// cannot raise or disable it. 0 disables it.
+	ManagementTenantRateLimitPerMinute int
+
 	// ShutdownDelaySeconds is how long SIGTERM keeps the listeners open after
 	// readiness turns 503, so load balancers stop routing first (PLT-021).
 	ShutdownDelaySeconds int
@@ -265,6 +270,7 @@ func Init() error {
 	slog.Info("JWT keys loaded successfully")
 	SecretRefreshPeriodSeconds = parseIntDefault(GetEnvOrDefault("SECRET_REFRESH_PERIOD_SECONDS", "300"), 300)
 	SMSGlobalDailyLimit = parseIntDefault(GetEnvOrDefault("SMS_GLOBAL_DAILY_LIMIT", "10000"), 10000)
+	ManagementTenantRateLimitPerMinute = parseIntDefault(GetEnvOrDefault("MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE", "600"), 600)
 	ShutdownDelaySeconds = parseIntDefault(GetEnvOrDefault("SHUTDOWN_DELAY_SECONDS", "0"), 0)
 
 	// Application encryption key — loaded via the configured secret provider.

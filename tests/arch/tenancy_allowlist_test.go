@@ -10,18 +10,6 @@ const (
 
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
-	"internal/tenant/handler_setting.go: GetAuditConfig",
-	"internal/tenant/handler_setting.go: GetMaintenanceConfig",
-	"internal/tenant/handler_setting.go: GetRateLimitConfig",
-	"internal/tenant/handler_setting.go: UpdateAuditConfig",
-	"internal/tenant/handler_setting.go: UpdateMaintenanceConfig",
-	"internal/tenant/handler_setting.go: UpdateRateLimitConfig",
-	"internal/tenant/handler_setting.go: logMaintenanceConfigUpdated",
-	"internal/tenant/handler_tenant.go: Create",
-	"internal/tenant/handler_tenant.go: Delete",
-	"internal/tenant/handler_tenant.go: Get",
-	"internal/tenant/handler_tenant.go: GetByUUID",
-	"internal/tenant/handler_tenant.go: isSystemTenantMember",
 	"internal/user/handler_account.go: GetAccount",
 }
 
@@ -171,11 +159,7 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/secpolicy/repository_setting.go: securitySettingRepository.LockByTenantID", pending},
 	{"internal/secpolicy/repository_settings_audit.go: securitySettingsAuditRepository.FindBySecuritySettingID", pending},
 	{"internal/tenant/repository_member.go: tenantMemberRepository.FindAllByUser", pending},
-	{"internal/tenant/repository_member.go: tenantMemberRepository.FindByTenant", pending},
-	{"internal/tenant/repository_member.go: tenantMemberRepository.FindByTenantAndUser", pending},
 	{"internal/tenant/repository_member.go: tenantMemberRepository.FindByTenantMemberUUID", pending},
-	{"internal/tenant/repository_member.go: tenantMemberRepository.FindOwnerByTenantID", pending},
-	{"internal/tenant/repository_setting.go: tenantSettingRepository.FindByTenantID", pending},
 	{"internal/tenant/repository_setting.go: tenantSettingRepository.MergeConfig", pending},
 	{"internal/user/repository_data_erasure_request.go: dataErasureRequestRepository.FindActiveByUserID", pending},
 	{"internal/user/repository_data_erasure_request.go: dataErasureRequestRepository.FindDueForProcessing", pending},

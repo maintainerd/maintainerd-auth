@@ -139,7 +139,7 @@ func (r *tenantRepository) DeleteCascade(ctx context.Context, tx *gorm.DB, tenan
 		return err
 	}
 	for _, m := range cascadeModels {
-		if err := tx.WithContext(ctx).Where("tenant_id = ?", tenantID).Delete(m).Error; err != nil {
+		if err := tx.WithContext(ctx).Scopes(database.TenantScope(tenantID)).Delete(m).Error; err != nil {
 			return err
 		}
 	}

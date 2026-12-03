@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"gorm.io/datatypes"
 )
 
@@ -42,7 +43,7 @@ func (h *TenantSettingHandler) logAudit(r *http.Request, tenantID int64, actorUs
 //
 // GET /tenant-settings/rate-limit
 func (h *TenantSettingHandler) GetRateLimitConfig(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -61,7 +62,7 @@ func (h *TenantSettingHandler) GetRateLimitConfig(w http.ResponseWriter, r *http
 //
 // PUT /tenant-settings/rate-limit
 func (h *TenantSettingHandler) UpdateRateLimitConfig(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -103,7 +104,7 @@ func (h *TenantSettingHandler) UpdateRateLimitConfig(w http.ResponseWriter, r *h
 //
 // GET /tenant-settings/audit
 func (h *TenantSettingHandler) GetAuditConfig(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -122,7 +123,7 @@ func (h *TenantSettingHandler) GetAuditConfig(w http.ResponseWriter, r *http.Req
 //
 // PUT /tenant-settings/audit
 func (h *TenantSettingHandler) UpdateAuditConfig(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -164,7 +165,7 @@ func (h *TenantSettingHandler) UpdateAuditConfig(w http.ResponseWriter, r *http.
 //
 // GET /tenant-settings/maintenance
 func (h *TenantSettingHandler) GetMaintenanceConfig(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -183,7 +184,7 @@ func (h *TenantSettingHandler) GetMaintenanceConfig(w http.ResponseWriter, r *ht
 //
 // PUT /tenant-settings/maintenance
 func (h *TenantSettingHandler) UpdateMaintenanceConfig(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -228,7 +229,8 @@ func (h *TenantSettingHandler) logMaintenanceConfigUpdated(r *http.Request, conf
 		return
 	}
 	auth := middleware.AuthFromRequest(r)
-	if auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
 		return
 	}
 
@@ -241,7 +243,7 @@ func (h *TenantSettingHandler) logMaintenanceConfigUpdated(r *http.Request, conf
 	metadata, _ := json.Marshal(map[string]any{"config": config})
 
 	h.authEventService.Log(r.Context(), authevent.AuthEventInput{
-		TenantID:    auth.Tenant.TenantID,
+		TenantID:    tenant.TenantID,
 		ActorUserID: actorUserID,
 		IPAddress:   requestIP(r),
 		UserAgent:   &userAgent,

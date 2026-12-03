@@ -61,8 +61,8 @@ func TestTenantMemberRepository_FindByTenantAndUser(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE \(tenant_id = \$1 AND user_id = \$2\) AND "tenant_members"."deleted_at" IS NULL ORDER BY "tenant_members"."tenant_member_id" LIMIT \$3`).
-			WithArgs(int64(10), int64(20), 1).
+		mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE user_id = \$1 AND tenant_id = \$2 AND "tenant_members"\."deleted_at" IS NULL ORDER BY "tenant_members"\."tenant_member_id" LIMIT \$3`).
+			WithArgs(int64(20), int64(10), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id", "tenant_member_uuid", "tenant_id", "user_id", "role", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), 10, 20, "member", now, now))
 
@@ -76,8 +76,8 @@ func TestTenantMemberRepository_FindByTenantAndUser(t *testing.T) {
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE \(tenant_id = \$1 AND user_id = \$2\) AND "tenant_members"."deleted_at" IS NULL ORDER BY "tenant_members"."tenant_member_id" LIMIT \$3`).
-			WithArgs(int64(10), int64(20), 1).
+		mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE user_id = \$1 AND tenant_id = \$2 AND "tenant_members"\."deleted_at" IS NULL ORDER BY "tenant_members"\."tenant_member_id" LIMIT \$3`).
+			WithArgs(int64(20), int64(10), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id", "tenant_member_uuid"}))
 
 		result, err := NewTenantMemberRepository(db).FindByTenantAndUser(10, 20)
@@ -89,8 +89,8 @@ func TestTenantMemberRepository_FindByTenantAndUser(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE \(tenant_id = \$1 AND user_id = \$2\)`).
-			WithArgs(int64(10), int64(20), 1).
+		mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE user_id = \$1 AND tenant_id = \$2`).
+			WithArgs(int64(20), int64(10), 1).
 			WillReturnError(assert.AnError)
 
 		result, err := NewTenantMemberRepository(db).FindByTenantAndUser(10, 20)
@@ -106,11 +106,11 @@ func TestTenantMemberRepository_FindByTenant(t *testing.T) {
 	now := time.Now()
 	role := "member"
 
-	mock.ExpectQuery(`SELECT count\(\*\) FROM "tenant_members" WHERE tenant_id = \$1 AND role = \$2 AND "tenant_members"."deleted_at" IS NULL`).
-		WithArgs(int64(10), role).
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "tenant_members" WHERE role = \$1 AND tenant_id = \$2 AND "tenant_members"\."deleted_at" IS NULL`).
+		WithArgs(role, int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-	mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE tenant_id = \$1 AND role = \$2 AND "tenant_members"."deleted_at" IS NULL ORDER BY created_at DESC LIMIT \$3`).
-		WithArgs(int64(10), role, 10).
+	mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE role = \$1 AND tenant_id = \$2 AND "tenant_members"\."deleted_at" IS NULL ORDER BY created_at DESC LIMIT \$3`).
+		WithArgs(role, int64(10), 10).
 		WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id", "tenant_member_uuid", "tenant_id", "user_id", "role", "created_at", "updated_at"}).
 			AddRow(1, uuid.New(), 10, 20, "member", now, now))
 

@@ -20,6 +20,7 @@ func (r *recordingInvalidator) InvalidateUserAll(_ context.Context, sub string) 
 
 func (r *recordingInvalidator) InvalidateUser(context.Context, string, string) {}
 func (r *recordingInvalidator) InvalidateAllUsers(context.Context)             {}
+func (r *recordingInvalidator) InvalidateTenant(context.Context, int64)        {}
 
 func TestDBAuthorizationTokenInvalidator_InvalidateRoleChange(t *testing.T) {
 	db, mock := newMockGormDB(t)

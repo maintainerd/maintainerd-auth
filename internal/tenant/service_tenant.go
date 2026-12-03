@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -67,6 +68,22 @@ type tenantService struct {
 	uow          UnitOfWork
 	eventService event.EventService
 	seeder       TenantSeeder
+	// cacheInvalidator drops the tenant's cached user contexts after a tenant
+	// edit, suspension or delete, so they stop authorizing at once (DAT-009).
+	cacheInvalidator cache.Invalidator
+}
+
+// SetTenantCacheInvalidator wires the user-context cache invalidator.
+func SetTenantCacheInvalidator(svc TenantService, inv cache.Invalidator) {
+	if impl, ok := svc.(*tenantService); ok && inv != nil {
+		impl.cacheInvalidator = inv
+	}
+}
+
+func (s *tenantService) invalidateTenantCache(ctx context.Context, tenantID int64) {
+	if s.cacheInvalidator != nil {
+		s.cacheInvalidator.InvalidateTenant(ctx, tenantID)
+	}
 }
 
 // NewTenantService builds the tenant service. The optional seeder, when
@@ -367,6 +384,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 		return nil, err
 	}
 
+	s.invalidateTenantCache(ctx, updatedTenant.TenantID)
 	span.SetStatus(codes.Ok, "")
 	return toTenantServiceDataResult(updatedTenant), nil
 }
@@ -422,6 +440,7 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 		return nil, err
 	}
 
+	s.invalidateTenantCache(ctx, updatedTenant.TenantID)
 	span.SetStatus(codes.Ok, "")
 	return toTenantServiceDataResult(updatedTenant), nil
 }
@@ -489,6 +508,7 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 		return nil, err
 	}
 
+	s.invalidateTenantCache(ctx, result.TenantID)
 	span.SetStatus(codes.Ok, "")
 	return result, nil
 }

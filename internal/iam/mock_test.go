@@ -716,6 +716,10 @@ func (failingAuthorizationTokenInvalidator) InvalidateAPIChange(context.Context,
 	return assert.AnError
 }
 
+func (failingAuthorizationTokenInvalidator) InvalidateUsers(context.Context, ...int64) error {
+	return assert.AnError
+}
+
 type mockAPIService struct {
 	getFn                func(APIServiceGetFilter) (*APIServiceGetResult, error)
 	getByUUIDFn          func(uuid.UUID, int64) (*APIServiceDataResult, error)

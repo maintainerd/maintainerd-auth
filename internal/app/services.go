@@ -437,6 +437,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	iam.SetServiceEventService(s.serviceService, eventSvc)
 	iam.SetServiceAuthzInvalidator(s.serviceService, authzInvalidator)
 	iam.SetAPIAuthzInvalidator(s.apiService, authzInvalidator)
+	tenant.SetMemberAccessInvalidator(s.tenantMemberService, authzInvalidator)
+	tenant.SetTenantCacheInvalidator(s.tenantService, appCache)
 	// Inject the policy version history repo (snapshots before-state on every
 	// Update + powers the read endpoints in PolicyHistoryHandler).
 	iam.SetPolicyVersionHistory(s.policyService, r.policyVersionHistoryRepo)

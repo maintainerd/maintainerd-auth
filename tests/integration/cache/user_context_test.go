@@ -154,3 +154,22 @@ func TestIntegration_UserContext_JSONSerialization(t *testing.T) {
 	require.NoError(t, json.Unmarshal(data, &decoded))
 	assert.Equal(t, "json@example.com", decoded.User.Email)
 }
+
+// DAT-009: invalidating one tenant is a single counter bump on real Redis; no
+// key is scanned or deleted, and other tenants' users stay cached.
+func TestIntegration_UserContext_InvalidateTenantIsScoped(t *testing.T) {
+	c, r := newTestCache(t)
+	ctx := context.Background()
+	in := func(id int64) *authctx.UserContext {
+		return &authctx.UserContext{User: &authctx.AuthUser{UserUUID: uuid.New()}, Tenant: &authctx.AuthTenant{TenantID: id}}
+	}
+	c.SetUserContext(ctx, "a", "client1", in(1))
+	c.SetUserContext(ctx, "b", "client1", in(2))
+	before := r.DBSize(ctx).Val()
+
+	c.InvalidateTenant(ctx, 1)
+
+	assert.Nil(t, c.GetUserContext(ctx, "a", "client1"))
+	assert.NotNil(t, c.GetUserContext(ctx, "b", "client1"))
+	assert.Equal(t, before+1, r.DBSize(ctx).Val(), "only the tenant counter is written")
+}

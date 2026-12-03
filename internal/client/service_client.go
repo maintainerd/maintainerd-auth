@@ -439,12 +439,13 @@ type clientService struct {
 	cacheInvalidator cache.Invalidator
 }
 
-// invalidateUserContexts drops cached user contexts after an authorization
-// change. Entries are keyed by (sub, client), and one connection can cover many
-// subjects, so this clears all of them rather than guessing the affected set.
-func (s *clientService) invalidateUserContexts(ctx context.Context) {
+// invalidateUserContexts drops the tenant's cached user contexts after an
+// authorization change. One connection can cover many subjects, so the whole
+// tenant is invalidated rather than guessing the affected set; other tenants'
+// caches are untouched (DAT-009).
+func (s *clientService) invalidateUserContexts(ctx context.Context, tenantID int64) {
 	if s.cacheInvalidator != nil {
-		s.cacheInvalidator.InvalidateAllUsers(ctx)
+		s.cacheInvalidator.InvalidateTenant(ctx, tenantID)
 	}
 }
 
@@ -1292,7 +1293,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.invalidateUserContexts(ctx)
+	s.invalidateUserContexts(ctx, tenantID)
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
 		ActorUserID: capturedActorID,
@@ -1378,7 +1379,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.invalidateUserContexts(ctx)
+	s.invalidateUserContexts(ctx, tenantID)
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
 		ActorUserID: &capturedActorID,
@@ -1489,7 +1490,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.invalidateUserContexts(ctx)
+	s.invalidateUserContexts(ctx, tenantID)
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
 		ActorUserID: &capturedActorID,
@@ -2050,7 +2051,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.invalidateUserContexts(ctx)
+	s.invalidateUserContexts(ctx, tenantID)
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
 		ActorUserID: &capturedActorID,
@@ -2137,7 +2138,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.invalidateUserContexts(ctx)
+	s.invalidateUserContexts(ctx, tenantID)
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
 		ActorUserID: &capturedActorID,

@@ -15,6 +15,9 @@ type AuthorizationTokenInvalidator interface {
 	// InvalidateAPIChange covers every permission of the given APIs, which an
 	// API or service delete removes in one go.
 	InvalidateAPIChange(ctx context.Context, apiIDs ...int64) error
+	// InvalidateUsers covers users whose access changed outside IAM, such as
+	// a tenant ownership transfer or member removal.
+	InvalidateUsers(ctx context.Context, userIDs ...int64) error
 }
 
 type noopAuthorizationTokenInvalidator struct{}
@@ -28,6 +31,10 @@ func (noopAuthorizationTokenInvalidator) InvalidatePermissionChange(context.Cont
 }
 
 func (noopAuthorizationTokenInvalidator) InvalidateAPIChange(context.Context, ...int64) error {
+	return nil
+}
+
+func (noopAuthorizationTokenInvalidator) InvalidateUsers(context.Context, ...int64) error {
 	return nil
 }
 
@@ -95,6 +102,13 @@ func (i *dbAuthorizationTokenInvalidator) InvalidateAPIChange(ctx context.Contex
 		return err
 	}
 	return i.InvalidateRoleChange(ctx, roleIDs...)
+}
+
+func (i *dbAuthorizationTokenInvalidator) InvalidateUsers(ctx context.Context, userIDs ...int64) error {
+	if i == nil || i.db == nil {
+		return nil
+	}
+	return i.invalidateUsers(ctx, userIDs)
 }
 
 func (i *dbAuthorizationTokenInvalidator) invalidateUsers(ctx context.Context, userIDs []int64) error {

@@ -172,6 +172,7 @@ type mockSessionService struct {
 	// so a logout test can assert the sessions were actually ended rather than
 	// just that the call returned a redirect.
 	revokedAllUserIDs []int64
+	revokedSessions   []uuid.UUID
 	revokeAllErr      error
 }
 
@@ -179,6 +180,7 @@ func (m *mockSessionService) ListSessions(ctx context.Context, userID int64) ([]
 	return nil, nil
 }
 func (m *mockSessionService) RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
+	m.revokedSessions = append(m.revokedSessions, sessionUUID)
 	return nil
 }
 func (m *mockSessionService) RevokeAllSessions(ctx context.Context, userID int64, reason string) error {

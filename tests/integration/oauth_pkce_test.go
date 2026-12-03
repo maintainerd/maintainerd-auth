@@ -42,7 +42,12 @@ func TestIntegration_PKCE_ChallengeVerifierBinding(t *testing.T) {
 	})
 
 	t.Run("tampered stored challenge is rejected", func(t *testing.T) {
-		tampered := challenge[:len(challenge)-1] + "A"
+		// Always change the last character (appending a fixed "A" was a no-op 1 in 64 runs).
+		last := "A"
+		if challenge[len(challenge)-1] == 'A' {
+			last = "B"
+		}
+		tampered := challenge[:len(challenge)-1] + last
 		assert.Error(t, crypto.ValidatePKCEChallenge(verifier, tampered, "S256"))
 	})
 

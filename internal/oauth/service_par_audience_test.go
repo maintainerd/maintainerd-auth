@@ -54,11 +54,37 @@ func TestOAuthPARService_Audience(t *testing.T) {
 			CodeChallenge:       strings.Repeat("A", 43),
 			CodeChallengeMethod: "S256",
 			Audience:            "https://api.example.com",
+			Prompt:              "login",
+			MaxAge:              "60",
+			ACRValues:           "2",
+			LoginHint:           "jane@example.com",
 		}, OAuthClientCredentials{ClientID: "my-client"})
 		require.Nil(t, oerr)
 		require.NotNil(t, created)
 		require.NotNil(t, created.Audience)
 		assert.Equal(t, "https://api.example.com", *created.Audience)
+		// OAU-018: the optional authorize parameters are pushed too.
+		assert.Equal(t, map[string]string{"prompt": "login", "max_age": "60", "acr_values": "2", "login_hint": "jane@example.com"}, created.ExtraParams)
+	})
+
+	t.Run("push refuses a response_type the client does not allow", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		mock.MatchExpectationsInOrder(false)
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows([]string{
+			"client_id", "client_uuid", "tenant_id", "client_type", "identifier", "status",
+			"token_endpoint_auth_method", "grant_types", "response_types",
+		}).AddRow(10, uuid.New(), 1, "spa", "my-client", "active", "none",
+			pq.StringArray{GrantTypeAuthorizationCode}, pq.StringArray{}))
+		mock.ExpectQuery(`FROM "tenants"`).WillReturnRows(sqlmock.NewRows(nil))
+		mock.ExpectQuery(`FROM "client_uris"`).WillReturnRows(sqlmock.NewRows(nil))
+		svc := newOAuthPARSvc(db, &mockClientURIRepo{}, &mockOAuthPARRepo{}, &mockAuthEventService{})
+
+		_, oerr := svc.Push(ctx, OAuthPARRequestDTO{
+			RedirectURI: "https://example.com/callback", ResponseType: ResponseTypeCode,
+			CodeChallenge: strings.Repeat("A", 43), CodeChallengeMethod: "S256",
+		}, OAuthClientCredentials{ClientID: "my-client"})
+		require.NotNil(t, oerr)
+		assert.Equal(t, "unsupported_response_type", oerr.Code)
 	})
 
 	t.Run("consume returns the stored audience", func(t *testing.T) {
@@ -69,7 +95,8 @@ func TestOAuthPARService_Audience(t *testing.T) {
 				return &OAuthPARRequest{
 					OAuthPARRequestID: 1, ResponseType: ResponseTypeCode, RedirectURI: "https://example.com/callback",
 					Audience: ptr.Ptr("https://api.example.com"), ExpiresAt: time.Now().Add(30 * time.Second),
-					Client: &Client{Identifier: ptr.Ptr("my-client")},
+					Client:      &Client{Identifier: ptr.Ptr("my-client")},
+					ExtraParams: map[string]string{"prompt": "consent", "idp_hint": "google", "ui_locales": "fr"},
 				}, nil
 			}},
 			authEventService: &mockAuthEventService{},
@@ -77,5 +104,8 @@ func TestOAuthPARService_Audience(t *testing.T) {
 		result, oerr := svc.ConsumeRequestURI(ctx, "urn:ietf:params:oauth:request-uri:abc")
 		require.Nil(t, oerr)
 		assert.Equal(t, "https://api.example.com", result.Audience)
+		assert.Equal(t, "consent", result.Prompt)
+		assert.Equal(t, "google", result.IdpHint)
+		assert.Equal(t, "fr", result.UILocales)
 	})
 }

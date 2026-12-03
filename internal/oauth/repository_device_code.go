@@ -91,27 +91,46 @@ func (r *oauthDeviceCodeRepository) ConsumeApproved(id int64) error {
 	return nil
 }
 
-// UpdateStatus sets the status and optionally the approving user on a device code.
+// UpdateStatus moves a still-pending device code to status (denied, expired),
+// optionally recording the user. Returns apperror.Conflict when the code is no
+// longer pending, so a late deny cannot rewrite a consumed code (DAT-005).
 func (r *oauthDeviceCodeRepository) UpdateStatus(id int64, status string, userID *int64) error {
 	updates := map[string]any{"status": status}
 	if userID != nil {
 		updates["user_id"] = *userID
 	}
-	return r.DB().Model(&OAuthDeviceCode{}).
-		Where("oauth_device_code_id = ?", id).
-		Updates(updates).Error
+	result := r.DB().Model(&OAuthDeviceCode{}).
+		Where("oauth_device_code_id = ? AND status = ?", id, DeviceCodeStatusPending).
+		Updates(updates)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return apperror.NewConflict("device code is no longer pending")
+	}
+	return nil
 }
 
+// UpdateApproval approves a device code that is still pending and unexpired.
+// Without the guard, a second approval after the code was consumed set it back
+// to approved and the device could redeem it again (DAT-005).
 func (r *oauthDeviceCodeRepository) UpdateApproval(id int64, userID int64, acr string, amr []string) error {
 	amrJSON, _ := json.Marshal(amr)
-	return r.DB().Model(&OAuthDeviceCode{}).
-		Where("oauth_device_code_id = ?", id).
+	result := r.DB().Model(&OAuthDeviceCode{}).
+		Where("oauth_device_code_id = ? AND status = ? AND expires_at > ?", id, DeviceCodeStatusPending, time.Now()).
 		Updates(map[string]any{
 			"status":   DeviceCodeStatusApproved,
 			"user_id":  userID,
 			"auth_acr": acr,
 			"auth_amr": amrJSON,
-		}).Error
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return apperror.NewConflict("device code is no longer pending")
+	}
+	return nil
 }
 
 // UpdateLastPollAt records when the device last polled to enforce the minimum

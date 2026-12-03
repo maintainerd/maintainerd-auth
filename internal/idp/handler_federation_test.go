@@ -39,6 +39,9 @@ func (m *mockFederationService) ExchangeExternalToken(_ context.Context, req Fed
 	}
 	return &LoginResponseDTO{AccessToken: "at"}, nil
 }
+func (m *mockFederationService) ExchangeUpstreamToken(context.Context, UpstreamTokenExchangeInput) (*LoginResponseDTO, error) {
+	return &LoginResponseDTO{AccessToken: "at"}, nil
+}
 func (m *mockFederationService) HomeRealmDiscoveryByClient(_ context.Context, clientID string, email string) (*HRDResponseDTO, error) {
 	if m.homeRealmDiscoveryByClientFn != nil {
 		return m.homeRealmDiscoveryByClientFn(clientID, email)

@@ -399,6 +399,33 @@ type WorkloadIdentityExchanger interface {
 	ExchangeWorkloadToken(ctx context.Context, in WorkloadTokenExchangeInput) (*WorkloadTokenExchangeResult, *apperror.OAuthError)
 }
 
+// UpstreamTokenExchangeInput is an RFC 8693 exchange of a token issued by a
+// configured identity provider (`subject_issuer` = its identifier), for a
+// client the token endpoint has authenticated (IDP-029).
+type UpstreamTokenExchangeInput struct {
+	ProviderIdentifier string
+	SubjectToken       string
+	SubjectTokenType   string
+	ClientID           string
+	Audience           string
+	Resource           string
+}
+
+// UpstreamTokenExchangeResult is the access token issued for the upstream
+// token's user.
+type UpstreamTokenExchangeResult struct {
+	AccessToken string
+	ExpiresIn   int64
+}
+
+// UpstreamTokenExchanger validates the upstream token against the provider's
+// configuration and its token-exchange gates, and issues our access token.
+// Satisfied by an adapter over idp.FederationService.ExchangeUpstreamToken. It
+// returns the idp domain's apperror types.
+type UpstreamTokenExchanger interface {
+	ExchangeUpstreamToken(ctx context.Context, in UpstreamTokenExchangeInput) (*UpstreamTokenExchangeResult, error)
+}
+
 // GORM writes a zero UUID literally, and these uuid columns are NOT NULL
 // UNIQUE, so a second insert collides; assign one when the caller didn't.
 func (c *Client) BeforeCreate(_ *gorm.DB) error {

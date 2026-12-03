@@ -6895,6 +6895,20 @@ components:
           type: string
         client_secret:
           type: string
+        subject_token:
+          type: string
+          description: RFC 8693 subject token (token-exchange grant)
+        subject_token_type:
+          type: string
+          description: RFC 8693 token type URI of subject_token
+        subject_issuer:
+          type: string
+          description: >
+            Identifier of the identity provider that issued subject_token
+            (upstream token exchange, IDP-029). The provider and the client's
+            connection to it must allow token exchange; an upstream access
+            token must carry an audience in the provider's
+            config.access_token_audiences.
 
     OAuthTokenResponse:
       type: object

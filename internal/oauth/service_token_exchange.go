@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"time"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
@@ -101,6 +102,10 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	if !clientHasGrant(client, GrantTypeTokenExchange) {
 		span.SetStatus(codes.Error, "grant not allowed")
 		return nil, apperror.NewOAuthUnauthorizedClient("client is not authorized for token-exchange grant")
+	}
+
+	if req.SubjectIssuer != "" {
+		return exchangeUpstreamToken(ctx, req, client)
 	}
 
 	// RFC 8693 §2.1: subject_token_type declares what was presented, and the server
@@ -486,4 +491,68 @@ func amrClaimValues(raw any) []string {
 		}
 	}
 	return amr
+}
+
+// upstreamTokenExchanger performs the upstream (external-to-internal) token
+// exchange. Set once at startup via SetUpstreamTokenExchanger so the oauth
+// package never imports the idp domain; nil refuses subject_issuer.
+var upstreamTokenExchanger UpstreamTokenExchanger
+
+// SetUpstreamTokenExchanger installs the upstream token exchanger. Call once
+// during app startup before serving requests.
+func SetUpstreamTokenExchanger(e UpstreamTokenExchanger) {
+	upstreamTokenExchanger = e
+}
+
+// exchangeUpstreamToken is RFC 8693 with a subject_token from an upstream
+// identity provider (Keycloak's external-to-internal exchange, IDP-029). The
+// client is already authenticated and holds the token-exchange grant; the idp
+// domain validates the token against the provider (an access token by its
+// accepted audiences, an ID token by our upstream client id), enforces the
+// provider's and the client connection's allow_token_exchange, makes the token
+// single-use and resolves (or provisions) its user.
+func exchangeUpstreamToken(ctx context.Context, req OAuthTokenExchangeRequestDTO, client *Client) (*OAuthTokenExchangeResponseDTO, *apperror.OAuthError) {
+	if upstreamTokenExchanger == nil {
+		return nil, apperror.NewOAuthInvalidRequest("subject_issuer is not supported")
+	}
+	if req.ActorToken != "" {
+		return nil, apperror.NewOAuthInvalidRequest("actor_token is not supported with subject_issuer")
+	}
+	if req.RequestedTokenType != "" && req.RequestedTokenType != tokenTypeAccessToken {
+		return nil, apperror.NewOAuthInvalidRequest("only access_token issuance is supported as requested_token_type")
+	}
+	if req.SubjectTokenType == tokenTypeRefreshTokenURI {
+		return nil, apperror.NewOAuthInvalidRequest("an upstream refresh token cannot be exchanged")
+	}
+	result, err := upstreamTokenExchanger.ExchangeUpstreamToken(ctx, UpstreamTokenExchangeInput{
+		ProviderIdentifier: req.SubjectIssuer,
+		SubjectToken:       req.SubjectToken,
+		SubjectTokenType:   req.SubjectTokenType,
+		ClientID:           resolveClientIdentifier(client),
+		Audience:           req.Audience,
+		Resource:           req.Resource,
+	})
+	if err != nil {
+		var forbidden *apperror.ForbiddenError
+		var unauthorized *apperror.UnauthorizedError
+		var notFound *apperror.NotFoundError
+		var validationErr *apperror.ValidationError
+		var conflict *apperror.ConflictError
+		switch {
+		case errors.As(err, &forbidden):
+			return nil, apperror.NewOAuthUnauthorizedClient(err.Error())
+		case errors.As(err, &unauthorized), errors.As(err, &conflict):
+			return nil, apperror.NewOAuthInvalidGrant(err.Error())
+		case errors.As(err, &notFound), errors.As(err, &validationErr):
+			return nil, apperror.NewOAuthInvalidRequest(err.Error())
+		default:
+			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+		}
+	}
+	return &OAuthTokenExchangeResponseDTO{
+		AccessToken:     result.AccessToken,
+		IssuedTokenType: tokenTypeAccessToken,
+		TokenType:       "Bearer",
+		ExpiresIn:       result.ExpiresIn,
+	}, nil
 }

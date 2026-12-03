@@ -423,6 +423,9 @@ type OAuthTokenExchangeRequestDTO struct {
 	Scope              string `json:"scope"`
 	ClientID           string `json:"client_id"`
 	ClientSecret       string `json:"client_secret"`
+	// SubjectIssuer names the identity provider that issued subject_token
+	// (Keycloak's `subject_issuer`): an upstream token exchange (IDP-029).
+	SubjectIssuer string `json:"subject_issuer"`
 	// DPoPThumbprint is the key thumbprint of a validated DPoP proof on the
 	// request, set by the handler (OAU-038).
 	DPoPThumbprint string `json:"-"`

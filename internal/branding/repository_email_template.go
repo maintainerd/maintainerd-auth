@@ -45,7 +45,7 @@ func NewEmailTemplateRepository(db *gorm.DB) EmailTemplateRepository {
 // FindByUUIDAndTenantID retrieves an email template by UUID and tenant ID
 func (r *emailTemplateRepository) FindByUUIDAndTenantID(emailTemplateUUID uuid.UUID, tenantID int64, preloads ...string) (*EmailTemplate, error) {
 	var template EmailTemplate
-	query := r.DB().Where("email_template_uuid = ? AND tenant_id = ?", emailTemplateUUID, tenantID)
+	query := r.DB().Where("email_template_uuid = ?", emailTemplateUUID).Scopes(database.TenantScope(tenantID))
 
 	for _, preload := range preloads {
 		query = query.Preload(preload)
@@ -82,7 +82,7 @@ func (r *emailTemplateRepository) FindByName(name string) (*EmailTemplate, error
 func (r *emailTemplateRepository) FindByNameAndTenantID(name string, tenantID int64) (*EmailTemplate, error) {
 	var template EmailTemplate
 	err := r.DB().
-		Where("name = ? AND tenant_id = ? AND status = ?", name, tenantID, shared.StatusActive).
+		Where("name = ? AND status = ?", name, shared.StatusActive).Scopes(database.TenantScope(tenantID)).
 		First(&template).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -107,7 +107,7 @@ func (r *emailTemplateRepository) FindPaginated(filter EmailTemplateRepositoryGe
 		query = query.Where("status IN ?", filter.Status)
 	}
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	if filter.IsDefault != nil {
 		query = query.Where("is_default = ?", *filter.IsDefault)

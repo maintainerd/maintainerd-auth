@@ -7,10 +7,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -39,7 +39,7 @@ func NewSMSTemplateHandler(smsTemplateService SMSTemplateService) *SMSTemplateHa
 // Supports filtering by name, status, is_default, and is_system flags.
 func (h *SMSTemplateHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
@@ -113,7 +113,7 @@ func (h *SMSTemplateHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 // The service layer validates that the template belongs to the tenant.
 func (h *SMSTemplateHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
@@ -145,7 +145,7 @@ func (h *SMSTemplateHandler) Get(w http.ResponseWriter, r *http.Request) {
 // Templates can be marked as default or system templates with appropriate flags.
 func (h *SMSTemplateHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
@@ -194,7 +194,7 @@ func (h *SMSTemplateHandler) Create(w http.ResponseWriter, r *http.Request) {
 // The service layer validates that the template belongs to the tenant.
 func (h *SMSTemplateHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
@@ -251,7 +251,7 @@ func (h *SMSTemplateHandler) Update(w http.ResponseWriter, r *http.Request) {
 // may be protected from deletion at the service layer.
 func (h *SMSTemplateHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
@@ -283,7 +283,7 @@ func (h *SMSTemplateHandler) Delete(w http.ResponseWriter, r *http.Request) {
 // This is a convenience endpoint for status-only updates.
 func (h *SMSTemplateHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return

@@ -76,7 +76,7 @@ func (r *brandingRepository) FindPublicByID(id int64) (*Branding, error) {
 
 func (r *brandingRepository) FindByTenantID(tenantID int64) (*Branding, error) {
 	var branding Branding
-	err := r.DB().Where("tenant_id = ?", tenantID).First(&branding).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&branding).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -91,7 +91,7 @@ func (r *brandingRepository) FindByTenantID(tenantID int64) (*Branding, error) {
 func (r *brandingRepository) FindAllByTenantID(tenantID int64) ([]Branding, error) {
 	var brandings []Branding
 	err := r.DB().
-		Where("tenant_id = ? AND deleted_at IS NULL", tenantID).
+		Where("deleted_at IS NULL").Scopes(database.TenantScope(tenantID)).
 		Order("is_system DESC, created_at ASC").
 		Find(&brandings).Error
 	return brandings, err
@@ -106,7 +106,7 @@ func (r *brandingRepository) FindActive(tenantID int64) (*Branding, error) {
 	}
 	var b Branding
 	err := r.DB().
-		Where("tenant_id = ? AND is_active = ? AND deleted_at IS NULL", tenantID, true).
+		Where("is_active = ? AND deleted_at IS NULL", true).Scopes(database.TenantScope(tenantID)).
 		First(&b).Error
 	if err == nil {
 		return &b, nil
@@ -132,7 +132,7 @@ func (r *brandingRepository) FindSystemDefault() (*Branding, error) {
 func (r *brandingRepository) FindSystem(tenantID int64) (*Branding, error) {
 	var b Branding
 	err := r.DB().
-		Where("tenant_id = ? AND is_system = ? AND deleted_at IS NULL", tenantID, true).
+		Where("is_system = ? AND deleted_at IS NULL", true).Scopes(database.TenantScope(tenantID)).
 		First(&b).Error
 	if err != nil {
 		return nil, err
@@ -146,6 +146,6 @@ func (r *brandingRepository) FindSystem(tenantID int64) (*Branding, error) {
 func (r *brandingRepository) DeactivateAll(tenantID int64) error {
 	return r.DB().
 		Model(&Branding{}).
-		Where("tenant_id = ?", tenantID).
+		Scopes(database.TenantScope(tenantID)).
 		Update("is_active", false).Error
 }

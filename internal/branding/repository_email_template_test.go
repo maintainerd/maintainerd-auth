@@ -121,10 +121,10 @@ func TestEmailTemplateRepository_FindPaginated(t *testing.T) {
 	t.Run("success with filters", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
 		mock.ExpectQuery(`SELECT count\(\*\) FROM "email_templates"`).
-			WithArgs("%test%", "active", int64(1), true, false).
+			WithArgs("%test%", "active", true, false, int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectQuery(`SELECT \* FROM "email_templates"`).
-			WithArgs("%test%", "active", int64(1), true, false, 10).
+			WithArgs("%test%", "active", true, false, int64(1), 10).
 			WillReturnRows(sqlmock.NewRows([]string{"email_template_id", "email_template_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "Test", "active", now, now))
 

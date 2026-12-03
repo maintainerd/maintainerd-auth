@@ -68,10 +68,10 @@ func TestSMSTemplateRepository_FindPaginated(t *testing.T) {
 		active := true
 		sys := false
 		mock.ExpectQuery(`SELECT count\(\*\) FROM "sms_templates"`).
-			WithArgs(int64(1), "%otp%", "active", true, false).
+			WithArgs("%otp%", "active", true, false, int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectQuery(`SELECT \* FROM "sms_templates"`).
-			WithArgs(int64(1), "%otp%", "active", true, false, 10).
+			WithArgs("%otp%", "active", true, false, int64(1), 10).
 			WillReturnRows(sqlmock.NewRows([]string{"sms_template_id", "sms_template_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "OTP", "active", now, now))
 

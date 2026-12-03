@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"gorm.io/datatypes"
 )
 
@@ -44,7 +44,7 @@ func NewBrandingHandler(brandingService BrandingService, appCache ...*cache.Cach
 //
 // GET /branding
 func (h *BrandingHandler) List(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -67,7 +67,7 @@ func (h *BrandingHandler) List(w http.ResponseWriter, r *http.Request) {
 //
 // POST /branding
 func (h *BrandingHandler) Create(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -194,7 +194,7 @@ func (h *BrandingHandler) deleteLogoCache(ctx context.Context, brandingUUID uuid
 //
 // PUT /branding/{branding_uuid}
 func (h *BrandingHandler) Update(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -245,7 +245,7 @@ func (h *BrandingHandler) Update(w http.ResponseWriter, r *http.Request) {
 //
 // PATCH /branding/{branding_uuid}/activate
 func (h *BrandingHandler) Activate(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -270,7 +270,7 @@ func (h *BrandingHandler) Activate(w http.ResponseWriter, r *http.Request) {
 //
 // PATCH /branding/{branding_uuid}/restore
 func (h *BrandingHandler) RestoreSystem(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -296,7 +296,7 @@ func (h *BrandingHandler) RestoreSystem(w http.ResponseWriter, r *http.Request) 
 //
 // DELETE /branding/{branding_uuid}
 func (h *BrandingHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

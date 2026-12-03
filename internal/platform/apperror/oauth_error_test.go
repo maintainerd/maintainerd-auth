@@ -56,6 +56,15 @@ func TestOAuthError_WriteJSON(t *testing.T) {
 		w := httptest.NewRecorder()
 		NewOAuthServerError("unexpected").WriteJSON(w)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.Empty(t, w.Header().Get("WWW-Authenticate"))
+	})
+
+	// OAU-015: RFC 6749 §5.2 — a 401 invalid_client carries WWW-Authenticate.
+	t.Run("invalid_client names the Basic scheme", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		NewOAuthInvalidClient("client authentication failed").WriteJSON(w)
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+		assert.Equal(t, `Basic realm="oauth"`, w.Header().Get("WWW-Authenticate"))
 	})
 }
 

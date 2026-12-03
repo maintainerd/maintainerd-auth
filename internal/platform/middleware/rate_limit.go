@@ -2,11 +2,13 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"github.com/go-chi/chi/v5"
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -107,13 +109,39 @@ func ipRateLimit(rdb *redis.Client, limit int, window time.Duration, perRoute bo
 				})
 				telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialRateLimit)
 				w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
-				resp.Error(w, http.StatusTooManyRequests, "rate limit exceeded — try again later")
+				writeRateLimited(w, r)
 				return
 			}
 
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// oauthProtocolPaths are the endpoints OAuth client libraries call directly;
+// they parse RFC 6749 §5.2 errors, not the app envelope (OAU-015).
+var oauthProtocolPaths = []string{
+	"/oauth/token", "/oauth/revoke", "/oauth/introspect", "/oauth/par",
+	"/oauth/device_authorization", "/oauth/ciba", "/oauth/register", "/oauth/userinfo",
+}
+
+// writeRateLimited answers 429 (Retry-After is already set). Protocol endpoints
+// get the OAuth error shape with the registered retryable code
+// temporarily_unavailable; everything else keeps the app envelope.
+func writeRateLimited(w http.ResponseWriter, r *http.Request) {
+	for _, p := range oauthProtocolPaths {
+		if strings.HasSuffix(r.URL.Path, p) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"error":             "temporarily_unavailable",
+				"error_description": "rate limit exceeded; retry after the Retry-After interval",
+			})
+			return
+		}
+	}
+	resp.Error(w, http.StatusTooManyRequests, "rate limit exceeded — try again later")
 }
 
 // ipRateLimitKey is the limiter key for a client (PLT-011). The raw path used
@@ -198,7 +226,7 @@ func TenantRequestRateLimitMiddleware(rdb *redis.Client, reader TenantRateLimitR
 					})
 					telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialRateLimit)
 					w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
-					resp.Error(w, http.StatusTooManyRequests, "rate limit exceeded — try again later")
+					writeRateLimited(w, r)
 					return
 				}
 			}

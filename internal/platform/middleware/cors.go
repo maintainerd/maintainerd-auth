@@ -123,7 +123,7 @@ func NormalizeOrigin(raw string) string {
 	if scheme != "http" && scheme != "https" {
 		return ""
 	}
-	if u.Host == "" {
+	if u.Hostname() == "" { // "https://:443" has a port but no host
 		return ""
 	}
 	host := strings.ToLower(u.Host)

@@ -69,7 +69,6 @@ func TestValidateToken_ClaimAndHeaderEdgeCases(t *testing.T) {
 	// door. Fix: require GetExpirationTime() to be non-nil in
 	// validateTokenClaims (or jwtlib.WithExpirationRequired()).
 	t.Run("exp zero is rejected (case 4)", func(t *testing.T) {
-		t.Skip("BUG: exp=0 is read as no expiry; remove once the validator requires a real exp")
 		_, err := ValidateToken(rawToken(t, rs256, base("0"), true))
 		assert.Error(t, err)
 	})

@@ -96,7 +96,6 @@ func TestTokenEndpoint_ClientCredentials(t *testing.T) {
 	// the OpenID conformance suite flag it. Fix: set `WWW-Authenticate: Basic
 	// realm="..."` on invalid_client when the request carried Basic credentials.
 	t.Run("wrong Basic secret carries a WWW-Authenticate challenge", func(t *testing.T) {
-		t.Skip("BUG: token endpoint omits WWW-Authenticate on invalid_client after Basic auth; remove once fixed")
 		res := wrongSecret()
 		require.Equal(t, http.StatusUnauthorized, res.status, string(res.body))
 		assert.True(t, strings.HasPrefix(strings.ToLower(res.header.Get("WWW-Authenticate")), "basic"), res.header.Get("WWW-Authenticate"))

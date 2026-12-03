@@ -197,7 +197,6 @@ func TestCrossSiteSPA_RPInitiatedLogout(t *testing.T) {
 	// from the verified id_token_hint's aud (and when both are present, require
 	// they agree).
 	t.Run("post_logout_redirect_uri is honoured with id_token_hint alone", func(t *testing.T) {
-		t.Skip("BUG: end_session ignores the id_token_hint's client when client_id is absent; remove once fixed")
 		b := hostedLogin(t, adm)
 		ts := codeTokens(t, b, spa.ClientID, "openid profile offline_access")
 		q := url.Values{"id_token_hint": {ts.IDToken}, "post_logout_redirect_uri": {spaPostLogout}, "state": {"bye-2"}}

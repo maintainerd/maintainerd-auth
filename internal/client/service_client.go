@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -182,6 +183,7 @@ type ClientService interface {
 	CreateURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, uri string, uriType string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
 	UpdateURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, ClientURIUUID uuid.UUID, uri string, uriType string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
 	DeleteURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, ClientURIUUID uuid.UUID, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
+	ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, uris map[string][]string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error)
 
 	// Auth Client identity provider connection methods
 	GetConnections(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientIdentityProviderServiceDataResult, error)
@@ -1809,6 +1811,125 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		Description: ptr.Ptr(fmt.Sprintf("Client URI deleted from client: %s", deletedClient.Name)),
 	})
 	return ToClientServiceDataResult(deletedClient), nil
+}
+
+// replaceableURITypes are the URI types ReplaceURIs accepts, in a fixed order.
+var replaceableURITypes = []string{shared.ClientURITypeRedirect, shared.ClientURITypeLogout, shared.ClientURITypeCORSOrigin}
+
+// ReplaceURIs sets a client's URIs of the given types to exactly `uris`, in one
+// transaction: every URI is validated, rows already present keep their id, the
+// rest are created, and rows no longer listed are deleted. A type absent from
+// the map is left untouched; an empty list clears it. Replacing
+// cors_origin_uri also drops legacy origin_uri rows, which meant the same
+// thing (TEN-022). One write, so a client save needs one step-up and cannot
+// leave the allowlist half-applied (UIX-003).
+func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, uris map[string][]string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
+	_, span := otel.Tracer("service").Start(ctx, "client.replaceURIs")
+	defer span.End()
+	span.SetAttributes(
+		attribute.String("client.uuid", ClientUUID.String()),
+		attribute.Int64("tenant.id", tenantID),
+	)
+
+	var updatedClient *Client
+	var capturedActorID int64
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txClientRepo := s.clientRepo.WithTx(tx)
+		txURIRepo := s.clientURIRepo.WithTx(tx)
+		txUserRepo := s.userRepo.WithTx(tx)
+
+		client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		if err != nil || client == nil || client.TenantID != tenantID {
+			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+		}
+		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		if err != nil || actorUser == nil {
+			return apperror.NewNotFoundWithReason("actor user not found")
+		}
+		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+			return err
+		}
+		capturedActorID = actorUser.UserID
+		if client.IsSystem {
+			return apperror.NewValidation(errSystemClientURIs)
+		}
+
+		for uriType := range uris {
+			if !slices.Contains(replaceableURITypes, uriType) {
+				return apperror.NewValidation("type must be one of: redirect_uri, logout_uri, cors_origin_uri")
+			}
+		}
+
+		for _, uriType := range replaceableURITypes {
+			wanted, ok := uris[uriType]
+			if !ok {
+				continue
+			}
+			keep := map[string]bool{}
+			for _, uri := range wanted {
+				if err := validateClientURIWrite(client, uriType, uri); err != nil {
+					return err
+				}
+				keep[uri] = true
+			}
+
+			existing, err := txURIRepo.FindByClientIDAndType(client.ClientID, uriType, tenantID)
+			if err != nil {
+				return err
+			}
+			if uriType == shared.ClientURITypeCORSOrigin {
+				legacy, err := txURIRepo.FindByClientIDAndType(client.ClientID, shared.ClientURITypeOrigin, tenantID)
+				if err != nil {
+					return err
+				}
+				existing = append(existing, legacy...)
+			}
+			for _, row := range existing {
+				if row.Type == uriType && keep[row.URI] {
+					delete(keep, row.URI) // already present: keep the row and its id
+					continue
+				}
+				if err := txURIRepo.DeleteByUUIDAndTenantID(row.ClientURIUUID.String(), tenantID); err != nil {
+					return err
+				}
+			}
+			for _, uri := range wanted {
+				if !keep[uri] {
+					continue
+				}
+				delete(keep, uri) // a duplicate in the request is written once
+				if _, err := txURIRepo.CreateOrUpdate(&ClientURI{TenantID: tenantID, ClientID: client.ClientID, URI: uri, Type: uriType}); err != nil {
+					return err
+				}
+			}
+		}
+
+		updatedClient, err = txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		if err != nil || updatedClient == nil {
+			return apperror.NewNotFoundWithReason("auth client not found")
+		}
+		return nil
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to replace client uris")
+		return nil, err
+	}
+
+	span.SetStatus(codes.Ok, "")
+	s.authEventService.Log(ctx, authevent.AuthEventInput{
+		TenantID:    tenantID,
+		ActorUserID: &capturedActorID,
+		IPAddress:   middleware.ClientIPFromContext(ctx),
+		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
+		Category:    authevent.AuthEventCategoryAuthz,
+		EventType:   authevent.AuthEventTypeAuthzAdmin,
+		Severity:    authevent.AuthEventSeverityInfo,
+		Result:      authevent.AuthEventResultSuccess,
+		Description: ptr.Ptr(fmt.Sprintf("Client URIs replaced: %s", updatedClient.Name)),
+	})
+	return ToClientServiceDataResult(updatedClient), nil
 }
 
 // GetConnections returns the identity provider connections enabled on a client.

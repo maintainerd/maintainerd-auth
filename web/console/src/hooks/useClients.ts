@@ -20,6 +20,7 @@ import {
   createClientUri,
   updateClientUri,
   deleteClientUri,
+  replaceClientUris,
   fetchClientApis,
   addClientApis,
   removeClientApi,
@@ -37,6 +38,7 @@ import type {
   RotateClientSecretRequest,
   CreateClientUriRequest,
   UpdateClientUriRequest,
+  ReplaceClientUrisRequest,
   AddClientApisRequest,
   AddClientApiPermissionsRequest,
   AddClientIdentityProviderRequest
@@ -273,6 +275,22 @@ export function useUpdateClientUri() {
     onSuccess: (_, variables) => {
       // Invalidate client URIs to refetch
       queryClient.invalidateQueries({ queryKey: clientKeys.uris(variables.clientId) })
+    },
+  })
+}
+
+/**
+ * Hook to replace a client's URIs in one write
+ */
+export function useReplaceClientUris() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ clientId, data }: { clientId: string; data: ReplaceClientUrisRequest }) =>
+      replaceClientUris(clientId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: clientKeys.uris(variables.clientId) })
+      queryClient.invalidateQueries({ queryKey: clientKeys.detail(variables.clientId) })
     },
   })
 }

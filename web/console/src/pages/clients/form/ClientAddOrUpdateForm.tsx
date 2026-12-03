@@ -28,9 +28,7 @@ import {
   useCreateClient,
   useUpdateClient,
   useClientConfig,
-  useCreateClientUri,
-  useDeleteClientUri,
-  useUpdateClientUri
+  useReplaceClientUris
 } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
 import { useBrandings } from "@/hooks/useBranding"
@@ -42,8 +40,8 @@ import type {
   UpdateClientRequest,
   ClientType,
   ClientStatus,
-  ClientUriType,
-  ClientCredentialsResponse
+  ClientCredentialsResponse,
+  ReplaceClientUrisRequest
 } from "@/services/api/clients/types"
 import {
   COMMON_CLIENT_CONFIG_KEYS,
@@ -131,21 +129,17 @@ export default function ClientAddOrUpdateForm() {
   // Fetch client config if editing
   const { data: clientConfigData } = useClientConfig(clientId || '')
 
-  // URI mutations (URIs are now included in client response, no need to fetch separately)
-  const createClientUriMutation = useCreateClientUri()
-  const deleteClientUriMutation = useDeleteClientUri()
-  const updateClientUriMutation = useUpdateClientUri()
+  // The URI set is saved in one replace-set write (UIX-003).
+  const replaceClientUrisMutation = useReplaceClientUris()
 
   // Application URIs state (with IDs for tracking existing URIs)
   const [redirectUris, setRedirectUris] = useState<UriEntry[]>([{ uri: "" }])
   // The one-time plaintext credentials from creation. Held so the operator can copy
   // them before leaving; the secret is unrecoverable afterwards.
   const [issuedSecret, setIssuedSecret] = useState<ClientCredentialsResponse | null>(null)
-  // URI ids as hydrated from the server, per type, so removals can be diffed and
-  // deleted on save.
-  const originalUriIds = useRef<Record<ClientUriType, string[]>>({
-    redirect_uri: [], login_uri: [], origin_uri: [], logout_uri: [], cors_origin_uri: [],
-  })
+  // Set when the client was created but its URIs were not saved, so the
+  // credentials panel can say so instead of losing the secret to an error.
+  const [uriSaveError, setUriSaveError] = useState<string | null>(null)
   const [allowedLogoutUrls, setAllowedLogoutUrls] = useState<UriEntry[]>([{ uri: "" }])
 
   // Extra web origins (with IDs for tracking existing URIs)
@@ -304,14 +298,6 @@ export default function ClientAddOrUpdateForm() {
   useEffect(() => {
     if (isEditing && clientData?.uris) {
       const uris = clientData.uris
-
-      // Snapshot the server's ids so removals can be detected on save.
-      for (const type of ['redirect_uri', 'login_uri', 'origin_uri', 'logout_uri', 'cors_origin_uri'] as ClientUriType[]) {
-        originalUriIds.current[type] = uris
-          .filter((u) => u.type === type)
-          .map((u) => u.uri_id)
-          .filter(Boolean)
-      }
 
       const redirectUrisData = uris.filter(u => u.type === 'redirect_uri')
       if (redirectUrisData.length > 0) {
@@ -597,64 +583,44 @@ export default function ClientAddOrUpdateForm() {
 
         const createdClient = await createClientMutation.mutateAsync(createPayload)
         targetClientId = createdClient.client.client_id
-        // Held for the one-time panel below rather than discarded: this plaintext
-        // is unrecoverable.
+        // Shown at once and kept whatever happens next: this plaintext is
+        // unrecoverable, so no later failure may hide it (UIX-003).
         issuedCredentials = createdClient.credentials ?? null
+        if (issuedCredentials?.client_secret) setIssuedSecret(issuedCredentials)
       }
 
-      // Persist URIs via the URIs API — only the lists relevant to this client type.
+      // Persist the URI lists relevant to this client type in one replace-set
+      // write. Types the form does not show are left untouched.
       if (targetClientId) {
-        const manageUris = async (uris: UriEntry[], type: ClientUriType) => {
-          for (const item of uris) {
-            if (!item.uri.trim()) continue
-            if (item.id) {
-              await updateClientUriMutation.mutateAsync({
-                clientId: targetClientId!,
-                clientUriId: item.id,
-                data: { uri: item.uri.trim(), type }
-              })
+        const list = (items: UriEntry[]) => items.map((item) => item.uri.trim()).filter(Boolean)
+        const uris: ReplaceClientUrisRequest = {}
+        if (capability.showRedirectUris) uris.redirect_uri = list(redirectUris)
+        if (capability.showLogoutUrls) uris.logout_uri = list(allowedLogoutUrls)
+        if (capability.showCors) uris.cors_origin_uri = list(corsAllowedOrigins)
+        // A new client has no URIs yet, so an all-empty set needs no write.
+        if (isEditing ? Object.keys(uris).length > 0 : Object.values(uris).some((l) => l.length > 0)) {
+          try {
+            await replaceClientUrisMutation.mutateAsync({ clientId: targetClientId, data: uris })
+          } catch (error) {
+            if (isEditing) throw error
+            // The client exists now. Never resubmit the create form (a second
+            // client); report the URIs against the new client instead.
+            const reason = parseError(error).message
+            if (issuedCredentials?.client_secret) {
+              setUriSaveError(reason)
             } else {
-              await createClientUriMutation.mutateAsync({
-                clientId: targetClientId!,
-                data: { uri: item.uri.trim(), type }
-              })
+              showError(`Client created, but its URIs were not saved: ${reason}`)
+              navigate(`/clients/${targetClientId}/edit`)
             }
+            return
           }
-        }
-
-        // Ids that were hydrated but are no longer present were removed by the
-        // operator; the allowlist has to shrink as well as grow.
-        const deleteRemovedUris = async (current: UriEntry[], originalIds: string[]) => {
-          const keptIds = new Set(current.filter((u) => u.id).map((u) => u.id as string))
-          for (const id of originalIds) {
-            if (!keptIds.has(id)) {
-              await deleteClientUriMutation.mutateAsync({ clientId: targetClientId!, clientUriId: id })
-            }
-          }
-        }
-
-        if (capability.showRedirectUris) {
-          await manageUris(redirectUris, 'redirect_uri')
-          await deleteRemovedUris(redirectUris, originalUriIds.current.redirect_uri)
-        }
-        if (capability.showLogoutUrls) {
-          await manageUris(allowedLogoutUrls, 'logout_uri')
-          await deleteRemovedUris(allowedLogoutUrls, originalUriIds.current.logout_uri)
-        }
-        if (capability.showCors) {
-          await manageUris(corsAllowedOrigins, 'cors_origin_uri')
-          await deleteRemovedUris(corsAllowedOrigins, [
-            ...originalUriIds.current.cors_origin_uri,
-            ...originalUriIds.current.origin_uri,
-          ])
         }
       }
 
       showSuccess(isEditing ? "Client updated successfully" : "Client created successfully")
       if (issuedCredentials?.client_secret) {
-        // Stay put until the operator confirms they stored it — the secret cannot
-        // be retrieved again.
-        setIssuedSecret(issuedCredentials)
+        // Stay on the credentials panel until the operator confirms they stored
+        // the secret — it cannot be retrieved again.
         return
       }
       navigate(backTo)
@@ -803,8 +769,25 @@ export default function ClientAddOrUpdateForm() {
                 />
               </div>
 
+              {uriSaveError && (
+                <Alert variant="destructive" role="alert">
+                  <AlertCircle className="size-4" />
+                  <AlertDescription>
+                    The client was created, but its URIs were not saved: {uriSaveError}. Edit the
+                    client to add them.
+                  </AlertDescription>
+                </Alert>
+              )}
+
               <div className="flex justify-end">
-                <Button type="button" onClick={() => navigate(backTo)}>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    // Drop the plaintext from the mutation cache with the panel.
+                    createClientMutation.reset()
+                    navigate(backTo)
+                  }}
+                >
                   I have stored these credentials
                 </Button>
               </div>

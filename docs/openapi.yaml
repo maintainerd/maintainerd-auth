@@ -845,6 +845,44 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+    put:
+      tags: [Clients]
+      summary: Replace client URIs
+      description: >-
+        Sets the client's URIs per type in one transactional write: rows already
+        present keep their id, new ones are created, and the rest are deleted.
+        A type left out of the body is unchanged; an empty list clears it.
+        Replacing cors_origin_uri also removes legacy origin_uri rows. Needs
+        client:uri:create, client:uri:update and client:uri:delete, and step-up.
+      operationId: replaceClientURIs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                redirect_uri:
+                  type: array
+                  items: {type: string}
+                logout_uri:
+                  type: array
+                  items: {type: string}
+                cors_origin_uri:
+                  type: array
+                  items: {type: string}
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /clients/{client_uuid}/uris/{uri_uuid}:
     parameters:
       - $ref: '#/components/parameters/client_uuid'

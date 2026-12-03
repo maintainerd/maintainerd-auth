@@ -524,6 +524,50 @@ func (h *ClientHandler) GetURIs(w http.ResponseWriter, r *http.Request) {
 	resp.Success(w, response, "URIs retrieved successfully")
 }
 
+// ReplaceURIs sets the client's URIs per type in one transactional write.
+//
+// PUT /clients/{client_uuid}/uris
+func (h *ClientHandler) ReplaceURIs(w http.ResponseWriter, r *http.Request) {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
+		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		return
+	}
+	user := middleware.AuthFromRequest(r).User
+	if user == nil {
+		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		return
+	}
+	clientUUID, err := uuid.Parse(chi.URLParam(r, "client_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid auth client UUID")
+		return
+	}
+
+	var req ClientURIsReplaceRequestDTO
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		resp.BadRequestBody(w)
+		return
+	}
+
+	client, err := h.ClientService.ReplaceURIs(r.Context(), clientUUID, tenant.TenantID, req.byType(), user.UserUUID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to save URIs", err)
+		return
+	}
+
+	uris := []ClientURIResponseDTO{}
+	if client.ClientURIs != nil {
+		for _, uri := range *client.ClientURIs {
+			uris = append(uris, ClientURIResponseDTO(uri))
+		}
+	}
+	changes, _ := json.Marshal(map[string]any{"after": uris})
+	h.logAudit(r, tenant.TenantID, &user.UserID, "update", "client_uri", clientUUID.String(), &clientUUID, string(changes), "success")
+
+	resp.Success(w, ClientURIsResponseDTO{URIs: uris}, "URIs saved successfully")
+}
+
 func (h *ClientHandler) CreateURI(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())

@@ -95,6 +95,9 @@ func (m *testClientService) UpdateURI(ctx context.Context, clientUUID uuid.UUID,
 func (m *testClientService) DeleteURI(ctx context.Context, clientUUID uuid.UUID, tenantID int64, uriUUID uuid.UUID, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
 	return m.deleteURIFn(ctx, clientUUID, tenantID, uriUUID, actorUserUUID)
 }
+func (m *testClientService) ReplaceURIs(context.Context, uuid.UUID, int64, map[string][]string, uuid.UUID) (*ClientServiceDataResult, error) {
+	return nil, nil
+}
 func (m *testClientService) GetConnections(ctx context.Context, clientUUID uuid.UUID, tenantID int64) ([]ClientIdentityProviderServiceDataResult, error) {
 	if m.getConnectionsFn != nil {
 		return m.getConnectionsFn(ctx, clientUUID, tenantID)

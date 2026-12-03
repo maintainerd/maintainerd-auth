@@ -98,6 +98,7 @@ type mockClientService struct {
 	createURIFn           func(uuid.UUID, int64, string, string, uuid.UUID) (*ClientServiceDataResult, error)
 	updateURIFn           func(uuid.UUID, int64, uuid.UUID, string, string, uuid.UUID) (*ClientServiceDataResult, error)
 	deleteURIFn           func(uuid.UUID, int64, uuid.UUID, uuid.UUID) (*ClientServiceDataResult, error)
+	replaceURIsFn         func(uuid.UUID, int64, map[string][]string, uuid.UUID) (*ClientServiceDataResult, error)
 	getConnectionsFn      func(uuid.UUID, int64) ([]ClientIdentityProviderServiceDataResult, error)
 	addConnectionFn       func(uuid.UUID, int64, uuid.UUID, bool, bool, int, uuid.UUID) (*ClientServiceDataResult, error)
 	updateConnectionFn    func(uuid.UUID, int64, uuid.UUID, *bool, *bool, *int, uuid.UUID) (*ClientServiceDataResult, error)
@@ -193,6 +194,12 @@ func (m *mockClientService) UpdateURI(_ context.Context, id uuid.UUID, tid int64
 func (m *mockClientService) DeleteURI(_ context.Context, id uuid.UUID, tid int64, uriID uuid.UUID, actor uuid.UUID) (*ClientServiceDataResult, error) {
 	if m.deleteURIFn != nil {
 		return m.deleteURIFn(id, tid, uriID, actor)
+	}
+	return nil, nil
+}
+func (m *mockClientService) ReplaceURIs(_ context.Context, id uuid.UUID, tid int64, uris map[string][]string, actor uuid.UUID) (*ClientServiceDataResult, error) {
+	if m.replaceURIsFn != nil {
+		return m.replaceURIsFn(id, tid, uris, actor)
 	}
 	return nil, nil
 }

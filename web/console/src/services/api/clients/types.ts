@@ -250,7 +250,7 @@ export interface CreateClientRequest {
   name: string
   display_name: string
   client_type: ClientType
-  domain: string
+  domain?: string
   identity_provider_id?: string
   branding_id?: string
   allow_registration?: boolean
@@ -277,7 +277,7 @@ export interface UpdateClientRequest {
   name: string
   display_name: string
   client_type: ClientType
-  domain: string
+  domain?: string
   branding_id?: string
   allow_registration?: boolean
   allow_magic_link?: boolean
@@ -336,6 +336,16 @@ export interface ClientUrisResponse {
 export interface CreateClientUriRequest {
   uri: string
   type: ClientUriType
+}
+
+/**
+ * Replace-set of a client's URIs (PUT /clients/{id}/uris). A type left out is
+ * unchanged; an empty list clears it.
+ */
+export interface ReplaceClientUrisRequest {
+  redirect_uri?: string[]
+  logout_uri?: string[]
+  cors_origin_uri?: string[]
 }
 
 /**

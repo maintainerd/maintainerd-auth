@@ -24,6 +24,10 @@ import (
 
 var oauthSessionValidateTokenWithContext = jwt.ValidateTokenWithContext
 
+// An expired but authentic id_token_hint still names the session to end
+// (OAU-007).
+var oauthSessionValidateIDTokenHint = jwt.ValidateIDTokenHint
+
 // logoutTokenReplayGuard remembers spent logout-token `jti` values.
 // OIDC Back-Channel Logout §2.6 point 7 requires it: without replay protection a
 // captured logout token keeps terminating the user's sessions forever, which is
@@ -167,7 +171,7 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 
 	// If an id_token_hint was provided, identify the user from it.
 	if req.IDTokenHint != "" {
-		claims, err := oauthSessionValidateTokenWithContext(ctx, req.IDTokenHint)
+		claims, err := oauthSessionValidateIDTokenHint(ctx, req.IDTokenHint)
 		// Only an ID token names the session to end. An access token is a
 		// credential clients and APIs hold for the user, and must not log them
 		// out (OAU-007).

@@ -1179,6 +1179,22 @@ func ValidateToken(tokenString string) (jwtlib.MapClaims, error) {
 }
 
 func ValidateTokenWithContext(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
+	// Small fixed clock-skew tolerance. See tokenValidationLeeway for why this
+	// is not a per-tenant value.
+	// golang-jwt reads "exp":0 as not set; a token without a real expiry
+	// must not validate forever.
+	return validateToken(ctx, tokenString, jwtlib.WithLeeway(tokenValidationLeeway), jwtlib.WithExpirationRequired())
+}
+
+// ValidateIDTokenHint validates an RP-Initiated Logout id_token_hint: signature,
+// key, issuer and required claims as usual, but an expired token is accepted.
+// The hint only names the session to end, and RPs routinely send the ID token
+// of a session that has already timed out (RP-Initiated Logout 1.0 §2, OAU-007).
+func ValidateIDTokenHint(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
+	return validateToken(ctx, tokenString, jwtlib.WithoutClaimsValidation())
+}
+
+func validateToken(ctx context.Context, tokenString string, parserOpts ...jwtlib.ParserOption) (jwtlib.MapClaims, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -1198,14 +1214,7 @@ func ValidateTokenWithContext(ctx context.Context, tokenString string) (jwtlib.M
 		return nil, errors.New("token cannot be empty")
 	}
 
-	// Parse and validate token with a small fixed clock-skew tolerance. See
-	// tokenValidationLeeway for why this is not a per-tenant value.
-	parser := jwtlib.NewParser(
-		jwtlib.WithLeeway(tokenValidationLeeway),
-		// golang-jwt reads "exp":0 as not set; a token without a real expiry
-		// must not validate forever.
-		jwtlib.WithExpirationRequired(),
-	)
+	parser := jwtlib.NewParser(parserOpts...)
 	token, err := parser.Parse(tokenString, func(t *jwtlib.Token) (interface{}, error) {
 		// Validate signing method (prevent algorithm confusion attacks)
 		if method, ok := t.Method.(*jwtlib.SigningMethodRSA); ok {

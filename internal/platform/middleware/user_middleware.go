@@ -4,9 +4,12 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -41,7 +44,22 @@ func AuthFromContext(ctx context.Context) *authctx.AuthContext {
 // WithAuthContextValue stores an AuthContext on a bare context. Used by gRPC
 // interceptors and tests, which have no *http.Request to hang it off.
 func WithAuthContextValue(ctx context.Context, auth *authctx.AuthContext) context.Context {
-	return context.WithValue(ctx, authKey{}, auth)
+	return withPrincipal(ctx, auth)
+}
+
+// withPrincipal is the one writer of a request's principal and its tenant
+// scope (R1): every transport that authenticates a caller (REST user context,
+// session-aware and federated REST, gRPC) stores both here, so the scope can
+// never disagree with the principal. The scope tenant is the credential's
+// tenant: the tenant of the client the identity authenticated through, which
+// the caller has checked against the token's tenant_id claim.
+func withPrincipal(ctx context.Context, auth *authctx.AuthContext) context.Context {
+	var scope *tenancy.Scope
+	if auth != nil && auth.Tenant != nil {
+		t := auth.Tenant
+		scope = &tenancy.Scope{TenantID: t.TenantID, TenantUUID: t.TenantUUID, Status: t.Status, ActorTenant: t.TenantID}
+	}
+	return tenancy.With(context.WithValue(ctx, authKey{}, auth), scope)
 }
 
 func AuthFromRequest(r *http.Request) *authctx.AuthContext {
@@ -54,7 +72,7 @@ func AuthFromRequest(r *http.Request) *authctx.AuthContext {
 // WithAuthContext returns a shallow copy of r with the given AuthContext stored
 // in its context. It is intended for use in tests.
 func WithAuthContext(r *http.Request, auth *authctx.AuthContext) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), authKey{}, auth))
+	return r.WithContext(withPrincipal(r.Context(), auth))
 }
 
 // UserContextMiddleware resolves the authenticated user, tenant, provider, and
@@ -89,11 +107,11 @@ func UserContextMiddleware(
 					Provider: uc.Provider,
 					Client:   uc.Client,
 				}
-				if !userStatusGrantsAccess(w, auth.User) || !tenantStatusGrantsAccess(w, auth.Tenant) {
+				if !credentialTenantMatches(w, r, auth.Tenant) || !userStatusGrantsAccess(w, auth.User) || !tenantStatusGrantsAccess(w, auth.Tenant) {
 					return
 				}
 				AuditTrailFromContext(ctx).SetAuth(auth)
-				req := r.WithContext(context.WithValue(ctx, authKey{}, auth))
+				req := r.WithContext(withPrincipal(ctx, auth))
 				if !ValidateSessionFromRequest(w, req) {
 					return
 				}
@@ -114,7 +132,7 @@ func UserContextMiddleware(
 				return
 			}
 
-			if !userStatusGrantsAccess(w, uc.User) || !tenantStatusGrantsAccess(w, uc.Tenant) {
+			if !credentialTenantMatches(w, r, uc.Tenant) || !userStatusGrantsAccess(w, uc.User) || !tenantStatusGrantsAccess(w, uc.Tenant) {
 				return
 			}
 
@@ -128,7 +146,7 @@ func UserContextMiddleware(
 				Client:   uc.Client,
 			}
 			AuditTrailFromContext(ctx).SetAuth(auth)
-			req := r.WithContext(context.WithValue(ctx, authKey{}, auth))
+			req := r.WithContext(withPrincipal(ctx, auth))
 			if !ValidateSessionFromRequest(w, req) {
 				return
 			}
@@ -175,4 +193,21 @@ func tenantStatusGrantsAccess(w http.ResponseWriter, t *authctx.AuthTenant) bool
 // existed, until the next invalidation) carry none.
 func authTenantActive(t *authctx.AuthTenant) bool {
 	return t == nil || t.Status == "" || tenantStatusActive(t.Status)
+}
+
+// credentialTenantMatches refuses a token whose tenant_id claim names another
+// tenant than the client it was issued through (MTN-005). The scope tenant is
+// the client's; the claim is what the gRPC transport and resource servers
+// read, so the two must never disagree. A token without the claim keeps the
+// client's tenant (the minter stamps it on every access token it issues).
+func credentialTenantMatches(w http.ResponseWriter, r *http.Request, t *authctx.AuthTenant) bool {
+	if claimTenantAgrees(JWTClaimsFromRequest(r), t) {
+		return true
+	}
+	resp.ErrorWithCode(w, http.StatusUnauthorized, "invalid_token", "Token tenant does not match its client")
+	return false
+}
+
+func claimTenantAgrees(c *JWTClaims, t *authctx.AuthTenant) bool {
+	return c == nil || c.TenantUUID == uuid.Nil || (t != nil && t.TenantUUID == c.TenantUUID)
 }

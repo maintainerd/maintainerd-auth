@@ -48,3 +48,32 @@ func TestTokenExchange_SubjectTokenMustBeTheRequesters(t *testing.T) {
 		assert.LessOrEqual(t, res.ExpiresIn, int64(60))
 	})
 }
+
+// OAU-019: the exchange audit row names the subject's user and client and the
+// issued token's jti.
+func TestTokenExchange_AuditRecordsSubject(t *testing.T) {
+	initTestJWTKeysService(t)
+	svc := &oauthTokenExchangeService{
+		clientRepo: &mockClientRepo{findByIdentifierFn: func(id string) (*Client, error) {
+			return &Client{ClientID: 7, TenantID: 1}, nil
+		}},
+		userRepo: &mockUserRepo{findBySubAndClientIDFn: func(sub, clientID string) (*User, error) {
+			assert.Equal(t, "user-sub", sub)
+			assert.Equal(t, "web-app", clientID)
+			return &User{UserID: 42}, nil
+		}},
+	}
+	record := &OAuthTokenExchange{TenantID: 1}
+	svc.fillExchangeSubject(record, map[string]any{"client_id": "web-app"}, "user-sub")
+	require.NotNil(t, record.SubjectClientID)
+	require.NotNil(t, record.SubjectUserID)
+	assert.Equal(t, int64(7), *record.SubjectClientID)
+	assert.Equal(t, int64(42), *record.SubjectUserID)
+
+	token, err := jwt.GenerateAccessTokenWithOptionsContext(context.Background(), "user-sub", "openid",
+		"https://auth.example.com", "web-app", "web-app", testExchangeRealm, nil)
+	require.NoError(t, err)
+	claims, err := jwt.ValidateToken(token)
+	require.NoError(t, err)
+	assert.Equal(t, claims["jti"], tokenJTI(token))
+}

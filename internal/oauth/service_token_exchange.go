@@ -309,7 +309,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 		if actorClaims != nil {
 			exchangeType = "delegation"
 		}
-		if err := s.exchangeRepo.Record(&OAuthTokenExchange{
+		record := &OAuthTokenExchange{
 			TenantID:           client.TenantID,
 			ActorClientID:      client.ClientID,
 			ExchangeType:       exchangeType,
@@ -317,7 +317,10 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 			RequestedTokenType: issuedTokenType,
 			Scope:              parseScopeFields(scope),
 			IPAddress:          ptr.PtrOrNil(middleware.ClientIPFromContext(ctx)),
-		}); err != nil {
+			IssuedJTI:          ptr.PtrOrNil(tokenJTI(newToken)),
+		}
+		s.fillExchangeSubject(record, claims, subjectSub)
+		if err := s.exchangeRepo.Record(record); err != nil {
 			span.RecordError(err)
 			// Intentionally not returning — audit failure must not block the exchange.
 		}
@@ -371,6 +374,35 @@ type exchangeActor struct {
 
 // delegatingUser resolves the subject_token of a delegation to an active user.
 // A service or other non-user subject cannot delegate.
+// fillExchangeSubject records who the subject token belonged to (OAU-019):
+// the client it was issued to and, for a user token, the user. Best-effort —
+// a lookup miss leaves the column empty, it never fails the exchange.
+func (s *oauthTokenExchangeService) fillExchangeSubject(record *OAuthTokenExchange, claims jwtlib.MapClaims, subjectSub string) {
+	subjectClient, _ := claims["client_id"].(string)
+	if subjectClient == "" || s.clientRepo == nil {
+		return
+	}
+	if c, err := s.clientRepo.FindByIdentifier(subjectClient); err == nil && c != nil && c.TenantID == record.TenantID {
+		record.SubjectClientID = &c.ClientID
+	}
+	if s.userRepo == nil {
+		return
+	}
+	if u, err := s.userRepo.FindBySubAndClientID(subjectSub, subjectClient); err == nil && u != nil {
+		record.SubjectUserID = &u.UserID
+	}
+}
+
+// tokenJTI reads the jti of a token this server just signed.
+func tokenJTI(token string) string {
+	claims := jwtlib.MapClaims{}
+	if _, _, err := jwtlib.NewParser().ParseUnverified(token, claims); err != nil {
+		return ""
+	}
+	jti, _ := claims["jti"].(string)
+	return jti
+}
+
 func (s *oauthTokenExchangeService) delegatingUser(claims jwtlib.MapClaims, subjectSub string) (*User, *apperror.OAuthError) {
 	subjectClientID, _ := claims["client_id"].(string)
 	if s.userRepo == nil || subjectClientID == "" {

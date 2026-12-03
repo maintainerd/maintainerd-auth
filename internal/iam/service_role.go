@@ -480,7 +480,11 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		role.Description = description
 		role.Status = status
 
-		_, err = txRoleRepo.CreateOrUpdate(role)
+		// Write only the edited columns: a full-row save would put back a stale
+		// copy of every other column a concurrent writer changed (DAT-013).
+		_, err = txRoleRepo.UpdateByID(role.RoleID, map[string]any{
+			"name": name, "description": description, "status": status,
+		})
 		if err != nil {
 			return err
 		}
@@ -580,7 +584,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		// Update role
 		role.Status = status
 
-		_, err = txRoleRepo.CreateOrUpdate(role)
+		_, err = txRoleRepo.UpdateByID(role.RoleID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}

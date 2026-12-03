@@ -28,6 +28,7 @@ type ServiceRepository interface {
 	FindByUUID(uuid any, preloads ...string) (*Service, error)
 	DeleteByUUID(uuid any) error
 	WithTx(tx *gorm.DB) ServiceRepository
+	UpdateByID(id any, updatedData any) (*Service, error)
 	FindByName(serviceName string) (*Service, error)
 	FindByNameAndTenantID(serviceName string, tenantID int64) (*Service, error)
 	FindByTenantID(tenantID int64) ([]Service, error)

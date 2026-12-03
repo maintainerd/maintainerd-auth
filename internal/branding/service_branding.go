@@ -213,11 +213,11 @@ func (s *brandingService) Update(ctx context.Context, tenantID int64, name, comp
 	branding.PrivacyPolicyURL = privacyPolicyURL
 	branding.TermsOfServiceURL = termsOfServiceURL
 
-	var updated *Branding
+	updated := branding
 	if isNew {
 		updated, err = s.brandingRepo.Create(branding)
 	} else {
-		updated, err = s.brandingRepo.CreateOrUpdate(branding)
+		_, err = s.brandingRepo.UpdateByID(branding.BrandingID, brandingEditColumns(branding, true, metadata != nil))
 	}
 	if err != nil {
 		span.RecordError(err)
@@ -249,7 +249,8 @@ func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, 
 	}
 
 	b.IsActive = true
-	updated, err := s.brandingRepo.CreateOrUpdate(b)
+	_, err = s.brandingRepo.UpdateByID(b.BrandingID, map[string]any{"is_active": true})
+	updated := b
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "activate branding failed")
@@ -290,7 +291,11 @@ func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.U
 	b.TermsOfServiceURL = ""
 	b.Metadata = datatypes.JSON([]byte(defaultTheme.Metadata))
 
-	updated, err := s.brandingRepo.CreateOrUpdate(b)
+	cols := brandingEditColumns(b, false, true)
+	cols["logo_data"] = nil
+	cols["logo_content_type"] = ""
+	_, err = s.brandingRepo.UpdateByID(b.BrandingID, cols)
+	updated := b
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "restore branding failed")
@@ -388,7 +393,9 @@ func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUI
 	b.LogoContentType = contentType
 	b.LogoURL = fmt.Sprintf("/public/branding/%s/logo", brandingUUID.String())
 
-	_, err = s.brandingRepo.CreateOrUpdate(b)
+	_, err = s.brandingRepo.UpdateByID(b.BrandingID, map[string]any{
+		"logo_data": b.LogoData, "logo_content_type": b.LogoContentType, "logo_url": b.LogoURL,
+	})
 	return err
 }
 
@@ -481,11 +488,31 @@ func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UU
 	b.PrivacyPolicyURL = privacyPolicyURL
 	b.TermsOfServiceURL = termsOfServiceURL
 
-	updated, err := s.brandingRepo.CreateOrUpdate(b)
-	if err != nil {
+	if _, err := s.brandingRepo.UpdateByID(b.BrandingID, brandingEditColumns(b, !b.IsSystem, metadata != nil)); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update branding failed")
 		return nil, err
 	}
-	return toBrandingServiceDataResult(updated), nil
+	return toBrandingServiceDataResult(b), nil
+}
+
+// brandingEditColumns is the column set a theme edit writes. Writing only these
+// (not the whole row read earlier) keeps a concurrent logo upload or activation
+// from being reverted by a stale copy (DAT-013).
+func brandingEditColumns(b *Branding, withName, withMetadata bool) map[string]any {
+	cols := map[string]any{
+		"company_name":         b.CompanyName,
+		"logo_url":             b.LogoURL,
+		"favicon_url":          b.FaviconURL,
+		"support_url":          b.SupportURL,
+		"privacy_policy_url":   b.PrivacyPolicyURL,
+		"terms_of_service_url": b.TermsOfServiceURL,
+	}
+	if withName {
+		cols["name"] = b.Name
+	}
+	if withMetadata {
+		cols["metadata"] = b.Metadata
+	}
+	return cols
 }

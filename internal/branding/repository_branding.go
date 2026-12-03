@@ -22,6 +22,8 @@ type BrandingRepository interface {
 	FindPublicByID(id int64) (*Branding, error)
 	FindByUUID(uuid any, preloads ...string) (*Branding, error)
 	DeleteByUUID(uuid any) error
+	// UpdateByID writes only the given columns (DAT-013).
+	UpdateByID(id any, updatedData any) (*Branding, error)
 	WithTx(tx *gorm.DB) BrandingRepository
 	FindByTenantID(tenantID int64) (*Branding, error)
 	FindAllByTenantID(tenantID int64) ([]Branding, error)

@@ -19,6 +19,7 @@ type mockBrandingRepo struct {
 	findActiveFn        func(int64) (*Branding, error)
 	findSystemFn        func(int64) (*Branding, error)
 	deactivateAllFn     func(int64) error
+	updateByIDFn        func(id, data any) (*Branding, error)
 }
 
 func (m *mockBrandingRepo) WithTx(_ *gorm.DB) BrandingRepository { return m }
@@ -96,9 +97,14 @@ func (m *mockBrandingRepo) FindPublicByID(id int64) (*Branding, error) {
 	return nil, nil
 }
 func (m *mockBrandingRepo) UpdateByUUID(id, data any) (*Branding, error) { return nil, nil }
-func (m *mockBrandingRepo) UpdateByID(id, data any) (*Branding, error)   { return nil, nil }
-func (m *mockBrandingRepo) DeleteByUUID(id any) error                    { return nil }
-func (m *mockBrandingRepo) DeleteByID(id any) error                      { return nil }
+func (m *mockBrandingRepo) UpdateByID(id, data any) (*Branding, error) {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(id, data)
+	}
+	return nil, nil
+}
+func (m *mockBrandingRepo) DeleteByUUID(id any) error { return nil }
+func (m *mockBrandingRepo) DeleteByID(id any) error   { return nil }
 func (m *mockBrandingRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[Branding], error) {
 	return nil, nil
 }

@@ -403,7 +403,8 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 
 		api.Status = status
 
-		_, err = txAPIRepo.CreateOrUpdate(api)
+		// Status only: a full-row save would revert a concurrent edit (DAT-013).
+		_, err = txAPIRepo.UpdateByID(api.APIID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}

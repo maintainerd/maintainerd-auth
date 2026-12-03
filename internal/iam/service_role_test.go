@@ -546,6 +546,32 @@ func TestRoleService_Update(t *testing.T) {
 		assert.Equal(t, "admin", result.Name)
 	})
 
+	// DAT-013: the edit writes only its own columns, never the whole row it read.
+	t.Run("writes only the edited columns", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		var gotID, gotData any
+		svc := NewRoleService(db, &mockRoleRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+				return newRole(7, "admin", tenantID), nil
+			},
+			createOrUpdateFn: func(*Role) (*Role, error) {
+				t.Fatal("a role edit must not save the whole row")
+				return nil, nil
+			},
+			updateByIDFn: func(id, data any) (*Role, error) { gotID, gotData = id, data; return nil, nil },
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+				return roleActorUser(tenantID), nil
+			},
+		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+		_, err := svc.Update(context.Background(), roleUUID, tenantID, "admin", "d", false, false, shared.StatusInactive, UserActor(actorUUID))
+		require.NoError(t, err)
+		assert.Equal(t, int64(7), gotID)
+		assert.Equal(t, map[string]any{"name": "admin", "description": "d", "status": shared.StatusInactive}, gotData)
+	})
+
 	t.Run("name changed, no dup → commit", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
@@ -564,7 +590,7 @@ func TestRoleService_Update(t *testing.T) {
 		assert.Equal(t, "editor", result.Name)
 	})
 
-	t.Run("CreateOrUpdate error → rollback", func(t *testing.T) {
+	t.Run("update error → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -572,7 +598,7 @@ func TestRoleService_Update(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", tenantID), nil
 			},
-			createOrUpdateFn: func(_ *Role) (*Role, error) {
+			updateByIDFn: func(_, _ any) (*Role, error) {
 				return nil, errors.New("save error")
 			},
 		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
@@ -707,7 +733,7 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		assert.Contains(t, err.Error(), "system role")
 	})
 
-	t.Run("CreateOrUpdate error → rollback", func(t *testing.T) {
+	t.Run("update error → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -715,7 +741,7 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", tenantID), nil
 			},
-			createOrUpdateFn: func(_ *Role) (*Role, error) {
+			updateByIDFn: func(_, _ any) (*Role, error) {
 				return nil, errors.New("save error")
 			},
 		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{

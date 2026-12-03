@@ -174,6 +174,7 @@ type mockIdentityProviderRepo struct {
 	findPaginatedFn           func(IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error)
 	createOrUpdateFn          func(*IdentityProvider) (*IdentityProvider, error)
 	deleteByUUIDFn            func(any) error
+	updateByIDFn              func(id, data any) (*IdentityProvider, error)
 }
 
 func (m *mockIdentityProviderRepo) WithTx(_ *gorm.DB) IdentityProviderRepository { return m }
@@ -203,6 +204,12 @@ func (m *mockIdentityProviderRepo) FindByUUIDSafe(id any, p ...string) (*Identit
 func (m *mockIdentityProviderRepo) FindByID(id any, p ...string) (*IdentityProvider, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id, p...)
+	}
+	return nil, nil
+}
+func (m *mockIdentityProviderRepo) UpdateByID(id, data any) (*IdentityProvider, error) {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(id, data)
 	}
 	return nil, nil
 }
@@ -327,6 +334,7 @@ type mockRegistrationFlowRepo struct {
 	createFn                    func(*RegistrationFlow) (*RegistrationFlow, error)
 	createOrUpdateFn            func(*RegistrationFlow) (*RegistrationFlow, error)
 	deleteByUUIDFn              func(any) error
+	updateByIDFn                func(id, data any) (*RegistrationFlow, error)
 }
 
 func (m *mockRegistrationFlowRepo) WithTx(_ *gorm.DB) RegistrationFlowRepository { return m }
@@ -335,6 +343,12 @@ func (m *mockRegistrationFlowRepo) Create(e *RegistrationFlow) (*RegistrationFlo
 		return m.createFn(e)
 	}
 	return e, nil
+}
+func (m *mockRegistrationFlowRepo) UpdateByID(id, data any) (*RegistrationFlow, error) {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(id, data)
+	}
+	return nil, nil
 }
 func (m *mockRegistrationFlowRepo) CreateOrUpdate(e *RegistrationFlow) (*RegistrationFlow, error) {
 	if m.createOrUpdateFn != nil {

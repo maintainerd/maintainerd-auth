@@ -197,9 +197,16 @@ type mockTenantSettingRepo struct {
 	findByTenantIDFn func(int64) (*TenantSetting, error)
 	createFn         func(*TenantSetting) (*TenantSetting, error)
 	createOrUpdateFn func(*TenantSetting) (*TenantSetting, error)
+	mergeConfigFn    func(tenantID int64, column string, patch []byte) (*TenantSetting, error)
 }
 
-func (m *mockTenantSettingRepo) WithTx(_ *gorm.DB) TenantSettingRepository    { return m }
+func (m *mockTenantSettingRepo) WithTx(_ *gorm.DB) TenantSettingRepository { return m }
+func (m *mockTenantSettingRepo) MergeConfig(tid int64, column string, patch []byte) (*TenantSetting, error) {
+	if m.mergeConfigFn != nil {
+		return m.mergeConfigFn(tid, column, patch)
+	}
+	return m.FindByTenantID(tid)
+}
 func (m *mockTenantSettingRepo) FindAll(_ ...string) ([]TenantSetting, error) { return nil, nil }
 func (m *mockTenantSettingRepo) FindByUUID(_ any, _ ...string) (*TenantSetting, error) {
 	return nil, nil

@@ -236,7 +236,8 @@ func TestPermissionService_SetStatus(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Permission, error) {
 				return perm, nil
 			},
-			createOrUpdateFn: func(_ *Permission) (*Permission, error) {
+			updateByIDFn: func(_, data any) (*Permission, error) {
+				assert.Equal(t, map[string]any{"status": shared.StatusInactive}, data, "status only (DAT-013)")
 				return nil, errors.New("save err")
 			},
 		}

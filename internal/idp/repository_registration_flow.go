@@ -38,6 +38,7 @@ type RegistrationFlowRepository interface {
 	DeleteByUUID(uuid any) error
 	FindByID(id any, preloads ...string) (*RegistrationFlow, error)
 	WithTx(tx *gorm.DB) RegistrationFlowRepository
+	UpdateByID(id any, updatedData any) (*RegistrationFlow, error)
 	FindPaginated(filter RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error)
 	FindByUUIDAndTenantID(registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
 	// FindByNameAndClientTenant resolves the public registration-link selector

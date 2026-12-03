@@ -11,7 +11,6 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/datatypes"
 )
 
 // TenantSettingServiceDataResult is the service-layer representation of a
@@ -143,21 +142,20 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	setting, err := s.getOrCreate(tenantID)
-	if err != nil {
+	if _, err := s.getOrCreate(tenantID); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get tenant setting for update failed")
 		return nil, err
 	}
 
-	var stored datatypes.JSON
+	var column string
 	switch configType {
 	case "rate_limit":
-		stored = setting.RateLimitConfig
+		column = "rate_limit_config"
 	case "audit":
-		stored = setting.AuditConfig
+		column = "audit_config"
 	case "maintenance":
-		stored = setting.MaintenanceConfig
+		column = "maintenance_config"
 	default:
 		return nil, apperror.NewValidation("invalid config type")
 	}
@@ -166,30 +164,22 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 	// whole JSONB column. Each console form posts only the fields it renders, so
 	// a whole-column replace silently deleted the rest: saving the audit form
 	// dropped event_types, saving rate limits dropped exempt_ips and
-	// endpoint_overrides.
-	merged := jsonutil.JSONToMap(stored)
-	for key, value := range config {
-		merged[key] = value
-	}
-
-	configBytes, err := json.Marshal(merged)
+	// endpoint_overrides. The merge runs in one UPDATE, so concurrent saves of
+	// different sections or keys never write back a stale copy (DAT-013).
+	patch, err := json.Marshal(config)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "marshal config failed")
 		return nil, apperror.NewValidation("invalid config payload")
 	}
-	jsonData := datatypes.JSON(configBytes)
-
-	switch configType {
-	case "rate_limit":
-		setting.RateLimitConfig = jsonData
-	case "audit":
-		setting.AuditConfig = jsonData
-	case "maintenance":
-		setting.MaintenanceConfig = jsonData
+	if config == nil {
+		patch = []byte("{}")
 	}
 
-	updated, err := s.tenantSettingRepo.CreateOrUpdate(setting)
+	updated, err := s.tenantSettingRepo.MergeConfig(tenantID, column, patch)
+	if err == nil && updated == nil {
+		err = apperror.NewNotFoundWithReason("tenant setting not found")
+	}
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update tenant setting failed")

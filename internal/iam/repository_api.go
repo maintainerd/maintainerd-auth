@@ -26,6 +26,7 @@ type APIRepository interface {
 	BaseRepositoryMethods[API]
 	FindByUUID(uuid any, preloads ...string) (*API, error)
 	WithTx(tx *gorm.DB) APIRepository
+	UpdateByID(id any, updatedData any) (*API, error)
 	FindByUUIDAndTenantID(apiUUID uuid.UUID, tenantID int64) (*API, error)
 	FindByName(apiName string, tenantID int64) (*API, error)
 	FindByIdentifier(identifier string, tenantID int64) (*API, error)

@@ -156,154 +156,91 @@ func TestTenantSettingService_GetMaintenanceConfig(t *testing.T) {
 // UpdateRateLimitConfig / UpdateAuditConfig / UpdateMaintenanceConfig
 // ---------------------------------------------------------------------------
 
-func TestTenantSettingService_UpdateRateLimitConfig(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(e *TenantSetting) (*TenantSetting, error) { return e, nil },
-		})
-		res, err := svc.UpdateRateLimitConfig(context.Background(), 1, map[string]any{"max_rps": 200})
-		require.NoError(t, err)
-		assert.NotNil(t, res)
-	})
-
-	t.Run("getOrCreate error", func(t *testing.T) {
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return nil, errors.New("db") },
-		})
-		_, err := svc.UpdateRateLimitConfig(context.Background(), 1, map[string]any{})
-		require.Error(t, err)
-	})
-
-	t.Run("CreateOrUpdate error", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(_ *TenantSetting) (*TenantSetting, error) {
-				return nil, errors.New("save err")
-			},
-		})
-		_, err := svc.UpdateRateLimitConfig(context.Background(), 1, map[string]any{})
-		require.Error(t, err)
-	})
-}
-
-func TestTenantSettingService_UpdateAuditConfig(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(e *TenantSetting) (*TenantSetting, error) { return e, nil },
-		})
-		res, err := svc.UpdateAuditConfig(context.Background(), 1, map[string]any{"enabled": false})
-		require.NoError(t, err)
-		assert.NotNil(t, res)
-	})
-
-	t.Run("getOrCreate error", func(t *testing.T) {
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return nil, errors.New("db") },
-		})
-		_, err := svc.UpdateAuditConfig(context.Background(), 1, map[string]any{})
-		require.Error(t, err)
-	})
-
-	t.Run("CreateOrUpdate error", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(_ *TenantSetting) (*TenantSetting, error) {
-				return nil, errors.New("save")
-			},
-		})
-		_, err := svc.UpdateAuditConfig(context.Background(), 1, map[string]any{})
-		require.Error(t, err)
-	})
-}
-
-func TestTenantSettingService_UpdateMaintenanceConfig(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(e *TenantSetting) (*TenantSetting, error) { return e, nil },
-		})
-		res, err := svc.UpdateMaintenanceConfig(context.Background(), 1, map[string]any{"active": true})
-		require.NoError(t, err)
-		assert.NotNil(t, res)
-	})
-
-	t.Run("getOrCreate error", func(t *testing.T) {
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return nil, errors.New("db") },
-		})
-		_, err := svc.UpdateMaintenanceConfig(context.Background(), 1, map[string]any{})
-		require.Error(t, err)
-	})
-
-	t.Run("CreateOrUpdate error", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(_ *TenantSetting) (*TenantSetting, error) {
-				return nil, errors.New("save")
-			},
-		})
-		_, err := svc.UpdateMaintenanceConfig(context.Background(), 1, map[string]any{})
-		require.Error(t, err)
-	})
-}
-
-// ---------------------------------------------------------------------------
-// updateConfig — merges over the stored config instead of replacing it
-// ---------------------------------------------------------------------------
-
-// Regression: updateConfig overwrote the whole JSONB column, so saving a console
-// form that renders only some of a section's fields silently deleted the rest —
-// audit event_types, rate-limit exempt_ips and endpoint_overrides.
-func TestTenantSettingService_updateConfig_mergesOverStoredKeys(t *testing.T) {
-	t.Run("keys the payload omits survive", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		ts.AuditConfig = datatypes.JSON([]byte(`{"enabled":true,"retention_days":90,"event_types":["login","logout"]}`))
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(e *TenantSetting) (*TenantSetting, error) { return e, nil },
+func TestTenantSettingService_UpdateConfigSections(t *testing.T) {
+	sections := []struct {
+		name   string
+		column string
+		update func(TenantSettingService, map[string]any) (*TenantSettingServiceDataResult, error)
+	}{
+		{"rate limit", "rate_limit_config", func(s TenantSettingService, c map[string]any) (*TenantSettingServiceDataResult, error) {
+			return s.UpdateRateLimitConfig(context.Background(), 1, c)
+		}},
+		{"audit", "audit_config", func(s TenantSettingService, c map[string]any) (*TenantSettingServiceDataResult, error) {
+			return s.UpdateAuditConfig(context.Background(), 1, c)
+		}},
+		{"maintenance", "maintenance_config", func(s TenantSettingService, c map[string]any) (*TenantSettingServiceDataResult, error) {
+			return s.UpdateMaintenanceConfig(context.Background(), 1, c)
+		}},
+	}
+	for _, sec := range sections {
+		t.Run(sec.name+" success merges only the posted keys into its column", func(t *testing.T) {
+			ts := newTenantSetting(1)
+			var gotColumn, gotPatch string
+			svc := newTenantSettingSvc(&mockTenantSettingRepo{
+				findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
+				mergeConfigFn: func(tid int64, column string, patch []byte) (*TenantSetting, error) {
+					assert.Equal(t, int64(1), tid)
+					gotColumn, gotPatch = column, string(patch)
+					return ts, nil
+				},
+				createOrUpdateFn: func(*TenantSetting) (*TenantSetting, error) {
+					t.Fatal("a section save must not write the whole row back (DAT-013)")
+					return nil, nil
+				},
+			})
+			res, err := sec.update(svc, map[string]any{"k": 1})
+			require.NoError(t, err)
+			assert.NotNil(t, res)
+			assert.Equal(t, sec.column, gotColumn)
+			assert.JSONEq(t, `{"k":1}`, gotPatch)
 		})
 
-		res, err := svc.UpdateAuditConfig(context.Background(), 1, map[string]any{"enabled": false})
-		require.NoError(t, err)
-		assert.Equal(t, false, res.AuditConfig["enabled"], "the posted key wins")
-		assert.Equal(t, float64(90), res.AuditConfig["retention_days"], "an omitted key is preserved")
-		assert.Equal(t, []any{"login", "logout"}, res.AuditConfig["event_types"], "an omitted list is preserved")
-	})
-
-	t.Run("rate-limit lists and overrides survive a partial save", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		ts.RateLimitConfig = datatypes.JSON([]byte(`{"enabled":true,"exempt_ips":["10.0.0.1"],"endpoint_overrides":{"/token":5}}`))
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(e *TenantSetting) (*TenantSetting, error) { return e, nil },
+		t.Run(sec.name+" nil payload merges an empty object", func(t *testing.T) {
+			ts := newTenantSetting(1)
+			var gotPatch string
+			svc := newTenantSettingSvc(&mockTenantSettingRepo{
+				findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
+				mergeConfigFn: func(_ int64, _ string, patch []byte) (*TenantSetting, error) {
+					gotPatch = string(patch)
+					return ts, nil
+				},
+			})
+			_, err := sec.update(svc, nil)
+			require.NoError(t, err)
+			assert.Equal(t, `{}`, gotPatch)
 		})
 
-		res, err := svc.UpdateRateLimitConfig(context.Background(), 1, map[string]any{"requests_per_window": float64(200)})
-		require.NoError(t, err)
-		assert.Equal(t, float64(200), res.RateLimitConfig["requests_per_window"])
-		assert.Equal(t, []any{"10.0.0.1"}, res.RateLimitConfig["exempt_ips"])
-		assert.Equal(t, map[string]any{"/token": float64(5)}, res.RateLimitConfig["endpoint_overrides"])
-	})
-
-	t.Run("an empty payload leaves the stored config untouched", func(t *testing.T) {
-		ts := newTenantSetting(1)
-		svc := newTenantSettingSvc(&mockTenantSettingRepo{
-			findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
-			createOrUpdateFn: func(e *TenantSetting) (*TenantSetting, error) { return e, nil },
+		t.Run(sec.name+" getOrCreate error", func(t *testing.T) {
+			svc := newTenantSettingSvc(&mockTenantSettingRepo{
+				findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return nil, errors.New("db") },
+			})
+			_, err := sec.update(svc, map[string]any{})
+			require.Error(t, err)
 		})
 
-		res, err := svc.UpdateMaintenanceConfig(context.Background(), 1, map[string]any{})
-		require.NoError(t, err)
-		assert.Equal(t, false, res.MaintenanceConfig["active"])
-	})
+		t.Run(sec.name+" merge error", func(t *testing.T) {
+			ts := newTenantSetting(1)
+			svc := newTenantSettingSvc(&mockTenantSettingRepo{
+				findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
+				mergeConfigFn: func(int64, string, []byte) (*TenantSetting, error) {
+					return nil, errors.New("save")
+				},
+			})
+			_, err := sec.update(svc, map[string]any{})
+			require.Error(t, err)
+		})
+
+		t.Run(sec.name+" row gone before the merge is not found", func(t *testing.T) {
+			ts := newTenantSetting(1)
+			svc := newTenantSettingSvc(&mockTenantSettingRepo{
+				findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return ts, nil },
+				mergeConfigFn:    func(int64, string, []byte) (*TenantSetting, error) { return nil, nil },
+			})
+			_, err := sec.update(svc, map[string]any{})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "not found")
+		})
+	}
 }
 
 // ---------------------------------------------------------------------------

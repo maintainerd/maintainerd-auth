@@ -170,6 +170,14 @@ func toAuthUser(u *user.User, tenantID int64) *authctx.AuthUser {
 			FirstName:   u.Profile.FirstName,
 			LastName:    u.Profile.LastName,
 			ProfileURL:  u.Profile.ProfileURL,
+			MiddleName:  u.Profile.MiddleName,
+			Birthdate:   u.Profile.Birthdate,
+			Gender:      u.Profile.Gender,
+			Address:     authctx.ProfileAddress(u.Profile.Metadata),
+		}
+		if u.UserSetting != nil {
+			profile.Zoneinfo = u.UserSetting.Timezone
+			profile.Locale = u.UserSetting.Locale
 		}
 	}
 

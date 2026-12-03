@@ -223,6 +223,8 @@ func (r *userRepository) FindBySubAndClientID(sub string, clientID string) (*Use
 		// the display name from profiles.first_name/last_name/display_name
 		// (the users.fullname column was removed).
 		Preload("Profile", "is_default = ?", true).
+		// zoneinfo/locale for userinfo (OAU-031).
+		Preload("UserSetting").
 		Joins("JOIN user_identities ON users.user_id = user_identities.user_id").
 		Joins("JOIN clients ON clients.identifier = ? AND clients.status = ? AND clients.deleted_at IS NULL", clientID, shared.StatusActive).
 		Where("user_identities.sub = ?", sub).

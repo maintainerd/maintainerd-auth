@@ -1,6 +1,7 @@
 package authctx
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,6 +30,36 @@ type AuthProfile struct {
 	FirstName   string  `json:"first_name,omitempty"`
 	LastName    *string `json:"last_name,omitempty"`
 	ProfileURL  *string `json:"profile_url,omitempty"`
+	// The remaining OIDC standard claims (OAU-031): zoneinfo/locale come from
+	// user_settings, the structured address from profiles.metadata.address.
+	MiddleName *string        `json:"middle_name,omitempty"`
+	Birthdate  *time.Time     `json:"birthdate,omitempty"`
+	Gender     *string        `json:"gender,omitempty"`
+	Zoneinfo   *string        `json:"zoneinfo,omitempty"`
+	Locale     *string        `json:"locale,omitempty"`
+	Address    map[string]any `json:"address,omitempty"`
+}
+
+// ProfileAddress returns the OIDC address claim (Core §5.1.1) stored under
+// profiles.metadata.address: an object as is, a plain string as "formatted".
+func ProfileAddress(metadata []byte) map[string]any {
+	var m struct {
+		Address any `json:"address"`
+	}
+	if len(metadata) == 0 || json.Unmarshal(metadata, &m) != nil {
+		return nil
+	}
+	switch v := m.Address.(type) {
+	case map[string]any:
+		if len(v) > 0 {
+			return v
+		}
+	case string:
+		if v != "" {
+			return map[string]any{"formatted": v}
+		}
+	}
+	return nil
 }
 
 type AuthUser struct {

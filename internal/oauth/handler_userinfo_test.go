@@ -285,3 +285,36 @@ func TestOAuthUserInfoHandler_UserInfo_StandardNameClaims(t *testing.T) {
 	assert.Equal(t, "Jane", resp["given_name"])
 	assert.Equal(t, "Doe", resp["family_name"])
 }
+
+// OAU-031: the remaining profile claims and the structured address claim.
+func TestOAuthUserInfoHandler_UserInfo_ProfileAndAddressClaims(t *testing.T) {
+	middle, gender, tz, locale := "Q", "female", "Europe/Paris", "fr-FR"
+	birth := time.Date(1990, 4, 2, 0, 0, 0, 0, time.UTC)
+	profile := &Profile{
+		FirstName: "Jane", MiddleName: &middle, Gender: &gender, Birthdate: &birth,
+		Zoneinfo: &tz, Locale: &locale,
+		Address: authctx.ProfileAddress([]byte(`{"address":{"locality":"Paris","country":"FR"}}`)),
+	}
+	call := func(scope string) map[string]any {
+		r := httptest.NewRequest(http.MethodGet, "/oauth/userinfo", nil)
+		r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Sub: "s", Scope: scope})
+		r = middleware.WithAuthContext(r, &authctx.AuthContext{User: &User{UserUUID: uuid.New(), Profile: profile}})
+		w := httptest.NewRecorder()
+		NewOAuthUserInfoHandler().UserInfo(w, r)
+		var resp map[string]any
+		require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
+		return resp
+	}
+
+	resp := call("openid profile address")
+	assert.Equal(t, "Q", resp["middle_name"])
+	assert.Equal(t, "female", resp["gender"])
+	assert.Equal(t, "1990-04-02", resp["birthdate"])
+	assert.Equal(t, "Europe/Paris", resp["zoneinfo"])
+	assert.Equal(t, "fr-FR", resp["locale"])
+	assert.Equal(t, map[string]any{"locality": "Paris", "country": "FR"}, resp["address"])
+
+	resp = call("openid")
+	assert.NotContains(t, resp, "address")
+	assert.NotContains(t, resp, "birthdate")
+}

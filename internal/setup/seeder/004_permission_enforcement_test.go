@@ -20,7 +20,12 @@ import (
 // compose a role that reads like a grant, hand it out, and believe access was
 // conferred when nothing changed. Reviewers and compliance evidence read the
 // catalog, not the routes.
-var unenforcedByDesign = map[string]string{}
+var unenforcedByDesign = map[string]string{
+	// Enforced by the PDP, not a route guard: Authorize asks the caller's policy
+	// for it on the target principal's MRN (IAM-008). Seeded so a human can
+	// attach a policy granting it under the containment rule (IAM-002).
+	"policy:decision:query": "PDP action checked in iam.decisionQueryPrincipal",
+}
 
 // permissionMiddlewarePattern captures the literal permission lists passed to
 // middleware.PermissionMiddleware. Every call site in internal/ uses this

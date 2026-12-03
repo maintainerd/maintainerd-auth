@@ -1,7 +1,11 @@
 package iam
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -10,8 +14,8 @@ import (
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
-// errDelegatedDecision answers a decision request about another principal.
-const errDelegatedDecision = "delegated decisions are not supported: the decision is always about the calling principal; omit principal"
+// errDelegatedDecision answers a decision request about another tenant.
+const errDelegatedDecision = "cross-tenant decisions are not supported: the decision is always evaluated in the caller's tenant; omit tenant_id"
 
 // AuthorizationHandler exposes service-to-service bundle distribution and PDP checks.
 type AuthorizationHandler struct {
@@ -86,9 +90,9 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 	if auth := middleware.AuthFromRequest(r); auth != nil && auth.Tenant != nil {
 		req.TenantID = auth.Tenant.TenantID
 	}
-	// The PDP answers only for the caller (IAM-008). Naming another principal or
-	// tenant is refused, not silently answered about the caller (IAM-009).
-	if (bodyPrincipal != "" && bodyPrincipal != req.Principal) || (bodyTenantID != 0 && bodyTenantID != req.TenantID) {
+	// Another tenant is never answerable (IAM-009); the question stays in the
+	// caller's tenant.
+	if bodyTenantID != 0 && bodyTenantID != req.TenantID {
 		resp.Error(w, http.StatusBadRequest, errDelegatedDecision)
 		return
 	}
@@ -102,13 +106,77 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 		resp.Error(w, http.StatusForbidden, "This token is not bound to a tenant")
 		return
 	}
+	caller := req.Principal
+	principal, err := decisionQueryPrincipal(r.Context(), h.service, claims, caller, bodyPrincipal, req.TenantID)
+	switch {
+	case errors.Is(err, errDecisionUnavailable):
+		resp.Error(w, http.StatusServiceUnavailable, "Authorization decision could not be evaluated")
+		return
+	case errors.Is(err, errDecisionQueryForbidden):
+		resp.Error(w, http.StatusForbidden, err.Error())
+		return
+	case err != nil:
+		resp.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	req.Principal = principal
 
 	decision := h.service.Authorize(r.Context(), req)
 	if decision.Unavailable {
 		resp.Error(w, http.StatusServiceUnavailable, "Authorization decision could not be evaluated")
 		return
 	}
+	auditDecisionQuery(r.Context(), caller, req, decision)
 	resp.Success(w, decision, "Authorization decision evaluated")
+}
+
+// permDecisionQuery lets a caller ask the PDP about ANOTHER principal (IAM-008),
+// the AWS iam:SimulatePrincipalPolicy / Verified Permissions model: asking is
+// itself a PDP decision on the caller's own policy, for the target principal's
+// MRN (mrn:auth:<tenant>::service/<name>), so a policy can scope who may be
+// asked about.
+const permDecisionQuery = "policy:decision:query"
+
+var (
+	errDecisionQueryForbidden = errors.New("this caller may not query decisions for that principal (needs " + permDecisionQuery + " on its MRN)")
+	errDecisionUnavailable    = errors.New("authorization decision could not be evaluated")
+)
+
+// decisionQueryPrincipal resolves whose question this is. Empty or the caller's
+// own name is the caller. Another service principal of the same tenant is
+// answered only when the caller holds permDecisionQuery on that principal's
+// MRN; a delegated (act) token never asks about others.
+func decisionQueryPrincipal(ctx context.Context, svc ServiceAuthorizationService, claims *middleware.JWTClaims, caller, requested string, tenantID int64) (string, error) {
+	requested = strings.TrimSpace(requested)
+	if requested == "" || requested == caller {
+		return caller, nil
+	}
+	if claims.Actor != "" {
+		return "", errDecisionQueryForbidden
+	}
+	resource := mrn.MRN{Service: "auth", Tenant: claims.ProviderID, ResourcePath: "service/" + requested}.String()
+	if _, err := mrn.Parse(resource); err != nil {
+		return "", fmt.Errorf("principal cannot be addressed as an MRN: %w", err)
+	}
+	q := svc.Authorize(ctx, AuthzRequest{Principal: caller, Action: permDecisionQuery, Resource: resource, TenantID: tenantID})
+	if q.Unavailable {
+		return "", errDecisionUnavailable
+	}
+	if !q.Allowed {
+		return "", errDecisionQueryForbidden
+	}
+	return requested, nil
+}
+
+// auditDecisionQuery records a decision asked about another principal: who
+// asked, about whom, and the answer.
+func auditDecisionQuery(ctx context.Context, caller string, req AuthzRequest, d Decision) {
+	if req.Principal == caller {
+		return
+	}
+	slog.InfoContext(ctx, "pdp decision queried for another principal",
+		"caller", caller, "principal", req.Principal, "action", req.Action,
+		"resource", req.Resource, "tenant_id", req.TenantID, "allowed", d.Allowed)
 }
 
 // requireSelfAudience admits only a token the client asked for itself

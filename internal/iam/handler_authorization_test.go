@@ -108,24 +108,60 @@ func TestAuthorizationHandler_Authorize(t *testing.T) {
 		}
 	})
 
-	// IAM-009: a body naming another principal or tenant is refused, not
-	// silently answered about the caller (a confused deputy).
-	t.Run("refuses a principal or tenant in the body that is not the caller", func(t *testing.T) {
+	// IAM-009: a body naming another tenant is refused, never answered.
+	t.Run("refuses a tenant in the body that is not the caller's", func(t *testing.T) {
 		h := NewAuthorizationHandler(&mockAuthorizationService{
 			authorizeFn: func(AuthzRequest) Decision {
-				t.Fatal("a delegated question must not be evaluated about the caller")
+				t.Fatal("a cross-tenant question must not be evaluated")
 				return Decision{}
 			},
 		})
-		for _, body := range []string{
-			`{"principal":"victim-service","action":"a","resource":"r"}`,
-			`{"tenant_id":99,"action":"a","resource":"r"}`,
-		} {
-			w := httptest.NewRecorder()
-			h.Authorize(w, authorizeReq(body, &middleware.JWTClaims{Service: "serviceA", TenantID: 7}))
-			if w.Code != http.StatusBadRequest {
-				t.Fatalf("%s: status = %d", body, w.Code)
-			}
+		w := httptest.NewRecorder()
+		h.Authorize(w, authorizeReq(`{"tenant_id":99,"action":"a","resource":"r"}`, &middleware.JWTClaims{Service: "serviceA", TenantID: 7}))
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d", w.Code)
+		}
+	})
+
+	// IAM-008: asking about another principal is itself a PDP decision on the
+	// caller (policy:decision:query on the principal's MRN). Without that grant
+	// the question is refused, never silently answered about the caller.
+	t.Run("another principal needs policy:decision:query", func(t *testing.T) {
+		var asked []AuthzRequest
+		h := NewAuthorizationHandler(&mockAuthorizationService{
+			authorizeFn: func(req AuthzRequest) Decision {
+				asked = append(asked, req)
+				return Decision{Allowed: false, Reason: "implicit deny"}
+			},
+		})
+		w := httptest.NewRecorder()
+		h.Authorize(w, authorizeReq(`{"principal":"victim-service","action":"a","resource":"r"}`, &middleware.JWTClaims{Service: "serviceA", TenantID: 7, ProviderID: "acme"}))
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("status = %d", w.Code)
+		}
+		if len(asked) != 1 || asked[0].Principal != "serviceA" || asked[0].Action != permDecisionQuery || asked[0].Resource != "mrn:auth:acme::service/victim-service" {
+			t.Fatalf("the query must be authorized on the caller: %+v", asked)
+		}
+	})
+
+	t.Run("an authorized query is answered about the named principal", func(t *testing.T) {
+		var got AuthzRequest
+		h := NewAuthorizationHandler(&mockAuthorizationService{
+			authorizeFn: func(req AuthzRequest) Decision {
+				if req.Action == permDecisionQuery {
+					return Decision{Allowed: true}
+				}
+				got = req
+				return Decision{Allowed: false, Reason: "explicit deny"}
+			},
+		})
+		w := httptest.NewRecorder()
+		h.Authorize(w, authorizeReq(`{"principal":"billing","action":"storage:DeleteObject","resource":"mrn:storage:acme::bucket/x"}`, &middleware.JWTClaims{Service: "storage", TenantID: 7, ProviderID: "acme"}))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+		}
+		if got.Principal != "billing" || got.TenantID != 7 || got.Action != "storage:DeleteObject" {
+			t.Fatalf("decision not evaluated for the named principal in the caller's tenant: %+v", got)
 		}
 	})
 

@@ -36,9 +36,42 @@ func TestAuthorizationGRPCHandler_Authorize(t *testing.T) {
 	assert.True(t, res.Allowed)
 	assert.Equal(t, "matched allow", res.Reason)
 
-	// IAM-009: naming another principal is refused, not answered about the caller.
-	_, err = h.Authorize(ctx, &authv1.AuthorizeRequest{Principal: "impersonated", Action: "user:read", Resource: "user:*"})
-	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	// IAM-008: naming another principal is a query the caller must be granted
+	// (policy:decision:query on the principal's MRN); never answered about the
+	// caller.
+	queried := NewAuthorizationGRPCHandler(&mockAuthorizationService{
+		authorizeFn: func(req AuthzRequest) Decision {
+			if req.Action == permDecisionQuery {
+				assert.Equal(t, "auth", req.Principal)
+				assert.Equal(t, "mrn:auth:acme::service/billing", req.Resource)
+				return Decision{Allowed: req.Resource == "mrn:auth:acme::service/billing"}
+			}
+			assert.Equal(t, "billing", req.Principal)
+			return Decision{Allowed: true, Reason: "matched allow"}
+		},
+	})
+	qctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+		Service: "auth", SubjectType: "service", TenantID: 77, ProviderID: "acme",
+	})
+	res, err = queried.Authorize(qctx, &authv1.AuthorizeRequest{Principal: "billing", Action: "user:read", Resource: "user:*"})
+	require.NoError(t, err)
+	assert.True(t, res.Allowed)
+
+	denied := NewAuthorizationGRPCHandler(&mockAuthorizationService{
+		authorizeFn: func(req AuthzRequest) Decision {
+			assert.Equal(t, permDecisionQuery, req.Action, "the target must not be evaluated without the query grant")
+			return Decision{}
+		},
+	})
+	_, err = denied.Authorize(qctx, &authv1.AuthorizeRequest{Principal: "impersonated", Action: "user:read", Resource: "user:*"})
+	assert.Equal(t, codes.PermissionDenied, status.Code(err))
+
+	// A delegated (act) token never asks about others.
+	dctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+		Service: "auth", TenantID: 77, ProviderID: "acme", Actor: "auth-client",
+	})
+	_, err = denied.Authorize(dctx, &authv1.AuthorizeRequest{Principal: "billing", Action: "user:read", Resource: "user:*"})
+	assert.Equal(t, codes.PermissionDenied, status.Code(err))
 }
 
 func TestAuthorizationGRPCHandler_Authorize_RejectsUnusableTokens(t *testing.T) {

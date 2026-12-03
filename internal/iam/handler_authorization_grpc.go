@@ -2,6 +2,7 @@ package iam
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
@@ -36,11 +37,6 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	if principal == "" {
 		return nil, status.Error(codes.PermissionDenied, "this token has no principal to authorize")
 	}
-	// The PDP answers only for the caller (IAM-008). A request naming another
-	// principal is refused, not silently answered about the caller (IAM-009).
-	if p := strings.TrimSpace(req.GetPrincipal()); p != "" && p != principal {
-		return nil, status.Error(codes.InvalidArgument, errDelegatedDecision)
-	}
 	tenantID := claims.TenantID
 	if auth := middleware.AuthFromContext(ctx); auth != nil && auth.Tenant != nil {
 		tenantID = auth.Tenant.TenantID
@@ -60,15 +56,30 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 		}
 	}
 
-	decision := h.authorizationService.Authorize(ctx, AuthzRequest{
+	// Asking about another principal of this tenant is itself authorized
+	// (IAM-008, permDecisionQuery); otherwise the answer is about the caller.
+	caller := principal
+	principal, err := decisionQueryPrincipal(ctx, h.authorizationService, claims, caller, req.GetPrincipal(), tenantID)
+	switch {
+	case errors.Is(err, errDecisionUnavailable):
+		return nil, status.Error(codes.Unavailable, err.Error())
+	case errors.Is(err, errDecisionQueryForbidden):
+		return nil, status.Error(codes.PermissionDenied, err.Error())
+	case err != nil:
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	authzReq := AuthzRequest{
 		Principal: principal,
 		Action:    req.GetAction(),
 		Resource:  req.GetResource(),
 		TenantID:  tenantID,
-	})
+	}
+	decision := h.authorizationService.Authorize(ctx, authzReq)
 	if decision.Unavailable {
 		return nil, status.Error(codes.Unavailable, "authorization decision could not be evaluated")
 	}
+	auditDecisionQuery(ctx, caller, authzReq, decision)
 	// Delegated token (act, IAM-019): the actor service's policy decided above,
 	// and the delegating user must hold the action too. The interceptor resolved
 	// that user from the token; without one, deny.

@@ -434,7 +434,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
             <FormSubmitButton
               isSubmitting={isSaving}
               submitText={isEditing ? "Save Changes" : "Create Federation"}
-              submittingText={isEditing ? "Saving..." : "Creating..."}
+              submittingText={isEditing ? "Saving…" : "Creating…"}
             />
           </div>
         </form>

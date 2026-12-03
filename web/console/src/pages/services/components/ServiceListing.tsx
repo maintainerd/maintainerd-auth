@@ -21,7 +21,7 @@ export function ServiceListing({ tableInCard }: { tableInCard?: boolean } = {}) 
       columns={serviceColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search services by name, display name, description, or version..."
+      searchPlaceholder="Search services by name, display name, description, or version…"
       useData={useServicesList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(service) => navigate(`/services/${service.service_id}`)}

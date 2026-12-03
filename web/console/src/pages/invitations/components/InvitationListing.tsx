@@ -19,7 +19,7 @@ export function InvitationListing({ tableInCard }: { tableInCard?: boolean } = {
       columns={inviteColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search invitations by email..."
+      searchPlaceholder="Search invitations by email…"
       useData={useInvitesList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(invite) => navigate(`/invites/${invite.invite_id}`)}

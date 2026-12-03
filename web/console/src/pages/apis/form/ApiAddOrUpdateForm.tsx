@@ -335,7 +335,7 @@ export default function ApiAddOrUpdateForm() {
                     <FormSearchableSelectField
                       id="service"
                       label="Service"
-                      placeholder={isFetchingServices ? "Loading services..." : "Select service"}
+                      placeholder={isFetchingServices ? "Loading services…" : "Select service"}
                       emptyText="No service found."
                       options={serviceOptions}
                       value={field.value}

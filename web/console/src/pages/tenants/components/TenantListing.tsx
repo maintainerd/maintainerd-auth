@@ -21,7 +21,7 @@ export function TenantListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       columns={tenantColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search tenants by name or display name..."
+      searchPlaceholder="Search tenants by name or display name…"
       useData={useTenants}
       filterGroups={FILTER_GROUPS}
       onRowClick={(tenant) => navigate(`/tenants/${tenant.tenant_id}`)}

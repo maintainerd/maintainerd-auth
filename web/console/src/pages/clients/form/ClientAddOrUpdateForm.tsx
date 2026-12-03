@@ -1368,7 +1368,7 @@ export default function ClientAddOrUpdateForm() {
             <FormSubmitButton
               isSubmitting={isLoading}
               disabled={isSystemClient}
-              submittingText="Saving..."
+              submittingText="Saving…"
               submitText={isEditing ? "Update Client" : "Create Client"}
             />
           </div>

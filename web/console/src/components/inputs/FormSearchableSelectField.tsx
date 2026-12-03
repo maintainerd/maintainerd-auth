@@ -152,7 +152,7 @@ export function FormSearchableSelectField({
         <PopoverContent className="w-full min-w-[var(--radix-popover-trigger-width)] p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder="Search..."
+              placeholder="Search…"
               value={searchTerm}
               onValueChange={(next) => {
                 if (isControlledSearch) onSearchChange?.(next)
@@ -161,7 +161,7 @@ export function FormSearchableSelectField({
             />
             <CommandList>
               {filteredOptions.length === 0 && (
-                <CommandEmpty>{loading ? "Loading..." : emptyText}</CommandEmpty>
+                <CommandEmpty>{loading ? "Loading…" : emptyText}</CommandEmpty>
               )}
               <CommandGroup>
                 {filteredOptions.map((option) => (

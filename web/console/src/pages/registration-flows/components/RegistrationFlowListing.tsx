@@ -25,7 +25,7 @@ export function RegistrationFlowListing({ tableInCard }: { tableInCard?: boolean
       columns={registrationFlowColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search registration flows by name or description..."
+      searchPlaceholder="Search registration flows by name or description…"
       useData={useRegistrationFlowsList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(flow) => navigate(`/registration-flows/${flow.registration_flow_id}`)}

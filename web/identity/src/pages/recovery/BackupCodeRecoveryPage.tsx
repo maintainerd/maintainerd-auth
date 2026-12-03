@@ -192,7 +192,7 @@ export default function BackupCodeRecoveryPage() {
           />
 
           <Button className="w-full" onClick={handleRecover} disabled={loading || !code.trim()}>
-            {loading ? "Verifying..." : "Recover Account"}
+            {loading ? "Verifying…" : "Recover Account"}
           </Button>
         </div>
       </div>

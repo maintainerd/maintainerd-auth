@@ -85,7 +85,7 @@ export function RateLimitSettingsPanel() {
     }
   }
 
-  if (isLoading) return <LoadingSettings label="Loading rate limit configuration..." />
+  if (isLoading) return <LoadingSettings label="Loading rate limit configuration…" />
   if (isError) return <FailedSettings label="Failed to load rate limit configuration." />
 
   return (
@@ -134,7 +134,7 @@ export function RateLimitSettingsPanel() {
       <div className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
-          {updateMutation.isPending || isSubmitting ? "Saving..." : "Save Changes"}
+          {updateMutation.isPending || isSubmitting ? "Saving…" : "Save Changes"}
         </Button>
       </div>
     </form>
@@ -180,7 +180,7 @@ export function AuditSettingsPanel() {
     }
   }
 
-  if (isLoading) return <LoadingSettings label="Loading audit configuration..." />
+  if (isLoading) return <LoadingSettings label="Loading audit configuration…" />
   if (isError) return <FailedSettings label="Failed to load audit configuration." />
 
   return (
@@ -224,7 +224,7 @@ export function AuditSettingsPanel() {
       <div className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
-          {updateMutation.isPending || isSubmitting ? "Saving..." : "Save Changes"}
+          {updateMutation.isPending || isSubmitting ? "Saving…" : "Save Changes"}
         </Button>
       </div>
     </form>
@@ -282,7 +282,7 @@ export function MaintenanceSettingsPanel() {
     }
   }
 
-  if (isLoading) return <LoadingSettings label="Loading maintenance configuration..." />
+  if (isLoading) return <LoadingSettings label="Loading maintenance configuration…" />
   if (isError) return <FailedSettings label="Failed to load maintenance configuration." />
 
   return (
@@ -327,7 +327,7 @@ export function MaintenanceSettingsPanel() {
       <div className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
-          {updateMutation.isPending || isSubmitting ? "Saving..." : "Save Changes"}
+          {updateMutation.isPending || isSubmitting ? "Saving…" : "Save Changes"}
         </Button>
       </div>
     </form>

@@ -137,7 +137,7 @@ const RegisterProfileForm = () => {
           <FormSubmitButton
             isSubmitting={isSubmitting || isLoading}
             submitText="Create Profile"
-            submittingText="Creating..."
+            submittingText="Creating…"
             className="mt-1 w-full"
           />
         </FieldGroup>

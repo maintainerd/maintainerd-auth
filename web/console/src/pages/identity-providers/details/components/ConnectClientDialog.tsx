@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { AppWindow, Link2, Search } from "lucide-react"
+import { AppWindow, Link2, Loader2, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -145,7 +145,7 @@ export function ConnectClientDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
               <Input
-                placeholder="Search clients..."
+                placeholder="Search clients…"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="pl-8"
@@ -155,7 +155,7 @@ export function ConnectClientDialog({
 
           <div className="max-h-[400px] overflow-y-auto rounded-md border divide-y">
             {isLoading ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">Loading clients...</div>
+              <div className="p-8 text-center text-sm text-muted-foreground">Loading clients…</div>
             ) : availableClients.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
                 <AppWindow className="size-5" />
@@ -189,8 +189,8 @@ export function ConnectClientDialog({
           <Button onClick={handleSubmit} disabled={selectedClientIds.length === 0 || isSubmitting}>
             {isSubmitting ? (
               <>
-                <Link2 className="mr-2 size-4 animate-spin" />
-                Connecting...
+                <Loader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
+                Connecting…
               </>
             ) : (
               <>

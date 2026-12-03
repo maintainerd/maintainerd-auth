@@ -117,7 +117,7 @@ export default function MagicLinkPage() {
           </Button>
 
           <p className="text-xs text-muted-foreground">
-            Redirecting automatically in a few seconds...
+            Redirecting automatically in a few seconds…
           </p>
         </div>
       )}

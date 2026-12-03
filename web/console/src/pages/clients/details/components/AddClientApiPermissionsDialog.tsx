@@ -143,7 +143,7 @@ export function AddClientApiPermissionsDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search permissions..."
+                placeholder="Search permissions…"
                 value={permissionSearchQuery}
                 onChange={(e) => setPermissionSearchQuery(e.target.value)}
                 className="pl-8"
@@ -154,7 +154,7 @@ export function AddClientApiPermissionsDialog({
             <div className="border rounded-lg max-h-[400px] overflow-y-auto">
               {isLoadingPermissions && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  Loading permissions...
+                  Loading permissions…
                 </div>
               )}
 
@@ -222,7 +222,7 @@ export function AddClientApiPermissionsDialog({
             className="gap-2"
           >
             {isLoading ? (
-              <>Adding...</>
+              <>Adding…</>
             ) : (
               <>
                 <Plus className="h-4 w-4" />

@@ -129,7 +129,7 @@ export function PermissionCreateDialog({
               <FormSearchableSelectField
                 id="permission-api"
                 label="API"
-                placeholder={isFetchingApis ? "Loading APIs..." : "Select API"}
+                placeholder={isFetchingApis ? "Loading APIs…" : "Select API"}
                 emptyText="No API found."
                 description="The API this permission belongs to."
                 options={apiOptions}
@@ -186,7 +186,7 @@ export function PermissionCreateDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : "Create Permission"}
+              {isLoading ? "Saving…" : "Create Permission"}
             </Button>
           </DialogFooter>
         </form>

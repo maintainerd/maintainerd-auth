@@ -22,7 +22,7 @@ export function EmailTemplateListing({ tableInCard }: { tableInCard?: boolean } 
       columns={emailTemplateColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search templates by name or subject..."
+      searchPlaceholder="Search templates by name or subject…"
       useData={useEmailTemplatesList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(template) =>

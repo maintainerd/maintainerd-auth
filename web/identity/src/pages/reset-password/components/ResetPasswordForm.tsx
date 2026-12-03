@@ -186,7 +186,7 @@ const ResetPasswordForm = () => {
           <FormSubmitButton
             isSubmitting={isSubmitting}
             submitText="Reset password"
-            submittingText="Resetting..."
+            submittingText="Resetting…"
             className="mt-1 w-full"
           />
         </FieldGroup>

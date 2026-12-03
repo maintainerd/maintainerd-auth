@@ -305,7 +305,7 @@ const RegisterInviteForm = () => {
           <FormSubmitButton
             isSubmitting={isSubmitting}
             submitText="Create account"
-            submittingText="Creating account..."
+            submittingText="Creating account…"
             className="mt-1 w-full"
           />
         </FieldGroup>

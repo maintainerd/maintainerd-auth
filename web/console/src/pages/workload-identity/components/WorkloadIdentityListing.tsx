@@ -24,7 +24,7 @@ export function WorkloadIdentityListing({ tableInCard }: { tableInCard?: boolean
       columns={workloadIdentityColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search federations by name..."
+      searchPlaceholder="Search federations by name…"
       useData={useWorkloadIdentitiesList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(federation) =>

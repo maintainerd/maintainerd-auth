@@ -69,7 +69,7 @@ describe("AssignClientRolesDialog", () => {
   it("shows the loading state while roles load", () => {
     useRolesMock.mockReturnValue({ data: undefined, isLoading: true })
     renderWithProviders(<AssignClientRolesDialog {...baseProps} />)
-    expect(screen.getByText("Loading roles...")).toBeInTheDocument()
+    expect(screen.getByText("Loading roles…")).toBeInTheDocument()
   })
 
   it("shows the all-assigned empty state and excludes assigned roles", () => {
@@ -82,7 +82,7 @@ describe("AssignClientRolesDialog", () => {
   it("filters by search and shows the no-match state", async () => {
     setRoles([makeRole()])
     renderWithProviders(<AssignClientRolesDialog {...baseProps} />)
-    await u().type(screen.getByPlaceholderText("Search roles..."), "zzz")
+    await u().type(screen.getByPlaceholderText("Search roles…"), "zzz")
     expect(screen.getByText("No roles found matching your search")).toBeInTheDocument()
   })
 
@@ -146,11 +146,11 @@ describe("AssignClientRolesDialog", () => {
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
   })
 
-  it("shows the Assigning... label while the mutation is pending", async () => {
+  it("shows the Assigning… label while the mutation is pending", async () => {
     addRoleState.isPending = true
     setRoles([makeRole()])
     renderWithProviders(<AssignClientRolesDialog {...baseProps} />)
-    expect(screen.getByText("Assigning...")).toBeInTheDocument()
+    expect(screen.getByText("Assigning…")).toBeInTheDocument()
   })
 
   it("cancel calls onOpenChange(false)", async () => {

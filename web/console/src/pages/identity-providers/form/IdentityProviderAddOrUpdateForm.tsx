@@ -659,7 +659,7 @@ export default function IdentityProviderAddOrUpdateForm() {
                 onClick={handleTestConnection}
                 disabled={isLoading || testConnectionMutation.isPending}
               >
-                {testConnectionMutation.isPending ? "Testing..." : "Test Connection"}
+                {testConnectionMutation.isPending ? "Testing…" : "Test Connection"}
               </Button>
             ) : (
               // Keeps the action bar's justify-between layout when there is no
@@ -678,7 +678,7 @@ export default function IdentityProviderAddOrUpdateForm() {
               <FormSubmitButton
                 isSubmitting={isLoading || isSubmitting}
                 disabled={providerData?.is_system}
-                submittingText="Saving..."
+                submittingText="Saving…"
                 submitText={isEditing ? "Update Provider" : "Create Provider"}
               />
             </div>

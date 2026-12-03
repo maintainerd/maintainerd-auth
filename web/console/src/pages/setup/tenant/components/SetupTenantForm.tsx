@@ -55,7 +55,7 @@ const SetupTenantForm = () => {
           <FormSubmitButton
             isSubmitting={isLoading}
             submitText="Create tenant"
-            submittingText="Creating tenant..."
+            submittingText="Creating tenant…"
             className="mt-1 w-full"
           />
         </FieldGroup>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Plus, Search } from "lucide-react"
+import { Loader2, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -152,7 +152,7 @@ export function AssignRegistrationFlowRolesDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search roles..."
+                placeholder="Search roles…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
@@ -164,7 +164,7 @@ export function AssignRegistrationFlowRolesDialog({
           <div className="border rounded-md divide-y max-h-[400px] overflow-y-auto">
             {isLoadingRoles ? (
               <div className="p-8 text-center text-muted-foreground">
-                Loading roles...
+                Loading roles…
               </div>
             ) : filteredRoles.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">
@@ -209,8 +209,8 @@ export function AssignRegistrationFlowRolesDialog({
           >
             {isLoading ? (
               <>
-                <Plus className="mr-2 h-4 w-4 animate-spin" />
-                Assigning...
+                <Loader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
+                Assigning…
               </>
             ) : (
               <>

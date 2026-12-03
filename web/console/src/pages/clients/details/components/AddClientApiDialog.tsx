@@ -176,10 +176,10 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
               </PopoverTrigger>
               <PopoverContent className="w-full p-0" align="start">
                 <Command>
-                  <CommandInput placeholder="Search APIs..." />
+                  <CommandInput placeholder="Search APIs…" />
                   <CommandList>
                     <CommandEmpty>
-                      {isLoadingApis ? "Loading APIs..." : "No APIs found."}
+                      {isLoadingApis ? "Loading APIs…" : "No APIs found."}
                     </CommandEmpty>
                     <CommandGroup>
                       {apisData?.rows?.map((api) => (
@@ -225,7 +225,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
               <div className="relative">
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search permissions..."
+                  placeholder="Search permissions…"
                   value={permissionSearchQuery}
                   onChange={(e) => setPermissionSearchQuery(e.target.value)}
                   className="pl-8"
@@ -236,7 +236,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
               <div className="border rounded-lg max-h-[300px] overflow-y-auto">
                 {isLoadingPermissions && (
                   <div className="text-center py-8 text-muted-foreground text-sm">
-                    Loading permissions...
+                    Loading permissions…
                   </div>
                 )}
 
@@ -301,7 +301,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
             className="gap-2"
           >
             {isLoading ? (
-              <>Adding...</>
+              <>Adding…</>
             ) : (
               <>
                 <Plus className="h-4 w-4" />

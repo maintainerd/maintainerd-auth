@@ -22,7 +22,7 @@ export function SmsTemplateListing({ tableInCard }: { tableInCard?: boolean } = 
       columns={smsTemplateColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search templates by name..."
+      searchPlaceholder="Search templates by name…"
       useData={useSmsTemplatesList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(template) =>

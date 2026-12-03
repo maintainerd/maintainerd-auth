@@ -239,7 +239,7 @@ export default function SmsTemplateForm() {
             <CardContent className="space-y-4">
               <FormTextareaField
                 label="Message"
-                placeholder="Enter your SMS message here..."
+                placeholder="Enter your SMS message here…"
                 description="The SMS body text sent to recipients."
                 rows={6}
                 disabled={isBusy}

@@ -43,7 +43,7 @@ export function FormCheckboxSubContainer({
   footer,
 }: FormCheckboxSubContainerProps) {
   if (loading) {
-    return <div className="py-6 text-center text-sm text-muted-foreground">Loading options...</div>
+    return <div className="py-6 text-center text-sm text-muted-foreground">Loading options…</div>
   }
 
   if (options.length === 0) {

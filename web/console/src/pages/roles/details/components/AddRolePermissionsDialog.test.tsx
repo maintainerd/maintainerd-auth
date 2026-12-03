@@ -137,7 +137,7 @@ describe("AddRolePermissionsDialog", () => {
     // filtering matched nothing and API 101 was unreachable either way.
     renderWithProviders(<AddRolePermissionsDialog {...baseProps} />)
     await u().click(screen.getByRole("combobox"))
-    await u().type(screen.getByPlaceholderText("Search APIs..."), "orders")
+    await u().type(screen.getByPlaceholderText("Search APIs…"), "orders")
 
     await waitFor(
       () =>
@@ -196,7 +196,7 @@ describe("AddRolePermissionsDialog", () => {
     setPermissions([makePermission()])
     renderWithProviders(<AddRolePermissionsDialog {...baseProps} />)
     await selectApi()
-    await u().type(screen.getByPlaceholderText("Search permissions..."), "read")
+    await u().type(screen.getByPlaceholderText("Search permissions…"), "read")
 
     await waitFor(
       () =>
@@ -216,7 +216,7 @@ describe("AddRolePermissionsDialog", () => {
 
     // The server narrows the page to the single `read` match.
     setPermissions([makePermission()])
-    await u().type(screen.getByPlaceholderText("Search permissions..."), "read")
+    await u().type(screen.getByPlaceholderText("Search permissions…"), "read")
     await waitFor(() => expect(screen.queryByText("orders:write")).not.toBeInTheDocument(), {
       timeout: DEBOUNCE_TIMEOUT,
     })
@@ -310,7 +310,7 @@ describe("AddRolePermissionsDialog", () => {
     renderWithProviders(<AddRolePermissionsDialog {...baseProps} />)
     await selectApi()
 
-    expect(screen.getByText("Loading permissions...")).toBeInTheDocument()
+    expect(screen.getByText("Loading permissions…")).toBeInTheDocument()
   })
 
   it("shows the all-added empty state when nothing is selectable", async () => {
@@ -329,7 +329,7 @@ describe("AddRolePermissionsDialog", () => {
     await selectApi()
 
     setPermissions([])
-    await u().type(screen.getByPlaceholderText("Search permissions..."), "zzz")
+    await u().type(screen.getByPlaceholderText("Search permissions…"), "zzz")
 
     await waitFor(
       () =>

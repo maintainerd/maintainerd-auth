@@ -38,7 +38,7 @@ export function PermissionListing() {
         columns={permissionColumns}
         defaultSort={DEFAULT_SORT}
         searchFields={SEARCH_FIELDS}
-        searchPlaceholder="Search permissions by name or description..."
+        searchPlaceholder="Search permissions by name or description…"
         useData={usePermissionsList}
         filterGroups={FILTER_GROUPS}
         emptyTitle="No permissions yet"

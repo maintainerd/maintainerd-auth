@@ -67,7 +67,7 @@ describe("AddMemberDialog in the system tenant", () => {
     renderWithProviders(<AddMemberDialog open onOpenChange={vi.fn()} />)
 
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument()
-    expect(screen.getByPlaceholderText("Search users by name or email...")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Search users by name or email…")).toBeInTheDocument()
   })
 
   it("submits the selected user", async () => {
@@ -94,7 +94,7 @@ describe("AddMemberDialog outside the system tenant", () => {
     renderWithProviders(<AddMemberDialog open onOpenChange={vi.fn()} />)
 
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument()
-    expect(screen.getByPlaceholderText("Search users by name or email...")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Search users by name or email…")).toBeInTheDocument()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 

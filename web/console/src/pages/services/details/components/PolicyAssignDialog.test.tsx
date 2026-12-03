@@ -86,7 +86,7 @@ describe("PolicyAssignDialog", () => {
   it("shows the loading state while policies load", () => {
     usePoliciesMock.mockReturnValue({ data: undefined, isLoading: true })
     renderWithProviders(<PolicyAssignDialog {...baseProps} />)
-    expect(screen.getByText("Loading policies...")).toBeInTheDocument()
+    expect(screen.getByText("Loading policies…")).toBeInTheDocument()
   })
 
   it("shows the all-assigned empty state and excludes assigned policies", () => {
@@ -101,7 +101,7 @@ describe("PolicyAssignDialog", () => {
     // unreachable; the term has to reach PolicyFilterDTO.Name to find it.
     setPolicies([makePolicy()])
     renderWithProviders(<PolicyAssignDialog {...baseProps} />)
-    await u().type(screen.getByPlaceholderText("Search policies..."), "admin")
+    await u().type(screen.getByPlaceholderText("Search policies…"), "admin")
 
     await waitFor(
       () =>
@@ -126,7 +126,7 @@ describe("PolicyAssignDialog", () => {
     setPolicies([makePolicy()])
     renderWithProviders(<PolicyAssignDialog {...baseProps} />)
     setPolicies([])
-    await u().type(screen.getByPlaceholderText("Search policies..."), "zzz")
+    await u().type(screen.getByPlaceholderText("Search policies…"), "zzz")
 
     await waitFor(
       () => expect(screen.getByText("No policies found matching your search")).toBeInTheDocument(),
@@ -244,11 +244,11 @@ describe("PolicyAssignDialog", () => {
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
   })
 
-  it("shows the Assigning... label while the mutation is pending", () => {
+  it("shows the Assigning… label while the mutation is pending", () => {
     assignState.isPending = true
     setPolicies([makePolicy()])
     renderWithProviders(<PolicyAssignDialog {...baseProps} />)
-    expect(screen.getByText("Assigning...")).toBeInTheDocument()
+    expect(screen.getByText("Assigning…")).toBeInTheDocument()
   })
 
   it("cancel calls onOpenChange(false)", async () => {

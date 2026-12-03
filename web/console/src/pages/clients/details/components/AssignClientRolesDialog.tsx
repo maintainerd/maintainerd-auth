@@ -136,7 +136,7 @@ export function AssignClientRolesDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search roles..."
+                placeholder="Search roles…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
@@ -147,7 +147,7 @@ export function AssignClientRolesDialog({
           <div className="border rounded-lg max-h-[400px] overflow-y-auto">
             {isLoadingRoles && (
               <div className="text-center py-8 text-muted-foreground text-sm">
-                Loading roles...
+                Loading roles…
               </div>
             )}
 
@@ -222,7 +222,7 @@ export function AssignClientRolesDialog({
               className="gap-2"
             >
               {isLoading ? (
-                <>Assigning...</>
+                <>Assigning…</>
               ) : (
                 <>
                   <Plus className="h-4 w-4" />

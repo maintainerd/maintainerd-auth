@@ -95,7 +95,7 @@ const ForgotPasswordForm = () => {
           <FormSubmitButton
             isSubmitting={isSubmitting}
             submitText="Send reset instructions"
-            submittingText="Sending..."
+            submittingText="Sending…"
             className="mt-1 w-full"
           />
         </FieldGroup>

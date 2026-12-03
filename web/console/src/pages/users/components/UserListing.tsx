@@ -19,7 +19,7 @@ export function UserListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       columns={userColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search users by name, username, email, or phone..."
+      searchPlaceholder="Search users by name, username, email, or phone…"
       useData={useUsers}
       filterGroups={FILTER_GROUPS}
       onRowClick={(user) => navigate(`/users/${user.user_id}`)}

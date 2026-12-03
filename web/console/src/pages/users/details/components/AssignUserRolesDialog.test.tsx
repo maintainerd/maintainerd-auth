@@ -55,13 +55,13 @@ describe("AssignUserRolesDialog", () => {
     useRolesMock.mockReturnValue({ data: undefined, isLoading: false })
   })
 
-  it("shows the 'Assigning...' label while the mutation is pending", () => {
+  it("shows the 'Assigning…' label while the mutation is pending", () => {
     assignState.isPending = true
     useRolesMock.mockReturnValue({ data: response([makeRole()]), isLoading: false })
     renderWithProviders(
       <AssignUserRolesDialog open onOpenChange={noop} userId="u1" existingRoleIds={[]} />,
     )
-    expect(screen.getByText("Assigning...")).toBeInTheDocument()
+    expect(screen.getByText("Assigning…")).toBeInTheDocument()
   })
 
   it("disables the roles query when closed", () => {
@@ -78,7 +78,7 @@ describe("AssignUserRolesDialog", () => {
       <AssignUserRolesDialog open onOpenChange={noop} userId="u1" existingRoleIds={[]} />,
     )
     expect(useRolesMock).toHaveBeenCalledWith(expect.anything(), { enabled: true })
-    expect(screen.getByText("Loading roles...")).toBeInTheDocument()
+    expect(screen.getByText("Loading roles…")).toBeInTheDocument()
   })
 
   it("shows the 'all assigned' empty state when every role is already assigned", () => {
@@ -103,7 +103,7 @@ describe("AssignUserRolesDialog", () => {
       <AssignUserRolesDialog open onOpenChange={noop} userId="u1" existingRoleIds={[]} />,
     )
 
-    const search = screen.getByPlaceholderText("Search roles...")
+    const search = screen.getByPlaceholderText("Search roles…")
     // Matches a description.
     await u.type(search, "write")
     expect(screen.getByText("Editor")).toBeInTheDocument()

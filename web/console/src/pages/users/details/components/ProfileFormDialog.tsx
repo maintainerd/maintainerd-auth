@@ -296,7 +296,7 @@ export function ProfileFormDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={isLoading || !!metadataError}>
-              {isLoading ? "Saving..." : isEditing ? "Update Profile" : "Create Profile"}
+              {isLoading ? "Saving…" : isEditing ? "Update Profile" : "Create Profile"}
             </Button>
           </DialogFooter>
         </form>

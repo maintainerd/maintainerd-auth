@@ -87,7 +87,7 @@ export function LoginPasswordChangeStep({ params, onChanged, onCancel }: LoginPa
       <FormSubmitButton
         isSubmitting={isSubmitting}
         submitText="Set new password"
-        submittingText="Saving..."
+        submittingText="Saving…"
         className="w-full"
       />
       <Button type="button" variant="outline" className="w-full" disabled={isSubmitting} onClick={onCancel}>

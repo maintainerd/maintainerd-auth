@@ -164,7 +164,7 @@ export function PermissionFormDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : isEditing ? "Update Permission" : "Create Permission"}
+              {isLoading ? "Saving…" : isEditing ? "Update Permission" : "Create Permission"}
             </Button>
           </DialogFooter>
         </form>

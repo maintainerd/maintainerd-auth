@@ -116,7 +116,7 @@ export function AssignUsersToRoleDialog({
           <div className="relative">
             <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
             <Input
-              placeholder="Search users..."
+              placeholder="Search users…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-8"
@@ -125,7 +125,7 @@ export function AssignUsersToRoleDialog({
 
           <div className="border rounded-lg max-h-[300px] overflow-y-auto">
             {isLoading && (
-              <div className="text-center py-8 text-muted-foreground text-sm">Loading users...</div>
+              <div className="text-center py-8 text-muted-foreground text-sm">Loading users…</div>
             )}
 
             {!isLoading && availableUsers.length === 0 && (
@@ -169,7 +169,7 @@ export function AssignUsersToRoleDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={selectedUserIds.length === 0 || isLoadingMutation} className="gap-2">
-              {isLoadingMutation ? "Assigning..." : <><Plus className="size-4" /> Assign</>}
+              {isLoadingMutation ? "Assigning…" : <><Plus className="size-4" /> Assign</>}
             </Button>
           </form>
         </DialogFooter>

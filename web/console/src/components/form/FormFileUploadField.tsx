@@ -213,7 +213,7 @@ const FormFileUploadField = forwardRef<HTMLInputElement, FormFileUploadFieldProp
               <Upload className="h-10 w-10 text-muted-foreground mb-4" />
               <div className="space-y-2">
                 <p className="text-sm font-medium">
-                  {uploading ? "Uploading..." : "Drop your image here, or click to browse"}
+                  {uploading ? "Uploading…" : "Drop your image here, or click to browse"}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   PNG, JPG, GIF up to {Math.round(maxSize / (1024 * 1024))}MB

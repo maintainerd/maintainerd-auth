@@ -62,8 +62,10 @@ END$$;
 -- No index on display_name: the only predicate is LOWER(display_name) LIKE '%…%',
 -- which a btree cannot serve.
 
--- Identifier is the API's externally-addressable name and must be unique per tenant.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_apis_tenant_identifier ON apis (tenant_id, identifier) WHERE deleted_at IS NULL;
+-- Identifier is the API's externally-addressable name and the token audience.
+-- Unique across ALL tenants (MTN-002): every tenant shares one issuer and key
+-- set, so two tenants holding one identifier could mint tokens for each other.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_apis_identifier ON apis (identifier) WHERE deleted_at IS NULL;
 
 -- FindByNameAndTenantID looks up by (name, tenant_id) and the service layer treats a
 -- hit as a conflict. Without this index that check is a race, and two APIs in one

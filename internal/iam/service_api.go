@@ -214,12 +214,14 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 			}
 			identifier = "urn:maintainerd:api:" + idSuffix
 		} else {
-			existing, err := txAPIRepo.FindByIdentifier(identifier, tenantID)
+			// Global, not per tenant: every tenant shares one issuer, so a second
+			// tenant holding the same identifier could mint tokens for it (MTN-002).
+			existing, err := txAPIRepo.FindByIdentifier(identifier)
 			if err != nil {
 				return err
 			}
 			if existing != nil {
-				return apperror.NewConflict("an api with this identifier already exists")
+				return apperror.NewConflict("an api with this identifier already exists; api identifiers are unique across all tenants")
 			}
 		}
 

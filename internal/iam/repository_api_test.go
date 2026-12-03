@@ -114,11 +114,11 @@ func TestAPIRepository(t *testing.T) {
 		expectAnySelect(mock, "apis").WillReturnError(errors.New("db error"))
 
 		repo := NewAPIRepository(db)
-		got, err := repo.FindByIdentifier("svc:api", tenantID)
+		got, err := repo.FindByIdentifier("svc:api")
 		require.NoError(t, err)
 		require.NotNil(t, got)
 
-		got, err = repo.FindByIdentifier("svc:missing", tenantID)
+		got, err = repo.FindByIdentifier("svc:missing")
 		require.Error(t, err)
 		// On a query error the repo returns (nil, err), like every sibling finder.
 		assert.Nil(t, got)

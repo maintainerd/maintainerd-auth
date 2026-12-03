@@ -280,7 +280,7 @@ func TestAPIService_Create(t *testing.T) {
 			}
 			var stored string
 			apiRepo := &mockAPIRepo{
-				findByIdentifierFn: func(string, int64) (*API, error) { return existing, nil },
+				findByIdentifierFn: func(string) (*API, error) { return existing, nil },
 				createOrUpdateFn:   func(a *API) (*API, error) { stored = a.Identifier; return a, nil },
 				findByUUIDFn:       func(_ any, _ ...string) (*API, error) { return newAPI(1, "users-api", tenantID), nil },
 			}
@@ -298,7 +298,8 @@ func TestAPIService_Create(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, strings.HasPrefix(got, "urn:maintainerd:api:"), got)
 
-		_, err = run(t, "https://api.example.com", &API{APIID: 2})
+		// MTN-002: a live identifier in ANOTHER tenant is a conflict too.
+		_, err = run(t, "https://api.example.com", &API{APIID: 2, TenantID: tenantID + 1})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "identifier already exists")
 	})

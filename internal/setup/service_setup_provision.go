@@ -278,11 +278,12 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 		}
 		out.ServiceUUID = service.ServiceUUID.String()
 
-		api, err := txAPIRepo.FindByIdentifier(identifier, sysTenant.TenantID)
+		api, err := txAPIRepo.FindByIdentifier(identifier)
 		if err != nil {
 			return err
 		}
 		if api != nil {
+			// Service ids are global, so this also refuses another tenant's API.
 			if api.ServiceID != service.ServiceID {
 				// The identifier is the audience in issued tokens. Letting a second
 				// service claim one already in use would mint tokens accepted by an

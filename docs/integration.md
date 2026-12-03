@@ -86,7 +86,8 @@ Access tokens are JWTs. Check all of these:
 | Signature | keys from `jwks_uri`, chosen by `kid`. Accept **RS256 and PS256** only (the algorithm is a per-tenant setting; JWKS keys carry no `alg`) |
 | Header `typ` | `at+jwt` (RFC 9068). This keeps ID and refresh tokens out |
 | `iss` | exactly the issuer |
-| `aud` | your API identifier. **Required**: every tenant's tokens share one issuer and one key set, so `aud` is what isolates you |
+| `aud` | your API identifier. **Required**. API identifiers are unique across all tenants, so no other tenant can hold yours |
+| `tenant_id` | the UUID of the tenant that owns your API. **Required**: every tenant's tokens share one issuer and one key set, so `aud` and `tenant_id` together are what isolate you. Never accept a token whose `tenant_id` is not your tenant |
 | `exp`, `nbf` | with a small leeway (about 30 s) |
 | `token_type` claim | `access_token`, or `DPoP` for a DPoP-bound token (see step 7) |
 
@@ -123,7 +124,7 @@ An API that receives a DPoP-bound token must require `Authorization: DPoP <token
 | `@maintainerd/maintainerd-sdk-javascript` | `OAuthClient` (browser login, from `/browser`), `TokenVerifier` (Node), `clientCredentials` / `privateKeyJwt`, `introspect`, `revoke`, `discover` |
 | `github.com/maintainerd/sdk` (Go, repo `maintainerd-sdk`) | `auth.Verifier` and HTTP middleware (iss, aud, `token_type`, RS256/PS256, 30 s leeway, DPoP), `ClientCredentials` / `PrivateKeyJWT` credentials, `auth.Discover` |
 
-Configure both with the **issuer**, never the login UI host. Both verifiers require issuer and audience. The Go module currently resolves only inside the maintainerd workspace (ECO-023).
+Configure both with the **issuer**, never the login UI host. Both verifiers require issuer and audience. Also check that the `tenant_id` claim equals your tenant's UUID (step 5); if your SDK version does not check it, do it in your middleware. The Go module currently resolves only inside the maintainerd workspace (ECO-023).
 
 ## Production edge
 

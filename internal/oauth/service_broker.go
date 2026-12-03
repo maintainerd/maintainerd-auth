@@ -185,6 +185,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 		AppCodeChallenge:           ptr.PtrOrNil(req.CodeChallenge),
 		AppCodeChallengeMethod:     ptr.PtrOrNil(req.CodeChallengeMethod),
 		AppAudience:                audience,
+		AppACRValues:               ptr.PtrOrNil(strings.TrimSpace(req.ACRValues)),
 		IdpState:                   idpState,
 		IdpPKCEVerifier:            verifier,
 		IdpNonce:                   ptr.Ptr(idpNonce),
@@ -401,7 +402,10 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	}
 	// A federated sign-in is one factor. A tenant or client that requires acr 2
 	// gets the login MFA step next, as in Auth0 and Keycloak (OAU-006).
-	mfaPending := oauthEffectiveSessionPolicy(s.securitySettingRepo, appClient).RequiredACR == "2"
+	// So is an app that asked for acr 2 with acr_values: a federated sign-in
+	// alone is acr 1 (OAU-006).
+	mfaPending := oauthEffectiveSessionPolicy(s.securitySettingRepo, appClient).RequiredACR == "2" ||
+		!acrValuesAccept(ptrOrEmpty(session.AppACRValues), "1")
 
 	callbackURL := buildBrokerCallbackURL(idpIdentifier)
 	resolved, perr := brokerCallbackResolver.ResolveBrokerUser(ctx, session.IdentityProviderID, code, session.IdpPKCEVerifier, nonce, callbackURL, session.ClientID, mfaPending)
@@ -441,6 +445,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		CodeChallenge:       ptrOrEmpty(session.AppCodeChallenge),
 		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
 		Audience:            ptrOrEmpty(session.AppAudience),
+		ACRValues:           ptrOrEmpty(session.AppACRValues),
 	}
 
 	if mfaPending {
@@ -587,6 +592,7 @@ func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRe
 		"code_challenge":        req.CodeChallenge,
 		"code_challenge_method": req.CodeChallengeMethod,
 		"audience":              req.Audience,
+		"acr_values":            req.ACRValues,
 	} {
 		if value != "" {
 			authorize.Set(key, value)
@@ -668,6 +674,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 		CodeChallenge:       ptrOrEmpty(session.AppCodeChallenge),
 		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
 		Audience:            ptrOrEmpty(session.AppAudience),
+		ACRValues:           ptrOrEmpty(session.AppACRValues),
 	}
 
 	// Issue auth code and consume broker session atomically. BrokerResume runs
@@ -716,4 +723,19 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	// rejects — so nothing ever consumed the token it pretended to return.
 	span.SetStatus(codes.Ok, "")
 	return &BrokerResumeResult{RedirectURL: redirectURL}, nil
+}
+
+// acrValuesAccept reports whether a session at acr would satisfy the request's
+// acr_values (none requested accepts anything).
+func acrValuesAccept(acrValues, acr string) bool {
+	values := strings.Fields(acrValues)
+	if len(values) == 0 {
+		return true
+	}
+	for _, requested := range values {
+		if acrSatisfies(acr, requested) {
+			return true
+		}
+	}
+	return false
 }

@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS oauth_broker_sessions (
     app_code_challenge        TEXT,
     app_code_challenge_method VARCHAR(10),
     app_audience              TEXT,
+    -- The app's acr_values: a request for acr 2 runs the MFA step after the
+    -- upstream sign-in (OAU-006).
+    app_acr_values            TEXT,
     -- SHA-256 of the browser-binding secret set as a cookie at StartBroker; an
     -- account-link request raised by this sign-in inherits it (IDP-003).
     browser_binding_hash      VARCHAR(64),

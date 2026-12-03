@@ -40,6 +40,8 @@ type OAuthBrokerSession struct {
 	// AppAudience is the API identifier resolved from the authorize request's
 	// audience/resource, so the code issued on the callback is for that API.
 	AppAudience *string `gorm:"column:app_audience"`
+	// AppACRValues is the app's acr_values, carried to the callback (OAU-006).
+	AppACRValues *string `gorm:"column:app_acr_values"`
 	// BrowserBindingHash is the SHA-256 of the binding cookie set at
 	// StartBroker; an account-link request this sign-in raises inherits it.
 	BrowserBindingHash *string `gorm:"column:browser_binding_hash"`

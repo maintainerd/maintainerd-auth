@@ -76,6 +76,15 @@ BEGIN
             ADD CONSTRAINT chk_profiles_gender
             CHECK (gender IN ('male', 'female', 'other', 'prefer_not_to_say'));
     END IF;
+
+    -- DAT-016: applyProfileMetadata always writes an object.
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_profiles_metadata_object'
+    ) THEN
+        ALTER TABLE profiles
+            ADD CONSTRAINT chk_profiles_metadata_object
+            CHECK (jsonb_typeof(metadata) = 'object');
+    END IF;
 END$$;
 
 -- ADD INDEXES

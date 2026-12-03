@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS user_identities (
             )
         ),
     created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- DAT-016: copied from the issuing identity provider's provider.
+    CONSTRAINT chk_user_identities_provider CHECK (provider IN ('maintainerd', 'cognito', 'auth0', 'google', 'facebook', 'github', 'gitlab', 'microsoft', 'linkedin', 'twitter', 'saml'))
 );
 
 -- ADD CONSTRAINTS

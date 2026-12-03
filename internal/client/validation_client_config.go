@@ -67,6 +67,11 @@ func clientConfigMap(value any) (map[string]any, error) {
 		// setting inside it is silently ignored.
 		return nil, fmt.Errorf("config must be a JSON object")
 	}
+	if raw == nil {
+		// A literal null decodes without error; chk_clients_config_object
+		// would reject it at write time (DAT-016).
+		return nil, fmt.Errorf("config must be a JSON object")
+	}
 	return raw, nil
 }
 

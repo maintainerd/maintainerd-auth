@@ -18,7 +18,16 @@ CREATE TABLE IF NOT EXISTS oauth_token_exchanges (
     scope                       TEXT[]       NOT NULL DEFAULT '{}',
     ip_address                  INET,
     created_at                  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT chk_oauth_token_exchanges_type CHECK (exchange_type IN ('impersonation', 'delegation'))
+    CONSTRAINT chk_oauth_token_exchanges_type CHECK (exchange_type IN ('impersonation', 'delegation')),
+    -- DAT-016: RFC 8693 token type URIs the exchange accepts.
+    CONSTRAINT chk_oauth_token_exchanges_subject_token_type CHECK (subject_token_type IN (
+        'urn:ietf:params:oauth:token-type:access_token', 'urn:ietf:params:oauth:token-type:refresh_token',
+        'urn:ietf:params:oauth:token-type:id_token', 'urn:ietf:params:oauth:token-type:jwt'
+    )),
+    CONSTRAINT chk_oauth_token_exchanges_requested_token_type CHECK (requested_token_type IN (
+        'urn:ietf:params:oauth:token-type:access_token', 'urn:ietf:params:oauth:token-type:refresh_token',
+        'urn:ietf:params:oauth:token-type:id_token', 'urn:ietf:params:oauth:token-type:jwt'
+    ))
 );
 CREATE INDEX IF NOT EXISTS idx_oauth_token_exchanges_tenant_created
     ON oauth_token_exchanges (tenant_id, created_at DESC);

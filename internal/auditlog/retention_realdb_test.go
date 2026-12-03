@@ -54,9 +54,9 @@ func TestPurgeExpiredHistory_RealDB(t *testing.T) {
 		id(`INSERT INTO management_audit_log (tenant_id, action, resource_type, resource_id, created_at)
 			VALUES (?, 'update', 'policy', 'p', ?) RETURNING tenant_id`, tid, at)
 		id(`INSERT INTO security_settings_audit (security_settings_audit_uuid, tenant_id, security_setting_id, change_type, created_at)
-			VALUES (gen_random_uuid(), ?, ?, 'mfa', ?) RETURNING tenant_id`, tid, sid, at)
+			VALUES (gen_random_uuid(), ?, ?, 'update_mfa_config', ?) RETURNING tenant_id`, tid, sid, at)
 		id(`INSERT INTO oauth_token_exchanges (tenant_id, actor_client_id, subject_token_type, requested_token_type, exchange_type, created_at)
-			VALUES (?, ?, 'a', 'b', 'delegation', ?) RETURNING tenant_id`, tid, cid, at)
+			VALUES (?, ?, 'urn:ietf:params:oauth:token-type:jwt', 'urn:ietf:params:oauth:token-type:access_token', 'delegation', ?) RETURNING tenant_id`, tid, cid, at)
 		id(`INSERT INTO policy_version_history (tenant_id, policy_id, version_number, name, policy_version, snapshot_at)
 			VALUES (?, ?, (SELECT COALESCE(MAX(version_number), 0) + 1 FROM policy_version_history WHERE policy_id = ?), 'p', '1', ?) RETURNING tenant_id`, tid, pid, pid, at)
 	}

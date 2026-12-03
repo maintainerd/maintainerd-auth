@@ -26,7 +26,9 @@ CREATE TABLE IF NOT EXISTS oauth_par_requests (
     expires_at             TIMESTAMPTZ  NOT NULL,
     created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
-    CONSTRAINT chk_oauth_par_code_challenge_method CHECK (code_challenge_method IN ('S256'))
+    CONSTRAINT chk_oauth_par_code_challenge_method CHECK (code_challenge_method IN ('S256')),
+    -- DAT-016: only the authorization code flow is supported.
+    CONSTRAINT chk_oauth_par_requests_response_type CHECK (response_type IN ('code'))
 );
 
 -- ADD CONSTRAINTS (FOREIGN KEYS)

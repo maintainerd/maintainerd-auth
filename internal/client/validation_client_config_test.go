@@ -32,6 +32,7 @@ func TestValidateClientConfig_RejectsNonObject(t *testing.T) {
 		datatypes.JSON(`{"grant_types":`),
 		datatypes.JSON(`["authorization_code"]`),
 		datatypes.JSON(`"a string"`),
+		datatypes.JSON(`null`), // DAT-016: chk_clients_config_object rejects it
 	} {
 		err := validateClientConfig(config)
 		require.Error(t, err, string(config))

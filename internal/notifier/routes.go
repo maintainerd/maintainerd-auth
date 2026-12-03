@@ -23,7 +23,7 @@ func EmailConfigRoute(
 			Get("/", emailConfigHandler.Get)
 		r.With(middleware.PermissionMiddleware([]string{"email-config:read"})).
 			Get("/status", emailConfigHandler.Status)
-		r.With(middleware.PermissionMiddleware([]string{"email-config:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"email-config:update"}), middleware.RequireStepUp).
 			Put("/", emailConfigHandler.Update)
 	})
 }
@@ -45,7 +45,7 @@ func SMSConfigRoute(
 			Get("/", smsConfigHandler.Get)
 		r.With(middleware.PermissionMiddleware([]string{"sms-config:read"})).
 			Get("/status", smsConfigHandler.Status)
-		r.With(middleware.PermissionMiddleware([]string{"sms-config:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"sms-config:update"}), middleware.RequireStepUp).
 			Put("/", smsConfigHandler.Update)
 	})
 }

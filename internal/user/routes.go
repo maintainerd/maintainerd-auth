@@ -317,7 +317,7 @@ func UserRoute(
 			Get("/{user_uuid}", userHandler.GetUser)
 
 		// Create user
-		r.With(middleware.PermissionMiddleware([]string{"user:create"})).
+		r.With(middleware.PermissionMiddleware([]string{"user:create"}), middleware.RequireStepUp).
 			Post("/", userHandler.CreateUser)
 
 		// Update user.
@@ -437,7 +437,7 @@ func UserRoute(
 			Get("/{user_uuid}/profiles", profileHandler.AdminGetAllProfiles)
 
 		// Create new profile for a user
-		r.With(middleware.PermissionMiddleware([]string{"user:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"user:update"}), middleware.RequireStepUp).
 			Post("/{user_uuid}/profiles", profileHandler.AdminCreateProfile)
 
 		// Get specific profile by UUID
@@ -445,12 +445,12 @@ func UserRoute(
 			Get("/{user_uuid}/profiles/{profile_uuid}", profileHandler.AdminGetProfile)
 
 		// Update specific profile by UUID
-		r.With(middleware.PermissionMiddleware([]string{"user:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"user:update"}), middleware.RequireStepUp).
 			Put("/{user_uuid}/profiles/{profile_uuid}", profileHandler.AdminUpdateProfile)
 
 		// Set specific profile as default (admin)
 		// Delete specific profile by UUID
-		r.With(middleware.PermissionMiddleware([]string{"user:delete"})).
+		r.With(middleware.PermissionMiddleware([]string{"user:delete"}), middleware.RequireStepUp).
 			Delete("/{user_uuid}/profiles/{profile_uuid}", profileHandler.AdminDeleteProfile)
 	})
 }

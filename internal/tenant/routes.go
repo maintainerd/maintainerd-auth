@@ -49,7 +49,7 @@ func TenantRoute(
 		r.With(middleware.PermissionMiddleware([]string{"tenant:read"})).
 			Get("/{tenant_uuid}", tenantHandler.GetByUUID)
 
-		r.With(middleware.PermissionMiddleware([]string{"tenant:create"})).
+		r.With(middleware.PermissionMiddleware([]string{"tenant:create"}), middleware.RequireStepUp).
 			Post("/", tenantHandler.Create)
 
 		// Step-up here too, not only on /status: TenantUpdateRequestDTO carries a

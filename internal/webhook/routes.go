@@ -46,11 +46,11 @@ func WebhookEndpointRoute(
 			Put("/{webhook_endpoint_uuid}", webhookEndpointHandler.Update)
 
 		// Delete webhook endpoint
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:delete"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:delete"}), middleware.RequireStepUp).
 			Delete("/{webhook_endpoint_uuid}", webhookEndpointHandler.Delete)
 
 		// Update webhook endpoint status
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"}), middleware.RequireStepUp).
 			Patch("/{webhook_endpoint_uuid}/status", webhookEndpointHandler.UpdateStatus)
 
 		// Manage endpoint subscriptions
@@ -73,7 +73,7 @@ func WebhookEndpointRoute(
 		r.Use(middleware.UserContextMiddleware(userService, appCache))
 		r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"}), middleware.RequireStepUp).
 			Post("/", replayHandler.ReplayDelivery)
 	})
 }

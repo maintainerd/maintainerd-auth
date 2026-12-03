@@ -38,7 +38,7 @@ func InviteRoute(
 			Post("/{invite_uuid}/resend", inviteHandler.Resend)
 
 		// Revoke a pending invitation.
-		r.With(middleware.PermissionMiddleware([]string{"user:invite"})).
+		r.With(middleware.PermissionMiddleware([]string{"user:invite"}), middleware.RequireStepUp).
 			Delete("/{invite_uuid}", inviteHandler.Revoke)
 	})
 }

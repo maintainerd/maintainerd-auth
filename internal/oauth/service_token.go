@@ -957,6 +957,11 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 		if nbf, ok := claims["nbf"].(float64); ok {
 			resp.Nbf = int64(nbf)
 		}
+		if cnf, ok := claims["cnf"].(map[string]any); ok {
+			resp.Cnf = cnf
+		}
+		resp.TenantID, _ = claims["tenant_id"].(string)
+		resp.Permissions = amrClaimValues(claims["permissions"])
 
 		span.SetStatus(codes.Ok, "")
 		return resp, nil

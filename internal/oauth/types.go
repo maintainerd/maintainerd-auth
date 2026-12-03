@@ -200,6 +200,11 @@ type OAuthIntrospectResponseDTO struct {
 	Aud       string `json:"aud,omitempty"`
 	Iss       string `json:"iss,omitempty"`
 	Jti       string `json:"jti,omitempty"`
+	// TOK-007: what a resource server needs to authorize the call — the DPoP
+	// binding (RFC 9449 §6.2), the tenant and the API permissions.
+	Cnf         map[string]any `json:"cnf,omitempty"`
+	TenantID    string         `json:"tenant_id,omitempty"`
+	Permissions []string       `json:"permissions,omitempty"`
 }
 
 // Discovery / Well-Known (RFC 8414)
@@ -214,6 +219,8 @@ type OAuthDiscoveryResponseDTO struct {
 	JwksURI               string `json:"jwks_uri"`
 	RevocationEndpoint    string `json:"revocation_endpoint"`
 	IntrospectionEndpoint string `json:"introspection_endpoint,omitempty"`
+	// A public client cannot introspect (TOK-007), so "none" is not listed.
+	IntrospectionEndpointAuthMethods []string `json:"introspection_endpoint_auth_methods_supported,omitempty"`
 	// The endpoints below are all reachable on the public host and were simply
 	// missing from the OIDC document even though the RFC 8414 document listed
 	// them. An RP doing conformant OIDC discovery could not find RP-initiated
@@ -310,6 +317,7 @@ type OAuthAuthorizationServerMetadataDTO struct {
 	// omitempty for the same reason as on the OIDC document: introspection is
 	// control-plane only and is not reachable on the public host.
 	IntrospectionEndpoint             string   `json:"introspection_endpoint,omitempty"`
+	IntrospectionEndpointAuthMethods  []string `json:"introspection_endpoint_auth_methods_supported,omitempty"`
 	PAREndpoint                       string   `json:"pushed_authorization_request_endpoint,omitempty"`
 	DeviceAuthorizationEndpoint       string   `json:"device_authorization_endpoint,omitempty"`
 	RegistrationEndpoint              string   `json:"registration_endpoint,omitempty"`

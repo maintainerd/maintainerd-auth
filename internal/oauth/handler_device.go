@@ -6,6 +6,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // OAuthDeviceHandler handles the Device Authorization Grant (RFC 8628).
@@ -54,10 +55,11 @@ func (h *OAuthDeviceHandler) Authorize(w http.ResponseWriter, r *http.Request) {
 // VerifyUserCode handles POST /oauth/device (authenticated user submits user_code).
 func (h *OAuthDeviceHandler) VerifyUserCode(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
+	tenant := tenancy.FromContext(r.Context())
 	// The tenant is part of the authorization decision (see authorizeDeviceActor),
 	// so a caller whose tenant could not be resolved is refused rather than
 	// defaulted.
-	if auth.User == nil || auth.Tenant == nil {
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
@@ -77,7 +79,7 @@ func (h *OAuthDeviceHandler) VerifyUserCode(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if oerr := h.deviceService.VerifyUserCode(r.Context(), req, user.UserID, auth.Tenant.TenantID); oerr != nil {
+	if oerr := h.deviceService.VerifyUserCode(r.Context(), req, user.UserID, tenant.TenantID); oerr != nil {
 		oerr.WriteJSON(w)
 		return
 	}
@@ -113,7 +115,8 @@ func (h *OAuthDeviceHandler) ExchangeDeviceToken(w http.ResponseWriter, r *http.
 // DenyUserCode handles POST /oauth/device/deny (authenticated user denies the request).
 func (h *OAuthDeviceHandler) DenyUserCode(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
@@ -133,7 +136,7 @@ func (h *OAuthDeviceHandler) DenyUserCode(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if oerr := h.deviceService.DenyUserCode(r.Context(), req, user.UserID, auth.Tenant.TenantID); oerr != nil {
+	if oerr := h.deviceService.DenyUserCode(r.Context(), req, user.UserID, tenant.TenantID); oerr != nil {
 		oerr.WriteJSON(w)
 		return
 	}

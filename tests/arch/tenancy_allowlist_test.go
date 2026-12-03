@@ -11,14 +11,6 @@ const (
 // MTN-005 R1: handler functions that still read the auth context's Tenant.
 var handlerAuthTenantAllowList = []string{
 	"internal/authn/handler_account_link.go: Confirm",
-	"internal/oauth/handler_authorize.go: Authorize",
-	"internal/oauth/handler_authorize.go: ContinueAuthorize",
-	"internal/oauth/handler_callback.go: BrokerResume",
-	"internal/oauth/handler_ciba.go: ApproveRequest",
-	"internal/oauth/handler_ciba.go: DenyRequest",
-	"internal/oauth/handler_device.go: DenyUserCode",
-	"internal/oauth/handler_device.go: VerifyUserCode",
-	"internal/oauth/handler_register.go: registrationTenantID",
 	"internal/tenant/handler_setting.go: GetAuditConfig",
 	"internal/tenant/handler_setting.go: GetMaintenanceConfig",
 	"internal/tenant/handler_setting.go: GetRateLimitConfig",
@@ -212,7 +204,6 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/oauth/repository_oauth_dpop_nonce.go: oauthDPoPNonceRepository.SaveNonce", pending},
 	{"internal/oauth/repository_oauth_token_exchange.go: oauthTokenExchangeRepository.Record", pending},
 	{"internal/oauth/repository_oauth_token_revocation.go: oauthTokenRevocationRepository.DeleteExpired", pending},
-	{"internal/oauth/repository_oauth_token_revocation.go: oauthTokenRevocationRepository.IsRevoked", pending},
 	{"internal/oauth/repository_oauth_token_revocation.go: oauthTokenRevocationRepository.Revoke", pending},
 	{"internal/oauth/repository_par_request.go: oauthPARRequestRepository.DeleteExpired", pending},
 	{"internal/oauth/repository_par_request.go: oauthPARRequestRepository.FindByRequestURIHash", pending},

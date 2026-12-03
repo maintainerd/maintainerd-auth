@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // OAuthRegisterHandler handles Dynamic Client Registration (RFC 7591).
@@ -81,8 +82,9 @@ func (h *OAuthRegisterHandler) Read(w http.ResponseWriter, r *http.Request) {
 // query-parameter tenant would let any caller register a client into any tenant.
 func registrationTenantID(r *http.Request) (int64, bool) {
 	auth := middleware.AuthFromRequest(r)
-	if auth.User == nil || auth.Tenant == nil || auth.Tenant.TenantID <= 0 {
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil || tenant.TenantID <= 0 {
 		return 0, false
 	}
-	return auth.Tenant.TenantID, true
+	return tenant.TenantID, true
 }

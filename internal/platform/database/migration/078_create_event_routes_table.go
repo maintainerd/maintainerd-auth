@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS event_routes (
     enabled             BOOLEAN NOT NULL DEFAULT true,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (tenant_id, event_type_id, channel)
+    UNIQUE (tenant_id, event_type_id, channel),
+    -- RabbitMQ is the only route channel (DAT-016).
+    CONSTRAINT chk_event_routes_channel CHECK (channel IN ('rabbitmq'))
 );
 
 -- ADD CONSTRAINTS

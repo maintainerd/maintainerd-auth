@@ -71,7 +71,8 @@ func RequireFirstPartyClient(resolver FirstPartyClientResolver) func(http.Handle
 				next.ServeHTTP(w, r)
 				return
 			}
-			if err := enforceDPoPBinding(r, scheme, token, rawClaims); err != nil {
+			r, err = enforceDPoPBinding(r, scheme, token, rawClaims)
+			if err != nil {
 				next.ServeHTTP(w, r)
 				return
 			}

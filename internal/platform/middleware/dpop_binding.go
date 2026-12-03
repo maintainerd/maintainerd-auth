@@ -96,27 +96,38 @@ func tokenConfirmationThumbprint(rawClaims map[string]any) string {
 // recognized at all, so a correctly behaving client could not authenticate.
 //
 // A token with no cnf claim is unconstrained and keeps plain bearer semantics.
-func enforceDPoPBinding(r *http.Request, scheme, token string, rawClaims map[string]any) error {
+//
+// Several layers check the token on one request (MultiIssuerAuthMiddleware, a
+// client gate, then JWTAuthMiddleware), but a proof is single-use: the
+// validator records its jti. So the first successful check verifies and
+// consumes it and returns r marked with that (proof, token) pair; a later layer
+// handed the marked request accepts the same pair without asking the validator
+// again. A proof replayed on another request carries no marker and is refused.
+func enforceDPoPBinding(r *http.Request, scheme, token string, rawClaims map[string]any) (*http.Request, error) {
 	jkt := tokenConfirmationThumbprint(rawClaims)
 	if jkt == "" {
-		return nil
+		return r, nil
 	}
 
 	// §7.1: a sender-constrained token MUST be presented with the DPoP scheme.
 	// Accepting it under Bearer (or from a cookie, which carries no scheme) would
 	// let a stolen token be replayed without the key.
 	if !strings.EqualFold(scheme, "dpop") {
-		return errDPoPRequired
+		return r, errDPoPRequired
 	}
 
 	proof := r.Header.Get("DPoP")
 	if strings.TrimSpace(proof) == "" {
-		return errDPoPRequired
+		return r, errDPoPRequired
+	}
+	verified := dpopVerified{proof: proof, token: token}
+	if v, ok := r.Context().Value(dpopVerifiedKey{}).(dpopVerified); ok && v == verified {
+		return r, nil
 	}
 	if dpopBindingValidator == nil {
 		// Fail closed: with no validator wired there is no way to check the binding,
 		// and accepting the token anyway would silently reduce it to a bearer token.
-		return errDPoPRequired
+		return r, errDPoPRequired
 	}
 
 	requestURL := r.URL.String()
@@ -124,8 +135,17 @@ func enforceDPoPBinding(r *http.Request, scheme, token string, rawClaims map[str
 		requestURL = dpopRequestURL(r)
 	}
 
-	return dpopBindingValidator(r.Context(), proof, r.Method, requestURL, token, jkt)
+	if err := dpopBindingValidator(r.Context(), proof, r.Method, requestURL, token, jkt); err != nil {
+		return r, err
+	}
+	return r.WithContext(context.WithValue(r.Context(), dpopVerifiedKey{}, verified)), nil
 }
+
+// dpopVerifiedKey marks a request whose DPoP proof was already verified (and
+// its jti consumed) for the given token by an earlier middleware layer.
+type dpopVerifiedKey struct{}
+
+type dpopVerified struct{ proof, token string }
 
 // IsSenderConstrainedToken reports whether an access token is bound to a DPoP key.
 //

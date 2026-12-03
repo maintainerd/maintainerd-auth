@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -46,7 +47,7 @@ func TestEnforceDPoPBinding_RejectsBoundTokenPresentedAsBearer(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	err := enforceDPoPBinding(r, "bearer", "token", boundClaims())
+	err := bindErr(enforceDPoPBinding(r, "bearer", "token", boundClaims()))
 	require.Error(t, err)
 	assert.ErrorIs(t, err, errDPoPRequired)
 	assert.False(t, called, "the proof must not even be consulted under the wrong scheme")
@@ -62,7 +63,7 @@ func TestEnforceDPoPBinding_RejectsBoundTokenFromCookie(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	require.ErrorIs(t, enforceDPoPBinding(r, "cookie", "token", boundClaims()), errDPoPRequired)
+	require.ErrorIs(t, bindErr(enforceDPoPBinding(r, "cookie", "token", boundClaims())), errDPoPRequired)
 }
 
 func TestEnforceDPoPBinding_RejectsBoundTokenWithNoProof(t *testing.T) {
@@ -72,10 +73,10 @@ func TestEnforceDPoPBinding_RejectsBoundTokenWithNoProof(t *testing.T) {
 	}, nil)
 
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
-	require.ErrorIs(t, enforceDPoPBinding(r, "dpop", "token", boundClaims()), errDPoPRequired)
+	require.ErrorIs(t, bindErr(enforceDPoPBinding(r, "dpop", "token", boundClaims())), errDPoPRequired)
 
 	r.Header.Set("DPoP", "   ")
-	require.ErrorIs(t, enforceDPoPBinding(r, "dpop", "token", boundClaims()), errDPoPRequired)
+	require.ErrorIs(t, bindErr(enforceDPoPBinding(r, "dpop", "token", boundClaims())), errDPoPRequired)
 }
 
 // With no validator wired there is no way to check the binding. Accepting the token
@@ -86,7 +87,7 @@ func TestEnforceDPoPBinding_FailsClosedWithoutAValidator(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	require.ErrorIs(t, enforceDPoPBinding(r, "dpop", "token", boundClaims()), errDPoPRequired)
+	require.ErrorIs(t, bindErr(enforceDPoPBinding(r, "dpop", "token", boundClaims())), errDPoPRequired)
 }
 
 func TestEnforceDPoPBinding_PassesTheRequestDetailsToTheValidator(t *testing.T) {
@@ -105,7 +106,7 @@ func TestEnforceDPoPBinding_PassesTheRequestDetailsToTheValidator(t *testing.T) 
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/users?page=2", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	require.NoError(t, enforceDPoPBinding(r, "DPoP", "the-token", boundClaims()))
+	require.NoError(t, bindErr(enforceDPoPBinding(r, "DPoP", "the-token", boundClaims())))
 	assert.Equal(t, "a-proof", gotProof)
 	assert.Equal(t, http.MethodPost, gotMethod)
 	assert.Equal(t, "https://auth.example.com/api/v1/users", gotURL)
@@ -123,7 +124,7 @@ func TestEnforceDPoPBinding_PropagatesAValidationFailure(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	r.Header.Set("DPoP", "a-proof")
 
-	err := enforceDPoPBinding(r, "dpop", "token", boundClaims())
+	err := bindErr(enforceDPoPBinding(r, "dpop", "token", boundClaims()))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "does not match token binding")
 }
@@ -139,8 +140,76 @@ func TestEnforceDPoPBinding_UnboundTokenIsUnaffected(t *testing.T) {
 	unbound := map[string]any{"sub": "user-1"}
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 
-	assert.NoError(t, enforceDPoPBinding(r, "bearer", "token", unbound))
-	assert.NoError(t, enforceDPoPBinding(r, "cookie", "token", unbound))
+	assert.NoError(t, bindErr(enforceDPoPBinding(r, "bearer", "token", unbound)))
+	assert.NoError(t, bindErr(enforceDPoPBinding(r, "cookie", "token", unbound)))
+}
+
+func bindErr(_ *http.Request, err error) error { return err }
+
+// Several layers check the token on one public request (MultiIssuer, then
+// JWTAuthMiddleware). The proof is single-use, so the second layer must not
+// re-submit it to the validator (which would see a replay), while the same
+// proof sent on a NEW request must still be refused as a replay.
+func TestEnforceDPoPBinding_OneVerificationPerRequestAndReplayStillRefused(t *testing.T) {
+	resetDPoPBinding(t)
+	seen := map[string]bool{}
+	calls := 0
+	ConfigureDPoPBinding(func(_ context.Context, proof, _, _, _, _ string) error {
+		calls++
+		if seen[proof] {
+			return errors.New("DPoP proof JTI has already been used")
+		}
+		seen[proof] = true
+		return nil
+	}, nil)
+
+	newReq := func() *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/oauth/userinfo", nil)
+		r.Header.Set("DPoP", "proof-1")
+		return r
+	}
+
+	r, err := enforceDPoPBinding(newReq(), "dpop", "tok", boundClaims())
+	require.NoError(t, err)
+	_, err = enforceDPoPBinding(r, "dpop", "tok", boundClaims())
+	require.NoError(t, err, "a later layer on the same request accepts the proof already verified")
+	assert.Equal(t, 1, calls, "the proof is verified and consumed exactly once per request")
+
+	_, err = enforceDPoPBinding(r, "dpop", "other-tok", boundClaims())
+	require.Error(t, err, "the marker covers only the token it was verified with")
+
+	_, err = enforceDPoPBinding(newReq(), "dpop", "tok", boundClaims())
+	require.Error(t, err, "a replayed proof on a new request is refused")
+}
+
+// The public router runs MultiIssuerAuthMiddleware and then JWTAuthMiddleware
+// on one request; with a single-use proof both must accept it.
+func TestMultiIssuerThenJWTAuth_AcceptsOneDPoPProof(t *testing.T) {
+	initTestJWTKeys(t)
+	resetDPoPBinding(t)
+	seen := map[string]bool{}
+	ConfigureDPoPBinding(func(_ context.Context, proof, _, _, _, _ string) error {
+		if seen[proof] {
+			return errors.New("DPoP proof JTI has already been used")
+		}
+		seen[proof] = true
+		return nil
+	}, nil)
+	bound, err := jwt.GenerateAccessTokenWithOptions("user-1", "openid", "https://auth.example.com",
+		"my-client", "my-client", "provider-1", &jwt.AccessTokenOptions{DPoPThumbprint: "thumb-abc"})
+	require.NoError(t, err)
+	h := MultiIssuerAuthMiddleware(nil, nil, nil, nil)(JWTAuthMiddleware(okHandler()))
+
+	call := func() int {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/oauth/userinfo", nil)
+		r.Header.Set("Authorization", "DPoP "+bound)
+		r.Header.Set("DPoP", "proof-1")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	assert.Equal(t, http.StatusOK, call())
+	assert.Equal(t, http.StatusUnauthorized, call(), "a replayed proof is refused")
 }
 
 // Guards against the failure mode this fix actually had: the binding was enforced on

@@ -48,7 +48,8 @@ func RequireManagementClient(resolver ManagementClientResolver) func(http.Handle
 			// A bound token without a valid proof must not be treated as a valid JWT
 			// for the management-client decision; the per-route JWT middleware will
 			// produce the canonical 401.
-			if err := enforceDPoPBinding(r, scheme, token, rawClaims); err != nil {
+			r, err = enforceDPoPBinding(r, scheme, token, rawClaims)
+			if err != nil {
 				next.ServeHTTP(w, r)
 				return
 			}

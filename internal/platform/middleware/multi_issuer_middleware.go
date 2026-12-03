@@ -125,7 +125,8 @@ func MultiIssuerAuthMiddleware(
 				}
 				// A token bound to a DPoP key needs its proof here too, or this path
 				// becomes the way around the binding.
-				if bindErr := enforceDPoPBinding(r, scheme, rawToken, claims); bindErr != nil {
+				r, bindErr := enforceDPoPBinding(r, scheme, rawToken, claims)
+				if bindErr != nil {
 					writeInvalidToken(w, r, "dpop", bindErr)
 					return
 				}

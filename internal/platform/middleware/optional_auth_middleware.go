@@ -71,7 +71,8 @@ func OptionalUserContextMiddleware(userProvider UserContextProvider, appCache *c
 			// A sender-constrained token presented without a valid proof is not a
 			// session. Treating it as one here would reinstate exactly the bypass the
 			// binding exists to close, on every session-aware endpoint.
-			if err := enforceDPoPBinding(r, scheme, token, rawClaims); err != nil {
+			r, err = enforceDPoPBinding(r, scheme, token, rawClaims)
+			if err != nil {
 				next.ServeHTTP(w, r)
 				return
 			}

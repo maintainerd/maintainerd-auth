@@ -12,6 +12,7 @@ type mockTenantRepo struct {
 	findAllFn         func(preloads ...string) ([]Tenant, error)
 	findByUUIDFn      func(id any, preloads ...string) (*Tenant, error)
 	findByIDFn        func(id any, preloads ...string) (*Tenant, error)
+	updateByIDFn      func(id, data any) (*Tenant, error)
 	findByNameFn      func(name string) (*Tenant, error)
 	findSystemFn      func() (*Tenant, error)
 	findPaginatedFn   func(filter TenantRepositoryGetFilter) (*PaginationResult[Tenant], error)
@@ -51,8 +52,13 @@ func (m *mockTenantRepo) FindByID(id any, p ...string) (*Tenant, error) {
 	tenantID, _ := id.(int64)
 	return &Tenant{TenantID: tenantID}, nil
 }
-func (m *mockTenantRepo) UpdateByUUID(id, data any) (*Tenant, error)      { return nil, nil }
-func (m *mockTenantRepo) UpdateByID(id, data any) (*Tenant, error)        { return nil, nil }
+func (m *mockTenantRepo) UpdateByUUID(id, data any) (*Tenant, error) { return nil, nil }
+func (m *mockTenantRepo) UpdateByID(id, data any) (*Tenant, error) {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(id, data)
+	}
+	return nil, nil
+}
 func (m *mockTenantRepo) DeleteByID(id any) error                         { return nil }
 func (m *mockTenantRepo) SetSystemStatusByUUID(_ uuid.UUID, _ bool) error { return nil }
 func (m *mockTenantRepo) AnyExists() (bool, error)                        { return false, nil }

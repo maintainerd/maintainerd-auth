@@ -676,7 +676,7 @@ func TestTenantService_Update(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
 				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "old", Status: "active"}, nil
 			},
-			createOrUpdateFn: func(_ *Tenant) (*Tenant, error) { return nil, errors.New("save err") },
+			updateByIDFn: func(_, _ any) (*Tenant, error) { return nil, errors.New("save err") },
 		}
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
@@ -687,6 +687,34 @@ func TestTenantService_Update(t *testing.T) {
 		assert.Contains(t, err.Error(), "save err")
 	})
 
+	// DAT-013: the edit must not write back the status it read; a concurrent
+	// suspension would otherwise be undone.
+	t.Run("writes only name, display name and description", func(t *testing.T) {
+		var got any
+		repo := &mockTenantRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+				return &Tenant{TenantID: 9, TenantUUID: tenantUUID, Name: "old", Status: "active"}, nil
+			},
+			createOrUpdateFn: func(*Tenant) (*Tenant, error) {
+				t.Fatal("a tenant edit must not save the whole row")
+				return nil, nil
+			},
+			updateByIDFn: func(id, data any) (*Tenant, error) {
+				assert.Equal(t, int64(9), id)
+				got = data
+				return nil, nil
+			},
+		}
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		res, err := svc.Update(context.Background(), tenantUUID, "old", "New", "desc", "active")
+		require.NoError(t, err)
+		assert.Equal(t, "New", res.DisplayName)
+		assert.Equal(t, map[string]any{"name": "old", "display_name": "New", "description": "desc"}, got)
+	})
+
 	// TEN-007: gRPC UpdateTenant carries a status but no human-actor gate, so
 	// Update must refuse a lifecycle change; SetStatusByUUID owns it.
 	t.Run("status change is refused", func(t *testing.T) {
@@ -694,7 +722,7 @@ func TestTenantService_Update(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
 				return &Tenant{TenantID: 1, TenantUUID: tenantUUID, Name: "acme", Status: "active"}, nil
 			},
-			createOrUpdateFn: func(_ *Tenant) (*Tenant, error) {
+			updateByIDFn: func(_, _ any) (*Tenant, error) {
 				t.Fatal("tenant must not be saved")
 				return nil, nil
 			},
@@ -991,8 +1019,8 @@ func TestTenantService_SystemTenantImmutable(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			saved := false
 			repo := &mockTenantRepo{
-				findByUUIDFn:     func(_ any, _ ...string) (*Tenant, error) { return systemTenant(), nil },
-				createOrUpdateFn: func(tn *Tenant) (*Tenant, error) { saved = true; return tn, nil },
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return systemTenant(), nil },
+				updateByIDFn: func(_, _ any) (*Tenant, error) { saved = true; return nil, nil },
 			}
 			db, mock := newMockGormDB(t)
 			mock.ExpectBegin()

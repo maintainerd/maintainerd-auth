@@ -215,6 +215,22 @@ func (r *idpClientRepo) FindByClientIDAndIdentityProvider(clientID, identityProv
 	return &c, nil
 }
 
+func (r *idpClientRepo) FindTokenExchangeGrant(clientID, identityProviderIdentifier string) (*idp.TokenExchangeGrant, error) {
+	var g idp.TokenExchangeGrant
+	err := r.DB().Table("clients").
+		Select("client_identity_providers.allow_token_exchange, clients.token_endpoint_auth_method, clients.secret_hash, clients.previous_secret_hash, clients.previous_secret_expires_at").
+		Joins("JOIN client_identity_providers ON client_identity_providers.client_id = clients.client_id").
+		Joins("JOIN identity_providers ON identity_providers.identity_provider_id = client_identity_providers.identity_provider_id").
+		Where("clients.identifier = ? AND clients.status = ? AND clients.deleted_at IS NULL", clientID, shared.StatusActive).
+		Where("identity_providers.identifier = ? AND identity_providers.deleted_at IS NULL", identityProviderIdentifier).
+		Where("client_identity_providers.enabled = TRUE AND client_identity_providers.deleted_at IS NULL").
+		Take(&g).Error
+	if err != nil {
+		return nil, firstOrNil(err)
+	}
+	return &g, nil
+}
+
 type idpUserRoleRepo struct {
 	*database.BaseRepository[idp.UserRole]
 }

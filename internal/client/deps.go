@@ -227,6 +227,7 @@ type ClientIdentityProviderServiceDataResult struct {
 	IdentityProvider           IdentityProviderServiceDataResult
 	IsDefault                  bool
 	Enabled                    bool
+	AllowTokenExchange         bool
 	DisplayOrder               int
 	CreatedAt                  time.Time
 	UpdatedAt                  time.Time

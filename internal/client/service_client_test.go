@@ -2892,7 +2892,7 @@ func TestClientService_UpdateConnection(t *testing.T) {
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return nil, nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
-		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), actorUUID)
+		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), nil, actorUUID)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -2907,7 +2907,7 @@ func TestClientService_UpdateConnection(t *testing.T) {
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return clientID10(), nil }}
 		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
-		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), actorUUID)
+		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), nil, actorUUID)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -2923,7 +2923,7 @@ func TestClientService_UpdateConnection(t *testing.T) {
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return &Client{ClientID: 1, TenantID: 1}, nil }}
 		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
-		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), actorUUID)
+		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), nil, actorUUID)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -2940,7 +2940,7 @@ func TestClientService_UpdateConnection(t *testing.T) {
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return clientID10(), nil }}
 		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
-		result, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(5), actorUUID)
+		result, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(5), nil, actorUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -3512,7 +3512,7 @@ func TestClientService_UpdateConnection_SystemClientKeepsBuiltInDefault(t *testi
 	userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return actorUser(1), nil }}
 	svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 
-	_, err := svc.UpdateConnection(context.Background(), uuid.New(), 1, uuid.New(), boolPtrTest(true), nil, nil, uuid.New())
+	_, err := svc.UpdateConnection(context.Background(), uuid.New(), 1, uuid.New(), boolPtrTest(true), nil, nil, nil, uuid.New())
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "built-in identity provider must remain the default")

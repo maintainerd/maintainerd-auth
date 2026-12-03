@@ -2653,7 +2653,7 @@ paths:
       tags: [Clients]
       summary: Update Connection (Client)
       operationId: clientClientUpdateConnection
-      description: Requires a step-up (acr 2) session.
+      description: Requires a step-up (acr 2) session. Body fields are optional (omitted = unchanged) — `is_default`, `enabled`, `display_order`, `allow_token_exchange` (this client may exchange the provider's tokens at `/federation/token`).
       responses:
         '2XX':
           description: Success
@@ -5423,6 +5423,11 @@ paths:
       tags: [Identity Providers]
       summary: Exchange External Token (Federation)
       operationId: idpFederationExchangeExternalToken
+      description: >-
+        Body `{provider_identifier, external_token, client_id, client_secret?, audience?, resource?}`.
+        The provider must allow token exchange and the client's connection to it must set
+        `allow_token_exchange`; a confidential client authenticates with its secret
+        (`client_secret` or HTTP Basic).
       security: []
       responses:
         '2XX':

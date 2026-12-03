@@ -42,6 +42,15 @@ func (h *FederationHandler) ExchangeExternalToken(w http.ResponseWriter, r *http
 		resp.ValidationError(w, err)
 		return
 	}
+	// client_secret_basic, as at the OAuth token endpoint (IDP-015).
+	if id, secret, ok := r.BasicAuth(); ok {
+		if req.ClientID == "" {
+			req.ClientID = id
+		}
+		if id == req.ClientID && req.ClientSecret == "" {
+			req.ClientSecret = secret
+		}
+	}
 	if req.ProviderIdentifier == "" || req.ExternalToken == "" || req.ClientID == "" {
 		resp.Error(w, http.StatusBadRequest, "provider_identifier, external_token and client_id are required")
 		return

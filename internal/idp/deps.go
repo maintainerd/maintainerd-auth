@@ -107,6 +107,16 @@ type Client struct {
 
 func (Client) TableName() string { return "clients" }
 
+// TokenExchangeGrant is a client's permission to use /federation/token with
+// one provider, plus what it needs to authenticate there (IDP-015).
+type TokenExchangeGrant struct {
+	AllowTokenExchange      bool       `gorm:"column:allow_token_exchange"`
+	TokenEndpointAuthMethod string     `gorm:"column:token_endpoint_auth_method"`
+	SecretHash              *string    `gorm:"column:secret_hash"`
+	PreviousSecretHash      *string    `gorm:"column:previous_secret_hash"`
+	PreviousSecretExpiresAt *time.Time `gorm:"column:previous_secret_expires_at"`
+}
+
 type Role struct {
 	RoleID      int64
 	RoleUUID    uuid.UUID
@@ -261,6 +271,10 @@ type ClientRepository interface {
 	FindByUUID(uuid any, preloads ...string) (*Client, error)
 	FindByID(id any, preloads ...string) (*Client, error)
 	FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error)
+	// FindTokenExchangeGrant reports whether the client may exchange the
+	// provider's tokens at /federation/token, and how it authenticates (IDP-015).
+	// nil when the client is not connected to the provider.
+	FindTokenExchangeGrant(clientID, identityProviderIdentifier string) (*TokenExchangeGrant, error)
 	// FindRedirectURIs returns the client's registered URIs (redirect + others)
 	// so SAML flows can validate a requested redirect_uri against them using the
 	// same matcher the OIDC broker uses.

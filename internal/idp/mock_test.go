@@ -510,6 +510,7 @@ type mockClientRepo struct {
 	findByIDFn                          func(any, ...string) (*Client, error)
 	findSystemFn                        func() (*Client, error)
 	findByClientIDAndIdentityProviderFn func(string, string) (*Client, error)
+	findTokenExchangeGrantFn            func(string, string) (*TokenExchangeGrant, error)
 	findRedirectURIsFn                  func(int64) ([]ClientURI, error)
 }
 
@@ -531,6 +532,15 @@ func (m *mockClientRepo) FindByID(id any, p ...string) (*Client, error) {
 		return m.findByIDFn(id, p...)
 	}
 	return nil, nil
+}
+
+// FindTokenExchangeGrant defaults to a granted public client, so tests about
+// the rest of the exchange need not set it.
+func (m *mockClientRepo) FindTokenExchangeGrant(clientID, identityProviderIdentifier string) (*TokenExchangeGrant, error) {
+	if m.findTokenExchangeGrantFn != nil {
+		return m.findTokenExchangeGrantFn(clientID, identityProviderIdentifier)
+	}
+	return &TokenExchangeGrant{AllowTokenExchange: true, TokenEndpointAuthMethod: "none"}, nil
 }
 func (m *mockClientRepo) FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error) {
 	if m.findByClientIDAndIdentityProviderFn != nil {

@@ -289,7 +289,7 @@ func TestClientService_Create_ServiceActor(t *testing.T) {
 			WithArgs(int64(1), int64(1), 1).
 			WillReturnError(gorm.ErrRecordNotFound)
 		mock.ExpectQuery(`INSERT INTO "client_identity_providers"`).
-			WithArgs(sqlmock.AnyArg(), int64(1), int64(1), int64(1), true, true, 0, nil, nil, sqlmock.AnyArg(), sqlmock.AnyArg(), nil).
+			WithArgs(sqlmock.AnyArg(), int64(1), int64(1), int64(1), true, true, 0, false, nil, nil, sqlmock.AnyArg(), sqlmock.AnyArg(), nil).
 			WillReturnRows(sqlmock.NewRows([]string{"client_identity_provider_id"}).AddRow(int64(1)))
 		mock.ExpectCommit()
 

@@ -1151,11 +1151,12 @@ func toClientIdentityProviderDTOs(connections []ClientIdentityProviderServiceDat
 				CreatedAt:            connection.IdentityProvider.CreatedAt,
 				UpdatedAt:            connection.IdentityProvider.UpdatedAt,
 			},
-			IsDefault:    connection.IsDefault,
-			Enabled:      connection.Enabled,
-			DisplayOrder: connection.DisplayOrder,
-			CreatedAt:    connection.CreatedAt,
-			UpdatedAt:    connection.UpdatedAt,
+			IsDefault:          connection.IsDefault,
+			Enabled:            connection.Enabled,
+			DisplayOrder:       connection.DisplayOrder,
+			AllowTokenExchange: connection.AllowTokenExchange,
+			CreatedAt:          connection.CreatedAt,
+			UpdatedAt:          connection.UpdatedAt,
 		})
 	}
 	return result
@@ -1279,7 +1280,7 @@ func (h *ClientHandler) UpdateConnection(w http.ResponseWriter, r *http.Request)
 
 	// Pass the pointers straight through: the service leaves a nil field at its
 	// current stored value rather than resetting it.
-	Client, err := h.ClientService.UpdateConnection(r.Context(), ClientUUID, tenant.TenantID, connectionUUID, req.IsDefault, req.Enabled, req.DisplayOrder, user.UserUUID)
+	Client, err := h.ClientService.UpdateConnection(r.Context(), ClientUUID, tenant.TenantID, connectionUUID, req.IsDefault, req.Enabled, req.DisplayOrder, req.AllowTokenExchange, user.UserUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update identity provider connection", err)
 		return

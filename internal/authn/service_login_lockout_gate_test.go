@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,6 +25,7 @@ func (m *keyedLockoutRepo) IsLocked(_ context.Context, _ int64, id string) (bool
 	return m.locked[id], nil
 }
 func (m *keyedLockoutRepo) ClearLockout(context.Context, int64, string) error { return nil }
+func (m *keyedLockoutRepo) DeleteStale(time.Time) (int64, error)              { return 0, nil }
 func (m *keyedLockoutRepo) ResetExpiredLockouts() (int64, error)              { return 0, nil }
 
 // TST-001 case 1: the identifier as typed is checked before any lookup or

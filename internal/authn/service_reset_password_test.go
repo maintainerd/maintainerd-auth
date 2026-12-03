@@ -76,7 +76,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectRollback()
 		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) { return nil, errors.New("db error") },
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -90,7 +90,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectRollback()
 		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) { return nil, nil },
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -106,7 +106,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return nil, errors.New("client lookup error")
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, &clientID, &providerID)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -122,7 +122,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return nil, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, &clientID, &providerID)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -142,7 +142,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -160,7 +160,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -180,7 +180,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -198,7 +198,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -222,7 +222,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -244,7 +244,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -268,7 +268,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -292,7 +292,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, "weak", nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -319,7 +319,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -347,7 +347,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -373,7 +373,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -401,7 +401,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -438,7 +438,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.Error(t, err)
 		assert.Nil(t, resp)
@@ -473,7 +473,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -503,7 +503,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, &clientID, &providerID)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -533,7 +533,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -564,7 +564,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -602,7 +602,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{
+		}, nil, nil, nil, &mockUserSessionRepo{
 			revokeAllByUserIDFn: func(id int64, _ string) error {
 				sessionRevokedFor = id
 				return nil
@@ -634,7 +634,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{
+		}, nil, nil, nil, &mockUserSessionRepo{
 			revokeAllByUserIDFn: func(_ int64, _ string) error {
 				return errors.New("revoke sessions failed")
 			},
@@ -669,7 +669,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 					},
 				}, nil
 			},
-		}, nil, nil, &mockUserSessionRepo{})
+		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -708,7 +708,7 @@ func TestResetPasswordService_CheckPasswordHistoryError(t *testing.T) {
 		findSystemFn: func() (*Client, error) {
 			return &Client{ClientID: 1}, nil
 		},
-	}, &mockSecuritySettingRepo{
+	}, nil, &mockSecuritySettingRepo{
 		findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
 			return &secpolicy.SecuritySetting{
 				PasswordConfig: datatypes.JSON([]byte(`{"min_length":8,"history_count":5}`)),

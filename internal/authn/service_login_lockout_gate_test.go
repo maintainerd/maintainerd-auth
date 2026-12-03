@@ -39,7 +39,7 @@ func TestLoginPublic_LockedIdentifierRefusedBeforePasswordCheck(t *testing.T) {
 	user := buildActiveUser(t, password)
 	svc := NewLoginService(gormDB,
 		&mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
-		&mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
+		nil, &mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
 		&mockUserTokenRepo{},
 		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
 		&mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},

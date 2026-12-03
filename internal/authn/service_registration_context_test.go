@@ -31,7 +31,7 @@ func TestRegistrationContextService_Get(t *testing.T) {
 	newSvc := func(client *Client, clientErr error, flow *RegistrationFlow, flowErr error) RegistrationContextService {
 		return NewRegistrationContextService(
 			&mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return client, clientErr }},
-			&registrationFlowRepoStub{flow: flow, flowErr: flowErr},
+			nil, &registrationFlowRepoStub{flow: flow, flowErr: flowErr},
 			nil, // nil policy repo → documented defaults
 		)
 	}

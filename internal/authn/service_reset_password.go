@@ -24,6 +24,7 @@ type resetPasswordService struct {
 	userRepo            UserRepository
 	userTokenRepo       UserTokenRepository
 	clientRepo          ClientRepository
+	tenants             TenantResolver
 	securitySettingRepo secpolicy.SecuritySettingRepository // nil → use defaults
 	passwordHistoryRepo UserPasswordHistoryRepository       // nil → skip history
 	// sessionRepo is the CANONICAL session store (user_sessions), the one
@@ -68,6 +69,7 @@ func NewResetPasswordService(
 	userRepo UserRepository,
 	userTokenRepo UserTokenRepository,
 	clientRepo ClientRepository,
+	tenants TenantResolver,
 	securitySettingRepo secpolicy.SecuritySettingRepository,
 	passwordHistoryRepo UserPasswordHistoryRepository,
 	sessionRepo UserSessionRepository,
@@ -78,6 +80,7 @@ func NewResetPasswordService(
 		userRepo:            userRepo,
 		userTokenRepo:       userTokenRepo,
 		clientRepo:          clientRepo,
+		tenants:             tenants,
 		securitySettingRepo: securitySettingRepo,
 		passwordHistoryRepo: passwordHistoryRepo,
 		sessionRepo:         sessionRepo,
@@ -111,7 +114,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			// the provider identifier.
 			Client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(*clientID, *tenantID)
 		case publicAuthSurfaceFromContext(ctx):
-			Client, txErr = resolvePublicClient(ctx, txClientRepo, clientID, tenantID)
+			Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		case clientID != nil:
 			Client, txErr = txClientRepo.FindByIdentifier(*clientID)
 		case tenantID != nil:

@@ -53,6 +53,7 @@ type RegisterService interface {
 type registerService struct {
 	db                       *gorm.DB
 	clientRepo               ClientRepository
+	tenants                  TenantResolver
 	userRepo                 UserRepository
 	userRoleRepo             UserRoleRepository
 	userTokenRepo            UserTokenRepository
@@ -74,6 +75,7 @@ type registerService struct {
 func NewRegistrationService(
 	db *gorm.DB,
 	clientRepo ClientRepository,
+	tenants TenantResolver,
 	userRepo UserRepository,
 	userRoleRepo UserRoleRepository,
 	userTokenRepo UserTokenRepository,
@@ -90,6 +92,7 @@ func NewRegistrationService(
 	s := &registerService{
 		db:                       db,
 		clientRepo:               clientRepo,
+		tenants:                  tenants,
 		userRepo:                 userRepo,
 		userRoleRepo:             userRoleRepo,
 		userTokenRepo:            userTokenRepo,
@@ -428,7 +431,7 @@ func (s *registerService) RegisterPublic(
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 
 		var txErr error
-		Client, txErr = resolvePublicClient(ctx, txClientRepo, clientID, tenantID)
+		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		if txErr != nil {
 			return txErr
 		}
@@ -657,7 +660,7 @@ func (s *registerService) RegisterInvitePublic(
 		txRoleRepo := s.roleRepo.WithTx(tx)
 
 		var txErr error
-		Client, txErr = resolvePublicClient(ctx, txClientRepo, stringPtrOrNil(clientID), stringPtrOrNil(tenantID))
+		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, stringPtrOrNil(clientID), stringPtrOrNil(tenantID))
 		if txErr != nil {
 			return txErr
 		}

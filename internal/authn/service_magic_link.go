@@ -46,6 +46,7 @@ type magicLinkService struct {
 	userRepo             UserRepository
 	userTokenRepo        UserTokenRepository
 	clientRepo           ClientRepository
+	tenants              TenantResolver
 	userIdentityRepo     UserIdentityRepository
 	identityProviderRepo IdentityProviderRepository
 	emailTemplateRepo    branding.EmailTemplateRepository
@@ -62,6 +63,7 @@ func NewMagicLinkService(
 	userRepo UserRepository,
 	userTokenRepo UserTokenRepository,
 	clientRepo ClientRepository,
+	tenants TenantResolver,
 	userIdentityRepo UserIdentityRepository,
 	identityProviderRepo IdentityProviderRepository,
 	emailTemplateRepo branding.EmailTemplateRepository,
@@ -72,6 +74,7 @@ func NewMagicLinkService(
 		userRepo:             userRepo,
 		userTokenRepo:        userTokenRepo,
 		clientRepo:           clientRepo,
+		tenants:              tenants,
 		userIdentityRepo:     userIdentityRepo,
 		identityProviderRepo: identityProviderRepo,
 		emailTemplateRepo:    emailTemplateRepo,
@@ -103,7 +106,7 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 		// Resolve the client: public surface requires client_id; internal/system
 		// callers fall back to the tenant default → system client.
 		var txErr error
-		Client, txErr = resolveClientForContext(ctx, txClientRepo, clientID, tenantID)
+		Client, txErr = resolveClientForContext(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		linkTenantID = tenantID
 		if txErr != nil {
 			return apperror.NewInternal("failed to find auth client", txErr)
@@ -217,7 +220,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 
 		// Resolve client using the same pattern as login (client_id or tenant_id).
 		var txErr error
-		Client, txErr = resolvePublicClient(ctx, txClientRepo, clientID, tenantID)
+		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		if txErr != nil || Client == nil ||
 			Client.Status != shared.StatusActive ||
 			Client.Domain == nil || *Client.Domain == "" ||

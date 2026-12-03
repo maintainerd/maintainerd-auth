@@ -38,7 +38,6 @@ type Application struct {
 	PermissionService            iam.PermissionService
 	PolicyService                iam.PolicyService
 	TenantService                tenant.TenantService
-	PublicTenantResolver         authn.TenantResolver
 	TenantMemberService          tenant.TenantMemberService
 	TenantClientBrandingReader   tenant.PublicClientBrandingReader
 	IdentityProviderService      idp.IdentityProviderService

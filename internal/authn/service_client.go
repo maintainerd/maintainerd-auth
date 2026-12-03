@@ -9,26 +9,13 @@ import (
 
 // TenantResolver resolves a subdomain tenant slug (the DNS name) to its tenant
 // ID on the public auth surface. It is implemented by an app-layer adapter over
-// the tenant service so the authn package does not import internal/tenant
-// (avoiding a cross-domain dependency). This mirrors the tenant.SurfaceClientReader
-// decoupling pattern: authn declares the interface and internal/server wires the
-// concrete adapter via SetTenantResolver.
+// the tenant service so the authn package does not import internal/tenant. It is
+// a constructor argument of every service that resolves a public client
+// (ARC-003); nil means no subdomain enforcement (tenant_id is ignored on the
+// public surface, the legacy behaviour unit tests rely on).
 type TenantResolver interface {
 	ResolveTenantIDByName(ctx context.Context, name string) (tenantID int64, isSystem bool, err error)
 }
-
-// publicTenantResolver is the injected resolver that makes the subdomain tenant
-// authoritative on the public auth surface. It is set once at wiring time via
-// SetTenantResolver. When nil (e.g. unit tests that do not exercise the subdomain
-// path), resolvePublicClient preserves the legacy behavior so the change is
-// strictly additive: a public request carrying a tenant_id but no wired resolver
-// behaves exactly as before (tenant_id ignored).
-var publicTenantResolver TenantResolver
-
-// SetTenantResolver injects the subdomain tenant resolver for the public auth
-// surface. Mirrors tenant.SetSurfaceClientReader: an app-layer adapter over the
-// tenant service is wired in internal/server.
-func SetTenantResolver(r TenantResolver) { publicTenantResolver = r }
 
 // ErrClientTenantMismatch is returned when a public auth request carries an
 // authoritative subdomain tenant context and a client_id that resolves to a
@@ -72,6 +59,7 @@ func resolveClient(
 // caller cannot act as another tenant) are preserved in both modes.
 func resolvePublicClient(
 	ctx context.Context,
+	tenants TenantResolver,
 	clientRepo ClientRepository,
 	clientID *string,
 	tenantID *string,
@@ -79,13 +67,13 @@ func resolvePublicClient(
 	if tenantID != nil && *tenantID != "" {
 		// No resolver wired → preserve the exact legacy behavior (tenant_id is
 		// ignored on the public surface). Keeps the change strictly additive.
-		if publicTenantResolver == nil {
+		if tenants == nil {
 			return nil, nil
 		}
 
 		// The subdomain tenant is AUTHORITATIVE. Resolve the slug first; an
 		// unknown slug is rejected (no client is resolved).
-		subTenantID, _, err := publicTenantResolver.ResolveTenantIDByName(ctx, *tenantID)
+		subTenantID, _, err := tenants.ResolveTenantIDByName(ctx, *tenantID)
 		if err != nil {
 			return nil, err
 		}
@@ -150,12 +138,13 @@ func isPublicAuthSystemClientAllowed(client *Client) bool {
 
 func resolveClientForContext(
 	ctx context.Context,
+	tenants TenantResolver,
 	clientRepo ClientRepository,
 	clientID *string,
 	tenantID *string,
 ) (*Client, error) {
 	if publicAuthSurfaceFromContext(ctx) {
-		return resolvePublicClient(ctx, clientRepo, clientID, tenantID)
+		return resolvePublicClient(ctx, tenants, clientRepo, clientID, tenantID)
 	}
 	return resolveClient(clientRepo, clientID, tenantID)
 }

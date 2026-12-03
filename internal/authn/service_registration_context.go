@@ -41,17 +41,20 @@ type RegistrationContextService interface {
 
 type registrationContextService struct {
 	clientRepo               ClientRepository
+	tenants                  TenantResolver
 	registrationFlowRoleRepo RegistrationFlowRoleRepository
 	securitySettingRepo      secpolicy.SecuritySettingRepository
 }
 
 func NewRegistrationContextService(
 	clientRepo ClientRepository,
+	tenants TenantResolver,
 	registrationFlowRoleRepo RegistrationFlowRoleRepository,
 	securitySettingRepo secpolicy.SecuritySettingRepository,
 ) RegistrationContextService {
 	return &registrationContextService{
 		clientRepo:               clientRepo,
+		tenants:                  tenants,
 		registrationFlowRoleRepo: registrationFlowRoleRepo,
 		securitySettingRepo:      securitySettingRepo,
 	}
@@ -77,7 +80,7 @@ func (s *registrationContextService) Get(ctx context.Context, clientID, tenantID
 	// resolvePublicClient is the only correct public resolver: it rejects the
 	// first-party system clients and binds the request to the tenant the host
 	// actually resolves to.
-	client, err := resolvePublicClient(ctx, s.clientRepo, clientID, tenantID)
+	client, err := resolvePublicClient(ctx, s.tenants, s.clientRepo, clientID, tenantID)
 	if err != nil || client == nil {
 		span.SetStatus(codes.Error, "client not resolved")
 		return nil, registrationContextNotFound()

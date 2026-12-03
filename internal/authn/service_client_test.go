@@ -22,16 +22,6 @@ func (s stubTenantResolver) ResolveTenantIDByName(ctx context.Context, name stri
 	return 0, false, nil
 }
 
-// withTenantResolver installs r as the package-level public tenant resolver for
-// the duration of the test and restores the previous value afterwards. authn
-// tests do not run in parallel, so the shared global is safe here.
-func withTenantResolver(t *testing.T, r TenantResolver) {
-	t.Helper()
-	prev := publicTenantResolver
-	publicTenantResolver = r
-	t.Cleanup(func() { publicTenantResolver = prev })
-}
-
 func TestResolveClient_InternalTenantUsesAuthConsole(t *testing.T) {
 	tenantIdentifier := "acme"
 	repo := &mockClientRepo{
@@ -56,7 +46,7 @@ func TestResolvePublicClient_NoResolver_IgnoresTenantID(t *testing.T) {
 	tenantIdentifier := "acme"
 	repo := &mockClientRepo{}
 
-	client, err := resolvePublicClient(context.Background(), repo, nil, &tenantIdentifier)
+	client, err := resolvePublicClient(context.Background(), nil, repo, nil, &tenantIdentifier)
 
 	require.NoError(t, err)
 	assert.Nil(t, client)
@@ -71,7 +61,7 @@ func TestResolvePublicClient_ClientIDRejectsNonFirstPartySystemClient(t *testing
 		},
 	}
 
-	client, err := resolvePublicClient(context.Background(), repo, &clientID, nil)
+	client, err := resolvePublicClient(context.Background(), nil, repo, &clientID, nil)
 
 	require.NoError(t, err)
 	assert.Nil(t, client)
@@ -93,7 +83,7 @@ func TestResolvePublicClient_ClientIDAllowsFirstPartySystemClients(t *testing.T)
 				},
 			}
 
-			client, err := resolvePublicClient(context.Background(), repo, &clientID, nil)
+			client, err := resolvePublicClient(context.Background(), nil, repo, &clientID, nil)
 
 			require.NoError(t, err)
 			require.NotNil(t, client)
@@ -113,7 +103,7 @@ func TestResolvePublicClient_Subdomain_MatchingClientAccepted(t *testing.T) {
 	slug := "acme"
 	clientID := "acme-web"
 
-	withTenantResolver(t, stubTenantResolver{fn: func(_ context.Context, name string) (int64, bool, error) {
+	tenants := TenantResolver(stubTenantResolver{fn: func(_ context.Context, name string) (int64, bool, error) {
 		assert.Equal(t, slug, name)
 		return subTenantID, false, nil
 	}})
@@ -125,7 +115,7 @@ func TestResolvePublicClient_Subdomain_MatchingClientAccepted(t *testing.T) {
 		},
 	}
 
-	client, err := resolvePublicClient(context.Background(), repo, &clientID, &slug)
+	client, err := resolvePublicClient(context.Background(), tenants, repo, &clientID, &slug)
 
 	require.NoError(t, err)
 	require.NotNil(t, client)
@@ -139,7 +129,7 @@ func TestResolvePublicClient_Subdomain_MismatchedClientHardRejects(t *testing.T)
 	slug := "acme"
 	clientID := "evil-web"
 
-	withTenantResolver(t, stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
+	tenants := TenantResolver(stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
 		return subTenantID, false, nil
 	}})
 
@@ -150,7 +140,7 @@ func TestResolvePublicClient_Subdomain_MismatchedClientHardRejects(t *testing.T)
 		},
 	}
 
-	client, err := resolvePublicClient(context.Background(), repo, &clientID, &slug)
+	client, err := resolvePublicClient(context.Background(), tenants, repo, &clientID, &slug)
 
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, ErrClientTenantMismatch))
@@ -163,7 +153,7 @@ func TestResolvePublicClient_Subdomain_DirectNavUsesIdentityClient(t *testing.T)
 	const subTenantID int64 = 42
 	slug := "acme"
 
-	withTenantResolver(t, stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
+	tenants := TenantResolver(stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
 		return subTenantID, false, nil
 	}})
 
@@ -175,7 +165,7 @@ func TestResolvePublicClient_Subdomain_DirectNavUsesIdentityClient(t *testing.T)
 		},
 	}
 
-	client, err := resolvePublicClient(context.Background(), repo, nil, &slug)
+	client, err := resolvePublicClient(context.Background(), tenants, repo, nil, &slug)
 
 	require.NoError(t, err)
 	require.NotNil(t, client)
@@ -191,7 +181,7 @@ func TestResolvePublicClient_Subdomain_SystemClientStillRejected(t *testing.T) {
 	slug := "acme"
 	clientID := "seeded-system"
 
-	withTenantResolver(t, stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
+	tenants := TenantResolver(stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
 		return subTenantID, false, nil
 	}})
 
@@ -201,7 +191,7 @@ func TestResolvePublicClient_Subdomain_SystemClientStillRejected(t *testing.T) {
 		},
 	}
 
-	client, err := resolvePublicClient(context.Background(), repo, &clientID, &slug)
+	client, err := resolvePublicClient(context.Background(), tenants, repo, &clientID, &slug)
 
 	require.NoError(t, err)
 	assert.Nil(t, client)
@@ -211,13 +201,13 @@ func TestResolvePublicClient_Subdomain_SystemClientStillRejected(t *testing.T) {
 func TestResolvePublicClient_Subdomain_UnknownSlugRejected(t *testing.T) {
 	slug := "does-not-exist"
 
-	withTenantResolver(t, stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
+	tenants := TenantResolver(stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
 		return 0, false, errors.New("tenant not found")
 	}})
 
 	repo := &mockClientRepo{}
 
-	client, err := resolvePublicClient(context.Background(), repo, nil, &slug)
+	client, err := resolvePublicClient(context.Background(), tenants, repo, nil, &slug)
 
 	require.Error(t, err)
 	assert.Nil(t, client)
@@ -230,7 +220,7 @@ func TestResolvePublicClient_NoTenantID_ClientScopedUnchanged(t *testing.T) {
 
 	// Resolver wired but must NOT be consulted when tenant_id is absent.
 	resolverCalled := false
-	withTenantResolver(t, stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
+	tenants := TenantResolver(stubTenantResolver{fn: func(_ context.Context, _ string) (int64, bool, error) {
 		resolverCalled = true
 		return 7, false, nil
 	}})
@@ -242,10 +232,34 @@ func TestResolvePublicClient_NoTenantID_ClientScopedUnchanged(t *testing.T) {
 		},
 	}
 
-	client, err := resolvePublicClient(context.Background(), repo, &clientID, nil)
+	client, err := resolvePublicClient(context.Background(), tenants, repo, &clientID, nil)
 
 	require.NoError(t, err)
 	require.NotNil(t, client)
 	assert.Equal(t, int64(7), client.TenantID)
 	assert.False(t, resolverCalled, "resolver must not be consulted without a tenant_id")
+}
+
+// ARC-003: the host-to-tenant resolver is a constructor argument, so a service
+// built with one enforces the subdomain binding and one built without does not;
+// nothing depends on process-wide state.
+func TestPublicTenantResolver_IsInjectedThroughTheConstructor(t *testing.T) {
+	slug, clientID := "acme", "evil-web"
+	repo := &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) {
+		id := clientID
+		return &Client{Name: "evil-web", TenantID: 999, Status: shared.StatusActive, Identifier: &id}, nil
+	}}
+	asked := 0
+	tenants := TenantResolver(stubTenantResolver{fn: func(context.Context, string) (int64, bool, error) {
+		asked++
+		return 42, false, nil
+	}})
+
+	_, err := NewRegistrationContextService(repo, tenants, &registrationFlowRepoStub{}, nil).Get(context.Background(), &clientID, &slug, "signup")
+	require.Error(t, err, "a client of another tenant is refused on this host")
+	assert.Equal(t, 1, asked, "the injected resolver decided")
+
+	asked = 0
+	_, _ = NewRegistrationContextService(repo, nil, &registrationFlowRepoStub{}, nil).Get(context.Background(), &clientID, &slug, "signup")
+	assert.Equal(t, 0, asked, "a service built without a resolver never reaches another service's")
 }

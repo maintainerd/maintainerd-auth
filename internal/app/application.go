@@ -18,7 +18,6 @@ func (a *App) ServerApplication() *server.Application {
 		PermissionService:                 a.PermissionService,
 		PolicyService:                     a.PolicyService,
 		TenantService:                     a.TenantService,
-		PublicTenantResolver:              a.PublicTenantResolver,
 		TenantMemberService:               a.TenantMemberService,
 		TenantClientBrandingReader:        a.TenantClientBrandingReader,
 		IdentityProviderService:           a.IdentityProviderService,

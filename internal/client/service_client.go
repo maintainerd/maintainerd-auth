@@ -1898,6 +1898,9 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		}
 
 		if isDefault {
+			if err := s.assertSystemClientKeepsBuiltInDefault(tx, Client, 0); err != nil {
+				return err
+			}
 			if err := txConnectionRepo.UnsetDefaultForClient(Client.ClientID, 0); err != nil {
 				return err
 			}
@@ -2016,6 +2019,9 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 
 		// Clear any other default before promoting this connection.
 		if wantDefault {
+			if err := s.assertSystemClientKeepsBuiltInDefault(tx, Client, connection.ClientIdentityProviderID); err != nil {
+				return err
+			}
 			if err := txConnectionRepo.UnsetDefaultForClient(Client.ClientID, connection.ClientIdentityProviderID); err != nil {
 				return err
 			}

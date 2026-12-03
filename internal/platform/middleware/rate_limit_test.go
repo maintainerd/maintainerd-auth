@@ -74,6 +74,20 @@ func TestIPRateLimitMiddleware_ExceedsLimit(t *testing.T) {
 	assert.NotEmpty(t, w.Header().Get("Retry-After"))
 }
 
+// OAU-015: a rate-limited OAuth protocol endpoint answers in the RFC 6749
+// error shape; other endpoints keep the app envelope.
+func TestWriteRateLimited_OAuthProtocolEndpointsUseOAuthShape(t *testing.T) {
+	w := httptest.NewRecorder()
+	writeRateLimited(w, httptest.NewRequest(http.MethodPost, "/api/v1/oauth/token", nil))
+	assert.Equal(t, http.StatusTooManyRequests, w.Code)
+	assert.JSONEq(t, `{"error":"temporarily_unavailable","error_description":"rate limit exceeded; retry after the Retry-After interval"}`, w.Body.String())
+
+	w = httptest.NewRecorder()
+	writeRateLimited(w, httptest.NewRequest(http.MethodGet, "/api/v1/users", nil))
+	assert.Equal(t, http.StatusTooManyRequests, w.Code)
+	assert.NotContains(t, w.Body.String(), "temporarily_unavailable")
+}
+
 // Each route the limiter is mounted on has its own budget (keyed by the route
 // pattern, PLT-011).
 func TestIPRateLimitMiddleware_DifferentRoutesSeparateKeys(t *testing.T) {

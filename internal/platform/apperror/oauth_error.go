@@ -35,6 +35,10 @@ func (e *OAuthError) WriteJSON(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
+	// RFC 6749 §5.2: a 401 invalid_client names the authentication scheme.
+	if e.StatusCode == http.StatusUnauthorized && e.Code == "invalid_client" {
+		w.Header().Set("WWW-Authenticate", `Basic realm="oauth"`)
+	}
 	w.WriteHeader(e.StatusCode)
 	_ = json.NewEncoder(w).Encode(e)
 }

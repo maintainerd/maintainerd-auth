@@ -375,7 +375,7 @@ func (h *TenantGRPCHandler) UpdateTenantMemberRole(ctx context.Context, req *aut
 	if err != nil {
 		return nil, err
 	}
-	member, err := h.tenantMemberService.UpdateRole(ctx, tenant.TenantID, memberUUID, dto.Role, actorUserID)
+	member, err := h.tenantMemberService.UpdateRole(ctx, tenant.TenantID, memberUUID, dto.Role, req.GetReason(), actorUserID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}

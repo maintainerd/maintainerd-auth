@@ -129,7 +129,7 @@ func (m *mockTenantMemberService) ListByUser(_ context.Context, userID int64) ([
 	}
 	return nil, nil
 }
-func (m *mockTenantMemberService) UpdateRole(_ context.Context, tenantID int64, id uuid.UUID, role string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
+func (m *mockTenantMemberService) UpdateRole(_ context.Context, tenantID int64, id uuid.UUID, role, _ string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
 	m.lastActorUserID = actorUserID
 	if m.updateRoleFn != nil {
 		return m.updateRoleFn(tenantID, id, role)

@@ -47,6 +47,10 @@ type UserReader interface {
 	FindByID(userID int64) (*MemberUser, error)
 }
 
+// SecurityNotifier tells the account holder at to about a security-relevant
+// change, best effort (email.SendSecurityNotice in production).
+type SecurityNotifier func(ctx context.Context, tenantID int64, to, change string)
+
 // UserAccessInvalidator revokes the tokens and cached authorization of users
 // whose access changed (iam's AuthorizationTokenInvalidator in production).
 type UserAccessInvalidator interface {

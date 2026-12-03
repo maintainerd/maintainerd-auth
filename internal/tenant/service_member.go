@@ -2,6 +2,8 @@ package tenant
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,7 +51,7 @@ type TenantMemberService interface {
 	GetByTenantAndUser(ctx context.Context, tenantID int64, userID int64) (*TenantMemberServiceDataResult, error)
 	ListByTenant(ctx context.Context, filter TenantMemberServiceListFilter) (*TenantMemberServiceListResult, error)
 	ListByUser(ctx context.Context, userID int64) ([]TenantMemberServiceDataResult, error)
-	UpdateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role string, actorUserID int64) (*TenantMemberServiceDataResult, error)
+	UpdateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role, reason string, actorUserID int64) (*TenantMemberServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, actorUserID int64) error
 	ResolveUserID(ctx context.Context, userUUID uuid.UUID) (int64, error)
 	IsUserInTenant(ctx context.Context, userID int64, tenantUUID uuid.UUID) (bool, error)
@@ -73,6 +75,20 @@ type tenantMemberService struct {
 	// accessInvalidator drops the cached authorization of users whose access
 	// a membership change alters (DAT-009).
 	accessInvalidator UserAccessInvalidator
+	// notify sends an account holder a security notice (MTN-007).
+	notify SecurityNotifier
+}
+
+// NoticeOwnershipReassigned tells a tenant's previous owner that root IT
+// reassigned the tenant's ownership (MTN-007).
+const NoticeOwnershipReassigned = "A platform administrator reassigned the ownership of your organization to another member. You are now a member."
+
+// SetMemberSecurityNotifier wires the notice sent to an owner whose tenant
+// root IT reassigned.
+func SetMemberSecurityNotifier(svc TenantMemberService, n SecurityNotifier) {
+	if impl, ok := svc.(*tenantMemberService); ok && n != nil {
+		impl.notify = n
+	}
 }
 
 // SetMemberAccessInvalidator wires the invalidator that ownership transfer and
@@ -377,7 +393,7 @@ func (s *tenantMemberService) ListByUser(ctx context.Context, userID int64) ([]T
 	return result, nil
 }
 
-func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
+func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role, reason string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
 	_, span := otel.Tracer("service").Start(ctx, "tenantMember.updateRole")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
@@ -395,6 +411,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 
 	var updated *TenantMember
 	var affected []int64
+	var previousOwner int64 // set by a root-IT reassignment, notified after commit
 	err = s.uow.Do(ctx, func(tx Transaction) error {
 		repo := tx.TenantMemberRepository()
 		tu, err := repo.FindByTenantMemberUUID(tenantMemberUUID)
@@ -412,21 +429,25 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			return apperror.NewValidation("cannot demote a tenant owner directly — transfer ownership instead")
 		}
 
-		ownershipTransferred := false
+		ownershipTransferred, reassigned := false, false
 		if role == shared.TenantRoleOwner && tu.Role != shared.TenantRoleOwner {
 			ownershipTransferred = true
 			existingOwner, oErr := repo.FindOwnerByTenantID(tenantID)
 			if oErr != nil {
 				return apperror.NewInternal("failed to check existing owner", oErr)
 			}
-			// TEN-003 (owner decision): only the CURRENT owner may transfer
-			// ownership, re-read inside the transaction. A system-tenant
-			// administrator still assigns the first owner of an ownerless tenant
-			// (Create) but cannot take ownership from an existing owner. The target
-			// (tu) is already a member of this tenant: it was looked up by
-			// tenant_member UUID scoped to the tenant above.
-			if existingOwner == nil || existingOwner.UserID != actorUserID {
+			// The CURRENT owner transfers ownership (TEN-003), re-read inside the
+			// transaction. Root IT, granted this tenant by the cross-tenant rule
+			// (step-up included), may reassign it to recover a tenant whose owner
+			// lost access, with a reason (MTN-007). The target (tu) is already a
+			// member: it was looked up by tenant_member UUID scoped to the tenant.
+			ownerActs := existingOwner != nil && existingOwner.UserID == actorUserID
+			reassigned = !ownerActs && actorIsSystem
+			if !ownerActs && !reassigned {
 				return apperror.NewForbidden("only the tenant owner can transfer tenant ownership")
+			}
+			if reassigned && strings.TrimSpace(reason) == "" {
+				return apperror.NewValidation("a reason is required to reassign the tenant owner")
 			}
 			tenantRecord, tErr := tx.TenantRepository().FindByID(tenantID)
 			if tErr != nil {
@@ -474,7 +495,13 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			}
 			// Both users' super-admin role changed; their cached contexts must
 			// not keep authorizing with the old roles.
-			affected = []int64{existingOwner.UserID, tu.UserID}
+			affected = []int64{tu.UserID}
+			if existingOwner != nil {
+				affected = append(affected, existingOwner.UserID)
+				if reassigned {
+					previousOwner = existingOwner.UserID
+				}
+			}
 		}
 
 		tu.Role = role
@@ -489,6 +516,10 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 		// reassignment.
 		if ownershipTransferred {
 			if err := emitTenantEvent(ctx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
+				if reassigned {
+					payload, _ := json.Marshal(map[string]string{"reason": reason})
+					return event.NewIntegrationEvent(event.EventTypeTenantOwnershipReassigned, 1, id).SetSubject(&updated.TenantMemberUUID, "tenant_member").SetPayload(payload)
+				}
 				return event.NewIntegrationEvent(event.EventTypeTenantOwnershipTransferred, 1, id).SetSubject(&updated.TenantMemberUUID, "tenant_member")
 			}); err != nil {
 				return err
@@ -498,6 +529,11 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 	})
 	if err == nil {
 		err = s.invalidateAccess(ctx, affected...)
+	}
+	if err == nil && previousOwner != 0 && s.notify != nil {
+		if prev, uErr := s.userRepo.FindByID(previousOwner); uErr == nil && prev != nil {
+			s.notify(ctx, tenantID, prev.Email, NoticeOwnershipReassigned)
+		}
 	}
 	if err != nil {
 		span.RecordError(err)

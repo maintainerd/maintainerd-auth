@@ -215,6 +215,8 @@ type TenantMemberAddMemberRequestDTO struct {
 // TenantMemberUpdateRoleRequestDTO for updating member role
 type TenantMemberUpdateRoleRequestDTO struct {
 	Role string `json:"role"`
+	// Reason is required when root IT reassigns the owner (MTN-007).
+	Reason string `json:"reason,omitempty"`
 }
 
 // TenantMemberFilterDTO for filtering tenant members

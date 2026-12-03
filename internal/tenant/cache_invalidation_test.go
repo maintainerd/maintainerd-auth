@@ -63,7 +63,7 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 	inv := &recordingAccessInvalidator{}
 	SetMemberAccessInvalidator(svc, inv)
 
-	_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", 4)
+	_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", "", 4)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []int64{4, 5}, inv.users)
 
@@ -78,7 +78,7 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 		},
 	}, &mockTenantRepo{}, NewGormUnitOfWork(db2, &mockTenantRepo{}, memberRepo, nil), nil, provisioner)
 	SetMemberAccessInvalidator(svc, inv)
-	_, err = svc.UpdateRole(context.Background(), 1, tmUUID, "owner", 4)
+	_, err = svc.UpdateRole(context.Background(), 1, tmUUID, "owner", "", 4)
 	require.Error(t, err, "a failed invalidation is reported, as for IAM role changes")
 }
 

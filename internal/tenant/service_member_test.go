@@ -3,6 +3,7 @@ package tenant
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -588,7 +589,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		svc := newTenantMemberServiceForTest(db, &mockTenantMemberRepo{
 			findByTenantMemberUUIDFn: func(_ uuid.UUID) (*TenantMember, error) { return nil, nil },
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", "", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -602,7 +603,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return nil, errors.New("find error")
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", "", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "find error")
 	})
@@ -619,7 +620,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return nil, errors.New("update error")
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", "", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "update error")
 	})
@@ -633,7 +634,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return &TenantMember{TenantMemberUUID: id, TenantID: 99, UserID: 5, Role: "member"}, nil
 			},
 		}, &mockUserRepo{}, &mockTenantRepo{})
-		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", "", 99)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -651,7 +652,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return &MemberUser{UserID: 5, Email: "test@test.com"}, nil
 			},
 		}, &mockTenantRepo{})
-		res, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", 99)
+		res, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", "", 99)
 		require.NoError(t, err)
 		assert.Equal(t, "admin", res.Role)
 		require.NotNil(t, res.User)
@@ -671,7 +672,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return nil, errors.New("user gone")
 			},
 		}, &mockTenantRepo{})
-		res, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", 99)
+		res, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "admin", "", 99)
 		require.NoError(t, err)
 		assert.Equal(t, "admin", res.Role)
 		assert.Nil(t, res.User)
@@ -719,7 +720,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 			},
 		}, &mockTenantRepo{}, NewGormUnitOfWork(db, &mockTenantRepo{}, memberRepo, nil), nil, provisioner)
 
-		result, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", 4)
+		result, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", "", 4)
 
 		require.NoError(t, err)
 		assert.Equal(t, "owner", result.Role)
@@ -745,7 +746,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		}}
 		svc := NewTenantMemberService(memberRepo, &mockUserRepo{}, tenantRepo, NewGormUnitOfWork(db, tenantRepo, memberRepo, nil), nil)
 
-		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", "", 99)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "cannot transfer ownership of the system tenant")
@@ -760,7 +761,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		}}
 		svc := newTenantMemberServiceForTest(db, memberRepo, &mockUserRepo{}, &mockTenantRepo{})
 
-		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "member", 99)
+		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "member", "", 99)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "transfer ownership")
@@ -793,14 +794,14 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 
 	t.Run("a member cannot change roles", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
-		_, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleAdmin, 7)
+		_, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleAdmin, "", 7)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "only the tenant owner can change member roles")
 	})
 
 	t.Run("a member cannot transfer ownership", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
-		_, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleOwner, 7)
+		_, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleOwner, "", 7)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "only the tenant owner")
 	})
@@ -809,18 +810,54 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		res, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleAdmin, 4)
+		res, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleAdmin, "", 4)
 		require.NoError(t, err)
 		assert.Equal(t, shared.TenantRoleAdmin, res.Role)
 	})
 
-	t.Run("a system admin cannot take ownership from the owner", func(t *testing.T) {
+	// MTN-007: root IT granted the tenant reassigns its owner (recovery), with a
+	// reason; a member still cannot, and nobody reassigns the root's owner.
+	t.Run("root IT needs a reason to reassign the owner", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		_, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(rootITOn(1), 1, tmUUID, shared.TenantRoleOwner, 99)
+		_, err := newTenantMemberServiceForTest(db, repo(), &mockUserRepo{}, &mockTenantRepo{}).UpdateRole(rootITOn(1), 1, tmUUID, shared.TenantRoleOwner, " ", 99)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "only the tenant owner can transfer tenant ownership")
+		assert.Contains(t, err.Error(), "a reason is required")
+	})
+
+	t.Run("root IT reassigns the owner, moving super-admin, and notifies the old owner", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		var revoked, granted int64
+		provisioner := &testUserProvisioner{
+			revokeFn: func(_ context.Context, _ *gorm.DB, userID, _ int64, _ string) error { revoked = userID; return nil },
+			grantFn:  func(_ context.Context, _ *gorm.DB, userID, _ int64, _ string) error { granted = userID; return nil },
+		}
+		users := &mockUserRepo{findByIDFn: func(id int64) (*MemberUser, error) {
+			return &MemberUser{UserID: id, Email: fmt.Sprintf("u%d@acme.test", id), Status: shared.StatusActive}, nil
+		}}
+		var log []string
+		events := &recordingEvents{log: &log}
+		svc := NewTenantMemberService(repo(), users, &mockTenantRepo{}, NewGormUnitOfWork(db, &mockTenantRepo{}, repo(), nil), events, provisioner)
+		var noticeTo string
+		SetMemberSecurityNotifier(svc, func(_ context.Context, tenantID int64, to, change string) {
+			noticeTo = to
+			assert.Equal(t, int64(1), tenantID)
+			assert.Equal(t, NoticeOwnershipReassigned, change)
+		})
+
+		res, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, shared.TenantRoleOwner, "owner left the company", 99)
+
+		require.NoError(t, err)
+		assert.Equal(t, shared.TenantRoleOwner, res.Role)
+		assert.Equal(t, int64(4), revoked, "the old owner loses super-admin")
+		assert.Equal(t, int64(5), granted, "the new owner gains it")
+		assert.Equal(t, "u4@acme.test", noticeTo)
+		require.NotEmpty(t, events.events)
+		assert.Equal(t, "tenant_member.ownership_reassigned", events.events[0].EventType)
+		assert.JSONEq(t, `{"reason":"owner left the company"}`, string(events.events[0].Payload))
 	})
 
 	t.Run("ownership cannot go to an inactive member", func(t *testing.T) {
@@ -830,7 +867,7 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 		users := &mockUserRepo{findByIDFn: func(id int64) (*MemberUser, error) {
 			return &MemberUser{UserID: id, Status: shared.StatusInactive}, nil
 		}}
-		_, err := newTenantMemberServiceForTest(db, repo(), users, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleOwner, 4)
+		_, err := newTenantMemberServiceForTest(db, repo(), users, &mockTenantRepo{}).UpdateRole(context.Background(), 1, tmUUID, shared.TenantRoleOwner, "", 4)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "active member")
 	})

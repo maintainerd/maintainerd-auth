@@ -22,6 +22,9 @@ jobs:
     name: Fuzz (${{ matrix.target }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read # gh run download of the previous night's corpus
     strategy:
       fail-fast: false
       matrix:
@@ -53,8 +56,36 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      # The generated corpus lives in GOCACHE/fuzz/<import path>/<target>. It is
+      # carried from one night to the next as an artifact, so each run starts
+      # where the last one stopped instead of from the seeds (TST-019).
+      - name: Restore the corpus from the previous nightly
+        id: corpus
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PKG: ${{ matrix.pkg }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          dir="$(go env GOCACHE)/fuzz/$(go list "$PKG")/$TARGET"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          mkdir -p "$dir"
+          prev=$(gh run list -R "$GITHUB_REPOSITORY" --workflow nightly.yml --status completed --limit 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$prev" ]; then
+            gh run download "$prev" -R "$GITHUB_REPOSITORY" -n "fuzz-corpus-$TARGET" -D "$dir" || echo "no corpus from run $prev; starting from the seeds"
+          fi
+          echo "corpus entries: $(ls "$dir" | wc -l)"
+
       - name: Fuzz for 10 minutes
         run: go test -run='^$' -fuzz='^${{ matrix.target }}$' -fuzztime=10m ${{ matrix.pkg }}
+
+      - name: Save the corpus for the next nightly
+        if: always() && steps.corpus.outputs.dir != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fuzz-corpus-${{ matrix.target }}
+          path: ${{ steps.corpus.outputs.dir }}
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Upload crashers
         if: failure()

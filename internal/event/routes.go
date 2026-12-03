@@ -32,7 +32,7 @@ func ConfigRoute(
 		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:read"})).
 			Get("/", configHandler.GetTenantEventTypes)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"}), middleware.RequireStepUp).
 			Put("/", configHandler.SetTenantEventType)
 	})
 
@@ -47,13 +47,13 @@ func ConfigRoute(
 		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:read"})).
 			Get("/{event_route_uuid}", managementHandler.GetEventRoute)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:create"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:create"}), middleware.RequireStepUp).
 			Post("/", managementHandler.CreateEventRoute)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"}), middleware.RequireStepUp).
 			Put("/{event_route_uuid}", managementHandler.UpdateEventRoute)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:delete"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:delete"}), middleware.RequireStepUp).
 			Delete("/{event_route_uuid}", managementHandler.DeleteEventRoute)
 	})
 }

@@ -1018,7 +1018,7 @@ func (s *loginService) IssueMagicLinkSession(ctx context.Context, sub string, us
 // password + backup-code recovery login (internal/user verifies both). That is
 // two factors, so acr 2 / amr pwd+mfa, like any other MFA-completed login.
 func (s *loginService) IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error) {
-	client, err := resolvePublicClient(ctx, s.clientRepo, &clientID, nil)
+	client, err := resolvePublicClient(ctx, s.tenants, s.clientRepo, &clientID, nil)
 	if err != nil || client == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}

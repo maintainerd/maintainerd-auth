@@ -41,6 +41,7 @@ func TestIssueRecoveryCodeSession_UsesTenantPolicyAndACR2(t *testing.T) {
 			c.Tenant = &Tenant{TenantID: 1, Name: "acme"}
 			return c, nil
 		}},
+		nil, // no host-to-tenant resolver: recovery is keyed on client_id
 		&mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return user, nil }},
 		&mockUserTokenRepo{}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{},
 		&mockAuthEventService{}, sessions, secRepo, jwt.Minter{})

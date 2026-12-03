@@ -284,9 +284,11 @@ func OAuthInternalRouteWithRegistration(
 			r.Use(middleware.PermissionMiddleware([]string{"security:rotate-keys"}))
 
 			r.Get("/signing-keys", keyHandler.ListKeys)
-			r.Post("/signing-keys/rotate", keyHandler.Rotate)
-			r.Post("/signing-keys/{kid}/retire", keyHandler.Retire)
-			r.Post("/signing-keys/{kid}/compromise", keyHandler.MarkCompromised)
+			// Changing the signing keys changes what every relying party trusts,
+			// so it takes a fresh factor like every other management write (ARC-001).
+			r.With(middleware.RequireStepUp).Post("/signing-keys/rotate", keyHandler.Rotate)
+			r.With(middleware.RequireStepUp).Post("/signing-keys/{kid}/retire", keyHandler.Retire)
+			r.With(middleware.RequireStepUp).Post("/signing-keys/{kid}/compromise", keyHandler.MarkCompromised)
 		})
 
 		// client:create / client:read stand in for RFC 7591 §3's initial access

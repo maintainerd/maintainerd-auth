@@ -123,7 +123,7 @@ func IdentityProviderRoute(
 		// Test connection — validate an unsaved IdP config before persisting.
 		// Uses the FederationHandler for OIDC discovery / JWKS probe logic.
 		if federationHandler != nil {
-			r.With(middleware.PermissionMiddleware([]string{"idp:create"})).
+			r.With(middleware.PermissionMiddleware([]string{"idp:create"}), middleware.RequireStepUp).
 				Post("/test", federationHandler.TestConnection)
 		}
 	})
@@ -150,25 +150,25 @@ func RegistrationFlowRoute(
 			Get("/{registration_flow_uuid}", registrationFlowHandler.GetByUUID)
 
 		// Create registration flow
-		r.With(middleware.PermissionMiddleware([]string{"registration-flow:create"})).
+		r.With(middleware.PermissionMiddleware([]string{"registration-flow:create"}), middleware.RequireStepUp).
 			Post("/", registrationFlowHandler.Create)
 
 		// Update registration flow
-		r.With(middleware.PermissionMiddleware([]string{"registration-flow:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"registration-flow:update"}), middleware.RequireStepUp).
 			Put("/{registration_flow_uuid}", registrationFlowHandler.Update)
 
 		// Update registration flow status
-		r.With(middleware.PermissionMiddleware([]string{"registration-flow:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"registration-flow:update"}), middleware.RequireStepUp).
 			Patch("/{registration_flow_uuid}/status", registrationFlowHandler.SetStatus)
 
 		// Delete registration flow
-		r.With(middleware.PermissionMiddleware([]string{"registration-flow:delete"})).
+		r.With(middleware.PermissionMiddleware([]string{"registration-flow:delete"}), middleware.RequireStepUp).
 			Delete("/{registration_flow_uuid}", registrationFlowHandler.Delete)
 
 		// Registration flow role management
 		r.Route("/{registration_flow_uuid}/roles", func(r chi.Router) {
 			// Assign roles to registration flow
-			r.With(middleware.PermissionMiddleware([]string{"registration-flow:update"})).
+			r.With(middleware.PermissionMiddleware([]string{"registration-flow:update"}), middleware.RequireStepUp).
 				Post("/", registrationFlowHandler.AssignRoles)
 
 			// Get all roles assigned to registration flow
@@ -176,7 +176,7 @@ func RegistrationFlowRoute(
 				Get("/", registrationFlowHandler.GetRoles)
 
 			// Remove a role from registration flow
-			r.With(middleware.PermissionMiddleware([]string{"registration-flow:update"})).
+			r.With(middleware.PermissionMiddleware([]string{"registration-flow:update"}), middleware.RequireStepUp).
 				Delete("/{role_uuid}", registrationFlowHandler.RemoveRole)
 		})
 	})

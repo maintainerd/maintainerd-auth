@@ -21,15 +21,15 @@ func BrandingRoute(
 
 		r.With(middleware.PermissionMiddleware([]string{"branding:read"})).
 			Get("/", brandingHandler.List)
-		r.With(middleware.PermissionMiddleware([]string{"branding:create"})).
+		r.With(middleware.PermissionMiddleware([]string{"branding:create"}), middleware.RequireStepUp).
 			Post("/", brandingHandler.Create)
-		r.With(middleware.PermissionMiddleware([]string{"branding:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"branding:update"}), middleware.RequireStepUp).
 			Put("/{branding_uuid}", brandingHandler.Update)
-		r.With(middleware.PermissionMiddleware([]string{"branding:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"branding:update"}), middleware.RequireStepUp).
 			Patch("/{branding_uuid}/restore", brandingHandler.RestoreSystem)
-		r.With(middleware.PermissionMiddleware([]string{"branding:activate"})).
+		r.With(middleware.PermissionMiddleware([]string{"branding:activate"}), middleware.RequireStepUp).
 			Patch("/{branding_uuid}/activate", brandingHandler.Activate)
-		r.With(middleware.PermissionMiddleware([]string{"branding:delete"})).
+		r.With(middleware.PermissionMiddleware([]string{"branding:delete"}), middleware.RequireStepUp).
 			Delete("/{branding_uuid}", brandingHandler.Delete)
 	})
 }
@@ -57,9 +57,9 @@ func EmailTemplateRoute(
 			Get("/", emailTemplateHandler.GetAll)
 		r.With(middleware.PermissionMiddleware([]string{"email-template:read"})).
 			Get("/{email_template_uuid}", emailTemplateHandler.Get)
-		r.With(middleware.PermissionMiddleware([]string{"email-template:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"email-template:update"}), middleware.RequireStepUp).
 			Put("/{email_template_uuid}", emailTemplateHandler.Update)
-		r.With(middleware.PermissionMiddleware([]string{"email-template:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"email-template:update"}), middleware.RequireStepUp).
 			Patch("/{email_template_uuid}/status", emailTemplateHandler.UpdateStatus)
 	})
 }
@@ -80,9 +80,9 @@ func SMSTemplateRoute(
 			Get("/", smsTemplateHandler.GetAll)
 		r.With(middleware.PermissionMiddleware([]string{"sms-template:read"})).
 			Get("/{sms_template_uuid}", smsTemplateHandler.Get)
-		r.With(middleware.PermissionMiddleware([]string{"sms-template:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"sms-template:update"}), middleware.RequireStepUp).
 			Put("/{sms_template_uuid}", smsTemplateHandler.Update)
-		r.With(middleware.PermissionMiddleware([]string{"sms-template:update"})).
+		r.With(middleware.PermissionMiddleware([]string{"sms-template:update"}), middleware.RequireStepUp).
 			Patch("/{sms_template_uuid}/status", smsTemplateHandler.UpdateStatus)
 	})
 }

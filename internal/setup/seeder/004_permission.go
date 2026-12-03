@@ -236,6 +236,9 @@ func defaultPermissions(tenantID, apiID int64) []model.Permission {
 		newPermission("policy:create", "Create policy", tenantID, apiID),
 		newPermission("policy:update", "Update policy", tenantID, apiID),
 		newPermission("policy:delete", "Delete policy", tenantID, apiID),
+		// IAM-008: lets a service ask the PDP about another principal; granted
+		// per principal MRN in a policy (mrn:auth:<tenant>::service/<name>).
+		newPermission("policy:decision:query", "Query decisions for another principal", tenantID, apiID),
 
 		// USER LEVEL ACCESS
 		// Roles

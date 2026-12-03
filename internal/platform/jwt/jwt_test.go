@@ -19,7 +19,7 @@ import (
 
 // initTestJWTKeys generates a fresh RSA key pair for each test run and wires
 // it into the default JWT key store used by GenerateAccessToken / ValidateToken.
-func initTestJWTKeys(t *testing.T) {
+func initTestJWTKeys(t testing.TB) {
 	t.Helper()
 
 	// Generate a 2048-bit key (minimum allowed by validateKeyStrength)
@@ -45,7 +45,7 @@ func initTestJWTKeys(t *testing.T) {
 // allowTestIssuers sets the one issuer this package's tests mint tokens under.
 // validateIssuerClaim accepts only TokenIssuer (APP_PUBLIC_HOSTNAME), which is
 // unset in a test binary.
-func allowTestIssuers(t *testing.T) {
+func allowTestIssuers(t testing.TB) {
 	t.Helper()
 	orig := config.AppPublicHostname
 	config.AppPublicHostname = testIssuer

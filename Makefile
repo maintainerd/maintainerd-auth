@@ -4,7 +4,7 @@ PROTO_SRC := proto
 PROTO_OUT := internal/platform/gen/go
 PROTO_BREAKING_AGAINST ?= ../.git\#branch=origin/main,subdir=proto
 
-.PHONY: run build clean proto proto-lint proto-breaking proto-clean tidy test test-cover test-race vet staticcheck lint setup-hooks licenses
+.PHONY: run build clean proto proto-lint proto-breaking proto-clean tidy test test-cover test-race test-integration test-e2e fuzz-smoke vet staticcheck lint setup-hooks licenses
 
 # Run the main application
 run:
@@ -54,6 +54,28 @@ test-integration:
 # E2E tier (tests/e2e). Most suites there are still stub-backed (TST-014).
 test-e2e:
 	go test -tags e2e -count=1 ./tests/e2e/...
+
+# Fuzz every security parser briefly, one target at a time (TST-019). The
+# nightly workflow runs each for 10 minutes; FUZZTIME overrides the budget.
+FUZZTIME ?= 20s
+FUZZ_TARGETS := \
+	FuzzMRNParse:./internal/platform/mrn \
+	FuzzRedirectMatch:./internal/client \
+	FuzzValidateRegisteredRedirectURI:./internal/client \
+	FuzzNormalizeOrigin:./internal/client \
+	FuzzValidateJWT:./internal/platform/jwt \
+	FuzzSAMLResponse:./internal/idp \
+	FuzzScopeParse:./internal/oauth \
+	FuzzDPoPProof:./internal/platform/dpop \
+	FuzzSignedURL:./internal/platform/signedurl \
+	FuzzPKCEVerifier:./internal/platform/crypto \
+	FuzzWildcardMatch:./internal/iam \
+	FuzzSafeDial:./internal/platform/security
+fuzz-smoke:
+	@set -e; for tp in $(FUZZ_TARGETS); do \
+		t=$${tp%%:*}; p=$${tp#*:}; echo "== $$t ($$p)"; \
+		go test -run='^$$' -fuzz="^$$t$$" -fuzztime=$(FUZZTIME) $$p; \
+	done
 
 vet:
 	go vet ./...

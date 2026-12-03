@@ -29,7 +29,8 @@ type APIRepository interface {
 	UpdateByID(id any, updatedData any) (*API, error)
 	FindByUUIDAndTenantID(apiUUID uuid.UUID, tenantID int64) (*API, error)
 	FindByName(apiName string, tenantID int64) (*API, error)
-	FindByIdentifier(identifier string, tenantID int64) (*API, error)
+	// FindByIdentifier is global: identifiers are unique across tenants (MTN-002).
+	FindByIdentifier(identifier string) (*API, error)
 	FindPaginated(filter APIRepositoryGetFilter) (*PaginationResult[API], error)
 	SetStatusByUUID(apiUUID uuid.UUID, tenantID int64, status string) error
 	CountByServiceID(serviceID int64, tenantID int64) (int64, error)
@@ -110,10 +111,10 @@ func (r *apiRepository) FindByName(apiName string, tenantID int64) (*API, error)
 	return &api, err
 }
 
-func (r *apiRepository) FindByIdentifier(identifier string, tenantID int64) (*API, error) {
+func (r *apiRepository) FindByIdentifier(identifier string) (*API, error) {
 	var api API
 	err := r.DB().
-		Where("identifier = ? AND tenant_id = ?", identifier, tenantID).
+		Where("identifier = ?", identifier).
 		First(&api).Error
 	if err != nil {
 		// Not-found is a normal "does not exist yet" answer for the get-or-create

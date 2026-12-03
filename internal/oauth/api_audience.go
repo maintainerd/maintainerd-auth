@@ -22,8 +22,8 @@ type API struct {
 	ServiceID int64     `gorm:"column:service_id"`
 	Name      string    `gorm:"column:name"`
 	// Identifier is the API's externally-addressable name and is what an RFC 8707
-	// `resource` / RFC 8693 `audience` parameter names. It is unique per tenant
-	// (migration 011, uq_apis_tenant_identifier).
+	// `resource` / RFC 8693 `audience` parameter names. It is unique across all
+	// tenants (migration 011, uq_apis_identifier; MTN-002).
 	Identifier string         `gorm:"column:identifier"`
 	Status     string         `gorm:"column:status"`
 	CreatedAt  time.Time      `gorm:"column:created_at"`
@@ -155,8 +155,8 @@ func normalizeRequestedTarget(audience, resource string) (string, *apperror.OAut
 // through federation.ClientAudienceVerifier (wired in internal/app), both when a
 // federation is written and at mint time; federation.resolveWorkloadAudience only
 // checks that a caller-requested target equals the federation's audience.
-// API identifiers are unique per tenant only, so resource servers must check
-// tenant_id as well as aud.
+// API identifiers are unique across tenants (MTN-002); resource servers still
+// check tenant_id as well as aud, because every tenant shares one issuer.
 func VerifyClientAudience(db *gorm.DB, tenantID, clientID int64, target string) *apperror.OAuthError {
 	// A blank target or a missing handle is not "no restriction": it is an
 	// audience nobody checked, and stamping it would tell a resource server the

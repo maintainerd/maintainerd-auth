@@ -115,7 +115,7 @@ type mockAPIRepo struct {
 	findByUUIDFn              func(any, ...string) (*API, error)
 	findByUUIDAndTenantIDFn   func(uuid.UUID, int64) (*API, error)
 	findByNameFn              func(string, int64) (*API, error)
-	findByIdentifierFn        func(string, int64) (*API, error)
+	findByIdentifierFn        func(string) (*API, error)
 	findPaginatedFn           func(APIRepositoryGetFilter) (*PaginationResult[API], error)
 	setStatusByUUIDFn         func(uuid.UUID, int64, string) error
 	countByServiceIDFn        func(int64, int64) (int64, error)
@@ -170,9 +170,9 @@ func (m *mockAPIRepo) FindByName(name string, tenantID int64) (*API, error) {
 	}
 	return nil, nil
 }
-func (m *mockAPIRepo) FindByIdentifier(identifier string, tenantID int64) (*API, error) {
+func (m *mockAPIRepo) FindByIdentifier(identifier string) (*API, error) {
 	if m.findByIdentifierFn != nil {
-		return m.findByIdentifierFn(identifier, tenantID)
+		return m.findByIdentifierFn(identifier)
 	}
 	return nil, nil
 }

@@ -875,7 +875,7 @@ type mockAPIRepo struct{ mockBaseRepo[API] }
 func (m *mockAPIRepo) WithTx(*gorm.DB) APIRepository                        { return m }
 func (m *mockAPIRepo) FindByUUIDAndTenantID(uuid.UUID, int64) (*API, error) { return nil, nil }
 func (m *mockAPIRepo) FindByName(string, int64) (*API, error)               { return nil, nil }
-func (m *mockAPIRepo) FindByIdentifier(string, int64) (*API, error)         { return nil, nil }
+func (m *mockAPIRepo) FindByIdentifier(string) (*API, error)                { return nil, nil }
 func (m *mockAPIRepo) SetStatusByUUID(uuid.UUID, int64, string) error       { return nil }
 func (m *mockAPIRepo) CountByServiceID(int64, int64) (int64, error)         { return 0, nil }
 func (m *mockAPIRepo) CountByServiceIDs([]int64, int64) (map[int64]int64, error) {

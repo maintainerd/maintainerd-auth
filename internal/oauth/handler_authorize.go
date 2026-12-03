@@ -150,6 +150,14 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 
 	result, oerr := h.authorizeService.Authorize(r.Context(), req, auth.User.UserID, tenant.TenantID)
 	if oerr != nil {
+		// The session exists but is too old for max_age: persist the request and
+		// answer with its request_id, so the hosted login re-authenticates and
+		// resumes it. A bare login_required sent the browser round in a loop:
+		// login over a live session redirected straight back here (UIX-103).
+		if oerr.Code == "login_required" && req.Prompt != "none" {
+			h.askForLoginAndResume(w, r, req)
+			return
+		}
 		writeAuthorizeError(w, r, req, oerr)
 		return
 	}

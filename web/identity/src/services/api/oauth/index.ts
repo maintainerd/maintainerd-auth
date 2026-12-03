@@ -21,10 +21,14 @@ function formBody(values: Record<string, string | undefined>): URLSearchParams {
   return body
 }
 
-export async function authorizeOAuth(queryString: string): Promise<OAuthAuthorizeResult> {
+export async function authorizeOAuth(queryString: string, elevatedAccessToken?: string): Promise<OAuthAuthorizeResult> {
   const query = queryString.startsWith('?') ? queryString.slice(1) : queryString
   const endpoint = query ? `${BASE}/authorize?${query}` : `${BASE}/authorize`
-  const response = await get<ApiResponse<OAuthAuthorizeResult>>(endpoint)
+  // After an in-place step-up the elevated (acr=2, fresh auth_time) token is
+  // presented once, exactly as the account API's step-up retry does (UIX-103).
+  const response = elevatedAccessToken
+    ? await get<ApiResponse<OAuthAuthorizeResult>>(endpoint, { headers: { Authorization: `Bearer ${elevatedAccessToken}` } })
+    : await get<ApiResponse<OAuthAuthorizeResult>>(endpoint)
   return unwrap(response, 'authorize OAuth request')
 }
 

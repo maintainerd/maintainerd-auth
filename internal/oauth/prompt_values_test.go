@@ -100,3 +100,66 @@ func TestContinueAuthorize_PromptLoginNeedsAFreshLogin(t *testing.T) {
 	require.NotNil(t, oerr)
 	assert.Equal(t, "login_required", oerr.Code)
 }
+
+// UIX-103: max_age on a stale session answered a bare login_required, and the
+// hosted login looped (login over a live session went straight back to
+// authorize). It now persists the request and returns its request_id.
+func TestAuthorizeHandler_MaxAgeStaleSessionAsksForResumableLogin(t *testing.T) {
+	var persisted *OAuthAuthorizeRequestDTO
+	h := NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{
+		authorizeFn: func(context.Context, OAuthAuthorizeRequestDTO, int64) (*OAuthAuthorizeResult, *apperror.OAuthError) {
+			return nil, apperror.NewOAuthLoginRequired("re-authentication required")
+		},
+		prepareAuthSignupFn: func(_ context.Context, req OAuthAuthorizeRequestDTO) (string, string, *apperror.OAuthError) {
+			persisted = &req
+			return "req-1", "secret", nil
+		},
+	})
+	r := httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+validAuthorizeQuery()+"&max_age=0", nil)
+	r = middleware.WithAuthContext(r, &authctx.AuthContext{User: &User{UserID: 1}, Tenant: &authctx.AuthTenant{TenantID: 1}})
+	w := httptest.NewRecorder()
+	h.Authorize(w, r)
+
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+	var body map[string]string
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
+	assert.Equal(t, "login_required", body["error"])
+	assert.Equal(t, "req-1", body["request_id"])
+	require.NotNil(t, persisted)
+	assert.True(t, persisted.MaxAgeSet)
+}
+
+// UIX-103: the resumed request enforces the persisted max_age against the
+// session that finishes it.
+func TestContinueAuthorize_EnforcesPersistedMaxAge(t *testing.T) {
+	reqUUID := uuid.New()
+	sid := uuid.New()
+	db, mock := newMockDB(t)
+	client := activeClient()
+	identifier := "app"
+	client.Identifier = &identifier
+	svc := newOAuthAuthorizeSvc(db,
+		&mockClientRepo{
+			findByIDFn:                          func(any, ...string) (*Client, error) { return client, nil },
+			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
+		},
+		&mockClientURIRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthConsentGrantRepo{}, &mockOAuthConsentChallRepo{}, &mockAuthEventService{})
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows([]string{
+		"oauth_authorize_request_id", "oauth_authorize_request_uuid", "client_id", "tenant_id",
+		"redirect_uri", "response_type", "status", "binding_hash", "expires_at", "max_age", "created_at",
+		"code_challenge", "code_challenge_method",
+	}).AddRow(int64(1), reqUUID, int64(10), int64(1), "https://example.com/callback", "code", "pending",
+		crypto.HashOAuthBindingToken("secret"), time.Now().Add(5*time.Minute), int64(60), time.Now(),
+		"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "S256"))
+	mock.MatchExpectationsInOrder(false)
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE`).WillReturnResult(sqlmock.NewResult(0, 1))
+	// The session finishing the request authenticated an hour ago.
+	mock.ExpectQuery(`user_sessions`).WillReturnRows(sqlmock.NewRows([]string{"auth_time"}).AddRow(time.Now().Add(-time.Hour)))
+	mock.ExpectRollback()
+
+	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{SessionID: sid.String(), ACR: "1"})
+	_, oerr := svc.ContinueAuthorize(ctx, reqUUID.String(), "secret", 5, 1)
+	require.NotNil(t, oerr)
+	assert.Equal(t, "login_required", oerr.Code, oerr.Description)
+}

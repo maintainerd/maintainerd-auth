@@ -28,7 +28,12 @@ type OAuthAuthorizeRequest struct {
 	ScreenHint *string `gorm:"column:screen_hint"`
 	// Prompt is the request's OIDC prompt: login/select_account make
 	// ContinueAuthorize require a login newer than the request (OAU-014).
-	Prompt             *string        `gorm:"column:prompt"`
+	Prompt *string `gorm:"column:prompt"`
+	// ACRValues and MaxAge are the request's OIDC acr_values and max_age; a
+	// resumed request enforces them against the session that finishes it
+	// (UIX-103).
+	ACRValues          *string        `gorm:"column:acr_values"`
+	MaxAge             *int64         `gorm:"column:max_age"`
 	RegistrationFlowID *int64         `gorm:"column:registration_flow_id"`
 	Status             string         `gorm:"column:status;not null;default:pending"`
 	ExpiresAt          time.Time      `gorm:"column:expires_at;not null"`

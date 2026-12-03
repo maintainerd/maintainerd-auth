@@ -165,4 +165,10 @@ describe('LoginForm passwordless sign-in', () => {
     expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('/authorize'), expect.anything())
     expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toBeNull()
   })
+
+  // UIX-103: OIDC login_hint pre-fills the identifier.
+  it('pre-fills the identifier from login_hint', () => {
+    renderWithProviders(<LoginForm />, { route: '/login?login_hint=alice%40example.com', path: '/login' })
+    expect(screen.getByRole('textbox', { name: /email/i })).toHaveValue('alice@example.com')
+  })
 })

@@ -1,16 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, ShieldCheck } from 'lucide-react'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@/components/ui/button'
 import { authorizeOAuth } from '@/services/api/oauth'
 import { useTenant } from '@/hooks/useTenant'
+import { useAuth } from '@/hooks/useAuth'
+import { requestStepUp } from '@/services/api/stepUp'
+import type { OAuthAuthorizeResult } from '@/services/api/oauth/types'
 import { brokerHintFromParams, normalizeOAuthAuthorizeSearch, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
 import { buildFirstPartyBrokerAuthorizeUrl } from '@/utils/oauthFlow'
 import { ApiError } from '@/services/api/client'
+import { oauthErrorCode } from '@/services/api/errors'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
+
+// prompt=login on the login URL makes the guard render the form over a live
+// session (utils/postAuthRoute loginMustRender).
+function withForcedLogin(loginRoute: string): string {
+  const [pathname, query = ''] = loginRoute.split('?')
+  const params = new URLSearchParams(query)
+  params.set('prompt', 'login')
+  return `${pathname}?${params.toString()}`
+}
 
 // Query keys carrying an external-provider hint; stripped when we continue the
 // downstream authorize after the identity session exists (so it is not re-brokered).
@@ -20,7 +33,12 @@ export default function OAuthAuthorizePage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { currentTenant, defaultClient, isLoading: tenantLoading } = useTenant()
+  const { isAuthenticated } = useAuth()
   const [error, setError] = useState<string | null>(null)
+  // The relying party or tenant requires a second factor and the user did not
+  // complete one (cancelled, or has none enrolled): offer enrolment, not a code.
+  const [stepUpUnavailable, setStepUpUnavailable] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   // Guard keyed on the processed query, NOT a one-shot boolean. This page can
   // navigate to ITSELF with a new query (the downstream broker orchestration
   // redirects /oauth/authorize?client_id=console&idp_hint=… →
@@ -39,7 +57,7 @@ export default function OAuthAuthorizePage() {
     // from a first-party one, and acting before it resolves would misroute the
     // very case this page needs to special-case.
     if (tenantLoading) return
-    const currentSearch = searchParams.toString()
+    const currentSearch = `${attempt}:${searchParams.toString()}`
     if (processedSearchRef.current === currentSearch) return
     processedSearchRef.current = currentSearch
 
@@ -110,7 +128,7 @@ export default function OAuthAuthorizePage() {
               return
             }
           } catch (probeErr) {
-            if (!(probeErr instanceof Error) || probeErr.message !== 'login_required') throw probeErr
+            if (oauthErrorCode(probeErr) !== 'login_required') throw probeErr
             const authorizeURL = await buildFirstPartyBrokerAuthorizeUrl({
               clientId: surfaceClient,
               idpHint: brokerHint,
@@ -121,22 +139,39 @@ export default function OAuthAuthorizePage() {
           }
         }
 
-        const result = await authorizeOAuth(normalizeOAuthAuthorizeSearch(searchParams.toString()))
-        if (result.redirect_uri) {
-          if (postSilentResult({ redirect_uri: result.redirect_uri })) return
-          window.location.assign(result.redirect_uri)
-          return
+        const query = normalizeOAuthAuthorizeSearch(searchParams.toString())
+        const finish = (result: OAuthAuthorizeResult) => {
+          if (result.redirect_uri) {
+            if (postSilentResult({ redirect_uri: result.redirect_uri })) return
+            window.location.assign(result.redirect_uri)
+            return
+          }
+          if (result.consent_challenge) {
+            if (postSilentResult({ error: 'consent_required' })) return
+            navigate(`/oauth/consent/${encodeURIComponent(result.consent_challenge)}`, { replace: true })
+            return
+          }
+          setError('Authorization could not continue.')
         }
-        if (result.consent_challenge) {
-          if (postSilentResult({ error: 'consent_required' })) return
-          navigate(`/oauth/consent/${encodeURIComponent(result.consent_challenge)}`, { replace: true })
-          return
+        try {
+          finish(await authorizeOAuth(query))
+        } catch (err) {
+          // acr_values / a step-up client: prove a second factor in place, then
+          // present the elevated token once (UIX-103). Never for a silent check.
+          if (isSilent || oauthErrorCode(err) !== 'step_up_required') throw err
+          let elevated: string
+          try {
+            elevated = await requestStepUp()
+          } catch {
+            setStepUpUnavailable(true)
+            return
+          }
+          finish(await authorizeOAuth(query, elevated))
         }
-        setError('Authorization could not continue.')
       } catch (err) {
-        const errorCode = err instanceof Error ? err.message : 'authorization_failed'
+        const errorCode = oauthErrorCode(err) ?? 'authorization_failed'
         if (postSilentResult({ error: errorCode })) return
-        if (err instanceof Error && err.message === 'login_required') {
+        if (errorCode === 'login_required') {
           // Industry-standard server-handle continuation: the backend persists
           // the authorize request and returns an opaque, single-use request_id.
           // Carry it into the interactive-step URL for ALL paths (signup AND
@@ -152,7 +187,10 @@ export default function OAuthAuthorizePage() {
             return
           }
           const loginRoute = oauthLoginRoute(window.location.pathname, window.location.search)
-          navigate(withRequestId(loginRoute, requestId), { replace: true })
+          // A live session answered login_required (max_age, or a session the
+          // RP will not accept): the form must render over it, or the guard
+          // sends the browser straight back here in a loop (UIX-103).
+          navigate(withRequestId(isAuthenticated ? withForcedLogin(loginRoute) : loginRoute, requestId), { replace: true })
           return
         }
         setError(err instanceof Error ? err.message : 'Authorization failed.')
@@ -160,7 +198,36 @@ export default function OAuthAuthorizePage() {
     }
 
     run()
-  }, [navigate, searchParams, tenantLoading, defaultClient])
+  }, [navigate, searchParams, tenantLoading, defaultClient, isAuthenticated, attempt])
+
+  if (stepUpUnavailable) {
+    return (
+      <LoginLayout branding={currentTenant?.branding}>
+        <div className="space-y-6" role="alert" aria-live="polite">
+          <div className="space-y-3">
+            <div className="flex justify-center">
+              <div className="flex size-14 items-center justify-center rounded-full bg-primary/10">
+                <ShieldCheck className="size-7 text-primary" />
+              </div>
+            </div>
+            <AuthPageHeading
+              title="Two-step verification required"
+              subtitle="This application asks you to confirm a second factor. Verify with one you have set up, or set one up in your account and try again."
+            />
+          </div>
+
+          <div className="space-y-4">
+            <Button className="w-full" onClick={() => { setStepUpUnavailable(false); setAttempt((n) => n + 1) }}>
+              Try again
+            </Button>
+            <Button variant="outline" className="w-full" onClick={() => navigate('/account/mfa')}>
+              Set up two-step verification
+            </Button>
+          </div>
+        </div>
+      </LoginLayout>
+    )
+  }
 
   if (error) {
     return (

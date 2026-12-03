@@ -321,8 +321,11 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 			}
 		}
 		mfaPolicy := secpolicy.LoadMFAPolicy(s.securitySettingRepo, client.TenantID)
-		stepUpTTL := mfaPolicy.StepUpTTLSeconds()
-		if claims.Iat > 0 && time.Now().Unix()-claims.Iat > stepUpTTL {
+		// Freshness is when the factor was proven (auth_time), never iat: a
+		// refreshed token has a new iat and would make an old MFA look fresh
+		// (AUN-021). No auth_time fails closed. The hosted login answers this
+		// with the step-up ceremony in place (UIX-103).
+		if !middleware.StepUpIsFresh(claims, mfaPolicy.StepUpTTLSeconds()) {
 			span.SetStatus(codes.Error, "step-up expired")
 			return nil, &apperror.OAuthError{
 				Code:        "step_up_required",
@@ -1168,9 +1171,14 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		BindingHash:         ptr.Ptr(crypto.HashOAuthBindingToken(bindingSecret)),
 		ScreenHint:          ptr.PtrOrNil(req.ScreenHint),
 		Prompt:              ptr.PtrOrNil(req.Prompt),
+		ACRValues:           ptr.PtrOrNil(req.ACRValues),
 		RegistrationFlowID:  regFlowID,
 		Status:              "pending",
 		ExpiresAt:           time.Now().Add(authorizeRequestTTL),
+	}
+	if req.MaxAgeSet {
+		maxAge := req.MaxAgeSeconds
+		authReq.MaxAge = &maxAge
 	}
 	if _, err := s.authReqRepo.Create(authReq); err != nil {
 		span.RecordError(err)
@@ -1259,6 +1267,12 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 		// broker round-trip, or the code issued from the resumed request mints
 		// a token the requested API rejects.
 		Audience: ptrOrEmpty(savedReq.Audience),
+		// The RP's authentication context requirements hold for the session that
+		// finishes the request, not only the one that started it (UIX-103).
+		ACRValues: ptrOrEmpty(savedReq.ACRValues),
+	}
+	if savedReq.MaxAge != nil {
+		req.MaxAgeSet, req.MaxAgeSeconds = true, *savedReq.MaxAge
 	}
 
 	var result *OAuthAuthorizeResult

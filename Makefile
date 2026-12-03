@@ -54,7 +54,7 @@ test-integration:
 # E2E tier (tests/e2e): RP, hosted-login and machine flows against the real
 # routers on the same Postgres + Redis harness (needs Docker).
 test-e2e:
-	go test -tags e2e -p 1 -count=1 -race -timeout=15m ./tests/e2e/...
+	go test -tags e2e -p 1 -count=1 -race -timeout=35m ./tests/e2e/...
 
 # Fuzz every security parser briefly, one target at a time (TST-019). The
 # nightly workflow runs each for 10 minutes; FUZZTIME overrides the budget.

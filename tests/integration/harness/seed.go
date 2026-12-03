@@ -124,7 +124,17 @@ func Do(method, rawURL, bearer string, body any) (int, []byte, error) {
 
 // Login signs in through POST /api/v1/login on the public router and returns
 // the access token.
+//
+// Every test signs in from 127.0.0.1, and the credential routes allow 10
+// requests a minute per IP, so the package would throttle itself after ten
+// logins. Login therefore clears the per-IP counters first: signing in is a
+// test precondition here, and the throttle itself is tested in tests/e2e with
+// a distinct client IP per test.
 func (e *Env) Login(clientID, username, password string) (string, error) {
+	ctx := context.Background()
+	if keys, err := e.Redis.Keys(ctx, "rl:ip:*").Result(); err == nil && len(keys) > 0 {
+		_ = e.Redis.Del(ctx, keys...).Err()
+	}
 	status, body, err := Do(http.MethodPost, e.Public.URL+"/api/v1/login?client_id="+url.QueryEscape(clientID), "",
 		map[string]string{"username": username, "password": password})
 	if err != nil {

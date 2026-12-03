@@ -60,7 +60,7 @@ func (ip *IdentityProvider) DecryptedProviderClientSecret() string {
 	if ip == nil || ip.ProviderClientSecretEncrypted == nil || *ip.ProviderClientSecretEncrypted == "" {
 		return ""
 	}
-	return crypto.SafeDecryptAtRest(*ip.ProviderClientSecretEncrypted)
+	return crypto.SafeDecryptAtRest(*ip.ProviderClientSecretEncrypted, crypto.AtRestContext(crypto.PurposeIdPClientSecret, ip.TenantID))
 }
 
 // DecryptedProviderClientSecretStrict returns the upstream OAuth2 client secret in
@@ -73,7 +73,7 @@ func (ip *IdentityProvider) DecryptedProviderClientSecretStrict() (string, error
 	if ip == nil || ip.ProviderClientSecretEncrypted == nil || *ip.ProviderClientSecretEncrypted == "" {
 		return "", nil
 	}
-	return crypto.DecryptAtRest(*ip.ProviderClientSecretEncrypted)
+	return crypto.DecryptAtRest(*ip.ProviderClientSecretEncrypted, crypto.AtRestContext(crypto.PurposeIdPClientSecret, ip.TenantID))
 }
 
 // IssuerOrEmpty / ProviderClientIDOrEmpty dereference the nullable column pointers.

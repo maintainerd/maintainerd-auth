@@ -188,8 +188,12 @@ func rowPrivateKey(row *SigningKey) (*rsa.PrivateKey, error) {
 			return nil, nil
 		}
 		return jwtplatform.ParseSigningKeyPEM(config.JWTPrivateKey)
-	case row.KeyEncryptionKeyID == "aes256gcm-v1":
-		privPEM, err := crypto.DecryptBytes(row.PrivateKeyEncrypted, config.AppEncryptionKey)
+	case row.KeyEncryptionKeyID == kekHKDFv2 || row.KeyEncryptionKeyID == kekMasterV1:
+		decrypt := crypto.DecryptSigningKey
+		if row.KeyEncryptionKeyID == kekMasterV1 { // written before PLT-018
+			decrypt = crypto.DecryptBytes
+		}
+		privPEM, err := decrypt(row.PrivateKeyEncrypted, config.AppEncryptionKey)
 		if err != nil {
 			return nil, fmt.Errorf("decrypt: %w", err)
 		}
@@ -292,16 +296,23 @@ func publicKeyPEM(pub *rsa.PublicKey) (string, error) {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER})), nil
 }
 
+// KEK ids stored in key_encryption_key_id. v1 sealed the private key under
+// APP_ENCRYPTION_KEY itself; v2 uses its HKDF signing-key subkey (PLT-018).
+const (
+	kekMasterV1 = "aes256gcm-v1"
+	kekHKDFv2   = "aes256gcm-hkdf-v2"
+)
+
 // encryptPrivateKeyForStorage returns the bytes to persist and the KEK id that
 // describes them. Storage falls back to plaintext only when APP_ENCRYPTION_KEY
 // is absent (config.Init requires it, so only tests take that branch).
 func encryptPrivateKeyForStorage(privPEM []byte) ([]byte, string, error) {
 	if kek := config.AppEncryptionKey; len(kek) == 32 {
-		encrypted, err := crypto.EncryptBytes(privPEM, kek)
+		encrypted, err := crypto.EncryptSigningKey(privPEM, kek)
 		if err != nil {
 			return nil, "", fmt.Errorf("signing key: encrypt private key: %w", err)
 		}
-		return encrypted, "aes256gcm-v1", nil
+		return encrypted, kekHKDFv2, nil
 	}
 	return privPEM, "plaintext", nil
 }

@@ -17,12 +17,12 @@ const providerClientSecretRedacted = "***REDACTED***"
 // storage in the provider_client_secret_encrypted column. A blank secret yields
 // a nil pointer so providers without upstream credentials (e.g. the system
 // provider) store NULL.
-func encryptProviderClientSecret(plaintext string) (*string, error) {
+func encryptProviderClientSecret(plaintext string, tenantID int64) (*string, error) {
 	plaintext = strings.TrimSpace(plaintext)
 	if plaintext == "" {
 		return nil, nil
 	}
-	enc, err := crypto.EncryptAtRest(plaintext)
+	enc, err := crypto.EncryptAtRest(plaintext, crypto.AtRestContext(crypto.PurposeIdPClientSecret, tenantID))
 	if err != nil {
 		return nil, err
 	}
@@ -33,10 +33,10 @@ func encryptProviderClientSecret(plaintext string) (*string, error) {
 // update. When the incoming plaintext is blank or the redaction sentinel, the
 // previously stored (already-encrypted) secret is carried over unchanged.
 // Otherwise the new plaintext is encrypted and returned.
-func preserveProviderClientSecret(incomingPlaintext string, existingEncrypted *string) (*string, error) {
+func preserveProviderClientSecret(incomingPlaintext string, existingEncrypted *string, tenantID int64) (*string, error) {
 	incomingPlaintext = strings.TrimSpace(incomingPlaintext)
 	if incomingPlaintext == "" || incomingPlaintext == providerClientSecretRedacted {
 		return existingEncrypted, nil
 	}
-	return encryptProviderClientSecret(incomingPlaintext)
+	return encryptProviderClientSecret(incomingPlaintext, tenantID)
 }

@@ -596,7 +596,7 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 	t.Run("EncryptAtRest error", func(t *testing.T) {
 		orig := crypto.EncryptAtRest
 		defer func() { crypto.EncryptAtRest = orig }()
-		crypto.EncryptAtRest = func(string) (string, error) { return "", errors.New("encrypt failure") }
+		crypto.EncryptAtRest = func(string, string) (string, error) { return "", errors.New("encrypt failure") }
 
 		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{},

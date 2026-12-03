@@ -166,7 +166,7 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 	config.LogoURL = logoURL
 
 	if password != "" {
-		enc, encErr := crypto.EncryptAtRest(password)
+		enc, encErr := crypto.EncryptAtRest(password, crypto.AtRestContext(crypto.PurposeEmailPassword, config.TenantID))
 		if encErr != nil {
 			span.RecordError(encErr)
 			span.SetStatus(codes.Error, "encrypt email password failed")

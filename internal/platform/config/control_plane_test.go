@@ -139,7 +139,7 @@ func TestInitControlPlaneDefaults(t *testing.T) {
 		t.Setenv("APP_FRONTEND_CONSOLE_HOSTNAME", "https://auth.example.com")
 		t.Setenv("JWT_PRIVATE_KEY", "private-key-data")
 		t.Setenv("JWT_PUBLIC_KEY", "public-key-data")
-		t.Setenv("APP_ENCRYPTION_KEY", "12345678901234567890123456789012")
+		t.Setenv("APP_ENCRYPTION_KEY", "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
 		t.Setenv("HMAC_SECRET_KEY", "hmac-secret-data-of-32-bytes-ok!")
 		t.Setenv("DB_HOST", "localhost")
 		t.Setenv("DB_PORT", "5432")

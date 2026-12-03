@@ -22,33 +22,33 @@ func TestEncryptIdpClientSecret(t *testing.T) {
 	setTestEncryptionKey(t)
 
 	t.Run("blank yields nil", func(t *testing.T) {
-		result, err := encryptProviderClientSecret("")
+		result, err := encryptProviderClientSecret("", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 	})
 
 	t.Run("whitespace yields nil", func(t *testing.T) {
-		result, err := encryptProviderClientSecret("   ")
+		result, err := encryptProviderClientSecret("   ", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 	})
 
 	t.Run("non-blank encrypts and round-trips", func(t *testing.T) {
-		result, err := encryptProviderClientSecret("my-secret")
+		result, err := encryptProviderClientSecret("my-secret", 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		// Ciphertext is not the plaintext.
 		assert.NotEqual(t, "my-secret", *result)
 		// And it decrypts back to the original plaintext.
-		assert.Equal(t, "my-secret", crypto.SafeDecryptAtRest(*result))
+		assert.Equal(t, "my-secret", crypto.SafeDecryptAtRest(*result, crypto.AtRestContext(crypto.PurposeIdPClientSecret, 1)))
 	})
 
 	t.Run("encrypt error propagates", func(t *testing.T) {
 		orig := crypto.EncryptAtRest
 		defer func() { crypto.EncryptAtRest = orig }()
-		crypto.EncryptAtRest = func(string) (string, error) { return "", errors.New("encrypt failure") }
+		crypto.EncryptAtRest = func(string, string) (string, error) { return "", errors.New("encrypt failure") }
 
-		result, err := encryptProviderClientSecret("secret")
+		result, err := encryptProviderClientSecret("secret", 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "encrypt failure")
 		assert.Nil(t, result)
@@ -58,41 +58,41 @@ func TestEncryptIdpClientSecret(t *testing.T) {
 func TestPreserveIdpClientSecret(t *testing.T) {
 	setTestEncryptionKey(t)
 
-	existingEnc, err := crypto.EncryptAtRest("OLD")
+	existingEnc, err := crypto.EncryptAtRest("OLD", crypto.AtRestContext(crypto.PurposeIdPClientSecret, 1))
 	require.NoError(t, err)
 	existing := &existingEnc
 
 	t.Run("blank preserves existing", func(t *testing.T) {
-		result, err := preserveProviderClientSecret("", existing)
+		result, err := preserveProviderClientSecret("", existing, 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, existingEnc, *result)
 	})
 
 	t.Run("whitespace preserves existing", func(t *testing.T) {
-		result, err := preserveProviderClientSecret("   ", existing)
+		result, err := preserveProviderClientSecret("   ", existing, 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, existingEnc, *result)
 	})
 
 	t.Run("redaction sentinel preserves existing", func(t *testing.T) {
-		result, err := preserveProviderClientSecret(providerClientSecretRedacted, existing)
+		result, err := preserveProviderClientSecret(providerClientSecretRedacted, existing, 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, existingEnc, *result)
 	})
 
 	t.Run("new plaintext replaces existing", func(t *testing.T) {
-		result, err := preserveProviderClientSecret("NEW", existing)
+		result, err := preserveProviderClientSecret("NEW", existing, 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.NotEqual(t, existingEnc, *result)
-		assert.Equal(t, "NEW", crypto.SafeDecryptAtRest(*result))
+		assert.Equal(t, "NEW", crypto.SafeDecryptAtRest(*result, crypto.AtRestContext(crypto.PurposeIdPClientSecret, 1)))
 	})
 
 	t.Run("blank with no existing yields nil", func(t *testing.T) {
-		result, err := preserveProviderClientSecret("", nil)
+		result, err := preserveProviderClientSecret("", nil, 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 	})
@@ -100,9 +100,9 @@ func TestPreserveIdpClientSecret(t *testing.T) {
 	t.Run("encrypt error propagates for new secret", func(t *testing.T) {
 		orig := crypto.EncryptAtRest
 		defer func() { crypto.EncryptAtRest = orig }()
-		crypto.EncryptAtRest = func(string) (string, error) { return "", errors.New("encrypt failure") }
+		crypto.EncryptAtRest = func(string, string) (string, error) { return "", errors.New("encrypt failure") }
 
-		result, err := preserveProviderClientSecret("NEW", existing)
+		result, err := preserveProviderClientSecret("NEW", existing, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 	})
@@ -123,10 +123,16 @@ func TestIdentityProvider_DecryptedProviderClientSecret(t *testing.T) {
 	})
 
 	t.Run("set column decrypts", func(t *testing.T) {
-		enc, err := crypto.EncryptAtRest("topsecret")
+		enc, err := crypto.EncryptAtRest("topsecret", crypto.AtRestContext(crypto.PurposeIdPClientSecret, 7))
 		require.NoError(t, err)
-		idp := &IdentityProvider{ProviderClientSecretEncrypted: &enc}
+		idp := &IdentityProvider{TenantID: 7, ProviderClientSecretEncrypted: &enc}
 		assert.Equal(t, "topsecret", idp.DecryptedProviderClientSecret())
+
+		// PLT-018: the same ciphertext copied onto another tenant's provider is useless.
+		other := &IdentityProvider{TenantID: 8, ProviderClientSecretEncrypted: &enc}
+		assert.Equal(t, "", other.DecryptedProviderClientSecret())
+		_, err = other.DecryptedProviderClientSecretStrict()
+		assert.Error(t, err)
 	})
 }
 

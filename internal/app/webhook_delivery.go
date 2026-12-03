@@ -150,7 +150,7 @@ func attemptOnce(
 	maxAttempts := ep.MaxRetries + 1
 
 	timestamp := time.Now().Unix()
-	secret := crypto.SafeDecryptAtRest(ep.SecretEncrypted)
+	secret := crypto.SafeDecryptAtRest(ep.SecretEncrypted, crypto.AtRestContext(crypto.PurposeWebhookSecret, ep.TenantID))
 	if secret == "" {
 		// Undecryptable (wrong or rotated-out key). Signing with an empty HMAC key
 		// sends a payload no receiver can verify, and retrying cannot fix it, so

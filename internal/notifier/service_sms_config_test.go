@@ -116,7 +116,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotEmpty(t, existing.AuthTokenEncrypted)
 		assert.NotEqual(t, "new-token", existing.AuthTokenEncrypted)
-		dec, decErr := crypto.DecryptAtRest(existing.AuthTokenEncrypted)
+		dec, decErr := crypto.DecryptAtRest(existing.AuthTokenEncrypted, crypto.AtRestContext(crypto.PurposeSMSAuthToken, existing.TenantID))
 		require.NoError(t, decErr)
 		assert.Equal(t, "new-token", dec)
 		assert.True(t, existing.TestMode)
@@ -146,7 +146,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 	t.Run("encrypt auth token error", func(t *testing.T) {
 		original := crypto.EncryptAtRest
 		t.Cleanup(func() { crypto.EncryptAtRest = original })
-		crypto.EncryptAtRest = func(string) (string, error) { return "", errors.New("encrypt failed") }
+		crypto.EncryptAtRest = func(string, string) (string, error) { return "", errors.New("encrypt failed") }
 		svc := newSMSConfigSvc(&mockSMSConfigRepo{
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return nil, nil },
 		})

@@ -112,6 +112,8 @@ func TestEncryptDecryptString_Roundtrip(t *testing.T) {
 	})
 }
 
+const testAAD = "clients.secret:1"
+
 func TestEncryptAtRest_DecryptAtRest(t *testing.T) {
 	key := make([]byte, 32)
 	for i := range key {
@@ -125,22 +127,22 @@ func TestEncryptAtRest_DecryptAtRest(t *testing.T) {
 		DecryptAtRest = origDecrypt
 	}()
 
-	EncryptAtRest = func(plaintext string) (string, error) { return EncryptString(plaintext, key) }
-	DecryptAtRest = func(ciphertext string) (string, error) { return DecryptString(ciphertext, key) }
+	EncryptAtRest = func(plaintext, _ string) (string, error) { return EncryptString(plaintext, key) }
+	DecryptAtRest = func(ciphertext, _ string) (string, error) { return DecryptString(ciphertext, key) }
 
 	t.Run("roundtrip", func(t *testing.T) {
-		ct, err := EncryptAtRest("my secret value")
+		ct, err := EncryptAtRest("my secret value", testAAD)
 		require.NoError(t, err)
-		pt, err := DecryptAtRest(ct)
+		pt, err := DecryptAtRest(ct, testAAD)
 		require.NoError(t, err)
 		assert.Equal(t, "my secret value", pt)
 	})
 
 	t.Run("empty in = empty out", func(t *testing.T) {
-		ct, err := EncryptAtRest("")
+		ct, err := EncryptAtRest("", testAAD)
 		require.NoError(t, err)
 		assert.Empty(t, ct)
-		pt, err := DecryptAtRest("")
+		pt, err := DecryptAtRest("", testAAD)
 		require.NoError(t, err)
 		assert.Empty(t, pt)
 	})
@@ -159,27 +161,27 @@ func TestSafeDecryptAtRest(t *testing.T) {
 		DecryptAtRest = origDecrypt
 	}()
 
-	EncryptAtRest = func(plaintext string) (string, error) { return EncryptString(plaintext, key) }
+	EncryptAtRest = func(plaintext, _ string) (string, error) { return EncryptString(plaintext, key) }
 
 	t.Run("decrypts valid ciphertext", func(t *testing.T) {
-		ct, err := EncryptAtRest("sensitive data")
+		ct, err := EncryptAtRest("sensitive data", testAAD)
 		require.NoError(t, err)
 
-		DecryptAtRest = func(ciphertext string) (string, error) { return DecryptString(ciphertext, key) }
-		result := SafeDecryptAtRest(ct)
+		DecryptAtRest = func(ciphertext, _ string) (string, error) { return DecryptString(ciphertext, key) }
+		result := SafeDecryptAtRest(ct, testAAD)
 		assert.Equal(t, "sensitive data", result)
 	})
 
 	t.Run("returns empty for empty input", func(t *testing.T) {
-		assert.Equal(t, "", SafeDecryptAtRest(""))
+		assert.Equal(t, "", SafeDecryptAtRest("", testAAD))
 	})
 
 	// PLT-018: undecryptable input is never handed back as the secret.
 	t.Run("returns empty on decrypt failure", func(t *testing.T) {
-		DecryptAtRest = func(ciphertext string) (string, error) {
+		DecryptAtRest = func(ciphertext, _ string) (string, error) {
 			return "", errors.New("decrypt error")
 		}
-		result := SafeDecryptAtRest("corrupted-data")
+		result := SafeDecryptAtRest("corrupted-data", testAAD)
 		assert.Equal(t, "", result)
 	})
 }
@@ -268,7 +270,7 @@ func TestAtRestKeyRotation(t *testing.T) {
 	// Written before the rotation.
 	config.AppEncryptionKey = oldKey
 	config.AppEncryptionPreviousKeys = nil
-	oldCiphertext, err := EncryptAtRest("client-secret")
+	oldCiphertext, err := EncryptAtRest("client-secret", testAAD)
 	require.NoError(t, err)
 	assert.True(t, IsEncryptedAtRest(oldCiphertext), "a stored value must carry its key id")
 
@@ -276,7 +278,7 @@ func TestAtRestKeyRotation(t *testing.T) {
 		config.AppEncryptionKey = newKey
 		config.AppEncryptionPreviousKeys = [][]byte{oldKey}
 
-		got, err := DecryptAtRest(oldCiphertext)
+		got, err := DecryptAtRest(oldCiphertext, testAAD)
 		require.NoError(t, err)
 		assert.Equal(t, "client-secret", got)
 	})
@@ -285,17 +287,17 @@ func TestAtRestKeyRotation(t *testing.T) {
 		config.AppEncryptionKey = newKey
 		config.AppEncryptionPreviousKeys = [][]byte{oldKey}
 
-		fresh, err := EncryptAtRest("client-secret")
+		fresh, err := EncryptAtRest("client-secret", testAAD)
 		require.NoError(t, err)
 		assert.NotEqual(t, oldCiphertext, fresh)
 
 		// Drop the retired key: the new value must still decrypt, the old must not.
 		config.AppEncryptionPreviousKeys = nil
-		got, err := DecryptAtRest(fresh)
+		got, err := DecryptAtRest(fresh, testAAD)
 		require.NoError(t, err)
 		assert.Equal(t, "client-secret", got)
 
-		_, err = DecryptAtRest(oldCiphertext)
+		_, err = DecryptAtRest(oldCiphertext, testAAD)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no configured key matches key id")
 	})
@@ -307,7 +309,7 @@ func TestAtRestKeyRotation(t *testing.T) {
 		config.AppEncryptionKey = newKey
 		config.AppEncryptionPreviousKeys = nil
 
-		assert.Empty(t, SafeDecryptAtRest(oldCiphertext))
+		assert.Empty(t, SafeDecryptAtRest(oldCiphertext, testAAD))
 	})
 
 	// PLT-018: an untagged plaintext value is not accepted as a secret; a
@@ -316,7 +318,7 @@ func TestAtRestKeyRotation(t *testing.T) {
 		config.AppEncryptionKey = newKey
 		config.AppEncryptionPreviousKeys = nil
 
-		assert.Empty(t, SafeDecryptAtRest("legacy-plaintext"))
+		assert.Empty(t, SafeDecryptAtRest("legacy-plaintext", testAAD))
 	})
 
 	// Values written by the pre-tag format are a bare base64 blob; they must still
@@ -329,17 +331,17 @@ func TestAtRestKeyRotation(t *testing.T) {
 		config.AppEncryptionKey = newKey
 		config.AppEncryptionPreviousKeys = [][]byte{oldKey}
 
-		got, err := DecryptAtRest(untagged)
+		got, err := DecryptAtRest(untagged, testAAD)
 		require.NoError(t, err)
 		assert.Equal(t, "older-secret", got)
 	})
 
 	t.Run("an empty value round-trips as empty", func(t *testing.T) {
 		config.AppEncryptionKey = newKey
-		enc, err := EncryptAtRest("")
+		enc, err := EncryptAtRest("", testAAD)
 		require.NoError(t, err)
 		assert.Empty(t, enc)
-		dec, err := DecryptAtRest("")
+		dec, err := DecryptAtRest("", testAAD)
 		require.NoError(t, err)
 		assert.Empty(t, dec)
 	})

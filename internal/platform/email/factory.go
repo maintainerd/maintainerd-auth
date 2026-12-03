@@ -14,6 +14,7 @@ import (
 // given tenant, it falls back to the system tenant.
 func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provider, error) {
 	var cfg struct {
+		TenantID          int64
 		Provider          string
 		Host              string
 		Port              int
@@ -28,7 +29,7 @@ func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provid
 
 	err := db.WithContext(ctx).
 		Table("email_config").
-		Select("provider, host, port, username, password_encrypted, from_address, from_name, status, "+
+		Select("tenant_id, provider, host, port, username, password_encrypted, from_address, from_name, status, "+
 			"COALESCE(encryption, '') AS encryption, COALESCE(reply_to, '') AS reply_to").
 		Where("tenant_id = ? AND status = ? AND deleted_at IS NULL", tenantID, shared.StatusActive).
 		First(&cfg).Error
@@ -39,7 +40,7 @@ func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provid
 		}
 		err = db.WithContext(ctx).
 			Table("email_config ec").
-			Select("ec.provider, ec.host, ec.port, ec.username, ec.password_encrypted, "+
+			Select("ec.tenant_id, ec.provider, ec.host, ec.port, ec.username, ec.password_encrypted, "+
 				"ec.from_address, ec.from_name, ec.status, "+
 				"COALESCE(ec.encryption, '') AS encryption, COALESCE(ec.reply_to, '') AS reply_to").
 			Joins("JOIN tenants t ON ec.tenant_id = t.tenant_id").
@@ -58,7 +59,7 @@ func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provid
 		// bare base64, so it choked on the envelope's ':' — every send failed with
 		// "invalid base64: illegal base64 data at input byte 2", and no mail or
 		// SMS could ever go out.
-		decrypted, decErr := crypto.DecryptAtRest(password)
+		decrypted, decErr := crypto.DecryptAtRest(password, crypto.AtRestContext(crypto.PurposeEmailPassword, cfg.TenantID))
 		if decErr != nil {
 			return nil, fmt.Errorf("email: decrypt password: %w", decErr)
 		}

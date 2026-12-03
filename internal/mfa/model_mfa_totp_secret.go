@@ -5,6 +5,8 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 )
 
 // UserMFATOTPSecret stores the TOTP secret for a user.
@@ -25,6 +27,11 @@ type UserMFATOTPSecret struct {
 }
 
 func (UserMFATOTPSecret) TableName() string { return "user_mfa_totp_secrets" }
+
+// totpSecretContext binds a sealed TOTP seed to its user's row (PLT-018).
+func totpSecretContext(userID int64) string {
+	return crypto.AtRestContext(crypto.PurposeTOTPSecret, userID)
+}
 
 func (s *UserMFATOTPSecret) BeforeCreate(tx *gorm.DB) error {
 	if s.TOTPSecretUUID == uuid.Nil {

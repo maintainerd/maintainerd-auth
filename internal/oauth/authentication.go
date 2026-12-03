@@ -214,7 +214,7 @@ func clientSecretJWTSecrets(client *Client) ([]jwtlib.VerificationKey, error) {
 	secrets := make([]jwtlib.VerificationKey, 0, 2)
 
 	if client.SecretEncrypted != nil && strings.TrimSpace(*client.SecretEncrypted) != "" {
-		secret, err := crypto.DecryptAtRest(*client.SecretEncrypted)
+		secret, err := crypto.DecryptAtRest(*client.SecretEncrypted, crypto.AtRestContext(crypto.PurposeClientSecret, client.TenantID))
 		if err != nil {
 			return nil, err
 		}
@@ -227,7 +227,7 @@ func clientSecretJWTSecrets(client *Client) ([]jwtlib.VerificationKey, error) {
 		client.PreviousSecretExpiresAt != nil &&
 		client.PreviousSecretExpiresAt.After(time.Now()) &&
 		strings.TrimSpace(*client.PreviousSecretEncrypted) != "" {
-		secret, err := crypto.DecryptAtRest(*client.PreviousSecretEncrypted)
+		secret, err := crypto.DecryptAtRest(*client.PreviousSecretEncrypted, crypto.AtRestContext(crypto.PurposeClientSecret, client.TenantID))
 		if err != nil {
 			return nil, err
 		}

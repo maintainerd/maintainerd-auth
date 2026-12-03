@@ -34,13 +34,14 @@ export default function RegistrationFlowDetailsPage() {
 
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: registrationFlow, isLoading, isError } = useRegistrationFlow(registrationFlowId || "")
+  const { data: registrationFlow, isLoading, isError, error } = useRegistrationFlow(registrationFlowId || "")
 
   return (
     <DetailLayout
       backLabel="Back to Registration Flows"
       onBack={() => navigate(`/registration-flows`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !registrationFlow}
       notFoundTitle="Registration flow not found"
       notFoundDescription="The registration flow you're looking for doesn't exist or may have been removed."

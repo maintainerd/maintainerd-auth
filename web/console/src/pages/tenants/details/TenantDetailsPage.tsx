@@ -26,13 +26,14 @@ export default function TenantDetailsPage() {
 
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: tenant, isLoading, isError } = useTenantById(id)
+  const { data: tenant, isLoading, isError, error } = useTenantById(id)
 
   return (
     <DetailLayout
       backLabel="Back to Tenants"
       onBack={() => navigate(`/tenants`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !tenant}
       notFoundTitle="Tenant not found"
       notFoundDescription="The tenant you're looking for doesn't exist or may have been removed."

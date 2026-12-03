@@ -35,7 +35,7 @@ export default function IdentityProviderDetailsPage() {
     : LEGACY_TAB_MAP[requestedTab] ?? "connection"
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: provider, isLoading, isError } = useIdentityProvider(providerId || "")
+  const { data: provider, isLoading, isError, error } = useIdentityProvider(providerId || "")
   const hasProvider = Boolean(provider)
 
   return (
@@ -43,6 +43,7 @@ export default function IdentityProviderDetailsPage() {
       backLabel="Back to Identity Providers"
       onBack={() => navigate(`/providers/identity`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || (!isLoading && !hasProvider)}
       notFoundTitle="Identity Provider not found"
       notFoundDescription="The identity provider you're looking for doesn't exist or may have been removed."

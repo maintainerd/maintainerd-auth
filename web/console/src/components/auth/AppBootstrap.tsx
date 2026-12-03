@@ -5,6 +5,8 @@ import { useTenant } from '@/hooks/useTenant'
 import { SERVICE_UNAVAILABLE_ROUTE, isPublicConsoleRoute } from '@/utils/postAuthRoute'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { setBootstrapSettled } from '@/services/api/client'
+import { onTenantUnavailable } from '@/services/api/errors'
+import TenantUnavailablePage from '@/pages/tenant-unavailable/TenantUnavailablePage'
 import { RouteGuard } from './RouteGuard'
 
 /**
@@ -26,6 +28,11 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
   const authStartedRef = useRef(false)
   const tenantStartedRef = useRef(false)
   const [tenantSettled, setTenantSettled] = useState(false)
+  // Set by any response saying the tenant is suspended, inactive or in
+  // maintenance — at boot or mid-session (UIX-005). Subscribed before the
+  // session probe below is sent.
+  const [unavailableCode, setUnavailableCode] = useState<string | null>(null)
+  useEffect(() => onTenantUnavailable(setUnavailableCode), [])
 
   // Initialize auth once on mount (fetches /account if a session cookie exists).
   useEffect(() => {
@@ -80,6 +87,11 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
     if (!authResolved || !tenantSettled) return
     setBootstrapSettled(authStatus === 'authenticated')
   }, [authResolved, tenantSettled, authStatus])
+
+  // One screen, no SSO redirect: the tenant admits no sign-in.
+  if (unavailableCode && !location.pathname.startsWith('/setup')) {
+    return <TenantUnavailablePage code={unavailableCode} />
+  }
 
   if (!authResolved || !tenantSettled) {
     return <AppLoadingScreen branding={currentTenant?.branding} />

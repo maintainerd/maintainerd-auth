@@ -65,4 +65,19 @@ describe("DetailLayout", () => {
     await user.click(screen.getByRole("button", { name: /back to users/i }))
     expect(onBack).toHaveBeenCalledTimes(1)
   })
+
+  // UIX-004: the error's kind picks the state, not "not found" for everything.
+  it.each([
+    [{ status: 404 }, "User not found", false],
+    [{ status: 403 }, "You don't have access", false],
+    [{ status: 503 }, "Couldn't load this page", true],
+  ])("error %j renders %s", (error, heading, retry) => {
+    render(
+      <DetailLayout backLabel="Back to users" onBack={vi.fn()} isError error={error} notFoundTitle="User not found">
+        <div>loaded content</div>
+      </DetailLayout>,
+    )
+    expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument()
+    expect(Boolean(screen.queryByRole("button", { name: "Try again" }))).toBe(retry)
+  })
 })

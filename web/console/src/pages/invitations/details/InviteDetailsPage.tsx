@@ -23,7 +23,7 @@ export default function InviteDetailsPage() {
   const revokeMutation = useRevokeInvite()
   const [showRevoke, setShowRevoke] = useState(false)
 
-  const { data: invite, isLoading, isError } = useInvite(inviteId)
+  const { data: invite, isLoading, isError, error } = useInvite(inviteId)
   const isPending = invite?.status === "pending"
 
   const resend = async () => {
@@ -62,6 +62,7 @@ export default function InviteDetailsPage() {
       backLabel="Back to Invitations"
       onBack={() => navigate(`/invites`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !invite}
       notFoundTitle="Invitation not found"
       notFoundDescription="The invitation you're looking for doesn't exist or may have been removed."

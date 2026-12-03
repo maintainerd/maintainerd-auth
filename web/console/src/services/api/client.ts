@@ -7,6 +7,7 @@ import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequ
 import { API_CONFIG, API_ENDPOINTS } from './config'
 import { clearOAuthSession } from './oauth-session'
 import { clearElevatedToken, getElevatedToken, requestStepUp, StepUpCancelledError } from './stepUp'
+import { errorKind, REQUEST_BODY_LIMIT, reportTenantUnavailable } from './errors'
 
 // Debug helpers are development-only — never ship them in a production bundle.
 if (import.meta.env.DEV) {
@@ -37,9 +38,12 @@ export class ApiError extends Error {
 // user knows why, so no toast is shown for it.
 export const STEP_UP_CANCELLED = 'step_up_cancelled'
 
-/** True for errors the user caused on purpose and needs no message for. */
+/**
+ * True for errors that need no toast: a step-up the user cancelled, and an
+ * unavailable tenant, which the boot layer shows as one screen instead.
+ */
 export function isSilentError(error: unknown): boolean {
-  return (error as { code?: string } | null | undefined)?.code === STEP_UP_CANCELLED
+  return (error as { code?: string } | null | undefined)?.code === STEP_UP_CANCELLED || errorKind(error) === 'tenant-unavailable'
 }
 
 // Maps an HTTP status to a distinct, user-facing message. Never surface the raw
@@ -56,6 +60,8 @@ function friendlyMessageForStatus(status: number): string {
       return 'The requested resource could not be found.'
     case 409:
       return 'This action conflicts with the current state. Please refresh and try again.'
+    case 413:
+      return `The request is too large. The limit is ${REQUEST_BODY_LIMIT}.`
     case 422:
       return 'Some of the information provided was invalid. Please review and try again.'
     case 429:
@@ -300,10 +306,15 @@ axiosInstance.interceptors.response.use(
       const status = error.response.status
       const data = error.response.data as {
         error?: string
+        error_description?: string
         details?: string | object
         success?: boolean
         code?: string
       } | undefined
+      // RFC 6749 bodies (protocol endpoints) carry the code in `error` and the
+      // sentence in `error_description`.
+      const oauthBody = typeof data?.error_description === 'string'
+      const code = data?.code ?? (oauthBody ? data?.error : undefined)
 
       const retryAfter = status === 429
         ? parseRetryAfter(error.response.headers?.['retry-after'])
@@ -311,7 +322,8 @@ axiosInstance.interceptors.response.use(
 
       // Prefer a meaningful message from the backend; otherwise fall back to a
       // distinct per-status message. Never expose the raw `HTTP <status>` text.
-      const backendMessage = typeof data?.error === 'string' && data.error.trim() !== '' ? data.error : undefined
+      const backendSentence = oauthBody ? data?.error_description : data?.error
+      const backendMessage = typeof backendSentence === 'string' && backendSentence.trim() !== '' ? backendSentence : undefined
       let errorMessage = backendMessage || friendlyMessageForStatus(status)
       if (status === 429 && !backendMessage && retryAfter && retryAfter > 0) {
         errorMessage = `Too many requests. Please try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
@@ -321,9 +333,10 @@ axiosInstance.interceptors.response.use(
       const apiError = new ApiError({
         message: errorMessage,
         status,
-        code: data?.code,
+        code,
         retryAfter,
       })
+      if (errorKind(apiError) === 'tenant-unavailable' && code) reportTenantUnavailable(code)
 
       // Attach the original response data for more detailed error handling
       apiError.responseData = {

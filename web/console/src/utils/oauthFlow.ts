@@ -58,8 +58,10 @@ export function consumePendingOAuthFlow(state: string): PendingOAuthFlow | null 
     const raw = window.sessionStorage.getItem(PENDING_KEY)
     if (!raw) return null
     const flow = JSON.parse(raw) as PendingOAuthFlow
-    if (flow.state !== state) return null
+    // Either way the stored flow is spent: a mismatched callback must not leave
+    // a verifier behind for a later replay (TST-022).
     window.sessionStorage.removeItem(PENDING_KEY)
+    if (flow.state !== state) return null
     return flow
   } catch {
     return null

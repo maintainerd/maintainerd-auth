@@ -35,13 +35,14 @@ export default function ClientDetailsPage() {
     setSearchParams({ tab })
   }
 
-  const { data: clientData, isLoading, isError } = useClient(clientId || '')
+  const { data: clientData, isLoading, isError, error } = useClient(clientId || '')
 
   return (
     <DetailLayout
       backLabel="Back to Clients"
       onBack={() => navigate(`/clients`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !clientData}
       notFoundTitle="Client not found"
       notFoundDescription="The client you're looking for doesn't exist or may have been removed."

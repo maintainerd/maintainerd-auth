@@ -7,6 +7,7 @@ import { post, get, ensureCsrfToken } from '../client'
 import { API_CONFIG, API_ENDPOINTS } from '../config'
 import { clearOAuthSession, getStoredOAuthSession } from '../oauth-session'
 import { clearElevatedToken } from '../stepUp'
+import { errorKind } from '../errors'
 import type { ApiResponse } from '../types'
 import type { ProfileEntity, AccountEntity, CreateProfileRequest, CreateProfileResponse, ProfileResponse } from './types'
 
@@ -130,6 +131,10 @@ export async function validateAuthentication(): Promise<AccountEntity | null> {
     return null
   } catch (err: unknown) {
     const apiErr = err as { status?: number }
+    // A suspended or inactive tenant (403 tenant_unavailable) is not "no
+    // session": signing in again would only bounce through SSO. It propagates,
+    // and the boot layer shows the tenant-unavailable screen (UIX-005).
+    if (errorKind(err) === 'tenant-unavailable') throw err
     // 401/403 is the server's verdict: there is no session. Anything else — a
     // timeout, a 5xx, a network blip, a rate limit — means we do NOT know. It
     // must propagate so boot can record "unknown", not silently resolve to

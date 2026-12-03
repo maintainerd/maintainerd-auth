@@ -19,7 +19,7 @@ export default function EmailTemplateDetailsPage() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const { data: template, isLoading, isError } = useEmailTemplate(templateId || '')
+  const { data: template, isLoading, isError, error } = useEmailTemplate(templateId || '')
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/branding?tab=email-templates`
   const backLabel = navState?.backLabel ?? "Back to Email Templates"
@@ -34,6 +34,7 @@ export default function EmailTemplateDetailsPage() {
       backLabel={backLabel}
       onBack={() => navigate(backTo)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !template}
       notFoundTitle="Email template not found"
       notFoundDescription="The email template you're looking for doesn't exist or may have been removed."

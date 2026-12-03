@@ -17,7 +17,7 @@ export default function SmsTemplateDetailsPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { data: template, isLoading, isError } = useSmsTemplate(templateId || '')
+  const { data: template, isLoading, isError, error } = useSmsTemplate(templateId || '')
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/branding?tab=sms-templates`
   const backLabel = navState?.backLabel ?? "Back to SMS Templates"
@@ -32,6 +32,7 @@ export default function SmsTemplateDetailsPage() {
       backLabel={backLabel}
       onBack={() => navigate(backTo)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !template}
       notFoundTitle="SMS template not found"
       notFoundDescription="The SMS template you're looking for doesn't exist or may have been removed."

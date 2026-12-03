@@ -19,13 +19,14 @@ export default function RoleDetailsPage() {
   const activeTab = searchParams.get("tab") || "permissions"
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: role, isLoading, isError } = useRole(roleId || "")
+  const { data: role, isLoading, isError, error } = useRole(roleId || "")
 
   return (
     <DetailLayout
       backLabel="Back to Roles"
       onBack={() => navigate(`/roles`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !role}
       notFoundTitle="Role not found"
       notFoundDescription="The role you're looking for doesn't exist or may have been removed."

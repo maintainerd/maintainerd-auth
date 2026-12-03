@@ -37,13 +37,14 @@ export default function UserDetailsPage() {
   const activeTab = searchParams.get("tab") || "profiles"
   const handleTabChange = (tab: string) => setSearchParams({ tab })
 
-  const { data: user, isLoading, isError } = useUser(userId || "")
+  const { data: user, isLoading, isError, error } = useUser(userId || "")
 
   return (
     <DetailLayout
       backLabel="Back to Users"
       onBack={() => navigate(`/users`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !user}
       notFoundTitle="User not found"
       notFoundDescription="The user you're looking for doesn't exist or may have been removed."

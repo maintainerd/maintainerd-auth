@@ -36,13 +36,14 @@ export default function WorkloadIdentityDetailsPage() {
     setSearchParams({ tab })
   }
 
-  const { data: federation, isLoading, isError } = useWorkloadIdentity(federationId || "")
+  const { data: federation, isLoading, isError, error } = useWorkloadIdentity(federationId || "")
 
   return (
     <DetailLayout
       backLabel="Back to Workload Identity"
       onBack={() => navigate(`/workload-identity`)}
       isLoading={isLoading}
+      error={error}
       isError={isError || !federation}
       notFoundTitle="Federation not found"
       notFoundDescription="The workload identity federation you're looking for doesn't exist or may have been removed."

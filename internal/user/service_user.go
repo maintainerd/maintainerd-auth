@@ -112,6 +112,9 @@ type UserService interface {
 	// integer user-id references (no PII), and their BEFORE UPDATE triggers
 	// forbid mutation.
 	AnonymizeUser(ctx context.Context, userID int64) error
+	// SetLogoutNotifier wires the back-channel logout sender told before an
+	// admin action ends all of a user's sessions. Nil skips it.
+	SetLogoutNotifier(LogoutNotifier)
 	AssignUserRoles(ctx context.Context, userUUID uuid.UUID, roleUUIDs []uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error)
 	RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUUID uuid.UUID) (*UserServiceDataResult, error)
 	GetUserRoles(ctx context.Context, userUUID uuid.UUID, tenantID int64, filter GetUserRolesFilter) ([]RoleServiceDataResult, int64, error)
@@ -177,6 +180,24 @@ type userService struct {
 	passwordHistoryRepo  UserPasswordHistoryRepository       // nil → skip history
 	authEventService     authevent.AuthEventService
 	eventService         event.EventService // nil → skip integration events
+	logoutNotifier       LogoutNotifier     // nil → no back-channel logout
+}
+
+// LogoutNotifier sends the OIDC back-channel logout to the relying parties of
+// every session of a user (OAU-021). It must run before the refresh tokens are
+// revoked: it finds those parties through them. internal/app supplies oauth's
+// notifier; importing oauth here would be a cycle.
+type LogoutNotifier interface {
+	UserSessionsEnded(ctx context.Context, userID int64)
+}
+
+func (s *userService) SetLogoutNotifier(n LogoutNotifier) { s.logoutNotifier = n }
+
+// notifyLogout tells the user's relying parties their sessions are ending.
+func (s *userService) notifyLogout(ctx context.Context, userID int64) {
+	if s.logoutNotifier != nil {
+		s.logoutNotifier.UserSessionsEnded(ctx, userID)
+	}
 }
 
 func NewUserService(
@@ -710,6 +731,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		//                  tokens still working.
 		deactivated := status != user.Status && status != shared.StatusActive
 		if deactivated || emailChanged || username != user.Username {
+			s.notifyLogout(ctx, user.UserID)
 			if e := revokeLiveCredentials(tx, user.UserID, shared.SessionRevokeAdmin); e != nil {
 				return e
 			}
@@ -876,6 +898,7 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 		}
 		// Disabling an account has to evict it, not just relabel it.
 		if status != shared.StatusActive {
+			s.notifyLogout(ctx, user.UserID)
 			if e := revokeLiveCredentials(tx, user.UserID, shared.SessionRevokeAdmin); e != nil {
 				return e
 			}
@@ -1105,6 +1128,7 @@ func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tena
 		// only fires on a HARD delete; this is a soft delete, so revoke explicitly.
 		// (Access-token JWTs stay valid until they expire — short-lived — but every
 		// session/refresh lookup for a deleted user fails regardless.)
+		s.notifyLogout(ctx, user.UserID)
 		if e := tx.Exec(
 			"UPDATE user_sessions SET revoked_at = now(), revoked_reason = 'user_deleted' WHERE user_id = ? AND revoked_at IS NULL",
 			user.UserID,
@@ -1238,6 +1262,7 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 			}
 		}
 
+		s.notifyLogout(ctx, userID)
 		// user_sessions: scrub network PII AND revoke every active session, so no
 		// login survives erasure. COALESCE preserves an existing revocation.
 		if e := tx.Exec(
@@ -2107,6 +2132,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 		// Unlike self-service rotation, NOTHING is spared here. The caller is not
 		// the account owner, so there is no session of theirs worth preserving,
 		// and an admin reset is the remedy for a suspected compromise.
+		s.notifyLogout(ctx, user.UserID)
 		return revokeLiveCredentials(tx, user.UserID, shared.SessionRevokePasswordReset)
 	})
 	if txErr != nil {

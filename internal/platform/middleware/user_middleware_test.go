@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -230,5 +231,53 @@ func TestUserContextMiddleware_RefusesNonActiveTenant(t *testing.T) {
 		uc := &authctx.UserContext{User: &authctx.AuthUser{UserID: 1}, Tenant: &authctx.AuthTenant{TenantID: 7, Status: "active"}}
 		rr := serve(UserContextMiddleware(&mockContextProvider{findFn: func(_, _ string) (*authctx.UserContext, error) { return uc, nil }}, newFakeCache()))
 		assert.Equal(t, http.StatusOK, rr.Code)
+	})
+}
+
+// MTN-005: the user context writes the request's one tenant scope, from the
+// credential's client tenant, and refuses a token whose tenant_id claim names
+// another tenant, from the database and from the cache.
+func TestUserContextMiddleware_TenantScope(t *testing.T) {
+	const sub, clientID = "sub-mtn005", "console"
+	tenantUUID := uuid.New()
+	uc := &authctx.UserContext{
+		User:   &authctx.AuthUser{UserID: 1, Status: "active"},
+		Tenant: &authctx.AuthTenant{TenantID: 7, TenantUUID: tenantUUID, Status: "active"},
+	}
+	var got *tenancy.Scope
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = tenancy.FromContext(r.Context())
+		w.WriteHeader(http.StatusOK)
+	})
+	serve := func(mw func(http.Handler) http.Handler, claim uuid.UUID) *httptest.ResponseRecorder {
+		got = nil
+		rr := httptest.NewRecorder()
+		req := WithJWTClaims(httptest.NewRequest(http.MethodGet, "/", nil), &JWTClaims{Sub: sub, ClientID: clientID, TenantUUID: claim})
+		mw(next).ServeHTTP(rr, req)
+		return rr
+	}
+	fromDB := UserContextMiddleware(&mockContextProvider{findFn: func(_, _ string) (*authctx.UserContext, error) { return uc, nil }}, newFakeCache())
+
+	t.Run("matching claim writes the scope", func(t *testing.T) {
+		rr := serve(fromDB, tenantUUID)
+		require.Equal(t, http.StatusOK, rr.Code)
+		require.NotNil(t, got)
+		assert.Equal(t, tenancy.Scope{TenantID: 7, TenantUUID: tenantUUID, Status: "active", ActorTenant: 7}, *got)
+	})
+	t.Run("claim naming another tenant is refused", func(t *testing.T) {
+		rr := serve(fromDB, uuid.New())
+		assert.Equal(t, http.StatusUnauthorized, rr.Code)
+		assert.Nil(t, got)
+	})
+	t.Run("claim naming another tenant is refused from the cache", func(t *testing.T) {
+		_, redisCli := newMiniredisClient(t)
+		appCache := cache.New(redisCli)
+		appCache.SetUserContext(context.Background(), sub, clientID, uc)
+		assert.Equal(t, http.StatusUnauthorized, serve(UserContextMiddleware(&mockContextProvider{}, appCache), uuid.New()).Code)
+	})
+	t.Run("dropping the principal drops the scope", func(t *testing.T) {
+		r := WithAuthContext(httptest.NewRequest(http.MethodGet, "/", nil), &authctx.AuthContext{Tenant: uc.Tenant})
+		r = WithAuthContext(r, &authctx.AuthContext{})
+		assert.Nil(t, tenancy.FromContext(r.Context()))
 	})
 }

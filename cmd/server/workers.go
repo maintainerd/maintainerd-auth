@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/app"
@@ -29,7 +30,9 @@ var (
 
 // startBackgroundWorkers launches non-REST runtimes that should stop when the
 // bootstrap context is cancelled during shutdown.
-func startBackgroundWorkers(ctx context.Context, application *app.App, serverApplication *appserver.Application) {
+// The returned func waits for the gRPC server to finish draining after ctx is
+// cancelled.
+func startBackgroundWorkers(ctx context.Context, application *app.App, serverApplication *appserver.Application) (wait func()) {
 	// Retention runs periodically and exits when ctx is cancelled.
 	go startRetentionRunner(ctx, application.AuthEventService, application.DB, authevent.DefaultRetentionPeriod, authevent.DefaultRetentionInterval)
 	go startTenantRetentionRunner(ctx, application.DB, tenant.DefaultTenantRetentionPeriod, tenant.DefaultTenantRetentionInterval)
@@ -61,9 +64,13 @@ func startBackgroundWorkers(ctx context.Context, application *app.App, serverApp
 
 	// gRPC is best-effort alongside REST: failures are logged here while REST
 	// keeps owning process lifetime and graceful shutdown.
+	var grpcDone sync.WaitGroup
+	grpcDone.Add(1)
 	go func() {
+		defer grpcDone.Done()
 		if err := startGRPCServer(ctx, serverApplication); err != nil {
 			slog.Error("gRPC server error", "error", err)
 		}
 	}()
+	return grpcDone.Wait
 }

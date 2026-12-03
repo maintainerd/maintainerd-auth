@@ -115,6 +115,13 @@ func run(ctx context.Context) error {
 
 	// Background workers start before REST begins blocking, while REST remains
 	// the foreground server that owns process lifetime.
-	startBackgroundWorkers(bgCtx, application, serverApplication)
-	return appserver.StartRESTServer(serverApplication)
+	waitWorkers := startBackgroundWorkers(bgCtx, application, serverApplication)
+	err = appserver.StartRESTServer(serverApplication)
+
+	// Shutdown order (PLT-021): HTTP has drained; now let gRPC finish its
+	// in-flight RPCs, then stop the event workers and close Redis and the DB.
+	cancelBackground()
+	waitWorkers()
+	application.Shutdown()
+	return err
 }

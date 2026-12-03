@@ -52,6 +52,9 @@ func StartGRPCServer(ctx context.Context, application *Application) error {
 	return startGRPCServerOn(ctx, application, shared.DefaultGRPCAddr)
 }
 
+// grpcDrainTimeout bounds how long in-flight RPCs may finish on shutdown.
+const grpcDrainTimeout = 25 * time.Second
+
 // grpcDown is set when an enabled gRPC listener failed to start or stopped
 // serving; /readyz then reports grpc "down" with 503.
 var grpcDown atomic.Bool
@@ -104,12 +107,28 @@ func serveGRPC(ctx context.Context, application *Application, lis net.Listener) 
 		reflection.Register(s)
 	}
 
-	// Stop the server when the context is cancelled (e.g. after REST servers drain).
+	// Stop the server when the context is cancelled (e.g. after REST servers
+	// drain). Serve returns as soon as GracefulStop begins, so wait for the
+	// drain to finish (bounded; then force) before returning (PLT-021).
+	drained := make(chan struct{})
 	go func() {
 		<-ctx.Done()
 		slog.Info("gRPC shutdown signal received, draining connections...")
 		healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
-		s.GracefulStop()
+		stopped := make(chan struct{})
+		go func() { s.GracefulStop(); close(stopped) }()
+		select {
+		case <-stopped:
+		case <-time.After(grpcDrainTimeout):
+			slog.Warn("gRPC drain timed out; closing remaining connections")
+			s.Stop()
+		}
+		close(drained)
+	}()
+	defer func() {
+		if ctx.Err() != nil {
+			<-drained
+		}
 	}()
 
 	slog.Info("gRPC server starting",

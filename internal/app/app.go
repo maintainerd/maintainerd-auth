@@ -111,6 +111,38 @@ type App struct {
 	OAuthDPoPNonceRepo                oauth.OAuthDPoPNonceRepository
 	DPoPRequirementResolver           oauth.DPoPRequirementResolver
 	TenantGateResolver                middleware.TenantGateResolver
+
+	// Background workers started by NewApp; Shutdown stops them (PLT-021).
+	relay           *event.Relay
+	retrier         *event.BackgroundRetrier
+	retentionRunner *event.RetentionRunner
+	writeGate       *event.WriteGate
+}
+
+// Shutdown stops the event workers NewApp started (relay first, so no new
+// deliveries begin), then closes Redis and the database pool. Call it once,
+// after the HTTP and gRPC servers have drained.
+func (a *App) Shutdown() {
+	if a.relay != nil {
+		a.relay.Shutdown()
+	}
+	if a.retrier != nil {
+		a.retrier.Shutdown()
+	}
+	if a.retentionRunner != nil {
+		a.retentionRunner.Shutdown()
+	}
+	if a.writeGate != nil {
+		a.writeGate.Shutdown()
+	}
+	if a.RedisClient != nil {
+		_ = a.RedisClient.Close()
+	}
+	if a.DB != nil {
+		if sqlDB, err := a.DB.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	}
 }
 
 // NewApp wires the full dependency graph in two focused steps:
@@ -208,5 +240,9 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		OAuthDPoPNonceRepo:                r.oauthDPoPNonceRepo,
 		DPoPRequirementResolver:           newOAuthDPoPRequirementResolver(db),
 		TenantGateResolver:                newTenantGateResolver(db),
+		relay:                             s.relay,
+		retrier:                           s.retrier,
+		retentionRunner:                   s.retentionRunner,
+		writeGate:                         s.writeGate,
 	}, nil
 }

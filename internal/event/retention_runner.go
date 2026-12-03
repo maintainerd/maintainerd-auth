@@ -55,6 +55,12 @@ func (r *RetentionRunner) Start() {
 	)
 }
 
+// Shutdown stops the retention loop and waits for a running purge (PLT-021).
+func (r *RetentionRunner) Shutdown() {
+	close(r.stopCh)
+	r.wg.Wait()
+}
+
 func (r *RetentionRunner) loop() {
 	defer r.wg.Done()
 	ticker := time.NewTicker(retentionInterval)

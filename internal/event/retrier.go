@@ -82,6 +82,12 @@ func (r *BackgroundRetrier) runLoop() {
 	}
 }
 
+// Shutdown stops the retry loop and waits for an in-flight batch (PLT-021).
+func (r *BackgroundRetrier) Shutdown() {
+	close(r.stopCh)
+	r.wg.Wait()
+}
+
 func (r *BackgroundRetrier) loop() {
 	ticker := time.NewTicker(retryPollInterval)
 	defer ticker.Stop()

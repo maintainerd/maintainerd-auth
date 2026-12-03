@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"sync/atomic"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -14,6 +15,10 @@ type healthResponse struct {
 	Dependency *dependencyStatus `json:"dependency,omitempty"`
 	Reason     string            `json:"reason,omitempty"`
 }
+
+// draining is set when shutdown starts, so load balancers stop routing here
+// while in-flight requests finish.
+var draining atomic.Bool
 
 type dependencyStatus struct {
 	Database string `json:"database"`
@@ -41,6 +46,10 @@ func handleLivez(w http.ResponseWriter, _ *http.Request) {
 // the version; the public port passes false so outsiders learn only up/down.
 func handleReady(application *Application, detail bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if draining.Load() {
+			writeJSON(w, http.StatusServiceUnavailable, healthResponse{Status: "not ready", Reason: "shutting down"})
+			return
+		}
 		ctx := r.Context()
 		deps := &dependencyStatus{Database: "ok", Redis: "ok", JWKS: "ok"}
 		allOk := true

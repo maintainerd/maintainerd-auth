@@ -222,6 +222,20 @@ describe('applyBranding', () => {
     expect(document.documentElement.style.getPropertyValue('--primary')).toBe('#123456')
   })
 
+  it.each([
+    ['#2563eb', '#ffffff'],
+    ['#1d4ed8', '#ffffff'],
+    ['#dc2626', '#ffffff'],
+    ['#64748b', '#ffffff'],
+    ['#93c5fd', '#0f172a'],
+    ['#fde68a', '#0f172a'],
+    ['#ffffff', '#0f172a'],
+  ])('derives a readable --primary-foreground for primary %s (UIX-204)', (primary, expected) => {
+    applyBranding({ primary }, undefined, undefined)
+    expect(document.documentElement.style.getPropertyValue('--primary-foreground')).toBe(expected)
+    expect(document.documentElement.style.getPropertyValue('--sidebar-primary-foreground')).toBe(expected)
+  })
+
   it('ignores unsafe or malformed theme values', () => {
     applyBranding(
       { primary: 'url(https://example.test/pixel)', appBackground: 'red; color: transparent' },

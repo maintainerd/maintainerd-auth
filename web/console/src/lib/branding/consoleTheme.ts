@@ -4,6 +4,7 @@ import {
   STATUS_BADGE_TYPES,
   tokensFromMetadata,
 } from "@/pages/branding/templates/themeTokens"
+import { readableOn, relativeLuminance } from "@/lib/contrast"
 
 const THEME_ATTRIBUTE = "data-console-theme"
 
@@ -226,6 +227,13 @@ export function consoleThemeVariablesFromBranding(branding?: Pick<BrandingPublic
   }
   for (const [token, name] of Object.entries(DIRECT_TOKEN_VARS)) {
     set(vars, name, tokens[token])
+  }
+
+  // Same derivation as identity, so one theme renders one --primary-foreground (UIX-204).
+  if (relativeLuminance(tokens["colors.primary"] ?? "") !== undefined) {
+    const foreground = readableOn(tokens["colors.primary"])
+    set(vars, "--primary-foreground", foreground)
+    set(vars, "--sidebar-primary-foreground", foreground)
   }
 
   set(vars, "--input", tokens["components.input.borderColor"] || tokens["colors.border"])

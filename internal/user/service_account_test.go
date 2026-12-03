@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
@@ -21,6 +22,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -486,6 +488,27 @@ func TestAccountService_ChangeUsername(t *testing.T) {
 		})
 		err := svc.ChangeUsername(context.Background(), userID, "newuser", "correctpass")
 		require.NoError(t, err)
+	})
+
+	// IDP-022: a changed sign-in identifier signs the account out everywhere
+	// else; the caller's own session stays.
+	t.Run("success revokes the other sessions", func(t *testing.T) {
+		svc := newAccountSvc(&mockUserRepo{
+			findByIDFn: func(_ any, _ ...string) (*User, error) {
+				return &User{UserID: userID, UserUUID: userUUID, Password: &hashedPass}, nil
+			},
+			findByUsernameFn: func(_ string) (*User, error) { return nil, nil },
+			updateUsernameFn: func(_ uuid.UUID, _ string) error { return nil },
+		})
+		sessions := &stubSessionRevoker{}
+		svc.sessionRepo = sessions
+		callerSession := uuid.New()
+		ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{SessionID: callerSession.String()})
+
+		require.NoError(t, svc.ChangeUsername(ctx, userID, "newuser", "correctpass"))
+		require.True(t, sessions.revokeExceptCalled)
+		assert.Equal(t, callerSession, *sessions.revokedExceptUUID)
+		assert.False(t, sessions.revokeAllCalled)
 	})
 
 	t.Run("UpdateUsername repo error", func(t *testing.T) {
@@ -1270,6 +1293,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 			return nil, nil
 		}
 		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`FROM "user_otps"`).WillReturnRows(sqlmock.NewRows([]string{"user_otp_id"}))
 		mock.ExpectBegin()
 		mock.ExpectExec(`DELETE FROM "user_otps"`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
@@ -1290,6 +1314,27 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	// IDP-022: one code per user per minute.
+	t.Run("a code sent within the last minute is throttled", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`FROM "user_otps"`).WillReturnRows(sqlmock.NewRows([]string{"user_otp_id", "created_at"}).
+			AddRow(int64(7), time.Now().Add(-10*time.Second)))
+		created := false
+		svc := newAccountSvc(
+			&mockUserRepo{findByIDFn: func(any, ...string) (*User, error) {
+				return &User{UserID: testUserID, TenantID: tenantID}, nil
+			}},
+			&mockUserOTPRepo{createFn: func(o *notifier.UserOTP) (*notifier.UserOTP, error) { created = true; return o, nil }},
+		)
+		svc.db = db
+
+		err := svc.SendPhoneVerification(context.Background(), testUserID, testPhone)
+		var throttled *apperror.TooManyRequestsError
+		require.ErrorAs(t, err, &throttled)
+		assert.Greater(t, throttled.RetryAfter, time.Duration(0))
+		assert.False(t, created)
+	})
+
 	t.Run("provider init failure still succeeds and logs", func(t *testing.T) {
 		orig := accountNewSMSProvider
 		t.Cleanup(func() { accountNewSMSProvider = orig })
@@ -1297,6 +1342,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 			return nil, errors.New("no sms config")
 		}
 		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`FROM "user_otps"`).WillReturnRows(sqlmock.NewRows([]string{"user_otp_id"}))
 		mock.ExpectBegin()
 		mock.ExpectExec(`DELETE FROM "user_otps"`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
@@ -1331,6 +1377,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 			return fake, nil
 		}
 		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`FROM "user_otps"`).WillReturnRows(sqlmock.NewRows([]string{"user_otp_id"}))
 		mock.ExpectBegin()
 		mock.ExpectExec(`DELETE FROM "user_otps"`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()

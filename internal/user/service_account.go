@@ -54,6 +54,7 @@ const recoveryBackupCodeThrottlePrefix = "recovery-backup-code:"
 const phoneVerifyOTPLength = 6
 const phoneVerifyOTPTTL = 10 * time.Minute
 const phoneVerifyMaxFailed = 3
+const phoneVerifyResendInterval = time.Minute
 const phoneVerifyChannel = "phone_verify"
 
 var (
@@ -392,6 +393,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	// or roll anything back.
 	s.invalidateUserContext(ctx, userID)
 	s.notifyPreviousEmailOfChange(ctx, user, previousEmail, newEmail)
+	s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -479,6 +481,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 		return apperror.NewInternal("failed to update username", err)
 	}
 	s.invalidateUserContext(ctx, userID)
+	s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -693,6 +696,29 @@ func (s *accountService) RevokeOtherSessions(ctx context.Context, userID int64, 
 
 	span.SetStatus(codes.Ok, "")
 	return nil
+}
+
+// revokeOtherSessionsAfterIdentifierChange ends the account's other sessions
+// once its sign-in email, phone or username moved (IDP-022), under the same
+// tenant switch as a password change (revoke_sessions_on_password_change,
+// default on). The caller's session stays; without one nothing is revoked, so
+// the user is never signed out of the browser they changed it from. Best
+// effort: the change has already committed.
+func (s *accountService) revokeOtherSessionsAfterIdentifierChange(ctx context.Context, userID, tenantID int64) {
+	if s.sessionRepo == nil || !secpolicy.ShouldRevokeSessionsOnPasswordChange(s.securitySettingRepo, tenantID) {
+		return
+	}
+	claims := middleware.JWTClaimsFromContext(ctx)
+	if claims == nil {
+		return
+	}
+	keep, err := uuid.Parse(claims.SessionID)
+	if err != nil || keep == uuid.Nil {
+		return
+	}
+	if err := s.sessionRepo.RevokeAllExceptUUID(userID, keep, shared.SessionRevokeIdentifierChange); err != nil {
+		slog.Warn("could not revoke other sessions after an identifier change", "user_id", userID, "err", err)
+	}
 }
 
 // checkPasswordReuse compares the candidate against the user's recent hashes.
@@ -1074,6 +1100,17 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 		return apperror.NewNotFound("user not found")
 	}
 
+	// Per-user throttle (IDP-022): one code per minute. The IP limiter alone let
+	// a signed-in session pump SMS to any number (toll fraud, harassment).
+	var lastSent notifier.UserOTP
+	if err := s.db.WithContext(ctx).Where("user_id = ? AND channel = ?", userID, phoneVerifyChannel).
+		Order("created_at DESC").Limit(1).Find(&lastSent).Error; err != nil {
+		return apperror.NewInternal("failed to check the verification code throttle", err)
+	}
+	if wait := phoneVerifyResendInterval - time.Since(lastSent.CreatedAt); lastSent.UserOTPID != 0 && wait > 0 {
+		return &apperror.TooManyRequestsError{Reason: "a verification code was sent recently; wait before requesting another", RetryAfter: wait}
+	}
+
 	otpCode, err := crypto.GenerateOTP(phoneVerifyOTPLength)
 	if err != nil {
 		return apperror.NewInternal("failed to generate SMS OTP", err)
@@ -1148,6 +1185,9 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 		return apperror.NewInternal("failed to update phone", err)
 	}
 	s.invalidateUserContext(ctx, userID)
+	if user, ferr := s.userRepo.FindByID(userID); ferr == nil && user != nil {
+		s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
+	}
 
 	span.SetStatus(codes.Ok, "")
 	return nil

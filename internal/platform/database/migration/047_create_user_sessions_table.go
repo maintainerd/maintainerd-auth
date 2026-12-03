@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS user_sessions (
         revoked_reason IS NULL OR revoked_reason IN (
             'logout', 'admin_revoke', 'password_change', 'password_reset',
             'mfa_change', 'session_expired', 'concurrent_limit',
-            'suspicious_activity', 'user_revoke', 'role_change', 'user_deleted'
+            'suspicious_activity', 'user_revoke', 'role_change', 'user_deleted',
+            'identifier_change'
         )
     )
 );

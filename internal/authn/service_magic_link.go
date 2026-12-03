@@ -223,7 +223,6 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		if txErr != nil || Client == nil ||
 			Client.Status != shared.StatusActive ||
-			Client.Domain == nil || *Client.Domain == "" ||
 			clientTenantID(Client) == 0 {
 			return apperror.NewUnauthorized("authentication failed")
 		}

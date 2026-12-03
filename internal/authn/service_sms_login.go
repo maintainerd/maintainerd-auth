@@ -214,8 +214,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		var txErr error
 		client, txErr = resolveClientForContext(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		if txErr != nil || client == nil ||
-			client.Status != shared.StatusActive ||
-			client.Domain == nil || *client.Domain == "" {
+			client.Status != shared.StatusActive {
 			return apperror.NewUnauthorized("authentication failed")
 		}
 

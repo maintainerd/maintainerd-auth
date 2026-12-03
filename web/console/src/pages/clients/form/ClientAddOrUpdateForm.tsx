@@ -906,10 +906,9 @@ export default function ClientAddOrUpdateForm() {
               <FormInputField
                 label="Domain"
                 placeholder="e.g., au102931.api.maintainerd.auth"
-                description="The domain for this client"
+                description="Optional. The application's host."
                 disabled={isLoading}
                 error={errors.domain?.message}
-                required
                 {...register("domain")}
               />
 

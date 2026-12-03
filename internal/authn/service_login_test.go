@@ -881,6 +881,31 @@ func TestLoginPublic(t *testing.T) {
 			},
 		},
 		{
+			// TEN-014: the domain is optional; a client without one signs in.
+			name:         "success for a client without a domain",
+			username:     "pub-no-domain",
+			password:     correctPassword,
+			clientID:     "client-1",
+			providerID:   "provider-1",
+			expectCommit: true,
+			setup: func(t *testing.T, r repoSetup) {
+				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
+					return buildActiveIdentityProvider(), nil
+				}
+				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
+					c := buildActiveClient()
+					c.Domain = nil
+					return c, nil
+				}
+				r.userRepo.findByUsernameFn = func(_ string) (*User, error) {
+					return buildActiveUser(t, correctPassword), nil
+				}
+				r.userIdentity.findByUserIDAndClientIDFn = func(_, _ int64) (*UserIdentity, error) {
+					return &UserIdentity{Sub: "sub-123"}, nil
+				}
+			},
+		},
+		{
 			name:         "success with tenant-scoped email",
 			username:     "pub-success@example.com",
 			password:     correctPassword,

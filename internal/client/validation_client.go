@@ -35,9 +35,9 @@ func (r ClientCreateRequestDTO) Validate() error {
 			validation.In(shared.ClientTypeTraditional, shared.ClientTypeSPA, shared.ClientTypeMobile, shared.ClientTypeM2M).Error("Invalid client Type"),
 		),
 		validation.Field(&r.Domain,
-			validation.Required.Error("Domain is required"),
-			// varchar(253) in the DB; it is also used as the token issuer, so it
-			// must be a real host/URL rather than arbitrary text.
+			// Optional (TEN-014): tokens are issued by APP_PUBLIC_HOSTNAME and
+			// sign-in does not need it. When set it is the app's host, which
+			// first-party classification reads, so it must be a real host/URL.
 			validation.Length(3, 253).Error("Domain must be between 3 and 253 characters"),
 			validation.Match(clientDomainPattern).Error("Domain must be a hostname or https URL"),
 		),
@@ -97,9 +97,9 @@ func (r ClientUpdateRequestDTO) Validate() error {
 			validation.In(shared.ClientTypeTraditional, shared.ClientTypeSPA, shared.ClientTypeMobile, shared.ClientTypeM2M).Error("Invalid client Type"),
 		),
 		validation.Field(&r.Domain,
-			validation.Required.Error("Domain is required"),
-			// varchar(253) in the DB; it is also used as the token issuer, so it
-			// must be a real host/URL rather than arbitrary text.
+			// Optional (TEN-014): tokens are issued by APP_PUBLIC_HOSTNAME and
+			// sign-in does not need it. When set it is the app's host, which
+			// first-party classification reads, so it must be a real host/URL.
 			validation.Length(3, 253).Error("Domain must be between 3 and 253 characters"),
 			validation.Match(clientDomainPattern).Error("Domain must be a hostname or https URL"),
 		),

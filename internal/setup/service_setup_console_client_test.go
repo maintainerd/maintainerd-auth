@@ -46,8 +46,7 @@ func TestNewConsoleClientRecordIsAnOrdinaryPublicClient(t *testing.T) {
 	assert.Equal(t, shared.StatusActive, got.Status)
 	assert.Equal(t, int64(1), got.TenantID)
 
-	// The login path rejects a client with no domain, so an empty one is an
-	// outage rather than a cosmetic gap.
+	// The console's host: first-party classification reads it (TEN-014).
 	require.NotNil(t, got.Domain)
 	assert.Equal(t, "console.example.test", *got.Domain)
 

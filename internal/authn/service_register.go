@@ -439,8 +439,7 @@ func (s *registerService) RegisterPublic(
 			return txErr
 		}
 		if Client == nil ||
-			Client.Status != shared.StatusActive ||
-			Client.Domain == nil || *Client.Domain == "" {
+			Client.Status != shared.StatusActive {
 			return apperror.NewValidation("invalid or inactive auth client")
 		}
 
@@ -668,8 +667,7 @@ func (s *registerService) RegisterInvitePublic(
 			return txErr
 		}
 		if Client == nil ||
-			Client.Status != shared.StatusActive ||
-			Client.Domain == nil || *Client.Domain == "" {
+			Client.Status != shared.StatusActive {
 			return apperror.NewValidation("invalid or inactive auth client")
 		}
 

@@ -333,7 +333,6 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 
 		if client == nil ||
 			client.Status != shared.StatusActive ||
-			client.Domain == nil || *client.Domain == "" ||
 			clientTenantID(client) == 0 {
 			security.LogSecurityEvent(security.SecurityEvent{
 				EventType: "login_invalid_client",
@@ -1367,8 +1366,7 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 	// Resolve the client the same way login does.
 	var client *Client
 	client, err = resolveClientForContext(ctx, s.tenants, s.clientRepo, clientID, tenantID)
-	if err != nil || client == nil || client.Status != shared.StatusActive ||
-		client.Domain == nil || *client.Domain == "" {
+	if err != nil || client == nil || client.Status != shared.StatusActive {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
 	// The challenge is bound to the client the first factor was proven against;

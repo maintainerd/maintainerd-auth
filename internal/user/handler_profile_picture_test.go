@@ -184,6 +184,7 @@ func TestGetPictureAccessScope(t *testing.T) {
 		})
 		auth := middleware.AuthFromRequest(req)
 		auth.Tenant = &authctx.AuthTenant{TenantID: 3}
+		req = middleware.WithAuthContext(req, auth)
 		rec := httptest.NewRecorder()
 		NewProfileHandler(otherTenant).GetPicture(rec, req)
 		assert.Equal(t, http.StatusNotFound, rec.Code)

@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -188,7 +189,7 @@ func (h *AccountHandler) InitiateEmailChange(w http.ResponseWriter, r *http.Requ
 	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
 
 	tenantIDIEC := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDIEC = t.TenantID
 	}
 	actorUserIDIEC := &user.UserID
@@ -225,7 +226,7 @@ func (h *AccountHandler) VerifyEmailChange(w http.ResponseWriter, r *http.Reques
 	}
 
 	tenantIDVEC := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDVEC = t.TenantID
 	}
 	actorUserIDVEC := &user.UserID
@@ -268,7 +269,7 @@ func (h *AccountHandler) ChangeUsername(w http.ResponseWriter, r *http.Request) 
 	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
 
 	tenantIDCU := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDCU = t.TenantID
 	}
 	actorUserIDCU := &user.UserID
@@ -326,7 +327,7 @@ func (h *AccountHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 	security.ResetFailedAttempts(throttleKey)
 
 	tenantIDCP := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDCP = t.TenantID
 	}
 	actorUserIDCP := &user.UserID
@@ -375,7 +376,7 @@ func (h *AccountHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
 
 	tenantIDDA := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDDA = t.TenantID
 	}
 	actorUserIDDA := &user.UserID
@@ -462,7 +463,7 @@ func (h *AccountHandler) SendPhoneVerification(w http.ResponseWriter, r *http.Re
 	}
 
 	tenantIDSPV := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDSPV = t.TenantID
 	}
 	actorUserIDSPV := &user.UserID
@@ -499,7 +500,7 @@ func (h *AccountHandler) VerifyPhone(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tenantIDVPh := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDVPh = t.TenantID
 	}
 	actorUserIDVPh := &user.UserID
@@ -551,7 +552,7 @@ func (h *AccountHandler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tenantIDRS := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDRS = t.TenantID
 	}
 	actorUserIDRS := &user.UserID
@@ -578,7 +579,7 @@ func (h *AccountHandler) RevokeAllSessions(w http.ResponseWriter, r *http.Reques
 	}
 
 	tenantIDRAS := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDRAS = t.TenantID
 	}
 	actorUserIDRAS := &user.UserID
@@ -623,7 +624,7 @@ func (h *AccountHandler) RevokeOtherSessions(w http.ResponseWriter, r *http.Requ
 	}
 
 	tenantIDROS := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDROS = t.TenantID
 	}
 	actorUserIDROS := &user.UserID

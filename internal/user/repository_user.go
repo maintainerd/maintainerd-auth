@@ -145,7 +145,7 @@ func (r *userRepository) FindByUUIDIncludingDeleted(userUUID uuid.UUID) (*User, 
 func (r *userRepository) FindByPhoneAndTenantID(phone string, tenantID int64) (*User, error) {
 	var user User
 	err := r.DB().
-		Where("phone = ? AND tenant_id = ?", phone, tenantID).
+		Where("phone = ?", phone).Scopes(database.TenantScope(tenantID)).
 		First(&user).Error
 
 	if err != nil {
@@ -281,7 +281,7 @@ func (r *userRepository) EffectivePermissions(userID, tenantID int64) ([]shared.
 		Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
 		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
 		Where("user_roles.user_id = ?", userID).
-		Where("roles.tenant_id = ? AND roles.deleted_at IS NULL AND roles.status = ?", tenantID, shared.StatusActive).
+		Where("roles.deleted_at IS NULL AND roles.status = ?", shared.StatusActive).Scopes(database.TenantScopeOn("roles", tenantID)).
 		Where("permissions.deleted_at IS NULL AND permissions.status = ?", shared.StatusActive).
 		Distinct("permissions.permission_id AS id", "permissions.name AS name").
 		Scan(&held).Error
@@ -291,7 +291,7 @@ func (r *userRepository) EffectivePermissions(userID, tenantID int64) ([]shared.
 func (r *userRepository) IsTenantOwner(userID, tenantID int64) (bool, error) {
 	var n int64
 	err := r.DB().Table("tenant_members").
-		Where("tenant_id = ? AND user_id = ? AND role = ? AND deleted_at IS NULL", tenantID, userID, shared.TenantRoleOwner).
+		Where("user_id = ? AND role = ? AND deleted_at IS NULL", userID, shared.TenantRoleOwner).Scopes(database.TenantScope(tenantID)).
 		Count(&n).Error
 	return n > 0, err
 }
@@ -361,7 +361,7 @@ func (r *userRepository) FindPaginated(filter UserRepositoryGetFilter) (*Paginat
 	if filter.TenantID != nil || filter.ClientID != nil {
 		ids := r.DB().Table("user_identities").Select("user_identities.user_id")
 		if filter.TenantID != nil {
-			ids = ids.Where("user_identities.tenant_id = ?", *filter.TenantID)
+			ids = ids.Scopes(database.TenantScopeOn("user_identities", *filter.TenantID))
 		}
 		if filter.ClientID != nil {
 			// "Users of this client" = users holding an identity from a provider the

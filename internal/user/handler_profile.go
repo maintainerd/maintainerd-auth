@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type ProfileHandler struct {
@@ -39,7 +40,7 @@ func (h *ProfileHandler) SetUserRepo(r UserRepository) { h.userRepo = r }
 // writes the response and returns false. This prevents cross-tenant IDOR — an
 // admin in tenant A must not read/modify/delete a user's profile in tenant B.
 func (h *ProfileHandler) assertAdminTenantAccess(w http.ResponseWriter, r *http.Request, userUUID string) bool {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil || h.userRepo == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return false
@@ -94,7 +95,7 @@ func (h *ProfileHandler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) 
 	}
 
 	tenantIDCOU := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDCOU = t.TenantID
 	}
 	var actorUserIDCOU *int64
@@ -151,7 +152,7 @@ func (h *ProfileHandler) CreateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tenantIDCP := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDCP = t.TenantID
 	}
 	var actorUserIDCP *int64
@@ -211,7 +212,7 @@ func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tenantIDUP := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDUP = t.TenantID
 	}
 	var actorUserIDUP *int64
@@ -313,7 +314,7 @@ func (h *ProfileHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tenantIDDel := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDDel = t.TenantID
 	}
 	var actorUserIDDel *int64
@@ -367,7 +368,7 @@ func (h *ProfileHandler) DeleteByUUID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tenantIDDBU := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDDBU = t.TenantID
 	}
 	var actorUserIDDBU *int64
@@ -528,7 +529,7 @@ func (h *ProfileHandler) AdminCreateProfile(w http.ResponseWriter, r *http.Reque
 	}
 
 	tenantIDACP := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDACP = t.TenantID
 	}
 	var actorUserIDACP *int64
@@ -599,7 +600,7 @@ func (h *ProfileHandler) AdminUpdateProfile(w http.ResponseWriter, r *http.Reque
 	}
 
 	tenantIDAUP := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDAUP = t.TenantID
 	}
 	var actorUserIDAUP *int64
@@ -641,7 +642,7 @@ func (h *ProfileHandler) AdminDeleteProfile(w http.ResponseWriter, r *http.Reque
 	}
 
 	tenantIDADP := int64(0)
-	if t := middleware.AuthFromRequest(r).Tenant; t != nil {
+	if t := tenancy.FromContext(r.Context()); t != nil {
 		tenantIDADP = t.TenantID
 	}
 	var actorUserIDADP *int64

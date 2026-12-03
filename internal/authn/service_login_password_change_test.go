@@ -49,7 +49,7 @@ func TestLoginPublic_ForcePasswordChange_IssuesResetTicket(t *testing.T) {
 	for k, v := range resp.PasswordChangeParams {
 		values.Set(k, v)
 	}
-	signed, err := signedurl.ValidateSignedURL(values)
+	signed, err := signedurl.ValidateSignedURL(signedurl.PurposeResetPassword, values)
 	require.NoError(t, err, "ticket must pass the /reset-password signature check")
 	assert.Equal(t, "test-client", signed["client_id"])
 	assert.Empty(t, signed["tenant_id"])

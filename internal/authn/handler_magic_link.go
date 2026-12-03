@@ -142,7 +142,7 @@ func (h *MagicLinkHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Reques
 	sc := extractSecurityContext(r)
 	clientIPStr, userAgentStr, requestIDStr := sc.clientIP, sc.userAgent, sc.requestID
 
-	signedParams, err := signedurl.ValidateSignedURL(r.URL.Query())
+	signedParams, err := signedurl.ValidateSignedURL(signedurl.PurposeMagicLink, r.URL.Query())
 	if err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "magic_link_invalid_signature",

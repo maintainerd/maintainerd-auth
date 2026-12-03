@@ -17,7 +17,7 @@ import (
 
 func validSignedQuery(t *testing.T, params map[string]string) string {
 	t.Helper()
-	signed, err := signedurl.GenerateSignedURL("http://x", params, 10*time.Minute)
+	signed, err := signedurl.GenerateSignedURL(signedurl.PurposeResetPassword, "http://x", params, 10*time.Minute)
 	require.NoError(t, err)
 	parsed, err := url.Parse(signed)
 	require.NoError(t, err)

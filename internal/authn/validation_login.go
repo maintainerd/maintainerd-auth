@@ -1,11 +1,8 @@
 package authn
 
 import (
-	"net/url"
-
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 )
 
 func (r *LoginRequestDTO) Validate() error {
@@ -38,13 +35,4 @@ func (q *LoginQueryDTO) Validate() error {
 			validation.Length(0, 255).Error("Tenant ID must not exceed 255 characters"),
 		),
 	)
-}
-
-// ValidateSignedURL validates signed URL parameters for login
-func (q *LoginQueryDTO) ValidateSignedURL(values url.Values) error {
-	// Extract and validate signed URL parameters
-	if _, err := signedurl.ValidateSignedURL(values); err != nil {
-		return err
-	}
-	return nil
 }

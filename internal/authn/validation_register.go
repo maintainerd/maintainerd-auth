@@ -2,11 +2,9 @@ package authn
 
 import (
 	"errors"
-	"net/url"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 )
 
@@ -159,13 +157,4 @@ func (q *RegisterInviteQueryDTO) Validate() error {
 			validation.Length(1, 500).Error("Signature must not exceed 500 characters"),
 		),
 	)
-}
-
-// ValidateSignedURL validates signed URL parameters for register invite
-func (q *RegisterInviteQueryDTO) ValidateSignedURL(values url.Values) error {
-	// Extract and validate signed URL parameters
-	if _, err := signedurl.ValidateSignedURL(values); err != nil {
-		return err
-	}
-	return nil
 }

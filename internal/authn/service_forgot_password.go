@@ -241,7 +241,7 @@ func (s *forgotPasswordService) sendPasswordResetEmail(ctx context.Context, to, 
 	} else {
 		params["client_id"] = *Client.Identifier
 	}
-	signedAPIURL, err := signedurl.GenerateSignedURL(baseURL, params, 1*time.Hour)
+	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeResetPassword, baseURL, params, 1*time.Hour)
 	if err != nil {
 		return apperror.NewInternal("failed to create signed URL", err)
 	}

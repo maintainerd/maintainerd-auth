@@ -23,7 +23,7 @@ func TestGenerateSignedURL(t *testing.T) {
 	setHMACSecret(t)
 
 	params := map[string]string{"token": "abc123", "email": "user@example.com"}
-	signed, err := GenerateSignedURL("https://example.com/verify", params, time.Hour)
+	signed, err := GenerateSignedURL(PurposeInvite, "https://example.com/verify", params, time.Hour)
 	require.NoError(t, err)
 	assert.Contains(t, signed, "https://example.com/verify?")
 	assert.Contains(t, signed, "sig=")
@@ -36,13 +36,13 @@ func TestValidateSignedURL_Valid(t *testing.T) {
 	setHMACSecret(t)
 
 	params := map[string]string{"invite_token": "xyz789"}
-	signed, err := GenerateSignedURL("https://api.example.com/invite", params, time.Hour)
+	signed, err := GenerateSignedURL(PurposeInvite, "https://api.example.com/invite", params, time.Hour)
 	require.NoError(t, err)
 
 	parsed, err := url.Parse(signed)
 	require.NoError(t, err)
 
-	result, err := ValidateSignedURL(parsed.Query())
+	result, err := ValidateSignedURL(PurposeInvite, parsed.Query())
 	require.NoError(t, err)
 	assert.Equal(t, "xyz789", result["invite_token"])
 }
@@ -51,13 +51,13 @@ func TestValidateSignedURL_Expired(t *testing.T) {
 	setHMACSecret(t)
 
 	params := map[string]string{"token": "old"}
-	signed, err := GenerateSignedURL("https://example.com/reset", params, -time.Minute)
+	signed, err := GenerateSignedURL(PurposeInvite, "https://example.com/reset", params, -time.Minute)
 	require.NoError(t, err)
 
 	parsed, err := url.Parse(signed)
 	require.NoError(t, err)
 
-	_, err = ValidateSignedURL(parsed.Query())
+	_, err = ValidateSignedURL(PurposeInvite, parsed.Query())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "expired")
 }
@@ -66,7 +66,7 @@ func TestValidateSignedURL_TamperedSignature(t *testing.T) {
 	setHMACSecret(t)
 
 	params := map[string]string{"token": "real"}
-	signed, err := GenerateSignedURL("https://example.com/verify", params, time.Hour)
+	signed, err := GenerateSignedURL(PurposeInvite, "https://example.com/verify", params, time.Hour)
 	require.NoError(t, err)
 
 	// Replace sig with garbage
@@ -74,7 +74,7 @@ func TestValidateSignedURL_TamperedSignature(t *testing.T) {
 	parsed, err := url.Parse(tampered)
 	require.NoError(t, err)
 
-	_, err = ValidateSignedURL(parsed.Query())
+	_, err = ValidateSignedURL(PurposeInvite, parsed.Query())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid signature")
 }
@@ -83,14 +83,14 @@ func TestValidateSignedURL_TamperedParam(t *testing.T) {
 	setHMACSecret(t)
 
 	params := map[string]string{"email": "original@example.com"}
-	signed, err := GenerateSignedURL("https://example.com/verify", params, time.Hour)
+	signed, err := GenerateSignedURL(PurposeInvite, "https://example.com/verify", params, time.Hour)
 	require.NoError(t, err)
 
 	tampered := strings.Replace(signed, "original%40example.com", "attacker%40evil.com", 1)
 	parsed, err := url.Parse(tampered)
 	require.NoError(t, err)
 
-	_, err = ValidateSignedURL(parsed.Query())
+	_, err = ValidateSignedURL(PurposeInvite, parsed.Query())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid signature")
 }
@@ -98,7 +98,7 @@ func TestValidateSignedURL_TamperedParam(t *testing.T) {
 func TestValidateSignedURL_MissingParams(t *testing.T) {
 	setHMACSecret(t)
 
-	_, err := ValidateSignedURL(url.Values{})
+	_, err := ValidateSignedURL(PurposeInvite, url.Values{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missing required parameters")
 }
@@ -123,9 +123,9 @@ func TestComputeSignature_Deterministic(t *testing.T) {
 	setHMACSecret(t)
 
 	values := url.Values{"token": {"abc"}, "expires": {"9999"}}
-	sig1, err := computeSignature(values)
+	sig1, err := computeSignature(PurposeInvite, values)
 	require.NoError(t, err)
-	sig2, err := computeSignature(values)
+	sig2, err := computeSignature(PurposeInvite, values)
 	require.NoError(t, err)
 	assert.Equal(t, sig1, sig2)
 }
@@ -135,9 +135,9 @@ func TestComputeSignature_DifferentInputDifferentSig(t *testing.T) {
 
 	v1 := url.Values{"token": {"abc"}, "expires": {"9999"}}
 	v2 := url.Values{"token": {"xyz"}, "expires": {"9999"}}
-	sig1, err := computeSignature(v1)
+	sig1, err := computeSignature(PurposeInvite, v1)
 	require.NoError(t, err)
-	sig2, err := computeSignature(v2)
+	sig2, err := computeSignature(PurposeInvite, v2)
 	require.NoError(t, err)
 	assert.NotEqual(t, sig1, sig2)
 }
@@ -147,9 +147,9 @@ func TestComputeSignature_IgnoresSigKey(t *testing.T) {
 
 	withSig := url.Values{"token": {"abc"}, "expires": {"9999"}, "sig": {"noise"}}
 	withoutSig := url.Values{"token": {"abc"}, "expires": {"9999"}}
-	sig1, err := computeSignature(withSig)
+	sig1, err := computeSignature(PurposeInvite, withSig)
 	require.NoError(t, err)
-	sig2, err := computeSignature(withoutSig)
+	sig2, err := computeSignature(PurposeInvite, withoutSig)
 	require.NoError(t, err)
 	assert.Equal(t, sig1, sig2)
 }
@@ -166,13 +166,13 @@ func TestConfigure_ErrorWhenMissingSecret(t *testing.T) {
 
 func TestComputeSignature_ErrorWhenNoHMAC(t *testing.T) {
 	resetDefaultSignerForTest()
-	_, err := computeSignature(url.Values{"key": {"val"}})
+	_, err := computeSignature(PurposeInvite, url.Values{"key": {"val"}})
 	assert.Error(t, err)
 }
 
 func TestGenerateSignedURL_ErrorWhenNoHMAC(t *testing.T) {
 	resetDefaultSignerForTest()
-	_, err := GenerateSignedURL("https://example.com", map[string]string{"k": "v"}, time.Hour)
+	_, err := GenerateSignedURL(PurposeInvite, "https://example.com", map[string]string{"k": "v"}, time.Hour)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not configured")
 }
@@ -180,14 +180,14 @@ func TestGenerateSignedURL_ErrorWhenNoHMAC(t *testing.T) {
 func TestValidateSignedURL_ErrorWhenNoHMAC(t *testing.T) {
 	// First generate a valid URL, then clear the key before validating.
 	setHMACSecret(t)
-	signed, err := GenerateSignedURL("https://example.com/reset", map[string]string{"token": "abc"}, time.Hour)
+	signed, err := GenerateSignedURL(PurposeInvite, "https://example.com/reset", map[string]string{"token": "abc"}, time.Hour)
 	require.NoError(t, err)
 
 	parsed, err := url.Parse(signed)
 	require.NoError(t, err)
 
 	resetDefaultSignerForTest()
-	_, err = ValidateSignedURL(parsed.Query())
+	_, err = ValidateSignedURL(PurposeInvite, parsed.Query())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not configured")
 }
@@ -204,7 +204,27 @@ func TestValidateSignedURL_InvalidExpires(t *testing.T) {
 		"expires": {"not-a-number"},
 		"sig":     {"fakesig"},
 	}
-	_, err := ValidateSignedURL(values)
+	_, err := ValidateSignedURL(PurposeInvite, values)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid expires param")
+}
+
+// PLT-028: a link signed for one flow must not validate on another flow that
+// reads the same parameter names.
+func TestValidateSignedURL_RejectsOtherPurpose(t *testing.T) {
+	setHMACSecret(t)
+
+	signed, err := GenerateSignedURL(PurposeResetPassword, "https://example.com/reset", map[string]string{"token": "abc", "client_id": "c1"}, time.Hour)
+	require.NoError(t, err)
+	parsed, err := url.Parse(signed)
+	require.NoError(t, err)
+
+	_, err = ValidateSignedURL(PurposeResetPassword, parsed.Query())
+	require.NoError(t, err)
+	for _, other := range []string{PurposeMagicLink, PurposeInvite} {
+		_, err = ValidateSignedURL(other, parsed.Query())
+		assert.Error(t, err, "reset link must not validate as %s", other)
+	}
+	_, err = ValidateSignedURL("", parsed.Query())
+	assert.Error(t, err, "an empty purpose is refused")
 }

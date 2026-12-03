@@ -240,7 +240,7 @@ func (s *inviteService) SendInvite(
 		return nil, apperror.NewInternal("failed to resolve invite tenant", err)
 	}
 	apiBaseURL := config.AppPrivateHostname + "/register/invite"
-	signedAPIURL, err := signedurl.GenerateSignedURL(apiBaseURL, params, inviteTTL())
+	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeInvite, apiBaseURL, params, inviteTTL())
 	if err != nil {
 		return nil, apperror.NewInternal("failed to generate signed invite URL", err)
 	}
@@ -337,7 +337,7 @@ func (s *inviteService) ResendInvite(
 	}
 	frontendBaseURL := shared.FrontendURL(shared.FrontendSurfaceIdentity, inviteTenant.Name, inviteTenant.IsSystem, "/register/invite")
 	apiBaseURL := config.AppPrivateHostname + "/register/invite"
-	signedAPIURL, err := signedurl.GenerateSignedURL(apiBaseURL, params, inviteTTL())
+	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeInvite, apiBaseURL, params, inviteTTL())
 	if err != nil {
 		return nil, apperror.NewInternal("failed to generate signed invite URL", err)
 	}

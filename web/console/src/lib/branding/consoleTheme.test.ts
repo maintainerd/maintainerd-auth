@@ -259,7 +259,7 @@ describe("console theme runtime", () => {
     expect(vars?.["--md-status-active-dot"]).toBe("#10b981")
     expect(vars?.["--md-status-active-padding-x"]).toBe("0.625rem")
     expect(vars?.["--md-status-enabled-bg"]).toBe("#e7fff6")
-    expect(vars?.["--md-status-blocked-dot"]).toBe("#fb2c36")
+    expect(vars?.["--md-status-blocked-dot"]).toBe("#c72e2b")
     expect(vars?.["--md-alert-bg"]).toBe("#fefce8")
     expect(vars?.["--md-alert-border"]).toBe("#fde047")
     expect(vars?.["--md-alert-radius"]).toBe("12px")

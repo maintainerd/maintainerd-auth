@@ -55,8 +55,8 @@ describe("themeTokens", () => {
 
   it("captures the actual switch states", () => {
     expect(DEFAULT_TOKENS["components.switch.background"]).toBe("#2563eb")
-    expect(DEFAULT_TOKENS["components.switch.uncheckedBackground"]).toBe("#d1d8e2")
-    expect(DEFAULT_TOKENS["components.switch.thumbColor"]).toBe("#f6f7f9")
+    expect(DEFAULT_TOKENS["components.switch.uncheckedBackground"]).toBe("#838b98")
+    expect(DEFAULT_TOKENS["components.switch.thumbColor"]).toBe("#ffffff")
   })
 
   it("captures hosted login template layout surfaces", () => {

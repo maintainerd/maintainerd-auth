@@ -48,6 +48,7 @@ type LoginService interface {
 	SetTokenRevoker(r AccessTokenRevoker)
 	MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 	IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error)
+	IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error)
 	EnforcePhoneVerification(ctx context.Context, user *User, tenantID int64) error
 	SMSMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 }
@@ -1008,6 +1009,21 @@ func removeMFAMethod(methods []string, excluded string) []string {
 // passwordless login when no second factor is required.
 func (s *loginService) IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error) {
 	return s.generateTokenResponseWithAuth(ctx, sub, user, client, []string{platformjwt.AMRMagicLink}, platformjwt.ACRLevel1)
+}
+
+// IssueRecoveryCodeSession issues the tenant-policy session and tokens for a
+// password + backup-code recovery login (internal/user verifies both). That is
+// two factors, so acr 2 / amr pwd+mfa, like any other MFA-completed login.
+func (s *loginService) IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error) {
+	client, err := resolvePublicClient(ctx, s.clientRepo, &clientID, nil)
+	if err != nil || client == nil {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	user, err := s.userRepo.FindByID(userID)
+	if err != nil || user == nil {
+		return nil, apperror.NewUnauthorized("authentication failed")
+	}
+	return s.generateTokenResponseWithAuth(ctx, sub, user, client, []string{platformjwt.AMRPassword, platformjwt.AMRMFA}, platformjwt.ACRLevel2)
 }
 
 // hasPrimaryMFAFactor reports whether the enrolled list contains a primary

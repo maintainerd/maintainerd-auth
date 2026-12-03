@@ -34,7 +34,6 @@ import (
 func newAccountSvc(repos ...interface{}) *accountService {
 	svc := &accountService{
 		authEventService: authevent.NoopService(),
-		minter:           jwt.Minter{},
 	}
 	for _, r := range repos {
 		switch v := r.(type) {
@@ -69,7 +68,7 @@ func TestNewAccountService(t *testing.T) {
 	db, _ := newMockGormDB(t)
 	svc := NewAccountService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockProfileRepo{},
 		&mockUserSettingRepo{}, &mockRoleRepo{}, &mockClientRepo{}, &mockUserMFABackupCodeRepo{},
-		&mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, authevent.NoopService(), nil, &mockUserOTPRepo{}, nil, nil, nil, jwt.Minter{})
+		&mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, authevent.NoopService(), nil, &mockUserOTPRepo{}, nil, nil, nil)
 	assert.NotNil(t, svc)
 }
 
@@ -783,10 +782,8 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		}
 
 		svc := &accountService{
-			minter: jwt.Minter{},
-			db:     db,
-			// Recovery binds its token to a session; without a creator it fails closed.
-			sessionCreator: stubSessionCreator{},
+			db:            db,
+			recoveryLogin: &stubRecoveryLogin{},
 			userRepo: &mockUserRepo{
 				findByEmailFn: func(_ string) (*User, error) { return user, nil },
 			},
@@ -1231,105 +1228,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "authentication failed")
 		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-}
-
-func TestAccountService_generateTokenResponse_Errors(t *testing.T) {
-	initJWTKeys(t)
-	domain := "https://auth.example.com"
-	identifier := "client-id"
-	client := &Client{
-		Domain:     &domain,
-		Identifier: &identifier,
-		IdentityProvider: &IdentityProvider{
-			Identifier: "provider",
-		},
-	}
-	user := &User{Email: "test@example.com", Phone: "+15555550100"}
-	svc := &accountService{}
-
-	t.Run("access token error", func(t *testing.T) {
-		svc.minter = &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
-			return "", assert.AnError
-		}}
-
-		_, err := svc.generateTokenResponse(context.Background(), "sub", user, client, "11111111-1111-1111-1111-111111111111")
-
-		require.ErrorIs(t, err, assert.AnError)
-	})
-
-	t.Run("id token error", func(t *testing.T) {
-		origID := accountGenerateIDTokenWithContext
-		svc.minter = &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
-			return "access", nil
-		}}
-		accountGenerateIDTokenWithContext = func(context.Context, string, string, string, string, *jwt.UserProfile, string, *jwt.IDTokenParams) (string, error) {
-			return "", assert.AnError
-		}
-		t.Cleanup(func() {
-			accountGenerateIDTokenWithContext = origID
-		})
-
-		_, err := svc.generateTokenResponse(context.Background(), "sub", user, client, "11111111-1111-1111-1111-111111111111")
-
-		require.ErrorIs(t, err, assert.AnError)
-	})
-
-	t.Run("refresh token error", func(t *testing.T) {
-		origID := accountGenerateIDTokenWithContext
-		origRefresh := accountGenerateRefreshTokenWithContext
-		svc.minter = &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
-			return "access", nil
-		}}
-		accountGenerateIDTokenWithContext = func(context.Context, string, string, string, string, *jwt.UserProfile, string, *jwt.IDTokenParams) (string, error) {
-			return "id", nil
-		}
-		accountGenerateRefreshTokenWithContext = func(context.Context, string, string, string, string) (string, error) {
-			return "", assert.AnError
-		}
-		t.Cleanup(func() {
-			accountGenerateIDTokenWithContext = origID
-			accountGenerateRefreshTokenWithContext = origRefresh
-		})
-
-		_, err := svc.generateTokenResponse(context.Background(), "sub", user, client, "11111111-1111-1111-1111-111111111111")
-
-		require.ErrorIs(t, err, assert.AnError)
-	})
-}
-
-// ARC-022: the access token a recovery login hands out, minted for real.
-func TestAccountService_generateTokenResponse_MintedClaims(t *testing.T) {
-	initJWTKeys(t)
-	origHost := config.AppPublicHostname
-	config.AppPublicHostname = "https://auth.example.com"
-	t.Cleanup(func() { config.AppPublicHostname = origHost })
-	domain := "https://app.example.com"
-	identifier := "client-id"
-	client := &Client{TenantID: 3, Domain: &domain, Identifier: &identifier, Tenant: &Tenant{TenantID: 3, Name: "acme"}}
-	svc := newAccountSvc()
-
-	res, err := svc.generateTokenResponse(context.Background(), "sub-1", &User{Email: "u@example.com"}, client, "11111111-1111-1111-1111-111111111111")
-	require.NoError(t, err)
-	claims, err := jwt.ValidateAccessTokenWithContext(context.Background(), res.AccessToken)
-	require.NoError(t, err)
-	assert.Equal(t, "https://auth.example.com", claims["iss"])
-	assert.Equal(t, "client-id", claims["aud"])
-	assert.Equal(t, "client-id", claims["client_id"])
-	assert.Equal(t, "sub-1", claims["sub"])
-	assert.Equal(t, "11111111-1111-1111-1111-111111111111", claims["sid"])
-	assert.Equal(t, shared.DefaultTokenScope, claims["scope"])
-	// The standard realm (the tenant name), so token exchange accepts it.
-	assert.Equal(t, jwt.TokenRealm("acme", 3), claims["provider_id"])
-	assert.Equal(t, "acme", claims["provider_id"])
-
-	t.Run("tenant not loaded falls back to tenant id", func(t *testing.T) {
-		bare := &Client{TenantID: 3, Domain: &domain, Identifier: &identifier}
-		res, err := svc.generateTokenResponse(context.Background(), "sub-1", &User{}, bare, "11111111-1111-1111-1111-111111111111")
-		require.NoError(t, err)
-		claims, err := jwt.ValidateAccessTokenWithContext(context.Background(), res.AccessToken)
-		require.NoError(t, err)
-		assert.Equal(t, "tenant:3", claims["provider_id"])
 	})
 }
 

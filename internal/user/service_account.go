@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -58,8 +57,6 @@ const phoneVerifyMaxFailed = 3
 const phoneVerifyChannel = "phone_verify"
 
 var (
-	accountGenerateIDTokenWithContext      = jwt.GenerateIDTokenWithContext
-	accountGenerateRefreshTokenWithContext = jwt.GenerateRefreshTokenWithContext
 	// accountNewSMSProvider is the SMS provider factory. It is a package-level
 	// indirection over sms.NewProviderFromDB so tests can swap it out.
 	accountNewSMSProvider = sms.NewProviderFromDB
@@ -67,9 +64,9 @@ var (
 
 // AccountService handles self-service account management operations.
 type AccountService interface {
-	// SetSessionCreator wires the store used to bind recovery logins to a real,
-	// revocable session.
-	SetSessionCreator(SessionCreator)
+	// SetRecoveryLoginIssuer wires the login service that issues the session and
+	// tokens for a completed backup-code recovery.
+	SetRecoveryLoginIssuer(RecoveryLoginIssuer)
 	// SetCacheInvalidator wires the user-context cache invalidator.
 	SetCacheInvalidator(cache.Invalidator)
 	InitiateEmailChange(ctx context.Context, userID int64, newEmail, currentPassword string) error
@@ -110,10 +107,9 @@ type accountService struct {
 	// a long-lived credential minted under the OLD password fully spendable.
 	// Nil disables it.
 	refreshRevoker RefreshTokenRevoker
-	minter         AccessTokenMinter
-	// sessionCreator binds recovery logins to a real session. Nil makes those
-	// logins fail closed rather than mint an unusable token.
-	sessionCreator SessionCreator
+	// recoveryLogin issues the session and tokens for a recovery login. Nil
+	// makes those logins fail closed.
+	recoveryLogin RecoveryLoginIssuer
 	// anonymizer is the canonical multi-table PII/credential erasure cascade
 	// (the same one the GDPR erasure worker uses). Self-service DeleteAccount
 	// routes through it so a self-deletion erases exactly what an admin erasure
@@ -125,8 +121,8 @@ type accountService struct {
 	cacheInvalidator cache.Invalidator
 }
 
-// SetSessionCreator wires the session store used to bind recovery logins.
-func (s *accountService) SetSessionCreator(c SessionCreator) { s.sessionCreator = c }
+// SetRecoveryLoginIssuer wires the issuer used to complete recovery logins.
+func (s *accountService) SetRecoveryLoginIssuer(c RecoveryLoginIssuer) { s.recoveryLogin = c }
 
 // SetCacheInvalidator wires the user-context cache invalidator (DAT-009).
 func (s *accountService) SetCacheInvalidator(c cache.Invalidator) { s.cacheInvalidator = c }
@@ -162,14 +158,13 @@ type RefreshTokenRevoker interface {
 	RevokeByUserID(userID int64) (int64, error)
 }
 
-// SessionCreator mints a canonical session row for a login this service
-// completes. Backup-code recovery is an interactive login, so its token must be
-// bound to a session like every other one: a token with no `sid` cannot be
-// ended by logout, "sign out everywhere", or session revocation, and is
-// rejected outright by the session middleware. internal/app supplies the
-// adapter — importing authn here would invert the dependency.
-type SessionCreator interface {
-	CreateSession(ctx context.Context, userID, tenantID int64, ipAddress, userAgent string) (sessionUUID uuid.UUID, err error)
+// RecoveryLoginIssuer issues the session and tokens for a password + backup-code
+// recovery login, through the same path as every other login: the tenant's
+// session policy and concurrent-session limit, acr 2 / amr pwd+mfa on the
+// session and tokens, and the login token realm. internal/app supplies the
+// adapter over authn — importing authn here would invert the dependency.
+type RecoveryLoginIssuer interface {
+	IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error)
 }
 
 // SessionRevoker is the slice of the canonical session store this service needs.
@@ -200,11 +195,9 @@ func NewAccountService(
 	passwordHistoryRepo UserPasswordHistoryRepository,
 	anonymizer UserAnonymizer,
 	sessionRepo SessionRevoker,
-	minter AccessTokenMinter,
 	refreshRevoker ...RefreshTokenRevoker,
 ) AccountService {
 	svc := &accountService{
-		minter:               minter,
 		passwordHistoryRepo:  passwordHistoryRepo,
 		anonymizer:           anonymizer,
 		sessionRepo:          sessionRepo,
@@ -1013,27 +1006,54 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		security.RecordFailedAttempt(throttleKey)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "backup code verification failed")
+		s.logRecoveryLogin(ctx, user, client, authevent.AuthEventResultFailure)
 		return nil, err
 	}
 	security.ResetFailedAttempts(throttleKey)
 
-	// Recovery completes a login, so it must produce a session-bound token. A
-	// token with no `sid` survives logout and every session-revocation path, and
-	// the session middleware now rejects it — so minting one would hand the user
-	// a credential that fails on their very next request.
-	if s.sessionCreator == nil {
+	// Recovery completes a login, so it gets a real, policy-bound session like
+	// every other login: a token with no sid survives logout and is rejected
+	// by the session middleware.
+	if s.recoveryLogin == nil {
 		return nil, apperror.NewInternal("session store unavailable for recovery login", nil)
 	}
-	sessionUUID, sessErr := s.sessionCreator.CreateSession(
-		ctx, user.UserID, accountClientTenantID(client),
-		middleware.ClientIPFromContext(ctx), middleware.UserAgentFromContext(ctx),
-	)
-	if sessErr != nil {
-		return nil, apperror.NewInternal("failed to start a session for recovery login", sessErr)
+	res, err := s.recoveryLogin.IssueRecoveryCodeSession(ctx, userIdentitySub, user.UserID, req.ClientID)
+	if err != nil {
+		s.logRecoveryLogin(ctx, user, client, authevent.AuthEventResultFailure)
+		return nil, err
 	}
-
+	s.logRecoveryLogin(ctx, user, client, authevent.AuthEventResultSuccess)
 	span.SetStatus(codes.Ok, "")
-	return s.generateTokenResponse(ctx, userIdentitySub, user, client, sessionUUID.String())
+	return res, nil
+}
+
+// logRecoveryLogin records a backup-code recovery login in the authentication
+// event stream, as a login with a recovery description.
+func (s *accountService) logRecoveryLogin(ctx context.Context, user *User, client *Client, result string) {
+	if s.authEventService == nil {
+		return
+	}
+	in := authevent.AuthEventInput{
+		TenantID:    accountClientTenantID(client),
+		IPAddress:   middleware.ClientIPFromContext(ctx),
+		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
+		Category:    authevent.AuthEventCategoryAuthn,
+		EventType:   authevent.AuthEventTypeLoginSuccess,
+		Severity:    authevent.AuthEventSeverityWarn,
+		Result:      result,
+		Description: ptr.Ptr("Recovery login with a backup code"),
+	}
+	if result != authevent.AuthEventResultSuccess {
+		in.EventType = authevent.AuthEventTypeLoginFail
+	}
+	if user != nil {
+		userID := user.UserID
+		in.ActorUserID = &userID
+		if in.TenantID == 0 {
+			in.TenantID = user.TenantID
+		}
+	}
+	s.authEventService.Log(ctx, in)
 }
 
 // SendPhoneVerification generates an SMS OTP and sends it to the given phone so
@@ -1131,55 +1151,6 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 
 	span.SetStatus(codes.Ok, "")
 	return nil
-}
-
-// generateTokenResponse issues access, ID, and refresh tokens for the given user and client.
-func (s *accountService) generateTokenResponse(ctx context.Context, sub string, user *User, client *Client, sessionID string) (*LoginResponseDTO, error) {
-	// SessionID is what makes the token revocable: logout, "sign out everywhere",
-	// and session revocation all operate on user_sessions, and the session
-	// middleware rejects a user token that carries no `sid`.
-	tenantName := ""
-	if client.Tenant != nil {
-		tenantName = client.Tenant.Name
-	}
-	realm := jwt.TokenRealm(tenantName, accountClientTenantID(client))
-	accessToken, err := s.minter.MintAccessToken(ctx, jwt.AccessTokenRequest{
-		Subject:      sub,
-		Scope:        shared.DefaultTokenScope,
-		ClientID:     *client.Identifier,
-		ClientDomain: client.Domain,
-		Realm:        realm,
-		Options:      &jwt.AccessTokenOptions{SessionID: sessionID},
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	profile := &jwt.UserProfile{
-		Email:         user.Email,
-		EmailVerified: user.IsEmailVerified,
-		Phone:         user.Phone,
-		PhoneVerified: user.IsPhoneVerified,
-	}
-
-	idToken, err := accountGenerateIDTokenWithContext(ctx, sub, jwt.TokenIssuerPtr(client.Domain), *client.Identifier, realm, profile, "", nil)
-	if err != nil {
-		return nil, err
-	}
-
-	refreshToken, err := accountGenerateRefreshTokenWithContext(ctx, sub, jwt.TokenIssuerPtr(client.Domain), *client.Identifier, realm)
-	if err != nil {
-		return nil, err
-	}
-
-	return &LoginResponseDTO{
-		AccessToken:  accessToken,
-		IDToken:      idToken,
-		RefreshToken: refreshToken,
-		ExpiresIn:    shared.DefaultAccessTokenExpiresIn,
-		TokenType:    "Bearer",
-		IssuedAt:     time.Now().Unix(),
-	}, nil
 }
 
 func accountClientTenantID(client *Client) int64 {

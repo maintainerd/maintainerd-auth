@@ -33,8 +33,8 @@ type mockAccountService struct {
 }
 
 // The handler never calls it; wiring happens in internal/app.
-func (m *mockAccountService) SetSessionCreator(SessionCreator)      {}
-func (m *mockAccountService) SetCacheInvalidator(cache.Invalidator) {}
+func (m *mockAccountService) SetRecoveryLoginIssuer(RecoveryLoginIssuer) {}
+func (m *mockAccountService) SetCacheInvalidator(cache.Invalidator)      {}
 
 func (m *mockAccountService) InitiateEmailChange(_ context.Context, userID int64, newEmail, currentPassword string) error {
 	if m.initiateEmailChangeFn != nil {

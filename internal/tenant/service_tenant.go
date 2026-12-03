@@ -481,20 +481,7 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 		if err := refuseSystemTenantChange(tenant, "delete"); err != nil {
 			return err
 		}
-		systemTenant, err := txTenantRepo.FindSystem()
-		if err != nil {
-			return apperror.NewInternal("failed to resolve system tenant", err)
-		}
-		if systemTenant == nil {
-			return apperror.NewForbidden("system tenant membership is required to delete a tenant")
-		}
-		actorMembership, err := tx.TenantMemberRepository().FindByTenantAndUser(systemTenant.TenantID, actorUserID)
-		if err != nil {
-			return apperror.NewInternal("failed to verify system tenant membership", err)
-		}
-		if actorMembership == nil {
-			return apperror.NewForbidden("only system tenant administrators can delete a tenant")
-		}
+		// Who may delete is the handlers' cross-tenant rule (MTN-004).
 
 		result = toTenantServiceDataResult(tenant)
 		id := tenant.TenantID

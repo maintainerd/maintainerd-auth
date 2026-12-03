@@ -190,6 +190,13 @@ var grpcDelegatedStepUpMethods = map[string]struct{}{
 	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateMaintenanceConfig"): {},
 }
 
+// grpcMutating reports whether an RPC changes state: every method except the
+// Get* and List* reads. The cross-tenant rule asks it to decide step-up.
+func grpcMutating(method string) bool {
+	name := method[strings.LastIndex(method, "/")+1:]
+	return !strings.HasPrefix(name, "Get") && !strings.HasPrefix(name, "List")
+}
+
 // grpcRequiresStepUp reports whether this call must present a fresh step-up.
 func grpcRequiresStepUp(method string, delegated bool) bool {
 	if _, always := grpcStepUpMethods[method]; always {

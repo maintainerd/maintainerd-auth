@@ -9,6 +9,7 @@ import (
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -23,17 +24,18 @@ func NewTenantGRPCHandler(tenantService TenantService, tenantMemberService Tenan
 	return &TenantGRPCHandler{tenantService: tenantService, tenantMemberService: tenantMemberService}
 }
 
-// requireSystemTenantActor authorizes an operation that only the system tenant
-// may perform (creating tenants). The caller's tenant binding comes from the
-// issuer-stamped, unforgeable `tenant_id` claim, so a regular-tenant principal —
-// user OR service (e.g. the control plane bound to a regular tenant) — is
-// rejected. System-tenant service principals (the provisioning control plane)
-// are allowed, mirroring rule #10.
+// requireSystemTenantActor authorizes an operation only the root tenant may
+// perform (creating tenants): the caller's own tenant must be root.
 func (h *TenantGRPCHandler) requireSystemTenantActor(ctx context.Context) error {
-	return grpcRequireSystemTenantActor(ctx, h.tenantService)
+	if root, err := middleware.IsRootActor(ctx); err != nil || !root {
+		return apperror.ToGRPCError(apperror.NewForbidden("only members of the system tenant can create tenants"))
+	}
+	return nil
 }
 
-func (h *TenantGRPCHandler) authorizeTenantManagement(ctx context.Context, tenantUUID uuid.UUID) error {
+// authorizeTenantManagement applies the one tenant-management gate to the
+// target and returns the context carrying its scope.
+func (h *TenantGRPCHandler) authorizeTenantManagement(ctx context.Context, tenantUUID uuid.UUID) (context.Context, *TenantServiceDataResult, error) {
 	return grpcAuthorizeTenantManagement(ctx, h.tenantService, h.tenantMemberService, tenantUUID)
 }
 
@@ -45,10 +47,7 @@ func (h *TenantGRPCHandler) authorizeLifecycleChange(ctx context.Context, tenant
 	if err != nil {
 		return apperror.ToGRPCError(err)
 	}
-	_, isSystem, err := grpcCallerTenantScope(ctx, h.tenantService)
-	if err != nil {
-		return err
-	}
+	isSystem := current != nil && middleware.RootITOn(ctx, current.TenantID)
 	var actorUserID int64
 	if !isSystem {
 		actorUserID, err = h.tenantMemberService.ResolveUserID(ctx, middleware.JWTClaimsFromContext(ctx).UserUUID)
@@ -59,89 +58,30 @@ func (h *TenantGRPCHandler) authorizeLifecycleChange(ctx context.Context, tenant
 	return apperror.ToGRPCError(authorizeTenantLifecycleChange(ctx, h.tenantMemberService, isSystem, actorUserID, current, name, status))
 }
 
-// grpcRequireSystemTenantActor authorizes an operation only the system tenant may
-// perform (creating tenants). The caller's tenant binding comes from the
-// issuer-stamped, unforgeable `tenant_id` claim, so a regular-tenant principal —
-// user OR service (e.g. the control plane bound to a regular tenant) — is
-// rejected. System-tenant service principals (the provisioning control plane)
-// are allowed.
-func grpcRequireSystemTenantActor(ctx context.Context, ts TenantService) error {
+// grpcAuthorizeTenantManagement resolves the target tenant and applies the
+// one tenant-management gate (authorizeTenantManagement) for this call's
+// permission. Shared by the tenant and tenant-setting gRPC handlers.
+func grpcAuthorizeTenantManagement(ctx context.Context, ts TenantService, ms TenantMemberService, tenantUUID uuid.UUID) (context.Context, *TenantServiceDataResult, error) {
 	claims := middleware.JWTClaimsFromContext(ctx)
 	if claims == nil || claims.TenantID == 0 {
-		return apperror.ToGRPCError(apperror.NewUnauthorized("authenticated actor is required"))
+		return ctx, nil, apperror.ToGRPCError(apperror.NewUnauthorized("authenticated actor is required"))
 	}
-	systemTenant, err := ts.GetSystem(ctx)
+	target, err := ts.GetByUUID(ctx, tenantUUID)
 	if err != nil {
-		return apperror.ToGRPCError(err)
+		return ctx, nil, apperror.ToGRPCError(err)
 	}
-	if systemTenant == nil || claims.TenantID != systemTenant.TenantID {
-		return apperror.ToGRPCError(apperror.NewForbidden("only members of the system tenant can create tenants"))
+	if target == nil {
+		return ctx, nil, apperror.ToGRPCError(apperror.NewNotFound("tenant"))
 	}
-	return nil
-}
-
-// grpcAuthorizeTenantManagement authorizes a tenant-management operation (info,
-// status, or settings) on the target tenant. A system-tenant principal (user or
-// the control-plane service) may manage any tenant; otherwise the caller must be
-// a user who is a member of the target tenant (CanManageTenant). Enforces that a
-// principal bound to tenant A cannot mutate tenant B. Shared by the tenant and
-// tenant-setting gRPC handlers so the boundary check lives in exactly one place.
-func grpcAuthorizeTenantManagement(ctx context.Context, ts TenantService, ms TenantMemberService, tenantUUID uuid.UUID) error {
-	claims := middleware.JWTClaimsFromContext(ctx)
-	if claims == nil || claims.TenantID == 0 {
-		return apperror.ToGRPCError(apperror.NewUnauthorized("authenticated actor is required"))
+	var actorUserID int64
+	if auth := middleware.AuthFromContext(ctx); auth.User != nil {
+		actorUserID = auth.User.UserID
 	}
-	systemTenant, err := ts.GetSystem(ctx)
+	ctx, err = authorizeTenantManagement(ctx, ms, middleware.GRPCCallAction(ctx), target, actorUserID)
 	if err != nil {
-		return apperror.ToGRPCError(err)
+		return ctx, nil, apperror.ToGRPCError(err)
 	}
-	if systemTenant != nil && claims.TenantID == systemTenant.TenantID {
-		// A system principal reaches another tenant only where its policy
-		// allows this action on that tenant (IAM-013).
-		target, err := ts.GetByUUID(ctx, tenantUUID)
-		if err != nil {
-			return apperror.ToGRPCError(err)
-		}
-		if target == nil || target.TenantID == claims.TenantID {
-			return nil
-		}
-		return middleware.GRPCAuthorizeTenant(ctx, target.TenantID)
-	}
-	if claims.UserUUID == uuid.Nil {
-		return apperror.ToGRPCError(apperror.NewForbidden("only system-tenant principals or tenant members can manage this tenant"))
-	}
-	if ms == nil {
-		return apperror.ToGRPCError(apperror.NewInternal("tenant member service is unavailable", nil))
-	}
-	actorUserID, err := ms.ResolveUserID(ctx, claims.UserUUID)
-	if err != nil {
-		return apperror.ToGRPCError(err)
-	}
-	canManage, err := ms.CanManageTenant(ctx, actorUserID, tenantUUID)
-	if err != nil {
-		return apperror.ToGRPCError(err)
-	}
-	if !canManage {
-		return apperror.ToGRPCError(apperror.NewForbidden("you do not have access to manage this tenant"))
-	}
-	return nil
-}
-
-// grpcCallerTenantScope resolves the caller's tenant binding from the
-// issuer-stamped, unforgeable `tenant_id` claim and reports whether that tenant
-// is the system tenant (the only one allowed to read across tenants). Read RPCs
-// use it for the scoping the HTTP handlers already do; without it every
-// tenant-bound token could enumerate every tenant over gRPC.
-func grpcCallerTenantScope(ctx context.Context, ts TenantService) (callerTenantID int64, isSystem bool, err error) {
-	claims := middleware.JWTClaimsFromContext(ctx)
-	if claims == nil || claims.TenantID == 0 {
-		return 0, false, apperror.ToGRPCError(apperror.NewUnauthorized("authenticated actor is required"))
-	}
-	systemTenant, err := ts.GetSystem(ctx)
-	if err != nil {
-		return 0, false, apperror.ToGRPCError(err)
-	}
-	return claims.TenantID, systemTenant != nil && claims.TenantID == systemTenant.TenantID, nil
+	return ctx, target, nil
 }
 
 // grpcActorUserID returns the acting user taken from the VERIFIED token, never
@@ -187,9 +127,13 @@ func (h *TenantGRPCHandler) ListTenants(ctx context.Context, req *authv1.ListTen
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
 
-	callerTenantID, isSystem, err := grpcCallerTenantScope(ctx, h.tenantService)
+	scope := tenancy.FromContext(ctx)
+	if scope == nil {
+		return nil, apperror.ToGRPCError(apperror.NewUnauthorized("authenticated actor is required"))
+	}
+	isSystem, err := middleware.IsRootActor(ctx)
 	if err != nil {
-		return nil, err
+		return nil, apperror.ToGRPCError(err)
 	}
 
 	filter := TenantServiceGetFilter{
@@ -207,7 +151,7 @@ func (h *TenantGRPCHandler) ListTenants(ctx context.Context, req *authv1.ListTen
 	// system-tenant principals may enumerate every tenant. Unscoped, any
 	// tenant-bound token read every tenant record over gRPC.
 	if !isSystem {
-		filter.TenantIDs = []int64{callerTenantID}
+		filter.TenantIDs = []int64{scope.ActorTenant}
 	}
 
 	result, err := h.tenantService.Get(ctx, filter)
@@ -227,9 +171,13 @@ func (h *TenantGRPCHandler) GetTenant(ctx context.Context, req *authv1.GetTenant
 	if err != nil {
 		return nil, err
 	}
-	callerTenantID, isSystem, err := grpcCallerTenantScope(ctx, h.tenantService)
+	scope := tenancy.FromContext(ctx)
+	if scope == nil {
+		return nil, apperror.ToGRPCError(apperror.NewUnauthorized("authenticated actor is required"))
+	}
+	isSystem, err := middleware.IsRootActor(ctx)
 	if err != nil {
-		return nil, err
+		return nil, apperror.ToGRPCError(err)
 	}
 	tenant, err := h.tenantService.GetByUUID(ctx, tenantUUID)
 	if err != nil {
@@ -240,13 +188,11 @@ func (h *TenantGRPCHandler) GetTenant(ctx context.Context, req *authv1.GetTenant
 	}
 	// Scope parity with the HTTP handler (handler_tenant.go GetByUUID): a
 	// tenant-bound principal may read only its own tenant record.
-	if !isSystem && tenant.TenantID != callerTenantID {
+	if !isSystem && tenant.TenantID != scope.ActorTenant {
 		return nil, apperror.ToGRPCError(apperror.NewForbidden("you can only view your own tenant"))
 	}
-	if isSystem && tenant.TenantID != callerTenantID {
-		if err := middleware.GRPCAuthorizeTenant(ctx, tenant.TenantID); err != nil {
-			return nil, err
-		}
+	if _, err := middleware.AuthorizeCrossTenant(ctx, middleware.GRPCCallAction(ctx), tenant.TenantID); err != nil {
+		return nil, apperror.ToGRPCError(err)
 	}
 	return &authv1.GetTenantResponse{Tenant: tenantProto(tenant)}, nil
 }
@@ -285,7 +231,8 @@ func (h *TenantGRPCHandler) UpdateTenant(ctx context.Context, req *authv1.Tenant
 	// Boundary parity with the HTTP handler: the target tenant must be one the
 	// caller may manage. Without this a principal from tenant A could rewrite
 	// tenant B's name (the DNS subdomain slug) or status over gRPC.
-	if err := h.authorizeTenantManagement(ctx, tenantUUID); err != nil {
+	ctx, _, err = h.authorizeTenantManagement(ctx, tenantUUID)
+	if err != nil {
 		return nil, err
 	}
 	dto := TenantUpdateRequestDTO{
@@ -312,7 +259,8 @@ func (h *TenantGRPCHandler) SetTenantStatus(ctx context.Context, req *authv1.Set
 	if err != nil {
 		return nil, err
 	}
-	if err := h.authorizeTenantManagement(ctx, tenantUUID); err != nil {
+	ctx, _, err = h.authorizeTenantManagement(ctx, tenantUUID)
+	if err != nil {
 		return nil, err
 	}
 	dto := TenantSetStatusRequestDTO{Status: req.GetStatus()}
@@ -337,8 +285,16 @@ func (h *TenantGRPCHandler) DeleteTenant(ctx context.Context, req *authv1.Delete
 	// Boundary parity with the HTTP handler (handler_tenant.go Delete): only
 	// system-tenant principals may delete a tenant. Without this check any
 	// tenant's token could delete any other tenant over gRPC.
-	if err := h.requireSystemTenantActor(ctx); err != nil {
-		return nil, err
+	// Only root IT deletes, and only another tenant: the cross-tenant rule.
+	target, err := h.tenantService.GetByUUID(ctx, tenantUUID)
+	if err != nil {
+		return nil, apperror.ToGRPCError(err)
+	}
+	if scope := tenancy.FromContext(ctx); target == nil || scope == nil || target.TenantID == scope.ActorTenant {
+		return nil, apperror.ToGRPCError(apperror.NewForbidden("only members of the system tenant can delete tenants"))
+	}
+	if _, err := middleware.AuthorizeCrossTenant(ctx, middleware.GRPCCallAction(ctx), target.TenantID); err != nil {
+		return nil, apperror.ToGRPCError(err)
 	}
 	actorUserID, err := grpcActorUserID(ctx, "tenant deletion")
 	if err != nil {
@@ -352,7 +308,7 @@ func (h *TenantGRPCHandler) DeleteTenant(ctx context.Context, req *authv1.Delete
 }
 
 func (h *TenantGRPCHandler) ListTenantMembers(ctx context.Context, req *authv1.ListTenantMembersRequest) (*authv1.ListTenantMembersResponse, error) {
-	tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
+	ctx, tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
 	if err != nil {
 		return nil, err
 	}
@@ -382,7 +338,7 @@ func (h *TenantGRPCHandler) ListTenantMembers(ctx context.Context, req *authv1.L
 }
 
 func (h *TenantGRPCHandler) AddTenantMember(ctx context.Context, req *authv1.AddTenantMemberRequest) (*authv1.AddTenantMemberResponse, error) {
-	tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
+	ctx, tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
 	if err != nil {
 		return nil, err
 	}
@@ -406,7 +362,7 @@ func (h *TenantGRPCHandler) AddTenantMember(ctx context.Context, req *authv1.Add
 }
 
 func (h *TenantGRPCHandler) UpdateTenantMemberRole(ctx context.Context, req *authv1.UpdateTenantMemberRoleRequest) (*authv1.UpdateTenantMemberRoleResponse, error) {
-	tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
+	ctx, tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
 	if err != nil {
 		return nil, err
 	}
@@ -430,7 +386,7 @@ func (h *TenantGRPCHandler) UpdateTenantMemberRole(ctx context.Context, req *aut
 }
 
 func (h *TenantGRPCHandler) RemoveTenantMember(ctx context.Context, req *authv1.RemoveTenantMemberRequest) (*authv1.RemoveTenantMemberResponse, error) {
-	tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
+	ctx, tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
 	if err != nil {
 		return nil, err
 	}
@@ -454,22 +410,12 @@ func (h *TenantGRPCHandler) RemoveTenantMember(ctx context.Context, req *authv1.
 // principal bound to tenant A could list, add, re-role, and remove tenant B's
 // members — the same gate authorizeTenantManagement already applied to
 // UpdateTenant/SetTenantStatus.
-func (h *TenantGRPCHandler) resolveManagedTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {
+func (h *TenantGRPCHandler) resolveManagedTenant(ctx context.Context, tenantUUID string) (context.Context, *TenantServiceDataResult, error) {
 	parsed, err := parseGRPCUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
-		return nil, err
+		return ctx, nil, err
 	}
-	if err := h.authorizeTenantManagement(ctx, parsed); err != nil {
-		return nil, err
-	}
-	tenant, err := h.tenantService.GetByUUID(ctx, parsed)
-	if err != nil {
-		return nil, apperror.ToGRPCError(err)
-	}
-	if tenant == nil {
-		return nil, apperror.ToGRPCError(apperror.NewNotFound("tenant"))
-	}
-	return tenant, nil
+	return h.authorizeTenantManagement(ctx, parsed)
 }
 
 func parseGRPCUUID(value string, label string) (uuid.UUID, error) {

@@ -39,40 +39,21 @@ func GRPCActor(ctx context.Context, operation string) (*authctx.AuthUser, error)
 
 // GRPCAssertCallerMayActOnTenant is the gRPC tenant boundary. The interceptor
 // authorizes the ACTION against the token's own tenant and never looks at the
-// tenant a request names, so every tenant-taking RPC applies this: a token may
-// act on its own tenant, and only a token bound to the system tenant (the
-// control plane) may act on another. systemTenantID is asked only for a
-// cross-tenant call; nil, an error or a zero id fails closed.
-func GRPCAssertCallerMayActOnTenant(ctx context.Context, targetTenantID int64, systemTenantID func(context.Context) (int64, error)) error {
-	claims := JWTClaimsFromContext(ctx)
-	if claims == nil || claims.TenantID == 0 {
-		return apperror.ToGRPCError(apperror.NewForbidden("this token is not bound to a tenant"))
-	}
-	if claims.TenantID == targetTenantID {
-		return nil
-	}
-	if systemTenantID == nil {
-		return apperror.ToGRPCError(apperror.NewForbidden("cross-tenant access cannot be verified"))
-	}
-	sysID, err := systemTenantID(ctx)
-	if err != nil || sysID == 0 {
-		return apperror.ToGRPCError(apperror.NewForbidden("cross-tenant access cannot be verified"))
-	}
-	if sysID != claims.TenantID {
-		return apperror.ToGRPCError(apperror.NewForbidden("this token may only act on its own tenant"))
-	}
-	// Being in the system tenant is not a blanket grant (IAM-013): the caller's
-	// policy must allow this call's action on the target tenant.
-	return GRPCAuthorizeTenant(ctx, targetTenantID)
+// tenant a request names, so every tenant-taking RPC applies this. It is the
+// cross-tenant rule (AuthorizeCrossTenant) for this call's permission.
+func GRPCAssertCallerMayActOnTenant(ctx context.Context, targetTenantID int64) error {
+	a, _ := ctx.Value(grpcCallAuthorizerKey{}).(GRPCCallAuthorizer)
+	_, err := AuthorizeCrossTenant(ctx, a.Action, targetTenantID)
+	return apperror.ToGRPCError(err)
 }
 
 // GRPCCallAuthorizer asks the PDP about the CURRENT call's action on a specific
 // target, after the interceptor's coarse action check (IAM-013). The gRPC
-// interceptor installs it; Resource takes a concrete MRN, Tenant a tenant id
-// (the target is mrn:auth:<tenant>::tenant/<uuid>).
+// interceptor installs it; Resource takes a concrete MRN. Action is the call's
+// permission, which a cross-tenant check authorizes on the target tenant.
 type GRPCCallAuthorizer struct {
+	Action   string
 	Resource func(ctx context.Context, resource string) error
-	Tenant   func(ctx context.Context, tenantID int64) error
 }
 
 type grpcCallAuthorizerKey struct{}
@@ -80,6 +61,13 @@ type grpcCallAuthorizerKey struct{}
 // WithGRPCCallAuthorizer installs the call authorizer for this request.
 func WithGRPCCallAuthorizer(ctx context.Context, a GRPCCallAuthorizer) context.Context {
 	return context.WithValue(ctx, grpcCallAuthorizerKey{}, a)
+}
+
+// GRPCCallAction is the permission the interceptor checked for this call, ""
+// for a call that needs none.
+func GRPCCallAction(ctx context.Context) string {
+	a, _ := ctx.Value(grpcCallAuthorizerKey{}).(GRPCCallAuthorizer)
+	return a.Action
 }
 
 // GRPCAuthorizeResource asks whether the caller may perform this call's action
@@ -90,16 +78,6 @@ func GRPCAuthorizeResource(ctx context.Context, resource string) error {
 		return apperror.ToGRPCError(apperror.NewForbidden("this call's target cannot be authorized"))
 	}
 	return a.Resource(ctx, resource)
-}
-
-// GRPCAuthorizeTenant asks whether the caller may perform this call's action in
-// tenantID. Without an installed authorizer it fails closed.
-func GRPCAuthorizeTenant(ctx context.Context, tenantID int64) error {
-	a, _ := ctx.Value(grpcCallAuthorizerKey{}).(GRPCCallAuthorizer)
-	if a.Tenant == nil {
-		return apperror.ToGRPCError(apperror.NewForbidden("cross-tenant access cannot be verified"))
-	}
-	return a.Tenant(ctx, tenantID)
 }
 
 // GRPCActorUUID is GRPCActor for the callers that only need the actor's UUID.

@@ -1,51 +1,34 @@
 package middleware
 
 import (
-	"context"
-	"errors"
 	"testing"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
+// The gRPC tenant boundary is the cross-tenant rule for the call's permission.
 func TestGRPCAssertCallerMayActOnTenant(t *testing.T) {
-	const system, a, b int64 = 1, 10, 20
-	sys := func(context.Context) (int64, error) { return system, nil }
-	ctxFor := func(tenantID int64) context.Context {
-		return ContextWithJWTClaims(context.Background(), &JWTClaims{TenantID: tenantID})
+	svc := &JWTClaims{Service: "core"}
+	withAction := func(p CrossTenantPolicy, tenantID int64) error {
+		ctx := WithGRPCCallAuthorizer(caller(tenantID, nil, svc, p, false), GRPCCallAuthorizer{Action: "user:read"})
+		return GRPCAssertCallerMayActOnTenant(ctx, ctA)
 	}
-	cases := []struct {
-		name   string
-		ctx    context.Context
-		target int64
-		sys    func(context.Context) (int64, error)
-		ok     bool
-	}{
-		{"no claims", context.Background(), a, sys, false},
-		{"token without tenant", ctxFor(0), a, sys, false},
-		{"own tenant", ctxFor(a), a, nil, true},
-		{"other tenant", ctxFor(b), a, sys, false},
-		{"system tenant acts on another its policy allows", WithGRPCCallAuthorizer(ctxFor(system), GRPCCallAuthorizer{Tenant: func(context.Context, int64) error { return nil }}), a, sys, true},
-		// IAM-013: the system tenant is not a blanket grant.
-		{"system tenant, policy does not allow the target", WithGRPCCallAuthorizer(ctxFor(system), GRPCCallAuthorizer{Tenant: func(context.Context, int64) error { return status.Error(codes.PermissionDenied, "no") }}), a, sys, false},
-		{"system tenant, no call authorizer", ctxFor(system), a, sys, false},
-		{"cross-tenant without a system lookup", ctxFor(system), a, nil, false},
-		{"system lookup fails", ctxFor(system), a, func(context.Context) (int64, error) { return 0, errors.New("db") }, false},
-		{"no system tenant", ctxFor(system), a, func(context.Context) (int64, error) { return 0, nil }, false},
+	if err := withAction(recordingCrossTenantPolicy{root: ctRoot}, ctRoot); err != nil {
+		t.Fatalf("root principal the policy allows: %v", err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			err := GRPCAssertCallerMayActOnTenant(tc.ctx, tc.target, tc.sys)
-			if tc.ok {
-				if err != nil {
-					t.Fatalf("expected allowed, got %v", err)
-				}
-				return
-			}
-			if code := status.Code(err); code != codes.PermissionDenied {
-				t.Fatalf("expected PermissionDenied, got %v (%v)", code, err)
-			}
-		})
+	if err := withAction(nil, ctA); err != nil {
+		t.Fatalf("own tenant: %v", err)
+	}
+	for name, err := range map[string]error{
+		"regular tenant on another": withAction(recordingCrossTenantPolicy{root: ctRoot}, ctB),
+		"policy denies the target":  withAction(recordingCrossTenantPolicy{root: ctRoot, deny: apperror.NewForbidden("no")}, ctRoot),
+		"no policy installed":       withAction(nil, ctRoot),
+	} {
+		if code := status.Code(err); code != codes.PermissionDenied {
+			t.Errorf("%s: expected PermissionDenied, got %v (%v)", name, code, err)
+		}
 	}
 }

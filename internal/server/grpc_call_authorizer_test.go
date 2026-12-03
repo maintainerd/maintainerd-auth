@@ -4,11 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -25,33 +22,22 @@ func (r recordingAuthz) Authorize(_ context.Context, req iam.AuthzRequest) iam.D
 	return iam.Decision{Allowed: r.allowed(req)}
 }
 
-type namedTenantService struct{ tenant.TenantService }
-
-func (namedTenantService) GetByUUID(_ context.Context, id uuid.UUID) (*tenant.TenantServiceDataResult, error) {
-	return &tenant.TenantServiceDataResult{TenantID: 5, TenantUUID: id, Name: "acme"}, nil
-}
-
-// IAM-013: a cross-tenant call is decided on the TARGET tenant's MRN with the
-// call's own action, so a policy scoped to mrn:auth:acme::* reaches acme only.
+// IAM-013: a call is decided on its concrete target with the call's own
+// action. Another tenant as the target is the cross-tenant rule's (MTN-004),
+// which reads the call's action from Action.
 func TestGRPCCallAuthorizer_AsksAboutTheTarget(t *testing.T) {
-	acmeUUID := uuid.New()
-	shared.SetTenantRefResolver(staticServerTenantRef{id: 5, id2uuid: acmeUUID})
-	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
 	claims := &middleware.JWTClaims{Service: "core", TenantID: 1}
-	acmeMRN := "mrn:auth:acme::tenant/" + acmeUUID.String()
+	target := "mrn:auth:acme::permission/x"
 
 	var asked []iam.AuthzRequest
-	app := &Application{TenantService: namedTenantService{}, AuthorizationService: recordingAuthz{
+	app := &Application{AuthorizationService: recordingAuthz{
 		asked:   &asked,
-		allowed: func(r iam.AuthzRequest) bool { return r.Resource == acmeMRN },
+		allowed: func(r iam.AuthzRequest) bool { return r.Resource == target },
 	}}
 	a := grpcCallAuthorizer(app, claims, "role:update")
 
-	assert.NoError(t, a.Tenant(context.Background(), 5))
-	assert.Equal(t, iam.AuthzRequest{Principal: "core", Action: "role:update", Resource: acmeMRN, TenantID: 1}, asked[0])
-
-	err := a.Resource(context.Background(), "mrn:auth:other::tenant/x")
-	assert.Equal(t, codes.PermissionDenied, status.Code(err))
-
-	assert.Equal(t, codes.PermissionDenied, status.Code(a.Tenant(context.Background(), 99)), "an unresolvable tenant fails closed")
+	assert.Equal(t, "role:update", a.Action)
+	assert.NoError(t, a.Resource(context.Background(), target))
+	assert.Equal(t, iam.AuthzRequest{Principal: "core", Action: "role:update", Resource: target, TenantID: 1}, asked[0])
+	assert.Equal(t, codes.PermissionDenied, status.Code(a.Resource(context.Background(), "mrn:auth:other::permission/x")))
 }

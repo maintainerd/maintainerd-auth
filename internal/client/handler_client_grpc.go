@@ -592,24 +592,10 @@ func (h *ClientGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string
 	return result, nil
 }
 
-// assertCallerMayActOnTenant applies the one gRPC tenant boundary
-// (middleware.GRPCAssertCallerMayActOnTenant). GetSystem is reached through an
-// optional interface so the resolver wired in internal/server keeps satisfying
-// TenantResolver; a resolver without it cannot justify cross-tenant access.
+// assertCallerMayActOnTenant applies the one gRPC tenant boundary, the
+// cross-tenant rule (middleware.GRPCAssertCallerMayActOnTenant).
 func (h *ClientGRPCHandler) assertCallerMayActOnTenant(ctx context.Context, targetTenantID int64) error {
-	var systemTenantID func(context.Context) (int64, error)
-	if r, ok := h.tenantResolver.(interface {
-		GetSystem(ctx context.Context) (*TenantServiceDataResult, error)
-	}); ok {
-		systemTenantID = func(ctx context.Context) (int64, error) {
-			t, err := r.GetSystem(ctx)
-			if err != nil || t == nil {
-				return 0, err
-			}
-			return t.TenantID, nil
-		}
-	}
-	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID, systemTenantID)
+	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID)
 }
 
 // clientActorUserUUID resolves the acting user from the VERIFIED token.

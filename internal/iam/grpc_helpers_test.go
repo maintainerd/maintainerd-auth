@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -20,7 +21,6 @@ import (
 
 type mockTenantResolver struct {
 	getByUUIDFn func(uuid.UUID) (*tenant.TenantServiceDataResult, error)
-	getSystemFn func() (*tenant.TenantServiceDataResult, error)
 }
 
 func (m mockTenantResolver) GetByUUID(_ context.Context, tenantUUID uuid.UUID) (*tenant.TenantServiceDataResult, error) {
@@ -32,49 +32,60 @@ func (m mockTenantResolver) GetByUUID(_ context.Context, tenantUUID uuid.UUID) (
 	return &tenant.TenantServiceDataResult{TenantID: 77, TenantUUID: tenantUUID}, nil
 }
 
-// GetSystem identifies the control-plane tenant. resolveIAMTenant uses it to decide
-// whether a cross-tenant request is allowed; without it the check fails closed.
-func (m mockTenantResolver) GetSystem(_ context.Context) (*tenant.TenantServiceDataResult, error) {
-	if m.getSystemFn != nil {
-		return m.getSystemFn()
-	}
-	return &tenant.TenantServiceDataResult{TenantID: systemTenantIDForTests, IsSystem: true}, nil
-}
-
 // systemTenantIDForTests is a tenant id no fixture uses as a target, so the default
 // resolver reports "the caller is NOT the control plane".
 const systemTenantIDForTests = int64(90001)
 
-// grpcCallerCtx returns a context whose token is bound to tenantID, which is what
-// resolveIAMTenant compares the requested tenant against.
-// Like the interceptor, it installs a call authorizer; this one's policy allows
-// every target (Resource "*").
+// testCrossTenantPolicy is the cross-tenant policy the interceptor installs:
+// systemTenantIDForTests is root, and the PDP answers deny (nil allows).
+type testCrossTenantPolicy struct {
+	err   error
+	deny  error
+	asked *[]string
+}
+
+func (p testCrossTenantPolicy) RootTenantID(context.Context) (int64, error) {
+	return systemTenantIDForTests, p.err
+}
+
+func (p testCrossTenantPolicy) AllowOnTenant(context.Context, middleware.CrossTenantPrincipal, string, int64) error {
+	if p.asked != nil {
+		*p.asked = append(*p.asked, "tenant")
+	}
+	return p.deny
+}
+
+// grpcCallerCtx returns a context whose token is bound to tenantID, built the
+// way the interceptor builds it: the principal (and so the request scope), the
+// cross-tenant policy, and a call authorizer whose policy allows every target.
 func grpcCallerCtx(tenantID int64) context.Context {
-	return allowCallTargets(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
 		Service:     "svc-test",
 		SubjectType: "service",
 		TenantID:    tenantID,
-	}))
+	})
+	if tenantID != 0 {
+		ctx = middleware.WithAuthContextValue(ctx, &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: tenantID}})
+	}
+	return allowCallTargets(middleware.WithCrossTenantPolicy(ctx, testCrossTenantPolicy{}, true))
 }
 
 // allowCallTargets installs a call authorizer whose policy allows any target.
 func allowCallTargets(ctx context.Context) context.Context {
 	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Action:   "role:update",
 		Resource: func(context.Context, string) error { return nil },
-		Tenant:   func(context.Context, int64) error { return nil },
 	})
 }
 
-// denyCallTargets installs a call authorizer whose policy allows no target, and
-// records what was asked.
+// denyCallTargets installs a call authorizer and a cross-tenant policy that
+// allow no target, and records what was asked.
 func denyCallTargets(ctx context.Context, asked *[]string) context.Context {
+	ctx = middleware.WithCrossTenantPolicy(ctx, testCrossTenantPolicy{deny: apperror.NewForbidden("policy"), asked: asked}, true)
 	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Action: "role:update",
 		Resource: func(_ context.Context, r string) error {
 			*asked = append(*asked, r)
-			return status.Error(codes.PermissionDenied, "policy")
-		},
-		Tenant: func(context.Context, int64) error {
-			*asked = append(*asked, "tenant")
 			return status.Error(codes.PermissionDenied, "policy")
 		},
 	})
@@ -85,7 +96,8 @@ func denyCallTargets(ctx context.Context, asked *[]string) context.Context {
 // from the request body.
 func grpcUserCallerCtx(tenantID int64, actorUUID uuid.UUID) context.Context {
 	return middleware.WithAuthContextValue(grpcCallerCtx(tenantID), &authctx.AuthContext{
-		User: &authctx.AuthUser{UserID: 1, UserUUID: actorUUID},
+		User:   &authctx.AuthUser{UserID: 1, UserUUID: actorUUID},
+		Tenant: &authctx.AuthTenant{TenantID: tenantID},
 	})
 }
 
@@ -200,14 +212,11 @@ func TestAccessGRPCHelpers(t *testing.T) {
 func TestResolveIAMTenant_EnforcesTheTenantBoundary(t *testing.T) {
 	targetUUID := uuid.New()
 	const targetTenantID = int64(77)
-	const systemTenantID = int64(1)
+	const systemTenantID = systemTenantIDForTests
 
 	resolver := mockTenantResolver{
 		getByUUIDFn: func(id uuid.UUID) (*tenant.TenantServiceDataResult, error) {
 			return &tenant.TenantServiceDataResult{TenantID: targetTenantID, TenantUUID: id}, nil
-		},
-		getSystemFn: func() (*tenant.TenantServiceDataResult, error) {
-			return &tenant.TenantServiceDataResult{TenantID: systemTenantID, IsSystem: true}, nil
 		},
 	}
 
@@ -234,7 +243,7 @@ func TestResolveIAMTenant_EnforcesTheTenantBoundary(t *testing.T) {
 	// IAM-013: being in the system tenant is not a blanket grant.
 	t.Run("the system tenant may NOT act where its policy does not allow", func(t *testing.T) {
 		var asked []string
-		ctx := denyCallTargets(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "svc-test", TenantID: systemTenantID}), &asked)
+		ctx := denyCallTargets(grpcCallerCtx(systemTenantID), &asked)
 		_, err := resolveIAMTenant(ctx, resolver, targetUUID.String())
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 		assert.Equal(t, []string{"tenant"}, asked)
@@ -252,15 +261,8 @@ func TestResolveIAMTenant_EnforcesTheTenantBoundary(t *testing.T) {
 	// Fail closed: if the system tenant cannot be identified, cross-tenant access
 	// cannot be justified.
 	t.Run("cross-tenant is refused when the system tenant cannot be resolved", func(t *testing.T) {
-		broken := mockTenantResolver{
-			getByUUIDFn: func(id uuid.UUID) (*tenant.TenantServiceDataResult, error) {
-				return &tenant.TenantServiceDataResult{TenantID: targetTenantID, TenantUUID: id}, nil
-			},
-			getSystemFn: func() (*tenant.TenantServiceDataResult, error) {
-				return nil, assert.AnError
-			},
-		}
-		_, err := resolveIAMTenant(grpcCallerCtx(4242), broken, targetUUID.String())
+		ctx := middleware.WithCrossTenantPolicy(grpcCallerCtx(systemTenantID), testCrossTenantPolicy{err: assert.AnError}, false)
+		_, err := resolveIAMTenant(ctx, resolver, targetUUID.String())
 		require.Error(t, err)
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	})

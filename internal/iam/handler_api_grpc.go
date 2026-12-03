@@ -157,7 +157,7 @@ func (h *APIGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (
 	// Third tenant entry point on the IAM gRPC surface (with resolveIAMTenant and the
 	// service handler's own resolver). Each one has to apply the boundary check, or
 	// it becomes the way around the other two.
-	if err := assertCallerMayActOnTenant(ctx, h.tenantService, result.TenantID); err != nil {
+	if err := assertCallerMayActOnTenant(ctx, result.TenantID); err != nil {
 		return nil, err
 	}
 	return result, nil

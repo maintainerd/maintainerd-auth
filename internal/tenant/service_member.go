@@ -7,6 +7,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -116,7 +118,7 @@ func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.Int64("user.id", userID))
 
-	_, actorIsSystem, err := s.authorizeManager(tenantID, actorUserID)
+	_, actorIsSystem, err := s.authorizeManager(ctx, tenantID, actorUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +210,7 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("user.uuid", userUUID.String()))
 
-	_, actorIsSystem, err := s.authorizeManager(tenantID, actorUserID)
+	_, actorIsSystem, err := s.authorizeManager(ctx, tenantID, actorUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -382,7 +384,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
 
-	actorMember, actorIsSystem, err := s.authorizeManager(tenantID, actorUserID)
+	actorMember, actorIsSystem, err := s.authorizeManager(ctx, tenantID, actorUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -526,7 +528,7 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 	// route-gated permission, may remove members — authorizeManager verifies the
 	// actor belongs to the target or system tenant. Removing the OWNER is still
 	// blocked below (ownership must be transferred first).
-	if _, _, err := s.authorizeManager(tenantID, actorUserID); err != nil {
+	if _, _, err := s.authorizeManager(ctx, tenantID, actorUserID); err != nil {
 		return err
 	}
 
@@ -593,10 +595,13 @@ func (s *tenantMemberService) ResolveUserID(_ context.Context, userUUID uuid.UUI
 	return user.UserID, nil
 }
 
-// authorizeManager verifies the actor belongs to the target tenant or the system
-// tenant. It returns the actor's membership row in the target tenant (nil when
-// the actor is only a system-tenant member) so callers can check its role.
-func (s *tenantMemberService) authorizeManager(tenantID, actorUserID int64) (*TenantMember, bool, error) {
+// authorizeManager verifies the actor is a member of the target tenant or is
+// root IT acting on it (middleware.RootITOn: the cross-tenant rule granted
+// this call on tenantID, or a root-tenant caller on the root tenant). It
+// returns the actor's membership row in the target tenant (nil for root IT
+// that is not a member) and whether the actor is root IT, which the platform-
+// only member rules (adding members, assigning an owner) check.
+func (s *tenantMemberService) authorizeManager(ctx context.Context, tenantID, actorUserID int64) (*TenantMember, bool, error) {
 	if actorUserID <= 0 {
 		return nil, false, apperror.NewForbidden("actor user is required")
 	}
@@ -604,21 +609,41 @@ func (s *tenantMemberService) authorizeManager(tenantID, actorUserID int64) (*Te
 	if err != nil {
 		return nil, false, apperror.NewInternal("failed to verify tenant membership", err)
 	}
-	systemTenant, err := s.tenantRepo.FindSystem()
-	if err != nil {
-		return nil, false, apperror.NewInternal("failed to resolve system tenant", err)
-	}
-	var systemMember *TenantMember
-	if systemTenant != nil {
-		systemMember, err = s.tenantMemberRepo.FindByTenantAndUser(systemTenant.TenantID, actorUserID)
-		if err != nil {
-			return nil, false, apperror.NewInternal("failed to verify system tenant membership", err)
-		}
-	}
-	if targetMember == nil && systemMember == nil {
+	rootIT := middleware.RootITOn(ctx, tenantID)
+	if targetMember == nil && !rootIT {
 		return nil, false, apperror.NewForbidden("actor cannot manage this tenant")
 	}
-	return targetMember, systemMember != nil, nil
+	return targetMember, rootIT, nil
+}
+
+// authorizeTenantManagement is the one tenant-management gate for REST and
+// gRPC (MTN-004). A caller acting on its own tenant is judged by the
+// same-tenant rules: a user must be a member of it, and a bare service only
+// passes on the root tenant (the control plane managing its own tenant). Any
+// other tenant goes through the cross-tenant rule, middleware.AuthorizeCrossTenant.
+// The returned context carries the target's scope; pass it on to the service.
+func authorizeTenantManagement(ctx context.Context, ms TenantMemberService, action string, target *TenantServiceDataResult, actorUserID int64) (context.Context, error) {
+	scope := tenancy.FromContext(ctx)
+	if scope == nil {
+		return ctx, apperror.NewUnauthorized("authenticated actor is required")
+	}
+	if target.TenantID != scope.ActorTenant {
+		return middleware.AuthorizeCrossTenant(ctx, action, target.TenantID)
+	}
+	if actorUserID <= 0 {
+		if root, err := middleware.IsRootActor(ctx); err == nil && root {
+			return ctx, nil
+		}
+		return ctx, apperror.NewForbidden("only root-tenant principals or tenant members can manage this tenant")
+	}
+	member, err := ms.CanManageTenant(ctx, actorUserID, target.TenantUUID)
+	if err != nil {
+		return ctx, err
+	}
+	if !member {
+		return ctx, apperror.NewForbidden("you do not have access to manage this tenant")
+	}
+	return ctx, nil
 }
 
 func isOwner(m *TenantMember) bool { return m != nil && m.Role == shared.TenantRoleOwner }
@@ -690,12 +715,9 @@ func (s *tenantMemberService) IsUserInTenant(ctx context.Context, userID int64, 
 	return tenantMember != nil, nil
 }
 
-// CanManageTenant reports whether the user may manage the target tenant. Access
-// is granted when the user is a member of the target tenant OR a member of the
-// system tenant. The latter is the system-tenant override, deliberately scoped
-// to tenant-management operations only (create/update/members) — it does NOT
-// grant access to other tenants' non-tenant records (users, roles, clients,
-// idps), which each tenant's own members administer.
+// CanManageTenant reports whether the user is a member of the target tenant,
+// the same-tenant half of authorizeTenantManagement. Root IT reaches another
+// tenant only through the cross-tenant rule, never through this.
 func (s *tenantMemberService) CanManageTenant(ctx context.Context, userID int64, tenantUUID uuid.UUID) (bool, error) {
 	_, span := otel.Tracer("service").Start(ctx, "tenantMember.canManageTenant")
 	defer span.End()
@@ -717,33 +739,8 @@ func (s *tenantMemberService) CanManageTenant(ctx context.Context, userID int64,
 		span.SetStatus(codes.Error, "check target membership failed")
 		return false, err
 	}
-	if member != nil {
-		span.SetStatus(codes.Ok, "")
-		return true, nil
-	}
-
-	// System-tenant override: members of the system tenant may manage any tenant.
-	systemTenant, err := s.tenantRepo.FindSystem()
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "find system tenant failed")
-		return false, err
-	}
-	if systemTenant != nil && systemTenant.TenantID != target.TenantID {
-		systemMember, err := s.tenantMemberRepo.FindByTenantAndUser(systemTenant.TenantID, userID)
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "check system membership failed")
-			return false, err
-		}
-		if systemMember != nil {
-			span.SetStatus(codes.Ok, "")
-			return true, nil
-		}
-	}
-
 	span.SetStatus(codes.Ok, "")
-	return false, nil
+	return member != nil, nil
 }
 
 func toTenantMemberServiceDataResult(tu *TenantMember) *TenantMemberServiceDataResult {

@@ -4,7 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,6 +16,10 @@ import (
 // be refused to any caller outside the system tenant.
 func TestUserService_ListMembershipCandidates_SystemTenantOnly(t *testing.T) {
 	const systemTenantID int64 = 1
+	callerIn := func(tenantID int64) context.Context {
+		ctx := middleware.WithAuthContextValue(context.Background(), &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: tenantID}})
+		return middleware.WithCrossTenantPolicy(ctx, middleware.FixedCrossTenantPolicy{RootID: systemTenantID}, false)
+	}
 
 	newSvc := func(listed *bool) UserService {
 		userRepo, uiRepo, urRepo, roleRepo, tenantRepo, idpRepo, clientRepo := defaultMocks()
@@ -30,7 +36,7 @@ func TestUserService_ListMembershipCandidates_SystemTenantOnly(t *testing.T) {
 
 	t.Run("caller in a regular tenant is forbidden", func(t *testing.T) {
 		listed := false
-		_, _, err := newSvc(&listed).ListMembershipCandidates(context.Background(), 42, nil, 1, 10)
+		_, _, err := newSvc(&listed).ListMembershipCandidates(callerIn(42), nil, 1, 10)
 		require.Error(t, err)
 		var forbidden *apperror.ForbiddenError
 		require.ErrorAs(t, err, &forbidden)
@@ -39,7 +45,7 @@ func TestUserService_ListMembershipCandidates_SystemTenantOnly(t *testing.T) {
 
 	t.Run("caller in the system tenant gets the candidates", func(t *testing.T) {
 		listed := false
-		out, total, err := newSvc(&listed).ListMembershipCandidates(context.Background(), systemTenantID, nil, 1, 10)
+		out, total, err := newSvc(&listed).ListMembershipCandidates(callerIn(systemTenantID), nil, 1, 10)
 		require.NoError(t, err)
 		assert.True(t, listed)
 		assert.Equal(t, int64(1), total)

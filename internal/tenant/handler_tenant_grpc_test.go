@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
@@ -19,9 +20,23 @@ import (
 	"gorm.io/datatypes"
 )
 
+// testRootTenantID is the root tenant the test cross-tenant policy reports.
+const testRootTenantID = int64(1)
+
+// tenantAdmin is a user holding every tenant-management permission, as the
+// interceptor guarantees of a delegated user before a handler runs.
+func tenantAdmin(userID int64) *authctx.AuthUser {
+	var perms []authctx.AuthPermission
+	for _, p := range []string{"tenant:read", "tenant:update", "tenant:delete", "tenant-setting:read", "tenant-setting:update"} {
+		perms = append(perms, authctx.AuthPermission{Name: p})
+	}
+	return &authctx.AuthUser{UserID: userID, UserUUID: uuid.New(), Roles: []authctx.AuthRole{{Name: "admin", Permissions: perms}}}
+}
+
 // grpcAuthCtx builds the context a request carries after the gRPC auth
-// interceptor runs for a USER principal: the issuer-stamped tenant claim plus
-// the AuthContext the handlers now read the acting user from.
+// interceptor runs for a delegated USER principal (fresh step-up): the
+// issuer-stamped tenant claim, the AuthContext (and so the request scope), and
+// the cross-tenant policy, which allows every target.
 func grpcAuthCtx(tenantID int64, actorUserID int64) context.Context {
 	// Sub and UserUUID are the SAME value on a real token — UserUUID is parsed out
 	// of sub — so setting only one builds a principal the issuer cannot mint.
@@ -30,26 +45,34 @@ func grpcAuthCtx(tenantID int64, actorUserID int64) context.Context {
 		TenantID: tenantID,
 		UserUUID: subjectUUID,
 		Sub:      subjectUUID.String(),
+		Service:  "control",
+		ACR:      jwt.ACRLevel2,
+		AuthTime: time.Now().Unix(),
 	})
-	return middleware.WithAuthContextValue(ctx, &authctx.AuthContext{
-		User: &authctx.AuthUser{UserID: actorUserID, UserUUID: uuid.New()},
+	ctx = middleware.WithAuthContextValue(ctx, &authctx.AuthContext{
+		User:   tenantAdmin(actorUserID),
+		Tenant: &authctx.AuthTenant{TenantID: tenantID},
 	})
+	return middleware.WithCrossTenantPolicy(ctx, middleware.FixedCrossTenantPolicy{RootID: testRootTenantID}, true)
 }
 
 // allowTargets installs the call authorizer the interceptor adds, with a policy
-// that allows any target tenant (IAM-013).
+// that allows any target.
 func allowTargets(ctx context.Context) context.Context {
 	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Action:   "tenant:update",
 		Resource: func(context.Context, string) error { return nil },
-		Tenant:   func(context.Context, int64) error { return nil },
 	})
 }
 
-// grpcServiceCtx builds the context for a SERVICE principal: a tenant claim
-// with no user identity behind it, which is what the gRPC interceptor produces
-// for the control plane.
+// grpcServiceCtx builds the context for a bare SERVICE principal: a tenant
+// claim with no user identity behind it, which is what the gRPC interceptor
+// produces for the control plane.
 func grpcServiceCtx(tenantID int64) context.Context {
-	return middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: tenantID})
+	ctx := middleware.WithAuthContextValue(
+		middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: tenantID, Service: "control"}),
+		&authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: tenantID}})
+	return allowTargets(middleware.WithCrossTenantPolicy(ctx, middleware.FixedCrossTenantPolicy{RootID: testRootTenantID}, true))
 }
 
 func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
@@ -73,7 +96,8 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 	const sysTID = int64(1)
 	// sysSubject: sub and UserUUID are one value on a real token.
 	sysSubject := uuid.New()
-	sysCtx := allowTargets(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: sysTID, UserUUID: sysSubject, Sub: sysSubject.String()}))
+	_ = sysSubject
+	sysCtx := allowTargets(grpcAuthCtx(sysTID, 7))
 	getSys := func() (*TenantServiceDataResult, error) {
 		return &TenantServiceDataResult{TenantID: sysTID, IsSystem: true}, nil
 	}
@@ -238,7 +262,7 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 
 		// The actor now comes from the token; the body's actor_user_uuid is
 		// ignored, so a spoofed one cannot stand in for a real principal.
-		sysUserCtx := grpcAuthCtx(sysTID, 7)
+		sysUserCtx := middleware.WithGRPCCallAuthorizer(grpcAuthCtx(sysTID, 7), middleware.GRPCCallAuthorizer{Action: "tenant:delete"})
 		deleteResp, err := h.DeleteTenant(sysUserCtx, &authv1.DeleteTenantRequest{TenantId: tenantUUID.String(), ActorUserId: uuid.New().String()})
 		require.NoError(t, err)
 		assert.Equal(t, sample.Name, deleteResp.Tenant.Name)
@@ -264,10 +288,10 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 
 		// Boundary: a principal bound to another tenant (not a member of the target,
 		// not system) cannot manage this tenant.
-		deniedH := NewTenantGRPCHandler(&mockTenantService{getSystemFn: getSys}, &mockTenantMemberService{
+		deniedH := NewTenantGRPCHandler(&mockTenantService{getSystemFn: getSys, getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) { return sample, nil }}, &mockTenantMemberService{
 			canManageTenantFn: func(int64, uuid.UUID) (bool, error) { return false, nil },
 		})
-		regularCtx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: 777, UserUUID: uuid.New()})
+		regularCtx := grpcAuthCtx(sample.TenantID, 9)
 		_, err = deniedH.UpdateTenant(regularCtx, &authv1.TenantServiceUpdateTenantRequest{TenantId: tenantUUID.String(), Name: "tenant-one", Description: "Long enough description", Status: shared.StatusActive})
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 

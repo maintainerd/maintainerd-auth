@@ -288,6 +288,9 @@ func OAuthInternalRouteWithRegistration(
 		// super-admin.
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.PermissionMiddleware([]string{"security:rotate-keys"}))
+			// The keys are deployment-global: only the root tenant manages them, even
+			// if a regular tenant came to hold the permission (MTN-004).
+			r.Use(middleware.RequireRootTenant)
 
 			r.Get("/signing-keys", keyHandler.ListKeys)
 			// Changing the signing keys changes what every relying party trusts,

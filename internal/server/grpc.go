@@ -424,7 +424,7 @@ func (r userTenantResolver) GetByUUID(ctx context.Context, tenantUUID uuid.UUID)
 	if err != nil {
 		return nil, err
 	}
-	if err := assertGRPCCallerMayActOnTenant(ctx, r.svc, t.TenantID); err != nil {
+	if err := assertGRPCCallerMayActOnTenant(ctx, t.TenantID); err != nil {
 		return nil, err
 	}
 	return &user.TenantServiceDataResult{
@@ -451,7 +451,7 @@ func (r federationTenantResolver) GetByUUID(ctx context.Context, tenantUUID uuid
 	if err != nil {
 		return 0, err
 	}
-	if err := assertGRPCCallerMayActOnTenant(ctx, r.svc, t.TenantID); err != nil {
+	if err := assertGRPCCallerMayActOnTenant(ctx, t.TenantID); err != nil {
 		return 0, err
 	}
 	return t.TenantID, nil
@@ -463,12 +463,6 @@ func (r federationTenantResolver) GetByUUID(ctx context.Context, tenantUUID uuid
 // tenant and never looks at the tenant named in the request, so without this a
 // principal holding user:read in tenant B could pass tenant A's UUID and read
 // A's users. The rule itself is middleware.GRPCAssertCallerMayActOnTenant.
-func assertGRPCCallerMayActOnTenant(ctx context.Context, svc tenant.TenantService, targetTenantID int64) error {
-	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID, func(ctx context.Context) (int64, error) {
-		t, err := svc.GetSystem(ctx)
-		if err != nil || t == nil {
-			return 0, err
-		}
-		return t.TenantID, nil
-	})
+func assertGRPCCallerMayActOnTenant(ctx context.Context, targetTenantID int64) error {
+	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID)
 }

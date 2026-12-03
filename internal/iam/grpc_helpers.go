@@ -85,29 +85,16 @@ func resolveIAMTenant(ctx context.Context, tenantService TenantResolver, tenantU
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
-	if err := assertCallerMayActOnTenant(ctx, tenantService, result.TenantID); err != nil {
+	if err := assertCallerMayActOnTenant(ctx, result.TenantID); err != nil {
 		return nil, err
 	}
 	return &tenantScope{TenantID: result.TenantID, TenantUUID: result.TenantUUID}, nil
 }
 
-// assertCallerMayActOnTenant applies the one gRPC tenant boundary
-// (middleware.GRPCAssertCallerMayActOnTenant) described above. GetSystem is an
-// optional method of the resolver; without it cross-tenant access fails closed.
-func assertCallerMayActOnTenant(ctx context.Context, tenantService TenantResolver, targetTenantID int64) error {
-	var systemTenantID func(context.Context) (int64, error)
-	if r, ok := tenantService.(interface {
-		GetSystem(ctx context.Context) (*tenant.TenantServiceDataResult, error)
-	}); ok {
-		systemTenantID = func(ctx context.Context) (int64, error) {
-			t, err := r.GetSystem(ctx)
-			if err != nil || t == nil {
-				return 0, err
-			}
-			return t.TenantID, nil
-		}
-	}
-	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID, systemTenantID)
+// assertCallerMayActOnTenant applies the one gRPC tenant boundary, the
+// cross-tenant rule (middleware.GRPCAssertCallerMayActOnTenant).
+func assertCallerMayActOnTenant(ctx context.Context, targetTenantID int64) error {
+	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID)
 }
 
 func resolveIAMTenantAndUUID(ctx context.Context, tenantService TenantResolver, tenantUUID string, value string, label string) (*tenantScope, uuid.UUID, error) {

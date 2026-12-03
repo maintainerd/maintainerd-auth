@@ -87,5 +87,6 @@ func (a *App) ServerApplication() *server.Application {
 		DPoPRequirementResolver:           a.DPoPRequirementResolver,
 		TenantGateResolver:                a.TenantGateResolver,
 		TenantStatusReader:                a.TenantStatusReader,
+		CrossTenantPolicy:                 a.CrossTenantPolicy,
 	}
 }

@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -17,7 +16,7 @@ import (
 func TestTenantSettingGRPCHandler(t *testing.T) {
 	const sysTID = int64(1)
 	tenantUUID := uuid.New()
-	sysCtx := allowTargets(middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: sysTID, UserUUID: uuid.New()}))
+	sysCtx := allowTargets(grpcAuthCtx(sysTID, 7))
 	tenantSvc := func() *mockTenantService {
 		return &mockTenantService{
 			getSystemFn: func() (*TenantServiceDataResult, error) {
@@ -64,7 +63,7 @@ func TestTenantSettingGRPCHandler(t *testing.T) {
 		h := NewTenantSettingGRPCHandler(tenantSvc(), &mockTenantMemberService{
 			canManageTenantFn: func(int64, uuid.UUID) (bool, error) { return false, nil },
 		}, &mockTenantSettingService{})
-		otherCtx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{TenantID: 777, UserUUID: uuid.New()})
+		otherCtx := grpcAuthCtx(777, 5)
 		_, err := h.GetMaintenanceConfig(otherCtx, &authv1.GetMaintenanceConfigRequest{TenantId: tenantUUID.String()})
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	})

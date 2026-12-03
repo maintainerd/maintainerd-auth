@@ -165,7 +165,6 @@ type mockIdentityProviderRepo struct {
 	lockByUUIDFn              func(any) error
 	findByNameFn              func(string, int64) (*IdentityProvider, error)
 	findByIdentifierFn        func(string) (*IdentityProvider, error)
-	findByIssuerFn            func(string) (*IdentityProvider, error)
 	findByIDFn                func(any, ...string) (*IdentityProvider, error)
 	findDefaultByTenantIDFn   func(int64) (*IdentityProvider, error)
 	findSystemByTenantIDFn    func(int64) (*IdentityProvider, error)
@@ -237,10 +236,7 @@ func (m *mockIdentityProviderRepo) FindByIdentifier(identifier string) (*Identit
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) FindByIssuer(issuer string) (*IdentityProvider, error) {
-	if m.findByIssuerFn != nil {
-		return m.findByIssuerFn(issuer)
-	}
+func (m *mockIdentityProviderRepo) FindFederatedByIssuerAndAudiences(string, []string) ([]IdentityProvider, error) {
 	return nil, nil
 }
 func (m *mockIdentityProviderRepo) FindDefaultByTenantID(tenantID int64) (*IdentityProvider, error) {

@@ -15,9 +15,13 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 )
 
-func foreignToken(t *testing.T, iss string) string {
+func foreignToken(t *testing.T, iss string, aud ...string) string {
 	t.Helper()
-	raw, err := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, jwtlib.MapClaims{"iss": iss, "sub": "x"}).SignedString([]byte("k"))
+	claims := jwtlib.MapClaims{"iss": iss, "sub": "x"}
+	if len(aud) > 0 {
+		claims["aud"] = aud
+	}
+	raw, err := jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, claims).SignedString([]byte("k"))
 	require.NoError(t, err)
 	return raw
 }
@@ -37,7 +41,7 @@ func TestMultiIssuerAuthMiddleware_NegativeCacheAndNilPrincipal(t *testing.T) {
 	t.Run("unknown issuer is cached", func(t *testing.T) {
 		lookups := 0
 		mw := MultiIssuerAuthMiddleware(
-			func(string) (*FederatedIDPRecord, error) { lookups++; return nil, nil },
+			func(string, []string) ([]FederatedIDPRecord, error) { lookups++; return nil, nil },
 			nil, nil, nil,
 		)
 		tok := foreignToken(t, "https://unknown.example.com")
@@ -57,13 +61,51 @@ func TestMultiIssuerAuthMiddleware_NegativeCacheAndNilPrincipal(t *testing.T) {
 
 	t.Run("nil principal is refused", func(t *testing.T) {
 		mw := MultiIssuerAuthMiddleware(
-			func(string) (*FederatedIDPRecord, error) {
-				return &FederatedIDPRecord{IdentityProviderID: 1, Status: "active", AllowTokenFederation: true}, nil
+			func(string, []string) ([]FederatedIDPRecord, error) {
+				return []FederatedIDPRecord{{IdentityProviderID: 1, Status: "active", AllowTokenFederation: true}}, nil
 			},
 			func(int64) ([]FederatedAudienceRecord, error) { return nil, nil },
 			func(context.Context, string, int64, func(string) bool) (*FederatedPrincipal, error) { return nil, nil },
 			func(context.Context, int64, int64) (*authctx.AuthContext, error) { return &authctx.AuthContext{}, nil },
 		)
-		assert.Equal(t, http.StatusUnauthorized, serveMultiIssuer(t, mw, foreignToken(t, "https://idp.example.com")))
+		assert.Equal(t, http.StatusUnauthorized, serveMultiIssuer(t, mw, foreignToken(t, "https://idp.example.com", "app")))
 	})
+}
+
+// MTN-014: two tenants federate the same issuer with their own audiences. The
+// IdP is chosen by (issuer, audience), each token resolves in its own tenant,
+// and a pair two tenants both allow is refused rather than resolved
+// arbitrarily.
+func TestMultiIssuerAuthMiddleware_SharedIssuerResolvesByAudience(t *testing.T) {
+	const iss = "https://accounts.google.example"
+	idps := map[string][]FederatedIDPRecord{
+		"app-a":  {{IdentityProviderID: 1, TenantID: 10, Status: "active", AllowTokenFederation: true}},
+		"app-b":  {{IdentityProviderID: 2, TenantID: 20, Status: "active", AllowTokenFederation: true}},
+		"shared": {{IdentityProviderID: 1, TenantID: 10, Status: "active", AllowTokenFederation: true}, {IdentityProviderID: 2, TenantID: 20, Status: "active", AllowTokenFederation: true}},
+	}
+	var gotTenant int64
+	mw := MultiIssuerAuthMiddleware(
+		func(issuer string, auds []string) ([]FederatedIDPRecord, error) {
+			require.Equal(t, iss, issuer)
+			require.Len(t, auds, 1)
+			return idps[auds[0]], nil
+		},
+		func(int64) ([]FederatedAudienceRecord, error) { return nil, nil },
+		func(_ context.Context, _ string, idpID int64, _ func(string) bool) (*FederatedPrincipal, error) {
+			return &FederatedPrincipal{UserID: idpID, TenantID: idpID * 10}, nil
+		},
+		func(_ context.Context, _ int64, tenantID int64) (*authctx.AuthContext, error) {
+			gotTenant = tenantID
+			return &authctx.AuthContext{}, nil
+		},
+	)
+
+	for aud, tenant := range map[string]int64{"app-a": 10, "app-b": 20} {
+		gotTenant = 0
+		assert.Equal(t, http.StatusOK, serveMultiIssuer(t, mw, foreignToken(t, iss, aud)), aud)
+		assert.Equal(t, tenant, gotTenant, aud)
+	}
+	gotTenant = 0
+	assert.Equal(t, http.StatusUnauthorized, serveMultiIssuer(t, mw, foreignToken(t, iss, "shared")))
+	assert.Zero(t, gotTenant, "an ambiguous (issuer, audience) must not resolve any tenant")
 }

@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -33,7 +34,12 @@ type FederatedPrincipal struct {
 
 type FederatedPrincipalResolver func(ctx context.Context, rawToken string, idpID int64, audAllowed func(aud string) bool) (*FederatedPrincipal, error)
 type FederatedUserContextLoader func(ctx context.Context, userID int64, tenantID int64) (*authctx.AuthContext, error)
-type FederatedIDPLookup func(issuer string) (*FederatedIDPRecord, error)
+
+// FederatedIDPLookup returns every active, federation-enabled provider whose
+// issuer is iss and whose allowed audiences include one of audiences. Issuers
+// are shared across tenants (Google, Entra…), so the trust relationship is the
+// (issuer, audience) pair, and only a single match is ever used (MTN-014).
+type FederatedIDPLookup func(issuer string, audiences []string) ([]FederatedIDPRecord, error)
 type FederatedAudienceLookup func(idpID int64) ([]FederatedAudienceRecord, error)
 
 type multiIssuerTokenCache struct {
@@ -128,29 +134,37 @@ func MultiIssuerAuthMiddleware(
 			}
 
 			var iss string
+			var auds []string
 			if rawClaims, err := peekIssAndClaims(rawToken); err == nil {
 				iss, _ = rawClaims["iss"].(string)
+				auds = audClaim(rawClaims)
 			}
 			if isFirstPartyIssuer(iss) {
 				next.ServeHTTP(w, r)
 				return
 			}
 
-			idp, cached := cache.get(iss)
+			// Keyed by (issuer, audiences): the unverified aud only picks which
+			// tenant's IdP verifies the token; resolvePrincipal re-checks it.
+			key := iss + "\n" + strings.Join(auds, "\n")
+			idp, cached := cache.get(key)
 			if !cached {
-				found, err := idpLookup(iss)
+				found, err := idpLookup(iss, auds)
 				if err != nil {
 					respError401(w, "Invalid token")
 					return
 				}
 				// Unknown or disabled issuers are cached too (TOK-005), so a stream
-				// of foreign tokens costs one lookup per issuer per TTL, not one
-				// per request. A lookup error is not cached.
-				if found != nil && (found.Status != "active" || !found.AllowTokenFederation) {
-					found = nil
+				// of foreign tokens costs one lookup per key per TTL, not one per
+				// request. A lookup error is not cached. More than one match is
+				// ambiguous: refuse it rather than pick a tenant (MTN-014).
+				idp = nil
+				if len(found) == 1 && found[0].Status == "active" && found[0].AllowTokenFederation {
+					idp = &found[0]
+				} else if len(found) > 1 {
+					slog.WarnContext(r.Context(), "federated token matches identity providers in more than one tenant", "issuer", iss, "matches", len(found))
 				}
-				idp = found
-				cache.set(iss, idp)
+				cache.set(key, idp)
 			}
 			if idp == nil {
 				respError401(w, "Invalid token")
@@ -200,6 +214,25 @@ func peekIssAndClaims(rawToken string) (map[string]interface{}, error) {
 		return nil, err
 	}
 	return claims, nil
+}
+
+// audClaim returns the aud claim as a list (RFC 7519 §4.1.3: string or array).
+func audClaim(claims map[string]interface{}) []string {
+	switch a := claims["aud"].(type) {
+	case string:
+		if a != "" {
+			return []string{a}
+		}
+	case []interface{}:
+		out := make([]string, 0, len(a))
+		for _, v := range a {
+			if s, ok := v.(string); ok && s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 func peekIss(rawToken string) string {

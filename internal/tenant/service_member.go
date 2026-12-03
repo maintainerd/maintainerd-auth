@@ -140,8 +140,9 @@ func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID
 			if tenantRecord == nil {
 				return apperror.NewNotFound("tenant not found")
 			}
-			if tenantRecord.IsSystem {
-				return apperror.NewValidation("system tenant ownership can only be established during initial setup")
+			// The root's owner is set by setup only.
+			if err := refuseSystemTenantChange(tenantRecord, "assign an owner to"); err != nil {
+				return err
 			}
 			existingOwner, err := repo.FindOwnerByTenantID(tenantID)
 			if err != nil {
@@ -434,8 +435,8 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			if tenantRecord == nil {
 				return apperror.NewNotFound("tenant not found")
 			}
-			if tenantRecord.IsSystem {
-				return apperror.NewValidation("cannot transfer ownership of the system tenant")
+			if err := refuseSystemTenantChange(tenantRecord, "transfer ownership of"); err != nil {
+				return err
 			}
 			ownerUser, uErr := s.userRepo.FindByID(tu.UserID)
 			if uErr != nil || ownerUser == nil {

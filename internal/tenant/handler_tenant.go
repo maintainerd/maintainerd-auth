@@ -628,18 +628,8 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tenant, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
-	if err != nil {
-		resp.HandleServiceError(w, r, "Tenant not found", err)
-		return
-	}
-
-	// Prevent deletion of system tenants
-	if tenant.IsSystem {
-		resp.Error(w, http.StatusForbidden, "Cannot delete system tenant", "System tenants cannot be deleted")
-		return
-	}
-
+	// DeleteByUUID refuses the system tenant (refuseSystemTenantChange), the
+	// same answer gRPC DeleteTenant gives.
 	deletedTenant, err := h.tenantService.DeleteByUUID(r.Context(), tenantUUID, auth.User.UserID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to delete tenant", err)

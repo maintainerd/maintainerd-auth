@@ -161,21 +161,6 @@ func TestTenantRepository_Mutations(t *testing.T) {
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
-
-	t.Run("SetSystemStatusByUUID updates system flag", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
-		tenantUUID := uuid.New()
-		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "tenants" SET "is_system"=\$1,"updated_at"=\$2 WHERE tenant_uuid = \$3 AND "tenants"."deleted_at" IS NULL`).
-			WithArgs(true, sqlmock.AnyArg(), tenantUUID).
-			WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
-
-		err := NewTenantRepository(db).SetSystemStatusByUUID(tenantUUID, true)
-
-		require.NoError(t, err)
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
 }
 
 func TestTenantRepository_DeleteCascade(t *testing.T) {

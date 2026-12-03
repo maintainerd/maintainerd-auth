@@ -39,7 +39,6 @@ type TenantRepository interface {
 	SetStatusByUUID(tenantUUID uuid.UUID, status string) error
 	// UpdateByID writes only the given columns (DAT-013).
 	UpdateByID(id any, updatedData any) (*Tenant, error)
-	SetSystemStatusByUUID(tenantUUID uuid.UUID, isSystem bool) error
 	DeleteCascade(ctx context.Context, tx *gorm.DB, tenantID int64, cascadeModels []any) error
 	// PolicyReferencesSlug reports whether any live policy names slug as the
 	// tenant segment of an MRN resource (IAM-015).
@@ -127,10 +126,6 @@ func (r *tenantRepository) FindPaginated(filter TenantRepositoryGetFilter) (*Pag
 
 func (r *tenantRepository) SetStatusByUUID(tenantUUID uuid.UUID, status string) error {
 	return r.DB().Model(&Tenant{}).Where("tenant_uuid = ?", tenantUUID).Update("status", status).Error
-}
-
-func (r *tenantRepository) SetSystemStatusByUUID(tenantUUID uuid.UUID, isSystem bool) error {
-	return r.DB().Model(&Tenant{}).Where("tenant_uuid = ?", tenantUUID).Update("is_system", isSystem).Error
 }
 
 func (r *tenantRepository) DeleteCascade(ctx context.Context, tx *gorm.DB, tenantID int64, cascadeModels []any) error {

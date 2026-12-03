@@ -733,7 +733,7 @@ func TestVerifyOTP_WrongCodeAttemptSurvivesRollback(t *testing.T) {
 		return buildActiveClient(), nil
 	}}
 
-	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
+	svc := NewSMSLoginService(gormDB, userRepo, smsOtpRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockAuthEventService{}, jwt.Minter{})
 	_, err := svc.VerifyOTP(context.Background(), phone, "123456", &clientID, nil)
 
 	require.Error(t, err)

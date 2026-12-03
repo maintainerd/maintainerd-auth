@@ -82,7 +82,8 @@ func enumChecks() map[string][]string {
 		"chk_clients_token_auth_method": {"client_secret_basic", "client_secret_post", "none", "private_key_jwt",
 			"client_secret_jwt", "tls_client_auth", "self_signed_tls_client_auth"}, // client/validation_client.go
 		"chk_clients_client_type":  {shared.ClientTypeTraditional, shared.ClientTypeSPA, shared.ClientTypeMobile, shared.ClientTypeM2M},
-		"chk_clients_required_acr": {"1", "2"}, // client/config_mapping.go validRequiredACRs
+		"chk_clients_required_acr": {"1", "2"},         // client/config_mapping.go validRequiredACRs
+		"chk_clients_id_token_alg": {"RS256", "PS256"}, // client/config_mapping.go ValidIDTokenSigningAlgs
 		"chk_clients_status":       activeInactive,
 		"chk_client_uris_type": {shared.ClientURITypeRedirect, shared.ClientURITypeOrigin, shared.ClientURITypeLogout,
 			shared.ClientURITypeLogin, shared.ClientURITypeCORSOrigin},

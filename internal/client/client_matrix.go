@@ -252,3 +252,32 @@ func (s *clientService) assertConnectionMutationKeepsClientUsable(
 
 	return nil
 }
+
+// assertSystemClientKeepsBuiltInDefault refuses to make another connection the
+// default of a seeded system client while the built-in provider holds it:
+// UnsetDefaultForClient would demote the built-in connection without passing
+// assertConnectionMutationKeepsClientUsable. Setup writes these connections
+// through the repository, not through this path.
+func (s *clientService) assertSystemClientKeepsBuiltInDefault(tx *gorm.DB, client *Client, promotedConnectionID int64) error {
+	if client == nil || !client.IsSystem {
+		return nil
+	}
+	connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(client.ClientID)
+	if err != nil {
+		return err
+	}
+	for i := range connections {
+		c := &connections[i]
+		if c.ClientIdentityProviderID == promotedConnectionID || !c.IsDefault {
+			continue
+		}
+		builtIn, err := s.isBuiltInConnection(tx, c)
+		if err != nil {
+			return apperror.NewInternal("failed to resolve the identity provider for this connection", err)
+		}
+		if builtIn {
+			return apperror.NewValidation("the built-in identity provider must remain the default for a system client")
+		}
+	}
+	return nil
+}

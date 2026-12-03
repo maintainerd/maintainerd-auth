@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
@@ -3447,4 +3448,64 @@ func TestClientService_AddClientAPIPermissions_EscalationGuard(t *testing.T) {
 			context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID))
 		assert.False(t, *created)
 	})
+}
+
+// TEN-006: on a seeded system client, adding a default connection must not
+// demote the built-in provider (UnsetDefaultForClient bypassed its guard).
+func TestClientService_AddConnection_SystemClientKeepsBuiltInDefault(t *testing.T) {
+	gormDB, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT \* FROM "client_identity_providers" WHERE.*client_id = \$1.*identity_provider_id = \$2`).
+		WillReturnRows(cipEmptyRows())
+	mock.ExpectQuery(`SELECT \* FROM "client_identity_providers" WHERE client_id = \$1`).
+		WillReturnRows(cipRows()) // connection 1: provider 100, default
+	mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).
+		WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "is_system"}).AddRow(100, true))
+	mock.ExpectRollback()
+	clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) {
+		return &Client{ClientID: 10, TenantID: 1, Name: "auth-identity", IsSystem: true}, nil
+	}}
+	userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return actorUser(1), nil }}
+	idpRepo := &mockIdentityProviderRepo{findByUUIDFn: func(any, ...string) (*IdentityProvider, error) {
+		return &IdentityProvider{IdentityProviderID: 200, TenantID: 1, Name: "google"}, nil
+	}}
+	svc := buildConnSvc(gormDB, clientRepo, idpRepo, userRepo)
+
+	_, err := svc.AddConnection(context.Background(), uuid.New(), 1, uuid.New(), true, true, 0, uuid.New())
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "built-in identity provider must remain the default")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// TEN-006: promoting another connection to default on a seeded system client
+// must not demote the built-in provider either.
+func TestClientService_UpdateConnection_SystemClientKeepsBuiltInDefault(t *testing.T) {
+	now := time.Now()
+	cols := []string{"client_identity_provider_id", "client_identity_provider_uuid", "tenant_id", "client_id",
+		"identity_provider_id", "is_default", "enabled", "display_order", "created_at", "updated_at"}
+	gormDB, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT \* FROM "client_identity_providers" WHERE.*client_identity_provider_uuid = \$1`).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(2, uuid.New(), 1, 10, 200, false, true, 1, now, now))
+	mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).
+		WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "is_system"}).AddRow(200, false))
+	mock.ExpectQuery(`SELECT \* FROM "client_identity_providers" WHERE client_id = \$1`).
+		WillReturnRows(sqlmock.NewRows(cols).
+			AddRow(1, uuid.New(), 1, 10, 100, true, true, 0, now, now).
+			AddRow(2, uuid.New(), 1, 10, 200, false, true, 1, now, now))
+	mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).
+		WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "is_system"}).AddRow(100, true).AddRow(200, false))
+	mock.ExpectRollback()
+	clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) {
+		return &Client{ClientID: 10, TenantID: 1, Name: "auth-identity", IsSystem: true}, nil
+	}}
+	userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return actorUser(1), nil }}
+	svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
+
+	_, err := svc.UpdateConnection(context.Background(), uuid.New(), 1, uuid.New(), boolPtrTest(true), nil, nil, uuid.New())
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "built-in identity provider must remain the default")
+	assert.NoError(t, mock.ExpectationsWereMet())
 }

@@ -17,8 +17,11 @@ type APIResponseDTO struct {
 	Service     *ServiceResponseDTO `json:"service,omitempty"`
 	Status      string              `json:"status"`
 	IsSystem    bool                `json:"is_system"`
-	CreatedAt   time.Time           `json:"created_at"`
-	UpdatedAt   time.Time           `json:"updated_at"`
+	// IncludePermissionsInToken: user access tokens for this API carry the
+	// user's `permissions` on it (OAU-027).
+	IncludePermissionsInToken *bool     `json:"include_permissions_in_token,omitempty"`
+	CreatedAt                 time.Time `json:"created_at"`
+	UpdatedAt                 time.Time `json:"updated_at"`
 }
 
 // Create API request DTO
@@ -40,6 +43,9 @@ type APIUpdateRequestDTO struct {
 	Description string `json:"description"`
 	Status      string `json:"status"`
 	ServiceUUID string `json:"service_id"`
+	// IncludePermissionsInToken switches the `permissions` claim of user
+	// tokens for this API (OAU-027). Absent leaves it unchanged.
+	IncludePermissionsInToken *bool `json:"include_permissions_in_token"`
 }
 
 // API listing / filter DTO

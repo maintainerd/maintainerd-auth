@@ -13,6 +13,7 @@ import {
   FormTextareaField,
   FormSelectField,
   FormSubmitButton,
+  FormSwitchField,
   type SelectOption
 } from "@/components/form"
 import { FormSlugField, FormSearchableSelectField, type SearchableSelectOption } from "@/components/inputs"
@@ -56,6 +57,9 @@ export default function ApiAddOrUpdateForm() {
 
   // Fetch existing API if editing
   const { data: apiData, isLoading: isFetchingApi } = useApi(apiId || '')
+  // Auth0-style "Add permissions in the access token" switch (edit only; a new
+  // API starts with it on).
+  const [includePermissions, setIncludePermissions] = useState(true)
   const createApiMutation = useCreateApi()
   const updateApiMutation = useUpdateApi()
 
@@ -131,6 +135,7 @@ export default function ApiAddOrUpdateForm() {
       status: apiData.status,
       serviceId: apiData.service?.service_id || "",
     })
+    setIncludePermissions(apiData.include_permissions_in_token ?? true)
   }, [isEditing, apiData, reset])
 
   const isLoading = createApiMutation.isPending || updateApiMutation.isPending || isSubmitting
@@ -155,7 +160,7 @@ export default function ApiAddOrUpdateForm() {
       } else {
         await updateApiMutation.mutateAsync({
           apiId: apiId!,
-          data: requestData
+          data: { ...requestData, include_permissions_in_token: includePermissions }
         })
         showSuccess("API updated successfully")
       }
@@ -362,6 +367,16 @@ export default function ApiAddOrUpdateForm() {
                   )}
                 />
               </div>
+
+              {isEditing && (
+                <FormSwitchField
+                  label="Add permissions in the access token"
+                  description="User access tokens addressed to this API carry the user's permissions on it in a `permissions` claim."
+                  checked={includePermissions}
+                  onCheckedChange={setIncludePermissions}
+                  disabled={isLoading || existingApi?.is_system}
+                />
+              )}
             </CardContent>
           </Card>
 

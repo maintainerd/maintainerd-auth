@@ -2331,7 +2331,7 @@ paths:
       tags: [IAM]
       summary: Update (API)
       operationId: iamAPIUpdate
-      description: Requires a step-up (acr 2) session.
+      description: Requires a step-up (acr 2) session. The body may set `include_permissions_in_token` (boolean; absent = unchanged) — whether user access tokens for this API carry the user's `permissions` claim.
       responses:
         '2XX':
           description: Success

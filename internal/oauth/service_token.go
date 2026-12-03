@@ -1625,6 +1625,8 @@ func PermissionNamesForAudience(ctx context.Context, db *gorm.DB, userID, tenant
 		Where("user_roles.user_id = ?", userID).
 		Where("permissions.tenant_id = ? AND roles.tenant_id = ? AND apis.tenant_id = ?", tenantID, tenantID, tenantID).
 		Where("apis.identifier = ?", apiAudience).
+		// The API's "add permissions to the access token" switch (OAU-027).
+		Where("apis.include_permissions_in_token").
 		Where("permissions.deleted_at IS NULL AND apis.deleted_at IS NULL AND roles.deleted_at IS NULL").
 		Where("permissions.status = ? AND roles.status = ? AND apis.status = ?", shared.StatusActive, shared.StatusActive, shared.StatusActive).
 		Where("(NOT EXISTS ("+clientGrants+") OR EXISTS ("+clientGrants+" AND cp.permission_id = permissions.permission_id))", clientID, clientID).

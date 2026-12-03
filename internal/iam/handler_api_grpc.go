@@ -110,7 +110,7 @@ func (h *APIGRPCHandler) UpdateAPI(ctx context.Context, req *authv1.UpdateAPIReq
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
-	result, err := h.apiService.Update(ctx, id, scope.TenantID, dto.Name, dto.DisplayName, dto.Description, dto.Status, dto.ServiceUUID)
+	result, err := h.apiService.Update(ctx, id, scope.TenantID, dto.Name, dto.DisplayName, dto.Description, dto.Status, dto.ServiceUUID, nil)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}

@@ -2794,6 +2794,17 @@ func TestBuildIDTokenParams(t *testing.T) {
 		assert.Nil(t, params.ScopeClaimMappings)
 	})
 
+	t.Run("the client's id_token_signed_response_alg wins over the tenant policy (TOK-011)", func(t *testing.T) {
+		alg := "PS256"
+		params := buildIDTokenParams("openid", &Client{IDTokenSignedResponseAlg: &alg})
+		require.NotNil(t, params)
+		assert.Equal(t, "PS256", params.SigningAlgorithm)
+
+		params = buildIDTokenParams("openid", &Client{})
+		require.NotNil(t, params)
+		assert.Equal(t, "RS256", params.SigningAlgorithm, "unset: the tenant policy (default RS256) applies")
+	})
+
 	t.Run("invalid ClaimMappers JSON", func(t *testing.T) {
 		raw := datatypes.JSON("{invalid")
 		client := &Client{

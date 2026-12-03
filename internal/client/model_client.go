@@ -129,6 +129,10 @@ type Client struct {
 	SessionIdleTimeout     *int    `gorm:"column:session_idle_timeout"`     // sliding idle window (seconds)
 	SessionAbsoluteTimeout *int    `gorm:"column:session_absolute_timeout"` // hard session cap (seconds)
 
+	// IDTokenSignedResponseAlg is the OIDC Registration alg for this client's
+	// ID tokens (RS256 or PS256). nil = the tenant's token signing_algorithm.
+	IDTokenSignedResponseAlg *string `gorm:"column:id_token_signed_response_alg"`
+
 	// JWT client auth (RFC 7523)
 	JWKS    datatypes.JSON `gorm:"column:jwks;type:jsonb"`
 	JWKSUri *string        `gorm:"column:jwks_uri"`

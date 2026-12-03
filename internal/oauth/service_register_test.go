@@ -113,6 +113,39 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		assert.Empty(t, result.ClientSecret)
 	})
 
+	t.Run("id_token_signed_response_alg is stored and echoed; an unsupported alg is refused (TOK-011)", func(t *testing.T) {
+		var stored *Client
+		svc := newOAuthRegisterSvc(registerTxDB(t),
+			&mockClientRepo{
+				createFn: func(c *Client) (*Client, error) {
+					c.ClientID = 10
+					stored = c
+					return c, nil
+				},
+			},
+			&mockClientURIRepo{},
+			&mockTenantRepo{},
+			&mockAuthEventService{})
+
+		result, oerr := svc.Register(ctx, OAuthClientRegistrationRequestDTO{
+			RedirectURIs:             []string{"https://example.com/callback"},
+			TokenEndpointAuthMethod:  "none",
+			IDTokenSignedResponseAlg: "PS256",
+		}, 1)
+		require.Nil(t, oerr)
+		assert.Equal(t, "PS256", result.IDTokenSignedResponseAlg)
+		require.NotNil(t, stored.IDTokenSignedResponseAlg)
+		assert.Equal(t, "PS256", *stored.IDTokenSignedResponseAlg)
+
+		_, oerr = svc.Register(ctx, OAuthClientRegistrationRequestDTO{
+			RedirectURIs:             []string{"https://example.com/callback"},
+			TokenEndpointAuthMethod:  "none",
+			IDTokenSignedResponseAlg: "HS256",
+		}, 1)
+		require.NotNil(t, oerr)
+		assert.Equal(t, "invalid_client_metadata", oerr.Code)
+	})
+
 	t.Run("success with client secret", func(t *testing.T) {
 		svc := newOAuthRegisterSvc(registerTxDB(t),
 			&mockClientRepo{

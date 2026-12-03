@@ -39,6 +39,11 @@ var validTokenEndpointAuthMethods = map[string]bool{
 // outside this set is ignored so a malformed config cannot weaken enforcement.
 var validRequiredACRs = map[string]bool{"1": true, "2": true}
 
+// ValidIDTokenSigningAlgs are the id_token_signed_response_alg values a client
+// may register: the algorithms the RSA key store signs with and discovery
+// advertises (TOK-011).
+var ValidIDTokenSigningAlgs = map[string]bool{"RS256": true, "PS256": true}
+
 // applyConfigToClientColumns mirrors the OAuth and security settings carried in
 // the free-form `config` JSON into the first-class client columns the runtime
 // actually reads — grant_types, response_types, token_endpoint_auth_method,
@@ -115,6 +120,12 @@ func applyConfigToClientColumns(c *Client, config datatypes.JSON) {
 		c.RequiredACR = &acr
 	} else {
 		c.RequiredACR = nil
+	}
+	if v, ok := raw["id_token_signed_response_alg"].(string); ok && ValidIDTokenSigningAlgs[strings.TrimSpace(v)] {
+		alg := strings.TrimSpace(v)
+		c.IDTokenSignedResponseAlg = &alg
+	} else {
+		c.IDTokenSignedResponseAlg = nil
 	}
 	if v, ok := intFromConfig(firstPresentConfigValue(raw, "session_idle_timeout", "session_idle_timeout_seconds")); ok && v > 0 {
 		c.SessionIdleTimeout = &v
@@ -281,7 +292,7 @@ var mirroredConfigKeys = []string{
 	"grant_types", "response_types", "allowed_scopes", "token_endpoint_auth_method",
 	"require_consent", "consent_required", "require_pkce", "pkce_required",
 	"access_token_lifetime", "access_token_ttl", "refresh_token_lifetime", "refresh_token_ttl",
-	"required_acr",
+	"required_acr", "id_token_signed_response_alg",
 	"session_idle_timeout", "session_idle_timeout_seconds",
 	"session_absolute_timeout", "session_absolute_timeout_seconds",
 	"jwks", "jwks_uri", "mtls_bound_cert_thumbprint",
@@ -350,6 +361,9 @@ func effectiveClientConfig(c *Client) datatypes.JSON {
 	}
 	if c.RequiredACR != nil {
 		raw["required_acr"] = *c.RequiredACR
+	}
+	if c.IDTokenSignedResponseAlg != nil {
+		raw["id_token_signed_response_alg"] = *c.IDTokenSignedResponseAlg
 	}
 	if c.SessionIdleTimeout != nil {
 		raw["session_idle_timeout"] = *c.SessionIdleTimeout

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -121,6 +122,15 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		responseTypes = []string{"code"}
 	}
 
+	// OIDC Registration §2: only an alg this server signs with (TOK-011).
+	var idTokenAlg *string
+	if alg := strings.TrimSpace(req.IDTokenSignedResponseAlg); alg != "" {
+		if !clientpkg.ValidIDTokenSigningAlgs[alg] {
+			return nil, &apperror.OAuthError{Code: "invalid_client_metadata", Description: "id_token_signed_response_alg must be RS256 or PS256", StatusCode: http.StatusBadRequest}
+		}
+		idTokenAlg = &alg
+	}
+
 	tokenEndpointAuthMethod := req.TokenEndpointAuthMethod
 	if tokenEndpointAuthMethod == "" {
 		tokenEndpointAuthMethod = TokenAuthMethodSecretBasic
@@ -187,15 +197,16 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		TenantID:    tenantID,
 		// RFC 7591 client_name need not be unique, but clients.name is per
 		// tenant; key it on the generated client_id and show client_name.
-		Name:                    rawClientID,
-		DisplayName:             clientName,
-		Identifier:              ptr.Ptr(rawClientID),
-		Status:                  shared.StatusActive,
-		GrantTypes:              grantTypes,
-		ResponseTypes:           responseTypes,
-		ClientType:              clientType,
-		TokenEndpointAuthMethod: tokenEndpointAuthMethod,
-		AllowedScopes:           allowedScopes,
+		Name:                     rawClientID,
+		DisplayName:              clientName,
+		Identifier:               ptr.Ptr(rawClientID),
+		Status:                   shared.StatusActive,
+		GrantTypes:               grantTypes,
+		ResponseTypes:            responseTypes,
+		ClientType:               clientType,
+		TokenEndpointAuthMethod:  tokenEndpointAuthMethod,
+		AllowedScopes:            allowedScopes,
+		IDTokenSignedResponseAlg: idTokenAlg,
 	}
 
 	// Confidential clients get a generated secret (hashed at rest, returned once).
@@ -300,14 +311,15 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	span.SetStatus(codes.Ok, "")
 
 	resp := &OAuthClientRegistrationResponseDTO{
-		ClientID:                rawClientID,
-		ClientIDIssuedAt:        time.Now().Unix(),
-		ClientSecretExpiresAt:   0, // 0 = does not expire per RFC 7591
-		ClientName:              clientName,
-		RedirectURIs:            redirectURIs,
-		GrantTypes:              grantTypes,
-		ResponseTypes:           responseTypes,
-		TokenEndpointAuthMethod: tokenEndpointAuthMethod,
+		ClientID:                 rawClientID,
+		ClientIDIssuedAt:         time.Now().Unix(),
+		ClientSecretExpiresAt:    0, // 0 = does not expire per RFC 7591
+		ClientName:               clientName,
+		RedirectURIs:             redirectURIs,
+		GrantTypes:               grantTypes,
+		ResponseTypes:            responseTypes,
+		TokenEndpointAuthMethod:  tokenEndpointAuthMethod,
+		IDTokenSignedResponseAlg: ptrOrEmpty(idTokenAlg),
 	}
 	if clientSecret != "" {
 		resp.ClientSecret = clientSecret
@@ -350,14 +362,15 @@ func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string
 	// secret is only ever stored hashed, and returning the decryptable copy would
 	// turn a read endpoint into a secret-exfiltration endpoint.
 	return &OAuthClientRegistrationResponseDTO{
-		ClientID:                ptrOrEmpty(client.Identifier),
-		ClientIDIssuedAt:        client.CreatedAt.Unix(),
-		ClientSecretExpiresAt:   0,
-		ClientName:              client.DisplayName,
-		RedirectURIs:            redirectURIs,
-		GrantTypes:              []string(client.GrantTypes),
-		ResponseTypes:           []string(client.ResponseTypes),
-		TokenEndpointAuthMethod: client.TokenEndpointAuthMethod,
+		ClientID:                 ptrOrEmpty(client.Identifier),
+		ClientIDIssuedAt:         client.CreatedAt.Unix(),
+		ClientSecretExpiresAt:    0,
+		ClientName:               client.DisplayName,
+		RedirectURIs:             redirectURIs,
+		GrantTypes:               []string(client.GrantTypes),
+		ResponseTypes:            []string(client.ResponseTypes),
+		TokenEndpointAuthMethod:  client.TokenEndpointAuthMethod,
+		IDTokenSignedResponseAlg: ptrOrEmpty(client.IDTokenSignedResponseAlg),
 	}, nil
 }
 

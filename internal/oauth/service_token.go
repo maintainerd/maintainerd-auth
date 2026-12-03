@@ -1477,6 +1477,9 @@ func buildIDTokenParamsWithPolicy(repo secpolicy.SecuritySettingRepository, scop
 		ACR:              jwt.ACRLevel1,
 		SigningAlgorithm: tokenPolicy.SigningAlgorithm,
 	}
+	if client.IDTokenSignedResponseAlg != nil && *client.IDTokenSignedResponseAlg != "" {
+		params.SigningAlgorithm = *client.IDTokenSignedResponseAlg
+	}
 
 	if client.ScopeClaimMappings != nil {
 		var mappings map[string][]string

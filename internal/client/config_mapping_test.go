@@ -77,6 +77,7 @@ func TestApplyConfigToClientColumns_AbsentOverridesRevertToInherit(t *testing.T)
 
 	applyConfigToClientColumns(c, datatypes.JSON(`{"grant_types": ["authorization_code"]}`))
 
+	assert.Nil(t, c.IDTokenSignedResponseAlg)
 	assert.Nil(t, c.AccessTokenTTL)
 	assert.Nil(t, c.RefreshTokenTTL)
 	assert.Nil(t, c.RequiredACR)
@@ -384,4 +385,20 @@ func TestResolveOptionalString(t *testing.T) {
 		require.NotNil(t, got)
 		assert.Equal(t, next, *got)
 	})
+}
+
+// TOK-011: the per-client ID-token alg is mirrored from config into its column
+// and reported back; an alg the key store cannot sign with is ignored.
+func TestApplyConfigToClientColumns_IDTokenSigningAlg(t *testing.T) {
+	c := &Client{}
+	applyConfigToClientColumns(c, datatypes.JSON(`{"id_token_signed_response_alg": "PS256"}`))
+	require.NotNil(t, c.IDTokenSignedResponseAlg)
+	assert.Equal(t, "PS256", *c.IDTokenSignedResponseAlg)
+
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(effectiveClientConfig(c), &raw))
+	assert.Equal(t, "PS256", raw["id_token_signed_response_alg"])
+
+	applyConfigToClientColumns(c, datatypes.JSON(`{"id_token_signed_response_alg": "none"}`))
+	assert.Nil(t, c.IDTokenSignedResponseAlg)
 }

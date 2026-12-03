@@ -21,6 +21,7 @@ export const COMMON_CLIENT_CONFIG_KEYS = new Set([
   "default_scopes",
   "grant_types",
   "id_token_lifetime",
+  "id_token_signed_response_alg",
   "jwks",
   "jwks_uri",
   "login_uri",
@@ -76,6 +77,7 @@ const URI_AND_CORS_KEYS = new Set([
 
 const SECURITY_KEYS = new Set([
   "required_acr",
+  "id_token_signed_response_alg",
   "session_idle_timeout",
   "session_absolute_timeout",
 ])
@@ -114,6 +116,7 @@ const FORM_OWNED_CONFIG_KEYS = new Set([
   "refresh_token_rotation",
   "multi_resource_refresh_token",
   "required_acr",
+  "id_token_signed_response_alg",
   "session_idle_timeout",
   "session_idle_timeout_seconds",
   "session_absolute_timeout",

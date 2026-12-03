@@ -16,7 +16,7 @@ export default function MagicLinkPage() {
   const [status, setStatus] = useState<"verifying" | "mfa" | "success" | "error">("verifying")
   const [errorMessage, setErrorMessage] = useState("")
   const [successPath, setSuccessPath] = useState("")
-  const [mfaChallenge, setMfaChallenge] = useState<{ token: string; methods: string[] } | null>(null)
+  const [mfaChallenge, setMfaChallenge] = useState<{ token: string; methods: string[]; totpDigits: number } | null>(null)
   const verifiedRef = useRef(false)
 
   const finishAuthentication = useCallback((account: AccountEntity | null | undefined) => {
@@ -56,6 +56,8 @@ export default function MagicLinkPage() {
             // Defensive filtering: the backend already excludes this redundant
             // method, but the UI must never offer the same mailbox twice.
             methods: (response.data.mfa_allowed_methods ?? []).filter((method) => method !== "email_otp"),
+            // 8-digit authenticator tenants cannot finish without it (UIX-102).
+            totpDigits: response.data.mfa_totp_digits ?? 6,
           })
           setStatus("mfa")
           return
@@ -137,6 +139,7 @@ export default function MagicLinkPage() {
           <LoginMFAStep
             challengeToken={mfaChallenge.token}
             allowedMethods={mfaChallenge.methods}
+            totpDigits={mfaChallenge.totpDigits}
             clientId={searchParams.get("client_id") || undefined}
             tenantId={searchParams.get("tenant_id") || undefined}
             onVerified={(result) => finishAuthentication(result.account)}

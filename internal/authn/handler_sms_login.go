@@ -72,5 +72,7 @@ func (h *SMSLoginHandler) VerifyOTPPublic(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	resp.Success(w, tokens, "Authenticated successfully")
+	// Cookie mode like every other sign-in (AUN-008, UIX-102): the browser gets
+	// httpOnly cookies and the body carries no bearer values.
+	resp.SuccessWithCookies(w, r, tokens, "Authenticated successfully")
 }

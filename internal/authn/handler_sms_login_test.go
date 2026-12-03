@@ -160,4 +160,22 @@ func TestSMSLoginHandler_VerifyOTPPublic(t *testing.T) {
 		NewSMSLoginHandler(svc).VerifyOTPPublic(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
+
+	// UIX-102: the identity app's SMS sign-in must leave a cookie session and no
+	// bearer values in the body, like password login.
+	t.Run("cookie delivery sets cookies and strips bearer values", func(t *testing.T) {
+		svc := &mockSMSLoginService{
+			verifyOTPFn: func(ctx context.Context, phone, otp string, clientID, tenantID *string) (*LoginResponseDTO, error) {
+				return &LoginResponseDTO{AccessToken: "at-secret", RefreshToken: "rt-secret", IDToken: "id-secret", ExpiresIn: 60}, nil
+			},
+		}
+		r := smsJSONReq(t, http.MethodPost, "/sms-login/verify?client_id=app",
+			map[string]string{"phone": "+1234567890", "otp": "123456"})
+		r.Header.Set("X-Token-Delivery", "cookie")
+		w := httptest.NewRecorder()
+		NewSMSLoginHandler(svc).VerifyOTPPublic(w, r)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.NotEmpty(t, w.Result().Cookies())
+		assert.NotContains(t, w.Body.String(), "secret")
+	})
 }

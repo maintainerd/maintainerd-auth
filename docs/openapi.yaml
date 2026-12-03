@@ -1290,6 +1290,10 @@ paths:
       tags: [Auth]
       summary: Verify SMS OTP and obtain session tokens
       operationId: verifySMSOTP
+      description: >-
+        With `X-Token-Delivery: cookie` the session is set as httpOnly cookies
+        and the body carries no bearer values. May answer `mfa_required` with a
+        login MFA challenge instead of a session.
       security: []
       requestBody:
         required: true
@@ -6075,6 +6079,12 @@ paths:
       tags: [Users]
       summary: Verify Backup Code (Account)
       operationId: userAccountVerifyBackupCode
+      description: >-
+        Recovery sign-in with email, password and one backup code. Body:
+        `email`, `password`, `code`, `client_id`; `provider_id` is optional
+        (client_id alone identifies the client). With `X-Token-Delivery: cookie`
+        the session is set as httpOnly cookies and the body carries no bearer
+        values.
       security: []
       responses:
         '2XX':

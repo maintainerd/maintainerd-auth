@@ -433,7 +433,8 @@ func (h *AccountHandler) VerifyBackupCode(w http.ResponseWriter, r *http.Request
 	changesJSONVBC, _ := json.Marshal(map[string]any{"update": map[string]any{"backup_code_used": true}})
 	h.logAudit(r, 0, nil, "account.verify_backup_code", "account", "", nil, string(changesJSONVBC), "success")
 
-	resp.Success(w, tokens, "Account recovered successfully")
+	// Cookie mode like every other sign-in (AUN-008, UIX-102).
+	resp.SuccessWithCookies(w, r, tokens, "Account recovered successfully")
 }
 
 // SendPhoneVerification sends an SMS OTP to the given phone so the authenticated

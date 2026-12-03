@@ -125,6 +125,5 @@ func (r *VerifyBackupCodeDTO) Validate() error {
 		validation.Field(&r.Password, validation.Required),
 		validation.Field(&r.Code, validation.Required),
 		validation.Field(&r.ClientID, validation.Required),
-		validation.Field(&r.ProviderID, validation.Required),
 	)
 }

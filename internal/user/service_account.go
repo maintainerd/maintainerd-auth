@@ -947,13 +947,19 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txBackupCodeRepo := s.mfaBackupCodeRepo.WithTx(tx)
 
-		// Validate identity provider and client
-		idp, txErr := txIdpRepo.FindByIdentifier(req.ProviderID)
-		if txErr != nil || idp == nil {
-			return apperror.NewUnauthorized("authentication failed")
+		// Resolve the client. provider_id is optional (UIX-102): the hosted
+		// login's lockout page knows only its client_id, which is unique on its
+		// own; legacy links that carry the provider are still checked against it.
+		var txErr error
+		if req.ProviderID != "" {
+			idp, idpErr := txIdpRepo.FindByIdentifier(req.ProviderID)
+			if idpErr != nil || idp == nil {
+				return apperror.NewUnauthorized("authentication failed")
+			}
+			client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(req.ClientID, req.ProviderID)
+		} else {
+			client, txErr = txClientRepo.FindByIdentifier(req.ClientID)
 		}
-
-		client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(req.ClientID, req.ProviderID)
 		if txErr != nil || client == nil ||
 			client.Status != shared.StatusActive {
 			return apperror.NewUnauthorized("authentication failed")

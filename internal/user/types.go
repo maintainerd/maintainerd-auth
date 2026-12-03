@@ -339,6 +339,13 @@ type LoginResponseDTO struct {
 	IssuedAt              int64   `json:"issued_at"`
 	RequirePasswordChange bool    `json:"require_password_change,omitempty"`
 	SessionID             *string `json:"session_id,omitempty"`
+	// Tenant cookie policy for cookie delivery, read by cookie.SetAuthCookies;
+	// never serialized.
+	CookieSecure            *bool  `json:"-"`
+	CookieHTTPOnly          *bool  `json:"-"`
+	CookieSameSite          string `json:"-"`
+	RefreshTokenMaxAge      int    `json:"-"`
+	AccessTokenCookieMaxAge int64  `json:"-"`
 }
 
 type SessionDataResult struct {

@@ -183,7 +183,8 @@ func TestVerifyBackupCodeDTO_Validate(t *testing.T) {
 		},
 		{"missing code", "user@example.com", "pw", "", "app", "idp", "code"},
 		{"missing client_id", "user@example.com", "pw", "c", "", "idp", "client_id"},
-		{"missing provider_id", "user@example.com", "pw", "c", "app", "", "provider_id"},
+		// UIX-102: client_id alone identifies the client; the lockout page has no provider.
+		{"provider_id optional", "user@example.com", "pw", "c", "app", "", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

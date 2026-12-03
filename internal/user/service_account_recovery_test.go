@@ -53,6 +53,7 @@ func recoveryFixture(t *testing.T, storedPassword *string, codeHash string) *acc
 		},
 		clientRepo: &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) { return client, nil },
+			findByIdentifierFn:                  func(string) (*Client, error) { return client, nil },
 		},
 		userRepo: &mockUserRepo{
 			findByEmailFn: func(string) (*User, error) { return user, nil },
@@ -261,6 +262,21 @@ func TestAccountService_VerifyBackupCode_IssuesThroughLoginAndLogsEvent(t *testi
 		assert.Empty(t, issuer.sub, "no session may be issued")
 		require.Len(t, events.events, 1)
 		assert.Equal(t, authevent.AuthEventTypeLoginFail, events.events[0].EventType)
+	})
+
+	// UIX-102: the hosted login's lockout page knows only the client_id.
+	t.Run("client_id alone resolves the client", func(t *testing.T) {
+		svc := recoveryFixture(t, &pwStr, string(codeHash))
+		issuer := &stubRecoveryLogin{}
+		svc.recoveryLogin = issuer
+		noProvider := req
+		noProvider.ProviderID = ""
+
+		res, err := svc.VerifyBackupCode(context.Background(), noProvider)
+
+		require.NoError(t, err)
+		require.NotNil(t, res.SessionID)
+		assert.Equal(t, "test-client", issuer.clientID)
 	})
 
 	t.Run("no issuer fails closed", func(t *testing.T) {

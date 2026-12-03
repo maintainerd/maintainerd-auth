@@ -96,7 +96,7 @@ func (r *authEventRepository) FindPaginated(filter AuthEventRepositoryGetFilter)
 	query := r.DB().Model(&AuthEvent{})
 
 	if filter.TenantID != nil {
-		query = query.Where("tenant_id = ?", *filter.TenantID)
+		query = query.Scopes(database.TenantScope(*filter.TenantID))
 	}
 	if filter.ActorUserID != nil {
 		query = query.Where("actor_user_id = ?", *filter.ActorUserID)
@@ -173,7 +173,7 @@ func (r *authEventRepository) FindPaginated(filter AuthEventRepositoryGetFilter)
 func (r *authEventRepository) FindByUUIDAndTenantID(uuid string, tenantID int64) (*AuthEvent, error) {
 	var event AuthEvent
 	err := r.DB().
-		Where("auth_event_uuid = ? AND tenant_id = ?", uuid, tenantID).
+		Where("auth_event_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).
 		First(&event).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -188,7 +188,7 @@ func (r *authEventRepository) FindByUUIDAndTenantID(uuid string, tenantID int64)
 func (r *authEventRepository) FindByDateRange(tenantID int64, from, to time.Time) ([]AuthEvent, error) {
 	var events []AuthEvent
 	err := r.DB().
-		Where("tenant_id = ? AND created_at BETWEEN ? AND ?", tenantID, from, to).
+		Where("created_at BETWEEN ? AND ?", from, to).Scopes(database.TenantScope(tenantID)).
 		Order("created_at DESC").
 		Find(&events).Error
 	return events, err
@@ -260,7 +260,7 @@ func (r *authEventRepository) CountByEventType(eventType string, tenantID int64)
 	var count int64
 	err := r.DB().
 		Model(&AuthEvent{}).
-		Where("event_type = ? AND tenant_id = ?", eventType, tenantID).
+		Where("event_type = ?", eventType).Scopes(database.TenantScope(tenantID)).
 		Count(&count).Error
 	return count, err
 }

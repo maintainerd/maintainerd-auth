@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // AuthEventHandler handles admin endpoints for querying auth events.
@@ -28,7 +29,7 @@ func NewAuthEventHandler(authEventService AuthEventService) *AuthEventHandler {
 //
 // GET /auth-events
 func (h *AuthEventHandler) GetAll(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -60,7 +61,7 @@ func (h *AuthEventHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 //
 // GET /auth-events/export?format=csv
 func (h *AuthEventHandler) Export(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -119,7 +120,7 @@ func (h *AuthEventHandler) Export(w http.ResponseWriter, r *http.Request) {
 //
 // GET /auth-events/{auth_event_uuid}
 func (h *AuthEventHandler) Get(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return
@@ -145,7 +146,7 @@ func (h *AuthEventHandler) Get(w http.ResponseWriter, r *http.Request) {
 //
 // GET /auth-events/count
 func (h *AuthEventHandler) CountByType(w http.ResponseWriter, r *http.Request) {
-	tenant := middleware.AuthFromRequest(r).Tenant
+	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return

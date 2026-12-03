@@ -1152,8 +1152,7 @@ func TestOAuthAuthorizeService_RequestHostTenantBinding(t *testing.T) {
 		)
 	}
 
-	// (a) request host = tenant acme + client of acme → accepted. The request host
-	// is authoritative even though the session tenant is a DIFFERENT value.
+	// (a) request host = tenant acme + client of acme + an acme session → accepted.
 	t.Run("request host acme with acme client is accepted", func(t *testing.T) {
 		const acmeTenantID int64 = 42
 		withAuthorizeTenantResolver(t, stubAuthorizeTenantResolver{
@@ -1165,12 +1164,27 @@ func TestOAuthAuthorizeService_RequestHostTenantBinding(t *testing.T) {
 		client := activeClient()
 		client.TenantID = acmeTenantID
 
-		// Session tenant deliberately different (999) — proves the request host,
-		// not the session tenant, drives the binding.
-		result, oerr := build(client).Authorize(ctxWithRequestTenantSlug("acme"), validAuthorizeRequest(), 1, 999)
+		result, oerr := build(client).Authorize(ctxWithRequestTenantSlug("acme"), validAuthorizeRequest(), 1, acmeTenantID)
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 		assert.Contains(t, result.RedirectURI, "code=")
+	})
+
+	// MTN-017: the host names acme and the client is acme's, but the session is
+	// another tenant's (a forged host, or a replayed cookie). Both checks apply,
+	// so it is refused before any code is minted.
+	t.Run("matching host with another tenant's session is refused", func(t *testing.T) {
+		const acmeTenantID int64 = 42
+		withAuthorizeTenantResolver(t, stubAuthorizeTenantResolver{
+			fn: func(_ context.Context, _ string) (int64, bool, error) { return acmeTenantID, false, nil },
+		})
+		client := activeClient()
+		client.TenantID = acmeTenantID
+
+		result, oerr := build(client).Authorize(ctxWithRequestTenantSlug("acme"), validAuthorizeRequest(), 1, 999)
+		require.Nil(t, result)
+		require.NotNil(t, oerr)
+		assert.Equal(t, "invalid_request", oerr.Code)
 	})
 
 	// (b) request host = acme + client of another tenant → HARD reject. This is the
@@ -1281,13 +1295,16 @@ func TestOAuthAuthorizeService_RequestHostTenantBinding(t *testing.T) {
 		})
 		client := activeClient() // TenantID = 1 = system tenant
 
-		// Session tenant deliberately different (999) — the request host is
-		// authoritative.
-		result, oerr := build(client).Authorize(ctxWithRequestTenantSystem(), validAuthorizeRequest(), 1, 999)
+		result, oerr := build(client).Authorize(ctxWithRequestTenantSystem(), validAuthorizeRequest(), 1, systemTenantID)
 		require.Nil(t, oerr)
 		require.NotNil(t, result)
 		assert.Contains(t, result.RedirectURI, "code=")
 		assert.True(t, resolverCalled, "system-tenant resolver must be consulted on the bare system host")
+
+		// MTN-017: a regular tenant's session on the system host is refused too.
+		result, oerr = build(client).Authorize(ctxWithRequestTenantSystem(), validAuthorizeRequest(), 1, 999)
+		require.Nil(t, result)
+		require.NotNil(t, oerr)
 	})
 
 	// (b) a regular tenant's client on the bare system host → HARD reject. This is

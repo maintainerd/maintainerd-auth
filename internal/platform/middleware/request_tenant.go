@@ -215,10 +215,11 @@ func RequestTenantFromContext(ctx context.Context) (RequestTenant, bool) {
 // stores it in the context so downstream handlers/services can make the request
 // host authoritative for tenant binding. It never rejects a request; an
 // unrecognized host is stored with OK=false so callers fall back to their
-// existing behavior.
+// existing behavior. Authorize binds clients with it, a security decision, so
+// forwarded host headers count only from a trusted proxy (MTN-017).
 func RequestTenantMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		rt := ResolveRequestTenant(r)
+		rt := ResolveRequestTenantTrusted(r)
 		next.ServeHTTP(w, r.WithContext(WithRequestTenant(r.Context(), rt)))
 	})
 }

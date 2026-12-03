@@ -9,6 +9,7 @@ import (
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"gorm.io/datatypes"
@@ -87,8 +88,14 @@ func (h *UserGRPCHandler) CreateUser(ctx context.Context, req *authv1.CreateUser
 	if err != nil {
 		return nil, err
 	}
+	dto := UserCreateRequestDTO{Username: req.GetUsername(), Email: optionalEmail(req.GetEmail()), Phone: optionalPhone(req.GetPhone()), Password: req.GetPassword(), Status: req.GetStatus()}
+	check := dto
+	check.Status = grpcStatusToValidate(dto.Status)
+	if err := check.Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
 	metadata := structToJSON(req.GetMetadata())
-	result, err := h.userService.Create(ctx, req.GetUsername(), optionalEmail(req.GetEmail()), optionalPhone(req.GetPhone()), req.GetPassword(), req.GetStatus(), metadata, tenant.TenantUUID.String(), actorUUID)
+	result, err := h.userService.Create(ctx, dto.Username, dto.Email, dto.Phone, dto.Password, dto.Status, metadata, tenant.TenantUUID.String(), actorUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -108,8 +115,14 @@ func (h *UserGRPCHandler) UpdateUser(ctx context.Context, req *authv1.UpdateUser
 	if err != nil {
 		return nil, err
 	}
+	dto := UserUpdateRequestDTO{Username: req.GetUsername(), Email: optionalEmail(req.GetEmail()), Phone: optionalPhone(req.GetPhone()), Status: req.GetStatus()}
+	check := dto
+	check.Status = grpcStatusToValidate(dto.Status)
+	if err := check.Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
 	metadata := structToJSON(req.GetMetadata())
-	result, err := h.userService.Update(ctx, userUUID, tenant.TenantID, req.GetUsername(), optionalEmail(req.GetEmail()), optionalPhone(req.GetPhone()), req.GetStatus(), metadata, actorUUID)
+	result, err := h.userService.Update(ctx, userUUID, tenant.TenantID, dto.Username, dto.Email, dto.Phone, dto.Status, metadata, actorUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -128,6 +141,9 @@ func (h *UserGRPCHandler) SetUserStatus(ctx context.Context, req *authv1.SetUser
 	actorUUID, err := userGRPCActor(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if err := (UserSetStatusRequestDTO{Status: req.GetStatus()}).Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
 	result, err := h.userService.SetStatus(ctx, userUUID, tenant.TenantID, req.GetStatus(), actorUUID)
 	if err != nil {
@@ -373,6 +389,16 @@ func optionalStr(value string) *string {
 		return nil
 	}
 	return &value
+}
+
+// grpcStatusToValidate lets gRPC create/update omit status as it always could
+// (the service keeps today's behaviour), while a sent status must be in the
+// same enum REST requires.
+func grpcStatusToValidate(status string) string {
+	if status == "" {
+		return shared.StatusActive
+	}
+	return status
 }
 
 func optionalEmail(value string) *string {

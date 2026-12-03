@@ -37,6 +37,9 @@ message IdentityProvider {
   repeated string email_domains = 16;
   bool allow_token_federation = 17;
   repeated string allowed_audiences = 18;
+  // Opt-in for /federation/token (IDP-015); each client must also be allowed on
+  // its connection to the provider.
+  bool allow_token_exchange = 19;
 }
 
 message RegistrationFlow {
@@ -105,6 +108,7 @@ message CreateIdentityProviderRequest {
   repeated string email_domains = 12;
   bool allow_token_federation = 13;
   repeated string allowed_audiences = 14;
+  bool allow_token_exchange = 15;
 }
 
 message CreateIdentityProviderResponse {
@@ -127,6 +131,7 @@ message UpdateIdentityProviderRequest {
   repeated string email_domains = 13;
   bool allow_token_federation = 14;
   repeated string allowed_audiences = 15;
+  bool allow_token_exchange = 16;
 }
 
 message UpdateIdentityProviderResponse {

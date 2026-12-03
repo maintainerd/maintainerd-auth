@@ -196,6 +196,9 @@ type ClientIdentityProvider struct {
 	IsSystem           bool                   `protobuf:"varint,9,opt,name=is_system,json=isSystem,proto3" json:"is_system,omitempty"`
 	CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Whether this client may exchange this provider's tokens at /federation/token
+	// (the per-connection permission, IDP-015).
+	AllowTokenExchange bool `protobuf:"varint,12,opt,name=allow_token_exchange,json=allowTokenExchange,proto3" json:"allow_token_exchange,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -305,6 +308,13 @@ func (x *ClientIdentityProvider) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *ClientIdentityProvider) GetAllowTokenExchange() bool {
+	if x != nil {
+		return x.AllowTokenExchange
+	}
+	return false
 }
 
 type ClientURI struct {
@@ -3013,7 +3023,7 @@ const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"\x12allow_registration\x18\x0e \x01(\bR\x11allowRegistration\x12\"\n" +
 	"\n" +
 	"service_id\x18\x0f \x01(\tH\x00R\tserviceId\x88\x01\x01B\r\n" +
-	"\v_service_id\"\xac\x03\n" +
+	"\v_service_id\"\xde\x03\n" +
 	"\x16ClientIdentityProvider\x120\n" +
 	"\x14identity_provider_id\x18\x01 \x01(\tR\x12identityProviderId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -3031,7 +3041,8 @@ const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xcb\x01\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x120\n" +
+	"\x14allow_token_exchange\x18\f \x01(\bR\x12allowTokenExchange\"\xcb\x01\n" +
 	"\tClientURI\x12\"\n" +
 	"\rclient_uri_id\x18\x01 \x01(\tR\vclientUriId\x12\x10\n" +
 	"\x03uri\x18\x02 \x01(\tR\x03uri\x12\x12\n" +

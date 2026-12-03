@@ -64,6 +64,9 @@ message ClientIdentityProvider {
   bool is_system = 9;
   google.protobuf.Timestamp created_at = 10;
   google.protobuf.Timestamp updated_at = 11;
+  // Whether this client may exchange this provider's tokens at /federation/token
+  // (the per-connection permission, IDP-015).
+  bool allow_token_exchange = 12;
 }
 
 message ClientURI {

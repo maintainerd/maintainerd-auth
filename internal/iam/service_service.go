@@ -63,7 +63,8 @@ type ServiceService interface {
 	// actorUserID is the human making the change, or nil for a service principal
 	// (whose grant is the PDP decision on the RPC itself).
 	AssignPolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error
-	RemovePolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64) error
+	// A human (non-nil actorUserID) may not detach policies from an is_system service.
+	RemovePolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error
 }
 
 type serviceService struct {
@@ -621,7 +622,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 	return nil
 }
 
-func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64) error {
+func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error {
 	_, span := otel.Tracer("service").Start(ctx, "removePolicy")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -644,6 +645,13 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 		// service.
 		if service.TenantID != tenantID {
 			return apperror.NewNotFoundWithReason("service not found or access denied")
+		}
+		// IAM-002 (owner decision, overrides ff16c7ca for detach): a system
+		// service's policies (the control principal, setup's catalog services) are
+		// wired by setup and system principals only. A human detaching one could
+		// silently disable the orchestrator.
+		if actorUserID != nil && service.IsSystem {
+			return apperror.NewForbidden("policies cannot be removed from a system service")
 		}
 		// Check if policy exists and belongs to the same tenant
 		policy, err := txPolicyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)

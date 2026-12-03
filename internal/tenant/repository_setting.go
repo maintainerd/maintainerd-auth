@@ -43,7 +43,7 @@ func (r *tenantSettingRepository) WithTx(tx *gorm.DB) TenantSettingRepository {
 // Returns nil, nil when no record exists.
 func (r *tenantSettingRepository) FindByTenantID(tenantID int64) (*TenantSetting, error) {
 	var setting TenantSetting
-	err := r.DB().Where("tenant_id = ?", tenantID).First(&setting).Error
+	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&setting).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

@@ -16,6 +16,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -125,7 +126,8 @@ func (h *TenantHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// else sees only their own (context) tenant. This keeps tenant records
 	// tenant-bound while letting system-tenant admins enumerate every tenant.
 	auth := middleware.AuthFromRequest(r)
-	if auth == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth == nil || tenant == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -134,8 +136,8 @@ func (h *TenantHandler) Get(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Failed to resolve system tenant", err)
 		return
 	}
-	if systemTenant == nil || auth.Tenant.TenantID != systemTenant.TenantID {
-		tenantFilter.TenantIDs = []int64{auth.Tenant.TenantID}
+	if systemTenant == nil || tenant.TenantID != systemTenant.TenantID {
+		tenantFilter.TenantIDs = []int64{tenant.TenantID}
 	}
 
 	// Fetch Tenants
@@ -166,7 +168,7 @@ func (h *TenantHandler) Get(w http.ResponseWriter, r *http.Request) {
 // Get Tenant by UUID
 func (h *TenantHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth == nil || auth.Tenant == nil {
+	if auth == nil || tenancy.FromContext(r.Context()) == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -177,7 +179,7 @@ func (h *TenantHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !h.isSystemTenantMember(r) && auth.Tenant.TenantUUID != tenantUUID {
+	if !h.isSystemTenantMember(r) && tenancy.FromContext(r.Context()).TenantUUID != tenantUUID {
 		resp.Error(w, http.StatusForbidden, "Access denied", "You can only view your own tenant")
 		return
 	}
@@ -437,7 +439,7 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// user is forbidden here even if their own tenant's super-admin role carries
 	// the tenant:create permission.
 	auth := middleware.AuthFromRequest(r)
-	if auth == nil || auth.Tenant == nil {
+	if auth == nil || tenancy.FromContext(r.Context()) == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -449,7 +451,7 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Failed to resolve system tenant", err)
 		return
 	}
-	if systemTenant == nil || auth.Tenant.TenantID != systemTenant.TenantID {
+	if systemTenant == nil || tenancy.FromContext(r.Context()).TenantID != systemTenant.TenantID {
 		resp.Error(w, http.StatusForbidden, "Access denied", "Only members of the system tenant can create tenants")
 		return
 	}
@@ -474,8 +476,8 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 	dtoRes := toTenantResponseDTO(*tenant)
 
 	tenantID := int64(0)
-	if auth.Tenant != nil {
-		tenantID = auth.Tenant.TenantID
+	if tenancy.FromContext(r.Context()) != nil {
+		tenantID = tenancy.FromContext(r.Context()).TenantID
 	}
 	var actorUserID *int64
 	if auth.User != nil {
@@ -604,7 +606,8 @@ func (h *TenantHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 // Delete Tenant
 func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	if auth == nil || auth.Tenant == nil || auth.User == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth == nil || tenant == nil || auth.User == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -623,7 +626,7 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Failed to resolve system tenant", err)
 		return
 	}
-	if systemTenant == nil || auth.Tenant.TenantID != systemTenant.TenantID {
+	if systemTenant == nil || tenant.TenantID != systemTenant.TenantID {
 		resp.Error(w, http.StatusForbidden, "Access denied", "Only members of the system tenant can delete tenants")
 		return
 	}
@@ -639,8 +642,8 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	dtoRes := toTenantResponseDTO(*deletedTenant)
 
 	actorTenantID := int64(0)
-	if auth.Tenant != nil {
-		actorTenantID = auth.Tenant.TenantID
+	if tenant != nil {
+		actorTenantID = tenant.TenantID
 	}
 	var actorUserID *int64
 	if auth.User != nil {
@@ -685,14 +688,15 @@ func (h *TenantHandler) authorizeLifecycleChange(w http.ResponseWriter, r *http.
 
 func (h *TenantHandler) isSystemTenantMember(r *http.Request) bool {
 	auth := middleware.AuthFromRequest(r)
-	if auth == nil || auth.Tenant == nil {
+	tenant := tenancy.FromContext(r.Context())
+	if auth == nil || tenant == nil {
 		return false
 	}
 	systemTenant, err := h.tenantService.GetSystem(r.Context())
 	if err != nil || systemTenant == nil {
 		return false
 	}
-	return auth.Tenant.TenantID == systemTenant.TenantID
+	return tenant.TenantID == systemTenant.TenantID
 }
 
 // Convert service result to DTO

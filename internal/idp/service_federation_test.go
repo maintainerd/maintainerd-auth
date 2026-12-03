@@ -847,6 +847,8 @@ func TestFederationService_ExchangeExternalToken_Branches(t *testing.T) {
 		resp, err := svc.ExchangeExternalToken(context.Background(), req)
 		require.NoError(t, err)
 		assert.Equal(t, "access-token", resp.AccessToken)
+		// IDP-015: an upstream ID token is not traded for a refresh credential.
+		assert.Empty(t, resp.RefreshToken)
 		assert.True(t, logged)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -2385,7 +2387,7 @@ func TestFederationService_GenerateTokens_WithSession(t *testing.T) {
 		},
 	}
 
-	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "", true)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.NotEmpty(t, resp.AccessToken)
@@ -2423,7 +2425,7 @@ func TestFederationService_GenerateTokens_WithoutSession(t *testing.T) {
 		},
 	}
 
-	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "", true)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.NotEmpty(t, resp.AccessToken)
@@ -2464,7 +2466,7 @@ func TestFederationService_GenerateTokens_AccessTokenError(t *testing.T) {
 		},
 	}
 
-	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "", true)
 	require.Error(t, err)
 	require.Nil(t, resp)
 }
@@ -2489,7 +2491,7 @@ func TestFederationService_GenerateTokens_IDTokenError(t *testing.T) {
 	}
 	svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}}
 
-	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "", true)
 	require.Error(t, err)
 	assert.Nil(t, resp)
 	assert.Contains(t, err.Error(), "id token generation failed")
@@ -2515,7 +2517,7 @@ func TestFederationService_GenerateTokens_RefreshTokenError(t *testing.T) {
 	}
 	svc := &federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}}
 
-	resp, err := svc.generateTokens(context.Background(), user, client, "", "")
+	resp, err := svc.generateTokens(context.Background(), user, client, "", "", true)
 	require.Error(t, err)
 	assert.Nil(t, resp)
 	assert.Contains(t, err.Error(), "refresh token generation failed")
@@ -2999,7 +3001,7 @@ func TestFederationService_GenerateTokens_MarksAccessTokenOAuthIssued(t *testing
 	identifier := "app"
 	client := &Client{Domain: &domain, Identifier: &identifier}
 
-	resp, err := (&federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}}).generateTokens(context.Background(), &User{UserID: 1, UserUUID: uuid.New()}, client, "", "")
+	resp, err := (&federationService{minter: testMinter, userIdentityRepo: &mockFederationUserIdentityRepo{}}).generateTokens(context.Background(), &User{UserID: 1, UserUUID: uuid.New()}, client, "", "", true)
 	require.NoError(t, err)
 
 	claims := jwtlib.MapClaims{}

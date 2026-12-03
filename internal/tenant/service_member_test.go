@@ -21,9 +21,11 @@ func newTenantMemberServiceForTest(db *gorm.DB, memberRepo TenantMemberRepositor
 type testUserProvisioner struct {
 	grantFn  func(context.Context, *gorm.DB, int64, int64, string) error
 	revokeFn func(context.Context, *gorm.DB, int64, int64, string) error
+	ensured  []int64 // target tenants EnsureUserInTenant was called for
 }
 
-func (p *testUserProvisioner) EnsureUserInTenant(_ context.Context, _ uuid.UUID, _ int64) (int64, error) {
+func (p *testUserProvisioner) EnsureUserInTenant(_ context.Context, _ uuid.UUID, targetTenantID int64) (int64, error) {
+	p.ensured = append(p.ensured, targetTenantID)
 	return 0, nil
 }
 
@@ -727,6 +729,8 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		assert.Equal(t, []string{"member", "owner"}, updatedRoles)
 		assert.Equal(t, int64(4), revoked)
 		assert.Equal(t, int64(5), granted)
+		// MTN-009: the new owner is not copied into the root tenant.
+		assert.Empty(t, provisioner.ensured)
 	})
 
 	t.Run("system tenant ownership cannot be transferred", func(t *testing.T) {
@@ -853,6 +857,7 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, shared.TenantRoleOwner, res.Role)
 		assert.Equal(t, int64(4), revoked, "the old owner loses super-admin")
+		assert.Empty(t, provisioner.ensured, "no account is copied anywhere (MTN-009)")
 		assert.Equal(t, int64(5), granted, "the new owner gains it")
 		assert.Equal(t, "u4@acme.test", noticeTo)
 		require.NotEmpty(t, events.events)

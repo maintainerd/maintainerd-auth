@@ -198,15 +198,6 @@ func (r *userBackupCodeRepo) FindUnusedByUserID(userID int64) ([]user.UserMFABac
 	return codes, err
 }
 
-func (r *userBackupCodeRepo) FindByUserIDAndCodeHash(userID int64, codeHash string) (*user.UserMFABackupCode, error) {
-	var code user.UserMFABackupCode
-	err := r.DB().Where("user_id = ? AND code_hash = ?", userID, codeHash).First(&code).Error
-	if err != nil {
-		return nil, firstOrNil(err)
-	}
-	return &code, nil
-}
-
 // MarkUsed spends a code once: the used = false guard makes the loser of a
 // concurrent redemption match no row (DAT-005), as in mfa's own repository.
 func (r *userBackupCodeRepo) MarkUsed(id int64) error {

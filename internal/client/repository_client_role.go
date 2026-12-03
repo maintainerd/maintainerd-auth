@@ -11,7 +11,6 @@ type ClientRoleRepository interface {
 	AssignRole(clientID int64, roleID int64, createdBy *int64) (*ClientRole, error)
 	RemoveRole(clientID int64, roleID int64) error
 	ListRoles(clientID int64) ([]ClientRole, error)
-	ResolvePermissions(clientID int64) ([]int64, error)
 }
 
 type clientRoleRepository struct {
@@ -55,15 +54,4 @@ func (r *clientRoleRepository) ListRoles(clientID int64) ([]ClientRole, error) {
 		Preload("Role").
 		Find(&roles).Error
 	return roles, err
-}
-
-func (r *clientRoleRepository) ResolvePermissions(clientID int64) ([]int64, error) {
-	var permIDs []int64
-	err := r.DB().
-		Table("client_roles").
-		Select("DISTINCT role_permissions.permission_id").
-		Joins("JOIN role_permissions ON client_roles.role_id = role_permissions.role_id").
-		Where("client_roles.client_id = ?", clientID).
-		Pluck("role_permissions.permission_id", &permIDs).Error
-	return permIDs, err
 }

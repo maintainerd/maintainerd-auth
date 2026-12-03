@@ -708,10 +708,9 @@ func (m *mockClientPermissionRepo) FindByClientAPIID(clientAPIID int64) ([]Clien
 
 type mockClientRoleRepo struct {
 	mockBaseRepo[ClientRole]
-	assignRoleFn   func(clientID, roleID int64, createdBy *int64) (*ClientRole, error)
-	removeRoleFn   func(clientID, roleID int64) error
-	listRolesFn    func(clientID int64) ([]ClientRole, error)
-	resolvePermsFn func(clientID int64) ([]int64, error)
+	assignRoleFn func(clientID, roleID int64, createdBy *int64) (*ClientRole, error)
+	removeRoleFn func(clientID, roleID int64) error
+	listRolesFn  func(clientID int64) ([]ClientRole, error)
 }
 
 func (m *mockClientRoleRepo) WithTx(tx *gorm.DB) ClientRoleRepository { return m }
@@ -730,12 +729,6 @@ func (m *mockClientRoleRepo) RemoveRole(clientID, roleID int64) error {
 func (m *mockClientRoleRepo) ListRoles(clientID int64) ([]ClientRole, error) {
 	if m.listRolesFn != nil {
 		return m.listRolesFn(clientID)
-	}
-	return nil, nil
-}
-func (m *mockClientRoleRepo) ResolvePermissions(clientID int64) ([]int64, error) {
-	if m.resolvePermsFn != nil {
-		return m.resolvePermsFn(clientID)
 	}
 	return nil, nil
 }

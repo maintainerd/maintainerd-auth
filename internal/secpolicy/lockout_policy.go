@@ -51,13 +51,6 @@ func lockoutPolicyFallback(tenantID int64, reason string, err error) *security.R
 	return defaultLockoutConfig()
 }
 
-// DefaultLockoutConfig is the shipped tenant baseline (enabled, 5 attempts,
-// 30-minute progressive lockout). Exported so bootstrap paths that run before a
-// tenant's settings exist are held to the same threshold.
-func DefaultLockoutConfig() *security.RateLimitConfig {
-	return defaultLockoutConfig()
-}
-
 func defaultLockoutConfig() *security.RateLimitConfig {
 	return mapToLockoutConfig(MustDefaultSecuritySettingConfig("lockout"))
 }

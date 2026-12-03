@@ -435,12 +435,3 @@ func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token str
 		BodyPlain: bodyPlainStr,
 	})
 }
-
-//lint:ignore U1000 pre-existing; retained for future use
-func (s *magicLinkService) generateTokenResponse(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error) {
-	accessToken, idToken, refreshToken, err := generateTokenSetWithContext(ctx, s.minter, sub, user, client)
-	if err != nil {
-		return nil, err
-	}
-	return buildLoginTokenResponse(accessToken, idToken, refreshToken, time.Now().Unix()), nil
-}

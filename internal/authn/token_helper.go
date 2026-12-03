@@ -54,14 +54,6 @@ func passwordAuthContext() tokenAuthContext {
 	}
 }
 
-func generateTokenSet(minter AccessTokenMinter, sub string, user *User, client *Client) (accessToken, idToken, refreshToken string, err error) {
-	return generateTokenSetWithContext(context.Background(), minter, sub, user, client)
-}
-
-func generateTokenSetWithContext(ctx context.Context, minter AccessTokenMinter, sub string, user *User, client *Client) (accessToken, idToken, refreshToken string, err error) {
-	return generateTokenSetWithAuthContext(ctx, minter, sub, user, client, passwordAuthContext())
-}
-
 var jwtGenIDToken = jwt.GenerateIDTokenWithContext
 var jwtGenRefreshToken = jwt.GenerateRefreshTokenWithContext
 var jwtGenRefreshTokenWithOptions = jwt.GenerateRefreshTokenWithOptionsContext

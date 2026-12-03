@@ -12,20 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTokenHelper_GenerateTokenSet(t *testing.T) {
-	initTestJWTKeysService(t)
-	user := buildActiveUser(t, "Password123!")
-	user.Fullname = "Test User"
-	client := buildActiveClient()
-
-	accessToken, idToken, refreshToken, err := generateTokenSet(jwt.Minter{}, "sub-1", user, client)
-
-	require.NoError(t, err)
-	assert.NotEmpty(t, accessToken)
-	assert.NotEmpty(t, idToken)
-	assert.NotEmpty(t, refreshToken)
-}
-
 func TestTokenHelper_GenerateTokenSetWithAuthContext_Defaults(t *testing.T) {
 	initTestJWTKeysService(t)
 	user := buildActiveUser(t, "Password123!")

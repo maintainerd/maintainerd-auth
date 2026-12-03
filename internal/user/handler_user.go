@@ -1009,6 +1009,21 @@ func (h *UserHandler) GetUserSessions(w http.ResponseWriter, r *http.Request) {
 // RevokeUserSession revokes a single active session for a user.
 //
 // DELETE /users/{user_uuid}/sessions/{session_uuid}
+// assertCanManage requires an acting user allowed to manage the target
+// (IDP-005) and writes the error response when not.
+func (h *UserHandler) assertCanManage(w http.ResponseWriter, r *http.Request, userUUID uuid.UUID, tenantID int64) bool {
+	actor := middleware.AuthFromRequest(r).User
+	if actor == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return false
+	}
+	if err := h.userService.AssertCanManage(r.Context(), userUUID, tenantID, actor.UserUUID); err != nil {
+		resp.HandleServiceError(w, r, "Access denied", err)
+		return false
+	}
+	return true
+}
+
 func (h *UserHandler) RevokeUserSession(w http.ResponseWriter, r *http.Request) {
 	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
 	if err != nil {
@@ -1028,6 +1043,9 @@ func (h *UserHandler) RevokeUserSession(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if !h.assertCanManage(w, r, userUUID, tenant.TenantID) {
+		return
+	}
 	if err := h.userService.RevokeUserSession(r.Context(), userUUID, tenant.TenantID, sessionUUID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to revoke session", err)
 		return
@@ -1061,6 +1079,9 @@ func (h *UserHandler) RevokeAllUserSessions(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	if !h.assertCanManage(w, r, userUUID, tenant.TenantID) {
+		return
+	}
 	if err := h.userService.RevokeAllUserSessions(r.Context(), userUUID, tenant.TenantID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to revoke sessions", err)
 		return
@@ -1221,6 +1242,10 @@ func (h *UserHandler) UnlinkUserIdentity(w http.ResponseWriter, r *http.Request)
 
 	if h.identityUnlinker == nil {
 		resp.Error(w, http.StatusInternalServerError, "Identity unlink service unavailable")
+		return
+	}
+	if err := h.userService.AssertCanManage(r.Context(), userUUID, tenant.TenantID, actor.UserUUID); err != nil {
+		resp.HandleServiceError(w, r, "Failed to unlink identity", err)
 		return
 	}
 

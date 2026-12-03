@@ -71,7 +71,7 @@ func TestDataErasureHandler_RequestAdmin_UserNotFound(t *testing.T) {
 }
 
 func TestDataErasureHandler_RequestAdmin_CrossTenantRejected(t *testing.T) {
-	repo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) {
+	repo := &mockUserRepo{findByIDFn: erasureActor, findByUUIDFn: func(any, ...string) (*User, error) {
 		return &User{UserID: 99, TenantID: 999}, nil // different tenant
 	}}
 	h := NewDataErasureHandler(&mockDataErasureService{}, repo)
@@ -83,7 +83,7 @@ func TestDataErasureHandler_RequestAdmin_CrossTenantRejected(t *testing.T) {
 }
 
 func TestDataErasureHandler_RequestAdmin_BadJSON(t *testing.T) {
-	repo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) {
+	repo := &mockUserRepo{findByIDFn: erasureActor, findByUUIDFn: func(any, ...string) (*User, error) {
 		return &User{UserID: 99, TenantID: tenantID}, nil
 	}}
 	h := NewDataErasureHandler(&mockDataErasureService{}, repo)
@@ -95,7 +95,7 @@ func TestDataErasureHandler_RequestAdmin_BadJSON(t *testing.T) {
 }
 
 func TestDataErasureHandler_RequestAdmin_ServiceError(t *testing.T) {
-	repo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) {
+	repo := &mockUserRepo{findByIDFn: erasureActor, findByUUIDFn: func(any, ...string) (*User, error) {
 		return &User{UserID: 99, TenantID: tenantID}, nil
 	}}
 	svc := &mockDataErasureService{requestFn: func(RequestErasureInput) (*DataErasureRequestResult, error) {
@@ -110,7 +110,7 @@ func TestDataErasureHandler_RequestAdmin_ServiceError(t *testing.T) {
 }
 
 func TestDataErasureHandler_RequestAdmin_Success(t *testing.T) {
-	repo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) {
+	repo := &mockUserRepo{findByIDFn: erasureActor, findByUUIDFn: func(any, ...string) (*User, error) {
 		return &User{UserID: 99, TenantID: tenantID}, nil
 	}}
 	svc := &mockDataErasureService{requestFn: func(in RequestErasureInput) (*DataErasureRequestResult, error) {
@@ -134,7 +134,7 @@ func TestDataErasureHandler_RequestAdmin_Success(t *testing.T) {
 }
 
 func TestDataErasureHandler_RequestAdmin_EmptyBodyOK(t *testing.T) {
-	repo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) {
+	repo := &mockUserRepo{findByIDFn: erasureActor, findByUUIDFn: func(any, ...string) (*User, error) {
 		return &User{UserID: 99, TenantID: tenantID}, nil
 	}}
 	svc := &mockDataErasureService{requestFn: func(in RequestErasureInput) (*DataErasureRequestResult, error) {
@@ -205,4 +205,30 @@ func TestDataErasureHandler_RequestSelf_Success(t *testing.T) {
 	h.RequestSelf(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "pending")
+}
+
+// erasureActor is the acting admin (user 5) the RequestAdmin tests sign in as.
+func erasureActor(any, ...string) (*User, error) {
+	return &User{UserID: 5, TenantID: tenantID}, nil
+}
+
+// IDP-005: an admin cannot request erasure of the tenant owner (or of anyone
+// holding an elevated permission the admin lacks).
+func TestDataErasureHandler_RequestAdmin_RefusesTheOwner(t *testing.T) {
+	repo := &mockUserRepo{
+		findByIDFn:      erasureActor,
+		findByUUIDFn:    func(any, ...string) (*User, error) { return &User{UserID: 99, TenantID: tenantID}, nil },
+		isTenantOwnerFn: func(userID, _ int64) (bool, error) { return userID == 99, nil },
+	}
+	called := false
+	svc := &mockDataErasureService{requestFn: func(RequestErasureInput) (*DataErasureRequestResult, error) {
+		called = true
+		return erasureResult(), nil
+	}}
+	r := withTenantAndActor(jsonReq(t, http.MethodPost, "/users/"+testUserUUID.String()+"/erasure-requests", map[string]any{}), 5)
+	r = withChiParam(r, "user_uuid", testUserUUID.String())
+	w := httptest.NewRecorder()
+	NewDataErasureHandler(svc, repo).RequestAdmin(w, r)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.False(t, called)
 }

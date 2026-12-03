@@ -106,6 +106,9 @@ func (m *testUserService) RevokeUserSession(_ context.Context, _ uuid.UUID, _ in
 func (m *testUserService) RevokeAllUserSessions(_ context.Context, _ uuid.UUID, _ int64) error {
 	return nil
 }
+func (m *testUserService) AssertCanManage(_ context.Context, _ uuid.UUID, _ int64, _ uuid.UUID) error {
+	return nil
+}
 func (m *testUserService) FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*User, error) {
 	return nil, nil
 }

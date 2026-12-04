@@ -3,6 +3,7 @@
 package repository_test
 
 import (
+	"context"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -105,7 +106,7 @@ func TestSweepers_DeleteOnlyExpired(t *testing.T) {
 	liveOTP := insertOTP(t, a.user, "sms", "+15555550150", time.Now().Add(time.Hour))
 	deadOTP := insertOTP(t, a.user, "sms", "+15555550150", time.Now().Add(-time.Hour))
 	for i := 0; i < 2; i++ {
-		_, err := otps.DeleteExpired(time.Now())
+		_, err := otps.DeleteExpired(context.Background(), time.Now())
 		require.NoError(t, err)
 		assert.True(t, exists("user_otps", "user_otp_id", liveOTP))
 		assert.False(t, exists("user_otps", "user_otp_id", deadOTP))

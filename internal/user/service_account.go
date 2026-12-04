@@ -332,7 +332,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 
 	// Find the most recent unused, unexpired email-change OTP for this user.
 	// (Expired/used rows are excluded by the query, so they read as "not found".)
-	otpRecord, lerr := s.smsOtpRepo.FindValidByUserAndChannel(user.UserID, emailChangeChannel)
+	otpRecord, lerr := s.smsOtpRepo.FindValidByUserAndChannel(ctx, user.UserID, emailChangeChannel)
 	if lerr != nil {
 		return apperror.NewInternal("failed to look up email change", lerr)
 	}
@@ -342,7 +342,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 
 	expectedHash := crypto.HashAuthorizationCode(otp)
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(expectedHash)) != 1 {
-		_ = s.smsOtpRepo.RecordFailure(otpRecord.UserOTPID, emailChangeMaxFailed)
+		_ = s.smsOtpRepo.RecordFailure(ctx, otpRecord.UserOTPID, emailChangeMaxFailed)
 		return apperror.NewUnauthorized("invalid OTP")
 	}
 
@@ -377,7 +377,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	}
 
 	// Single-use.
-	if err := s.smsOtpRepo.MarkUsed(otpRecord.UserOTPID); err != nil {
+	if err := s.smsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); err != nil {
 		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
 			return apperror.NewUnauthorized("invalid or expired code")
 		}
@@ -1167,16 +1167,16 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 	ctx, span := tracer.Start(ctx, "account.verifyPhone")
 	defer span.End()
 
-	otpRecord, lerr := s.smsOtpRepo.FindValid(userID, phoneVerifyChannel, phone)
+	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, phoneVerifyChannel, phone)
 	if lerr != nil || otpRecord == nil {
 		return apperror.NewUnauthorized("invalid or expired verification code")
 	}
 
 	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
-		_ = s.smsOtpRepo.RecordFailure(otpRecord.UserOTPID, phoneVerifyMaxFailed)
+		_ = s.smsOtpRepo.RecordFailure(ctx, otpRecord.UserOTPID, phoneVerifyMaxFailed)
 		return apperror.NewUnauthorized("invalid verification code")
 	}
-	if err := s.smsOtpRepo.MarkUsed(otpRecord.UserOTPID); err != nil {
+	if err := s.smsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); err != nil {
 		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
 			return apperror.NewUnauthorized("invalid or expired verification code")
 		}

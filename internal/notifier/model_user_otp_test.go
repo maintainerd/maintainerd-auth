@@ -1,6 +1,7 @@
 package notifier
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -42,7 +43,7 @@ func TestUserOTPRepository(t *testing.T) {
 
 		t.Run("found", func(t *testing.T) {
 			expectNotifierSelect(mock, "user_otps").WillReturnRows(userOTPRows())
-			record, err := repo.FindValid(42, "sms", "+15551234567")
+			record, err := repo.FindValid(context.Background(), 42, "sms", "+15551234567")
 			require.NoError(t, err)
 			require.NotNil(t, record)
 			assert.Equal(t, int64(1), record.UserOTPID)
@@ -50,14 +51,14 @@ func TestUserOTPRepository(t *testing.T) {
 
 		t.Run("not found", func(t *testing.T) {
 			expectNotifierSelect(mock, "user_otps").WillReturnError(gorm.ErrRecordNotFound)
-			record, err := repo.FindValid(42, "sms", "+15551234567")
+			record, err := repo.FindValid(context.Background(), 42, "sms", "+15551234567")
 			require.NoError(t, err)
 			assert.Nil(t, record)
 		})
 
 		t.Run("db error", func(t *testing.T) {
 			expectNotifierSelect(mock, "user_otps").WillReturnError(errors.New("db down"))
-			_, err := repo.FindValid(42, "sms", "+15551234567")
+			_, err := repo.FindValid(context.Background(), 42, "sms", "+15551234567")
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "db down")
 		})
@@ -69,7 +70,7 @@ func TestUserOTPRepository(t *testing.T) {
 		mock.ExpectBegin()
 		expectNotifierUpdate(mock, "user_otps").WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		require.NoError(t, repo.RecordFailure(1, 3))
+		require.NoError(t, repo.RecordFailure(context.Background(), 1, 3))
 	})
 
 	t.Run("MarkUsed", func(t *testing.T) {
@@ -78,7 +79,7 @@ func TestUserOTPRepository(t *testing.T) {
 		mock.ExpectBegin()
 		expectNotifierUpdate(mock, "user_otps").WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		require.NoError(t, repo.MarkUsed(1))
+		require.NoError(t, repo.MarkUsed(context.Background(), 1))
 	})
 }
 
@@ -91,7 +92,7 @@ func TestUserOTPRepository_MarkUsed_AlreadyUsed(t *testing.T) {
 	mock.ExpectExec(`UPDATE "user_otps" SET "used"=\$1 WHERE user_otp_id = \$2 AND used = false`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
-	err := repo.MarkUsed(1)
+	err := repo.MarkUsed(context.Background(), 1)
 	require.ErrorIs(t, err, ErrOTPAlreadyUsed)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
@@ -103,7 +104,7 @@ func TestUserOTPRepository_FindValid_BindsUser(t *testing.T) {
 	mock.ExpectQuery(`WHERE user_id = \$1 AND channel = \$2 AND recipient = \$3 AND used = false`).
 		WithArgs(int64(42), "sms", "+15551234567", sqlmock.AnyArg(), 1).
 		WillReturnRows(userOTPRows())
-	record, err := repo.FindValid(42, "sms", "+15551234567")
+	record, err := repo.FindValid(context.Background(), 42, "sms", "+15551234567")
 	require.NoError(t, err)
 	require.NotNil(t, record)
 	assert.NoError(t, mock.ExpectationsWereMet())

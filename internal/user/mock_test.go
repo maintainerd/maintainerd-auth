@@ -157,32 +157,32 @@ func (m *mockUserOTPRepo) Create(_ context.Context, e *notifier.UserOTP) (*notif
 func (m *mockUserOTPRepo) CreateOrUpdate(_ context.Context, e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	return e, nil
 }
-func (m *mockUserOTPRepo) FindValid(userID int64, channel, recipient string) (*notifier.UserOTP, error) {
+func (m *mockUserOTPRepo) FindValid(_ context.Context, userID int64, channel, recipient string) (*notifier.UserOTP, error) {
 	m.gotUserID = userID
 	if m.findValidFn != nil {
 		return m.findValidFn(channel, recipient)
 	}
 	return nil, nil
 }
-func (m *mockUserOTPRepo) FindValidByUserAndChannel(userID int64, channel string) (*notifier.UserOTP, error) {
+func (m *mockUserOTPRepo) FindValidByUserAndChannel(_ context.Context, userID int64, channel string) (*notifier.UserOTP, error) {
 	if m.findValidByUserFn != nil {
 		return m.findValidByUserFn(userID, channel)
 	}
 	return nil, nil
 }
-func (m *mockUserOTPRepo) RecordFailure(id int64, maxAttempts int) error {
+func (m *mockUserOTPRepo) RecordFailure(_ context.Context, id int64, maxAttempts int) error {
 	if m.recordFailFn != nil {
 		return m.recordFailFn(id, maxAttempts)
 	}
 	return nil
 }
-func (m *mockUserOTPRepo) MarkUsed(id int64) error {
+func (m *mockUserOTPRepo) MarkUsed(_ context.Context, id int64) error {
 	if m.markUsedFn != nil {
 		return m.markUsedFn(id)
 	}
 	return nil
 }
-func (m *mockUserOTPRepo) DeleteExpired(time.Time) (int64, error) { return 0, nil }
+func (m *mockUserOTPRepo) DeleteExpired(context.Context, time.Time) (int64, error) { return 0, nil }
 
 type mockUserRepo struct {
 	findByUUIDIncludingDeletedFn func(uuid.UUID) (*User, error)

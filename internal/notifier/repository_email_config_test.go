@@ -1,6 +1,7 @@
 package notifier
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -24,13 +25,13 @@ func TestEmailConfigRepository(t *testing.T) {
 		expectNotifierSelect(mock, "email_config").WillReturnError(errors.New("db down"))
 		repo := NewEmailConfigRepository(db)
 
-		got, err := repo.FindByTenantID(testTenantID)
+		got, err := repo.FindByTenantID(context.Background(), testTenantID)
 		require.NoError(t, err)
 		require.NotNil(t, got)
-		got, err = repo.FindByTenantID(testTenantID)
+		got, err = repo.FindByTenantID(context.Background(), testTenantID)
 		require.NoError(t, err)
 		assert.Nil(t, got)
-		got, err = repo.FindByTenantID(testTenantID)
+		got, err = repo.FindByTenantID(context.Background(), testTenantID)
 		require.Error(t, err)
 		assert.Nil(t, got)
 		assertNotifierExpectationsMet(t, mock)

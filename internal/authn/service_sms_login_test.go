@@ -69,7 +69,7 @@ func (m *mockSMSOtpRepo) DeleteByID(id any) error                            { r
 func (m *mockSMSOtpRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*notifier.PaginationResult[notifier.UserOTP], error) {
 	return nil, nil
 }
-func (m *mockSMSOtpRepo) FindValid(userID int64, channel, recipient string) (*notifier.UserOTP, error) {
+func (m *mockSMSOtpRepo) FindValid(_ context.Context, userID int64, channel, recipient string) (*notifier.UserOTP, error) {
 	if m.findValidFn != nil {
 		return m.findValidFn(userID, channel, recipient)
 	}
@@ -78,22 +78,24 @@ func (m *mockSMSOtpRepo) FindValid(userID int64, channel, recipient string) (*no
 	}
 	return nil, nil
 }
-func (m *mockSMSOtpRepo) FindValidByUserAndChannel(int64, string) (*notifier.UserOTP, error) {
+func (m *mockSMSOtpRepo) FindValidByUserAndChannel(context.Context, int64, string) (*notifier.UserOTP, error) {
 	return nil, nil
 }
-func (m *mockSMSOtpRepo) RecordFailure(id int64, maxAttempts int) error {
+func (m *mockSMSOtpRepo) RecordFailure(_ context.Context, id int64, maxAttempts int) error {
 	if m.recordFailureFn != nil {
 		return m.recordFailureFn(id, maxAttempts)
 	}
 	return nil
 }
-func (m *mockSMSOtpRepo) MarkUsed(id int64) error {
+func (m *mockSMSOtpRepo) MarkUsed(_ context.Context, id int64) error {
 	if m.markUsedFn != nil {
 		return m.markUsedFn(id)
 	}
 	return nil
 }
-func (m *mockSMSOtpRepo) DeleteExpired(before time.Time) (int64, error) { return 0, nil }
+func (m *mockSMSOtpRepo) DeleteExpired(_ context.Context, before time.Time) (int64, error) {
+	return 0, nil
+}
 
 // ---------------------------------------------------------------------------
 // TestSendOTP

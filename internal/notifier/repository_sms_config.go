@@ -1,6 +1,7 @@
 package notifier
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -12,7 +13,7 @@ import (
 type SMSConfigRepository interface {
 	BaseRepositoryMethods[SMSConfig]
 	WithTx(tx *gorm.DB) SMSConfigRepository
-	FindByTenantID(tenantID int64) (*SMSConfig, error)
+	FindByTenantID(ctx context.Context, tenantID int64) (*SMSConfig, error)
 }
 
 type smsConfigRepository struct {
@@ -36,9 +37,9 @@ func (r *smsConfigRepository) WithTx(tx *gorm.DB) SMSConfigRepository {
 
 // FindByTenantID retrieves the single sms_config record for a tenant. Returns
 // nil, nil when no record exists.
-func (r *smsConfigRepository) FindByTenantID(tenantID int64) (*SMSConfig, error) {
+func (r *smsConfigRepository) FindByTenantID(ctx context.Context, tenantID int64) (*SMSConfig, error) {
 	var config SMSConfig
-	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&config).Error
+	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).First(&config).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

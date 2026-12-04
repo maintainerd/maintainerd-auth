@@ -1694,16 +1694,16 @@ type mockSMSOtpRepo struct {
 }
 
 func (m *mockSMSOtpRepo) WithTx(*gorm.DB) notifier.UserOTPRepository { return m }
-func (m *mockSMSOtpRepo) FindValid(userID int64, channel, recipient string) (*notifier.UserOTP, error) {
+func (m *mockSMSOtpRepo) FindValid(_ context.Context, userID int64, channel, recipient string) (*notifier.UserOTP, error) {
 	m.gotUserID, m.gotChannel = userID, channel
 	return m.findValid, m.findValidErr
 }
-func (m *mockSMSOtpRepo) FindValidByUserAndChannel(int64, string) (*notifier.UserOTP, error) {
+func (m *mockSMSOtpRepo) FindValidByUserAndChannel(context.Context, int64, string) (*notifier.UserOTP, error) {
 	return m.findValid, m.findValidErr
 }
-func (m *mockSMSOtpRepo) RecordFailure(int64, int) error         { return m.recordFailErr }
-func (m *mockSMSOtpRepo) MarkUsed(int64) error                   { return m.markUsedErr }
-func (m *mockSMSOtpRepo) DeleteExpired(time.Time) (int64, error) { return 0, nil }
+func (m *mockSMSOtpRepo) RecordFailure(context.Context, int64, int) error                          { return m.recordFailErr }
+func (m *mockSMSOtpRepo) MarkUsed(context.Context, int64) error                   { return m.markUsedErr }
+func (m *mockSMSOtpRepo) DeleteExpired(context.Context, time.Time) (int64, error) { return 0, nil }
 
 type mockMFAPhoneRepo struct {
 	mockBaseRepositoryMethods[UserMFAPhone]

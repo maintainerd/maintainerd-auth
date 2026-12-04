@@ -3,6 +3,7 @@
 package repository_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -40,7 +41,7 @@ func TestUserOTP_LookupIsBoundToUserPurposeAndLifetime(t *testing.T) {
 	insertOTP(t, a.user, "sms_login", "+15555550143", later)         // another purpose
 	insertOTP(t, b.user, "email", "shared@example.test", later)      // another user
 
-	got, err := repo.FindValid(a.user, "sms", phone)
+	got, err := repo.FindValid(context.Background(), a.user, "sms", phone)
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, live, got.UserOTPID, "only the live code matches")
@@ -54,15 +55,15 @@ func TestUserOTP_LookupIsBoundToUserPurposeAndLifetime(t *testing.T) {
 		"another recipient":       {a.user, "sms", "+15555550199"},
 		"MFA code used for login": {a.user, "sms_login", phone},
 	} {
-		got, err := repo.FindValid(q.user, q.channel, q.recipient)
+		got, err := repo.FindValid(context.Background(), q.user, q.channel, q.recipient)
 		require.NoError(t, err, name)
 		assert.Nil(t, got, name)
 	}
 
 	t.Run("single use", func(t *testing.T) {
-		require.NoError(t, repo.MarkUsed(live))
-		assert.True(t, errors.Is(repo.MarkUsed(live), notifier.ErrOTPAlreadyUsed), "a second consume loses")
-		got, err := repo.FindValid(a.user, "sms", phone)
+		require.NoError(t, repo.MarkUsed(context.Background(), live))
+		assert.True(t, errors.Is(repo.MarkUsed(context.Background(), live), notifier.ErrOTPAlreadyUsed), "a second consume loses")
+		got, err := repo.FindValid(context.Background(), a.user, "sms", phone)
 		require.NoError(t, err)
 		assert.Nil(t, got, "a used code is never found again")
 	})
@@ -70,9 +71,9 @@ func TestUserOTP_LookupIsBoundToUserPurposeAndLifetime(t *testing.T) {
 	t.Run("wrong attempts burn the code at the limit", func(t *testing.T) {
 		id := insertOTP(t, a.user, "email", "a@example.test", later)
 		for i := 0; i < 3; i++ {
-			require.NoError(t, repo.RecordFailure(id, 3))
+			require.NoError(t, repo.RecordFailure(context.Background(), id, 3))
 		}
-		got, err := repo.FindValid(a.user, "email", "a@example.test")
+		got, err := repo.FindValid(context.Background(), a.user, "email", "a@example.test")
 		require.NoError(t, err)
 		assert.Nil(t, got, "the third failure spends the code, so the right code is refused after it")
 	})

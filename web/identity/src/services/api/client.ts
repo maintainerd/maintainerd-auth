@@ -51,7 +51,8 @@ function parseRetryAfter(headerValue: unknown): number | undefined {
 }
 
 // Create axios instance with default configuration
-const axiosInstance = axios.create({
+// Exported for the interceptor tests only; call sites use get/post/put/patch below.
+export const axiosInstance = axios.create({
   baseURL: API_CONFIG.BASE_URL,
   timeout: API_CONFIG.TIMEOUT,
   headers: API_CONFIG.HEADERS,

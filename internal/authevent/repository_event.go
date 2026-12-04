@@ -139,9 +139,15 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 		query = query.Where("created_at <= ?", *filter.DateTo)
 	}
 
-	// No caller-chosen ORDER BY: keyset pages by auth_event_id DESC (newest
-	// first, as created_at DESC was), and any other leading sort made the
-	// cursor skip or repeat rows (DAT-011). sort_by/sort_order are ignored here.
+	// No caller-chosen ORDER BY: any other leading sort made pages skip or
+	// repeat rows (DAT-011). sort_by/sort_order are ignored here.
+
+	if filter.Cursor == nil {
+		// Page mode, which the console and gRPC use: OFFSET by page, newest
+		// first. created_at leads so idx_auth_events_tenant_created serves the
+		// sort; auth_event_id breaks ties so no row is repeated or skipped.
+		return database.PaginateQuery[AuthEvent](query.Order("created_at DESC, auth_event_id DESC"), filter.Page, filter.Limit)
+	}
 
 	// Exact, TENANT-SCOPED total, counted before keyset pagination adds its
 	// cursor/limit conditions (Count-then-paginate is GORM-safe, mirroring
@@ -153,11 +159,7 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 		return nil, err
 	}
 
-	afterID := int64(0)
-	if filter.Cursor != nil {
-		afterID = *filter.Cursor
-	}
-	rows, nextCursor, err := database.PaginateKeyset[AuthEvent](query, afterID, filter.Limit, "auth_event_id", func(e AuthEvent) int64 { return e.AuthEventID })
+	rows, nextCursor, err := database.PaginateKeyset[AuthEvent](query, *filter.Cursor, filter.Limit, "auth_event_id", func(e AuthEvent) int64 { return e.AuthEventID })
 	if err != nil {
 		return nil, err
 	}

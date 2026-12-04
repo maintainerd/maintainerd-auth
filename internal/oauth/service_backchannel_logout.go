@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -98,7 +97,7 @@ WHERE c.backchannel_logout_uri IS NOT NULL AND c.backchannel_logout_uri <> ''
   AND c.status = 'active' AND c.deleted_at IS NULL`
 
 func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, arg any) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth.backchannel_logout.notify")
+	_, span := tracer.Start(ctx, "oauth.backchannel_logout.notify")
 	defer span.End()
 
 	if n == nil || n.db == nil {

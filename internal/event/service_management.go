@@ -11,7 +11,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -51,7 +50,7 @@ func NewEventRouteService(db *gorm.DB, eventRouteRepo EventRouteRepository, even
 }
 
 func (s *eventRouteServiceImpl) ListByTenant(ctx context.Context, tenantID int64) ([]EventRouteServiceResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "eventRoute.list")
+	_, span := tracer.Start(ctx, "eventRoute.list")
 	defer span.End()
 
 	routes, err := s.eventRouteRepo.FindByTenantID(tenantID)
@@ -109,7 +108,7 @@ func (s *eventRouteServiceImpl) GetByUUID(ctx context.Context, tenantID int64, e
 }
 
 func (s *eventRouteServiceImpl) Create(ctx context.Context, tenantID int64, eventTypeUUID string) (*EventRouteServiceResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "eventRoute.create")
+	ctx, span := tracer.Start(ctx, "eventRoute.create")
 	defer span.End()
 
 	et, err := s.eventTypeRepo.FindByUUID(eventTypeUUID)
@@ -157,7 +156,7 @@ func (s *eventRouteServiceImpl) Create(ctx context.Context, tenantID int64, even
 }
 
 func (s *eventRouteServiceImpl) Update(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID, enabled bool) (*EventRouteServiceResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "eventRoute.update")
+	ctx, span := tracer.Start(ctx, "eventRoute.update")
 	defer span.End()
 
 	route, err := s.eventRouteRepo.FindByUUID(eventRouteUUID)
@@ -199,7 +198,7 @@ func (s *eventRouteServiceImpl) Update(ctx context.Context, tenantID int64, even
 }
 
 func (s *eventRouteServiceImpl) Delete(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "eventRoute.delete")
+	ctx, span := tracer.Start(ctx, "eventRoute.delete")
 	defer span.End()
 
 	route, err := s.eventRouteRepo.FindByUUID(eventRouteUUID)

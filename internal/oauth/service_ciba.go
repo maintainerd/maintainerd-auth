@@ -15,7 +15,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -96,7 +95,7 @@ func NewOAuthCIBAService(
 
 // Initiate implements OAuthCIBAService.
 func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO, creds OAuthClientCredentials) (*OAuthCIBAResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_ciba.initiate")
+	ctx, span := tracer.Start(ctx, "oauth_ciba.initiate")
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 
@@ -229,7 +228,7 @@ func (s *oauthCIBAService) DescribeRequest(_ context.Context, authReqID string, 
 
 // ApproveRequest implements OAuthCIBAService.
 func (s *oauthCIBAService) ApproveRequest(ctx context.Context, authReqID string, userID int64, tenantID int64) *apperror.OAuthError {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_ciba.approve_request")
+	ctx, span := tracer.Start(ctx, "oauth_ciba.approve_request")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -279,7 +278,7 @@ func (s *oauthCIBAService) ApproveRequest(ctx context.Context, authReqID string,
 
 // DenyRequest implements OAuthCIBAService.
 func (s *oauthCIBAService) DenyRequest(ctx context.Context, authReqID string, userID int64, tenantID int64) *apperror.OAuthError {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_ciba.deny_request")
+	ctx, span := tracer.Start(ctx, "oauth_ciba.deny_request")
 	defer span.End()
 
 	hash := crypto.HashAuthorizationCode(authReqID)
@@ -325,7 +324,7 @@ func (s *oauthCIBAService) DenyRequest(ctx context.Context, authReqID string, us
 
 // ExchangeToken implements OAuthCIBAService (poll mode).
 func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBATokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_ciba.exchange_token")
+	ctx, span := tracer.Start(ctx, "oauth_ciba.exchange_token")
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 

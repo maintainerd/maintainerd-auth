@@ -30,7 +30,6 @@ import (
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/hotp"
 	"github.com/pquerna/otp/totp"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/crypto/bcrypt"
@@ -253,7 +252,7 @@ func NewMFAService(
 // BeginTOTPEnrollment generates a new TOTP secret and stores it as pending
 // (not yet enabled). The user must call FinishTOTPEnrollment with a valid code.
 func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TOTPEnrollResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.begin_totp_enrollment")
+	ctx, span := tracer.Start(ctx, "mfa.begin_totp_enrollment")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -337,7 +336,7 @@ func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TO
 // set up their authenticator app, enables TOTP, and returns a fresh set of
 // backup codes.
 func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, code string) ([]string, error) {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.finish_totp_enrollment")
+	ctx, span := tracer.Start(ctx, "mfa.finish_totp_enrollment")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -420,7 +419,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 
 // VerifyTOTP validates a TOTP code for an already-enrolled user.
 func (s *mfaService) VerifyTOTP(ctx context.Context, userID int64, code string) (bool, error) {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.verify_totp")
+	_, span := tracer.Start(ctx, "mfa.verify_totp")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -498,7 +497,7 @@ func validateTOTPAndStep(passcode, secret string, at time.Time, digits otp.Digit
 
 // DisableTOTP removes TOTP enrollment and clears all backup codes.
 func (s *mfaService) DisableTOTP(ctx context.Context, userID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.disable_totp")
+	ctx, span := tracer.Start(ctx, "mfa.disable_totp")
 	defer span.End()
 
 	if err := s.mfaTotpRepo.Disable(userID); err != nil {
@@ -576,7 +575,7 @@ func isRedeemableBackupCodeHash(hash string) bool {
 
 // RegenerateBackupCodes issues a fresh set of backup codes, replacing all existing ones.
 func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([]string, error) {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.regenerate_backup_codes")
+	ctx, span := tracer.Start(ctx, "mfa.regenerate_backup_codes")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -858,7 +857,7 @@ func (s *mfaService) StepUpTTLSeconds(ctx context.Context, userID int64) int64 {
 
 // AdminResetMFA clears all MFA factors for the target user identified by UUID.
 func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, actorUserID int64, tenantID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.admin_reset")
+	ctx, span := tracer.Start(ctx, "mfa.admin_reset")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("target_user.uuid", targetUserUUID),
@@ -947,7 +946,7 @@ const (
 // leaving a registered passkey intact. After removing the factor it reconciles
 // recovery state so the account is left clean when no primary factor remains.
 func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, method string, actorUserID int64, tenantID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.admin_reset_method")
+	ctx, span := tracer.Start(ctx, "mfa.admin_reset_method")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("target_user.uuid", targetUserUUID),
@@ -1038,7 +1037,7 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 // account it touches (the handler derives userID from the session), so a user can
 // never reset another account's MFA.
 func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.self_reset")
+	ctx, span := tracer.Start(ctx, "mfa.self_reset")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -1102,7 +1101,7 @@ func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
 // a step-up authentication flow. The client must complete one of the
 // allowedMethods then call VerifyStepUp.
 func (s *mfaService) IssueStepUpChallenge(ctx context.Context, userUUID string, allowedMethods []string) (*StepUpChallengeResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.issue_step_up_challenge")
+	ctx, span := tracer.Start(ctx, "mfa.issue_step_up_challenge")
 	defer span.End()
 
 	user, err := s.userRepo.FindByUUID(userUUID)
@@ -1132,7 +1131,7 @@ func (s *mfaService) IssueStepUpChallenge(ctx context.Context, userUUID string, 
 }
 
 func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.send_step_up_sms")
+	ctx, span := tracer.Start(ctx, "mfa.send_step_up_sms")
 	defer span.End()
 
 	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
@@ -1191,7 +1190,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 }
 
 func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.enroll_sms")
+	ctx, span := tracer.Start(ctx, "mfa.enroll_sms")
 	defer span.End()
 
 	if phone == "" {
@@ -1276,7 +1275,7 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 }
 
 func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code string) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.verify_sms")
+	ctx, span := tracer.Start(ctx, "mfa.verify_sms")
 	defer span.End()
 
 	record, err := s.mfaPhoneRepo.FindByUserID(userID)
@@ -1326,7 +1325,7 @@ func (s *mfaService) DisableSMS(ctx context.Context, userID int64) error {
 }
 
 func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.send_step_up_email_otp")
+	ctx, span := tracer.Start(ctx, "mfa.send_step_up_email_otp")
 	defer span.End()
 
 	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
@@ -1395,7 +1394,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 }
 
 func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr string) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.enroll_email_otp")
+	ctx, span := tracer.Start(ctx, "mfa.enroll_email_otp")
 	defer span.End()
 
 	if emailAddr == "" {
@@ -1476,7 +1475,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 }
 
 func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr, code string) error {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.verify_email_otp")
+	ctx, span := tracer.Start(ctx, "mfa.verify_email_otp")
 	defer span.End()
 
 	record, err := s.emailOTPRepo.FindByUserID(userID)
@@ -1553,7 +1552,7 @@ func (s *mfaService) ensureMFAFlag(ctx context.Context, userID int64) {
 // MFA factor, then issues a new access token with acr=2 and the appropriate
 // amr claims.
 func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDTO, userID int64) (*StepUpVerifyResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "mfa.verify_step_up")
+	ctx, span := tracer.Start(ctx, "mfa.verify_step_up")
 	defer span.End()
 
 	// Validate the challenge token.

@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"gorm.io/datatypes"
@@ -70,7 +69,7 @@ func NewManagementAuditLogger(repo ManagementAuditLogRepository) ManagementAudit
 }
 
 func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
-	_, span := otel.Tracer("service").Start(ctx, "auditlog.log")
+	ctx, span := tracer.Start(ctx, "auditlog.log")
 	defer span.End()
 
 	if entry.Outcome == "" {

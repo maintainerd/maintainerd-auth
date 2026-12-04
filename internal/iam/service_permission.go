@@ -9,7 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -97,7 +96,7 @@ func NewPermissionService(
 }
 
 func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGetFilter) (*PermissionServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "permission.list")
+	_, span := tracer.Start(ctx, "permission.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 	var apiID *int64
@@ -174,7 +173,7 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 }
 
 func (s *permissionService) GetByUUID(ctx context.Context, permissionUUID uuid.UUID, tenantID int64) (*PermissionServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "permission.get")
+	_, span := tracer.Start(ctx, "permission.get")
 	defer span.End()
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	permission, err := s.permissionRepo.FindByUUIDAndTenantID(permissionUUID, tenantID)
@@ -191,7 +190,7 @@ func (s *permissionService) GetByUUID(ctx context.Context, permissionUUID uuid.U
 }
 
 func (s *permissionService) Create(ctx context.Context, tenantID int64, name string, description string, status string, isSystem bool, apiUUID string) (*PermissionServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "permission.create")
+	ctx, span := tracer.Start(ctx, "permission.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 	var createdPermission *Permission
@@ -276,7 +275,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 }
 
 func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID, tenantID int64, name string, description string, status string) (*PermissionServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "permission.update")
+	ctx, span := tracer.Start(ctx, "permission.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPermission *Permission
@@ -365,7 +364,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 }
 
 func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.UUID, tenantID int64, status string) (*PermissionServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "permission.setStatus")
+	ctx, span := tracer.Start(ctx, "permission.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPermission *Permission
@@ -416,7 +415,7 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 }
 
 func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uuid.UUID, tenantID int64) (*PermissionServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "permission.delete")
+	ctx, span := tracer.Start(ctx, "permission.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	// Get permission and validate tenant ownership

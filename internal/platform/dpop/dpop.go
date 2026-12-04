@@ -83,7 +83,7 @@ func ValidateProof(
 	accessTokenHash string,
 	store JTIStore,
 ) (*Claims, error) {
-	_, span := otel.Tracer("dpop").Start(ctx, "dpop.validate_proof")
+	ctx, span := otel.Tracer("dpop").Start(ctx, "dpop.validate_proof")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("http.method", method),

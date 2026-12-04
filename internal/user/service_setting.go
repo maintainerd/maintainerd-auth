@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -55,7 +54,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 	userUUID uuid.UUID,
 	timezone, preferredLanguage, locale *string,
 ) (*UserSettingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user_setting.create_or_update")
+	ctx, span := tracer.Start(ctx, "user_setting.create_or_update")
 	defer span.End()
 	span.SetAttributes(attribute.String("user_uuid", userUUID.String()))
 
@@ -132,7 +131,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 }
 
 func (s *userSettingService) GetByUUID(ctx context.Context, userSettingUUID uuid.UUID, userID int64) (*UserSettingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user_setting.get_by_uuid")
+	_, span := tracer.Start(ctx, "user_setting.get_by_uuid")
 	defer span.End()
 	span.SetAttributes(attribute.String("user_setting_uuid", userSettingUUID.String()))
 
@@ -152,7 +151,7 @@ func (s *userSettingService) GetByUUID(ctx context.Context, userSettingUUID uuid
 }
 
 func (s *userSettingService) GetByUserUUID(ctx context.Context, userUUID uuid.UUID) (*UserSettingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user_setting.get_by_user_uuid")
+	_, span := tracer.Start(ctx, "user_setting.get_by_user_uuid")
 	defer span.End()
 	span.SetAttributes(attribute.String("user_uuid", userUUID.String()))
 
@@ -174,7 +173,7 @@ func (s *userSettingService) GetByUserUUID(ctx context.Context, userUUID uuid.UU
 }
 
 func (s *userSettingService) DeleteByUUID(ctx context.Context, userSettingUUID uuid.UUID, userID int64) (*UserSettingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user_setting.delete_by_uuid")
+	_, span := tracer.Start(ctx, "user_setting.delete_by_uuid")
 	defer span.End()
 	span.SetAttributes(attribute.String("user_setting_uuid", userSettingUUID.String()))
 

@@ -409,3 +409,98 @@ func delegatesTenantAccess(fn *ast.FuncDecl) bool {
 	})
 	return found
 }
+
+// R13 (ARC-008): spans nest. A span started from a function's ctx parameter
+// keeps the derived ctx (`ctx, span := tracer.Start(ctx, …)`) whenever ctx is
+// read again in that function; `_, span :=` there leaves every later span and
+// query without a parent. Domain packages name their tracer after the package,
+// never the shared "service".
+func TestSpansKeepTheirContext(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Tracer" && len(call.Args) == 1 {
+				if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Value == `"service"` {
+					got[f.path+`: otel.Tracer("service")`] = true
+				}
+			}
+			return true
+		})
+		for _, d := range f.ast.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			params := map[string]bool{}
+			for _, fld := range fn.Type.Params.List {
+				for _, n := range fld.Names {
+					params[n.Name] = true
+				}
+			}
+			for _, st := range fn.Body.List {
+				as, ok := st.(*ast.AssignStmt)
+				if !ok || len(as.Lhs) != 2 || len(as.Rhs) != 1 {
+					continue
+				}
+				if blank, ok := as.Lhs[0].(*ast.Ident); !ok || blank.Name != "_" {
+					continue
+				}
+				call, ok := as.Rhs[0].(*ast.CallExpr)
+				if !ok || len(call.Args) == 0 {
+					continue
+				}
+				if sel, ok := call.Fun.(*ast.SelectorExpr); !ok || sel.Sel.Name != "Start" {
+					continue
+				}
+				arg, ok := call.Args[0].(*ast.Ident)
+				if ok && params[arg.Name] && readAfter(fn.Body, as.End(), arg.Name) {
+					got[f.path+": "+fn.Name.Name+" drops its span's ctx"] = true
+				}
+			}
+		}
+	}
+	ratchet(t, "R13 spans keep their ctx", got, nil)
+}
+
+// readAfter reports whether name is read in body after pos. Assignments to it
+// and closures with their own parameter of that name do not count.
+func readAfter(body *ast.BlockStmt, pos token.Pos, name string) bool {
+	found := false
+	var visit func(n ast.Node) bool
+	visit = func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		switch x := n.(type) {
+		case *ast.FuncLit:
+			for _, fld := range x.Type.Params.List {
+				for _, pn := range fld.Names {
+					if pn.Name == name {
+						return false
+					}
+				}
+			}
+		case *ast.AssignStmt:
+			for _, l := range x.Lhs {
+				if _, ok := l.(*ast.Ident); !ok {
+					ast.Inspect(l, visit)
+				}
+			}
+			for _, r := range x.Rhs {
+				ast.Inspect(r, visit)
+			}
+			return false
+		case *ast.Ident:
+			if x.Pos() > pos && x.Name == name {
+				found = true
+			}
+		}
+		return true
+	}
+	ast.Inspect(body, visit)
+	return found
+}

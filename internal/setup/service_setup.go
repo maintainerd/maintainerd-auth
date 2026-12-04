@@ -17,7 +17,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -111,7 +110,7 @@ func NewSetupService(
 }
 
 func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "setup.getStatus")
+	_, span := tracer.Start(ctx, "setup.getStatus")
 	defer span.End()
 
 	// Check if tenant exists. Public endpoint: an EXISTS, never the whole table (DAT-011).
@@ -159,7 +158,7 @@ func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponse
 }
 
 func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequestDTO) (*CreateTenantResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "setup.createTenant")
+	ctx, span := tracer.Start(ctx, "setup.createTenant")
 	defer span.End()
 
 	if err := s.ensureSetupOpen(); err != nil {
@@ -258,7 +257,7 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 }
 
 func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDTO) (*CreateAdminResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "setup.createAdmin")
+	ctx, span := tracer.Start(ctx, "setup.createAdmin")
 	defer span.End()
 
 	if err := s.ensureSetupOpen(); err != nil {
@@ -501,7 +500,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 // Helper function to get string value from pointer
 
 func (s *setupService) RegisterControlService(ctx context.Context, req RegisterControlServiceRequestDTO) (*RegisterControlServiceResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "setup.registerControlService")
+	ctx, span := tracer.Start(ctx, "setup.registerControlService")
 	defer span.End()
 
 	if err := s.ensureSetupOpen(); err != nil {
@@ -618,7 +617,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 }
 
 func (s *setupService) CompleteSetup(ctx context.Context) (*CompleteSetupResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "setup.complete")
+	ctx, span := tracer.Start(ctx, "setup.complete")
 	defer span.End()
 
 	status, err := s.GetSetupStatus(ctx)

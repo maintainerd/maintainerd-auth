@@ -19,7 +19,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -108,7 +107,7 @@ func (s *inviteService) send(
 	callbackURL *string,
 	memberRole *string,
 ) (*Invite, error) {
-	_, span := otel.Tracer("service").Start(ctx, "invite.send")
+	ctx, span := tracer.Start(ctx, "invite.send")
 	defer span.End()
 
 	var invite *Invite
@@ -288,7 +287,7 @@ func (s *inviteService) ResendInvite(
 	inviteUUID uuid.UUID,
 	tenantID int64,
 ) (*Invite, error) {
-	_, span := otel.Tracer("service").Start(ctx, "invite.resend")
+	ctx, span := tracer.Start(ctx, "invite.resend")
 	defer span.End()
 
 	existing, err := s.inviteRepo.FindByUUIDAndTenantID(inviteUUID, tenantID)
@@ -430,7 +429,7 @@ func (s *inviteService) sendInviteEmail(ctx context.Context, tenantID int64, to,
 
 // ListInvites returns all invitations for a tenant (admin view).
 func (s *inviteService) ListInvites(ctx context.Context, tenantID int64) ([]Invite, error) {
-	_, span := otel.Tracer("service").Start(ctx, "invite.list")
+	_, span := tracer.Start(ctx, "invite.list")
 	defer span.End()
 	return s.inviteRepo.FindAllByTenantID(tenantID)
 }
@@ -449,7 +448,7 @@ func (s *inviteService) GetByUUID(ctx context.Context, inviteUUID uuid.UUID, ten
 // RevokeInvite marks a pending invitation as revoked. Scoped to the tenant so an
 // admin can only revoke invites belonging to their own tenant.
 func (s *inviteService) RevokeInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "invite.revoke")
+	_, span := tracer.Start(ctx, "invite.revoke")
 	defer span.End()
 
 	existing, err := s.inviteRepo.FindByUUIDAndTenantID(inviteUUID, tenantID)
@@ -484,7 +483,7 @@ func (s *inviteService) RevokeInvite(ctx context.Context, inviteUUID uuid.UUID, 
 }
 
 func (s *inviteService) GetByToken(ctx context.Context, inviteToken string) (*Invite, error) {
-	_, span := otel.Tracer("service").Start(ctx, "invite.get_by_token")
+	_, span := tracer.Start(ctx, "invite.get_by_token")
 	defer span.End()
 	invite, err := s.inviteRepo.FindByToken(inviteToken)
 	if err != nil {

@@ -11,7 +11,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -95,7 +94,7 @@ func NewResetPasswordService(
 var resetHashPasswordWithPolicy = security.HashPasswordWithPolicy
 
 func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPassword string, clientID, tenantID *string) (*ResetPasswordResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "password.reset")
+	ctx, span := tracer.Start(ctx, "password.reset")
 	defer span.End()
 
 	var user *User

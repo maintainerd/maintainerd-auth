@@ -8,7 +8,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -37,7 +36,7 @@ func (s *roleService) DetachPolicy(ctx context.Context, roleUUID, policyUUID uui
 }
 
 func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID uuid.UUID, tenantID, actorUserID int64, attach bool) error {
-	_, span := otel.Tracer("service").Start(ctx, "role.changePolicy")
+	ctx, span := tracer.Start(ctx, "role.changePolicy")
 	defer span.End()
 	if s.policyRepo == nil || s.rolePolicyRepo == nil {
 		return apperror.NewInternal("role policies are not wired", nil)
@@ -111,7 +110,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 // ListPolicies lists the policies attached to a role. The role must belong to
 // tenantID; another tenant's role reads as not found (MTN-020).
 func (s *roleService) ListPolicies(ctx context.Context, roleUUID uuid.UUID, tenantID int64) ([]PolicyServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.listPolicies")
+	_, span := tracer.Start(ctx, "role.listPolicies")
 	defer span.End()
 	if s.rolePolicyRepo == nil {
 		return nil, apperror.NewInternal("role policies are not wired", nil)
@@ -142,7 +141,7 @@ func (s *roleService) ListPolicies(ctx context.Context, roleUUID uuid.UUID, tena
 
 // ListRolesByPolicy lists the roles a policy of tenantID is attached to.
 func (s *roleService) ListRolesByPolicy(ctx context.Context, policyUUID uuid.UUID, tenantID int64) ([]RoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.listByPolicy")
+	_, span := tracer.Start(ctx, "role.listByPolicy")
 	defer span.End()
 	if s.policyRepo == nil || s.rolePolicyRepo == nil {
 		return nil, apperror.NewInternal("role policies are not wired", nil)

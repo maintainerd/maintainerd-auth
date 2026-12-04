@@ -108,7 +108,7 @@ func (r *BackgroundRetrier) loop() {
 }
 
 func (r *BackgroundRetrier) processRetries(ctx context.Context) {
-	_, span := otel.Tracer("retrier").Start(ctx, "retrier.process")
+	ctx, span := otel.Tracer("retrier").Start(ctx, "retrier.process")
 	defer span.End()
 
 	records, err := r.retryRepo.FindPendingRetries()

@@ -20,7 +20,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -501,7 +500,7 @@ func NewClientService(
 }
 
 func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) (*ClientServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.list")
+	_, span := tracer.Start(ctx, "client.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
@@ -564,7 +563,7 @@ func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) 
 }
 
 func (s *clientService) GetByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.get")
+	_, span := tracer.Start(ctx, "client.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -587,7 +586,7 @@ func (s *clientService) GetByUUID(ctx context.Context, ClientUUID uuid.UUID, ten
 }
 
 func (s *clientService) GetConfigByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) (datatypes.JSON, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.getConfig")
+	_, span := tracer.Start(ctx, "client.getConfig")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -625,7 +624,7 @@ func (s *clientService) resolveBrandingID(tx *gorm.DB, tenantID int64, brandingU
 }
 
 func (s *clientService) Create(ctx context.Context, tenantID int64, name string, displayName string, clientType string, domain string, config datatypes.JSON, status string, identityProviderUUID string, brandingUUID *uuid.UUID, allowRegistration bool, backchannelLogoutURI *string, frontchannelLogoutURI *string, backchannelLogoutSessionRequired *bool, dPoPRequired *bool, actor ClientActor, serviceUUID *string) (*ClientCreateServiceResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.create")
+	ctx, span := tracer.Start(ctx, "client.create")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", tenantID),
@@ -932,7 +931,7 @@ func (s *clientService) ensureClientIdentityProviderConnection(tx *gorm.DB, clie
 // hash valid for gracePeriodHours (0 = revoke immediately). Returns the new
 // plaintext secret exactly once — it cannot be retrieved again.
 func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, gracePeriodHours int) (string, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.rotateSecret")
+	ctx, span := tracer.Start(ctx, "client.rotateSecret")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", clientUUID.String()),
@@ -1107,7 +1106,7 @@ func assertClientSecretJWTHasKeyMaterial(c *Client, previousAuthMethod string) e
 var magicLinkDisabledByDefault = false
 
 func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, name string, displayName string, clientType string, domain string, config datatypes.JSON, status string, brandingUUID *uuid.UUID, allowRegistration *bool, allowMagicLink *bool, backchannelLogoutURI *string, frontchannelLogoutURI *string, backchannelLogoutSessionRequired *bool, dPoPRequired *bool, actor ClientActor, expectedUpdatedAt *time.Time, serviceUUID *string) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.update")
+	ctx, span := tracer.Start(ctx, "client.update")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -1315,7 +1314,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 }
 
 func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, status string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.setStatus")
+	ctx, span := tracer.Start(ctx, "client.setStatus")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -1401,7 +1400,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 }
 
 func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.delete")
+	ctx, span := tracer.Start(ctx, "client.delete")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -1512,7 +1511,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 }
 
 func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, uri string, uriType string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.createURI")
+	ctx, span := tracer.Start(ctx, "client.createURI")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -1635,7 +1634,7 @@ func validateClientURIWrite(c *Client, uriType, uri string) error {
 }
 
 func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, ClientURIUUID uuid.UUID, uri string, uriType string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.updateURI")
+	ctx, span := tracer.Start(ctx, "client.updateURI")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -1732,7 +1731,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 }
 
 func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, ClientURIUUID uuid.UUID, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.deleteURI")
+	ctx, span := tracer.Start(ctx, "client.deleteURI")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -1828,7 +1827,7 @@ var replaceableURITypes = []string{shared.ClientURITypeRedirect, shared.ClientUR
 // thing (TEN-022). One write, so a client save needs one step-up and cannot
 // leave the allowlist half-applied (UIX-003).
 func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, uris map[string][]string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.replaceURIs")
+	ctx, span := tracer.Start(ctx, "client.replaceURIs")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -1938,7 +1937,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 
 // GetConnections returns the identity provider connections enabled on a client.
 func (s *clientService) GetConnections(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientIdentityProviderServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.getConnections")
+	_, span := tracer.Start(ctx, "client.getConnections")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -1968,7 +1967,7 @@ func (s *clientService) GetConnections(ctx context.Context, ClientUUID uuid.UUID
 // client. Promoting the connection to default clears any existing default first
 // to satisfy the single-default-per-client constraint.
 func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, identityProviderUUID uuid.UUID, isDefault bool, enabled bool, displayOrder int, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.addConnection")
+	ctx, span := tracer.Start(ctx, "client.addConnection")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2078,7 +2077,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 // UpdateConnection changes the enabled/default/order fields of an existing
 // client→identity-provider connection.
 func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, isDefault *bool, enabled *bool, displayOrder *int, allowTokenExchange *bool, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.updateConnection")
+	ctx, span := tracer.Start(ctx, "client.updateConnection")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2198,7 +2197,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 // (system) provider connection cannot be removed so the in-house
 // username/password login always remains available.
 func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, connectionUUID uuid.UUID, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.removeConnection")
+	ctx, span := tracer.Start(ctx, "client.removeConnection")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2381,7 +2380,7 @@ func ToClientServiceDataResult(Client *Client) *ClientServiceDataResult {
 
 // Get APIs assigned to auth client
 func (s *clientService) GetClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID) ([]ClientAPIServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.getAPIs")
+	_, span := tracer.Start(ctx, "client.getAPIs")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2444,7 +2443,7 @@ func (s *clientService) GetClientAPIs(ctx context.Context, tenantID int64, Clien
 
 // Add APIs to auth client
 func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUIDs []uuid.UUID, actorUserUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "client.addAPIs")
+	ctx, span := tracer.Start(ctx, "client.addAPIs")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2521,7 +2520,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 
 // Remove API from auth client
 func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, actorUserUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "client.removeAPI")
+	ctx, span := tracer.Start(ctx, "client.removeAPI")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2564,7 +2563,7 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 
 // Get permissions for a specific API assigned to auth client
 func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "client.getAPIPermissions")
+	_, span := tracer.Start(ctx, "client.getAPIPermissions")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2617,7 +2616,7 @@ func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID in
 
 // Add permissions to a specific API for auth client
 func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUIDs []uuid.UUID, actorUserUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "client.addAPIPermissions")
+	ctx, span := tracer.Start(ctx, "client.addAPIPermissions")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2722,7 +2721,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 
 // Remove permission from a specific API for auth client
 func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUID uuid.UUID, actorUserUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "client.removeAPIPermission")
+	ctx, span := tracer.Start(ctx, "client.removeAPIPermission")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),

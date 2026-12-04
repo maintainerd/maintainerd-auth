@@ -92,7 +92,7 @@ func (c *Cache) userContextGen(ctx context.Context, sub string, tenant *authctx.
 // does not exist, cannot be deserialized, or was written under an older
 // generation (cache miss).
 func (c *Cache) GetUserContext(ctx context.Context, sub, clientID string) *authctx.UserContext {
-	_, span := otel.Tracer("cache").Start(ctx, "cache.get_user_context")
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.get_user_context")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client_id", clientID),
@@ -122,7 +122,7 @@ func (c *Cache) GetUserContext(ctx context.Context, sub, clientID string) *authc
 // invalidation landing between that load and this write is missed until the
 // TTL; reading the generation before the load needs a middleware API change.
 func (c *Cache) SetUserContext(ctx context.Context, sub, clientID string, uc *authctx.UserContext) {
-	_, span := otel.Tracer("cache").Start(ctx, "cache.set_user_context")
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.set_user_context")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client_id", clientID),
@@ -158,7 +158,7 @@ func jtiDenylistKey(jti string) string {
 // DenyJTI adds a JTI to the denylist with the given TTL.
 // Call this when an access token is explicitly revoked.
 func (c *Cache) DenyJTI(ctx context.Context, jti string, ttl time.Duration) error {
-	_, span := otel.Tracer("cache").Start(ctx, "cache.deny_jti")
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.deny_jti")
 	defer span.End()
 
 	if err := c.rdb.Set(ctx, jtiDenylistKey(jti), "1", ttl).Err(); err != nil {
@@ -173,7 +173,7 @@ func (c *Cache) DenyJTI(ctx context.Context, jti string, ttl time.Duration) erro
 // IsJTIDenied reports whether a JTI has been revoked. Returns false on Redis
 // errors so that a cache outage does not break token validation.
 func (c *Cache) IsJTIDenied(ctx context.Context, jti string) (bool, error) {
-	_, span := otel.Tracer("cache").Start(ctx, "cache.is_jti_denied")
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.is_jti_denied")
 	defer span.End()
 
 	result, err := c.rdb.Exists(ctx, jtiDenylistKey(jti)).Result()
@@ -227,7 +227,7 @@ func (c *Cache) GetRefreshReplay(ctx context.Context, jti string) (payload []byt
 
 // InvalidateUser removes the cached context for a specific user + client pair.
 func (c *Cache) InvalidateUser(ctx context.Context, sub, clientID string) {
-	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_user")
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_user")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client_id", clientID),
@@ -240,7 +240,7 @@ func (c *Cache) InvalidateUser(ctx context.Context, sub, clientID string) {
 // InvalidateUserAll invalidates every cached context of the given sub (across
 // all client IDs) by bumping the sub's generation.
 func (c *Cache) InvalidateUserAll(ctx context.Context, sub string) {
-	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_user_all")
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_user_all")
 	defer span.End()
 
 	c.bumpGeneration(ctx, userContextGenSubKey(sub))
@@ -250,7 +250,7 @@ func (c *Cache) InvalidateUserAll(ctx context.Context, sub string) {
 // InvalidateTenant invalidates every cached context of one tenant's users, for
 // a change that can affect any of them (a client, provider or tenant edit).
 func (c *Cache) InvalidateTenant(ctx context.Context, tenantID int64) {
-	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_tenant")
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_tenant")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -260,7 +260,7 @@ func (c *Cache) InvalidateTenant(ctx context.Context, tenantID int64) {
 
 // InvalidateAllUsers invalidates every user-context cache entry.
 func (c *Cache) InvalidateAllUsers(ctx context.Context) {
-	_, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_all_users")
+	ctx, span := otel.Tracer("cache").Start(ctx, "cache.invalidate_all_users")
 	defer span.End()
 
 	c.bumpGeneration(ctx, userContextGenAllKey())

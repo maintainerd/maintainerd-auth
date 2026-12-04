@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -165,7 +164,7 @@ func validateBrandingLayout(layout string) error {
 // Get retrieves the active branding for a tenant, falling back to the system
 // branding if no custom active record exists.
 func (s *brandingService) Get(ctx context.Context, tenantID int64) (*BrandingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "branding.get")
+	_, span := tracer.Start(ctx, "branding.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -184,7 +183,7 @@ func (s *brandingService) Get(ctx context.Context, tenantID int64) (*BrandingSer
 // record exists, one is created. The system branding record cannot be modified
 // through this method.
 func (s *brandingService) Update(ctx context.Context, tenantID int64, name, companyName, logoURL, faviconURL string, metadata datatypes.JSON, supportURL, privacyPolicyURL, termsOfServiceURL string) (*BrandingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "branding.update")
+	_, span := tracer.Start(ctx, "branding.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -234,7 +233,7 @@ func (s *brandingService) Update(ctx context.Context, tenantID int64, name, comp
 // the requested one. The system branding record cannot be activated/deactivated
 // through this method (it auto-activates as fallback).
 func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (*BrandingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "branding.activate")
+	_, span := tracer.Start(ctx, "branding.activate")
 	defer span.End()
 
 	b, err := s.brandingRepo.FindByUUID(brandingUUID)
@@ -264,7 +263,7 @@ func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, 
 // RestoreSystem resets a seeded system theme to its canonical defaults while
 // preserving tenant ownership, system status, active state, and UUID.
 func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (*BrandingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "branding.restore_system")
+	_, span := tracer.Start(ctx, "branding.restore_system")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -319,7 +318,7 @@ func systemBrandingThemeDefaultByName(name string) (shared.SystemBrandingThemeDe
 // Delete removes a non-system branding record. The system branding cannot be
 // deleted.
 func (s *brandingService) Delete(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "branding.delete")
+	_, span := tracer.Start(ctx, "branding.delete")
 	defer span.End()
 
 	b, err := s.brandingRepo.FindByUUID(brandingUUID)
@@ -343,7 +342,7 @@ func (s *brandingService) GetPublic(ctx context.Context, tenantID int64) (*Brand
 // GetPublicByID returns a specific tenant-owned branding record for public
 // consumption. It is used when a public client has an attached theme.
 func (s *brandingService) GetPublicByID(ctx context.Context, tenantID, brandingID int64) (*BrandingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "branding.get_public_by_id")
+	_, span := tracer.Start(ctx, "branding.get_public_by_id")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.Int64("branding.id", brandingID))
 
@@ -400,7 +399,7 @@ func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUI
 
 // List returns every branding record (themes) for a tenant.
 func (s *brandingService) List(ctx context.Context, tenantID int64) ([]*BrandingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "branding.list")
+	_, span := tracer.Start(ctx, "branding.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -420,7 +419,7 @@ func (s *brandingService) List(ctx context.Context, tenantID int64) ([]*Branding
 // on creation — activate it explicitly). The hosted-login layout is read from
 // metadata and defaults to centered when absent.
 func (s *brandingService) Create(ctx context.Context, tenantID int64, name, companyName, logoURL, faviconURL string, metadata datatypes.JSON, supportURL, privacyPolicyURL, termsOfServiceURL string) (*BrandingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "branding.create")
+	_, span := tracer.Start(ctx, "branding.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -460,7 +459,7 @@ func (s *brandingService) Create(ctx context.Context, tenantID int64, name, comp
 // (e.g. tweak colors) but never deleted. is_active/is_system are not changed
 // here — activation is a separate action.
 func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UUID, tenantID int64, name, companyName, logoURL, faviconURL string, metadata datatypes.JSON, supportURL, privacyPolicyURL, termsOfServiceURL string) (*BrandingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "branding.update_by_uuid")
+	_, span := tracer.Start(ctx, "branding.update_by_uuid")
 	defer span.End()
 
 	b, err := s.brandingRepo.FindByUUID(brandingUUID)

@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -62,7 +61,7 @@ func NewIPRestrictionRuleService(
 }
 
 func (s *ipRestrictionRuleService) GetAll(ctx context.Context, tenantID int64, ruleType *string, status []string, ipAddress, description *string, page, limit int, sortBy, sortOrder string) (*IPRestrictionRuleServiceListResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "ipRestrictionRule.list")
+	_, span := tracer.Start(ctx, "ipRestrictionRule.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -101,7 +100,7 @@ func (s *ipRestrictionRuleService) GetAll(ctx context.Context, tenantID int64, r
 }
 
 func (s *ipRestrictionRuleService) GetByUUID(ctx context.Context, tenantID int64, ipRestrictionRuleUUID uuid.UUID) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "ipRestrictionRule.get")
+	_, span := tracer.Start(ctx, "ipRestrictionRule.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("ip_rule.uuid", ipRestrictionRuleUUID.String()),
@@ -132,7 +131,7 @@ func (s *ipRestrictionRuleService) GetByUUID(ctx context.Context, tenantID int64
 }
 
 func (s *ipRestrictionRuleService) Create(ctx context.Context, tenantID int64, description, ruleType, ipAddress, status string, createdBy int64) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "ipRestrictionRule.create")
+	_, span := tracer.Start(ctx, "ipRestrictionRule.create")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", tenantID),
@@ -161,7 +160,7 @@ func (s *ipRestrictionRuleService) Create(ctx context.Context, tenantID int64, d
 }
 
 func (s *ipRestrictionRuleService) Update(ctx context.Context, tenantID int64, ipRestrictionRuleUUID uuid.UUID, description, ruleType, ipAddress, status string, updatedBy int64) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "ipRestrictionRule.update")
+	_, span := tracer.Start(ctx, "ipRestrictionRule.update")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("ip_rule.uuid", ipRestrictionRuleUUID.String()),
@@ -205,7 +204,7 @@ func (s *ipRestrictionRuleService) Update(ctx context.Context, tenantID int64, i
 }
 
 func (s *ipRestrictionRuleService) UpdateStatus(ctx context.Context, tenantID int64, ipRestrictionRuleUUID uuid.UUID, status string, updatedBy int64) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "ipRestrictionRule.updateStatus")
+	_, span := tracer.Start(ctx, "ipRestrictionRule.updateStatus")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("ip_rule.uuid", ipRestrictionRuleUUID.String()),
@@ -247,7 +246,7 @@ func (s *ipRestrictionRuleService) UpdateStatus(ctx context.Context, tenantID in
 }
 
 func (s *ipRestrictionRuleService) Delete(ctx context.Context, tenantID int64, ipRestrictionRuleUUID uuid.UUID) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "ipRestrictionRule.delete")
+	_, span := tracer.Start(ctx, "ipRestrictionRule.delete")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("ip_rule.uuid", ipRestrictionRuleUUID.String()),

@@ -9,7 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -145,7 +144,7 @@ func toSecuritySettingServiceDataResult(ss *SecuritySetting) *SecuritySettingSer
 }
 
 func (s *securitySettingService) GetByTenantID(ctx context.Context, tenantID int64) (*SecuritySettingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "securitySetting.get")
+	_, span := tracer.Start(ctx, "securitySetting.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -197,7 +196,7 @@ func (s *securitySettingService) getConfig(ctx context.Context, tenantID int64, 
 		return nil, apperror.NewValidation("invalid config type")
 	}
 
-	_, span := otel.Tracer("service").Start(ctx, def.spanGet)
+	_, span := tracer.Start(ctx, def.spanGet)
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -249,7 +248,7 @@ func (s *securitySettingService) updateConfigByDefinition(ctx context.Context, t
 		return nil, apperror.NewValidation("invalid config type")
 	}
 
-	_, span := otel.Tracer("service").Start(ctx, def.spanUpdate)
+	ctx, span := tracer.Start(ctx, def.spanUpdate)
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 

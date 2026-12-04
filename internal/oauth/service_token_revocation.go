@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -22,7 +21,7 @@ func NewTokenRevocationService(repo OAuthTokenRevocationRepository) TokenRevocat
 }
 
 func (s *tokenRevocationService) Revoke(ctx context.Context, tenantID int64, jti, tokenType, reason string, expiresAt time.Time, revokedByUserID *int64, revokedByClientID *int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "token_revocation.revoke")
+	_, span := tracer.Start(ctx, "token_revocation.revoke")
 	defer span.End()
 
 	rec := &OAuthTokenRevocation{
@@ -46,7 +45,7 @@ func (s *tokenRevocationService) Revoke(ctx context.Context, tenantID int64, jti
 }
 
 func (s *tokenRevocationService) IsRevoked(ctx context.Context, tenantID int64, jti string) (bool, error) {
-	_, span := otel.Tracer("service").Start(ctx, "token_revocation.is_revoked")
+	_, span := tracer.Start(ctx, "token_revocation.is_revoked")
 	defer span.End()
 
 	revoked, err := s.repo.IsRevoked(tenantID, jti)

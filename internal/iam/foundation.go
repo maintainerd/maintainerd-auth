@@ -4,6 +4,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
+	"go.opentelemetry.io/otel"
 )
 
 type BaseRepository[T any] = database.BaseRepository[T]
@@ -25,3 +26,7 @@ func coalesceAuthEventService(svc authevent.AuthEventService) authevent.AuthEven
 	}
 	return authevent.NoopService()
 }
+
+// tracer names this package's spans after the package (R13), so a trace
+// shows which domain a span came from.
+var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/iam")

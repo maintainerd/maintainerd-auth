@@ -8,7 +8,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -53,7 +52,7 @@ func NewOAuthConnectionsService(db *gorm.DB, clientRepo ClientRepository, securi
 }
 
 func (s *oauthConnectionsService) ListConnections(ctx context.Context, clientID string) (*OAuthConnectionsResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_connections.list")
+	_, span := tracer.Start(ctx, "oauth_connections.list")
 	defer span.End()
 
 	client, err := s.clientRepo.FindByIdentifier(strings.TrimSpace(clientID))

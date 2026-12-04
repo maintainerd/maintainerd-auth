@@ -15,7 +15,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -167,7 +166,7 @@ func NewRoleService(
 }
 
 func (s *roleService) Get(ctx context.Context, filter RoleServiceGetFilter) (*RoleServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.list")
+	_, span := tracer.Start(ctx, "role.list")
 	defer span.End()
 
 	roleFilter := RoleRepositoryGetFilter(filter)
@@ -196,7 +195,7 @@ func (s *roleService) Get(ctx context.Context, filter RoleServiceGetFilter) (*Ro
 }
 
 func (s *roleService) GetByUUID(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (*RoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.get")
+	_, span := tracer.Start(ctx, "role.get")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", roleUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -222,7 +221,7 @@ func (s *roleService) GetByUUID(ctx context.Context, roleUUID uuid.UUID, tenantI
 }
 
 func (s *roleService) GetRolePermissions(ctx context.Context, filter RoleServiceGetPermissionsFilter) (*RoleServiceGetPermissionsResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.listPermissions")
+	_, span := tracer.Start(ctx, "role.listPermissions")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", filter.RoleUUID.String()), attribute.Int64("tenant.id", filter.TenantID))
 
@@ -277,7 +276,7 @@ func (s *roleService) GetRolePermissions(ctx context.Context, filter RoleService
 }
 
 func (s *roleService) Create(ctx context.Context, name string, description string, isDefault bool, isSystem bool, status string, tenantUUID string, actor RoleActor) (*RoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.create")
+	ctx, span := tracer.Start(ctx, "role.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID))
 
@@ -400,7 +399,7 @@ func roleMutationDescription(verb string, roleName string, actor RoleActor) stri
 }
 
 func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID int64, name string, description string, isDefault bool, isSystem bool, status string, actor RoleActor) (*RoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.update")
+	ctx, span := tracer.Start(ctx, "role.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", roleUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -538,7 +537,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 }
 
 func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, tenantID int64, status string, actorUserUUID uuid.UUID) (*RoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.setStatus")
+	ctx, span := tracer.Start(ctx, "role.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", roleUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -627,7 +626,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 }
 
 func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*RoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.delete")
+	ctx, span := tracer.Start(ctx, "role.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", roleUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -773,7 +772,7 @@ func assertServiceMayWirePermissions(ctx context.Context, role *Role, permission
 }
 
 func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID, tenantID int64, permissionUUIDs []uuid.UUID, actor RoleActor) (*RoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.addPermissions")
+	ctx, span := tracer.Start(ctx, "role.addPermissions")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", roleUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -928,7 +927,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 }
 
 func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.UUID, tenantID int64, permissionUUID uuid.UUID, actor RoleActor) (*RoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "role.removePermissions")
+	ctx, span := tracer.Start(ctx, "role.removePermissions")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", roleUUID.String()), attribute.Int64("tenant.id", tenantID))
 

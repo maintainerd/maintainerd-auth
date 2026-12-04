@@ -26,7 +26,7 @@ func newTwilioProvider(cfg ProviderConfig) Provider {
 }
 
 func (p *twilioProvider) Send(ctx context.Context, to, body string) error {
-	_, span := otel.Tracer("sms").Start(ctx, "twilio.send")
+	ctx, span := otel.Tracer("sms").Start(ctx, "twilio.send")
 	defer span.End()
 
 	endpoint := fmt.Sprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json", url.PathEscape(p.accountSID))

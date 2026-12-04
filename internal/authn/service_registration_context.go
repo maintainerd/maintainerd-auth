@@ -7,7 +7,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -74,7 +73,7 @@ func registrationContextNotFound() error {
 }
 
 func (s *registrationContextService) Get(ctx context.Context, clientID, tenantID *string, registrationFlowName string) (*RegistrationContextResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationContext.get")
+	ctx, span := tracer.Start(ctx, "registrationContext.get")
 	defer span.End()
 
 	// resolvePublicClient is the only correct public resolver: it rejects the

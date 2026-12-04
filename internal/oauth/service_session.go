@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -169,7 +168,7 @@ func NewOAuthSessionService(
 
 // EndSession implements OAuthSessionService.
 func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessionRequestDTO) (string, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_session.end_session")
+	ctx, span := tracer.Start(ctx, "oauth_session.end_session")
 	defer span.End()
 
 	var userID *int64
@@ -248,7 +247,7 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 
 // BackchannelLogout implements OAuthSessionService.
 func (s *oauthSessionService) BackchannelLogout(ctx context.Context, req OAuthBackchannelLogoutRequestDTO) *apperror.OAuthError {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_session.backchannel_logout")
+	ctx, span := tracer.Start(ctx, "oauth_session.backchannel_logout")
 	defer span.End()
 
 	// Validate the logout token as a JWT.

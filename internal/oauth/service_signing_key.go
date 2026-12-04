@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	jwtplatform "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -78,7 +77,7 @@ func NewKeyRotationService(repo SigningKeyRepository, db ...*gorm.DB) KeyRotatio
 }
 
 func (s *keyRotationService) ListKeys(ctx context.Context, tenantID int64) ([]SigningKeyResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "signing_keys.list")
+	_, span := tracer.Start(ctx, "signing_keys.list")
 	defer span.End()
 
 	keys, err := s.repo.FindActiveByTenantID(tenantID)
@@ -113,7 +112,7 @@ func (s *keyRotationService) ListKeys(ctx context.Context, tenantID int64) ([]Si
 }
 
 func (s *keyRotationService) Rotate(ctx context.Context) error {
-	_, span := otel.Tracer("service").Start(ctx, "signing_keys.rotate")
+	ctx, span := tracer.Start(ctx, "signing_keys.rotate")
 	defer span.End()
 
 	if s.db == nil {
@@ -130,7 +129,7 @@ func (s *keyRotationService) Rotate(ctx context.Context) error {
 }
 
 func (s *keyRotationService) Retire(ctx context.Context, kid string) error {
-	_, span := otel.Tracer("service").Start(ctx, "signing_keys.retire")
+	ctx, span := tracer.Start(ctx, "signing_keys.retire")
 	defer span.End()
 
 	if err := s.guardNotLastActiveKey(kid); err != nil {
@@ -159,7 +158,7 @@ func (s *keyRotationService) Retire(ctx context.Context, kid string) error {
 }
 
 func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) error {
-	_, span := otel.Tracer("service").Start(ctx, "signing_keys.mark_compromised")
+	ctx, span := tracer.Start(ctx, "signing_keys.mark_compromised")
 	defer span.End()
 
 	// No last-key guard here on purpose. Refusing to disown a key because it is
@@ -212,7 +211,7 @@ func (s *keyRotationService) guardNotLastActiveKey(kid string) error {
 }
 
 func (s *keyRotationService) ListJWKS(ctx context.Context, tenantID int64) ([]JWKKeyDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "signing_keys.list_jwks")
+	_, span := tracer.Start(ctx, "signing_keys.list_jwks")
 	defer span.End()
 
 	keys, err := s.repo.FindActiveByTenantID(tenantID)
@@ -237,7 +236,7 @@ func (s *keyRotationService) ListJWKS(ctx context.Context, tenantID int64) ([]JW
 }
 
 func (s *keyRotationService) GetActiveSigningKey(ctx context.Context, tenantID int64) (*SigningKey, error) {
-	_, span := otel.Tracer("service").Start(ctx, "signing_keys.get_active")
+	_, span := tracer.Start(ctx, "signing_keys.get_active")
 	defer span.End()
 
 	keys, err := s.repo.FindActiveByTenantID(tenantID)

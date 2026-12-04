@@ -1,10 +1,12 @@
 package oauth
 
 import (
-	jwtlib "github.com/golang-jwt/jwt/v5"
 	"net/http"
 	"strings"
 	"time"
+
+	jwtlib "github.com/golang-jwt/jwt/v5"
+	"go.opentelemetry.io/otel"
 
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
@@ -236,3 +238,7 @@ func scopeSet(scopes []string) map[string]struct{} {
 func parseScopeFields(scope string) pq.StringArray {
 	return pq.StringArray(strings.Fields(scope))
 }
+
+// tracer names this package's spans after the package (R13), so a trace
+// shows which domain a span came from.
+var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/oauth")

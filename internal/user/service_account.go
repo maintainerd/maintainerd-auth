@@ -22,7 +22,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
@@ -224,7 +223,7 @@ func NewAccountService(
 
 // InitiateEmailChange verifies the current password and sends an OTP to the new email address.
 func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, newEmail, currentPassword string) error {
-	_, span := otel.Tracer("service").Start(ctx, "account.initiateEmailChange")
+	ctx, span := tracer.Start(ctx, "account.initiateEmailChange")
 	defer span.End()
 
 	user, err := s.userRepo.FindByID(userID)
@@ -323,7 +322,7 @@ func (s *accountService) sendEmailChangeOTP(ctx context.Context, sendEmail func(
 
 // VerifyEmailChange confirms the OTP and applies the pending email address.
 func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, otp string) error {
-	_, span := otel.Tracer("service").Start(ctx, "account.verifyEmailChange")
+	ctx, span := tracer.Start(ctx, "account.verifyEmailChange")
 	defer span.End()
 
 	user, err := s.userRepo.FindByID(userID)
@@ -446,7 +445,7 @@ func (s *accountService) notifyPreviousEmailOfChange(ctx context.Context, user *
 
 // ChangeUsername verifies the current password and updates the username.
 func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUsername, currentPassword string) error {
-	_, span := otel.Tracer("service").Start(ctx, "account.changeUsername")
+	ctx, span := tracer.Start(ctx, "account.changeUsername")
 	defer span.End()
 
 	user, err := s.userRepo.FindByID(userID)
@@ -506,7 +505,7 @@ func (s *accountService) ChangePassword(
 	currentPassword, newPassword string,
 	callerSessionUUID *uuid.UUID,
 ) (*ChangePasswordResponseDTO, error) {
-	ctx, span := otel.Tracer("service").Start(ctx, "account.changePassword")
+	ctx, span := tracer.Start(ctx, "account.changePassword")
 	defer span.End()
 
 	user, err := s.userRepo.FindByID(userID)
@@ -677,7 +676,7 @@ func (s *accountService) ChangePassword(
 // which DO need the user-wide token revoke, keep going through ChangePassword /
 // RevokeAllSessions.
 func (s *accountService) RevokeOtherSessions(ctx context.Context, userID int64, keepSessionUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "account.revokeOtherSessions")
+	_, span := tracer.Start(ctx, "account.revokeOtherSessions")
 	defer span.End()
 
 	// Fail closed on a missing caller session. uuid.Nil matches no row, so
@@ -779,7 +778,7 @@ func (s *accountService) logPasswordChangeEvent(ctx context.Context, user *User,
 // DeleteAccount verifies the current password, anonymizes direct PII, and
 // revokes/removes account data that should not survive GDPR erasure.
 func (s *accountService) DeleteAccount(ctx context.Context, userID int64, currentPassword string) error {
-	_, span := otel.Tracer("service").Start(ctx, "account.deleteAccount")
+	ctx, span := tracer.Start(ctx, "account.deleteAccount")
 	defer span.End()
 
 	user, err := s.userRepo.FindByID(userID)
@@ -843,7 +842,7 @@ var accountExportSources = []struct{ key, table, columns, userColumn string }{
 }
 
 func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*AccountExportDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "account.exportData")
+	ctx, span := tracer.Start(ctx, "account.exportData")
 	defer span.End()
 
 	user, err := s.userRepo.FindByID(userID, "Roles", "Profile", "UserSetting")
@@ -925,7 +924,7 @@ func isRedeemableBackupCodeHash(hash string) bool {
 // recoveryBackupCodeThrottlePrefix) because the route sits outside the strict
 // auth rate-limit group and records no login lockout.
 func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupCodeDTO) (*LoginResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "account.verifyBackupCode")
+	ctx, span := tracer.Start(ctx, "account.verifyBackupCode")
 	defer span.End()
 
 	var user *User
@@ -1095,7 +1094,7 @@ func (s *accountService) logRecoveryLogin(ctx context.Context, user *User, clien
 // fresh hashed OTP is stored, and delivery is best-effort — a missing/failing
 // SMS provider is logged (with the OTP, for dev) and never hard-fails the call.
 func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64, phone string) error {
-	_, span := otel.Tracer("service").Start(ctx, "account.sendPhoneVerification")
+	ctx, span := tracer.Start(ctx, "account.sendPhoneVerification")
 	defer span.End()
 
 	if phone == "" {
@@ -1165,7 +1164,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 // VerifySMS flow: single-use OTP lookup by channel+recipient, constant-time hash
 // comparison, failure accounting, and mark-used before applying the change.
 func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, code string) error {
-	_, span := otel.Tracer("service").Start(ctx, "account.verifyPhone")
+	ctx, span := tracer.Start(ctx, "account.verifyPhone")
 	defer span.End()
 
 	otpRecord, lerr := s.smsOtpRepo.FindValid(userID, phoneVerifyChannel, phone)

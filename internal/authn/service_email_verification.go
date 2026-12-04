@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -81,7 +80,7 @@ func NewEmailVerificationService(
 }
 
 func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, emailAddr string, clientID, providerID *string) (*SendEmailVerificationResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailVerification.send")
+	ctx, span := tracer.Start(ctx, "emailVerification.send")
 	defer span.End()
 
 	var user *User
@@ -209,7 +208,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 }
 
 func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, otp string, authContext ...*string) (*VerifyEmailResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailVerification.verify")
+	ctx, span := tracer.Start(ctx, "emailVerification.verify")
 	defer span.End()
 
 	emailAddr = strings.TrimSpace(strings.ToLower(emailAddr))

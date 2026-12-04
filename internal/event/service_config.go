@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -25,7 +24,7 @@ func NewEventTypeServiceImpl(eventTypeRepo EventTypeRepository) EventTypeService
 }
 
 func (s *eventTypeServiceImpl) ListActive(ctx context.Context, tenantID int64) ([]EventTypeServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "eventType.listActive")
+	_, span := tracer.Start(ctx, "eventType.listActive")
 	defer span.End()
 
 	types, err := s.eventTypeRepo.FindActiveByTenantID(tenantID)
@@ -44,7 +43,7 @@ func (s *eventTypeServiceImpl) ListActive(ctx context.Context, tenantID int64) (
 }
 
 func (s *eventTypeServiceImpl) ListByCategory(ctx context.Context, category string) ([]EventTypeServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "eventType.listByCategory")
+	_, span := tracer.Start(ctx, "eventType.listByCategory")
 	defer span.End()
 	span.SetAttributes(attribute.String("category", category))
 
@@ -100,7 +99,7 @@ func NewTenantEventTypeConfigService(
 }
 
 func (s *tenantEventTypeConfigService) GetByTenant(ctx context.Context, tenantID int64, tenantUUID string) ([]TenantEventTypeConfigResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantEventTypeConfig.list")
+	_, span := tracer.Start(ctx, "tenantEventTypeConfig.list")
 	defer span.End()
 
 	types, err := s.tenantEventTypeRepo.FindByTenantID(tenantID)
@@ -132,7 +131,7 @@ func (s *tenantEventTypeConfigService) GetByTenant(ctx context.Context, tenantID
 }
 
 func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID int64, tenantUUID string, eventTypeUUID string, enabled bool) (*TenantEventTypeConfigResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantEventTypeConfig.set")
+	ctx, span := tracer.Start(ctx, "tenantEventTypeConfig.set")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", tenantID),

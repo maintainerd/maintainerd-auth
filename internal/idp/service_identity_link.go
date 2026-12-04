@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 )
 
 // identityLinkTTL bounds how long a started link may sit unfinished. Short,
@@ -70,7 +69,7 @@ func (s *federationService) StartIdentityLink(
 	userID, tenantID, clientID int64,
 	providerIdentifier, redirectURI string,
 ) (*StartIdentityLinkResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "federation.start_identity_link")
+	ctx, span := tracer.Start(ctx, "federation.start_identity_link")
 	defer span.End()
 
 	if s.linkStore == nil {
@@ -157,7 +156,7 @@ func (s *federationService) CompleteIdentityLink(
 	userID int64,
 	state, code, redirectURI string,
 ) (*IdentityDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "federation.complete_identity_link")
+	ctx, span := tracer.Start(ctx, "federation.complete_identity_link")
 	defer span.End()
 
 	if s.linkStore == nil {

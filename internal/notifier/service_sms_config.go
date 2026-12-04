@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -62,7 +61,7 @@ func toSMSConfigServiceDataResult(sc *SMSConfig) *SMSConfigServiceDataResult {
 // Get retrieves the SMS config for a tenant, returning not-found if none
 // exists.
 func (s *smsConfigService) Get(ctx context.Context, tenantID int64) (*SMSConfigServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsConfig.get")
+	_, span := tracer.Start(ctx, "smsConfig.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -87,7 +86,7 @@ func (s *smsConfigService) Get(ctx context.Context, tenantID int64) (*SMSConfigS
 // a record exists, is active, has a provider, a sender (from number or sender
 // id), and credentials.
 func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*ConfigStatusResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsConfig.getStatus")
+	_, span := tracer.Start(ctx, "smsConfig.getStatus")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -115,7 +114,7 @@ func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*Conf
 // Update upserts the SMS config for a tenant. The auth token is only written
 // when a non-empty value is provided (preserves existing on blank).
 func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider, accountSID, authToken, fromNumber, senderID string, dailySendLimit *int, testMode *bool) (*SMSConfigServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsConfig.update")
+	_, span := tracer.Start(ctx, "smsConfig.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 

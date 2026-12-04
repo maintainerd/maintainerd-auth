@@ -11,7 +11,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -128,7 +127,7 @@ func NoopService() AuthEventService {
 // Log records a new auth event. The trace ID is extracted from the span
 // context automatically so it appears in both the DB and OTel.
 func (s *authEventService) Log(ctx context.Context, input AuthEventInput) {
-	_, span := otel.Tracer("service").Start(ctx, "auth_event.log")
+	ctx, span := tracer.Start(ctx, "auth_event.log")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("auth_event.category", input.Category),
@@ -186,7 +185,7 @@ func (s *authEventService) Log(ctx context.Context, input AuthEventInput) {
 
 // FindPaginated returns a page of auth events filtered by the supplied criteria.
 func (s *authEventService) FindPaginated(ctx context.Context, filter AuthEventRepositoryGetFilter) (*PaginationResult[AuthEventServiceDataResult], error) {
-	_, span := otel.Tracer("service").Start(ctx, "auth_event.find_paginated")
+	_, span := tracer.Start(ctx, "auth_event.find_paginated")
 	defer span.End()
 
 	result, err := s.authEventRepo.FindPaginated(filter)
@@ -213,7 +212,7 @@ func (s *authEventService) FindPaginated(ctx context.Context, filter AuthEventRe
 
 // FindByUUID returns a single auth event by UUID scoped to a tenant.
 func (s *authEventService) FindByUUID(ctx context.Context, tenantID int64, eventUUID uuid.UUID) (*AuthEventServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "auth_event.find_by_uuid")
+	_, span := tracer.Start(ctx, "auth_event.find_by_uuid")
 	defer span.End()
 	span.SetAttributes(attribute.String("auth_event.uuid", eventUUID.String()))
 
@@ -234,7 +233,7 @@ func (s *authEventService) FindByUUID(ctx context.Context, tenantID int64, event
 
 // CountByEventType returns the count of events matching the type within a tenant.
 func (s *authEventService) CountByEventType(ctx context.Context, eventType string, tenantID int64) (int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "auth_event.count_by_event_type")
+	_, span := tracer.Start(ctx, "auth_event.count_by_event_type")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("auth_event.event_type", eventType),
@@ -254,7 +253,7 @@ func (s *authEventService) CountByEventType(ctx context.Context, eventType strin
 
 // DeleteOlderThan removes events older than the cutoff and returns the count.
 func (s *authEventService) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "auth_event.delete_older_than")
+	_, span := tracer.Start(ctx, "auth_event.delete_older_than")
 	defer span.End()
 	span.SetAttributes(attribute.String("cutoff", cutoff.Format(time.RFC3339)))
 
@@ -273,7 +272,7 @@ func (s *authEventService) DeleteOlderThan(ctx context.Context, cutoff time.Time
 // DeleteExpiredByAuditConfig removes events using each tenant's audit_config
 // retention_days value.
 func (s *authEventService) DeleteExpiredByAuditConfig(ctx context.Context, now time.Time) (int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "auth_event.delete_expired_by_audit_config")
+	_, span := tracer.Start(ctx, "auth_event.delete_expired_by_audit_config")
 	defer span.End()
 
 	count, err := s.authEventRepo.DeleteExpiredByAuditConfig(now, defaultAuditRetention)
@@ -297,7 +296,7 @@ type AuthEventExport struct {
 
 // Export renders auth events as JSON or CSV. Empty format defaults to JSON.
 func (s *authEventService) Export(ctx context.Context, filter AuthEventRepositoryGetFilter, format string) (*AuthEventExport, error) {
-	_, span := otel.Tracer("service").Start(ctx, "auth_event.export")
+	ctx, span := tracer.Start(ctx, "auth_event.export")
 	defer span.End()
 
 	normalizedFormat, err := normalizeExportFormat(format)

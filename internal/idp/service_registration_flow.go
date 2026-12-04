@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -300,7 +299,7 @@ func (s *registrationFlowService) syncRoles(tx *gorm.DB, actorUser *User, regist
 }
 
 func (s *registrationFlowService) Get(ctx context.Context, filter RegistrationFlowServiceGetFilter) (*RegistrationFlowServiceListResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.list")
+	_, span := tracer.Start(ctx, "registrationFlow.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
@@ -352,7 +351,7 @@ func (s *registrationFlowService) Get(ctx context.Context, filter RegistrationFl
 }
 
 func (s *registrationFlowService) GetByUUID(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64) (*RegistrationFlowServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.getByUUID")
+	_, span := tracer.Start(ctx, "registrationFlow.getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -367,7 +366,7 @@ func (s *registrationFlowService) GetByUUID(ctx context.Context, registrationFlo
 }
 
 func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlowCreateInput) (*RegistrationFlowServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.create")
+	ctx, span := tracer.Start(ctx, "registrationFlow.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", in.TenantID))
 
@@ -443,7 +442,7 @@ func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlo
 }
 
 func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlowUpdateInput) (*RegistrationFlowServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.update")
+	ctx, span := tracer.Start(ctx, "registrationFlow.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", in.RegistrationFlowUUID.String()), attribute.Int64("tenant.id", in.TenantID))
 
@@ -524,7 +523,7 @@ func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlo
 }
 
 func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, status string) (*RegistrationFlowServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.setStatus")
+	ctx, span := tracer.Start(ctx, "registrationFlow.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -574,7 +573,7 @@ func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlo
 }
 
 func (s *registrationFlowService) Delete(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.delete")
+	ctx, span := tracer.Start(ctx, "registrationFlow.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -681,7 +680,7 @@ func toRegistrationFlowServiceDataResult(sf *RegistrationFlow) *RegistrationFlow
 }
 
 func (s *registrationFlowService) AssignRoles(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUIDs []uuid.UUID) ([]RegistrationFlowRoleServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.assignRoles")
+	ctx, span := tracer.Start(ctx, "registrationFlow.assignRoles")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -761,7 +760,7 @@ func (s *registrationFlowService) AssignRoles(ctx context.Context, registrationF
 }
 
 func (s *registrationFlowService) GetRoles(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, page, limit int) (*RegistrationFlowRoleServiceListResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.getRoles")
+	_, span := tracer.Start(ctx, "registrationFlow.getRoles")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -810,7 +809,7 @@ func (s *registrationFlowService) GetRoles(ctx context.Context, registrationFlow
 }
 
 func (s *registrationFlowService) RemoveRole(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "registrationFlow.removeRole")
+	ctx, span := tracer.Start(ctx, "registrationFlow.removeRole")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
 

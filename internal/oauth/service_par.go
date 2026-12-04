@@ -15,7 +15,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -73,7 +72,7 @@ func NewOAuthPARService(
 
 // Push implements OAuthPARService.
 func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, creds OAuthClientCredentials) (*OAuthPARResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_par.push")
+	ctx, span := tracer.Start(ctx, "oauth_par.push")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("oauth.client_id", creds.ClientID),
@@ -191,7 +190,7 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 
 // ConsumeRequestURI implements OAuthPARService.
 func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI string) (*OAuthAuthorizeRequestDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_par.consume_request_uri")
+	_, span := tracer.Start(ctx, "oauth_par.consume_request_uri")
 	defer span.End()
 
 	rawToken := strings.TrimPrefix(requestURI, parURIPrefix)

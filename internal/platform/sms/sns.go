@@ -22,7 +22,7 @@ func newSNSProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 }
 
 func (p *snsProvider) Send(ctx context.Context, to, body string) error {
-	_, span := otel.Tracer("sms").Start(ctx, "sns.send")
+	ctx, span := otel.Tracer("sms").Start(ctx, "sns.send")
 	defer span.End()
 
 	_, err := p.client.Publish(ctx, &sns.PublishInput{

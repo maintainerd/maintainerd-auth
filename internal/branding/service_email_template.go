@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -54,7 +53,7 @@ func NewEmailTemplateService(emailTemplateRepo EmailTemplateRepository) EmailTem
 }
 
 func (s *emailTemplateService) GetAll(ctx context.Context, tenantID int64, name *string, status []string, isDefault, isSystem *bool, page, limit int, sortBy, sortOrder string) (*EmailTemplateServiceListResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailTemplate.list")
+	_, span := tracer.Start(ctx, "emailTemplate.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -93,7 +92,7 @@ func (s *emailTemplateService) GetAll(ctx context.Context, tenantID int64, name 
 }
 
 func (s *emailTemplateService) GetByUUID(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64) (*EmailTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailTemplate.get")
+	_, span := tracer.Start(ctx, "emailTemplate.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("email_template.uuid", emailTemplateUUID.String()),
@@ -118,7 +117,7 @@ func (s *emailTemplateService) GetByUUID(ctx context.Context, emailTemplateUUID 
 }
 
 func (s *emailTemplateService) Create(ctx context.Context, tenantID int64, name, subject, bodyHTML string, bodyPlain *string, status string, isDefault bool) (*EmailTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailTemplate.create")
+	_, span := tracer.Start(ctx, "emailTemplate.create")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", tenantID),
@@ -149,7 +148,7 @@ func (s *emailTemplateService) Create(ctx context.Context, tenantID int64, name,
 }
 
 func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64, subject, bodyHTML string, bodyPlain *string, status string) (*EmailTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailTemplate.update")
+	_, span := tracer.Start(ctx, "emailTemplate.update")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("email_template.uuid", emailTemplateUUID.String()),
@@ -194,7 +193,7 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 }
 
 func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64, status string) (*EmailTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailTemplate.updateStatus")
+	_, span := tracer.Start(ctx, "emailTemplate.updateStatus")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("email_template.uuid", emailTemplateUUID.String()),
@@ -236,7 +235,7 @@ func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUU
 }
 
 func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64) (*EmailTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailTemplate.delete")
+	_, span := tracer.Start(ctx, "emailTemplate.delete")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("email_template.uuid", emailTemplateUUID.String()),

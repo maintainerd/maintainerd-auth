@@ -18,7 +18,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -107,7 +106,7 @@ func NewSMSLoginService(
 // SendOTP looks up the user by phone, generates a 6-digit OTP, stores its hash,
 // and sends the OTP via the configured SMS provider.
 func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, tenantID *string) error {
-	_, span := otel.Tracer("service").Start(ctx, "smsLogin.sendOTP")
+	ctx, span := tracer.Start(ctx, "smsLogin.sendOTP")
 	defer span.End()
 
 	client, err := resolveClientForContext(ctx, s.tenants, s.clientRepo, clientID, tenantID)
@@ -194,7 +193,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 
 // VerifyOTP validates the submitted OTP and issues tokens on success.
 func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clientID, tenantID *string) (*LoginResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsLogin.verifyOTP")
+	ctx, span := tracer.Start(ctx, "smsLogin.verifyOTP")
 	defer span.End()
 
 	var user *User

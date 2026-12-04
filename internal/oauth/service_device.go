@@ -17,7 +17,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -101,7 +100,7 @@ func NewOAuthDeviceService(
 
 // Authorize implements OAuthDeviceService.
 func (s *oauthDeviceService) Authorize(ctx context.Context, req OAuthDeviceAuthorizationRequestDTO, creds OAuthClientCredentials) (*OAuthDeviceAuthorizationResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_device.authorize")
+	ctx, span := tracer.Start(ctx, "oauth_device.authorize")
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 
@@ -206,7 +205,7 @@ func authorizeDeviceActor(record *OAuthDeviceCode, tenantID int64) *apperror.OAu
 
 // VerifyUserCode implements OAuthDeviceService.
 func (s *oauthDeviceService) VerifyUserCode(ctx context.Context, req OAuthDeviceVerifyRequestDTO, userID int64, tenantID int64) *apperror.OAuthError {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_device.verify_user_code")
+	ctx, span := tracer.Start(ctx, "oauth_device.verify_user_code")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -270,7 +269,7 @@ func (s *oauthDeviceService) DescribeUserCode(_ context.Context, req OAuthDevice
 
 // DenyUserCode implements OAuthDeviceService.
 func (s *oauthDeviceService) DenyUserCode(ctx context.Context, req OAuthDeviceVerifyRequestDTO, userID int64, tenantID int64) *apperror.OAuthError {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_device.deny_user_code")
+	ctx, span := tracer.Start(ctx, "oauth_device.deny_user_code")
 	defer span.End()
 
 	record, err := s.deviceCodeRepo.FindByUserCode(req.UserCode)
@@ -315,7 +314,7 @@ func (s *oauthDeviceService) DenyUserCode(ctx context.Context, req OAuthDeviceVe
 
 // ExchangeToken implements OAuthDeviceService (device polling flow).
 func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceTokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_device.exchange_token")
+	ctx, span := tracer.Start(ctx, "oauth_device.exchange_token")
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 

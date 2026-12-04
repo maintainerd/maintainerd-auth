@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -62,7 +61,7 @@ func (r *RetentionRunner) Run(ctx context.Context) {
 }
 
 func (r *RetentionRunner) run(ctx context.Context) {
-	_, span := otel.Tracer("retention").Start(ctx, "retention.run")
+	_, span := tracer.Start(ctx, "retention.run")
 	defer span.End()
 
 	outboxCutoff := time.Now().AddDate(0, 0, -outboxRetentionDays)

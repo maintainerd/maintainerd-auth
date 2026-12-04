@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/invite"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -20,7 +22,7 @@ func (r *inviteClientRepo) WithTx(tx *gorm.DB) invite.ClientRepository {
 	return &inviteClientRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *inviteClientRepo) FindSystem() (*invite.Client, error) {
+func (r *inviteClientRepo) FindSystem(ctx context.Context) (*invite.Client, error) {
 	var c invite.Client
 	err := r.DB().Where("is_system = ?", true).First(&c).Error
 	if err != nil {
@@ -31,7 +33,7 @@ func (r *inviteClientRepo) FindSystem() (*invite.Client, error) {
 
 // FindSystemIdentityByTenantID returns the tenant's active system identity
 // client (auth-identity) — the public-surface client an invite link targets.
-func (r *inviteClientRepo) FindSystemIdentityByTenantID(tenantID int64) (*invite.Client, error) {
+func (r *inviteClientRepo) FindSystemIdentityByTenantID(ctx context.Context, tenantID int64) (*invite.Client, error) {
 	var c invite.Client
 	err := r.DB().
 		Where("tenant_id = ? AND is_system = ? AND status = ? AND name = ?",
@@ -55,7 +57,7 @@ func (r *inviteRegistrationFlowRepo) WithTx(tx *gorm.DB) invite.RegistrationFlow
 	return &inviteRegistrationFlowRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *inviteRegistrationFlowRepo) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64, preloads ...string) (*invite.RegistrationFlow, error) {
+func (r *inviteRegistrationFlowRepo) FindByUUIDAndTenantID(ctx context.Context, id uuid.UUID, tenantID int64, preloads ...string) (*invite.RegistrationFlow, error) {
 	var flow invite.RegistrationFlow
 	query := r.DB().Where("registration_flow_uuid = ? AND tenant_id = ?", id, tenantID)
 	for _, p := range preloads {

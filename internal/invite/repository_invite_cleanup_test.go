@@ -1,6 +1,7 @@
 package invite
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ func TestInviteRepository_DeleteExpired_HardDeletesInBatches(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 3))
 	mock.ExpectCommit()
 
-	n, err := NewInviteRepository(db).DeleteExpired(time.Now())
+	n, err := NewInviteRepository(db).DeleteExpired(context.Background(), time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), n)
 	assert.NoError(t, mock.ExpectationsWereMet())

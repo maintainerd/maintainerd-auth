@@ -1,6 +1,7 @@
 package invite
 
 import (
+	"context"
 	"database/sql/driver"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func TestInviteRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, testUUID, 10, 5, "user@example.com", "token123", shared.StatusPending, now, now, nil))
 
-		result, err := NewInviteRepository(db).FindByUUIDAndTenantID(testUUID, 10)
+		result, err := NewInviteRepository(db).FindByUUIDAndTenantID(context.Background(), testUUID, 10)
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -57,7 +58,7 @@ func TestInviteRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(testUUID, int64(10), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid"}))
 
-		result, err := NewInviteRepository(db).FindByUUIDAndTenantID(testUUID, 10)
+		result, err := NewInviteRepository(db).FindByUUIDAndTenantID(context.Background(), testUUID, 10)
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -70,7 +71,7 @@ func TestInviteRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(testUUID, int64(10), 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewInviteRepository(db).FindByUUIDAndTenantID(testUUID, 10)
+		result, err := NewInviteRepository(db).FindByUUIDAndTenantID(context.Background(), testUUID, 10)
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -85,7 +86,7 @@ func TestInviteRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, mainUUID, 10, 5, "user@example.com", "token123", shared.StatusPending, now, now, nil))
 
-		result, err := NewInviteRepository(db).FindByUUIDAndTenantID(testUUID, 10, "NonExistentField")
+		result, err := NewInviteRepository(db).FindByUUIDAndTenantID(context.Background(), testUUID, 10, "NonExistentField")
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -110,7 +111,7 @@ func TestInviteRepository_FindByToken(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, testUUID, 10, 5, "user@example.com", tokenHash, shared.StatusPending, now, now, nil))
 
-		result, err := NewInviteRepository(db).FindByToken("token123")
+		result, err := NewInviteRepository(db).FindByToken(context.Background(), "token123")
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -127,7 +128,7 @@ func TestInviteRepository_FindByToken(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, uuid.New(), 10, 5, "user@example.com", tokenHash, shared.StatusPending, now, now, nil))
 
-		result, err := NewInviteRepository(db).FindByToken("  token123\n")
+		result, err := NewInviteRepository(db).FindByToken(context.Background(), "  token123\n")
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -141,7 +142,7 @@ func TestInviteRepository_FindByToken(t *testing.T) {
 		db, mock := newMockGormDB(t)
 
 		for _, blank := range []string{"", "   "} {
-			result, err := NewInviteRepository(db).FindByToken(blank)
+			result, err := NewInviteRepository(db).FindByToken(context.Background(), blank)
 			require.NoError(t, err)
 			assert.Nil(t, result)
 		}
@@ -154,7 +155,7 @@ func TestInviteRepository_FindByToken(t *testing.T) {
 			WithArgs(tokenHash, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid"}))
 
-		result, err := NewInviteRepository(db).FindByToken("token123")
+		result, err := NewInviteRepository(db).FindByToken(context.Background(), "token123")
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -167,7 +168,7 @@ func TestInviteRepository_FindByToken(t *testing.T) {
 			WithArgs(tokenHash, 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewInviteRepository(db).FindByToken("token123")
+		result, err := NewInviteRepository(db).FindByToken(context.Background(), "token123")
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -181,7 +182,7 @@ func TestInviteRepository_FindByToken(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, uuid.New(), 10, 5, "user@example.com", tokenHash, shared.StatusPending, now, now, nil))
 
-		result, err := NewInviteRepository(db).FindByToken("token123")
+		result, err := NewInviteRepository(db).FindByToken(context.Background(), "token123")
 
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -200,7 +201,7 @@ func TestInviteRepository_FindAllByClientID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, uuid.New(), 10, 5, "user@example.com", "token123", shared.StatusPending, now, now, nil))
 
-		result, err := NewInviteRepository(db).FindAllByClientID(5)
+		result, err := NewInviteRepository(db).FindAllByClientID(context.Background(), 5)
 
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
@@ -213,7 +214,7 @@ func TestInviteRepository_FindAllByClientID(t *testing.T) {
 			WithArgs(int64(5)).
 			WillReturnError(assert.AnError)
 
-		result, err := NewInviteRepository(db).FindAllByClientID(5)
+		result, err := NewInviteRepository(db).FindAllByClientID(context.Background(), 5)
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -231,7 +232,7 @@ func TestInviteRepository_FindAllByTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, uuid.New(), 10, 5, "user@example.com", "token123", shared.StatusPending, now, now, nil))
 
-		result, err := NewInviteRepository(db).FindAllByTenantID(10)
+		result, err := NewInviteRepository(db).FindAllByTenantID(context.Background(), 10)
 
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
@@ -244,7 +245,7 @@ func TestInviteRepository_FindAllByTenantID(t *testing.T) {
 			WithArgs(int64(10)).
 			WillReturnError(assert.AnError)
 
-		result, err := NewInviteRepository(db).FindAllByTenantID(10)
+		result, err := NewInviteRepository(db).FindAllByTenantID(context.Background(), 10)
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -263,7 +264,7 @@ func TestInviteRepository_MarkAsUsed(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewInviteRepository(db).MarkAsUsed(testUUID)
+		err := NewInviteRepository(db).MarkAsUsed(context.Background(), testUUID)
 
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -277,7 +278,7 @@ func TestInviteRepository_MarkAsUsed(t *testing.T) {
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
 
-		err := NewInviteRepository(db).MarkAsUsed(testUUID)
+		err := NewInviteRepository(db).MarkAsUsed(context.Background(), testUUID)
 
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -299,7 +300,7 @@ func TestInviteRepository_RevokeByUUID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewInviteRepository(db).RevokeByUUID(testUUID)
+		err := NewInviteRepository(db).RevokeByUUID(context.Background(), testUUID)
 
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -313,7 +314,7 @@ func TestInviteRepository_RevokeByUUID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
 
-		err := NewInviteRepository(db).RevokeByUUID(testUUID)
+		err := NewInviteRepository(db).RevokeByUUID(context.Background(), testUUID)
 
 		require.ErrorIs(t, err, ErrInviteNotPending)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -327,7 +328,7 @@ func TestInviteRepository_RevokeByUUID(t *testing.T) {
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
 
-		err := NewInviteRepository(db).RevokeByUUID(testUUID)
+		err := NewInviteRepository(db).RevokeByUUID(context.Background(), testUUID)
 
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -355,7 +356,7 @@ func TestInviteRepository_ResetForResend(t *testing.T) {
 		mock.ExpectExec(resendSQL).WithArgs(args...).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewInviteRepository(db).ResetForResend(testUUID, "new-token", expiry)
+		err := NewInviteRepository(db).ResetForResend(context.Background(), testUUID, "new-token", expiry)
 
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -367,7 +368,7 @@ func TestInviteRepository_ResetForResend(t *testing.T) {
 		mock.ExpectExec(resendSQL).WithArgs(args...).WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
 
-		err := NewInviteRepository(db).ResetForResend(testUUID, "new-token", expiry)
+		err := NewInviteRepository(db).ResetForResend(context.Background(), testUUID, "new-token", expiry)
 
 		require.ErrorIs(t, err, ErrInviteNotResendable)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -379,7 +380,7 @@ func TestInviteRepository_ResetForResend(t *testing.T) {
 		mock.ExpectExec(resendSQL).WithArgs(args...).WillReturnError(assert.AnError)
 		mock.ExpectRollback()
 
-		err := NewInviteRepository(db).ResetForResend(testUUID, "new-token", expiry)
+		err := NewInviteRepository(db).ResetForResend(context.Background(), testUUID, "new-token", expiry)
 
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -402,7 +403,7 @@ func TestInviteRepository_FindByTokenForUpdate(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid", "tenant_id", "client_id", "invited_email", "invite_token", "status", "created_at", "updated_at", "deleted_at"}).
 				AddRow(1, testUUID, 10, 5, "user@example.com", tokenHash, shared.StatusPending, now, now, nil))
 
-		result, err := NewInviteRepository(db).FindByTokenForUpdate("token123")
+		result, err := NewInviteRepository(db).FindByTokenForUpdate(context.Background(), "token123")
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -414,7 +415,7 @@ func TestInviteRepository_FindByTokenForUpdate(t *testing.T) {
 	t.Run("blank token never queries and reports not found", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 
-		result, err := NewInviteRepository(db).FindByTokenForUpdate("  ")
+		result, err := NewInviteRepository(db).FindByTokenForUpdate(context.Background(), "  ")
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -427,7 +428,7 @@ func TestInviteRepository_FindByTokenForUpdate(t *testing.T) {
 			WithArgs(tokenHash, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "invite_uuid"}))
 
-		result, err := NewInviteRepository(db).FindByTokenForUpdate("token123")
+		result, err := NewInviteRepository(db).FindByTokenForUpdate(context.Background(), "token123")
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -440,7 +441,7 @@ func TestInviteRepository_FindByTokenForUpdate(t *testing.T) {
 			WithArgs(tokenHash, 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewInviteRepository(db).FindByTokenForUpdate("token123")
+		result, err := NewInviteRepository(db).FindByTokenForUpdate(context.Background(), "token123")
 
 		require.Error(t, err)
 		assert.Nil(t, result)

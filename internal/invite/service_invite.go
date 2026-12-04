@@ -129,7 +129,7 @@ func (s *inviteService) send(
 		// points to is derived from this tenant below — so a regular tenant's
 		// invite correctly lands on {tenant}.identity..., and the system tenant on
 		// the bare host.
-		Client, err := clientRepo.FindSystemIdentityByTenantID(tenantID)
+		Client, err := clientRepo.FindSystemIdentityByTenantID(ctx, tenantID)
 		if err != nil {
 			return err
 		}
@@ -165,7 +165,7 @@ func (s *inviteService) send(
 			if err != nil {
 				return apperror.NewValidation("invalid registration flow UUID")
 			}
-			registrationFlow, err := registrationFlowRepo.FindByUUIDAndTenantID(registrationFlowUUIDParsed, tenantID)
+			registrationFlow, err := registrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUIDParsed, tenantID)
 			if err != nil || registrationFlow == nil {
 				return apperror.NewNotFoundWithReason("registration flow not found")
 			}
@@ -293,7 +293,7 @@ func (s *inviteService) ResendInvite(
 	ctx, span := tracer.Start(ctx, "invite.resend")
 	defer span.End()
 
-	existing, err := s.inviteRepo.FindByUUIDAndTenantID(inviteUUID, tenantID)
+	existing, err := s.inviteRepo.FindByUUIDAndTenantID(ctx, inviteUUID, tenantID)
 	if err != nil || existing == nil {
 		return nil, apperror.NewNotFoundWithReason("invite not found")
 	}
@@ -317,7 +317,7 @@ func (s *inviteService) ResendInvite(
 	// The repository re-checks the status in its WHERE clause, so a concurrent
 	// acceptance between the read above and this write loses rather than being
 	// overwritten.
-	if err := s.inviteRepo.ResetForResend(inviteUUID, inviteToken, *expiresAt); err != nil {
+	if err := s.inviteRepo.ResetForResend(ctx, inviteUUID, inviteToken, *expiresAt); err != nil {
 		if errors.Is(err, ErrInviteNotResendable) {
 			span.SetStatus(codes.Error, "invite is not resendable")
 			return nil, apperror.NewConflict("invite was settled before it could be resent")
@@ -340,7 +340,7 @@ func (s *inviteService) ResendInvite(
 			return nil, apperror.NewInternal("failed to resolve invite client", err)
 		}
 	} else {
-		c, err := s.clientRepo.FindSystemIdentityByTenantID(existing.TenantID)
+		c, err := s.clientRepo.FindSystemIdentityByTenantID(ctx, existing.TenantID)
 		if err != nil {
 			return nil, err
 		}
@@ -432,13 +432,13 @@ func (s *inviteService) sendInviteEmail(ctx context.Context, tenantID int64, to,
 
 // ListInvites returns all invitations for a tenant (admin view).
 func (s *inviteService) ListInvites(ctx context.Context, tenantID int64) ([]Invite, error) {
-	_, span := tracer.Start(ctx, "invite.list")
+	ctx, span := tracer.Start(ctx, "invite.list")
 	defer span.End()
-	return s.inviteRepo.FindAllByTenantID(tenantID)
+	return s.inviteRepo.FindAllByTenantID(ctx, tenantID)
 }
 
 func (s *inviteService) GetByUUID(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) (*Invite, error) {
-	invite, err := s.inviteRepo.FindByUUIDAndTenantID(inviteUUID, tenantID)
+	invite, err := s.inviteRepo.FindByUUIDAndTenantID(ctx, inviteUUID, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -451,10 +451,10 @@ func (s *inviteService) GetByUUID(ctx context.Context, inviteUUID uuid.UUID, ten
 // RevokeInvite marks a pending invitation as revoked. Scoped to the tenant so an
 // admin can only revoke invites belonging to their own tenant.
 func (s *inviteService) RevokeInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) error {
-	_, span := tracer.Start(ctx, "invite.revoke")
+	ctx, span := tracer.Start(ctx, "invite.revoke")
 	defer span.End()
 
-	existing, err := s.inviteRepo.FindByUUIDAndTenantID(inviteUUID, tenantID)
+	existing, err := s.inviteRepo.FindByUUIDAndTenantID(ctx, inviteUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return err
@@ -470,7 +470,7 @@ func (s *inviteService) RevokeInvite(ctx context.Context, inviteUUID uuid.UUID, 
 		span.SetStatus(codes.Error, "invite is not pending")
 		return apperror.NewConflict("invite is " + existing.Status + " and cannot be revoked")
 	}
-	if err := s.inviteRepo.RevokeByUUID(inviteUUID); err != nil {
+	if err := s.inviteRepo.RevokeByUUID(ctx, inviteUUID); err != nil {
 		// Lost a race with an acceptance or another revoke between the read and
 		// the write; the repository's status predicate refused the update.
 		if errors.Is(err, ErrInviteNotPending) {
@@ -486,9 +486,9 @@ func (s *inviteService) RevokeInvite(ctx context.Context, inviteUUID uuid.UUID, 
 }
 
 func (s *inviteService) GetByToken(ctx context.Context, inviteToken string) (*Invite, error) {
-	_, span := tracer.Start(ctx, "invite.get_by_token")
+	ctx, span := tracer.Start(ctx, "invite.get_by_token")
 	defer span.End()
-	invite, err := s.inviteRepo.FindByToken(inviteToken)
+	invite, err := s.inviteRepo.FindByToken(ctx, inviteToken)
 	if err != nil {
 		return nil, err
 	}

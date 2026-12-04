@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -76,7 +75,7 @@ func (r *BackgroundRetrier) loop(ctx context.Context) {
 }
 
 func (r *BackgroundRetrier) processRetries(ctx context.Context) {
-	ctx, span := otel.Tracer("retrier").Start(ctx, "retrier.process")
+	ctx, span := tracer.Start(ctx, "retrier.process")
 	defer span.End()
 
 	records, err := r.retryRepo.FindPendingRetries()

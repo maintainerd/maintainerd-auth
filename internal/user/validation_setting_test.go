@@ -3,7 +3,6 @@ package user
 import (
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -46,20 +45,5 @@ func TestUserSettingRequestDto_Validate(t *testing.T) {
 	t.Run("locale too long", func(t *testing.T) {
 		d := UserSettingRequestDTO{Locale: strPtr("en-US-extra1")}
 		require.Error(t, d.Validate())
-	})
-}
-
-func TestNewUserSettingResponseDTO(t *testing.T) {
-	t.Run("nil input returns empty DTO", func(t *testing.T) {
-		us := &UserSetting{UserSettingUUID: uuid.New()}
-		dto := NewUserSettingResponseDTO(us)
-		assert.NotNil(t, dto)
-	})
-
-	t.Run("timezone is mapped", func(t *testing.T) {
-		tz := "UTC"
-		us := &UserSetting{UserSettingUUID: uuid.New(), Timezone: &tz}
-		dto := NewUserSettingResponseDTO(us)
-		assert.Equal(t, &tz, dto.Timezone)
 	})
 }

@@ -2,7 +2,6 @@ package setup
 
 import (
 	"regexp"
-	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 
@@ -150,13 +149,4 @@ func (dto CreateAdminRequestDTO) Validate() error {
 			validation.Length(0, 100).Error("Email must not exceed 100 characters"),
 		),
 	)
-}
-
-func validateDateFormat(value any) error {
-	if str, ok := value.(*string); ok && str != nil {
-		if _, err := time.Parse("2006-01-02", *str); err != nil {
-			return validation.NewError("validation_invalid_date", "Birthdate must be in YYYY-MM-DD format (e.g., 1990-01-25)")
-		}
-	}
-	return nil
 }

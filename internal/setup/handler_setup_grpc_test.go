@@ -199,7 +199,6 @@ func TestSetupGRPCHandler_CompleteSetup(t *testing.T) {
 func TestSetupGRPCHandlerHelpers(t *testing.T) {
 	assert.Nil(t, optionalString(""))
 	assert.Nil(t, tenantMetadataDTO(nil))
-	assert.Nil(t, structMap(nil))
 }
 
 // TEN-020: the gRPC setup handlers apply the same DTO validation as REST, and the

@@ -46,7 +46,6 @@ func TestPackageSettersOnlyShrink(t *testing.T) {
 		"internal/oauth.SetLogoutTokenReplayStore",
 		"internal/oauth.SetUpstreamTokenExchanger",
 		"internal/oauth.SetWorkloadIdentityExchanger",
-		"internal/platform/jwt.SetAcceptedIssuers",
 		"internal/platform/jwt.SetJTIChecker",
 		"internal/platform/jwt.SetKeyRefresher",
 		"internal/platform/middleware.SetCORSOriginResolver",

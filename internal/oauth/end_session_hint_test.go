@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,7 +46,7 @@ func TestOAuthPublicRoute_EndSessionNeedsNoAccessToken(t *testing.T) {
 	OAuthPublicRoute(r,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, &dpop.NonceManager{}, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),

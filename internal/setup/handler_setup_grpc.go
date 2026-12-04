@@ -152,13 +152,6 @@ func tenantMetadataDTO(metadata *authv1.TenantMetadata) *TenantMetadataDTO {
 	}
 }
 
-func structMap(metadata interface{ AsMap() map[string]any }) map[string]any {
-	if metadata == nil {
-		return nil
-	}
-	return metadata.AsMap()
-}
-
 // The Ensure* RPCs below are the orchestrator-provisioning surface. Each is a
 // thin mapping onto the service; the setup-open check, validation and the
 // get-or-create semantics all live there, so the REST and gRPC transports cannot

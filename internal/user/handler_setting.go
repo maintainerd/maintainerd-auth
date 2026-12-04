@@ -119,15 +119,3 @@ func toUserSettingResponseDTO(us UserSettingServiceDataResult) UserSettingRespon
 		UpdatedAt:         us.UpdatedAt,
 	}
 }
-
-func NewUserSettingResponseDTO(us *UserSetting) *UserSettingResponseDTO {
-	hydrateUserSettingTransients(us)
-	return &UserSettingResponseDTO{
-		UserSettingUUID:   us.UserSettingUUID.String(),
-		Timezone:          us.Timezone,
-		PreferredLanguage: us.PreferredLanguage,
-		Locale:            us.Locale,
-		CreatedAt:         us.CreatedAt,
-		UpdatedAt:         us.UpdatedAt,
-	}
-}

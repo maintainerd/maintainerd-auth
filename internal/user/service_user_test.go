@@ -2209,19 +2209,6 @@ func TestToRoleServiceDataResult(t *testing.T) {
 	})
 }
 
-func TestToClientServiceDataResult(t *testing.T) {
-	t.Run("nil returns nil", func(t *testing.T) {
-		assert.Nil(t, ToClientServiceDataResult(nil))
-	})
-
-	t.Run("non-nil returns populated result", func(t *testing.T) {
-		client := &Client{Name: "app", ClientID: 1}
-		res := ToClientServiceDataResult(client)
-		require.NotNil(t, res)
-		assert.Equal(t, "app", res.Name)
-	})
-}
-
 func TestUserService_GetUserMFA(t *testing.T) {
 	uid := uuid.New()
 	userID := int64(42)

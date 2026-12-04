@@ -273,11 +273,6 @@ type ClientFilterDTO struct {
 
 // Validate validates the client filter DTO.
 
-// Add permissions to auth client request dto
-type ClientAddPermissionsRequestDTO struct {
-	Permissions []uuid.UUID `json:"permissions"`
-}
-
 // Auth Client API DTOs
 type ClientAPIResponseDTO struct {
 	ClientAPIUUID uuid.UUID               `json:"client_api_id"`

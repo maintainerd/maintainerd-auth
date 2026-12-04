@@ -320,24 +320,6 @@ func StepUpIsFresh(claims *JWTClaims, ttl int64) bool {
 	return claims != nil && claims.AuthTime > 0 && time.Now().Unix()-claims.AuthTime <= ttl
 }
 
-// GetClientIDFromContext extracts the client_id from the JWT claims stored in
-// the request context. Returns an empty string when claims are absent.
-func GetClientIDFromContext(r *http.Request) string {
-	if claims := JWTClaimsFromRequest(r); claims != nil {
-		return claims.ClientID
-	}
-	return ""
-}
-
-// GetProviderIDFromContext extracts the provider_id from the JWT claims stored
-// in the request context. Returns an empty string when claims are absent.
-func GetProviderIDFromContext(r *http.Request) string {
-	if claims := JWTClaimsFromRequest(r); claims != nil {
-		return claims.ProviderID
-	}
-	return ""
-}
-
 func numericDateClaim(v any) int64 {
 	switch t := v.(type) {
 	case float64:

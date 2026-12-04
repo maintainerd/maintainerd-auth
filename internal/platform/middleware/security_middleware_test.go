@@ -75,50 +75,6 @@ func TestTimeoutMiddleware(t *testing.T) {
 	})
 }
 
-func TestIPWhitelistMiddleware(t *testing.T) {
-	cases := []struct {
-		name       string
-		cidrs      []string
-		remoteAddr string
-		wantStatus int
-	}{
-		{
-			name:       "empty whitelist → passes all",
-			cidrs:      []string{},
-			remoteAddr: "10.0.0.1:1234",
-			wantStatus: http.StatusOK,
-		},
-		{
-			name:       "IP in whitelist → passes",
-			cidrs:      []string{"10.0.0.0/24"},
-			remoteAddr: "10.0.0.5:1234",
-			wantStatus: http.StatusOK,
-		},
-		{
-			name:       "IP not in whitelist → 403",
-			cidrs:      []string{"10.0.0.0/24"},
-			remoteAddr: "192.168.1.1:1234",
-			wantStatus: http.StatusForbidden,
-		},
-		{
-			name:       "invalid CIDR ignored → no effective whitelist → passes",
-			cidrs:      []string{"not-a-cidr"},
-			remoteAddr: "1.2.3.4:5678",
-			wantStatus: http.StatusOK,
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
-			req.RemoteAddr = tc.remoteAddr
-			rr := httptest.NewRecorder()
-			IPWhitelistMiddleware(tc.cidrs)(okHandler()).ServeHTTP(rr, req)
-			assert.Equal(t, tc.wantStatus, rr.Code)
-		})
-	}
-}
-
 func TestExtractClientIP(t *testing.T) {
 	// These cases send forwarding headers from 127.0.0.1, which is trusted by
 	// default. Reset the cached config so a sibling test's narrower allowlist does

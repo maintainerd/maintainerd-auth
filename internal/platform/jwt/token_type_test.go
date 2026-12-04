@@ -117,9 +117,7 @@ func TestValidateToken_OnlyTheConfiguredIssuer(t *testing.T) {
 	_, err := ValidateTokenWithContext(ctx, mint(testIssuer))
 	require.NoError(t, err, "the configured issuer validates")
 
-	// Whatever the old allowlist was told, a client domain is not our issuer.
-	SetAcceptedIssuers([]string{"https://tenant-a.example.com"})
-	t.Cleanup(ResetAcceptedIssuers)
+	// A client domain is not our issuer; there is no per-process allowlist.
 	_, err = ValidateTokenWithContext(ctx, mint("https://tenant-a.example.com"))
 	require.Error(t, err, "a former client-domain issuer must fail")
 	assert.Contains(t, err.Error(), "not a recognized issuer")

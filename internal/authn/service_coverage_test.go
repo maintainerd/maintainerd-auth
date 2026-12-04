@@ -31,7 +31,7 @@ func TestTokenHelper_RemainingErrorBranches(t *testing.T) {
 		}
 		t.Cleanup(func() { jwtGenIDToken = orig })
 
-		access, id, refresh, err := generateTokenSetWithAuthContext(context.Background(), jwtplatform.Minter{}, "sub", user, client, passwordAuthContext())
+		access, id, refresh, err := generateTokenSetWithAuthContext(context.Background(), jwtplatform.Minter{}, "sub", user, client, tokenAuthContext{AMR: []string{jwtplatform.AMRPassword}, ACR: jwtplatform.ACRLevel1})
 
 		require.Error(t, err)
 		assert.Empty(t, access)
@@ -46,7 +46,7 @@ func TestTokenHelper_RemainingErrorBranches(t *testing.T) {
 		}
 		t.Cleanup(func() { jwtGenRefreshToken = orig })
 
-		access, id, refresh, err := generateTokenSetWithAuthContext(context.Background(), jwtplatform.Minter{}, "sub", user, client, passwordAuthContext())
+		access, id, refresh, err := generateTokenSetWithAuthContext(context.Background(), jwtplatform.Minter{}, "sub", user, client, tokenAuthContext{AMR: []string{jwtplatform.AMRPassword}, ACR: jwtplatform.ACRLevel1})
 
 		require.Error(t, err)
 		assert.Empty(t, access)

@@ -123,18 +123,6 @@ func IsSelfIssued(iss string) bool {
 	return self != "" && iss == self
 }
 
-// SetAcceptedIssuers and ResetAcceptedIssuers are no-ops kept only so tests
-// in other packages that still call them compile.
-//
-// Deprecated: the only accepted issuer is TokenIssuer; set
-// config.AppPublicHostname instead. Remove once no test calls them.
-func SetAcceptedIssuers([]string) {}
-
-// ResetAcceptedIssuers is a no-op; see SetAcceptedIssuers.
-//
-// Deprecated: see SetAcceptedIssuers.
-func ResetAcceptedIssuers() {}
-
 // validateIssuerClaim accepts only this server's issuer, and fails closed when
 // none is configured.
 func validateIssuerClaim(iss string) error {

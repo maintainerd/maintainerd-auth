@@ -316,7 +316,6 @@ layers (handlers, repositories), and thin middleware are excluded to reduce nois
 - [x] `CheckRateLimit` — hits Redis
 - [x] `RecordFailedAttempt` — hits Redis
 - [x] `ResetFailedAttempts` — hits Redis
-- [x] `ValidateSessionLimit` — hits Redis
 
 ---
 

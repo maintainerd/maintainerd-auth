@@ -6,6 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // TestTenantIsolationInvariant verifies the core access control rule:
@@ -148,4 +150,43 @@ func TestTenantIsolation_ValidateTenantAccess_MirrorsByID(t *testing.T) {
 				"ValidateTenantAccess and ValidateTenantAccessByID must agree")
 		})
 	}
+}
+
+// The tenant-access adapters below have no production caller: every service
+// calls tenancy.ActorAccess, the one rule. They stay here so the isolation
+// matrix keeps pinning that rule through the tenant AccessActor shape (ARC-018).
+
+// ValidateTenantAccess validates if an actor can access the target tenant.
+// Rules (strict isolation — no system-tenant override):
+//   - The actor may only access tenants they have an identity in
+//   - A system-tenant identity does NOT grant access to other tenants' records
+//     (users/roles/clients/idps). The system tenant's ONLY cross-tenant power is
+//     tenant-management (create/update/members), which is authorized separately
+//     by TenantMemberService.CanManageTenant — deliberately not here.
+//   - The actor must have at least one identity
+//
+// The actor is supplied as a consumer-defined interface so this package does
+// not depend on the user domain (see deps.go).
+func ValidateTenantAccess(actor AccessActor, targetTenant *Tenant) error {
+	var targetID int64
+	if targetTenant != nil {
+		targetID = targetTenant.TenantID
+	}
+	return validateTenantAccessByID(actor, targetTenant != nil, targetID)
+}
+
+// ValidateTenantAccessByID validates tenant access using a tenant ID.
+func ValidateTenantAccessByID(actor AccessActor, targetTenantID int64) error {
+	return validateTenantAccessByID(actor, true, targetTenantID)
+}
+
+// validateTenantAccessByID adapts the actor to tenancy.ActorAccess, the one rule.
+func validateTenantAccessByID(actor AccessActor, targetFound bool, targetTenantID int64) error {
+	var ids []int64
+	if actor != nil {
+		for _, identity := range actor.AccessIdentities() {
+			ids = append(ids, identity.TenantID)
+		}
+	}
+	return tenancy.ActorAccess(actor != nil, ids, targetFound, targetTenantID)
 }

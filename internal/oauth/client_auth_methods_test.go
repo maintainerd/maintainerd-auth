@@ -48,7 +48,7 @@ func TestRevoke_PassesClientAssertion(t *testing.T) {
 	h := NewOAuthTokenHandler(&mockOAuthTokenService{revokeFn: func(_ context.Context, _ OAuthRevokeRequestDTO, c OAuthClientCredentials) *apperror.OAuthError {
 		got = c
 		return nil
-	}}, nil, nil)
+	}}, nil)
 	r := formReq(t, "/oauth/revoke", url.Values{
 		"token": {"t"}, "client_id": {"my-client"},
 		"client_assertion_type": {"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"},

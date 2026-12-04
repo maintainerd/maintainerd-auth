@@ -571,10 +571,8 @@ func initTestJWTKeysService(t *testing.T) {
 
 	prevHostname := config.AppPublicHostname
 	config.AppPublicHostname = testTokenIssuer
-	jwt.SetAcceptedIssuers([]string{testTokenIssuer})
 	t.Cleanup(func() {
 		config.AppPublicHostname = prevHostname
-		jwt.ResetAcceptedIssuers()
 	})
 }
 

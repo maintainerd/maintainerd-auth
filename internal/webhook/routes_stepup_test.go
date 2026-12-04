@@ -34,9 +34,7 @@ func TestWebhookDestinationRoutesRequireStepUp(t *testing.T) {
 	config.JWTPrivateKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
 	config.JWTPublicKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PUBLIC KEY", Bytes: x509.MarshalPKCS1PublicKey(&priv.PublicKey)})
 	require.NoError(t, jwt.InitJWTKeys())
-	jwt.SetAcceptedIssuers([]string{issuer})
 	t.Cleanup(func() {
-		jwt.ResetAcceptedIssuers()
 		jwt.ResetJWTKeys()
 		config.JWTPrivateKey, config.JWTPublicKey, config.AppPublicHostname = prevPriv, prevPub, prevHost
 	})

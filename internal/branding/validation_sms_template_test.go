@@ -8,51 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func validSMSCreate() SMSTemplateCreateRequestDTO {
-	return SMSTemplateCreateRequestDTO{
-		Name:    "OTP SMS",
-		Message: "Your OTP is {{otp}}",
-	}
-}
-
-func TestSMSTemplateCreateRequestDto_Validate(t *testing.T) {
-	t.Run("valid", func(t *testing.T) {
-		assert.NoError(t, validSMSCreate().Validate())
-	})
-
-	t.Run("missing name", func(t *testing.T) {
-		d := validSMSCreate()
-		d.Name = ""
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("name too long", func(t *testing.T) {
-		d := validSMSCreate()
-		d.Name = string(make([]byte, 101))
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("missing message", func(t *testing.T) {
-		d := validSMSCreate()
-		d.Message = ""
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("invalid status", func(t *testing.T) {
-		d := validSMSCreate()
-		bad := "pending"
-		d.Status = &bad
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("valid inactive status", func(t *testing.T) {
-		d := validSMSCreate()
-		s := shared.StatusInactive
-		d.Status = &s
-		assert.NoError(t, d.Validate())
-	})
-}
-
 func TestSMSTemplateUpdateRequestDto_Validate(t *testing.T) {
 	d := SMSTemplateUpdateRequestDTO{
 		Message: "Your code is {{code}}",

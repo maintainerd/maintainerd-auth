@@ -34,7 +34,7 @@ func newProtocolTestRouter(device OAuthDeviceService, ciba OAuthCIBAService) *ch
 		router,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),
@@ -160,7 +160,7 @@ func TestOAuthTokenHandler_InvalidDPoPProofErrorCode(t *testing.T) {
 	r.Header.Set("DPoP", "not-a-valid-proof")
 	w := httptest.NewRecorder()
 
-	NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil).Token(w, r)
+	NewOAuthTokenHandler(&mockOAuthTokenService{}, nil).Token(w, r)
 
 	assertOAuthErrorBody(t, w, http.StatusBadRequest, "invalid_dpop_proof")
 }

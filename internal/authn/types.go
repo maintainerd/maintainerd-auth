@@ -127,12 +127,6 @@ type SendMagicLinkResponseDTO struct {
 	Success bool   `json:"success"`
 }
 
-// VerifyMagicLinkRequestDTO represents the request payload to consume a magic-link
-// token and exchange it for a session.
-type VerifyMagicLinkRequestDTO struct {
-	Token string `json:"token"`
-}
-
 // Register request payload structure
 type RegisterRequestDTO struct {
 	Username     string  `json:"username"`

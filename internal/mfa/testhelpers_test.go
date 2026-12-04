@@ -24,9 +24,7 @@ func initMFATestKeys(t *testing.T, issuer string) {
 	config.JWTPrivateKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
 	config.JWTPublicKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PUBLIC KEY", Bytes: x509.MarshalPKCS1PublicKey(&priv.PublicKey)})
 	require.NoError(t, authjwt.InitJWTKeys())
-	authjwt.SetAcceptedIssuers([]string{issuer})
 	t.Cleanup(func() {
-		authjwt.ResetAcceptedIssuers()
 		authjwt.ResetJWTKeys()
 		config.JWTPrivateKey, config.JWTPublicKey, config.AppPublicHostname = prevPriv, prevPub, prevHost
 	})

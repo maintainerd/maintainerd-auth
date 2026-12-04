@@ -17,14 +17,3 @@ func (r *SendMagicLinkRequestDTO) Validate() error {
 		),
 	)
 }
-
-func (r *VerifyMagicLinkRequestDTO) Validate() error {
-	r.Token = security.SanitizeInput(r.Token)
-
-	return validation.ValidateStruct(r,
-		validation.Field(&r.Token,
-			validation.Required.Error("Token is required"),
-			validation.Length(16, 256).Error("Token has an invalid length"),
-		),
-	)
-}

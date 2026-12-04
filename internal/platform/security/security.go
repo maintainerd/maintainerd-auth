@@ -43,7 +43,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"regexp"
 	"slices"
 	"strconv"
@@ -53,7 +52,6 @@ import (
 
 	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -220,32 +218,6 @@ func ValidateRedirectURI(uri string) error {
 			return fmt.Errorf("redirect_uri uses a forbidden scheme: %s", scheme)
 		}
 	}
-	return nil
-}
-
-// ValidateIPAddress validates if an IP address is valid and not from restricted ranges
-// Complies with SOC2 CC6.1 and ISO27001 A.13.1.1
-func ValidateIPAddress(ipStr string) error {
-	ip := net.ParseIP(ipStr)
-	if ip == nil {
-		return fmt.Errorf("invalid IP address format")
-	}
-
-	// Check for private/internal IP ranges that shouldn't be allowed
-	restrictedRanges := []string{
-		"127.0.0.0/8",    // Loopback
-		"169.254.0.0/16", // Link-local
-		"224.0.0.0/4",    // Multicast
-		"240.0.0.0/4",    // Reserved
-	}
-
-	for _, cidr := range restrictedRanges {
-		_, network, err := net.ParseCIDR(cidr)
-		if err == nil && network.Contains(ip) {
-			return fmt.Errorf("IP address from restricted range: %s", cidr)
-		}
-	}
-
 	return nil
 }
 
@@ -697,22 +669,3 @@ func ResetSMSDailyBudgetCounters() {
 // SESSION MANAGEMENT
 // ============================================================================
 // Functions for managing user sessions and concurrent session limits
-
-// ValidateSessionLimit checks if user has exceeded maximum concurrent sessions
-// This can be used by services that need to enforce session limits
-// Complies with SOC2 CC6.3 and ISO27001 A.9.4.2
-func ValidateSessionLimit(userID string, currentSessionCount int) error {
-	_, span := otel.Tracer("security").Start(context.Background(), "security.validate_session_limit")
-	defer span.End()
-	span.SetAttributes(
-		attribute.String("user_id", userID),
-		attribute.Int("session_count", currentSessionCount),
-	)
-
-	if currentSessionCount >= MaxConcurrentSessions {
-		span.SetStatus(codes.Error, "session limit exceeded")
-		return fmt.Errorf("maximum concurrent sessions (%d) exceeded for user", MaxConcurrentSessions)
-	}
-	span.SetStatus(codes.Ok, "")
-	return nil
-}

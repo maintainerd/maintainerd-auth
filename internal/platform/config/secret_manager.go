@@ -340,13 +340,8 @@ func loadSecretOptional(key string) ([]byte, error) {
 	return normalized, nil
 }
 
-// LoadSecretOptional is the exported form of loadSecretOptional, for secrets
-// that may legitimately be unset (an empty Redis password, for example).
-func LoadSecretOptional(key string) ([]byte, error) {
-	return loadSecretOptional(key)
-}
-
-// LoadSecretStringOptional is LoadSecretOptional for text values.
+// LoadSecretStringOptional loads, as text, a secret that may legitimately be
+// unset (an empty Redis password, for example).
 func LoadSecretStringOptional(key string) (string, error) {
 	data, err := loadSecretOptional(key)
 	if err != nil {

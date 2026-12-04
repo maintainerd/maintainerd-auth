@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS permissions (
     permission_uuid     UUID NOT NULL UNIQUE,
     tenant_id           BIGINT NOT NULL,
     api_id              BIGINT NOT NULL,
+    -- IAM-003: the API's service, kept by the triggers below (the Go model does
+    -- not map it), so the DB can hold names unique per service.
+    service_id          BIGINT NOT NULL,
     name                VARCHAR(255) NOT NULL,
     -- NOT NULL DEFAULT '': see the note on apis.description.
     description         TEXT NOT NULL DEFAULT '',
@@ -59,14 +62,38 @@ END$$;
 -- The ownership chain is service → api → permission. A bare permission name is
 -- deliberately local to the resource API/service whose audience was verified.
 -- That lets core and another product both define 'users:read:all' without one
--- grant bleeding into the other. Within one service, duplicate names are still
--- refused by permissionService.Create/Update via a join through apis.service_id,
--- because a token or policy bundle for that service would otherwise carry an
--- ambiguous name.
---
--- PostgreSQL cannot express that service-bound uniqueness directly from only
--- permissions.api_id without denormalising service_id onto this table, so the DB
--- keeps lookup indexes and the service layer owns the cross-table invariant.
+-- grant bleeding into the other. Within one service a duplicate name would make
+-- a token or policy bundle for that service ambiguous: permissionService.Create/
+-- Update and apiService.Update refuse it with a clean 409, and
+-- uq_permissions_service_name below is the race-free backstop (IAM-003).
+-- service_id is always the API's: it is set on every write, and an API moved to
+-- another service carries its permissions (a collision there aborts the move).
+CREATE OR REPLACE FUNCTION permissions_set_service_id() RETURNS TRIGGER AS $$
+BEGIN
+    SELECT service_id INTO NEW.service_id FROM apis WHERE api_id = NEW.api_id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_permissions_set_service_id ON permissions;
+CREATE TRIGGER trg_permissions_set_service_id
+    BEFORE INSERT OR UPDATE ON permissions
+    FOR EACH ROW EXECUTE FUNCTION permissions_set_service_id();
+
+CREATE OR REPLACE FUNCTION apis_move_permissions() RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE permissions SET service_id = NEW.service_id WHERE api_id = NEW.api_id;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_apis_move_permissions ON apis;
+CREATE TRIGGER trg_apis_move_permissions
+    AFTER UPDATE OF service_id ON apis
+    FOR EACH ROW WHEN (OLD.service_id IS DISTINCT FROM NEW.service_id)
+    EXECUTE FUNCTION apis_move_permissions();
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_permissions_service_name ON permissions (service_id, name) WHERE deleted_at IS NULL;
 
 -- Every listing is "tenant_id = ? ORDER BY created_at DESC".
 CREATE INDEX IF NOT EXISTS idx_permissions_tenant_created_at ON permissions (tenant_id, created_at DESC) WHERE deleted_at IS NULL;
@@ -74,10 +101,6 @@ CREATE INDEX IF NOT EXISTS idx_permissions_tenant_created_at ON permissions (ten
 -- The API detail page lists an API's permissions, and the delete cascade updates by
 -- api_id. Left non-partial so the cascade (which touches soft-deleted rows) is served.
 CREATE INDEX IF NOT EXISTS idx_permissions_api_id ON permissions (api_id);
-
--- IAM-003: a name is unique inside its API (per-service uniqueness spans APIs and
--- is checked by the service layer; this is the race-free backstop).
-CREATE UNIQUE INDEX IF NOT EXISTS uq_permissions_api_name ON permissions (api_id, name) WHERE deleted_at IS NULL;
 
 -- Permission names are resolved by name during token issuance.
 CREATE INDEX IF NOT EXISTS idx_permissions_tenant_name ON permissions (tenant_id, name) WHERE deleted_at IS NULL;

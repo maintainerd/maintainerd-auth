@@ -52,6 +52,13 @@ func permissionNameRules() []validation.Rule {
 	}
 }
 
+// ReservedPermissionName reports whether name sits in a namespace only the
+// seeded auth catalog may use. Setup's resource-API registration applies it
+// too, so no create path can mint a route-guard name (IAM-003).
+func ReservedPermissionName(name string) bool {
+	return rejectReservedPermissionNamespace(name) != nil
+}
+
 func rejectReservedPermissionNamespace(value any) error {
 	name, _ := value.(string)
 	namespace, _, found := strings.Cut(strings.ToLower(strings.TrimSpace(name)), ":")

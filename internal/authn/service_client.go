@@ -32,12 +32,12 @@ func resolveClient(
 	tenantID *string,
 ) (*Client, error) {
 	if clientID != nil && *clientID != "" {
-		return clientRepo.FindByIdentifier(*clientID)
+		return clientRepo.FindByIdentifier(context.TODO(), *clientID)
 	}
 	if tenantID != nil && *tenantID != "" {
-		return clientRepo.FindSystemByTenantIdentifierAndName(*tenantID, shared.SystemClientNameAuthConsole)
+		return clientRepo.FindSystemByTenantIdentifierAndName(context.TODO(), *tenantID, shared.SystemClientNameAuthConsole)
 	}
-	return clientRepo.FindSystem()
+	return clientRepo.FindSystem(context.TODO())
 }
 
 // resolvePublicClient resolves client context for the public identity surface.
@@ -82,7 +82,7 @@ func resolvePublicClient(
 		}
 
 		if clientID != nil && *clientID != "" {
-			client, err := clientRepo.FindByIdentifier(*clientID)
+			client, err := clientRepo.FindByIdentifier(ctx, *clientID)
 			if err != nil || client == nil {
 				return client, err
 			}
@@ -103,13 +103,13 @@ func resolvePublicClient(
 		// subdomain tenant, driven by its seeded identity client. The lookup is
 		// scoped to the subdomain slug and to is_system/active, so it cannot select
 		// another tenant's client.
-		return clientRepo.FindSystemByTenantIdentifierAndName(*tenantID, shared.SystemClientNameAuthIdentity)
+		return clientRepo.FindSystemByTenantIdentifierAndName(ctx, *tenantID, shared.SystemClientNameAuthIdentity)
 	}
 
 	// No subdomain tenant context: LEGACY behavior — client_id alone determines
 	// the tenant.
 	if clientID != nil && *clientID != "" {
-		client, err := clientRepo.FindByIdentifier(*clientID)
+		client, err := clientRepo.FindByIdentifier(ctx, *clientID)
 		if err != nil || client == nil {
 			return client, err
 		}

@@ -13,7 +13,7 @@ import (
 
 type stubRoleReader []Role
 
-func (s stubRoleReader) FindRoles(int64) ([]Role, error) { return s, nil }
+func (s stubRoleReader) FindRoles(context.Context, int64) ([]Role, error) { return s, nil }
 
 // TOK-022: with `roles` in the tenant's access-token claims, a first-party
 // access token carries the user's role names; without it, it does not.

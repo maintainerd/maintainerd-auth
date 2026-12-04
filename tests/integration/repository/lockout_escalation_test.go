@@ -102,7 +102,7 @@ func TestLockout_ResetExpiredLockoutsClearsOnlyExpired(t *testing.T) {
 	require.NoError(t, env.DB.Exec(`UPDATE user_lockouts SET locked_until = now() - interval '1 second'
 		WHERE tenant_id = ? AND identifier = ?`, a.tenant, perm).Error)
 
-	n, err := repo.ResetExpiredLockouts()
+	n, err := repo.ResetExpiredLockouts(ctx)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, n, int64(1))
 

@@ -24,8 +24,8 @@ func (a *authnUserTokenRepoAdapter) WithTx(tx *gorm.DB) authn.UserTokenRepositor
 	return &authnUserTokenRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnUserTokenRepoAdapter) Create(token *authn.UserToken) (*authn.UserToken, error) {
-	created, err := a.repo.Create(context.TODO(), toUserUserToken(token))
+func (a *authnUserTokenRepoAdapter) Create(ctx context.Context, token *authn.UserToken) (*authn.UserToken, error) {
+	created, err := a.repo.Create(ctx, toUserUserToken(token))
 	if err != nil {
 		return nil, err
 	}
@@ -115,68 +115,68 @@ func (a *authnUserTokenRepoAdapter) Paginate(c map[string]any, page, limit int, 
 	}, nil
 }
 
-func (a *authnUserTokenRepoAdapter) FindByUserID(userID int64) ([]authn.UserToken, error) {
-	items, err := a.repo.FindByUserID(context.TODO(), userID)
+func (a *authnUserTokenRepoAdapter) FindByUserID(ctx context.Context, userID int64) ([]authn.UserToken, error) {
+	items, err := a.repo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	return mapUserTokensToAuthn(items), nil
 }
 
-func (a *authnUserTokenRepoAdapter) FindActiveTokensByUserID(userID int64) ([]authn.UserToken, error) {
-	items, err := a.repo.FindActiveTokensByUserID(context.TODO(), userID)
+func (a *authnUserTokenRepoAdapter) FindActiveTokensByUserID(ctx context.Context, userID int64) ([]authn.UserToken, error) {
+	items, err := a.repo.FindActiveTokensByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	return mapUserTokensToAuthn(items), nil
 }
 
-func (a *authnUserTokenRepoAdapter) FindByUserIDAndTokenType(userID int64, tokenType string) ([]authn.UserToken, error) {
-	items, err := a.repo.FindByUserIDAndTokenType(context.TODO(), userID, tokenType)
+func (a *authnUserTokenRepoAdapter) FindByUserIDAndTokenType(ctx context.Context, userID int64, tokenType string) ([]authn.UserToken, error) {
+	items, err := a.repo.FindByUserIDAndTokenType(ctx, userID, tokenType)
 	if err != nil {
 		return nil, err
 	}
 	return mapUserTokensToAuthn(items), nil
 }
 
-func (a *authnUserTokenRepoAdapter) RevokeByUUID(id uuid.UUID) error {
-	return a.repo.RevokeByUUID(context.TODO(), id)
+func (a *authnUserTokenRepoAdapter) RevokeByUUID(ctx context.Context, id uuid.UUID) error {
+	return a.repo.RevokeByUUID(ctx, id)
 }
-func (a *authnUserTokenRepoAdapter) ConsumeByUUID(id uuid.UUID) (bool, error) {
-	return a.repo.ConsumeByUUID(context.TODO(), id)
+func (a *authnUserTokenRepoAdapter) ConsumeByUUID(ctx context.Context, id uuid.UUID) (bool, error) {
+	return a.repo.ConsumeByUUID(ctx, id)
 }
-func (a *authnUserTokenRepoAdapter) RevokeAllByUserID(userID int64) error {
-	return a.repo.RevokeAllByUserID(context.TODO(), userID)
+func (a *authnUserTokenRepoAdapter) RevokeAllByUserID(ctx context.Context, userID int64) error {
+	return a.repo.RevokeAllByUserID(ctx, userID)
 }
-func (a *authnUserTokenRepoAdapter) DeleteByUserID(userID int64) error {
-	return a.repo.DeleteByUserID(context.TODO(), userID)
+func (a *authnUserTokenRepoAdapter) DeleteByUserID(ctx context.Context, userID int64) error {
+	return a.repo.DeleteByUserID(ctx, userID)
 }
-func (a *authnUserTokenRepoAdapter) DeleteExpiredTokens(before time.Time) error {
-	return a.repo.DeleteExpiredTokens(context.TODO(), before)
+func (a *authnUserTokenRepoAdapter) DeleteExpiredTokens(ctx context.Context, before time.Time) error {
+	return a.repo.DeleteExpiredTokens(ctx, before)
 }
-func (a *authnUserTokenRepoAdapter) CountActiveSessions(userID int64) (int64, error) {
-	return a.repo.CountActiveSessions(context.TODO(), userID)
+func (a *authnUserTokenRepoAdapter) CountActiveSessions(ctx context.Context, userID int64) (int64, error) {
+	return a.repo.CountActiveSessions(ctx, userID)
 }
-func (a *authnUserTokenRepoAdapter) TouchSession(userID int64, sessionUUID uuid.UUID, now time.Time) error {
-	return a.repo.TouchSession(context.TODO(), userID, sessionUUID, now)
+func (a *authnUserTokenRepoAdapter) TouchSession(ctx context.Context, userID int64, sessionUUID uuid.UUID, now time.Time) error {
+	return a.repo.TouchSession(ctx, userID, sessionUUID, now)
 }
-func (a *authnUserTokenRepoAdapter) RevokeSessionByUUID(userID int64, sessionUUID uuid.UUID) error {
-	return a.repo.RevokeSessionByUUID(context.TODO(), userID, sessionUUID)
+func (a *authnUserTokenRepoAdapter) RevokeSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
+	return a.repo.RevokeSessionByUUID(ctx, userID, sessionUUID)
 }
-func (a *authnUserTokenRepoAdapter) RevokeAllSessionsByUserID(userID int64) error {
-	return a.repo.RevokeAllSessionsByUserID(context.TODO(), userID)
+func (a *authnUserTokenRepoAdapter) RevokeAllSessionsByUserID(ctx context.Context, userID int64) error {
+	return a.repo.RevokeAllSessionsByUserID(ctx, userID)
 }
 
-func (a *authnUserTokenRepoAdapter) FindActiveSessions(userID int64) ([]authn.UserToken, error) {
-	items, err := a.repo.FindActiveSessions(context.TODO(), userID)
+func (a *authnUserTokenRepoAdapter) FindActiveSessions(ctx context.Context, userID int64) ([]authn.UserToken, error) {
+	items, err := a.repo.FindActiveSessions(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	return mapUserTokensToAuthn(items), nil
 }
 
-func (a *authnUserTokenRepoAdapter) FindActiveSessionByUUID(userID int64, sessionUUID uuid.UUID) (*authn.UserToken, error) {
-	item, err := a.repo.FindActiveSessionByUUID(context.TODO(), userID, sessionUUID)
+func (a *authnUserTokenRepoAdapter) FindActiveSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*authn.UserToken, error) {
+	item, err := a.repo.FindActiveSessionByUUID(ctx, userID, sessionUUID)
 	if err != nil || item == nil {
 		return nil, err
 	}

@@ -136,7 +136,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 
 	// Look up user by phone within the tenant — respond generically so we don't
 	// leak user existence.
-	user, userErr := s.userRepo.FindByPhoneAndTenantID(phone, tenantIDVal)
+	user, userErr := s.userRepo.FindByPhoneAndTenantID(ctx, phone, tenantIDVal)
 	if userErr != nil {
 		return apperror.NewInternal("failed to look up user", userErr)
 	}
@@ -230,7 +230,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		}
 
 		// Find user by phone, scoped to the resolved tenant.
-		user, txErr = txUserRepo.FindByPhoneAndTenantID(phone, clientTenantID(client))
+		user, txErr = txUserRepo.FindByPhoneAndTenantID(ctx, phone, clientTenantID(client))
 		if txErr != nil {
 			return apperror.NewInternal("failed to look up user", txErr)
 		}
@@ -278,7 +278,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 			return apperror.NewUnauthorized("invalid phone or OTP")
 		}
 		if !user.IsPhoneVerified {
-			if _, txErr := txUserRepo.UpdateByID(user.UserID, map[string]any{
+			if _, txErr := txUserRepo.UpdateByID(ctx, user.UserID, map[string]any{
 				"is_phone_verified": true,
 				"phone_verified_at": time.Now(),
 			}); txErr != nil {
@@ -288,7 +288,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		}
 
 		// Resolve user identity sub for token issuance.
-		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(user.UserID, client.ClientID)
+		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
 		if txErr != nil || userIdentity == nil {
 			return apperror.NewUnauthorized("authentication failed")
 		}

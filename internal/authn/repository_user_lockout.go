@@ -177,15 +177,15 @@ const StaleLockoutAge = 30 * 24 * time.Hour
 // DeleteStale hard-deletes rows that are not locked (permanently or by a
 // running timed lock) and were last written before the cutoff. Permanent locks
 // stay for an admin; recent rows keep their failure window and escalation level.
-func (r *userLockoutRepository) DeleteStale(before time.Time) (int64, error) {
-	return database.DeleteInBatches(r.db, &UserLockout{}, "user_lockout_id", database.CleanupBatchSize,
+func (r *userLockoutRepository) DeleteStale(ctx context.Context, before time.Time) (int64, error) {
+	return database.DeleteInBatches(r.db.WithContext(ctx), &UserLockout{}, "user_lockout_id", database.CleanupBatchSize,
 		"locked = false AND (locked_until IS NULL OR locked_until < ?) AND updated_at < ?", before, before)
 }
 
 // ResetExpiredLockouts clears timed locks whose expiry has passed. Permanent
 // locks (auto_unlock=false) are deliberately left for an admin to release.
-func (r *userLockoutRepository) ResetExpiredLockouts() (int64, error) {
-	result := r.db.
+func (r *userLockoutRepository) ResetExpiredLockouts(ctx context.Context) (int64, error) {
+	result := r.db.WithContext(ctx).
 		Model(&UserLockout{}).
 		Where("locked = false AND locked_until IS NOT NULL AND locked_until < ?", time.Now()).
 		Updates(map[string]any{

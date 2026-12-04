@@ -126,7 +126,7 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 		// Find the user by email within the resolved tenant. An unknown address
 		// gets the same generic answer as a known one, so this public endpoint is
 		// not an account-existence oracle (AUN-006).
-		user, txErr = txUserRepo.FindByEmailAndTenantID(emailAddr, clientTenantID(Client))
+		user, txErr = txUserRepo.FindByEmailAndTenantID(ctx, emailAddr, clientTenantID(Client))
 		if txErr != nil {
 			return apperror.NewInternal("failed to find user", txErr)
 		}
@@ -141,12 +141,12 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 		}
 
 		// Revoke any existing magic-link tokens for this user.
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(user.UserID, shared.TokenTypeMagicLink)
+		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypeMagicLink)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, t := range existingTokens {
-			if txErr := txUserTokenRepo.RevokeByUUID(t.UserTokenUUID); txErr != nil {
+			if txErr := txUserTokenRepo.RevokeByUUID(ctx, t.UserTokenUUID); txErr != nil {
 				return apperror.NewInternal("failed to revoke existing token", txErr)
 			}
 		}
@@ -155,7 +155,7 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 		token = generateSecureToken(32)
 
 		expiresAt := time.Now().Add(MagicLinkTokenTTL)
-		if _, txErr := txUserTokenRepo.Create(&UserToken{
+		if _, txErr := txUserTokenRepo.Create(ctx, &UserToken{
 			UserID:    user.UserID,
 			TokenType: shared.TokenTypeMagicLink,
 			Token:     hashUserBearerToken(token),
@@ -244,7 +244,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		}
 
 		// Resolve user.
-		user, txErr = txUserRepo.FindByID(match.UserID)
+		user, txErr = txUserRepo.FindByID(ctx, match.UserID)
 		if txErr != nil || user == nil {
 			return apperror.NewUnauthorized("authentication failed")
 		}
@@ -256,7 +256,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		}
 
 		// Resolve user identity sub for token issuance.
-		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(user.UserID, Client.ClientID)
+		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, Client.ClientID)
 		if txErr != nil || userIdentity == nil {
 			return apperror.NewUnauthorized("authentication failed")
 		}
@@ -265,24 +265,24 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		// Single-use: spend this token with a compare-and-set first, so a
 		// concurrent request with the same link loses (AUN-010), then revoke
 		// any other outstanding magic-link tokens.
-		if spent, txErr := txUserTokenRepo.ConsumeByUUID(match.UserTokenUUID); txErr != nil {
+		if spent, txErr := txUserTokenRepo.ConsumeByUUID(ctx, match.UserTokenUUID); txErr != nil {
 			return apperror.NewInternal("failed to consume magic link token", txErr)
 		} else if !spent {
 			return apperror.NewUnauthorized("this link or code has already been used")
 		}
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(user.UserID, shared.TokenTypeMagicLink)
+		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypeMagicLink)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, t := range existingTokens {
-			if txErr := txUserTokenRepo.RevokeByUUID(t.UserTokenUUID); txErr != nil {
+			if txErr := txUserTokenRepo.RevokeByUUID(ctx, t.UserTokenUUID); txErr != nil {
 				return apperror.NewInternal("failed to revoke magic link token", txErr)
 			}
 		}
 
 		// Possessing the magic-link implies email ownership; mark verified if not already.
 		if !user.IsEmailVerified {
-			if _, txErr := txUserRepo.UpdateByID(user.UserID, map[string]any{
+			if _, txErr := txUserRepo.UpdateByID(ctx, user.UserID, map[string]any{
 				"is_email_verified": true,
 				"email_verified_at": time.Now(),
 				"phone":             gorm.Expr(shared.ClearUnverifiedPhoneSQL),

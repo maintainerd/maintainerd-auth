@@ -139,7 +139,7 @@ func WithRegisterSessionService(svc SessionService) RegisterServiceOption {
 func (s *registerService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (*Role, error) {
 	// Registration always assigns the system "registered" role. The fallback to
 	// an is_default role keeps legacy/unseeded tenants from blocking signup.
-	role, err := roleRepo.FindByNameAndTenantID(shared.RoleRegistered, tenantID)
+	role, err := roleRepo.FindByNameAndTenantID(context.TODO(), shared.RoleRegistered, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (s *registerService) findDefaultRole(roleRepo RoleRepository, tenantID int6
 		Limit:     1,
 	}
 
-	result, err := roleRepo.FindPaginated(filter)
+	result, err := roleRepo.FindPaginated(context.TODO(), filter)
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +263,7 @@ func (s *registerService) registrationFlowByName(tx *gorm.DB, clientID, tenantID
 	// Tenant is part of the predicate, not an afterthought: matching the client
 	// alone proves the flow exists, not that it belongs to the tenant this
 	// request resolved to.
-	flow, err := txRepo.FindByNameAndClientTenant(name, clientID, tenantID)
+	flow, err := txRepo.FindByNameAndClientTenant(context.TODO(), name, clientID, tenantID)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to load registration flow", err)
 	}
@@ -295,7 +295,7 @@ func (s *registerService) validateInviteRegistrationFlow(tx *gorm.DB, invite *In
 	if s.registrationFlowRoleRepo == nil {
 		return nil, apperror.NewInternal("registration flow repository is unavailable", nil)
 	}
-	flow, err := s.registrationFlowRoleRepo.WithTx(tx).FindByID(*invite.RegistrationFlowID)
+	flow, err := s.registrationFlowRoleRepo.WithTx(tx).FindByID(context.TODO(), *invite.RegistrationFlowID)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to load invite registration flow", err)
 	}
@@ -366,7 +366,7 @@ func (s *registerService) assignRegistrationFlowRoles(tx *gorm.DB, userRoleRepo 
 	// the resolved client's tenant. Roles that are cross-tenant, inactive, system
 	// or administrative are filtered out here — the authoritative grant cap.
 	roleIDs, err := s.registrationFlowRoleRepo.WithTx(tx).
-		FindGrantableRoleIDsByRegistrationFlowID(flow.RegistrationFlowID, flow.TenantID)
+		FindGrantableRoleIDsByRegistrationFlowID(context.TODO(), flow.RegistrationFlowID, flow.TenantID)
 	if err != nil {
 		return err
 	}
@@ -374,14 +374,14 @@ func (s *registerService) assignRegistrationFlowRoles(tx *gorm.DB, userRoleRepo 
 		if roleID == defaultRoleID {
 			continue
 		}
-		existing, err := userRoleRepo.FindByUserIDAndRoleID(userID, roleID)
+		existing, err := userRoleRepo.FindByUserIDAndRoleID(context.TODO(), userID, roleID)
 		if err != nil {
 			return err
 		}
 		if existing != nil {
 			continue
 		}
-		if _, err := userRoleRepo.Create(&UserRole{UserID: userID, RoleID: roleID}); err != nil {
+		if _, err := userRoleRepo.Create(context.TODO(), &UserRole{UserID: userID, RoleID: roleID}); err != nil {
 			return err
 		}
 	}
@@ -485,7 +485,7 @@ func (s *registerService) RegisterPublic(
 			return apperror.NewValidation("phone number is required for registration")
 		}
 
-		existingUser, txErr := txUserRepo.FindByUsernameAndTenantID(username, tenantId)
+		existingUser, txErr := txUserRepo.FindByUsernameAndTenantID(ctx, username, tenantId)
 		if txErr != nil {
 			return txErr
 		}
@@ -501,7 +501,7 @@ func (s *registerService) RegisterPublic(
 		// NOTE: full non-enumeration (identical response for new vs existing) requires
 		// a verification-first registration flow and is a separate product decision.
 		if email != nil && *email != "" {
-			existingEmailUser, txErr := txUserRepo.FindByEmailAndTenantID(*email, tenantId)
+			existingEmailUser, txErr := txUserRepo.FindByEmailAndTenantID(ctx, *email, tenantId)
 			if txErr != nil {
 				return txErr
 			}
@@ -511,7 +511,7 @@ func (s *registerService) RegisterPublic(
 		}
 
 		if phone != nil && *phone != "" {
-			existingPhoneUser, txErr := txUserRepo.FindByPhoneAndTenantID(*phone, tenantId)
+			existingPhoneUser, txErr := txUserRepo.FindByPhoneAndTenantID(ctx, *phone, tenantId)
 			if txErr != nil {
 				return txErr
 			}
@@ -555,7 +555,7 @@ func (s *registerService) RegisterPublic(
 			newUser.Phone = *phone
 		}
 
-		createdUser, txErr = txUserRepo.Create(newUser)
+		createdUser, txErr = txUserRepo.Create(ctx, newUser)
 		if txErr != nil {
 			return txErr
 		}
@@ -584,7 +584,7 @@ func (s *registerService) RegisterPublic(
 			Metadata:           datatypes.JSON([]byte(`{}`)),
 		}
 
-		_, txErr = txUserIdentityRepo.Create(userIdentity)
+		_, txErr = txUserIdentityRepo.Create(ctx, userIdentity)
 		if txErr != nil {
 			return txErr
 		}
@@ -599,7 +599,7 @@ func (s *registerService) RegisterPublic(
 			UserID: createdUser.UserID,
 			RoleID: defaultRole.RoleID,
 		}
-		_, txErr = txUserRoleRepo.Create(userRole)
+		_, txErr = txUserRoleRepo.Create(ctx, userRole)
 		if txErr != nil {
 			return txErr
 		}
@@ -681,7 +681,7 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Validate invite token
-		invite, txErr := txInviteRepo.FindByTokenForUpdate(inviteToken)
+		invite, txErr := txInviteRepo.FindByTokenForUpdate(ctx, inviteToken)
 		if txErr != nil {
 			return apperror.NewUnauthorized("invalid invite token")
 		}
@@ -705,7 +705,7 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Check if username already exists (scoped to the invite's tenant)
-		existingUser, txErr := txUserRepo.FindByUsernameAndTenantID(username, tenantId)
+		existingUser, txErr := txUserRepo.FindByUsernameAndTenantID(ctx, username, tenantId)
 		if txErr != nil {
 			return txErr
 		}
@@ -722,7 +722,7 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Check if invited email already exists (scoped to the invite's tenant)
-		existingEmailUser, txErr := txUserRepo.FindByEmailAndTenantID(invite.InvitedEmail, tenantId)
+		existingEmailUser, txErr := txUserRepo.FindByEmailAndTenantID(ctx, invite.InvitedEmail, tenantId)
 		if txErr != nil {
 			return txErr
 		}
@@ -754,7 +754,7 @@ func (s *registerService) RegisterInvitePublic(
 			PasswordChangedAt: &now,
 		}
 
-		createdUser, txErr = txUserRepo.Create(newUser)
+		createdUser, txErr = txUserRepo.Create(ctx, newUser)
 		if txErr != nil {
 			return txErr
 		}
@@ -792,7 +792,7 @@ func (s *registerService) RegisterInvitePublic(
 			Metadata:           datatypes.JSON([]byte(`{}`)),
 		}
 
-		_, txErr = txUserIdentityRepo.Create(userIdentity)
+		_, txErr = txUserIdentityRepo.Create(ctx, userIdentity)
 		if txErr != nil {
 			return txErr
 		}
@@ -809,7 +809,7 @@ func (s *registerService) RegisterInvitePublic(
 			UserID: createdUser.UserID,
 			RoleID: defaultRole.RoleID,
 		}
-		_, txErr = txUserRoleRepo.Create(defaultUserRole)
+		_, txErr = txUserRoleRepo.Create(ctx, defaultUserRole)
 		if txErr != nil {
 			return txErr
 		}
@@ -833,7 +833,7 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Mark invite as used
-		txErr = txInviteRepo.MarkAsUsed(invite.InviteUUID)
+		txErr = txInviteRepo.MarkAsUsed(ctx, invite.InviteUUID)
 		if txErr != nil {
 			return txErr
 		}

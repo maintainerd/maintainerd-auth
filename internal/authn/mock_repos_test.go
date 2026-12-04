@@ -42,13 +42,13 @@ func (m *mockRoleRepo) DeleteByID(id any) error                               { 
 func (m *mockRoleRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[Role], error) {
 	return nil, nil
 }
-func (m *mockRoleRepo) FindPaginated(f RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
+func (m *mockRoleRepo) FindPaginated(_ context.Context, f RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}
 	return &PaginationResult[Role]{}, nil
 }
-func (m *mockRoleRepo) FindByNameAndTenantID(name string, tenantID int64) (*Role, error) {
+func (m *mockRoleRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Role, error) {
 	if m.findByNameAndTenantIDFn != nil {
 		return m.findByNameAndTenantIDFn(name, tenantID)
 	}
@@ -65,7 +65,7 @@ type mockUserRoleRepo struct {
 }
 
 func (m *mockUserRoleRepo) WithTx(_ *gorm.DB) UserRoleRepository { return m }
-func (m *mockUserRoleRepo) Create(e *UserRole) (*UserRole, error) {
+func (m *mockUserRoleRepo) Create(_ context.Context, e *UserRole) (*UserRole, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
@@ -87,7 +87,7 @@ func (m *mockUserRoleRepo) DeleteByID(id any) error                         { re
 func (m *mockUserRoleRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[UserRole], error) {
 	return nil, nil
 }
-func (m *mockUserRoleRepo) FindByUserIDAndRoleID(userID, roleID int64) (*UserRole, error) {
+func (m *mockUserRoleRepo) FindByUserIDAndRoleID(_ context.Context, userID, roleID int64) (*UserRole, error) {
 	if m.findByUserIDAndRoleIDFn != nil {
 		return m.findByUserIDAndRoleIDFn(userID, roleID)
 	}
@@ -121,19 +121,19 @@ func (m *mockInviteRepo) DeleteByID(id any) error                               
 func (m *mockInviteRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[Invite], error) {
 	return nil, nil
 }
-func (m *mockInviteRepo) FindByToken(token string) (*Invite, error) {
+func (m *mockInviteRepo) FindByToken(_ context.Context, token string) (*Invite, error) {
 	if m.findByTokenFn != nil {
 		return m.findByTokenFn(token)
 	}
 	return nil, nil
 }
-func (m *mockInviteRepo) FindByTokenForUpdate(token string) (*Invite, error) {
+func (m *mockInviteRepo) FindByTokenForUpdate(_ context.Context, token string) (*Invite, error) {
 	if m.findByTokenFn != nil {
 		return m.findByTokenFn(token)
 	}
 	return nil, nil
 }
-func (m *mockInviteRepo) MarkAsUsed(id uuid.UUID) error {
+func (m *mockInviteRepo) MarkAsUsed(_ context.Context, id uuid.UUID) error {
 	if m.markAsUsedFn != nil {
 		return m.markAsUsedFn(id)
 	}

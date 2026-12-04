@@ -1,6 +1,7 @@
 package authn
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func TestUserLockoutRepository_DeleteStale(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 5))
 	mock.ExpectCommit()
 
-	n, err := NewUserLockoutRepository(db).DeleteStale(time.Now())
+	n, err := NewUserLockoutRepository(db).DeleteStale(context.Background(), time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, int64(5), n)
 	assert.NoError(t, mock.ExpectationsWereMet())
@@ -34,7 +35,7 @@ func TestAccountLinkRequestRepository_DeleteExpired(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 2))
 	mock.ExpectCommit()
 
-	n, err := NewAccountLinkRequestRepository(db).DeleteExpired(time.Now())
+	n, err := NewAccountLinkRequestRepository(db).DeleteExpired(context.Background(), time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, int64(2), n)
 	assert.NoError(t, mock.ExpectationsWereMet())

@@ -27,7 +27,7 @@ func (m *mockPasswordHistoryRepo) AddEntry(_ context.Context, userID int64, hash
 	}
 	return nil
 }
-func (m *mockPasswordHistoryRepo) FindRecentHashes(userID int64, count int) ([]string, error) {
+func (m *mockPasswordHistoryRepo) FindRecentHashes(_ context.Context, userID int64, count int) ([]string, error) {
 	if m.findRecentHashesFn != nil {
 		return m.findRecentHashesFn(userID, count)
 	}

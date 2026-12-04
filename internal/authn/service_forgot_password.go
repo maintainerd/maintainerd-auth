@@ -93,16 +93,16 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 		switch {
 		case clientID != nil && tenantID != nil && !isInternal:
 			// Compatibility for already-issued legacy links.
-			Client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(*clientID, *tenantID)
+			Client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(ctx, *clientID, *tenantID)
 		case publicAuthSurfaceFromContext(ctx):
 			Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
 			linkTenantID = tenantID
 		case clientID != nil:
-			Client, txErr = txClientRepo.FindByIdentifier(*clientID)
+			Client, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
 		case tenantID != nil:
 			Client, txErr = resolveClient(txClientRepo, nil, tenantID)
 		default:
-			Client, txErr = txClientRepo.FindSystem()
+			Client, txErr = txClientRepo.FindSystem(ctx)
 		}
 		if txErr != nil {
 			return apperror.NewInternal("failed to find auth client", txErr)
@@ -115,7 +115,7 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 
 		// Find user by email, scoped to the client's tenant (users are
 		// tenant-isolated, so the same email may exist in other tenants).
-		user, txErr = txUserRepo.FindByEmailAndTenantID(email, clientTenantID(Client))
+		user, txErr = txUserRepo.FindByEmailAndTenantID(ctx, email, clientTenantID(Client))
 		if txErr != nil {
 			// Don't reveal if email exists or not for security
 			return nil
@@ -132,12 +132,12 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 		}
 
 		// Revoke any existing password reset tokens for this user
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(user.UserID, shared.TokenTypePasswordReset)
+		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypePasswordReset)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, token := range existingTokens {
-			if txErr := txUserTokenRepo.RevokeByUUID(token.UserTokenUUID); txErr != nil {
+			if txErr := txUserTokenRepo.RevokeByUUID(ctx, token.UserTokenUUID); txErr != nil {
 				return apperror.NewInternal("failed to revoke existing token", txErr)
 			}
 		}
@@ -153,7 +153,7 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 			Token:     hashUserBearerToken(resetToken),
 			ExpiresAt: &expiresAt,
 		}
-		_, txErr = txUserTokenRepo.Create(userToken)
+		_, txErr = txUserTokenRepo.Create(ctx, userToken)
 		if txErr != nil {
 			return apperror.NewInternal("failed to create reset token", txErr)
 		}

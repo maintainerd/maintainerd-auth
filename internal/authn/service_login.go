@@ -150,12 +150,12 @@ func (s *loginService) SetTokenRevoker(r AccessTokenRevoker) {
 // can exist in multiple tenants, so an unscoped lookup could authenticate
 // against the wrong tenant's account. A tenantID is therefore required.
 func findLoginUser(repo UserRepository, usernameOrEmail string, tenantID int64) (*User, error) {
-	user, err := repo.FindByUsernameAndTenantID(usernameOrEmail, tenantID)
+	user, err := repo.FindByUsernameAndTenantID(context.TODO(), usernameOrEmail, tenantID)
 	if err == nil && user != nil {
 		return user, nil
 	}
 	if strings.Contains(usernameOrEmail, "@") {
-		emailUser, emailErr := repo.FindByEmailAndTenantID(usernameOrEmail, tenantID)
+		emailUser, emailErr := repo.FindByEmailAndTenantID(context.TODO(), usernameOrEmail, tenantID)
 		if emailErr == nil && emailUser != nil {
 			return emailUser, nil
 		}
@@ -187,7 +187,7 @@ func (s *loginService) passwordChangeRequiredLoginResponse(user *User, client *C
 	}
 	ticket := generateSecureToken(32)
 	expiresAt := time.Now().Add(passwordChangeTicketTTL)
-	if _, err := s.userTokenRepo.Create(&UserToken{
+	if _, err := s.userTokenRepo.Create(context.TODO(), &UserToken{
 		UserID:    user.UserID,
 		TokenType: shared.TokenTypePasswordReset,
 		Token:     hashUserBearerToken(ticket),
@@ -356,7 +356,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 
 		// Fetch user identity to get the Sub claim
 		if userLookupErr == nil && user != nil {
-			userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(user.UserID, client.ClientID)
+			userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
 			if txErr == nil && userIdentity != nil {
 				userIdentitySub = userIdentity.Sub
 			}
@@ -489,12 +489,12 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 // fallback is intentionally forbidden because email addresses are unique only
 // inside a tenant.
 func (s *loginService) GetUserByEmail(ctx context.Context, email string, tenantID int64) (*User, error) {
-	_, span := tracer.Start(ctx, "login.getUserByEmail")
+	ctx, span := tracer.Start(ctx, "login.getUserByEmail")
 	defer span.End()
 	if tenantID <= 0 {
 		return nil, apperror.NewValidation("tenant_id is required")
 	}
-	user, err := s.userRepo.FindByEmailAndTenantID(email, tenantID)
+	user, err := s.userRepo.FindByEmailAndTenantID(ctx, email, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get user by email failed")
@@ -578,7 +578,7 @@ func (s *loginService) Logout(ctx context.Context, accessToken string) error {
 	// FindBySubAndClientID is the same resolver the auth middleware uses, and it
 	// also enforces that the identity is actually reachable from this client.
 	clientID, _ := claims["client_id"].(string)
-	user, err := s.userRepo.FindBySubAndClientID(sub, clientID)
+	user, err := s.userRepo.FindBySubAndClientID(ctx, sub, clientID)
 	if err != nil || user == nil {
 		return nil
 	}
@@ -725,7 +725,7 @@ func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tena
 	deadline := user.PasswordChangedAt.AddDate(0, 0, policy.ExpiryDays)
 	if time.Now().After(deadline) {
 		user.ForcePasswordChange = true
-		if _, err := s.userRepo.UpdateByID(user.UserID, map[string]any{"force_password_change": true}); err != nil {
+		if _, err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
 			slog.Warn("failed to set force_password_change", "user_id", user.UserID, "err", err)
 		}
 	}
@@ -952,11 +952,11 @@ func (s *loginService) SMSMFAChallenge(ctx context.Context, user *User, client *
 // upstream `sid`, so the session the second factor creates is found by that
 // provider's back-channel logout like any federated session.
 func (s *loginService) FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, identityProviderID int64, upstreamSID string) (*LoginResponseDTO, error) {
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil || user.Status != shared.StatusActive {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	client, err := s.clientRepo.FindByUUIDAndTenantID(clientUUID, tenantID)
+	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, clientUUID, tenantID)
 	if err != nil || client == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
@@ -1068,7 +1068,7 @@ func (s *loginService) IssueRecoveryCodeSession(ctx context.Context, sub string,
 	if err != nil || client == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
@@ -1085,7 +1085,7 @@ func (s *loginService) IssuePasswordChangeSession(ctx context.Context, userUUID 
 	if err != nil || client == nil || client.Status != shared.StatusActive {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil || user.Status != shared.StatusActive || user.ForcePasswordChange {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
@@ -1189,7 +1189,7 @@ func (s *loginService) ensureUserIdentityForClient(ctx context.Context, user *Us
 		user.TenantID != clientTenantID(client) {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(user.UserID, client.ClientID)
+	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to load user identity", err)
 	}
@@ -1204,7 +1204,7 @@ func (s *loginService) ensureUserIdentityForClient(ctx context.Context, user *Us
 	if idpID == nil {
 		return nil, apperror.NewUnauthorized("authentication failed")
 	}
-	created, err := s.userIdentityRepo.Create(&UserIdentity{
+	created, err := s.userIdentityRepo.Create(ctx, &UserIdentity{
 		TenantID:           clientTenantID(client),
 		UserID:             user.UserID,
 		IdentityProviderID: *idpID,
@@ -1414,7 +1414,7 @@ func (s *loginService) resolveMFAChallengeUser(challengeToken string) (*User, jw
 	if userUUID == "" {
 		return nil, nil, apperror.NewUnauthorized("MFA challenge missing subject")
 	}
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(context.TODO(), userUUID)
 	if err != nil || user == nil {
 		return nil, nil, apperror.NewUnauthorized("authentication failed")
 	}
@@ -1634,7 +1634,7 @@ func (s *loginService) userHasAdminRole(userID, tenantID int64) bool {
 	if s.userRepo == nil {
 		return false
 	}
-	roles, err := s.userRepo.FindRoles(userID)
+	roles, err := s.userRepo.FindRoles(context.TODO(), userID)
 	if err != nil {
 		return false
 	}
@@ -1657,7 +1657,7 @@ func (s *loginService) checkCompromisedPassword(ctx context.Context, user *User,
 	if security.CheckHIBPPassword(ctx, []byte(password)) {
 		slog.Warn("compromised password detected at login, forcing password change", "user_id", user.UserID)
 		user.ForcePasswordChange = true
-		if _, err := s.userRepo.UpdateByID(user.UserID, map[string]any{"force_password_change": true}); err != nil {
+		if _, err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
 			slog.Warn("failed to set force_password_change for compromised credential", "user_id", user.UserID, "err", err)
 		}
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
@@ -1756,7 +1756,7 @@ func (s *loginService) updateLoginTimestamps(ctx context.Context, user *User) {
 		return
 	}
 	now := time.Now()
-	if _, err := s.userRepo.UpdateByID(user.UserID, map[string]any{
+	if _, err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{
 		"last_login_at": now,
 		"login_count":   gorm.Expr("login_count + 1"),
 	}); err != nil {

@@ -293,109 +293,109 @@ type ClientRepository interface {
 	// No Create/CreateOrUpdate: authn never writes a client, and a save through
 	// this projection would zero every column it does not carry (DAT-019).
 	WithTx(tx *gorm.DB) ClientRepository
-	FindByClientIDAndIdentityProvider(clientID, providerID string) (*Client, error)
-	FindByIdentifier(identifier string) (*Client, error)
-	FindSystem() (*Client, error)
-	FindSystemByTenantIdentifier(tenantIdentifier string) (*Client, error)
-	FindSystemByTenantIdentifierAndName(tenantIdentifier, name string) (*Client, error)
-	FindByUUIDAndTenantID(id uuid.UUID, tenantID int64) (*Client, error)
-	FindByNameAndIdentityProvider(name string, ipID, tenantID int64) (*Client, error)
-	FindByNameAndTenantID(name string, tenantID int64) (*Client, error)
-	FindByClientID(clientID string, tenantID int64) (*Client, error)
-	FindAllByTenantID(tenantID int64) ([]Client, error)
-	FindDefaultByTenantID(tenantID int64) (*Client, error)
-	FindPaginated(filter ClientRepositoryGetFilter) (*PaginationResult[Client], error)
-	SetStatusByUUID(id uuid.UUID, tenantID int64, status string) error
-	DeleteByUUIDAndTenantID(id uuid.UUID, tenantID int64) error
+	FindByClientIDAndIdentityProvider(ctx context.Context, clientID, providerID string) (*Client, error)
+	FindByIdentifier(ctx context.Context, identifier string) (*Client, error)
+	FindSystem(ctx context.Context) (*Client, error)
+	FindSystemByTenantIdentifier(ctx context.Context, tenantIdentifier string) (*Client, error)
+	FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error)
+	FindByUUIDAndTenantID(ctx context.Context, id uuid.UUID, tenantID int64) (*Client, error)
+	FindByNameAndIdentityProvider(ctx context.Context, name string, ipID, tenantID int64) (*Client, error)
+	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Client, error)
+	FindByClientID(ctx context.Context, clientID string, tenantID int64) (*Client, error)
+	FindAllByTenantID(ctx context.Context, tenantID int64) ([]Client, error)
+	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*Client, error)
+	FindPaginated(ctx context.Context, filter ClientRepositoryGetFilter) (*PaginationResult[Client], error)
+	SetStatusByUUID(ctx context.Context, id uuid.UUID, tenantID int64, status string) error
+	DeleteByUUIDAndTenantID(ctx context.Context, id uuid.UUID, tenantID int64) error
 }
 
 type UserRepository interface {
-	Create(entity *User) (*User, error)
-	FindByID(id any, preloads ...string) (*User, error)
-	FindByUUID(uuid any, preloads ...string) (*User, error)
-	UpdateByID(id any, updatedData any) (*User, error)
+	Create(ctx context.Context, entity *User) (*User, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*User, error)
 	WithTx(tx *gorm.DB) UserRepository
-	FindByEmailAndTenantID(email string, tenantID int64) (*User, error)
-	FindByUsernameAndTenantID(username string, tenantID int64) (*User, error)
-	FindByPhoneAndTenantID(phone string, tenantID int64) (*User, error)
-	FindSuperAdmin() (*User, error)
-	FindRoles(userID int64) ([]Role, error)
-	FindBySubAndClientID(sub, clientID string) (*User, error)
-	FindPaginated(filter UserRepositoryGetFilter) (*PaginationResult[User], error)
-	SetEmailVerified(id uuid.UUID, verified bool) error
-	SetStatus(id uuid.UUID, status string) error
-	SetForcePasswordChange(id uuid.UUID, force bool) error
-	UpdateEmail(id uuid.UUID, email string) error
-	UpdateUsername(id uuid.UUID, username string) error
+	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
+	FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*User, error)
+	FindByPhoneAndTenantID(ctx context.Context, phone string, tenantID int64) (*User, error)
+	FindSuperAdmin(ctx context.Context) (*User, error)
+	FindRoles(ctx context.Context, userID int64) ([]Role, error)
+	FindBySubAndClientID(ctx context.Context, sub, clientID string) (*User, error)
+	FindPaginated(ctx context.Context, filter UserRepositoryGetFilter) (*PaginationResult[User], error)
+	SetEmailVerified(ctx context.Context, id uuid.UUID, verified bool) error
+	SetStatus(ctx context.Context, id uuid.UUID, status string) error
+	SetForcePasswordChange(ctx context.Context, id uuid.UUID, force bool) error
+	UpdateEmail(ctx context.Context, id uuid.UUID, email string) error
+	UpdateUsername(ctx context.Context, id uuid.UUID, username string) error
 }
 
 type UserIdentityRepository interface {
-	Create(entity *UserIdentity) (*UserIdentity, error)
+	Create(ctx context.Context, entity *UserIdentity) (*UserIdentity, error)
 	WithTx(tx *gorm.DB) UserIdentityRepository
-	FindByUserIDAndClientReachable(userID, clientID int64) (*UserIdentity, error)
-	FindByUserID(userID int64) ([]UserIdentity, error)
-	FindByUserIDAndProvider(userID int64, provider string) (*UserIdentity, error)
-	FindByIdentityProviderID(idpID int64) ([]UserIdentity, error)
-	DeleteByUserID(userID int64) error
+	FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*UserIdentity, error)
+	FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error)
+	FindByUserIDAndProvider(ctx context.Context, userID int64, provider string) (*UserIdentity, error)
+	FindByIdentityProviderID(ctx context.Context, idpID int64) ([]UserIdentity, error)
+	DeleteByUserID(ctx context.Context, userID int64) error
 }
 
 type IdentityProviderRepository interface {
 	// Read-only projection (DAT-019).
 	WithTx(tx *gorm.DB) IdentityProviderRepository
-	FindByIdentifier(identifier string) (*IdentityProvider, error)
-	FindByName(name string, tenantID int64) (*IdentityProvider, error)
-	FindDefaultByTenantID(tenantID int64) (*IdentityProvider, error)
-	FindPaginated(filter IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error)
-	FindAllByTenantID(tenantID int64) ([]IdentityProvider, error)
-	FindByTenantAndProvider(tenantID int64, provider string) (*IdentityProvider, error)
+	FindByIdentifier(ctx context.Context, identifier string) (*IdentityProvider, error)
+	FindByName(ctx context.Context, name string, tenantID int64) (*IdentityProvider, error)
+	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*IdentityProvider, error)
+	FindPaginated(ctx context.Context, filter IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error)
+	FindAllByTenantID(ctx context.Context, tenantID int64) ([]IdentityProvider, error)
+	FindByTenantAndProvider(ctx context.Context, tenantID int64, provider string) (*IdentityProvider, error)
 }
 
 type UserTokenRepository interface {
-	Create(entity *UserToken) (*UserToken, error)
+	Create(ctx context.Context, entity *UserToken) (*UserToken, error)
 	WithTx(tx *gorm.DB) UserTokenRepository
-	FindByUserID(userID int64) ([]UserToken, error)
-	FindActiveTokensByUserID(userID int64) ([]UserToken, error)
-	FindByUserIDAndTokenType(userID int64, tokenType string) ([]UserToken, error)
-	RevokeByUUID(id uuid.UUID) error
+	FindByUserID(ctx context.Context, userID int64) ([]UserToken, error)
+	FindActiveTokensByUserID(ctx context.Context, userID int64) ([]UserToken, error)
+	FindByUserIDAndTokenType(ctx context.Context, userID int64, tokenType string) ([]UserToken, error)
+	RevokeByUUID(ctx context.Context, id uuid.UUID) error
 	// ConsumeByUUID spends a single-use token (compare-and-set) and reports
 	// whether this call spent it.
-	ConsumeByUUID(id uuid.UUID) (bool, error)
-	RevokeAllByUserID(userID int64) error
-	DeleteByUserID(userID int64) error
-	DeleteExpiredTokens(before time.Time) error
-	FindActiveSessions(userID int64) ([]UserToken, error)
-	FindActiveSessionByUUID(userID int64, sessionUUID uuid.UUID) (*UserToken, error)
-	CountActiveSessions(userID int64) (int64, error)
-	TouchSession(userID int64, sessionUUID uuid.UUID, now time.Time) error
-	RevokeSessionByUUID(userID int64, sessionUUID uuid.UUID) error
-	RevokeAllSessionsByUserID(userID int64) error
+	ConsumeByUUID(ctx context.Context, id uuid.UUID) (bool, error)
+	RevokeAllByUserID(ctx context.Context, userID int64) error
+	DeleteByUserID(ctx context.Context, userID int64) error
+	DeleteExpiredTokens(ctx context.Context, before time.Time) error
+	FindActiveSessions(ctx context.Context, userID int64) ([]UserToken, error)
+	FindActiveSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*UserToken, error)
+	CountActiveSessions(ctx context.Context, userID int64) (int64, error)
+	TouchSession(ctx context.Context, userID int64, sessionUUID uuid.UUID, now time.Time) error
+	RevokeSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) error
+	RevokeAllSessionsByUserID(ctx context.Context, userID int64) error
 }
 
 type RoleRepository interface {
 	// Read-only projection (DAT-019).
 	WithTx(tx *gorm.DB) RoleRepository
-	FindPaginated(filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
-	FindByNameAndTenantID(name string, tenantID int64) (*Role, error)
+	FindPaginated(ctx context.Context, filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
+	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error)
 }
 
 type UserRoleRepository interface {
-	Create(entity *UserRole) (*UserRole, error)
+	Create(ctx context.Context, entity *UserRole) (*UserRole, error)
 	WithTx(tx *gorm.DB) UserRoleRepository
-	FindByUserIDAndRoleID(userID, roleID int64) (*UserRole, error)
+	FindByUserIDAndRoleID(ctx context.Context, userID, roleID int64) (*UserRole, error)
 }
 
 type InviteRepository interface {
 	// Read-only projection (DAT-019).
 	WithTx(tx *gorm.DB) InviteRepository
-	FindByToken(token string) (*Invite, error)
-	FindByTokenForUpdate(token string) (*Invite, error)
-	MarkAsUsed(inviteUUID uuid.UUID) error
+	FindByToken(ctx context.Context, token string) (*Invite, error)
+	FindByTokenForUpdate(ctx context.Context, token string) (*Invite, error)
+	MarkAsUsed(ctx context.Context, inviteUUID uuid.UUID) error
 }
 
 type UserPasswordHistoryRepository interface {
 	WithTx(tx *gorm.DB) UserPasswordHistoryRepository
 	AddEntry(ctx context.Context, userID int64, hash string) error
-	FindRecentHashes(userID int64, count int) ([]string, error)
+	FindRecentHashes(ctx context.Context, userID int64, count int) ([]string, error)
 	PruneExcess(ctx context.Context, userID int64, keepCount int) error
 }
 
@@ -431,19 +431,19 @@ type UserLockoutRepository interface {
 	// timed lock still in the future or a permanent lock.
 	IsLocked(ctx context.Context, tenantID int64, identifier string) (bool, error)
 	ClearLockout(ctx context.Context, tenantID int64, identifier string) error
-	ResetExpiredLockouts() (int64, error)
+	ResetExpiredLockouts(ctx context.Context) (int64, error)
 	// DeleteStale removes unlocked rows untouched since before, so one row per
 	// identifier an attacker typed does not stay forever (DAT-010).
-	DeleteStale(before time.Time) (int64, error)
+	DeleteStale(ctx context.Context, before time.Time) (int64, error)
 }
 
 type RegistrationFlowRoleRepository interface {
 	WithTx(tx *gorm.DB) RegistrationFlowRoleRepository
-	FindByID(registrationFlowID int64) (*RegistrationFlow, error)
+	FindByID(ctx context.Context, registrationFlowID int64) (*RegistrationFlow, error)
 	// FindByNameAndClientTenant resolves a public registration link by flow name.
 	// The tenant is part of the predicate because this lookup decides which roles
 	// a new user is granted — a client match alone is existence, not ownership.
-	FindByNameAndClientTenant(name string, clientID, tenantID int64) (*RegistrationFlow, error)
+	FindByNameAndClientTenant(ctx context.Context, name string, clientID, tenantID int64) (*RegistrationFlow, error)
 	// FindGrantableRoleIDsByRegistrationFlowID is the AUTHORITATIVE redeem-time
 	// gate on what a registration flow may grant. It returns only roles that are
 	// same-tenant, active, non-system, not soft-deleted, and carry no
@@ -453,7 +453,7 @@ type RegistrationFlowRoleRepository interface {
 	// assertRolesGrantable), but that is a time-of-check test: a role's
 	// permissions can change afterwards. This is the time-of-use test, so a role
 	// that later gained an administrative permission stops being granted.
-	FindGrantableRoleIDsByRegistrationFlowID(registrationFlowID, tenantID int64) ([]int64, error)
+	FindGrantableRoleIDsByRegistrationFlowID(ctx context.Context, registrationFlowID, tenantID int64) ([]int64, error)
 }
 
 // RegistrationFlow is the explicitly selected registration policy. CRUD is

@@ -128,7 +128,7 @@ func (s *registrationContextService) resolveFlow(clientID, tenantID int64, name 
 	if s.registrationFlowRoleRepo == nil {
 		return nil, apperror.NewInternal("registration flow repository is unavailable", nil)
 	}
-	flow, err := s.registrationFlowRoleRepo.FindByNameAndClientTenant(name, clientID, tenantID)
+	flow, err := s.registrationFlowRoleRepo.FindByNameAndClientTenant(context.TODO(), name, clientID, tenantID)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to load registration flow", err)
 	}

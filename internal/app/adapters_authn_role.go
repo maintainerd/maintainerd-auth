@@ -67,7 +67,7 @@ func (a *authnRoleRepoAdapter) Paginate(c map[string]any, page, limit int, p ...
 	return &authn.PaginationResult[authn.Role]{Data: mapAuthnRoles(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnRoleRepoAdapter) FindPaginated(f authn.RoleRepositoryGetFilter) (*authn.PaginationResult[authn.Role], error) {
+func (a *authnRoleRepoAdapter) FindPaginated(ctx context.Context, f authn.RoleRepositoryGetFilter) (*authn.PaginationResult[authn.Role], error) {
 	var status []string
 	if f.Status != nil {
 		status = []string{*f.Status}
@@ -76,15 +76,15 @@ func (a *authnRoleRepoAdapter) FindPaginated(f authn.RoleRepositoryGetFilter) (*
 		Name: f.Name, Description: f.Description, IsDefault: f.IsDefault, IsSystem: f.IsSystem,
 		Status: status, TenantID: f.TenantID, Page: f.Page, Limit: f.Limit, SortBy: f.SortBy, SortOrder: f.SortOrder,
 	}
-	r, err := a.repo.FindPaginated(context.TODO(), rf)
+	r, err := a.repo.FindPaginated(ctx, rf)
 	if err != nil || r == nil {
 		return nil, err
 	}
 	return &authn.PaginationResult[authn.Role]{Data: mapAuthnRoles(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnRoleRepoAdapter) FindByNameAndTenantID(name string, tenantID int64) (*authn.Role, error) {
-	r, err := a.repo.FindByNameAndTenantID(context.TODO(), name, tenantID)
+func (a *authnRoleRepoAdapter) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*authn.Role, error) {
+	r, err := a.repo.FindByNameAndTenantID(ctx, name, tenantID)
 	return toAuthnRole(r), err
 }
 
@@ -100,8 +100,8 @@ func (a *authnUserRoleRepoAdapter) WithTx(tx *gorm.DB) authn.UserRoleRepository 
 	return &authnUserRoleRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnUserRoleRepoAdapter) Create(e *authn.UserRole) (*authn.UserRole, error) {
-	r, err := a.repo.Create(context.TODO(), toUserUserRole(e))
+func (a *authnUserRoleRepoAdapter) Create(ctx context.Context, e *authn.UserRole) (*authn.UserRole, error) {
+	r, err := a.repo.Create(ctx, toUserUserRole(e))
 	return toAuthnUserRole(r), err
 }
 
@@ -151,7 +151,7 @@ func (a *authnUserRoleRepoAdapter) Paginate(c map[string]any, page, limit int, p
 	return &authn.PaginationResult[authn.UserRole]{Data: mapAuthnUserRoles(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnUserRoleRepoAdapter) FindByUserIDAndRoleID(userID, roleID int64) (*authn.UserRole, error) {
-	r, err := a.repo.FindByUserIDAndRoleID(context.TODO(), userID, roleID)
+func (a *authnUserRoleRepoAdapter) FindByUserIDAndRoleID(ctx context.Context, userID, roleID int64) (*authn.UserRole, error) {
+	r, err := a.repo.FindByUserIDAndRoleID(ctx, userID, roleID)
 	return toAuthnUserRole(r), err
 }

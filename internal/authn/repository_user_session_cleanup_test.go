@@ -1,6 +1,7 @@
 package authn
 
 import (
+	"context"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -21,7 +22,7 @@ func TestUserSessionRepository_DeleteExpired_Batched(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 2))
 	mock.ExpectCommit()
 
-	n, err := NewUserSessionRepository(db).DeleteExpired()
+	n, err := NewUserSessionRepository(db).DeleteExpired(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, int64(5), n)
 	assert.NoError(t, mock.ExpectationsWereMet())

@@ -31,14 +31,14 @@ func (m *mockManagementAuditLogRepo) Create(_ context.Context, record *Managemen
 	return nil
 }
 
-func (m *mockManagementAuditLogRepo) FindPaginated(tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
+func (m *mockManagementAuditLogRepo) FindPaginated(_ context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(tenantID, filter)
 	}
 	return nil, 0, nil
 }
 
-func (m *mockManagementAuditLogRepo) FindByUUIDAndTenantID(auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {
+func (m *mockManagementAuditLogRepo) FindByUUIDAndTenantID(_ context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {
 	if m.findByUUIDAndTenantIDFn != nil {
 		return m.findByUUIDAndTenantIDFn(auditLogUUID, tenantID)
 	}

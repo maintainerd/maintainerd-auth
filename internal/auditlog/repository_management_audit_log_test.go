@@ -1,6 +1,7 @@
 package auditlog
 
 import (
+	"context"
 	"regexp"
 	"testing"
 	"time"
@@ -70,7 +71,7 @@ func TestManagementAuditLogRepository_FindByUUIDAndTenantIDIncludesActorLabels(t
 		WithArgs(entryUUID, int64(42), 1).
 		WillReturnRows(auditLogRows(entryUUID, "Jane Admin", ""))
 
-	got, err := NewManagementAuditLogRepository(db).FindByUUIDAndTenantID(entryUUID, 42)
+	got, err := NewManagementAuditLogRepository(db).FindByUUIDAndTenantID(context.Background(), entryUUID, 42)
 
 	require.NoError(t, err)
 	require.NotNil(t, got)

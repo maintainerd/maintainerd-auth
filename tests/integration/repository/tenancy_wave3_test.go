@@ -63,13 +63,13 @@ func TestAuditLog_CrossTenantRowAndTwin(t *testing.T) {
 		TenantID: b.tenant, ActorUserID: &actor, Action: action, ResourceType: "tenant", ResourceID: "x",
 	}))
 
-	inB, _, err := repo.FindPaginated(b.tenant, auditlog.ManagementAuditLogFilter{Action: action})
+	inB, _, err := repo.FindPaginated(ctx, b.tenant, auditlog.ManagementAuditLogFilter{Action: action})
 	require.NoError(t, err)
 	require.Len(t, inB, 1)
 	require.NotNil(t, inB[0].ActorUserName)
 	assert.NotEmpty(t, *inB[0].ActorUserName, "B sees the root operator's name")
 
-	inRoot, _, err := repo.FindPaginated(root.tenant, auditlog.ManagementAuditLogFilter{Action: action})
+	inRoot, _, err := repo.FindPaginated(ctx, root.tenant, auditlog.ManagementAuditLogFilter{Action: action})
 	require.NoError(t, err)
 	assert.Len(t, inRoot, 1, "the root twin")
 }

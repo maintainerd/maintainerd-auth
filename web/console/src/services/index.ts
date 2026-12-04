@@ -54,18 +54,9 @@ export {
 
 // Authentication service functions
 export {
-  fetchProfile,
   fetchAccount,
-  createUserProfile,
-  createRegisterProfile,
   validateAuthentication,
 } from './api/auth'
-// Tenant service functions
-export {
-  fetchDefaultTenant,
-  fetchTenantByIdentifier,
-  fetchTenant
-} from './api/tenants'
 
 // Service service functions
 export {

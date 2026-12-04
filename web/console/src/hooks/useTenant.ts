@@ -6,15 +6,7 @@
 import { useCallback } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { useToast } from '@/hooks/useToast'
-import {
-  fetchTenantAsync,
-  fetchDefaultTenantAsync,
-  fetchTenantByIdentifierAsync,
-  initializeTenantAsync,
-  bootstrapTenantAsync,
-  clearTenant as clearTenantAction,
-  clearError
-} from '@/store/tenant/reducers'
+import { bootstrapTenantAsync } from '@/store/tenant/reducers'
 
 export function useTenant() {
   const dispatch = useAppDispatch()
@@ -42,38 +34,6 @@ export function useTenant() {
     }
   }, [dispatch, showError])
 
-  const getCurrentTenant = useCallback(() => {
-    return currentTenant
-  }, [currentTenant])
-
-  const clearTenant = useCallback(() => {
-    dispatch(clearTenantAction())
-  }, [dispatch])
-
-  const fetchTenant = useCallback(async (identifier?: string) => {
-    const result = await dispatch(fetchTenantAsync(identifier)).unwrap()
-    return result
-  }, [dispatch])
-
-  const fetchDefault = useCallback(async () => {
-    const result = await dispatch(fetchDefaultTenantAsync()).unwrap()
-    return result
-  }, [dispatch])
-
-  const fetchByIdentifier = useCallback(async (identifier: string) => {
-    const result = await dispatch(fetchTenantByIdentifierAsync(identifier)).unwrap()
-    return result
-  }, [dispatch])
-
-  const initializeTenant = useCallback(async (identifier?: string) => {
-    const result = await dispatch(initializeTenantAsync(identifier)).unwrap()
-    return result
-  }, [dispatch])
-
-  const clearTenantError = useCallback(() => {
-    dispatch(clearError())
-  }, [dispatch])
-
   return {
     // State
     currentTenant,
@@ -84,13 +44,6 @@ export function useTenant() {
     isLoading,
     error,
     // Actions
-    getCurrentTenant,
-    clearTenant,
-    fetchTenant,
-    fetchDefault,
-    fetchByIdentifier,
-    initializeTenant,
     initializeFromHost,
-    clearTenantError
   }
 }

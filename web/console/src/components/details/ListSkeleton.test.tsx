@@ -4,7 +4,7 @@ import { ListSkeleton } from "./ListSkeleton"
 
 // Each skeleton row is a bordered flex container; count those to assert row count.
 function rowCount(container: HTMLElement) {
-  return container.querySelectorAll(".rounded-lg.border.p-4").length
+  return container.querySelectorAll("[data-slot=list-skeleton] > div").length
 }
 
 describe("ListSkeleton", () => {

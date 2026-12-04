@@ -542,23 +542,16 @@ func emitTenantEvent(ctx context.Context, es event.EventService, tx Transaction,
 	if _, err := es.Emit(ctx, tx.Tx(), build(tenantID)); err != nil {
 		return err
 	}
-	root, err := tx.TenantRepository().FindSystem()
-	if err != nil {
-		return err
-	}
-	if root == nil || root.TenantID == tenantID {
-		return nil
-	}
 	t, err := tx.TenantRepository().FindByID(tenantID)
-	if err != nil {
+	if err != nil || t == nil || t.IsSystem {
 		return err
 	}
-	ev := build(root.TenantID)
-	if t != nil {
-		payload, _ := json.Marshal(map[string]string{"tenant_uuid": t.TenantUUID.String()})
-		ev.SetPayload(payload)
+	root, err := tx.TenantRepository().FindSystem()
+	if err != nil || root == nil {
+		return err
 	}
-	_, err = es.Emit(ctx, tx.Tx(), ev)
+	payload, _ := json.Marshal(map[string]string{"tenant_uuid": t.TenantUUID.String()})
+	_, err = es.Emit(ctx, tx.Tx(), build(root.TenantID).SetPayload(payload))
 	return err
 }
 

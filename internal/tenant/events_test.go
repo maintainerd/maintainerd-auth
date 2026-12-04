@@ -78,9 +78,10 @@ func TestTenantEvents_ReachTheRootTenant(t *testing.T) {
 
 	t.Run("an event about the root is written once", func(t *testing.T) {
 		var log []string
-		root := &mockTenantRepo{findByUUIDFn: func(any, ...string) (*Tenant, error) {
+		rootRow := func(any, ...string) (*Tenant, error) {
 			return &Tenant{TenantID: 999, IsSystem: true, Name: "platform", Status: "active"}, nil
-		}}
+		}
+		root := &mockTenantRepo{findByUUIDFn: rootRow, findByIDFn: rootRow}
 		svc := NewTenantService(root, &recordingUoW{repo: root, log: &log}, &recordingEvents{log: &log})
 		_, err := svc.Update(context.Background(), uuid.New(), "platform", "Platform", "", "active")
 		require.NoError(t, err)

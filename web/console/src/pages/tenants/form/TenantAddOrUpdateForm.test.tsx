@@ -47,6 +47,11 @@ vi.mock("@/hooks/useToast", () => ({
   }),
 }))
 
+const controlledMode = vi.hoisted(() => ({ value: false }))
+vi.mock("@/hooks/useSetup", () => ({
+  useControlledMode: () => controlledMode.value,
+}))
+
 /** Fills the form with input the client schema accepts, then submits. */
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, name = "acme-corp") {
   await user.type(screen.getByLabelText(/Tenant Name/i), name)
@@ -63,6 +68,7 @@ function serverError(message: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  controlledMode.value = false
   useTenantByIdMock.mockReturnValue({ data: undefined, isLoading: false })
 })
 
@@ -147,5 +153,16 @@ describe("TenantAddOrUpdateForm client-side validation", () => {
       expect(screen.getByText(/reserved by the platform/i)).toBeInTheDocument()
     })
     expect(createMutateAsync).not.toHaveBeenCalled()
+  })
+})
+
+describe("TenantAddOrUpdateForm on a controlled instance (TEN-017)", () => {
+  it("does not let a tenant be created and says who owns tenants", () => {
+    controlledMode.value = true
+    renderWithProviders(<TenantAddOrUpdateForm />)
+
+    expect(screen.getByRole("button", { name: "Create Tenant" })).toBeDisabled()
+    expect(screen.getByLabelText(/Tenant Name/i)).toBeDisabled()
+    expect(screen.getByText(/managed by a control plane/i)).toBeInTheDocument()
   })
 })

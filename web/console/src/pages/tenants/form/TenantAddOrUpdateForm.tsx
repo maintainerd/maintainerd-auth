@@ -23,6 +23,7 @@ import { createTenantSchema, type CreateTenantFormData } from "@/lib/validations
 import { sanitizeName } from "@/lib/validations/regex"
 import { useTenantById, useCreateTenant, useUpdateTenant } from "@/hooks/useTenants"
 import { useToast } from "@/hooks/useToast"
+import { useControlledMode } from "@/hooks/useSetup"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { TenantStatus } from "@/services/api/tenants/types"
 
@@ -88,6 +89,8 @@ export default function TenantAddOrUpdateForm() {
 
   const isEditing = Boolean(id)
   const isCreating = !isEditing
+  // TEN-017: on a controlled instance core owns create and rename; the backend refuses both.
+  const controlled = useControlledMode()
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/tenants`
@@ -241,8 +244,10 @@ export default function TenantAddOrUpdateForm() {
               : "Update tenant organization settings and configuration"
           }
           showSystemBadge={existingTenant?.is_system}
-          showWarning={existingTenant?.is_system}
-          warningMessage="This is a system tenant. Some settings may be restricted to prevent system instability."
+          showWarning={existingTenant?.is_system || controlled}
+          warningMessage={controlled
+            ? "This instance is managed by a control plane. Tenants are created, renamed, suspended and deleted there."
+            : "This is a system tenant. Some settings may be restricted to prevent system instability."}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={id || "create"}>
@@ -261,9 +266,11 @@ export default function TenantAddOrUpdateForm() {
                   // A disabled field says why (UIX-017); the description is its aria-describedby.
                   description={existingTenant?.is_system
                     ? "The root tenant's name is fixed: the platform identifies it by this name."
-                    : "Unique identifier (lowercase letters, numbers, and hyphens only)"}
+                    : controlled
+                      ? "The control plane owns this tenant's name."
+                      : "Unique identifier (lowercase letters, numbers, and hyphens only)"}
                   sanitize={sanitizeName}
-                  disabled={existingTenant?.is_system || isLoading}
+                  disabled={existingTenant?.is_system || controlled || isLoading}
                   error={errors.name?.message}
                   required
                   {...register("name")}
@@ -324,7 +331,7 @@ export default function TenantAddOrUpdateForm() {
             <FormSubmitButton
               isSubmitting={isLoading}
               submitText={submitButtonText}
-              disabled={existingTenant?.is_system && isEditing}
+              disabled={(existingTenant?.is_system && isEditing) || (controlled && isCreating)}
             />
           </div>
         </form>

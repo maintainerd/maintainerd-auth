@@ -2,15 +2,13 @@ import { get } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
 import type { AuthEventQueryParams, AuthEventListResponse, AuthEvent } from './types'
+import { unwrap } from '../_lib/unwrap'
 
 export async function fetchAuthEventCount(eventType: string): Promise<number> {
   const response = await get<ApiResponse<{ count: number }>>(
     `${API_ENDPOINTS.AUTH_EVENTS_COUNT}?event_type=${encodeURIComponent(eventType)}`
   )
-  if (response.success && response.data) {
-    return response.data.count ?? 0
-  }
-  return 0
+  return response.success ? response.data?.count ?? 0 : 0
 }
 
 export async function fetchAuthEvents(params?: AuthEventQueryParams): Promise<AuthEventListResponse> {
@@ -27,20 +25,12 @@ export async function fetchAuthEvents(params?: AuthEventQueryParams): Promise<Au
   const endpoint = `${API_ENDPOINTS.AUTH_EVENTS}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<AuthEventListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch auth events')
+  return unwrap(response, 'fetch auth events')
 }
 
 export async function fetchAuthEventById(eventId: string): Promise<AuthEvent> {
   const endpoint = `${API_ENDPOINTS.AUTH_EVENTS}/${eventId}`
   const response = await get<ApiResponse<AuthEvent>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch auth event')
+  return unwrap(response, 'fetch auth event')
 }

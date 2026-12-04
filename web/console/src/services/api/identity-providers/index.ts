@@ -21,6 +21,7 @@ import type {
   UpdateIdentityProviderRequest,
   UpdateIdentityProviderStatusRequest
 } from './types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 function normalizeConfig(config: unknown): IdentityProviderConfig | null {
   if (config === null || config === undefined) return null
@@ -56,14 +57,11 @@ export async function fetchIdentityProviders(params?: IdentityProviderQueryParam
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<IdentityProviderListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return {
-      ...response.data,
-      rows: response.data.rows ?? [],
-    }
+  const result = unwrap(response, 'fetch identity providers')
+  return {
+    ...result,
+    rows: result.rows ?? [],
   }
-
-  throw new Error(response.message || 'Failed to fetch identity providers')
 }
 
 /**
@@ -73,11 +71,7 @@ export async function fetchIdentityProviderById(identityProviderId: string): Pro
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}/${identityProviderId}`
   const response = await get<ApiResponse<IdentityProviderDetailResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return normalizeIdentityProviderDetail(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to fetch identity provider')
+  return normalizeIdentityProviderDetail(unwrap(response, 'fetch identity provider'))
 }
 
 /**
@@ -87,11 +81,7 @@ export async function createIdentityProvider(data: CreateIdentityProviderRequest
   const endpoint = API_ENDPOINTS.IDENTITY_PROVIDER
   const response = await post<ApiResponse<IdentityProviderResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create identity provider')
+  return unwrap(response, 'create identity provider')
 }
 
 /**
@@ -101,11 +91,7 @@ export async function updateIdentityProvider(identityProviderId: string, data: U
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}/${identityProviderId}`
   const response = await put<ApiResponse<IdentityProviderResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update identity provider')
+  return unwrap(response, 'update identity provider')
 }
 
 /**
@@ -115,9 +101,7 @@ export async function deleteIdentityProvider(identityProviderId: string): Promis
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}/${identityProviderId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete identity provider')
-  }
+  assertSuccess(response, 'delete identity provider')
 }
 
 /**
@@ -127,11 +111,7 @@ export async function updateIdentityProviderStatus(identityProviderId: string, d
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}/${identityProviderId}/status`
   const response = await put<ApiResponse<IdentityProviderResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update identity provider status')
+  return unwrap(response, 'update identity provider status')
 }
 
 // Mirrors the backend TestConnectionResultDTO / TestCheckDTO

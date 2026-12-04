@@ -16,6 +16,7 @@ import type {
   WebhookSubscription,
   SetWebhookSubscriptionRequest,
 } from './types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 /**
  * Fetch webhook endpoints with optional filters and pagination.
@@ -34,11 +35,7 @@ export async function fetchWebhooks(params?: WebhookQueryParams): Promise<Webhoo
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<WebhookListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch webhooks')
+  return unwrap(response, 'fetch webhooks')
 }
 
 /**
@@ -48,11 +45,7 @@ export async function fetchWebhookById(webhookId: string): Promise<Webhook> {
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
   const response = await get<ApiResponse<Webhook>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch webhook')
+  return unwrap(response, 'fetch webhook')
 }
 
 /**
@@ -62,11 +55,7 @@ export async function createWebhook(data: CreateWebhookRequest): Promise<Webhook
   const endpoint = API_ENDPOINTS.WEBHOOK_ENDPOINT
   const response = await post<ApiResponse<Webhook>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create webhook')
+  return unwrap(response, 'create webhook')
 }
 
 /**
@@ -77,11 +66,7 @@ export async function updateWebhook(webhookId: string, data: UpdateWebhookReques
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
   const response = await put<ApiResponse<Webhook>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update webhook')
+  return unwrap(response, 'update webhook')
 }
 
 /**
@@ -91,9 +76,7 @@ export async function deleteWebhook(webhookId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete webhook')
-  }
+  assertSuccess(response, 'delete webhook')
 }
 
 /**
@@ -106,11 +89,7 @@ export async function updateWebhookStatus(
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}/status`
   const response = await patch<ApiResponse<Webhook>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update webhook status')
+  return unwrap(response, 'update webhook status')
 }
 
 /**
@@ -120,11 +99,7 @@ export async function fetchWebhookSubscriptions(webhookId: string): Promise<Webh
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}/subscriptions`
   const response = await get<ApiResponse<WebhookSubscription[]>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch webhook subscriptions')
+  return unwrap(response, 'fetch webhook subscriptions')
 }
 
 /**
@@ -137,11 +112,7 @@ export async function addWebhookSubscription(
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}/subscriptions`
   const response = await post<ApiResponse<WebhookSubscription>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to add subscription')
+  return unwrap(response, 'add subscription')
 }
 
 /**
@@ -154,9 +125,7 @@ export async function removeWebhookSubscription(
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}/subscriptions`
   const response = await deleteRequest<ApiResponse<void>>(endpoint, { data })
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to remove subscription')
-  }
+  assertSuccess(response, 'remove subscription')
 }
 
 // Delivery lifecycle states emitted by the backend: `pending` (queued/awaiting

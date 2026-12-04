@@ -6,7 +6,8 @@ import {
   updateIdentityProvider, 
   deleteIdentityProvider,
   updateIdentityProviderStatus,
-  fetchSamlServiceProviderMetadata
+  fetchSamlServiceProviderMetadata,
+  testIdentityProviderConnection,
 } from '@/services/api/identity-providers'
 import type {
   IdentityProviderQueryParams,
@@ -153,3 +154,11 @@ export function useUpdateIdentityProviderStatus() {
   })
 }
 
+/**
+ * Hook to test a provider configuration before saving it.
+ */
+export function useTestIdentityProviderConnection() {
+  return useMutation({
+    mutationFn: (data: Record<string, unknown>) => testIdentityProviderConnection(data),
+  })
+}

@@ -59,7 +59,7 @@ vi.mock("@/hooks/useTenants", () => ({
 }))
 vi.mock("@/hooks/useSetup", () => ({ useControlledMode: () => false }))
 // The members tab is the settings page's member list, gated on its own.
-vi.mock("@/pages/settings/components/MembersSettings", () => ({
+vi.mock("@/pages/tenants/details/members/MembersSettings", () => ({
   MembersSettings: () => <p>Members</p>,
 }))
 vi.mock("@/services/api/mfa", () => ({

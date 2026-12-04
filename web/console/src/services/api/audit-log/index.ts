@@ -2,6 +2,7 @@ import { get } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
 import type { AuditLogQueryParams, AuditLogListResponse, AuditLogEntry } from './types'
+import { unwrap } from '../_lib/unwrap'
 
 export async function fetchAuditLog(params?: AuditLogQueryParams): Promise<AuditLogListResponse> {
   const queryParams = new URLSearchParams()
@@ -14,13 +15,11 @@ export async function fetchAuditLog(params?: AuditLogQueryParams): Promise<Audit
   }
   const endpoint = `${API_ENDPOINTS.MANAGEMENT_AUDIT_LOG}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<AuditLogListResponse>>(endpoint)
-  if (response.success && response.data) return response.data
-  throw new Error(response.message || 'Failed to fetch audit log')
+  return unwrap(response, 'fetch audit log')
 }
 
 export async function fetchAuditLogEntry(uuid: string): Promise<AuditLogEntry> {
   const endpoint = `${API_ENDPOINTS.MANAGEMENT_AUDIT_LOG}/${uuid}`
   const response = await get<ApiResponse<AuditLogEntry>>(endpoint)
-  if (response.success && response.data) return response.data
-  throw new Error(response.message || 'Failed to fetch audit log entry')
+  return unwrap(response, 'fetch audit log entry')
 }

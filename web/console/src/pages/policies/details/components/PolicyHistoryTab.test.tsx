@@ -10,7 +10,8 @@ const { usePolicyHistoryMock, fetchPolicyHistoryVersionMock } = vi.hoisted(() =>
   fetchPolicyHistoryVersionMock: vi.fn(),
 }))
 
-vi.mock("@/hooks/usePolicies", () => ({
+vi.mock("@/hooks/usePolicies", async (importOriginal: () => Promise<typeof import("@/hooks/usePolicies")>) => ({
+  ...(await importOriginal()),
   usePolicyHistory: (...args: unknown[]) => usePolicyHistoryMock(...args),
 }))
 

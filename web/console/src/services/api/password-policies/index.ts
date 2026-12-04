@@ -4,6 +4,7 @@ import type {
   PasswordPoliciesPayload,
   PasswordPoliciesResponse,
 } from './types'
+import { assertSuccess } from '../_lib/unwrap'
 
 const API_ENDPOINTS = {
   PASSWORD_POLICIES: '/security-settings/password',
@@ -12,9 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchPasswordPolicies(): Promise<PasswordPolicies> {
   const response = await get<PasswordPoliciesResponse>(API_ENDPOINTS.PASSWORD_POLICIES)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to fetch password policies')
-  }
+  assertSuccess(response, 'fetch password policies')
 
   return response.data
 }
@@ -27,9 +26,7 @@ export async function updatePasswordPolicies(
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to update password policies')
-  }
+  assertSuccess(response, 'update password policies')
 
   return response.data
 }

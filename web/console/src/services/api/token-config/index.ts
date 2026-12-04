@@ -4,6 +4,7 @@ import type {
   TokenConfigPayload,
   TokenConfigResponse,
 } from './types'
+import { assertSuccess } from '../_lib/unwrap'
 
 const API_ENDPOINTS = {
   TOKEN_CONFIG: '/security-settings/token',
@@ -12,9 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchTokenConfig(): Promise<TokenConfig> {
   const response = await get<TokenConfigResponse>(API_ENDPOINTS.TOKEN_CONFIG)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to fetch token config')
-  }
+  assertSuccess(response, 'fetch token config')
 
   return response.data
 }
@@ -27,9 +26,7 @@ export async function updateTokenConfig(
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to update token config')
-  }
+  assertSuccess(response, 'update token config')
 
   return response.data
 }

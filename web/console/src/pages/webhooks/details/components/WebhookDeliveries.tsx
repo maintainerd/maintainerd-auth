@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { CheckCircle2, Clock3, RefreshCw, RotateCcw, TriangleAlert } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -7,7 +6,8 @@ import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { useToast } from "@/hooks/useToast"
 import { safeFormat } from "@/lib/formatDate"
-import { fetchDeliveryHistory, replayDelivery, type DeliveryHistoryItem } from "@/services/api/webhooks"
+import type { DeliveryHistoryItem } from "@/services/api/webhooks"
+import { useReplayWebhookDelivery, useWebhookDeliveries } from "@/hooks/useWebhooks"
 
 interface Props {
   webhookId: string
@@ -28,25 +28,23 @@ function DeliveryStatusIcon({ status }: { status: DeliveryHistoryItem["final_sta
 }
 
 export function WebhookDeliveries({ webhookId }: Props) {
-  const queryClient = useQueryClient()
   const { showSuccess, showError } = useToast()
   const [replayingId, setReplayingId] = useState<string | null>(null)
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["webhook-deliveries", webhookId],
-    queryFn: () => fetchDeliveryHistory(webhookId),
-    refetchInterval: 15_000,
-  })
+  const { data, isLoading, isError, refetch } = useWebhookDeliveries(webhookId)
+  const replayMut = useReplayWebhookDelivery(webhookId)
 
-  const replayMut = useMutation({
-    mutationFn: (uuid: string) => replayDelivery(uuid),
-    onSuccess: () => {
+  const replay = async (deliveryId: string, eventId: string) => {
+    setReplayingId(deliveryId)
+    try {
+      await replayMut.mutateAsync(eventId)
       showSuccess("Delivery replay initiated")
-      queryClient.invalidateQueries({ queryKey: ["webhook-deliveries", webhookId] })
-    },
-    onError: (e) => showError(e, "Replay failed"),
-    onSettled: () => setReplayingId(null),
-  })
+    } catch (e) {
+      showError(e, "Replay failed")
+    } finally {
+      setReplayingId(null)
+    }
+  }
 
   const deliveries = Array.isArray(data) ? data : []
 
@@ -122,10 +120,7 @@ export function WebhookDeliveries({ webhookId }: Props) {
                   size="sm"
                   className="h-9 w-fit gap-2"
                   disabled={replayingId === d.delivery_history_id}
-                  onClick={() => {
-                    setReplayingId(d.delivery_history_id)
-                    replayMut.mutate(d.event_id)
-                  }}
+                  onClick={() => replay(d.delivery_history_id, d.event_id)}
                 >
                   <RotateCcw className="h-3 w-3" />
                   Replay

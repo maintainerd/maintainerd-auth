@@ -4,6 +4,7 @@ import type {
   ThreatDetectionSettingsPayload,
   ThreatDetectionSettingsResponse,
 } from './types'
+import { assertSuccess } from '../_lib/unwrap'
 
 const API_ENDPOINTS = {
   THREAT_SETTINGS: '/security-settings/threat',
@@ -12,9 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchThreatDetectionSettings(): Promise<ThreatDetectionSettings> {
   const response = await get<ThreatDetectionSettingsResponse>(API_ENDPOINTS.THREAT_SETTINGS)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to fetch threat detection settings')
-  }
+  assertSuccess(response, 'fetch threat detection settings')
 
   return response.data
 }
@@ -27,9 +26,7 @@ export async function updateThreatDetectionSettings(
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to update threat detection settings')
-  }
+  assertSuccess(response, 'update threat detection settings')
 
   return response.data
 }

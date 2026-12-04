@@ -4,6 +4,7 @@ import type {
   MfaConfigPayload,
   MfaConfigResponse,
 } from './types'
+import { assertSuccess } from '../_lib/unwrap'
 
 const API_ENDPOINTS = {
   MFA_CONFIG: '/security-settings/mfa',
@@ -12,9 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchMfaConfig(): Promise<MfaConfig> {
   const response = await get<MfaConfigResponse>(API_ENDPOINTS.MFA_CONFIG)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to fetch MFA config')
-  }
+  assertSuccess(response, 'fetch MFA config')
 
   return response.data
 }
@@ -27,9 +26,7 @@ export async function updateMfaConfig(
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to update MFA config')
-  }
+  assertSuccess(response, 'update MFA config')
 
   return response.data
 }

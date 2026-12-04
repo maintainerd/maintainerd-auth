@@ -59,7 +59,7 @@ export async function createTenantWithDefaults(
 export async function isSetupCompleted(): Promise<boolean> {
   try {
     const response = await getSetupStatus()
-    return response.success && response.data != null && response.data.is_setup_complete === true
+    return response.success && response.data?.is_setup_complete === true
   } catch {
     return false
   }

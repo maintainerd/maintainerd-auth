@@ -25,6 +25,7 @@ import type {
   UpdateRegistrationFlowRequest,
   UpdateRegistrationFlowStatusRequest
 } from './types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 /** `required_fields` is JSON on the backend and may arrive as null. */
 function withRequiredFields(flow: RegistrationFlowDetail): RegistrationFlowDetail {
@@ -58,14 +59,11 @@ export async function fetchRegistrationFlows(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}${buildQuery(params)}`
   const response = await get<ApiResponse<RegistrationFlowListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return {
-      ...response.data,
-      rows: response.data.rows ?? [],
-    }
+  const result = unwrap(response, 'fetch registration flows')
+  return {
+    ...result,
+    rows: result.rows ?? [],
   }
-
-  throw new Error(response.message || 'Failed to fetch registration flows')
 }
 
 /**
@@ -75,11 +73,7 @@ export async function fetchRegistrationFlow(registrationFlowId: string): Promise
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}`
   const response = await get<ApiResponse<RegistrationFlowDetail>>(endpoint)
 
-  if (response.success && response.data) {
-    return withRequiredFields(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to fetch registration flow')
+  return withRequiredFields(unwrap(response, 'fetch registration flow'))
 }
 
 /**
@@ -92,11 +86,7 @@ export async function createRegistrationFlow(
   const endpoint = API_ENDPOINTS.REGISTRATION_FLOW
   const response = await post<ApiResponse<RegistrationFlowDetail>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return withRequiredFields(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to create registration flow')
+  return withRequiredFields(unwrap(response, 'create registration flow'))
 }
 
 /**
@@ -109,11 +99,7 @@ export async function updateRegistrationFlow(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}`
   const response = await put<ApiResponse<RegistrationFlowDetail>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return withRequiredFields(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to update registration flow')
+  return withRequiredFields(unwrap(response, 'update registration flow'))
 }
 
 /**
@@ -123,9 +109,7 @@ export async function deleteRegistrationFlow(registrationFlowId: string): Promis
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete registration flow')
-  }
+  assertSuccess(response, 'delete registration flow')
 }
 
 /**
@@ -139,11 +123,7 @@ export async function updateRegistrationFlowStatus(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}/status`
   const response = await patch<ApiResponse<RegistrationFlowDetail>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return withRequiredFields(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to update registration flow status')
+  return withRequiredFields(unwrap(response, 'update registration flow status'))
 }
 
 /**
@@ -156,14 +136,11 @@ export async function fetchRegistrationFlowRoles(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}/roles${buildQuery(params)}`
   const response = await get<ApiResponse<RegistrationFlowRolesResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return {
-      ...response.data,
-      rows: response.data.rows ?? [],
-    }
+  const result = unwrap(response, 'fetch registration flow roles')
+  return {
+    ...result,
+    rows: result.rows ?? [],
   }
-
-  throw new Error(response.message || 'Failed to fetch registration flow roles')
 }
 
 /**
@@ -182,11 +159,7 @@ export async function assignRegistrationFlowRoles(
     role_ids: roleUuids,
   })
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to assign roles to registration flow')
+  return unwrap(response, 'assign roles to registration flow')
 }
 
 /**
@@ -199,11 +172,7 @@ export async function removeRegistrationFlowRole(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}/roles/${roleUuid}`
   const response = await deleteRequest<ApiResponse<RegistrationFlowDetail>>(endpoint)
 
-  if (response.success && response.data) {
-    return withRequiredFields(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to remove role from registration flow')
+  return withRequiredFields(unwrap(response, 'remove role from registration flow'))
 }
 
 export type { RegistrationFlow, RegistrationFlowDetail }

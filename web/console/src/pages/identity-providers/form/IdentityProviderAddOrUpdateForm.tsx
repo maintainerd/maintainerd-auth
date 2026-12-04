@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { useMutation } from "@tanstack/react-query"
 import { ArrowLeft, AlertCircle, CheckCircle2, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -36,9 +35,9 @@ import {
 } from "@/components/provider-config"
 import { identityProviderSchema, type IdentityProviderFormData } from "@/lib/validations"
 import { useAppSelector } from "@/store/hooks"
-import { useIdentityProvider, useCreateIdentityProvider, useUpdateIdentityProvider } from "@/hooks/useIdentityProviders"
+import { useIdentityProvider, useCreateIdentityProvider, useUpdateIdentityProvider, useTestIdentityProviderConnection } from "@/hooks/useIdentityProviders"
 import { useToast } from "@/hooks/useToast"
-import { testIdentityProviderConnection, type TestConnectionResult } from "@/services/api/identity-providers"
+import type { TestConnectionResult } from "@/services/api/identity-providers"
 import type { ProviderOption, IdentityProviderStatus } from "@/services/api/identity-providers/types"
 
 const PROVIDER_OPTIONS: SelectOption[] = PROVIDER_SELECT_OPTIONS
@@ -85,11 +84,7 @@ export default function IdentityProviderAddOrUpdateForm() {
   const updateProviderMutation = useUpdateIdentityProvider()
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null)
 
-  const testConnectionMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => testIdentityProviderConnection(data),
-    onSuccess: (result) => setTestResult(result),
-    onError: (err: unknown) => setTestResult({ success: false, message: err instanceof Error ? err.message : "Connection test failed" }),
-  })
+  const testConnectionMutation = useTestIdentityProviderConnection()
 
   // React Hook Form setup
   const {
@@ -302,7 +297,10 @@ export default function IdentityProviderAddOrUpdateForm() {
       client_id: (formData.clientId ?? "").trim(),
       ...(clientSecret ? { client_secret: clientSecret } : {}),
     }
-    testConnectionMutation.mutate(payload)
+    testConnectionMutation.mutate(payload, {
+      onSuccess: (result) => setTestResult(result),
+      onError: (err: unknown) => setTestResult({ success: false, message: err instanceof Error ? err.message : "Connection test failed" }),
+    })
   }
 
   // Loading state while fetching the provider to edit

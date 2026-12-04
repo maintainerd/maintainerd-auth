@@ -18,6 +18,7 @@ import type {
   PolicyVersionHistoryListResponse,
 } from './types'
 import type { ServiceListResponse, ServiceQueryParams } from '../services/types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 /**
  * Fetch policies with optional filters and pagination
@@ -36,14 +37,11 @@ export async function fetchPolicies(params?: PolicyQueryParams): Promise<PolicyL
   const endpoint = `${API_ENDPOINTS.POLICY}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<PolicyListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return {
-      ...response.data,
-      rows: response.data.rows ?? [],
-    }
+  const result = unwrap(response, 'fetch policies')
+  return {
+    ...result,
+    rows: result.rows ?? [],
   }
-
-  throw new Error(response.message || 'Failed to fetch policies')
 }
 
 /**
@@ -53,11 +51,7 @@ export async function fetchPolicyById(policyId: string): Promise<PolicyDetail> {
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}`
   const response = await get<ApiResponse<PolicyDetail>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch policy')
+  return unwrap(response, 'fetch policy')
 }
 
 /**
@@ -67,11 +61,7 @@ export async function createPolicy(data: CreatePolicyRequest): Promise<PolicyRes
   const endpoint = API_ENDPOINTS.POLICY
   const response = await post<ApiResponse<PolicyResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create policy')
+  return unwrap(response, 'create policy')
 }
 
 /**
@@ -81,11 +71,7 @@ export async function updatePolicy(policyId: string, data: UpdatePolicyRequest):
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}`
   const response = await put<ApiResponse<PolicyResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update policy')
+  return unwrap(response, 'update policy')
 }
 
 /**
@@ -95,9 +81,7 @@ export async function deletePolicy(policyId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}`
   const response = await deleteRequest<ApiResponse>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete policy')
-  }
+  assertSuccess(response, 'delete policy')
 }
 
 /**
@@ -107,11 +91,7 @@ export async function updatePolicyStatus(policyId: string, data: UpdatePolicySta
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}/status`
   const response = await put<ApiResponse<PolicyResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update policy status')
+  return unwrap(response, 'update policy status')
 }
 
 /**
@@ -131,14 +111,11 @@ export async function fetchServicesByPolicy(policyId: string, params?: ServiceQu
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}/services${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<ServiceListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return {
-      ...response.data,
-      rows: response.data.rows ?? [],
-    }
+  const result = unwrap(response, 'fetch services')
+  return {
+    ...result,
+    rows: result.rows ?? [],
   }
-
-  throw new Error(response.message || 'Failed to fetch services')
 }
 
 /**
@@ -147,8 +124,7 @@ export async function fetchServicesByPolicy(policyId: string, params?: ServiceQu
 export async function fetchPolicyHistory(policyId: string): Promise<PolicyVersionHistoryListResponse> {
   const endpoint = `${API_ENDPOINTS.POLICY_HISTORY(policyId)}`
   const response = await get<ApiResponse<PolicyVersionHistoryListResponse>>(endpoint)
-  if (response.success && response.data) return response.data
-  throw new Error(response.message || 'Failed to fetch policy history')
+  return unwrap(response, 'fetch policy history')
 }
 
 /**
@@ -157,6 +133,5 @@ export async function fetchPolicyHistory(policyId: string): Promise<PolicyVersio
 export async function fetchPolicyHistoryVersion(policyId: string, version: number): Promise<PolicyVersionHistory> {
   const endpoint = `${API_ENDPOINTS.POLICY_HISTORY(policyId)}/${version}`
   const response = await get<ApiResponse<PolicyVersionHistory>>(endpoint)
-  if (response.success && response.data) return response.data
-  throw new Error(response.message || 'Failed to fetch policy version')
+  return unwrap(response, 'fetch policy version')
 }

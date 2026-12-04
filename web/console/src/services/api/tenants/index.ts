@@ -13,6 +13,7 @@ import type {
   TenantBootstrapData,
   TenantBootstrapResponse,
 } from './types'
+import { unwrap } from '../_lib/unwrap'
 
 /**
  * Bootstrap the console for the current host.
@@ -46,11 +47,7 @@ export async function fetchTenantBootstrap(domain: string): Promise<TenantBootst
 export async function fetchTenantById(tenantId: string): Promise<TenantEntity> {
   const response = await get<TenantResponse>(`${API_ENDPOINTS.TENANT}s/${tenantId}`)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(`Failed to fetch tenant with ID: ${tenantId}`)
+  return unwrap(response, `fetch tenant with ID: ${tenantId}`)
 }
 
 /**
@@ -61,11 +58,7 @@ export async function fetchTenantById(tenantId: string): Promise<TenantEntity> {
 export async function createTenant(data: CreateTenantRequest): Promise<TenantEntity> {
   const response = await post<TenantResponse>(`${API_ENDPOINTS.TENANT}s`, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error('Failed to create tenant')
+  return unwrap(response, 'create tenant')
 }
 
 /**
@@ -77,11 +70,7 @@ export async function createTenant(data: CreateTenantRequest): Promise<TenantEnt
 export async function updateTenant(tenantId: string, data: UpdateTenantRequest): Promise<TenantEntity> {
   const response = await put<TenantResponse>(`${API_ENDPOINTS.TENANT}s/${tenantId}`, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error('Failed to update tenant')
+  return unwrap(response, 'update tenant')
 }
 
 /**

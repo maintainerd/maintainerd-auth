@@ -4,6 +4,7 @@ import type {
   SessionSettingsPayload,
   SessionSettingsResponse,
 } from './types'
+import { assertSuccess } from '../_lib/unwrap'
 
 const API_ENDPOINTS = {
   SESSION_SETTINGS: '/security-settings/session',
@@ -12,9 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchSessionSettings(): Promise<SessionSettings> {
   const response = await get<SessionSettingsResponse>(API_ENDPOINTS.SESSION_SETTINGS)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to fetch session settings')
-  }
+  assertSuccess(response, 'fetch session settings')
 
   return response.data
 }
@@ -27,9 +26,7 @@ export async function updateSessionSettings(
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to update session settings')
-  }
+  assertSuccess(response, 'update session settings')
 
   return response.data
 }

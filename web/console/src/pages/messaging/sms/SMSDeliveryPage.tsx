@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router-dom"
 import { MessageSquare, Server, Phone, Hash, CalendarDays, Settings, FlaskConical } from "lucide-react"
-import { useQuery } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
@@ -9,7 +8,7 @@ import { DetailsContainer } from "@/components/container"
 import { DetailHeaderCard, StatusBadge, EmptyState, type DetailAttribute } from "@/components/details"
 import { safeFormat } from "@/lib/formatDate"
 import { PageHeader } from "@/components/layout"
-import { fetchSMSConfig } from "@/services/api/notifier"
+import { useSMSConfig } from "@/hooks/useNotifier"
 
 const PROVIDER_LABELS: Record<string, string> = {
   twilio: "Twilio",
@@ -21,11 +20,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 export default function SMSDeliveryPage({ standalone = true }: { standalone?: boolean }) {
   const navigate = useNavigate()
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["sms-config"],
-    queryFn: fetchSMSConfig,
-    retry: false,
-  })
+  const { data, isLoading, isError } = useSMSConfig()
 
   const isConfigured = Boolean(data?.provider)
   const notConfigured = (!data && !isLoading && !isError) || (data && !isConfigured) || isError

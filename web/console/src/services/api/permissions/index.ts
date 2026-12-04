@@ -14,6 +14,7 @@ import type {
   UpdatePermissionRequest,
   UpdatePermissionStatusRequest,
 } from './types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 /**
  * Fetch permissions with optional filters and pagination
@@ -32,11 +33,7 @@ export async function fetchPermissions(params?: PermissionQueryParams): Promise<
   const endpoint = `${API_ENDPOINTS.PERMISSION}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<PermissionListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch permissions')
+  return unwrap(response, 'fetch permissions')
 }
 
 /**
@@ -46,11 +43,7 @@ export async function fetchPermissionById(permissionId: string): Promise<Permiss
   const endpoint = `${API_ENDPOINTS.PERMISSION}/${permissionId}`
   const response = await get<ApiResponse<PermissionEntity>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch permission')
+  return unwrap(response, 'fetch permission')
 }
 
 /**
@@ -60,11 +53,7 @@ export async function createPermission(data: CreatePermissionRequest): Promise<P
   const endpoint = API_ENDPOINTS.PERMISSION
   const response = await post<ApiResponse<PermissionEntity>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create permission')
+  return unwrap(response, 'create permission')
 }
 
 /**
@@ -74,11 +63,7 @@ export async function updatePermission(permissionId: string, data: UpdatePermiss
   const endpoint = `${API_ENDPOINTS.PERMISSION}/${permissionId}`
   const response = await put<ApiResponse<PermissionEntity>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update permission')
+  return unwrap(response, 'update permission')
 }
 
 /**
@@ -88,9 +73,7 @@ export async function deletePermission(permissionId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.PERMISSION}/${permissionId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete permission')
-  }
+  assertSuccess(response, 'delete permission')
 }
 
 /**
@@ -100,9 +83,5 @@ export async function updatePermissionStatus(permissionId: string, data: UpdateP
   const endpoint = `${API_ENDPOINTS.PERMISSION}/${permissionId}/status`
   const response = await put<ApiResponse<PermissionEntity>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update permission status')
+  return unwrap(response, 'update permission status')
 }

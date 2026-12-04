@@ -19,8 +19,8 @@ import { isValidPhone } from "@/lib/validations/regex"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
-import { fetchSMSConfig, updateSMSConfig, type SMSConfigUpdate } from "@/services/api/notifier"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import type { SMSConfigUpdate } from "@/services/api/notifier"
+import { useSMSConfig, useUpdateSMSConfig } from "@/hooks/useNotifier"
 import { SMS_PROVIDERS, smsProviderOptions } from "./smsProviders"
 
 
@@ -42,14 +42,9 @@ type FormData = yup.InferType<typeof schema>
 export default function SMSConfigPage() {
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
-  const queryClient = useQueryClient()
   const backTo = `/messaging?tab=sms`
 
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["sms-config"],
-    queryFn: fetchSMSConfig,
-    retry: false,
-  })
+  const { data, isLoading, isError, error } = useSMSConfig()
 
   const {
     register,
@@ -90,9 +85,7 @@ export default function SMSConfigPage() {
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
 
-  const mutation = useMutation({
-    mutationFn: updateSMSConfig,
-  })
+  const mutation = useUpdateSMSConfig()
 
   const onSubmit: SubmitHandler<FormData> = async (formData) => {
     if (providerChanged && meta.authTokenLabel && !formData.auth_token) {
@@ -114,7 +107,6 @@ export default function SMSConfigPage() {
     try {
       await mutation.mutateAsync(payload)
       showSuccess("SMS delivery settings saved")
-      queryClient.invalidateQueries({ queryKey: ["sms-config"] })
       navigate(backTo)
     } catch (e) {
       showError(e)

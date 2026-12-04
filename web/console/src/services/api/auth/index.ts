@@ -59,8 +59,7 @@ export async function logout(identityUrl?: string | null): Promise<void> {
 export async function validateAuthentication(): Promise<AccountEntity | null> {
   try {
     const response = await get<AccountResponse>(API_ENDPOINTS.AUTH.ACCOUNT)
-    if (response.success && response.data) return response.data
-    return null
+    return response.success ? response.data ?? null : null
   } catch (err: unknown) {
     const apiErr = err as { status?: number }
     // A suspended or inactive tenant (403 tenant_unavailable) is not "no
@@ -79,8 +78,7 @@ export async function validateAuthentication(): Promise<AccountEntity | null> {
 export async function fetchAccount(): Promise<AccountEntity | null> {
   try {
     const response = await get<AccountResponse>(API_ENDPOINTS.AUTH.ACCOUNT)
-    if (response.success && response.data) return response.data
-    return null
+    return response.success ? response.data ?? null : null
   } catch (err: unknown) {
     // Mirror validateAuthentication: a genuine auth failure (401/403) must
     // propagate so the caller can react (e.g. redirect to login); other errors

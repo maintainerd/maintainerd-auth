@@ -12,6 +12,7 @@ import type {
   UpdateIpRestrictionRuleStatusRequest,
   IpRestrictionRulesQueryParams,
 } from './types'
+import { assertSuccess } from '../_lib/unwrap'
 
 const transformPayloadToRule = (payload: IpRestrictionRulePayload): IpRestrictionRule => ({
   ipRestrictionRuleId: payload.ip_restriction_rule_id,
@@ -40,9 +41,7 @@ export const fetchIpRestrictionRules = async (
   const url = `/ip-restriction-rules${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<IpRestrictionRulesResponse>(url)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to fetch IP restriction rules')
-  }
+  assertSuccess(response, 'fetch IP restriction rules')
 
   return {
     rows: response.data.rows.map(transformPayloadToRule),
@@ -61,9 +60,7 @@ export const createIpRestrictionRule = async (
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to create IP restriction rule')
-  }
+  assertSuccess(response, 'create IP restriction rule')
 
   return transformPayloadToRule(response.data)
 }
@@ -77,9 +74,7 @@ export const updateIpRestrictionRule = async (
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to update IP restriction rule')
-  }
+  assertSuccess(response, 'update IP restriction rule')
 
   return transformPayloadToRule(response.data)
 }
@@ -89,9 +84,7 @@ export const deleteIpRestrictionRule = async (id: string): Promise<void> => {
     `/ip-restriction-rules/${id}`
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete IP restriction rule')
-  }
+  assertSuccess(response, 'delete IP restriction rule')
 }
 
 export const updateIpRestrictionRuleStatus = async (
@@ -103,9 +96,7 @@ export const updateIpRestrictionRuleStatus = async (
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to update IP restriction rule status')
-  }
+  assertSuccess(response, 'update IP restriction rule status')
 
   return transformPayloadToRule(response.data)
 }

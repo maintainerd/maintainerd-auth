@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router-dom"
 import { Mail, Server, UserRound, CalendarDays, Settings, FlaskConical } from "lucide-react"
-import { useQuery } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
@@ -9,7 +8,7 @@ import { DetailsContainer } from "@/components/container"
 import { DetailHeaderCard, StatusBadge, EmptyState, type DetailAttribute } from "@/components/details"
 import { safeFormat } from "@/lib/formatDate"
 import { PageHeader } from "@/components/layout"
-import { fetchEmailConfig } from "@/services/api/notifier"
+import { useEmailConfig } from "@/hooks/useNotifier"
 
 // maintainerd delivers over SMTP only; any provider is reached via its SMTP relay.
 const PROVIDER_LABELS: Record<string, string> = {
@@ -19,11 +18,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 export default function EmailDeliveryPage({ standalone = true }: { standalone?: boolean }) {
   const navigate = useNavigate()
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["email-config"],
-    queryFn: fetchEmailConfig,
-    retry: false,
-  })
+  const { data, isLoading, isError } = useEmailConfig()
 
   const isConfigured = Boolean(data?.provider && data?.from_address)
   const notConfigured = (!data && !isLoading && !isError) || (data && !isConfigured) || isError

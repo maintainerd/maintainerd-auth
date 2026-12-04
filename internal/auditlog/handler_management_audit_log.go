@@ -76,7 +76,7 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 		filter.Limit = maxLimit
 	}
 
-	logs, total, err := h.repo.FindPaginated(tenant.TenantID, filter)
+	logs, total, err := h.repo.FindPaginated(r.Context(), tenant.TenantID, filter)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to retrieve audit log", err)
 		return
@@ -112,7 +112,7 @@ func (h *ManagementAuditLogHandler) Get(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	log, err := h.repo.FindByUUIDAndTenantID(auditLogUUID, tenant.TenantID)
+	log, err := h.repo.FindByUUIDAndTenantID(r.Context(), auditLogUUID, tenant.TenantID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to retrieve audit log entry", err)
 		return

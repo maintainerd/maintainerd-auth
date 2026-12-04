@@ -13,8 +13,8 @@ import (
 // ManagementAuditLogRepository is the persistence layer for management audit log entries.
 type ManagementAuditLogRepository interface {
 	Create(ctx context.Context, record *ManagementAuditLog) error
-	FindPaginated(tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error)
-	FindByUUIDAndTenantID(auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error)
+	FindPaginated(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error)
+	FindByUUIDAndTenantID(ctx context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error)
 }
 
 type managementAuditLogRepository struct {
@@ -63,8 +63,8 @@ func withActorLabels(query *gorm.DB) *gorm.DB {
 		`)
 }
 
-func (r *managementAuditLogRepository) FindPaginated(tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
-	query := r.DB().Scopes(database.TenantScopeOn("management_audit_log", tenantID))
+func (r *managementAuditLogRepository) FindPaginated(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
+	query := r.DB().WithContext(ctx).Scopes(database.TenantScopeOn("management_audit_log", tenantID))
 	if filter.ResourceType != "" {
 		query = query.Where("management_audit_log.resource_type = ?", filter.ResourceType)
 	}
@@ -103,9 +103,9 @@ func (r *managementAuditLogRepository) FindPaginated(tenantID int64, filter Mana
 	return logs, total, nil
 }
 
-func (r *managementAuditLogRepository) FindByUUIDAndTenantID(auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {
+func (r *managementAuditLogRepository) FindByUUIDAndTenantID(ctx context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {
 	var log ManagementAuditLog
-	err := withActorLabels(r.DB().Where("management_audit_log_uuid = ?", auditLogUUID).
+	err := withActorLabels(r.DB().WithContext(ctx).Where("management_audit_log_uuid = ?", auditLogUUID).
 		Scopes(database.TenantScopeOn("management_audit_log", tenantID))).First(&log).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

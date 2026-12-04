@@ -9,8 +9,8 @@ import { StepUpDialog } from "./StepUpDialog"
  * calls the registered handler, which opens this dialog. On success the elevated
  * (acr=2) credential resolves the handler promise; the interceptor then retries
  * the original request and reuses the credential while it is fresh. Cancelling
- * rejects with StepUpCancelledError so the gated request fails quietly. Mount
- * once, near the app root, inside the query + auth providers.
+ * rejects with StepUpCancelledError so the gated request fails quietly. Mounted
+ * once, by the signed-in shell (PrivateLayout).
  */
 export function StepUpProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)

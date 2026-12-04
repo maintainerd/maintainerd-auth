@@ -29,7 +29,4 @@ export interface AuthState {
   roles: string[]
   permissions: string[]
   isAuthenticated: boolean
-  isLoading: boolean
-  isInitialized: boolean
-  error: string | null
 }

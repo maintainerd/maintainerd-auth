@@ -4,6 +4,6 @@
  */
 
 export { default as tenantReducer } from './slice'
-export { clearError, clearTenant } from './slice'
-export { bootstrapTenantAsync } from './actions'
+export { tenantUnavailable } from './slice'
+export { bootstrapTenantAsync, detectSetupAsync } from './actions'
 export type { TenantState, TenantSurface } from './types'

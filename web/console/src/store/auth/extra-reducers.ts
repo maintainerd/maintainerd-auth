@@ -37,18 +37,11 @@ function setAuthed(state: AuthState, authed: boolean) {
 export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) => {
   builder
     // Initialize
-    .addCase(initializeAuthAsync.pending, (state) => {
-      state.isLoading = true
-    })
     .addCase(initializeAuthAsync.fulfilled, (state, action) => {
-      state.isLoading = false
-      state.isInitialized = true
       populateAccount(state, action.payload)
       setAuthed(state, !!action.payload)
     })
     .addCase(initializeAuthAsync.rejected, (state) => {
-      state.isLoading = false
-      state.isInitialized = true
       // We could not reach the backend, so the session is UNKNOWN, not absent.
       // Clear the account too — leaving it populated alongside
       // isAuthenticated=false lets guards read a stale tenant off it.
@@ -58,7 +51,6 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
     })
     // Refresh Account (sync auth state with the live cookie session)
     .addCase(refreshAccountAsync.fulfilled, (state, action) => {
-      state.isInitialized = true
       populateAccount(state, action.payload)
       setAuthed(state, !!action.payload)
     })

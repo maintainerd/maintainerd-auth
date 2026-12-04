@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { Provider } from 'react-redux'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { StepUpProvider } from './components/stepup/StepUpProvider'
+import { store } from './store'
 import { ToastContainer } from 'react-toastify'
 import { toasterProps, useColorMode } from "@/lib/toaster"
 import 'react-toastify/dist/ReactToastify.css'
@@ -80,18 +81,23 @@ const SMSConfigPage = lazy(() => import('./pages/messaging/sms/SMSConfigPage'))
 const MessagingPage = lazy(() => import('./pages/messaging/MessagingPage'))
 const NotFoundPage = lazy(() => import('./pages/not-found/NotFoundPage'))
 
+/**
+ * The composition root (UIX-011): every provider, in one place and one order.
+ * The error boundary sits outside the boot gate, so a crash while booting shows
+ * the error page rather than a white screen. Boot (tenant, then session) and
+ * redirect gating live in AppBootstrap → RouteGuard; the step-up dialog is
+ * mounted by the signed-in shell (PrivateLayout) only.
+ */
 function App() {
   const colorMode = useColorMode()
-  const location = useLocation()
 
-  // Auth + tenant initialization and all redirect gating now live in
-  // AppBootstrap → RouteGuard, which wrap the route tree below.
   return (
+    <Provider store={store}>
     <QueryClientProvider client={queryClient}>
-      <StepUpProvider>
+    <BrowserRouter>
       <ConsoleBrandingProvider>
+      <ErrorBoundary>
       <AppBootstrap>
-      <ErrorBoundary resetKey={`${location.pathname}${location.search}`}>
       <Suspense fallback={<AppLoadingScreen />}>
       <Routes>
         <Route path="/" element={<LoginPage />} />
@@ -185,15 +191,15 @@ function App() {
               be made twice, and the two drifted. See lib/identityAccountUrl. */}
           <Route path="*" element={<NotFoundPage />} />
         </Route>
-        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
-      </ErrorBoundary>
       </AppBootstrap>
+      </ErrorBoundary>
       </ConsoleBrandingProvider>
       <ToastContainer {...toasterProps} theme={colorMode} />
-      </StepUpProvider>
+    </BrowserRouter>
     </QueryClientProvider>
+    </Provider>
   )
 }
 

@@ -18,6 +18,9 @@ export interface TenantState {
   consoleUrl: string | null
   /** Tenant's console OAuth client, used to start the login flow. */
   consoleClient: TenantBootstrapClient | null
-  isLoading: boolean
   error: string | null
+  /** First-run wizard step to open, set when boot finds setup unfinished. */
+  setupRoute: string | null
+  /** `tenant_unavailable` or `maintenance_mode`, from any response (UIX-005). */
+  unavailableCode: string | null
 }

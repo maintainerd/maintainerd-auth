@@ -4,11 +4,10 @@ import { renderWithProviders } from '@/test/utils'
 import { reportTenantUnavailable } from '@/services/api/errors'
 import { AppBootstrap } from './AppBootstrap'
 
-vi.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({ initializeAuth: vi.fn().mockResolvedValue(undefined), isInitialized: true, status: 'error', isAuthenticated: false }),
-}))
-vi.mock('@/hooks/useTenant', () => ({
-  useTenant: () => ({ initializeFromHost: vi.fn().mockResolvedValue(undefined), currentTenant: { name: 'acme' }, error: null }),
+// The boot requests themselves are covered in app/boot.test.ts.
+vi.mock('@/app/boot', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/boot')>()),
+  bootAsync: () => () => Promise.resolve(),
 }))
 vi.mock('./RouteGuard', () => ({ RouteGuard: () => <div>route tree</div> }))
 
@@ -24,5 +23,13 @@ describe('AppBootstrap (UIX-005)', () => {
     renderWithProviders(<AppBootstrap><div>app</div></AppBootstrap>, { route: '/dashboard' })
     act(() => reportTenantUnavailable('maintenance_mode'))
     expect(await screen.findByRole('heading', { name: 'Down for maintenance' })).toBeInTheDocument()
+  })
+})
+
+describe('AppBootstrap (UIX-011)', () => {
+  it('shows only the splash while the session verdict is pending', () => {
+    renderWithProviders(<AppBootstrap><div>app</div></AppBootstrap>, { route: '/dashboard' })
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.queryByText('route tree')).not.toBeInTheDocument()
   })
 })

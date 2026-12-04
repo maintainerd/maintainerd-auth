@@ -14,25 +14,15 @@ const initialState: TenantState = {
   identityUrl: null,
   consoleUrl: null,
   consoleClient: null,
-  isLoading: false,
-  error: null
+  error: null,
+  setupRoute: null,
+  unavailableCode: null,
 }
 
 const tenantSlice = createSlice({
   name: 'tenant',
   initialState,
   reducers: {
-    clearError: (state: TenantState) => {
-      state.error = null
-    },
-    clearTenant: (state: TenantState) => {
-      state.currentTenant = null
-      state.surface = null
-      state.identityUrl = null
-      state.consoleUrl = null
-      state.consoleClient = null
-      state.error = null
-    },
     setTenantBranding: (state: TenantState, action: PayloadAction<BrandingPublic | null>) => {
       if (!state.currentTenant) return
       if (action.payload) {
@@ -40,10 +30,13 @@ const tenantSlice = createSlice({
       } else {
         delete state.currentTenant.branding
       }
-    }
+    },
+    tenantUnavailable: (state: TenantState, action: PayloadAction<string>) => {
+      state.unavailableCode = action.payload
+    },
   },
   extraReducers: tenantExtraReducers
 })
 
-export const { clearError, clearTenant, setTenantBranding } = tenantSlice.actions
+export const { setTenantBranding, tenantUnavailable } = tenantSlice.actions
 export default tenantSlice.reducer

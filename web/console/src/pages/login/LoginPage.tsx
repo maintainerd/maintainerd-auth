@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { LogIn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import LoginLayout from '@/components/layout/LoginLayout'
@@ -15,25 +15,13 @@ import { startConsoleOAuthLogin } from '@/services/api/oauth'
  * through SSO. Automatic OAuth redirects only happen on protected routes.
  *
  * The target tenant is identified by the host subdomain and resolved into
- * `currentTenant` on app bootstrap. After logout the tenant context is cleared,
- * so we re-resolve the tenant here for the Sign in button.
+ * `currentTenant` by the boot sequence, which never renders this page without
+ * one.
  */
 const LoginPage = () => {
-  const { currentTenant, consoleClient, identityUrl, initializeFromHost } = useTenant()
+  const { currentTenant, consoleClient, identityUrl } = useTenant()
   const { showError } = useToast()
   const [redirecting, setRedirecting] = useState(false)
-  const tenantFetchedRef = useRef(false)
-
-  // After logout the tenant context is cleared. Re-resolve the tenant (the host
-  // subdomain drives which one) so the Sign in button can start OAuth without a
-  // full page reload.
-  useEffect(() => {
-    if (currentTenant?.name || tenantFetchedRef.current) return
-    tenantFetchedRef.current = true
-    initializeFromHost().catch(() => {
-      /* surfaced via service-unavailable handling elsewhere */
-    })
-  }, [currentTenant?.name, initializeFromHost])
 
   const tenantIdentifier = currentTenant?.name
   const companyName = currentTenant?.branding?.company_name || 'Maintainerd'

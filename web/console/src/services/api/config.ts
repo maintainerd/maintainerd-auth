@@ -54,12 +54,14 @@ const getPublicBaseUrl = () => {
 
 // Last-resort fallback identity origin. The real identity host is per-tenant and
 // comes from the tenant-bootstrap response (`identity_url`); this env var is only
-// used when that per-tenant value is unavailable.
+// used when that per-tenant value is unavailable. Only development guesses the
+// local host; a production build with neither shows a configuration error at
+// boot (app/boot.ts) instead of sending admins to a host that does not exist.
 const getIdentityBaseUrl = () => {
   return (
     runtimeEnv('VITE_AUTH_IDENTITY_BASE_URL') ||
     import.meta.env.VITE_AUTH_IDENTITY_BASE_URL ||
-    'https://auth.maintainerd.local'
+    (import.meta.env.DEV ? 'https://auth.maintainerd.local' : '')
   ).replace(/\/$/, '')
 }
 

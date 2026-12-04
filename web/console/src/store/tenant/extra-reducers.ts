@@ -4,7 +4,7 @@
  */
 
 import type { ActionReducerMapBuilder } from '@reduxjs/toolkit'
-import { bootstrapTenantAsync } from './actions'
+import { bootstrapTenantAsync, detectSetupAsync } from './actions'
 import type { TenantEntity } from '@/services/api/tenants/types'
 import type { TenantState } from './types'
 
@@ -12,7 +12,6 @@ export const tenantExtraReducers = (builder: ActionReducerMapBuilder<TenantState
   builder
     // Bootstrap tenant from host (new backend tenant-bootstrap endpoint).
     .addCase(bootstrapTenantAsync.pending, (state) => {
-      state.isLoading = true
       state.error = null
     })
     .addCase(bootstrapTenantAsync.fulfilled, (state, action) => {
@@ -31,7 +30,6 @@ export const tenantExtraReducers = (builder: ActionReducerMapBuilder<TenantState
         password_config: data.password_config,
         registration_config: data.registration_config,
       }
-      state.isLoading = false
       state.currentTenant = normalized
       state.surface = data.surface
       state.identityUrl = data.identity_url
@@ -40,7 +38,11 @@ export const tenantExtraReducers = (builder: ActionReducerMapBuilder<TenantState
       state.error = null
     })
     .addCase(bootstrapTenantAsync.rejected, (state, action) => {
-      state.isLoading = false
       state.error = action.error.message || 'Failed to bootstrap tenant'
+    })
+    // A failed setup-status read leaves setupRoute null, so the failed tenant
+    // lookup reads as an outage.
+    .addCase(detectSetupAsync.fulfilled, (state, action) => {
+      state.setupRoute = action.payload
     })
 }

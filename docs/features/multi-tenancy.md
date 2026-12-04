@@ -17,9 +17,11 @@ maintainerd-auth is multi-tenant by construction: the `tenants` table is the top
 - **Internally** by `tenant_id` (a bigint PK) used for every scoping join.
 - **Externally** by `tenant_uuid` (opaque) and by `name` — a **DNS-safe subdomain slug** that is also the tenant's address on the frontend (`{name}.{base-host}`).
 
-Exactly one tenant has `is_system = true` — the **system tenant**. It is the root: the no-`client_id` login/registration surface on the internal port, the source pool for all user accounts, and the only tenant whose members can create, delete, or cross-manage other tenants (`internal/tenant/service_tenant.go:136`, `internal/tenant/service_member.go:592`).
+Exactly one tenant has `is_system = true`: the **root tenant** ("system tenant" in code). It owns this maintainerd-auth install and is run by platform IT, like Keycloak's `master` realm. It is created by setup, it is never deleted, and its identity (`name`, `tenant_uuid`, `is_system`), status and owner never change after setup: the Go guards (`tenant.refuseSystemTenantChange`) give the API errors, and triggers on `tenants` and `tenant_members` (migrations `001`, `050`) hold it below the API (MTN-011). Its public self-registration is closed by default (MTN-010).
 
-Tenant isolation is **strict**: a member of tenant A can never read tenant B's users, roles, clients, or IdPs, and even a system-tenant identity gets no cross-tenant read override — the system tenant's only cross-tenant power is tenant *management* (`ValidateTenantAccess`, `internal/tenant/service_tenant.go:471`).
+Every other tenant is a **regular tenant**: a customer or an app, an isolated user pool with its own clients, IdPs, roles and policies, like a Keycloak realm or a Cognito user pool. Its accounts, including its owner and members, are accounts of that tenant (MTN-006).
+
+Tenant isolation is **strict**, by one rule for each concern: one request tenant (R1, `tenancy.Scope`), one repository scope (R3, `database.TenantScope`), and one cross-tenant rule (R2, `middleware.AuthorizeCrossTenant`). Root IT (a root-tenant principal holding the permission and a PDP grant on the target) is the only caller that reaches another tenant, and only through R2: REST `/api/v1/admin/tenants/{tenant_uuid}/…` and the tenant routes, gRPC the `tenant_id` field. Everyone else gets the 404 of a missing record.
 
 ## How it works
 
@@ -71,7 +73,7 @@ Without `?domain`, `GET /tenant` returns the **system tenant** public projection
 
 **Ownership recovery (MTN-007).** Root IT granted a regular tenant by the cross-tenant rule (`tenant:update`, step-up) may reassign its owner with `PATCH …/members/{uuid}/role` `{"role":"owner","reason":"…"}` (gRPC `UpdateTenantMemberRole.reason`). The reason is required. In one transaction the old owner becomes a member and loses `super-admin`, the target gains both, and `tenant_member.ownership_reassigned` (payload `reason`) is emitted to the tenant and the root; both users' cached access is invalidated and the previous owner gets a security notice. The root tenant's owner is never reassigned.
 
-- Members/owners are always sourced from the **system tenant's shared user pool**; `CreateByUserUUID` refuses a user that lives in another tenant, blocking cross-tenant credential/PII copy (`service_member.go:205`).
+- A member is an account of the tenant: invited by email (`POST …/members/invites`) or added from the tenant's own users (`POST …/members`). `CreateByUserUUID` answers 404 for another tenant's user; the one exception is root IT adding a platform operator, who gets an account of the tenant without the root password (MTN-006).
 - **Ownership transfer** (`UpdateRole`, `service_member.go:348`) is the only way to change an owner (direct demote/removal is blocked). It atomically demotes the old owner to `member`, revokes their `super-admin`, promotes the target, grants `super-admin`, and emits `tenant.ownership_transferred`, all in one transaction. The **current owner** transfers it; root IT may reassign it for recovery (below). The new owner's account stays in its own tenant: nothing is copied into the root tenant (MTN-009). The target must be an existing **active** member of the same tenant, and the system tenant's ownership is not transferable. REST `PATCH …/members/{uuid}/role` with `role=owner` and gRPC `UpdateTenantMemberRole` are both step-up gated.
 - Every member **mutation** route is step-up gated (`routes.go:83`): adding/promoting an owner grants tenant-wide super-admin, and removal strips access — as privileged as a tenant rename.
 

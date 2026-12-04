@@ -110,11 +110,11 @@ func NewSetupService(
 }
 
 func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponseDTO, error) {
-	_, span := tracer.Start(ctx, "setup.getStatus")
+	ctx, span := tracer.Start(ctx, "setup.getStatus")
 	defer span.End()
 
 	// Check if tenant exists. Public endpoint: an EXISTS, never the whole table (DAT-011).
-	isTenantSetup, err := s.tenantRepo.AnyExists()
+	isTenantSetup, err := s.tenantRepo.AnyExists(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponse
 
 	if isTenantSetup {
 		// Find default tenant
-		defaultTenant, err := s.tenantRepo.FindSystem()
+		defaultTenant, err := s.tenantRepo.FindSystem(ctx)
 		if err == nil && defaultTenant != nil {
 			isSetupComplete = setupLocked(defaultTenant)
 
@@ -166,7 +166,7 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 	}
 
 	// Check if tenant already exists
-	tenantExists, err := s.tenantRepo.AnyExists()
+	tenantExists, err := s.tenantRepo.AnyExists(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +265,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 	}
 
 	// Check if tenant exists
-	tenantExists, err := s.tenantRepo.AnyExists()
+	tenantExists, err := s.tenantRepo.AnyExists(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -283,7 +283,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 	}
 
 	// Get default tenant
-	defaultTenant, err := s.tenantRepo.FindSystem()
+	defaultTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -513,7 +513,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 		return nil, err
 	}
 
-	sysTenant, err := s.tenantRepo.FindSystem()
+	sysTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -643,7 +643,7 @@ func (s *setupService) CompleteSetup(ctx context.Context) (*CompleteSetupRespons
 
 	// Mark the system tenant as active — this is what records that bootstrap
 	// finished (the system tenant now has an admin + owner).
-	systemTenant, err := s.tenantRepo.FindSystem()
+	systemTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "complete setup failed")
@@ -682,7 +682,7 @@ func (s *setupService) CompleteSetup(ctx context.Context) (*CompleteSetupRespons
 //     orchestrator that dies mid-provision leaves tenant, client and policy
 //     creation reachable to anyone holding the bootstrap credential, forever.
 func (s *setupService) ensureSetupOpen() error {
-	systemTenant, err := s.tenantRepo.FindSystem()
+	systemTenant, err := s.tenantRepo.FindSystem(context.TODO())
 	if err != nil {
 		return err
 	}

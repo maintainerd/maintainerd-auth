@@ -214,7 +214,7 @@ type mockTenantRepo struct {
 func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
 
 // AnyExists follows findAllFn so the existing setup cases drive both.
-func (m *mockTenantRepo) AnyExists() (bool, error) {
+func (m *mockTenantRepo) AnyExists(_ context.Context) (bool, error) {
 	tenants, err := m.FindAll(context.Background())
 	return len(tenants) > 0, err
 }
@@ -230,7 +230,7 @@ func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Te
 	}
 	return nil, nil
 }
-func (m *mockTenantRepo) FindByName(name string) (*Tenant, error) {
+func (m *mockTenantRepo) FindByName(_ context.Context, name string) (*Tenant, error) {
 	if m.findByNameFn != nil {
 		return m.findByNameFn(name)
 	}
@@ -242,27 +242,29 @@ func (m *mockTenantRepo) FindByIdentifier(identifier string) (*Tenant, error) {
 	}
 	return nil, nil
 }
-func (m *mockTenantRepo) FindSystem() (*Tenant, error) {
+func (m *mockTenantRepo) FindSystem(_ context.Context) (*Tenant, error) {
 	if m.findSystemFn != nil {
 		return m.findSystemFn()
 	}
 	return nil, nil
 }
-func (m *mockTenantRepo) FindPaginated(f tenant.TenantRepositoryGetFilter) (*PaginationResult[Tenant], error) {
+func (m *mockTenantRepo) FindPaginated(_ context.Context, f tenant.TenantRepositoryGetFilter) (*PaginationResult[Tenant], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}
 	return &PaginationResult[Tenant]{}, nil
 }
-func (m *mockTenantRepo) SetStatusByUUID(id uuid.UUID, status string) error {
+func (m *mockTenantRepo) SetStatusByUUID(_ context.Context, id uuid.UUID, status string) error {
 	if m.setStatusByUUIDFn != nil {
 		return m.setStatusByUUIDFn(id, status)
 	}
 	return nil
 }
-func (m *mockTenantRepo) PolicyReferencesSlug(string) (bool, error) { return false, nil }
-func (m *mockTenantRepo) ReleaseSlug(string, int64) error           { return nil }
-func (m *mockTenantRepo) SlugReservedForOther(string, int64, time.Time) (bool, error) {
+func (m *mockTenantRepo) PolicyReferencesSlug(context.Context, string) (bool, error) {
+	return false, nil
+}
+func (m *mockTenantRepo) ReleaseSlug(context.Context, string, int64) error { return nil }
+func (m *mockTenantRepo) SlugReservedForOther(context.Context, string, int64, time.Time) (bool, error) {
 	return false, nil
 }
 func (m *mockTenantRepo) Create(_ context.Context, e *Tenant) (*Tenant, error) {
@@ -799,32 +801,32 @@ func (m *mockTenantMemberRepo) Create(_ context.Context, e *TenantMember) (*Tena
 	}
 	return e, nil
 }
-func (m *mockTenantMemberRepo) FindByTenantMemberUUID(id uuid.UUID) (*TenantMember, error) {
+func (m *mockTenantMemberRepo) FindByTenantMemberUUID(_ context.Context, id uuid.UUID) (*TenantMember, error) {
 	if m.findByTenantMemberUUIDFn != nil {
 		return m.findByTenantMemberUUIDFn(id)
 	}
 	return nil, nil
 }
-func (m *mockTenantMemberRepo) FindByTenantAndUser(tenantID int64, userID int64) (*TenantMember, error) {
+func (m *mockTenantMemberRepo) FindByTenantAndUser(_ context.Context, tenantID int64, userID int64) (*TenantMember, error) {
 	if m.findByTenantAndUserFn != nil {
 		return m.findByTenantAndUserFn(tenantID, userID)
 	}
 	return nil, nil
 }
-func (m *mockTenantMemberRepo) FindByTenant(filter tenant.TenantMemberRepositoryListFilter) (*PaginationResult[TenantMember], error) {
+func (m *mockTenantMemberRepo) FindByTenant(_ context.Context, filter tenant.TenantMemberRepositoryListFilter) (*PaginationResult[TenantMember], error) {
 	if m.findByTenantFn != nil {
 		return m.findByTenantFn(filter)
 	}
 	return &PaginationResult[TenantMember]{}, nil
 }
-func (m *mockTenantMemberRepo) FindAllByUser(userID int64) ([]TenantMember, error) {
+func (m *mockTenantMemberRepo) FindAllByUser(_ context.Context, userID int64) ([]TenantMember, error) {
 	if m.findAllByUserFn != nil {
 		return m.findAllByUserFn(userID)
 	}
 	return nil, nil
 }
 
-func (m *mockTenantMemberRepo) FindOwnerByTenantID(tenantID int64) (*TenantMember, error) {
+func (m *mockTenantMemberRepo) FindOwnerByTenantID(_ context.Context, tenantID int64) (*TenantMember, error) {
 	if m.findOwnerByTenantIDFn != nil {
 		return m.findOwnerByTenantIDFn(tenantID)
 	}

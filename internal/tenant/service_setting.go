@@ -137,7 +137,7 @@ func (s *tenantSettingService) UpdateMaintenanceConfig(ctx context.Context, tena
 }
 
 func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64, configType string, config map[string]any) (*TenantSettingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "tenantSetting.update."+configType)
+	ctx, span := tracer.Start(ctx, "tenantSetting.update."+configType)
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -175,7 +175,7 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 		patch = []byte("{}")
 	}
 
-	updated, err := s.tenantSettingRepo.MergeConfig(tenantID, column, patch)
+	updated, err := s.tenantSettingRepo.MergeConfig(ctx, tenantID, column, patch)
 	if err == nil && updated == nil {
 		err = apperror.NewNotFoundWithReason("tenant setting not found")
 	}
@@ -192,7 +192,7 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 // getOrCreate retrieves the tenant setting record for the given tenant,
 // automatically creating a default empty-config record if none exists.
 func (s *tenantSettingService) getOrCreate(tenantID int64) (*TenantSetting, error) {
-	setting, err := s.tenantSettingRepo.FindByTenantID(tenantID)
+	setting, err := s.tenantSettingRepo.FindByTenantID(context.TODO(), tenantID)
 	if err != nil {
 		return nil, err
 	}

@@ -104,7 +104,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 		return nil, apperror.NewValidation("jwks_uri must be https")
 	}
 
-	sysTenant, err := s.tenantRepo.FindSystem()
+	sysTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +247,7 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 		}
 	}
 
-	sysTenant, err := s.tenantRepo.FindSystem()
+	sysTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +389,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 		return nil, apperror.NewValidation("role name is required")
 	}
 
-	sysTenant, err := s.tenantRepo.FindSystem()
+	sysTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -566,7 +566,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		return nil, err
 	}
 
-	sysTenant, err := s.tenantRepo.FindSystem()
+	sysTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		return nil, err
 	}

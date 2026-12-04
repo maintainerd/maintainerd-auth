@@ -201,7 +201,7 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 		if err := refuseSystemTenantChange(tenantRecord, "assign an owner to"); err != nil {
 			return nil, err
 		}
-		existingOwner, err := repo.FindOwnerByTenantID(tenantID)
+		existingOwner, err := repo.FindOwnerByTenantID(ctx, tenantID)
 		if err != nil {
 			return nil, apperror.NewInternal("failed to check existing owner", err)
 		}
@@ -268,7 +268,7 @@ func (s *tenantMemberService) InviteMember(ctx context.Context, tenantID int64, 
 		if err := refuseSystemTenantChange(t, "assign an owner to"); err != nil {
 			return uuid.Nil, err
 		}
-		if owner, err := s.tenantMemberRepo.FindOwnerByTenantID(tenantID); err != nil {
+		if owner, err := s.tenantMemberRepo.FindOwnerByTenantID(ctx, tenantID); err != nil {
 			return uuid.Nil, apperror.NewInternal("failed to check existing owner", err)
 		} else if owner != nil {
 			return uuid.Nil, apperror.NewConflict("tenant already has an owner — transfer ownership instead")
@@ -312,7 +312,7 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 	// tenant's user does not exist from here (no cross-tenant oracle).
 	userID := user.UserID
 	if user.TenantID != tenantID {
-		systemTenant, err := s.tenantRepo.FindSystem()
+		systemTenant, err := s.tenantRepo.FindSystem(ctx)
 		if err != nil {
 			return nil, apperror.NewInternal("failed to resolve system tenant", err)
 		}
@@ -335,7 +335,7 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 	}
 
 	// Check if user is already a member of this tenant
-	existing, err := s.tenantMemberRepo.FindByTenantAndUser(tenantID, userID)
+	existing, err := s.tenantMemberRepo.FindByTenantAndUser(ctx, tenantID, userID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "tenant member duplicate check failed")
@@ -361,11 +361,11 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 }
 
 func (s *tenantMemberService) GetByUUID(ctx context.Context, tenantMemberUUID uuid.UUID) (*TenantMemberServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "tenantMember.getByUUID")
+	ctx, span := tracer.Start(ctx, "tenantMember.getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
 
-	tu, err := s.tenantMemberRepo.FindByTenantMemberUUID(tenantMemberUUID)
+	tu, err := s.tenantMemberRepo.FindByTenantMemberUUID(ctx, tenantMemberUUID)
 	if err != nil || tu == nil {
 		if err != nil {
 			span.RecordError(err)
@@ -378,11 +378,11 @@ func (s *tenantMemberService) GetByUUID(ctx context.Context, tenantMemberUUID uu
 }
 
 func (s *tenantMemberService) GetByTenantAndUser(ctx context.Context, tenantID int64, userID int64) (*TenantMemberServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "tenantMember.getByTenantAndUser")
+	ctx, span := tracer.Start(ctx, "tenantMember.getByTenantAndUser")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.Int64("user.id", userID))
 
-	tu, err := s.tenantMemberRepo.FindByTenantAndUser(tenantID, userID)
+	tu, err := s.tenantMemberRepo.FindByTenantAndUser(ctx, tenantID, userID)
 	if err != nil || tu == nil {
 		if err != nil {
 			span.RecordError(err)
@@ -395,11 +395,11 @@ func (s *tenantMemberService) GetByTenantAndUser(ctx context.Context, tenantID i
 }
 
 func (s *tenantMemberService) ListByTenant(ctx context.Context, filter TenantMemberServiceListFilter) (*TenantMemberServiceListResult, error) {
-	_, span := tracer.Start(ctx, "tenantMember.listByTenant")
+	ctx, span := tracer.Start(ctx, "tenantMember.listByTenant")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
-	tus, err := s.tenantMemberRepo.FindByTenant(TenantMemberRepositoryListFilter(filter))
+	tus, err := s.tenantMemberRepo.FindByTenant(ctx, TenantMemberRepositoryListFilter(filter))
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list tenant members failed")
@@ -429,11 +429,11 @@ func (s *tenantMemberService) ListByTenant(ctx context.Context, filter TenantMem
 }
 
 func (s *tenantMemberService) ListByUser(ctx context.Context, userID int64) ([]TenantMemberServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "tenantMember.listByUser")
+	ctx, span := tracer.Start(ctx, "tenantMember.listByUser")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	tus, err := s.tenantMemberRepo.FindAllByUser(userID)
+	tus, err := s.tenantMemberRepo.FindAllByUser(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list user tenant memberships failed")
@@ -469,7 +469,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 	var previousOwner int64 // set by a root-IT reassignment, notified after commit
 	err = s.uow.Do(ctx, func(tx Transaction) error {
 		repo := tx.TenantMemberRepository()
-		tu, err := repo.FindByTenantMemberUUID(tenantMemberUUID)
+		tu, err := repo.FindByTenantMemberUUID(ctx, tenantMemberUUID)
 		if err != nil {
 			return err
 		}
@@ -487,7 +487,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 		ownershipTransferred, reassigned := false, false
 		if role == shared.TenantRoleOwner && tu.Role != shared.TenantRoleOwner {
 			ownershipTransferred = true
-			existingOwner, oErr := repo.FindOwnerByTenantID(tenantID)
+			existingOwner, oErr := repo.FindOwnerByTenantID(ctx, tenantID)
 			if oErr != nil {
 				return apperror.NewInternal("failed to check existing owner", oErr)
 			}
@@ -616,7 +616,7 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 		return apperror.NewForbidden("only the tenant owner or an admin can manage members")
 	}
 
-	tu, err := s.tenantMemberRepo.FindByTenantMemberUUID(tenantMemberUUID)
+	tu, err := s.tenantMemberRepo.FindByTenantMemberUUID(ctx, tenantMemberUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find tenant member failed")
@@ -687,7 +687,7 @@ func (s *tenantMemberService) authorizeManager(ctx context.Context, tenantID, ac
 	if actorUserID <= 0 {
 		return nil, false, apperror.NewForbidden("actor user is required")
 	}
-	targetMember, err := s.tenantMemberRepo.FindByTenantAndUser(tenantID, actorUserID)
+	targetMember, err := s.tenantMemberRepo.FindByTenantAndUser(ctx, tenantID, actorUserID)
 	if err != nil {
 		return nil, false, apperror.NewInternal("failed to verify tenant membership", err)
 	}
@@ -801,8 +801,8 @@ func authorizeTenantLifecycleChange(ctx context.Context, ms TenantMemberService,
 
 // IsTenantOwner reports whether the user holds the owner role in the tenant
 // (TEN-003: owner-only tenant actions such as rename and deactivate).
-func (s *tenantMemberService) IsTenantOwner(_ context.Context, userID int64, tenantID int64) (bool, error) {
-	m, err := s.tenantMemberRepo.FindByTenantAndUser(tenantID, userID)
+func (s *tenantMemberService) IsTenantOwner(ctx context.Context, userID int64, tenantID int64) (bool, error) {
+	m, err := s.tenantMemberRepo.FindByTenantAndUser(ctx, tenantID, userID)
 	if err != nil {
 		return false, apperror.NewInternal("failed to verify tenant ownership", err)
 	}
@@ -826,7 +826,7 @@ func (s *tenantMemberService) IsUserInTenant(ctx context.Context, userID int64, 
 	}
 
 	// Check if user is in tenant_members
-	tenantMember, err := s.tenantMemberRepo.FindByTenantAndUser(tenant.TenantID, userID)
+	tenantMember, err := s.tenantMemberRepo.FindByTenantAndUser(ctx, tenant.TenantID, userID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "check user in tenant failed")
@@ -855,7 +855,7 @@ func (s *tenantMemberService) CanManageTenant(ctx context.Context, userID int64,
 	}
 
 	// Member of the target tenant?
-	member, err := s.tenantMemberRepo.FindByTenantAndUser(target.TenantID, userID)
+	member, err := s.tenantMemberRepo.FindByTenantAndUser(ctx, target.TenantID, userID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "check target membership failed")

@@ -22,7 +22,7 @@ func TestTenantRepository_FindByName(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "acme", "active", now, now))
 
-		result, err := NewTenantRepository(db).FindByName("acme")
+		result, err := NewTenantRepository(db).FindByName(context.Background(), "acme")
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -36,7 +36,7 @@ func TestTenantRepository_FindByName(t *testing.T) {
 			WithArgs("missing", 1).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name"}))
 
-		result, err := NewTenantRepository(db).FindByName("missing")
+		result, err := NewTenantRepository(db).FindByName(context.Background(), "missing")
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -49,7 +49,7 @@ func TestTenantRepository_FindByName(t *testing.T) {
 			WithArgs("acme", 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewTenantRepository(db).FindByName("acme")
+		result, err := NewTenantRepository(db).FindByName(context.Background(), "acme")
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -67,7 +67,7 @@ func TestTenantRepository_FindSystem(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "is_system", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "system", true, "active", now, now))
 
-		result, err := NewTenantRepository(db).FindSystem()
+		result, err := NewTenantRepository(db).FindSystem(context.Background())
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -81,7 +81,7 @@ func TestTenantRepository_FindSystem(t *testing.T) {
 			WithArgs(true, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name"}))
 
-		result, err := NewTenantRepository(db).FindSystem()
+		result, err := NewTenantRepository(db).FindSystem(context.Background())
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -94,7 +94,7 @@ func TestTenantRepository_FindSystem(t *testing.T) {
 			WithArgs(true, 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewTenantRepository(db).FindSystem()
+		result, err := NewTenantRepository(db).FindSystem(context.Background())
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -114,7 +114,7 @@ func TestTenantRepository_FindPaginated(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "display_name", "description", "status", "is_system", "created_at", "updated_at"}).
 			AddRow(1, uuid.New(), "acme", "Acme", "desc", "active", false, now, now))
 
-	result, err := NewTenantRepository(db).FindPaginated(TenantRepositoryGetFilter{
+	result, err := NewTenantRepository(db).FindPaginated(context.Background(), TenantRepositoryGetFilter{
 		Name:        &name,
 		DisplayName: &name,
 		Description: &name,
@@ -156,7 +156,7 @@ func TestTenantRepository_Mutations(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewTenantRepository(db).SetStatusByUUID(tenantUUID, "inactive")
+		err := NewTenantRepository(db).SetStatusByUUID(context.Background(), tenantUUID, "inactive")
 
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())

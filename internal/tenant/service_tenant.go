@@ -108,12 +108,12 @@ func NewTenantService(tenantRepo TenantRepository, uow UnitOfWork, eventService 
 }
 
 func (s *tenantService) Get(ctx context.Context, filter TenantServiceGetFilter) (*TenantServiceGetResult, error) {
-	_, span := tracer.Start(ctx, "tenant.list")
+	ctx, span := tracer.Start(ctx, "tenant.list")
 	defer span.End()
 
 	tenantFilter := TenantRepositoryGetFilter(filter)
 
-	result, err := s.tenantRepo.FindPaginated(tenantFilter)
+	result, err := s.tenantRepo.FindPaginated(ctx, tenantFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list tenants failed")
@@ -156,10 +156,10 @@ func (s *tenantService) GetByUUID(ctx context.Context, tenantUUID uuid.UUID) (*T
 // GetSystem returns the unique system tenant (is_system = true).
 // This is the root tenant used for no-client_id login and registration on port 8080.
 func (s *tenantService) GetSystem(ctx context.Context) (*TenantServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "tenant.getSystem")
+	ctx, span := tracer.Start(ctx, "tenant.getSystem")
 	defer span.End()
 
-	tenant, err := s.tenantRepo.FindSystem()
+	tenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil || tenant == nil {
 		if err != nil {
 			span.RecordError(err)
@@ -173,11 +173,11 @@ func (s *tenantService) GetSystem(ctx context.Context) (*TenantServiceDataResult
 }
 
 func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "tenant.getByName")
+	ctx, span := tracer.Start(ctx, "tenant.getByName")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.name", name))
 
-	tenant, err := s.tenantRepo.FindByName(name)
+	tenant, err := s.tenantRepo.FindByName(ctx, name)
 	if err != nil || tenant == nil {
 		if err != nil {
 			span.RecordError(err)
@@ -208,7 +208,7 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 	err := s.uow.Do(ctx, func(tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 		// Check if tenant already exists
-		existingTenant, err := txTenantRepo.FindByName(name)
+		existingTenant, err := txTenantRepo.FindByName(ctx, name)
 		if err != nil {
 			return err
 		}
@@ -316,7 +316,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 			if err := validateTenantSlug(name); err != nil {
 				return err
 			}
-			existingTenant, err := txTenantRepo.FindByName(name)
+			existingTenant, err := txTenantRepo.FindByName(ctx, name)
 			if err != nil {
 				return err
 			}
@@ -331,7 +331,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 			}
 			// Its own MRN grants name the old slug; a rename would orphan them,
 			// and a later tenant taking the old slug would inherit them.
-			if named, err := txTenantRepo.PolicyReferencesSlug(tenant.Name); err != nil {
+			if named, err := txTenantRepo.PolicyReferencesSlug(ctx, tenant.Name); err != nil {
 				return err
 			} else if named {
 				return apperror.NewValidation("policies grant MRN resources of tenant " + strconv.Quote(tenant.Name) + "; update or remove them before renaming the tenant")
@@ -369,7 +369,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 		}
 		updatedTenant = tenant
 		if oldName != name {
-			if err := txTenantRepo.ReleaseSlug(oldName, tenant.TenantID); err != nil {
+			if err := txTenantRepo.ReleaseSlug(ctx, oldName, tenant.TenantID); err != nil {
 				return err
 			}
 		}
@@ -434,7 +434,7 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 			return err
 		}
 
-		if err := txTenantRepo.SetStatusByUUID(tenantUUID, status); err != nil {
+		if err := txTenantRepo.SetStatusByUUID(ctx, tenantUUID, status); err != nil {
 			return err
 		}
 		if db := tx.Tx(); db != nil && status != shared.StatusActive {
@@ -505,7 +505,7 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 				return err
 			}
 		}
-		if err := txTenantRepo.ReleaseSlug(tenant.Name, id); err != nil {
+		if err := txTenantRepo.ReleaseSlug(ctx, tenant.Name, id); err != nil {
 			return err
 		}
 		if err := tx.DeleteTenantCascade(ctx, id); err != nil {
@@ -545,7 +545,7 @@ func emitTenantEvent(ctx context.Context, es event.EventService, tx Transaction,
 	if err != nil || t == nil || t.IsSystem {
 		return err
 	}
-	root, err := tx.TenantRepository().FindSystem()
+	root, err := tx.TenantRepository().FindSystem(ctx)
 	if err != nil || root == nil {
 		return err
 	}
@@ -579,7 +579,7 @@ const SlugReservationPeriod = DefaultTenantRetentionPeriod
 // reservation period: it is still in old links, emails and bookmarks of that
 // tenant's users. tenantID 0 is a new tenant.
 func refuseReservedSlug(repo TenantRepository, slug string, tenantID int64) error {
-	reserved, err := repo.SlugReservedForOther(slug, tenantID, time.Now().Add(-SlugReservationPeriod))
+	reserved, err := repo.SlugReservedForOther(context.TODO(), slug, tenantID, time.Now().Add(-SlugReservationPeriod))
 	if err != nil {
 		return err
 	}
@@ -593,7 +593,7 @@ func refuseReservedSlug(repo TenantRepository, slug string, tenantID int64) erro
 // already name (IAM-015). Grants are stored and matched by slug, so a tenant
 // taking it would inherit grants written about another tenant.
 func refuseSlugNamedByPolicies(repo TenantRepository, slug string) error {
-	named, err := repo.PolicyReferencesSlug(slug)
+	named, err := repo.PolicyReferencesSlug(context.TODO(), slug)
 	if err != nil {
 		return err
 	}

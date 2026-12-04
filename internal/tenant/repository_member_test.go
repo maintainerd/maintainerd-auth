@@ -1,6 +1,7 @@
 package tenant
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func TestTenantMemberRepository_FindByTenantMemberUUID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id", "tenant_member_uuid", "tenant_id", "user_id", "role", "created_at", "updated_at"}).
 				AddRow(1, memberUUID, 10, 20, "owner", now, now))
 
-		result, err := NewTenantMemberRepository(db).FindByTenantMemberUUID(memberUUID)
+		result, err := NewTenantMemberRepository(db).FindByTenantMemberUUID(context.Background(), memberUUID)
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -35,7 +36,7 @@ func TestTenantMemberRepository_FindByTenantMemberUUID(t *testing.T) {
 			WithArgs(memberUUID, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id", "tenant_member_uuid"}))
 
-		result, err := NewTenantMemberRepository(db).FindByTenantMemberUUID(memberUUID)
+		result, err := NewTenantMemberRepository(db).FindByTenantMemberUUID(context.Background(), memberUUID)
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -48,7 +49,7 @@ func TestTenantMemberRepository_FindByTenantMemberUUID(t *testing.T) {
 			WithArgs(memberUUID, 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewTenantMemberRepository(db).FindByTenantMemberUUID(memberUUID)
+		result, err := NewTenantMemberRepository(db).FindByTenantMemberUUID(context.Background(), memberUUID)
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -66,7 +67,7 @@ func TestTenantMemberRepository_FindByTenantAndUser(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id", "tenant_member_uuid", "tenant_id", "user_id", "role", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), 10, 20, "member", now, now))
 
-		result, err := NewTenantMemberRepository(db).FindByTenantAndUser(10, 20)
+		result, err := NewTenantMemberRepository(db).FindByTenantAndUser(context.Background(), 10, 20)
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -80,7 +81,7 @@ func TestTenantMemberRepository_FindByTenantAndUser(t *testing.T) {
 			WithArgs(int64(20), int64(10), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id", "tenant_member_uuid"}))
 
-		result, err := NewTenantMemberRepository(db).FindByTenantAndUser(10, 20)
+		result, err := NewTenantMemberRepository(db).FindByTenantAndUser(context.Background(), 10, 20)
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -93,7 +94,7 @@ func TestTenantMemberRepository_FindByTenantAndUser(t *testing.T) {
 			WithArgs(int64(20), int64(10), 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewTenantMemberRepository(db).FindByTenantAndUser(10, 20)
+		result, err := NewTenantMemberRepository(db).FindByTenantAndUser(context.Background(), 10, 20)
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -114,7 +115,7 @@ func TestTenantMemberRepository_FindByTenant(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"tenant_member_id", "tenant_member_uuid", "tenant_id", "user_id", "role", "created_at", "updated_at"}).
 			AddRow(1, uuid.New(), 10, 20, "member", now, now))
 
-	result, err := NewTenantMemberRepository(db).FindByTenant(TenantMemberRepositoryListFilter{
+	result, err := NewTenantMemberRepository(db).FindByTenant(context.Background(), TenantMemberRepositoryListFilter{
 		TenantID: 10,
 		Role:     &role,
 		Page:     1,
@@ -138,7 +139,7 @@ func TestTenantMemberRepository_FindAllByUser(t *testing.T) {
 				AddRow(1, uuid.New(), 10, 20, "member", now, now).
 				AddRow(2, uuid.New(), 11, 20, "owner", now, now))
 
-		result, err := NewTenantMemberRepository(db).FindAllByUser(20)
+		result, err := NewTenantMemberRepository(db).FindAllByUser(context.Background(), 20)
 
 		require.NoError(t, err)
 		require.Len(t, result, 2)
@@ -152,7 +153,7 @@ func TestTenantMemberRepository_FindAllByUser(t *testing.T) {
 			WithArgs(int64(20)).
 			WillReturnError(assert.AnError)
 
-		result, err := NewTenantMemberRepository(db).FindAllByUser(20)
+		result, err := NewTenantMemberRepository(db).FindAllByUser(context.Background(), 20)
 
 		require.Error(t, err)
 		assert.Nil(t, result)

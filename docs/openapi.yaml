@@ -628,6 +628,24 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /roles/{role_uuid}/policies:
+    parameters:
+      - $ref: '#/components/parameters/role_uuid'
+    get:
+      tags: [Roles]
+      summary: List the policies attached to a role
+      operationId: listRolePolicies
+      description: Requires role:read. A role of another tenant reads as not found.
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /roles/{role_uuid}/policies/{policy_uuid}:
     parameters:
       - $ref: '#/components/parameters/role_uuid'
@@ -3565,6 +3583,27 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+  /policies/{policy_uuid}/roles:
+    parameters:
+      - name: policy_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [IAM]
+      summary: List the roles a policy is attached to
+      operationId: iamListPolicyRoles
+      description: Requires policy:read. Role-policy attachments are IAM-008.
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /policies/{policy_uuid}/status:
     parameters:
       - name: policy_uuid
@@ -6936,6 +6975,33 @@ paths:
       summary: Add URI to client (root IT, another tenant)
       tags:
       - Clients
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /clients/{client_uuid}/uris` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITReplaceClientURIs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                redirect_uri: {type: array, items: {type: string}}
+                logout_uri: {type: array, items: {type: string}}
+                cors_origin_uri: {type: array, items: {type: string}}
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Replace client URIs (root IT, another tenant)
+      tags:
+      - Clients
   /admin/tenants/{tenant_uuid}/clients/{client_uuid}/uris/{uri_uuid}:
     delete:
       description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /clients/{client_uuid}/uris/{uri_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
@@ -7439,6 +7505,48 @@ paths:
     - *id001
     - $ref: '#/components/parameters/role_uuid'
     - $ref: '#/components/parameters/permission_uuid'
+  /admin/tenants/{tenant_uuid}/roles/{role_uuid}/policies:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /roles/{role_uuid}/policies` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITListRolePolicies
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: List a role's policies (root IT, another tenant)
+      tags:
+      - Roles
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/role_uuid'
+  /admin/tenants/{tenant_uuid}/policies/{policy_uuid}/roles:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /policies/{policy_uuid}/roles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITListPolicyRoles
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: List a policy's roles (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - name: policy_uuid
+      in: path
+      required: true
+      schema:
+        type: string
   /admin/tenants/{tenant_uuid}/roles/{role_uuid}/policies/{policy_uuid}:
     delete:
       description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /roles/{role_uuid}/policies/{policy_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'

@@ -38,6 +38,7 @@ vi.mock("./components", () => ({
   ),
   PolicyStatementsTab: () => <div data-testid="statements-tab" />,
   PolicyServicesTab: () => <div data-testid="services-tab" />,
+  PolicyRolesTab: () => <div data-testid="roles-tab" />,
   PolicyHistoryTab: () => <div data-testid="history-tab" />,
 }))
 

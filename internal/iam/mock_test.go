@@ -898,6 +898,22 @@ type mockRoleService struct {
 	removeRolePermsFn    func(uuid.UUID, int64, uuid.UUID, RoleActor) (*RoleServiceDataResult, error)
 	attachPolicyFn       func(uuid.UUID, uuid.UUID, int64, int64) error
 	detachPolicyFn       func(uuid.UUID, uuid.UUID, int64, int64) error
+	listPoliciesFn       func(uuid.UUID, int64) ([]PolicyServiceDataResult, error)
+	listRolesByPolicyFn  func(uuid.UUID, int64) ([]RoleServiceDataResult, error)
+}
+
+func (m *mockRoleService) ListPolicies(_ context.Context, role uuid.UUID, tenantID int64) ([]PolicyServiceDataResult, error) {
+	if m.listPoliciesFn != nil {
+		return m.listPoliciesFn(role, tenantID)
+	}
+	return nil, nil
+}
+
+func (m *mockRoleService) ListRolesByPolicy(_ context.Context, policy uuid.UUID, tenantID int64) ([]RoleServiceDataResult, error) {
+	if m.listRolesByPolicyFn != nil {
+		return m.listRolesByPolicyFn(policy, tenantID)
+	}
+	return nil, nil
 }
 
 func (m *mockRoleService) Get(_ context.Context, f RoleServiceGetFilter) (*RoleServiceGetResult, error) {

@@ -53,6 +53,18 @@ func TestRolePolicies_UserIsAPolicyPrincipal(t *testing.T) {
 	require.NoError(t, roles.AttachPolicy(ctx, a.roleUUID, policyUUID, a.tenant, a.user), "attach is idempotent")
 	assert.Error(t, roles.AttachPolicy(ctx, a.roleUUID, policyUUID, b.tenant, a.user), "another tenant cannot attach to this role")
 
+	// UIX-007: the attachment can be read from both sides, in its tenant only.
+	listed, err := roles.ListPolicies(ctx, a.roleUUID, a.tenant)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, policyUUID, listed[0].PolicyUUID)
+	_, err = roles.ListPolicies(ctx, a.roleUUID, b.tenant)
+	assert.Error(t, err, "another tenant cannot read this role's policies")
+	holders, err := roles.ListRolesByPolicy(ctx, policyUUID, a.tenant)
+	require.NoError(t, err)
+	require.Len(t, holders, 1)
+	assert.Equal(t, a.roleUUID, holders[0].RoleUUID)
+
 	got := ask(a.tenant)
 	assert.True(t, got.Allowed)
 	assert.Equal(t, []string{"Read"}, got.MatchedStatements)

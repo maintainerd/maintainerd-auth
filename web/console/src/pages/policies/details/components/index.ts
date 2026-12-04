@@ -1,4 +1,5 @@
 export { PolicyHeader } from './PolicyHeader'
 export { PolicyStatementsTab } from './PolicyStatementsTab'
 export { PolicyServicesTab } from './PolicyServicesTab'
+export { PolicyRolesTab } from './PolicyRolesTab'
 export { PolicyHistoryTab } from './PolicyHistoryTab'

@@ -18,6 +18,10 @@ type RolePolicyRepository interface {
 	DeleteByRoleAndPolicy(roleID, policyID int64) error
 	// CountByPolicyID reports how many roles a policy is attached to.
 	CountByPolicyID(policyID int64) (int64, error)
+	// FindPoliciesByRoleID lists the policies attached to a role (UIX-007).
+	FindPoliciesByRoleID(roleID int64) ([]Policy, error)
+	// FindRolesByPolicyID lists the roles a policy is attached to (UIX-007).
+	FindRolesByPolicyID(policyID int64) ([]Role, error)
 	// FindPoliciesByUserUUID returns the policies attached to the ACTIVE roles
 	// an ACTIVE user of tenantID holds. A user of another tenant, or an inactive
 	// or deleted user or role, contributes nothing.
@@ -71,4 +75,24 @@ func (r *rolePolicyRepository) FindPoliciesByUserUUID(userUUID uuid.UUID, tenant
 		Where("users.user_uuid = ?", userUUID).Scopes(database.TenantScopeOn("users", tenantID), database.TenantScopeOn("policies", tenantID)).
 		Find(&policies).Error
 	return policies, err
+}
+
+func (r *rolePolicyRepository) FindPoliciesByRoleID(roleID int64) ([]Policy, error) {
+	var policies []Policy
+	err := r.DB().Table("policies").
+		Joins("JOIN role_policies ON role_policies.policy_id = policies.policy_id").
+		Where("role_policies.role_id = ? AND policies.deleted_at IS NULL", roleID).
+		Order("policies.name").
+		Find(&policies).Error
+	return policies, err
+}
+
+func (r *rolePolicyRepository) FindRolesByPolicyID(policyID int64) ([]Role, error) {
+	var roles []Role
+	err := r.DB().Table("roles").
+		Joins("JOIN role_policies ON role_policies.role_id = roles.role_id").
+		Where("role_policies.policy_id = ? AND roles.deleted_at IS NULL", policyID).
+		Order("roles.name").
+		Find(&roles).Error
+	return roles, err
 }

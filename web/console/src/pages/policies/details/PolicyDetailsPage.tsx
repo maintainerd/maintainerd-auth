@@ -1,15 +1,16 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom"
-import { FileText, Server, History } from "lucide-react"
+import { FileText, Server, History, Shield } from "lucide-react"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { usePolicy } from "@/hooks/usePolicies"
 import { useServicesByPolicy } from "./hooks/useServicesByPolicy"
-import { PolicyHeader, PolicyStatementsTab, PolicyServicesTab, PolicyHistoryTab } from "./components"
+import { PolicyHeader, PolicyStatementsTab, PolicyServicesTab, PolicyRolesTab, PolicyHistoryTab } from "./components"
 
 const TABS = [
   { value: "statements", label: "Statements", icon: FileText },
   { value: "services", label: "Services", icon: Server },
+  { value: "roles", label: "Roles", icon: Shield },
   { value: "history", label: "History", icon: History },
 ] as const
 
@@ -71,6 +72,9 @@ export default function PolicyDetailsPage() {
                 documentVersion={policy.document.version}
                 statements={policy.document.statement}
               />
+            </TabsContent>
+            <TabsContent value="roles">
+              <PolicyRolesTab policyId={policyId!} />
             </TabsContent>
             <TabsContent value="services">
               <PolicyServicesTab policyId={policyId!} />

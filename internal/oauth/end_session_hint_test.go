@@ -61,7 +61,8 @@ func TestOAuthPublicRoute_EndSessionNeedsNoAccessToken(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(method, "/oauth/end_session", nil))
-		assert.Equal(t, http.StatusOK, w.Code, method)
+		// Reached and completed (not a 401): it lands on the hosted /logout page.
+		assert.Equal(t, http.StatusFound, w.Code, method)
 	}
 }
 

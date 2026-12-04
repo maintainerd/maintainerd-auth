@@ -13,12 +13,13 @@ import { AppBootstrap } from './components/auth/AppBootstrap'
 import ErrorBoundary from './components/ErrorBoundary'
 import AppLoadingScreen from './components/layout/AppLoadingScreen'
 import { RouteAnnouncer } from './components/auth/RouteAnnouncer'
+// The boot gate renders it too, so it is part of the shell.
+import ServiceUnavailablePage from './pages/service-unavailable/ServiceUnavailablePage'
 
 // Route pages are code-split with React.lazy so the initial bundle only carries
 // the app shell; each route's chunk is fetched on demand. <Suspense> shows the
 // existing bootstrap splash while a chunk loads.
 const NoAccessPage = lazy(() => import('./pages/no-access/NoAccessPage'))
-const ServiceUnavailablePage = lazy(() => import('./pages/service-unavailable/ServiceUnavailablePage'))
 const LoginPage = lazy(() => import('./pages/login'))
 const RegisterPage = lazy(() => import('./pages/register'))
 const RegisterInvitePage = lazy(() => import('./pages/register/invite/RegisterInvitePage'))

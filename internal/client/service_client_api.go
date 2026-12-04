@@ -1,0 +1,424 @@
+package client
+
+import (
+	"context"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"gorm.io/gorm"
+)
+
+// Get APIs assigned to auth client
+func (s *clientService) GetClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID) ([]ClientAPIServiceDataResult, error) {
+	ctx, span := tracer.Start(ctx, "client.getAPIs")
+	defer span.End()
+	span.SetAttributes(
+		attribute.String("client.uuid", ClientUUID.String()),
+		attribute.Int64("tenant.id", tenantID),
+	)
+
+	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to fetch client")
+		return nil, err
+	}
+	if client == nil {
+		span.SetStatus(codes.Error, "client not found or access denied")
+		return nil, apperror.NewNotFoundWithReason("client not found or access denied")
+	}
+
+	// Get auth client APIs from repository
+	ClientAPIs, err := s.clientAPIRepo.FindByClientUUID(ctx, ClientUUID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to fetch client apis")
+		return nil, err
+	}
+
+	// Convert to service data results
+	results := make([]ClientAPIServiceDataResult, len(ClientAPIs))
+	for i, ClientAPI := range ClientAPIs {
+		// Convert API to service data
+		apiResult := APIServiceDataResult{
+			APIUUID:     ClientAPI.API.APIUUID,
+			Name:        ClientAPI.API.Name,
+			DisplayName: ClientAPI.API.DisplayName,
+			Description: ClientAPI.API.Description,
+			Status:      ClientAPI.API.Status,
+			IsSystem:    ClientAPI.API.IsSystem,
+			CreatedAt:   ClientAPI.API.CreatedAt,
+			UpdatedAt:   ClientAPI.API.UpdatedAt,
+		}
+
+		// Convert permissions to service data
+		permissions := make([]PermissionServiceDataResult, len(ClientAPI.Permissions))
+		for j, ClientPermission := range ClientAPI.Permissions {
+			if ClientPermission.Permission != nil {
+				permissions[j] = toPermissionServiceDataResult(ClientPermission.Permission)
+			}
+		}
+
+		results[i] = ClientAPIServiceDataResult{
+			ClientAPIUUID: ClientAPI.ClientAPIUUID,
+			Api:           apiResult,
+			Permissions:   permissions,
+			CreatedAt:     ClientAPI.CreatedAt,
+		}
+	}
+
+	span.SetStatus(codes.Ok, "")
+	return results, nil
+}
+
+// Add APIs to auth client
+func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUIDs []uuid.UUID, actorUserUUID uuid.UUID) error {
+	ctx, span := tracer.Start(ctx, "client.addAPIs")
+	defer span.End()
+	span.SetAttributes(
+		attribute.String("client.uuid", ClientUUID.String()),
+		attribute.Int64("tenant.id", tenantID),
+	)
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txClientRepo := s.clientRepo.WithTx(tx)
+		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
+		apiRepo := s.apiRepo.WithTx(tx)
+
+		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
+			return err
+		}
+
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		if err != nil {
+			return err
+		}
+		if Client == nil {
+			return apperror.NewNotFoundWithReason("auth client not found")
+		}
+
+		// Process each API UUID
+		for _, apiUUID := range apiUUIDs {
+			// Get API
+			api, err := apiRepo.FindByUUID(ctx, apiUUID)
+			if err != nil {
+				return err
+			}
+			if api == nil {
+				return apperror.NewNotFoundWithReason("API not found: " + apiUUID.String())
+			}
+			if api.TenantID != tenantID {
+				return apperror.NewNotFoundWithReason("API not found or access denied: " + apiUUID.String())
+			}
+
+			// Check if relationship already exists
+			existing, err := txClientAPIRepo.FindByClientAndAPI(ctx, Client.ClientID, api.APIID)
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				return apperror.NewConflict("API already assigned to auth client: " + apiUUID.String())
+			}
+
+			// Create new auth client API relationship
+			ClientAPI := &ClientAPI{
+				ClientAPIUUID: uuid.New(),
+				ClientID:      Client.ClientID,
+				APIID:         api.APIID,
+			}
+
+			_, err = txClientAPIRepo.Create(ctx, ClientAPI)
+			if err != nil {
+				// Check if it's a unique constraint violation
+				if strings.Contains(err.Error(), "uq_client_apis_client_api") {
+					return apperror.NewConflict("API already assigned to auth client: " + apiUUID.String())
+				}
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to add apis to client")
+		return err
+	}
+	span.SetStatus(codes.Ok, "")
+	return nil
+}
+
+// Remove API from auth client
+func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, actorUserUUID uuid.UUID) error {
+	ctx, span := tracer.Start(ctx, "client.removeAPI")
+	defer span.End()
+	span.SetAttributes(
+		attribute.String("client.uuid", ClientUUID.String()),
+		attribute.Int64("tenant.id", tenantID),
+		attribute.String("api.uuid", apiUUID.String()),
+	)
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txClientRepo := s.clientRepo.WithTx(tx)
+		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
+
+		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
+			return err
+		}
+
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		if err != nil {
+			return err
+		}
+		if Client == nil {
+			return apperror.NewNotFoundWithReason("auth client not found")
+		}
+
+		// Remove the API relationship (this will cascade delete permissions)
+		err = txClientAPIRepo.RemoveByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
+		if err != nil {
+			return err
+		}
+
+		return nil
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to remove api from client")
+		return err
+	}
+	span.SetStatus(codes.Ok, "")
+	return nil
+}
+
+// Get permissions for a specific API assigned to auth client
+func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error) {
+	ctx, span := tracer.Start(ctx, "client.getAPIPermissions")
+	defer span.End()
+	span.SetAttributes(
+		attribute.String("client.uuid", ClientUUID.String()),
+		attribute.Int64("tenant.id", tenantID),
+		attribute.String("api.uuid", apiUUID.String()),
+	)
+
+	// Resolve the client in the caller's tenant first: the unscoped pair lookup
+	// ran first and answered differently for another tenant's client than for a
+	// missing one, an existence oracle (MTN-020).
+	Client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to fetch client")
+		return nil, err
+	}
+	if Client == nil {
+		span.SetStatus(codes.Error, "auth client not found")
+		return nil, apperror.NewNotFoundWithReason("auth client not found")
+	}
+
+	// Get auth client API relationship
+	ClientAPI, err := s.clientAPIRepo.FindByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to fetch client api relationship")
+		return nil, err
+	}
+	if ClientAPI == nil {
+		span.SetStatus(codes.Error, "auth client API relationship not found")
+		return nil, apperror.NewNotFoundWithReason("auth client API relationship not found")
+	}
+	// Get permissions for this auth client API
+	ClientPermissions, err := s.clientPermissionRepo.FindByClientAPIID(ctx, ClientAPI.ClientAPIID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to fetch permissions")
+		return nil, err
+	}
+
+	// Convert to service data results
+	results := make([]PermissionServiceDataResult, len(ClientPermissions))
+	for i, ClientPermission := range ClientPermissions {
+		results[i] = toPermissionServiceDataResult(ClientPermission.Permission)
+	}
+
+	span.SetStatus(codes.Ok, "")
+	return results, nil
+}
+
+// Add permissions to a specific API for auth client
+func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUIDs []uuid.UUID, actorUserUUID uuid.UUID) error {
+	ctx, span := tracer.Start(ctx, "client.addAPIPermissions")
+	defer span.End()
+	span.SetAttributes(
+		attribute.String("client.uuid", ClientUUID.String()),
+		attribute.Int64("tenant.id", tenantID),
+		attribute.String("api.uuid", apiUUID.String()),
+	)
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txClientRepo := s.clientRepo.WithTx(tx)
+		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
+		txClientPermissionRepo := s.clientPermissionRepo.WithTx(tx)
+		permissionRepo := s.permissionRepo.WithTx(tx)
+
+		actorID, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID)
+		if err != nil {
+			return err
+		}
+
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		if err != nil {
+			return err
+		}
+		if Client == nil {
+			return apperror.NewNotFoundWithReason("auth client not found")
+		}
+
+		// Get auth client API relationship
+		ClientAPI, err := txClientAPIRepo.FindByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
+		if err != nil {
+			return err
+		}
+		if ClientAPI == nil {
+			return apperror.NewNotFoundWithReason("auth client API relationship not found")
+		}
+
+		// Resolve and validate the whole batch BEFORE creating any of it: the
+		// escalation guard has to see every name that is about to be granted, and
+		// a partially applied batch would leave the client holding some of them.
+		resolved := make([]*Permission, 0, len(permissionUUIDs))
+		granting := make([]shared.PermissionRef, 0, len(permissionUUIDs))
+		for _, permissionUUID := range permissionUUIDs {
+			// Get permission
+			permission, err := permissionRepo.FindByUUID(ctx, permissionUUID)
+			if err != nil {
+				return err
+			}
+			if permission == nil {
+				return apperror.NewNotFoundWithReason("permission not found: " + permissionUUID.String())
+			}
+			if permission.TenantID != tenantID {
+				return apperror.NewNotFoundWithReason("permission not found or access denied: " + permissionUUID.String())
+			}
+			// The permission must belong to the API being attached.
+			if permission.APIID != ClientAPI.APIID {
+				return apperror.NewValidation("permission does not belong to the specified API: " + permissionUUID.String())
+			}
+
+			// Check if relationship already exists
+			existing, err := txClientPermissionRepo.FindByClientAPIAndPermission(ctx, ClientAPI.ClientAPIID, permission.PermissionID)
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				return apperror.NewConflict("permission already assigned to auth client API: " + permissionUUID.String())
+			}
+
+			resolved = append(resolved, permission)
+			granting = append(granting, shared.PermissionRef{ID: permission.PermissionID, Name: permission.Name})
+		}
+
+		if err := s.assertClientGrantWithinActorAuthority(ctx, tx, actorID, tenantID, granting); err != nil {
+			return err
+		}
+
+		for i, permission := range resolved {
+			// Create new auth client permission relationship
+			ClientPermission := &ClientPermission{
+				ClientPermissionUUID: uuid.New(),
+				ClientAPIID:          ClientAPI.ClientAPIID,
+				PermissionID:         permission.PermissionID,
+			}
+
+			if _, err := txClientPermissionRepo.Create(ctx, ClientPermission); err != nil {
+				// Check if it's a unique constraint violation
+				if strings.Contains(err.Error(), "uq_client_permissions_client_permission") {
+					return apperror.NewConflict("permission already assigned to auth client API: " + permissionUUIDs[i].String())
+				}
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to add permissions to client api")
+		return err
+	}
+	span.SetStatus(codes.Ok, "")
+	return nil
+}
+
+// Remove permission from a specific API for auth client
+func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, permissionUUID uuid.UUID, actorUserUUID uuid.UUID) error {
+	ctx, span := tracer.Start(ctx, "client.removeAPIPermission")
+	defer span.End()
+	span.SetAttributes(
+		attribute.String("client.uuid", ClientUUID.String()),
+		attribute.Int64("tenant.id", tenantID),
+		attribute.String("api.uuid", apiUUID.String()),
+		attribute.String("permission.uuid", permissionUUID.String()),
+	)
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txClientRepo := s.clientRepo.WithTx(tx)
+		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
+		txClientPermissionRepo := s.clientPermissionRepo.WithTx(tx)
+		permissionRepo := s.permissionRepo.WithTx(tx)
+
+		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
+			return err
+		}
+
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		if err != nil {
+			return err
+		}
+		if Client == nil {
+			return apperror.NewNotFoundWithReason("auth client not found")
+		}
+
+		// Get auth client API relationship
+		ClientAPI, err := txClientAPIRepo.FindByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
+		if err != nil {
+			return err
+		}
+		if ClientAPI == nil {
+			return apperror.NewNotFoundWithReason("auth client API relationship not found")
+		}
+
+		// Get permission
+		permission, err := permissionRepo.FindByUUID(ctx, permissionUUID)
+		if err != nil {
+			return err
+		}
+		if permission == nil {
+			return apperror.NewNotFound("permission not found")
+		}
+		if permission.TenantID != tenantID {
+			return apperror.NewNotFoundWithReason("permission not found or access denied")
+		}
+		if permission.APIID != ClientAPI.APIID {
+			return apperror.NewValidation("permission does not belong to the specified API: " + permissionUUID.String())
+		}
+
+		// Remove the permission relationship
+		err = txClientPermissionRepo.RemoveByClientAPIAndPermission(ctx, ClientAPI.ClientAPIID, permission.PermissionID)
+		if err != nil {
+			return err
+		}
+
+		return nil
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "failed to remove permission from client api")
+		return err
+	}
+	span.SetStatus(codes.Ok, "")
+	return nil
+}

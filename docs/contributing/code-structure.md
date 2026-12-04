@@ -51,7 +51,13 @@ Composition and infrastructure packages use their own honest names:
   developer-facing comments that explain ordering and ownership decisions:
   why `main` delegates to `run`, why bootstrap logging exists before config,
   why telemetry shutdown is bundled, and why background workers share the
-  bootstrap cancellation context. Every function in `cmd/server`, including
+  bootstrap cancellation context. Background workers have one lifecycle: a
+  worker is a function (or a `Run` method) that takes `ctx` first, blocks until
+  `ctx` is cancelled, and spawns no goroutine that outlives it. Constructors and
+  `internal/app` wiring build workers idle and never start goroutines;
+  `startBackgroundWorkers` in `cmd/server/workers.go` is the only place that
+  starts them, and shutdown waits for every one to return before closing the
+  broker, Redis and the database. Every function in `cmd/server`, including
   unexported helpers and tests, should have a short purpose comment because this
   package is the executable startup map.
 - `internal/app` is the composition root. It wires dependency graph objects; it

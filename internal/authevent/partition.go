@@ -49,28 +49,23 @@ func EnsurePartitions(ctx context.Context, db *gorm.DB) error {
 	return nil
 }
 
-// StartPartitionManager ensures the partitions before returning (so the server
-// never starts without the current month), then again on every tick in a
-// goroutine that exits when ctx is cancelled.
+// StartPartitionManager re-ensures the partitions on every tick until ctx is
+// cancelled. It blocks; cmd/server runs EnsurePartitions once before serving,
+// so the server never starts without the current month.
 func StartPartitionManager(ctx context.Context, db *gorm.DB, interval time.Duration) {
-	if err := EnsurePartitions(ctx, db); err != nil {
-		slog.Warn("partition manager: initial ensure failed", "err", err)
-	}
-	go func() {
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
 
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if err := EnsurePartitions(ctx, db); err != nil {
-					slog.Warn("partition manager: ensure failed", "err", err)
-				}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := EnsurePartitions(ctx, db); err != nil {
+				slog.Warn("partition manager: ensure failed", "err", err)
 			}
 		}
-	}()
+	}
 }
 
 // DropExpiredPartitions drops partitions that are entirely before the given

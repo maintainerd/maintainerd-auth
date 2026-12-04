@@ -21,6 +21,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
@@ -155,6 +156,14 @@ func Boot(ctx context.Context) (env *Env, err error) {
 	if env.App, err = app.NewApp(ctx, env.DB, env.Redis); err != nil {
 		return nil, fmt.Errorf("app.NewApp: %w", err)
 	}
+	// The event workers cmd/server runs; stopped before the containers go.
+	workerCtx, stopWorkers := context.WithCancel(context.Background())
+	var workers sync.WaitGroup
+	for _, run := range env.App.BackgroundWorkers() {
+		workers.Add(1)
+		go func() { defer workers.Done(); run(workerCtx) }()
+	}
+	env.closers = append(env.closers, func() { stopWorkers(); workers.Wait() })
 	if err := oauth.InitSigningKeys(ctx, env.DB); err != nil {
 		return nil, fmt.Errorf("oauth.InitSigningKeys: %w", err)
 	}

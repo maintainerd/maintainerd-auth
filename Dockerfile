@@ -91,5 +91,6 @@ USER nonroot:nonroot
 
 # The backend is PID 1 and spawns no children, so no init is needed: on SIGTERM
 # it turns readiness to 503, waits SHUTDOWN_DELAY_SECONDS, drains the HTTP
-# servers (30s) and the gRPC server (25s), stops the event workers, then exits.
+# servers (30s) and the gRPC server (25s), stops every background worker and
+# waits for it (30s), then exits.
 ENTRYPOINT ["/usr/local/bin/auth"]

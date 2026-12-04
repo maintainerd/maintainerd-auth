@@ -29,9 +29,7 @@ type WriteGate struct {
 	listenerChecker     ListenerChecker
 	eventRouteRepo      EventRouteRepository
 
-	rdb    *redis.Client
-	sub    *redis.PubSub
-	stopCh chan struct{}
+	rdb *redis.Client
 
 	ttlOnly bool
 }
@@ -41,7 +39,8 @@ type ListenerChecker interface {
 	HasAnyActiveListener(tenantID int64) (bool, error)
 }
 
-// NewWriteGate creates a new WriteGate. Pass nil rdb when Redis is unavailable.
+// NewWriteGate creates a WriteGate whose cache Run keeps fresh. Pass nil rdb
+// when Redis is unavailable; ShouldEmit then refreshes on its own TTL.
 func NewWriteGate(
 	eventTypeRepo EventTypeRepository,
 	tenantEventTypeRepo TenantEventTypeRepository,
@@ -58,44 +57,32 @@ func NewWriteGate(
 		listenerChecker:     listenerChecker,
 		eventRouteRepo:      eventRouteRepo,
 		rdb:                 rdb,
-		stopCh:              make(chan struct{}),
 		ttlOnly:             rdb == nil,
 	}
-
-	if rdb != nil {
-		wg.sub = rdb.Subscribe(context.Background(), writeGateInvalidationChan)
-		go wg.listenInvalidation()
-	}
-
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				slog.Error("recovered from panic in background goroutine", "panic", r)
-			}
-		}()
-		wg.startBackgroundRefresh()
-	}()
 	return wg
 }
 
-func (wg *WriteGate) startBackgroundRefresh() {
-	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("write gate: background refresh panicked, stopping", "panic", r)
-		}
-	}()
+// Run refreshes the active event types now and on every interval, and resets
+// tenant state on each Redis invalidation, until ctx is cancelled.
+func (wg *WriteGate) Run(ctx context.Context) {
+	if wg.rdb != nil {
+		sub := wg.rdb.Subscribe(ctx, writeGateInvalidationChan)
+		listening := make(chan struct{})
+		go func() { wg.listenInvalidation(ctx, sub.Channel()); close(listening) }()
+		defer func() { _ = sub.Close(); <-listening }()
+	}
 
 	ticker := time.NewTicker(writeGateRefreshInterval)
 	defer ticker.Stop()
 
-	wg.refreshActiveTypes(context.Background())
+	wg.refreshActiveTypes(ctx)
 
 	for {
 		select {
-		case <-wg.stopCh:
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			wg.refreshActiveTypes(context.Background())
+			wg.refreshActiveTypes(ctx)
 			// Per-tenant state expires on every tick, with or without Redis: a
 			// missed pub/sub message (or a writer that never publishes, such
 			// as webhook endpoint CRUD) left a tenant stale forever (DAT-009).
@@ -104,11 +91,11 @@ func (wg *WriteGate) startBackgroundRefresh() {
 	}
 }
 
-func (wg *WriteGate) listenInvalidation() {
-	ch := wg.sub.Channel()
+// listenInvalidation ends when ctx is cancelled or Run closes the subscription.
+func (wg *WriteGate) listenInvalidation(ctx context.Context, ch <-chan *redis.Message) {
 	for {
 		select {
-		case <-wg.stopCh:
+		case <-ctx.Done():
 			return
 		case msg, ok := <-ch:
 			if !ok {
@@ -242,13 +229,5 @@ func (wg *WriteGate) InvalidateTenant(ctx context.Context, tenantID int64) {
 		if err := wg.rdb.Publish(ctx, writeGateInvalidationChan, tenantID).Err(); err != nil {
 			slog.Error("write gate: publish invalidation failed", "tenant_id", tenantID, "err", err)
 		}
-	}
-}
-
-// Shutdown stops background goroutines.
-func (wg *WriteGate) Shutdown() {
-	close(wg.stopCh)
-	if wg.sub != nil {
-		_ = wg.sub.Close()
 	}
 }

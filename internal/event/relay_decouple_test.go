@@ -43,7 +43,6 @@ func TestRelay_DeliverOne_ArmsAreDecoupled(t *testing.T) {
 		outboxRepo:     repo,
 		deliverWebhook: func(context.Context, *Outbox) error { webhookCalls++; return nil },
 		deliverBroker:  func(context.Context, *Outbox) error { brokerCalls++; return errors.New("broker down") },
-		stopCh:         make(chan struct{}),
 	}
 
 	// First claim: broker down.

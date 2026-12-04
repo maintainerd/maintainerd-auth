@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -11,58 +11,77 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	appserver "github.com/maintainerd/maintainerd-auth/internal/server"
+	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
 
-func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
+// stubWorkers replaces every worker starter with one that blocks until ctx is
+// cancelled, and restores them after the test.
+func stubWorkers(t *testing.T) {
+	t.Helper()
 	origRetention := startRetentionRunner
+	origTenantRetention := startTenantRetentionRunner
+	origHistory := startHistoryRetention
+	origPartition := startPartitionManager
 	origKeySync := startSigningKeySync
 	origSecretRefresh := startSecretRefreshRunner
+	origCleanup := startCleanupRunner
+	origErasure := startDataErasureWorker
 	origGRPC := startGRPCServer
 	origSecretRefreshPeriod := config.SecretRefreshPeriodSeconds
 	t.Cleanup(func() {
 		startRetentionRunner = origRetention
+		startTenantRetentionRunner = origTenantRetention
+		startHistoryRetention = origHistory
+		startPartitionManager = origPartition
 		startSigningKeySync = origKeySync
 		startSecretRefreshRunner = origSecretRefresh
+		startCleanupRunner = origCleanup
+		startDataErasureWorker = origErasure
 		startGRPCServer = origGRPC
 		config.SecretRefreshPeriodSeconds = origSecretRefreshPeriod
 	})
 
+	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ *gorm.DB, _, _ time.Duration) { <-ctx.Done() }
+	startTenantRetentionRunner = func(ctx context.Context, _ *gorm.DB, _, _ time.Duration) { <-ctx.Done() }
+	startHistoryRetention = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
+	startPartitionManager = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
+	startSigningKeySync = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
+	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { <-ctx.Done() }
+	startCleanupRunner = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
+	startDataErasureWorker = func(ctx context.Context, _ user.DataErasureService, _ time.Duration) { <-ctx.Done() }
+}
+
+// Security runners start with the configured periods.
+func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
+	stubWorkers(t)
 	config.SecretRefreshPeriodSeconds = 7
 
 	type workerCall struct {
 		name   string
 		period time.Duration
 	}
-	calls := make(chan workerCall, 4)
-	var grpcWg sync.WaitGroup
-	grpcWg.Add(1)
-
-	startRetentionRunner = func(context.Context, authevent.RetentionDeleter, *gorm.DB, time.Duration, time.Duration) {
+	calls := make(chan workerCall, 3)
+	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ *gorm.DB, _, _ time.Duration) {
 		calls <- workerCall{name: "retention"}
+		<-ctx.Done()
 	}
-	startSigningKeySync = func(_ context.Context, _ *gorm.DB, period time.Duration) {
+	startSigningKeySync = func(ctx context.Context, _ *gorm.DB, period time.Duration) {
 		calls <- workerCall{name: "key_sync", period: period}
+		<-ctx.Done()
 	}
-	startSecretRefreshRunner = func(_ context.Context, period time.Duration) {
+	startSecretRefreshRunner = func(ctx context.Context, period time.Duration) {
 		calls <- workerCall{name: "secret_refresh", period: period}
-	}
-	startGRPCServer = func(context.Context, *appserver.Application) error {
-		calls <- workerCall{name: "grpc"}
-		grpcWg.Done()
-		return nil
+		<-ctx.Done()
 	}
 
-	startBackgroundWorkers(
-		context.Background(),
-		&app.App{AuthEventService: authevent.NoopService()},
-		&appserver.Application{},
-	)
+	ctx, cancel := context.WithCancel(context.Background())
+	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})
 
 	seen := map[string]time.Duration{}
-	for range 4 {
+	for range 3 {
 		select {
 		case call := <-calls:
 			seen[call.name] = call.period
@@ -70,49 +89,27 @@ func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
 			t.Fatal("timed out waiting for background worker startup")
 		}
 	}
+	cancel()
+	wait()
 
-	grpcWg.Wait()
 	require.Contains(t, seen, "retention")
-	require.Contains(t, seen, "grpc")
 	assert.Equal(t, oauth.SigningKeySyncInterval, seen["key_sync"])
 	assert.Equal(t, 7*time.Second, seen["secret_refresh"])
 }
 
+// A non-positive secret refresh period falls back to five minutes.
 func TestStartBackgroundWorkers_UsesDefaultSecurityRunnerPeriods(t *testing.T) {
-	origRetention := startRetentionRunner
-	origKeySync := startSigningKeySync
-	origSecretRefresh := startSecretRefreshRunner
-	origGRPC := startGRPCServer
-	origSecretRefreshPeriod := config.SecretRefreshPeriodSeconds
-	t.Cleanup(func() {
-		startRetentionRunner = origRetention
-		startSigningKeySync = origKeySync
-		startSecretRefreshRunner = origSecretRefresh
-		startGRPCServer = origGRPC
-		config.SecretRefreshPeriodSeconds = origSecretRefreshPeriod
-	})
-
+	stubWorkers(t)
 	config.SecretRefreshPeriodSeconds = -1
 
-	var grpcWg sync.WaitGroup
-	grpcWg.Add(1)
 	secretRefreshPeriods := make(chan time.Duration, 1)
-
-	startRetentionRunner = func(context.Context, authevent.RetentionDeleter, *gorm.DB, time.Duration, time.Duration) {}
-	startSigningKeySync = func(context.Context, *gorm.DB, time.Duration) {}
-	startSecretRefreshRunner = func(_ context.Context, period time.Duration) {
+	startSecretRefreshRunner = func(ctx context.Context, period time.Duration) {
 		secretRefreshPeriods <- period
-	}
-	startGRPCServer = func(context.Context, *appserver.Application) error {
-		grpcWg.Done()
-		return nil
+		<-ctx.Done()
 	}
 
-	startBackgroundWorkers(
-		context.Background(),
-		&app.App{AuthEventService: authevent.NoopService()},
-		&appserver.Application{},
-	)
+	ctx, cancel := context.WithCancel(context.Background())
+	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})
 
 	select {
 	case period := <-secretRefreshPeriods:
@@ -120,6 +117,77 @@ func TestStartBackgroundWorkers_UsesDefaultSecurityRunnerPeriods(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("timed out waiting for secret refresh runner")
 	}
+	cancel()
+	wait()
+}
 
-	grpcWg.Wait()
+// ARC-014 / PLT-021: shutdown waits for every worker, not only gRPC. Each
+// stub finishes some work after ctx is cancelled; wait must not return first.
+func TestStartBackgroundWorkers_WaitBlocksUntilEveryWorkerReturns(t *testing.T) {
+	stubWorkers(t)
+
+	var stopped atomic.Int32
+	slowStop := func(ctx context.Context) {
+		<-ctx.Done()
+		time.Sleep(20 * time.Millisecond)
+		stopped.Add(1)
+	}
+	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ *gorm.DB, _, _ time.Duration) { slowStop(ctx) }
+	startTenantRetentionRunner = func(ctx context.Context, _ *gorm.DB, _, _ time.Duration) { slowStop(ctx) }
+	startHistoryRetention = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
+	startPartitionManager = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
+	startSigningKeySync = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
+	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { slowStop(ctx) }
+	startCleanupRunner = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
+	startDataErasureWorker = func(ctx context.Context, _ user.DataErasureService, _ time.Duration) { slowStop(ctx) }
+
+	ctx, cancel := context.WithCancel(context.Background())
+	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})
+	cancel()
+	wait()
+
+	assert.Equal(t, int32(8), stopped.Load(), "wait returned before every worker stopped")
+}
+
+// A worker that ignores cancellation cannot hold shutdown forever.
+func TestStartBackgroundWorkers_WaitIsBounded(t *testing.T) {
+	stubWorkers(t)
+	orig := workerDrainTimeout
+	t.Cleanup(func() { workerDrainTimeout = orig })
+	workerDrainTimeout = 20 * time.Millisecond
+
+	stuck := make(chan struct{})
+	t.Cleanup(func() { close(stuck) })
+	startCleanupRunner = func(context.Context, *gorm.DB, time.Duration) { <-stuck }
+
+	ctx, cancel := context.WithCancel(context.Background())
+	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})
+	cancel()
+
+	done := make(chan struct{})
+	go func() { wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("wait did not give up on a stuck worker")
+	}
+}
+
+// Shutdown waits for the gRPC server to finish draining.
+func TestStartGRPC_WaitBlocksUntilServerReturns(t *testing.T) {
+	stubWorkers(t)
+	var returned atomic.Bool
+	startGRPCServer = func(ctx context.Context, _ *appserver.Application) error {
+		<-ctx.Done()
+		time.Sleep(20 * time.Millisecond)
+		returned.Store(true)
+		return nil
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	wait := startGRPC(ctx, &appserver.Application{})
+	cancel()
+	wait()
+
+	assert.True(t, returned.Load())
 }

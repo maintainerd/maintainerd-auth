@@ -42,67 +42,35 @@ type DeliveryRetryRecord struct {
 type BackgroundRetrier struct {
 	deliveryFn func(ctx context.Context, record DeliveryRetryRecord) error
 	retryRepo  DeliveryHistoryRetrier
-	stopCh     chan struct{}
-	wg         sync.WaitGroup
-	// Cancelled by Shutdown so in-flight retries abort (PLT-021).
-	ctx    context.Context
-	cancel context.CancelFunc
 }
 
-// NewBackgroundRetrier creates a new background retrier.
+// NewBackgroundRetrier creates an idle retrier; Run drives it.
 func NewBackgroundRetrier(
 	retryRepo DeliveryHistoryRetrier,
 	deliveryFn func(ctx context.Context, record DeliveryRetryRecord) error,
 ) *BackgroundRetrier {
-	r := &BackgroundRetrier{
+	return &BackgroundRetrier{
 		deliveryFn: deliveryFn,
 		retryRepo:  retryRepo,
-		stopCh:     make(chan struct{}),
-	}
-	r.ctx, r.cancel = context.WithCancel(context.Background())
-	r.wg.Add(1)
-	go r.runLoop()
-	return r
-}
-
-// runLoop runs the retry loop and restarts it if a panic escapes processing,
-// so a single bad batch never permanently kills durable retries.
-func (r *BackgroundRetrier) runLoop() {
-	defer r.wg.Done()
-	for {
-		select {
-		case <-r.stopCh:
-			return
-		default:
-		}
-		func() {
-			defer func() {
-				if rec := recover(); rec != nil {
-					slog.Error("retrier: loop panicked, restarting", "panic", rec)
-				}
-			}()
-			r.loop()
-		}()
 	}
 }
 
-// Shutdown stops the retry loop and waits for an in-flight batch (PLT-021).
-func (r *BackgroundRetrier) Shutdown() {
-	close(r.stopCh)
-	r.cancel()
-	r.wg.Wait()
+// Run polls for due retries until ctx is cancelled, then returns once the batch
+// in flight has finished. Retries get ctx, so cancelling aborts them (PLT-021).
+func (r *BackgroundRetrier) Run(ctx context.Context) {
+	runUntilCancelled(ctx, "retrier", func() { r.loop(ctx) })
 }
 
-func (r *BackgroundRetrier) loop() {
+func (r *BackgroundRetrier) loop(ctx context.Context) {
 	ticker := time.NewTicker(retryPollInterval)
 	defer ticker.Stop()
 
 	for {
 		select {
-		case <-r.stopCh:
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			r.processRetries(r.ctx)
+			r.processRetries(ctx)
 		}
 	}
 }

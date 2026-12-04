@@ -1,39 +1,30 @@
 import { AppSplash } from '@/components/ui/app-splash'
 import { BrandLockup } from '@/components/brand/BrandLockup'
-import type { BrandingPublic } from '@/services/api/tenants/types'
+import { useTenant } from '@/hooks/useTenant'
 import { resolveBrandingLogoUrl } from '@/utils/branding'
 
-type Props = {
-  branding?: BrandingPublic
-  /** What the wait is for — only this line changes between transition screens. */
-  message?: string
-}
-
 /**
- * Full-screen bootstrap splash shown once while the app figures out where the
- * user belongs (auth + tenant initialization). Renders the same logo-and-label
- * brand mark as the login page (via BrandLockup) so the loading state matches
- * the rest of the app instead of showing a bare logo. Every transition screen
- * (bootstrap, redirecting, completing sign-in) uses this same design — only
- * the message changes.
+ * The one full-screen splash: boot, and the sign-in hand-overs ("Redirecting
+ * to sign-in", "Completing sign-in"). Only the message changes between them.
+ *
+ * Branding comes from the store, the one source. Until the tenant is known the
+ * mark is the bare icon the pre-JS page paints (index.html), never a default
+ * label that then flips to the tenant's brand (UIX-013).
  */
-const AppLoadingScreen = ({ branding, message = 'Loading' }: Props) => {
+const AppLoadingScreen = ({ message = 'Loading' }: { message?: string }) => {
+  const branding = useTenant().currentTenant?.branding
   const companyName = branding?.company_name || 'Maintainerd'
-  const logoLabel = branding?.logo_label || companyName
-  const showLogoLabel = branding?.show_logo_label ?? true
-  const logoDetail = branding?.logo_detail
-  const logoUrl = resolveBrandingLogoUrl(branding?.logo_url)
 
   return (
     <AppSplash
       message={message}
       lockup={
         <BrandLockup
-          logoLabel={logoLabel}
+          logoLabel={branding?.logo_label || companyName}
           companyName={companyName}
-          showLogoLabel={showLogoLabel}
-          logoUrl={logoUrl}
-          logoDetail={logoDetail}
+          showLogoLabel={branding ? (branding.show_logo_label ?? true) : false}
+          logoUrl={resolveBrandingLogoUrl(branding?.logo_url)}
+          logoDetail={branding?.logo_detail}
           iconSize={48}
           imgClassName="h-12 w-auto"
         />

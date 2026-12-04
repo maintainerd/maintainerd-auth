@@ -1,28 +1,38 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { StatusMessage } from '@/components/feedback/StatusMessage'
+import LoginLayout from '@/components/layout/LoginLayout'
+import { useTenant } from '@/hooks/useTenant'
 
 interface ErrorBoundaryProps {
   children: ReactNode
+  /** `shell` keeps the signed-in shell around the error; `page` is the root. */
+  variant?: 'page' | 'shell'
+  /** A change (the route) clears the error, so navigating away recovers. */
   resetKey?: string
 }
 
 interface ErrorBoundaryState {
-  hasError: boolean
+  error: Error | null
+}
+
+// A lazy page whose chunk is gone: the app was redeployed under the open tab.
+export function isChunkLoadError(error: unknown): boolean {
+  const e = error as { name?: string; message?: string } | null
+  return e?.name === 'ChunkLoadError' || /dynamically imported module|Importing a module script failed/i.test(e?.message ?? '')
 }
 
 /**
- * Top-level error boundary. Catches render/runtime errors anywhere in the route
- * tree and shows a recoverable fallback with a reload action instead of leaving
- * the user on a blank white screen. Self-contained (no hooks/providers) so it
- * still renders even when app context has failed to initialize.
+ * The one error page (UIX-013). At the root it is the full-page error, outside
+ * the boot gate, so a crash while booting is never a white screen. Around the
+ * shell's outlet it keeps the sidebar and top bar and offers a retry.
  */
 class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  constructor(props: ErrorBoundaryProps) {
-    super(props)
-    this.state = { hasError: false }
-  }
+  state: ErrorBoundaryState = { error: null }
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true }
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { error }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
@@ -31,42 +41,48 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 
   componentDidUpdate(prevProps: ErrorBoundaryProps): void {
-    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false })
+    if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ error: null })
     }
-  }
-
-  private readonly handleReload = (): void => {
-    window.location.reload()
   }
 
   render(): ReactNode {
-    if (this.state.hasError) {
-      return (
-        <div
-          role="alert"
-          data-console-auth-shell
-          className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background px-4 text-center text-foreground"
-        >
-          <div className="flex flex-col items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">Something went wrong</h1>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              An unexpected error occurred. Reloading the page usually resolves it.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={this.handleReload}
-            className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary-hover"
-          >
-            Reload page
-          </button>
-        </div>
-      )
-    }
-
-    return this.props.children
+    const { error } = this.state
+    if (!error) return this.props.children
+    return (
+      <ErrorState
+        error={error}
+        variant={this.props.variant ?? 'page'}
+        onRetry={() => this.setState({ error: null })}
+      />
+    )
   }
+}
+
+function ErrorState({ error, variant, onRetry }: { error: Error; variant: 'page' | 'shell'; onRetry: () => void }) {
+  const { currentTenant } = useTenant()
+  const chunk = isChunkLoadError(error)
+  const message = (
+    <StatusMessage
+      alert
+      variant={variant}
+      icon={chunk ? RefreshCw : AlertCircle}
+      tone={chunk ? 'info' : 'danger'}
+      title={chunk ? 'A new version is available' : 'Something went wrong'}
+      description={
+        chunk
+          ? 'The console was updated while this tab was open. Reload to continue.'
+          : 'An unexpected error occurred. Try again, or reload the page if it keeps happening.'
+      }
+    >
+      {chunk || variant === 'page' ? (
+        <Button onClick={() => window.location.reload()}>Reload page</Button>
+      ) : (
+        <Button variant="outline" onClick={onRetry}>Try again</Button>
+      )}
+    </StatusMessage>
+  )
+  return variant === 'page' ? <LoginLayout branding={currentTenant?.branding}>{message}</LoginLayout> : message
 }
 
 export default ErrorBoundary

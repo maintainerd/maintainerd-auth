@@ -7,6 +7,7 @@ import { AppTopNav } from "@/components/navigation/AppTopNav"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { RouteProgress } from "@/components/ui/route-progress"
 import { StepUpProvider } from "@/components/stepup/StepUpProvider"
+import ErrorBoundary from "@/components/ErrorBoundary"
 import { cn } from "@/lib/utils"
 
 interface PrivateLayoutProps {
@@ -35,11 +36,14 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
               !fullWidth && "w-full max-w-6xl mx-auto",
             )}
           >
+            {/* A page that crashes, or whose chunk is gone after a deploy, keeps the shell (UIX-013). */}
+            <ErrorBoundary variant="shell" resetKey={pathname}>
             {/* Route tier (UIX-208): a lazy page keeps the shell and shows a bar under the top panel. */}
             <Suspense fallback={<RouteProgress className="fixed inset-x-0 top-14 z-40" />}>
               {/* A page the caller may not open shows the forbidden state, inside the shell (UIX-009). */}
             {canAccess(pathname) ? <Outlet /> : <ForbiddenState />}
             </Suspense>
+            </ErrorBoundary>
           </main>
         </SidebarInset>
       </SidebarProvider>

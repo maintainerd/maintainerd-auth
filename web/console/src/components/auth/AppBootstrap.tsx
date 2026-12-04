@@ -45,7 +45,7 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
 
   switch (boot.phase) {
     case 'loading':
-      return <AppLoadingScreen branding={tenant.currentTenant?.branding} />
+      return <AppLoadingScreen />
     case 'setup-required':
       return <Navigate to={boot.route} replace />
     case 'tenant-unavailable':

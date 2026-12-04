@@ -89,7 +89,8 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			return apperror.NewNotFoundWithReason("identity provider not found")
 		}
 		if identityProvider.TenantID != tenantID {
-			return apperror.NewForbidden("identity provider does not belong to tenant")
+			// Another tenant's provider answers like a missing one: no existence oracle (TST-013).
+			return apperror.NewNotFoundWithReason("identity provider not found")
 		}
 		providerName = identityProvider.Name
 

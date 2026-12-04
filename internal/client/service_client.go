@@ -703,7 +703,8 @@ func (s *clientService) resolveInitialIdentityProvider(ctx context.Context, tx *
 			providerTenantID = identityProvider.Tenant.TenantID
 		}
 		if providerTenantID != tenantID {
-			return nil, apperror.NewForbidden("identity provider does not belong to tenant")
+			// Another tenant's provider answers like a missing one: no existence oracle (TST-013).
+			return nil, apperror.NewNotFoundWithReason("identity provider not found")
 		}
 		return identityProvider, nil
 	}

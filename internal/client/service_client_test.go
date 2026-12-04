@@ -260,6 +260,26 @@ func TestClientService_Create(t *testing.T) {
 		assert.Contains(t, err.Error(), "identity provider not found")
 	})
 
+	// TST-013: another tenant's provider answers exactly like a missing one; a
+	// 403 told the caller the provider exists.
+	t.Run("identity provider of another tenant answers like a missing one", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		idpRepo := &mockIdentityProviderRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) {
+				return &IdentityProvider{IdentityProviderID: 5, TenantID: tenantID + 1}, nil
+			},
+		}
+		svc := NewClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, idpRepo,
+			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
+			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		var notFound *apperror.NotFoundError
+		require.ErrorAs(t, err, &notFound)
+		assert.EqualError(t, err, "identity provider not found")
+	})
+
 	t.Run("actor user not found", func(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()

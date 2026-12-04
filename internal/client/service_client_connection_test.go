@@ -128,7 +128,8 @@ func TestClientService_AddConnection(t *testing.T) {
 		}}
 		svc := buildConnSvc(gormDB, clientRepo, idpRepo, userRepo)
 		_, err := svc.AddConnection(context.Background(), clientUUID, 1, idpUUID, false, true, 0, actorUUID)
-		require.Error(t, err)
+		// Exactly the missing-provider answer: a 403 told the caller it exists (TST-013).
+		require.EqualError(t, err, "identity provider not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

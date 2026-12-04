@@ -7,6 +7,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1197,14 +1198,16 @@ func TestRegistrationFlowService_GrantableRoleCap(t *testing.T) {
 		assert.Contains(t, err.Error(), "role not found")
 	})
 
-	t.Run("role from another tenant is forbidden", func(t *testing.T) {
+	t.Run("role from another tenant answers like a missing role", func(t *testing.T) {
 		err := runUpdateWithRole(t, func(m *rfSvcMocks) {
 			m.roleRepo.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
 				return &Role{RoleID: 10, RoleUUID: roleUUID, TenantID: 999, Status: shared.StatusActive}, nil
 			}
 		})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "role does not belong to the same tenant")
+		var nf *apperror.NotFoundError
+		require.ErrorAs(t, err, &nf, "403 would tell the caller the role exists (TST-013)")
+		assert.Contains(t, err.Error(), "role not found: "+roleUUID.String())
 	})
 
 	// A seeded system role carries privileged grants; a public self-service flow
@@ -1631,7 +1634,7 @@ func TestRegistrationFlowService_AssignRoles(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("role from another tenant is forbidden", func(t *testing.T) {
+	t.Run("role from another tenant answers like a missing role", func(t *testing.T) {
 		db, mock := newMockGormDBRegex(t)
 		mock.ExpectBegin()
 		expectTenantSelect(mock, tenantID)
@@ -1647,7 +1650,9 @@ func TestRegistrationFlowService_AssignRoles(t *testing.T) {
 		}
 		_, err := m.svc(db).AssignRoles(context.Background(), flow.RegistrationFlowUUID, tenantID, testUserUUID, []uuid.UUID{roleUUID})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "role does not belong to the same tenant")
+		var nf *apperror.NotFoundError
+		require.ErrorAs(t, err, &nf, "403 would tell the caller the role exists (TST-013)")
+		assert.Contains(t, err.Error(), "role not found: "+roleUUID.String())
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

@@ -250,7 +250,8 @@ func (s *registrationFlowService) resolveGrantableRoles(ctx context.Context, tx 
 			return nil, apperror.NewNotFoundWithReason("role not found: " + ru.String())
 		}
 		if role.TenantID != tenantID {
-			return nil, apperror.NewForbidden("role does not belong to the same tenant as the registration flow")
+			// Another tenant's role answers like a missing one: no existence oracle (TST-013).
+			return nil, apperror.NewNotFoundWithReason("role not found: " + ru.String())
 		}
 		roles = append(roles, role)
 	}

@@ -391,6 +391,7 @@ export function useRemoveClientApiPermission() {
  */
 export function useClientRoles(clientId: string) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: clientKeys.roles(clientId),
     queryFn: () => fetchClientRoles(clientId),
     enabled: !!clientId,

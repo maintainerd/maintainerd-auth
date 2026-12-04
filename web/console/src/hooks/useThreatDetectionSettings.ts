@@ -19,6 +19,7 @@ export const threatDetectionSettingsKeys = {
  */
 export function useThreatDetectionSettings() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: threatDetectionSettingsKeys.detail(),
     queryFn: fetchThreatDetectionSettings,
   })

@@ -72,7 +72,6 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
       }
       return verifyStepUp(challengeToken, method, { code: extractMFACode(method, code) })
     },
-    meta: { inlineError: true },
     onSuccess: (res) => { onVerified(res); onOpenChange(false) },
     // Shown inline next to the code (UIX-017): a toast is missed by screen
     // readers and disappears while the user is still typing.

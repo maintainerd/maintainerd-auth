@@ -4,12 +4,13 @@ import { attachRolePolicy, detachRolePolicy, fetchPolicyRoles, fetchRolePolicies
 const rolePoliciesKey = (roleId: string) => ["roles", roleId, "policies"] as const
 const policyRolesKey = (policyId: string) => ["policies", policyId, "roles"] as const
 
+// Both tabs render their own error state, so no toast as well (UIX-012).
 export function useRolePolicies(roleId: string) {
-  return useQuery({ queryKey: rolePoliciesKey(roleId), queryFn: () => fetchRolePolicies(roleId), enabled: !!roleId })
+  return useQuery({ queryKey: rolePoliciesKey(roleId), queryFn: () => fetchRolePolicies(roleId), enabled: !!roleId, meta: { silent: true } })
 }
 
 export function usePolicyRoles(policyId: string) {
-  return useQuery({ queryKey: policyRolesKey(policyId), queryFn: () => fetchPolicyRoles(policyId), enabled: !!policyId })
+  return useQuery({ queryKey: policyRolesKey(policyId), queryFn: () => fetchPolicyRoles(policyId), enabled: !!policyId, meta: { silent: true } })
 }
 
 function useRolePolicyChange(change: (roleId: string, policyId: string) => Promise<void>) {

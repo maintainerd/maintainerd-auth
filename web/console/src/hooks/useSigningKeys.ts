@@ -9,7 +9,8 @@ import {
 const KEY = ["signing-keys"] as const
 
 export function useSigningKeys(enabled = true) {
-  return useQuery({ queryKey: KEY, queryFn: fetchSigningKeys, enabled })
+  // The panel renders its own error state, so no toast as well (UIX-012).
+  return useQuery({ queryKey: KEY, queryFn: fetchSigningKeys, enabled, meta: { silent: true } })
 }
 
 /** Every key-set write refetches the list so the new state shows at once. */

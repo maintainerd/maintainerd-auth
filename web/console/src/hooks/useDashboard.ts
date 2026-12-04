@@ -8,6 +8,7 @@ export const dashboardKeys = {
 
 export function useDashboardSummary() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: dashboardKeys.summary(),
     queryFn: fetchDashboardSummary,
   })

@@ -1,11 +1,24 @@
 /**
  * TanStack Query Client Configuration
  * Centralized configuration for React Query
+ *
+ * Who reports a failure (UIX-012), so each one is shown once:
+ *  - a query: this client, with one toast, because a background read has no
+ *    call site to report it. A page that renders its own error state sets
+ *    `meta: { silent: true }` on the query instead.
+ *  - a mutation: the caller (or the mutation hook), which knows whether the
+ *    error belongs next to a field, in the form, or in a toast. Never here.
  */
 
-import { QueryCache, QueryClient, MutationCache } from '@tanstack/react-query'
+import { QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
 import { isSilentError } from '@/services/api/errors'
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    queryMeta: { silent?: boolean }
+  }
+}
 
 // Statuses that represent a definitive client-side outcome — retrying them just
 // wastes a round-trip and delays the error the user needs to see.
@@ -22,14 +35,6 @@ function messageOf(error: unknown): string {
   return 'Something went wrong. Please try again.'
 }
 
-// Module-level error surface for queries/mutations that don't handle their own
-// errors. Deduped by message so a burst of identical failures shows one toast.
-function showError(error: unknown): void {
-  if (isSilentError(error)) return
-  const message = messageOf(error)
-  toast.error(message, { toastId: message })
-}
-
 // Retry policy: never retry a definitive client error, otherwise allow a single
 // retry for transient failures (network / 5xx).
 function shouldRetry(failureCount: number, error: unknown): boolean {
@@ -40,14 +45,11 @@ function shouldRetry(failureCount: number, error: unknown): boolean {
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    onError: (error) => showError(error),
-  }),
-  mutationCache: new MutationCache({
-    // A mutation that shows its error inline sets meta.inlineError, so the
-    // same failure is not also toasted.
-    onError: (error, _variables, _context, mutation) => {
-      if (mutation.meta?.inlineError) return
-      showError(error)
+    onError: (error, query) => {
+      if (query.meta?.silent || isSilentError(error)) return
+      // Deduped by message, so a burst of identical failures shows one toast.
+      const message = messageOf(error)
+      toast.error(message, { toastId: message })
     },
   }),
   defaultOptions: {

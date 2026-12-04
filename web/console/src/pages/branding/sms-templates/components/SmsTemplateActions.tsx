@@ -12,20 +12,18 @@ interface SmsTemplateActionsProps {
 export function SmsTemplateActions({ template }: SmsTemplateActionsProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { showSuccess, showError } = useToast()
+  const { showError } = useToast()
   const updateStatusMutation = useUpdateSmsTemplateStatus()
   const from = `${location.pathname}${location.search}` || "/branding?tab=sms-templates"
   const listState = { from, backLabel: "Back to SMS Templates" }
 
+  // The hook confirms success; the error is this caller's to report.
   const changeStatus = async (status: "active" | "inactive") => {
     try {
       await updateStatusMutation.mutateAsync({
         id: template.smsTemplateId,
         data: { status },
       })
-      showSuccess(
-        `SMS template ${status === "active" ? "activated" : "deactivated"} successfully`,
-      )
     } catch (error) {
       showError(error)
     }

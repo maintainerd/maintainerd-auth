@@ -9,6 +9,7 @@ export const rateLimitConfigKeys = {
 
 export function useRateLimitConfig() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: rateLimitConfigKeys.detail(),
     queryFn: fetchRateLimitConfig,
   })

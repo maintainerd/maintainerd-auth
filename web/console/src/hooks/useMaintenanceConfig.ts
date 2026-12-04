@@ -9,6 +9,7 @@ export const maintenanceConfigKeys = {
 
 export function useMaintenanceConfig() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: maintenanceConfigKeys.detail(),
     queryFn: fetchMaintenanceConfig,
   })

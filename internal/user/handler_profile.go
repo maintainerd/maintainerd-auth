@@ -45,8 +45,7 @@ func (h *ProfileHandler) assertAdminTenantAccess(w http.ResponseWriter, r *http.
 		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
 		return false
 	}
-	u, err := h.userRepo.FindByUUID(userUUID, "UserIdentities")
-	if err != nil || u == nil || !userHasTenantAccess(u, tenant.TenantID) {
+	if _, ok := findTenantUser(h.userRepo, userUUID, tenant.TenantID); !ok {
 		resp.Error(w, http.StatusNotFound, "User not found")
 		return false
 	}

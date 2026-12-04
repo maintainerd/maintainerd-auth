@@ -167,14 +167,9 @@ func (h *UserTrustedDeviceHandler) GetUserDevices(w http.ResponseWriter, r *http
 		return
 	}
 
-	u, err := h.userRepo.FindByUUID(userUUID, "UserIdentities")
-	if err != nil || u == nil {
-		resp.Error(w, http.StatusNotFound, "User not found")
-		return
-	}
-	// Tenant isolation: the target user must belong to the requesting tenant, so
-	// an admin cannot read another tenant's devices by guessing a user UUID.
-	if !userHasTenantAccess(u, tenant.TenantID) {
+	// Tenant isolation: another tenant's user reads as not found.
+	u, ok := findTenantUser(h.userRepo, userUUID, tenant.TenantID)
+	if !ok {
 		resp.Error(w, http.StatusNotFound, "User not found")
 		return
 	}
@@ -218,13 +213,9 @@ func (h *UserTrustedDeviceHandler) DeleteUserDevice(w http.ResponseWriter, r *ht
 		return
 	}
 
-	u, err := h.userRepo.FindByUUID(userUUID, "UserIdentities")
-	if err != nil || u == nil {
-		resp.Error(w, http.StatusNotFound, "User not found")
-		return
-	}
-	// Tenant isolation: the target user must belong to the requesting tenant.
-	if !userHasTenantAccess(u, tenant.TenantID) {
+	// Tenant isolation: another tenant's user reads as not found.
+	u, ok := findTenantUser(h.userRepo, userUUID, tenant.TenantID)
+	if !ok {
 		resp.Error(w, http.StatusNotFound, "User not found")
 		return
 	}

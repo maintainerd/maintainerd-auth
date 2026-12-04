@@ -224,6 +224,32 @@ func TestUserService_GetByUUID(t *testing.T) {
 	})
 }
 
+// The one admin-route tenant-isolation lookup used by the consent, trusted
+// device and profile handlers (ARC-001 row 19).
+func TestFindTenantUser(t *testing.T) {
+	inTenant := func(id int64) func(any, ...string) (*User, error) {
+		return func(any, ...string) (*User, error) {
+			return &User{UserID: 7, UserIdentities: []UserIdentity{{TenantID: id}}}, nil
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		find func(any, ...string) (*User, error)
+		want bool
+	}{
+		{"same tenant", inTenant(1), true},
+		{"another tenant", inTenant(2), false},
+		{"missing", func(any, ...string) (*User, error) { return nil, nil }, false},
+		{"store error", func(any, ...string) (*User, error) { return nil, errors.New("db") }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u, ok := findTenantUser(&mockUserRepo{findByUUIDFn: tc.find}, uuid.NewString(), 1)
+			assert.Equal(t, tc.want, ok)
+			assert.Equal(t, tc.want, u != nil)
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Create
 // ---------------------------------------------------------------------------

@@ -2574,6 +2574,17 @@ func (s *userService) GetUserMFA(ctx context.Context, userUUID uuid.UUID, tenant
 	return resp, nil
 }
 
+// findTenantUser is the one admin-route tenant-isolation lookup (ARC-001): it
+// returns the user only when it has an identity in tenantID, so a guessed UUID
+// from another tenant reads as "not found".
+func findTenantUser(repo UserRepository, userUUID string, tenantID int64) (*User, bool) {
+	u, err := repo.FindByUUID(userUUID, "UserIdentities")
+	if err != nil || u == nil || !userHasTenantAccess(u, tenantID) {
+		return nil, false
+	}
+	return u, true
+}
+
 func userHasTenantAccess(user *User, tenantID int64) bool {
 	for _, identity := range user.UserIdentities {
 		if identity.TenantID == tenantID {

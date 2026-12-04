@@ -325,3 +325,31 @@ func echoesErrorText(e ast.Expr) bool {
 	})
 	return found
 }
+
+// ARC-001 (AUN-002): security.CheckRateLimit* only READS a counter. A file that
+// checks a throttle must also book attempts with security.RecordFailedAttempt,
+// or the limit never trips.
+func TestThrottleChecksAlsoRecord(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if f.pkg == "internal/platform/security" {
+			continue
+		}
+		var checks, records bool
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "security" {
+				checks = checks || strings.HasPrefix(sel.Sel.Name, "CheckRateLimit")
+				records = records || sel.Sel.Name == "RecordFailedAttempt"
+			}
+			return true
+		})
+		if checks && !records {
+			got[f.path] = true
+		}
+	}
+	ratchet(t, "throttle checks also record", got, nil)
+}

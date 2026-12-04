@@ -377,7 +377,7 @@ function flattenTokens(value: unknown, prefix: string, out: Record<string, strin
 
 // The editor's "reset to default" values ARE the seeded default system theme:
 // systemThemeDefaults.json is generated from the Go defaults
-// (internal/shared/branding_theme_defaults.go), which are the only palette
+// (internal/branding/branding_theme_defaults.go), which are the only palette
 // definition (UIX-211). A Go test fails when the JSON falls behind.
 export const DEFAULT_TOKENS: Record<string, string> = {}
 for (const section of ["colors", "font", "effects", "components"]) {

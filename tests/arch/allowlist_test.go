@@ -45,7 +45,6 @@ var tableAllowList = []string{
 	"branding in internal/branding",
 	"branding in internal/client",
 	"branding in internal/idp",
-	"branding in internal/setup/seeder",
 	"client_apis in internal/client",
 	"client_apis in internal/oauth",
 	"client_identity_providers in internal/authn",

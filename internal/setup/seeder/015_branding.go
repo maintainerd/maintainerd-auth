@@ -3,35 +3,17 @@ package seeder
 import (
 	"errors"
 	"log/slog"
-	"time"
 
 	"github.com/google/uuid"
+	model "github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
-type Branding struct {
-	BrandingID        int64          `gorm:"column:branding_id;primaryKey;autoIncrement"`
-	BrandingUUID      uuid.UUID      `gorm:"column:branding_uuid;type:uuid;uniqueIndex;not null"`
-	TenantID          int64          `gorm:"column:tenant_id;not null"`
-	Name              string         `gorm:"column:name;type:varchar(100)"`
-	IsSystem          bool           `gorm:"column:is_system;not null;default:false"`
-	IsActive          bool           `gorm:"column:is_active;not null;default:false"`
-	CompanyName       string         `gorm:"column:company_name;type:varchar(255)"`
-	LogoURL           string         `gorm:"column:logo_url;type:text"`
-	FaviconURL        string         `gorm:"column:favicon_url;type:text"`
-	SupportURL        string         `gorm:"column:support_url;type:text"`
-	PrivacyPolicyURL  string         `gorm:"column:privacy_policy_url;type:text"`
-	TermsOfServiceURL string         `gorm:"column:terms_of_service_url;type:text"`
-	Metadata          datatypes.JSON `gorm:"column:metadata;type:jsonb;default:'{}'"`
-	CreatedAt         time.Time      `gorm:"column:created_at;autoCreateTime"`
-	UpdatedAt         time.Time      `gorm:"column:updated_at;autoUpdateTime"`
-	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
-	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
-}
-
-func (Branding) TableName() string { return "branding" }
+// Branding is the branding domain's model: the seeder writes the same rows,
+// so it uses the one declaration of the table (DAT-019).
+type Branding = model.Branding
 
 type systemBrandingTheme struct {
 	name     string

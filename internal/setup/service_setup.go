@@ -235,7 +235,7 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 	}
 
 	// Get system client and identity provider for user reference
-	defaultClient, err := s.clientRepo.FindSystem()
+	defaultClient, err := s.clientRepo.FindSystem(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +293,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 
 	// Bind the super-admin's identity to the seeded auth-console system client
 	// by explicit name. The console is the only surface that exists at boot.
-	defaultClient, err := s.clientRepo.FindByNameAndTenantID(shared.SystemClientNameAuthConsole, defaultTenant.TenantID)
+	defaultClient, err := s.clientRepo.FindByNameAndTenantID(ctx, shared.SystemClientNameAuthConsole, defaultTenant.TenantID)
 	if err != nil {
 		return nil, err
 	}

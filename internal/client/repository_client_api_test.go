@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -32,7 +33,7 @@ func TestClientAPIRepository_FindByClientUUID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"client_permission_id", "client_api_id", "permission_id", "created_at"}))
 
-		result, err := NewClientAPIRepository(gdb).FindByClientUUID(clientUUID)
+		result, err := NewClientAPIRepository(gdb).FindByClientUUID(context.Background(), clientUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Len(t, result, 1)
@@ -44,7 +45,7 @@ func TestClientAPIRepository_FindByClientUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "client_apis" JOIN clients ON clients\.client_id = client_apis\.client_id WHERE clients\.client_uuid = \$1`).
 			WithArgs(clientUUID).
 			WillReturnRows(sqlmock.NewRows([]string{"client_api_id", "client_api_uuid", "client_id", "api_id", "created_at"}))
-		result, err := NewClientAPIRepository(gdb).FindByClientUUID(clientUUID)
+		result, err := NewClientAPIRepository(gdb).FindByClientUUID(context.Background(), clientUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Empty(t, result)
@@ -56,7 +57,7 @@ func TestClientAPIRepository_FindByClientUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "client_apis" JOIN clients ON clients\.client_id = client_apis\.client_id WHERE clients\.client_uuid = \$1`).
 			WithArgs(clientUUID).
 			WillReturnError(assert.AnError)
-		result, err := NewClientAPIRepository(gdb).FindByClientUUID(clientUUID)
+		result, err := NewClientAPIRepository(gdb).FindByClientUUID(context.Background(), clientUUID)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -86,7 +87,7 @@ func TestClientAPIRepository_FindByClientAndAPI(t *testing.T) {
 			WithArgs(int64(1), int64(2), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_api_id", "client_api_uuid", "client_id", "api_id", "created_at"}).
 				AddRow(1, id, 1, 2, now))
-		result, err := NewClientAPIRepository(gdb).FindByClientAndAPI(1, 2)
+		result, err := NewClientAPIRepository(gdb).FindByClientAndAPI(context.Background(), 1, 2)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, int64(1), result.ClientID)
@@ -98,7 +99,7 @@ func TestClientAPIRepository_FindByClientAndAPI(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "client_apis" WHERE.*client_id = \$1.*api_id = \$2`).
 			WithArgs(int64(1), int64(2), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_api_id", "client_api_uuid", "client_id"}))
-		result, err := NewClientAPIRepository(gdb).FindByClientAndAPI(1, 2)
+		result, err := NewClientAPIRepository(gdb).FindByClientAndAPI(context.Background(), 1, 2)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -109,7 +110,7 @@ func TestClientAPIRepository_FindByClientAndAPI(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "client_apis" WHERE.*client_id = \$1.*api_id = \$2`).
 			WithArgs(int64(1), int64(2), 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientAPIRepository(gdb).FindByClientAndAPI(1, 2)
+		result, err := NewClientAPIRepository(gdb).FindByClientAndAPI(context.Background(), 1, 2)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -138,7 +139,7 @@ func TestClientAPIRepository_FindByClientUUIDAndAPIUUID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"client_permission_id", "client_api_id", "permission_id", "created_at"}))
 
-		result, err := NewClientAPIRepository(gdb).FindByClientUUIDAndAPIUUID(clientUUID, apiUUID)
+		result, err := NewClientAPIRepository(gdb).FindByClientUUIDAndAPIUUID(context.Background(), clientUUID, apiUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -149,7 +150,7 @@ func TestClientAPIRepository_FindByClientUUIDAndAPIUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "client_apis" JOIN clients ON clients\.client_id = client_apis\.client_id JOIN apis ON apis\.api_id = client_apis\.api_id WHERE.*clients\.client_uuid = \$1.*apis\.api_uuid = \$2`).
 			WithArgs(clientUUID, apiUUID, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_api_id", "client_api_uuid", "client_id"}))
-		result, err := NewClientAPIRepository(gdb).FindByClientUUIDAndAPIUUID(clientUUID, apiUUID)
+		result, err := NewClientAPIRepository(gdb).FindByClientUUIDAndAPIUUID(context.Background(), clientUUID, apiUUID)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -160,7 +161,7 @@ func TestClientAPIRepository_FindByClientUUIDAndAPIUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "client_apis" JOIN clients ON clients\.client_id = client_apis\.client_id JOIN apis ON apis\.api_id = client_apis\.api_id WHERE.*clients\.client_uuid = \$1.*apis\.api_uuid = \$2`).
 			WithArgs(clientUUID, apiUUID, 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientAPIRepository(gdb).FindByClientUUIDAndAPIUUID(clientUUID, apiUUID)
+		result, err := NewClientAPIRepository(gdb).FindByClientUUIDAndAPIUUID(context.Background(), clientUUID, apiUUID)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -175,7 +176,7 @@ func TestClientAPIRepository_RemoveByClientAndAPI(t *testing.T) {
 			WithArgs(int64(1), int64(2)).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		err := NewClientAPIRepository(gdb).RemoveByClientAndAPI(1, 2)
+		err := NewClientAPIRepository(gdb).RemoveByClientAndAPI(context.Background(), 1, 2)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -187,7 +188,7 @@ func TestClientAPIRepository_RemoveByClientAndAPI(t *testing.T) {
 			WithArgs(int64(1), int64(2)).
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
-		err := NewClientAPIRepository(gdb).RemoveByClientAndAPI(1, 2)
+		err := NewClientAPIRepository(gdb).RemoveByClientAndAPI(context.Background(), 1, 2)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -211,7 +212,7 @@ func TestClientAPIRepository_RemoveByClientUUIDAndAPIUUID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewClientAPIRepository(gdb).RemoveByClientUUIDAndAPIUUID(clientUUID, apiUUID)
+		err := NewClientAPIRepository(gdb).RemoveByClientUUIDAndAPIUUID(context.Background(), clientUUID, apiUUID)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -221,7 +222,7 @@ func TestClientAPIRepository_RemoveByClientUUIDAndAPIUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "client_apis" JOIN clients ON clients\.client_id = client_apis\.client_id JOIN apis ON apis\.api_id = client_apis\.api_id WHERE.*clients\.client_uuid = \$1.*apis\.api_uuid = \$2`).
 			WithArgs(clientUUID, apiUUID, 1).
 			WillReturnError(assert.AnError)
-		err := NewClientAPIRepository(gdb).RemoveByClientUUIDAndAPIUUID(clientUUID, apiUUID)
+		err := NewClientAPIRepository(gdb).RemoveByClientUUIDAndAPIUUID(context.Background(), clientUUID, apiUUID)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -231,7 +232,7 @@ func TestClientAPIRepository_RemoveByClientUUIDAndAPIUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "client_apis" JOIN clients ON clients\.client_id = client_apis\.client_id JOIN apis ON apis\.api_id = client_apis\.api_id WHERE.*clients\.client_uuid = \$1.*apis\.api_uuid = \$2`).
 			WithArgs(clientUUID, apiUUID, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_api_id", "client_api_uuid", "client_id"}))
-		err := NewClientAPIRepository(gdb).RemoveByClientUUIDAndAPIUUID(clientUUID, apiUUID)
+		err := NewClientAPIRepository(gdb).RemoveByClientUUIDAndAPIUUID(context.Background(), clientUUID, apiUUID)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

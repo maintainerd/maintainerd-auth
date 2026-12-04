@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -41,7 +42,7 @@ func TestClientRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "test-tenant", "active", now, now))
 
-		result, err := NewClientRepository(gdb).FindByUUIDAndTenantID(id, 1)
+		result, err := NewClientRepository(gdb).FindByUUIDAndTenantID(context.Background(), id, 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "test-client", result.Name)
@@ -53,7 +54,7 @@ func TestClientRepository_FindByUUIDAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE .*client_uuid = \$1.*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs(id, int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
-		result, err := NewClientRepository(gdb).FindByUUIDAndTenantID(id, 1)
+		result, err := NewClientRepository(gdb).FindByUUIDAndTenantID(context.Background(), id, 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -64,7 +65,7 @@ func TestClientRepository_FindByUUIDAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE .*client_uuid = \$1.*tenant_id = \$2`).
 			WithArgs(id, int64(1), 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindByUUIDAndTenantID(id, 1)
+		result, err := NewClientRepository(gdb).FindByUUIDAndTenantID(context.Background(), id, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -81,7 +82,7 @@ func TestClientRepository_FindByNameAndIdentityProvider(t *testing.T) {
 			WithArgs("test-client", int64(1), int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, id, 1, "test-client", "active", now, now))
-		result, err := NewClientRepository(gdb).FindByNameAndIdentityProvider("test-client", 1, 1)
+		result, err := NewClientRepository(gdb).FindByNameAndIdentityProvider(context.Background(), "test-client", 1, 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "test-client", result.Name)
@@ -93,7 +94,7 @@ func TestClientRepository_FindByNameAndIdentityProvider(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.name = \$1.*client_identity_providers\.identity_provider_id = \$2.*client_identity_providers\.deleted_at IS NULL.*clients\.tenant_id = \$3.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("test-client", int64(1), int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
-		result, err := NewClientRepository(gdb).FindByNameAndIdentityProvider("test-client", 1, 1)
+		result, err := NewClientRepository(gdb).FindByNameAndIdentityProvider(context.Background(), "test-client", 1, 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -104,7 +105,7 @@ func TestClientRepository_FindByNameAndIdentityProvider(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*WHERE.*clients\.name = \$1.*client_identity_providers\.identity_provider_id = \$2.*clients\.tenant_id = \$3`).
 			WithArgs("test-client", int64(1), int64(1), 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindByNameAndIdentityProvider("test-client", 1, 1)
+		result, err := NewClientRepository(gdb).FindByNameAndIdentityProvider(context.Background(), "test-client", 1, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -140,7 +141,7 @@ func TestClientRepository_FindByNameAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "status", "created_at", "updated_at"}).
 				AddRow(4, uuid.New(), 1, "built-in", "active", now, now))
 
-		result, err := NewClientRepository(gdb).FindByNameAndTenantID("test-client", 1)
+		result, err := NewClientRepository(gdb).FindByNameAndTenantID(context.Background(), "test-client", 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "test-client", result.Name)
@@ -153,7 +154,7 @@ func TestClientRepository_FindByNameAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*name = \$1.*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("test-client", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
-		result, err := NewClientRepository(gdb).FindByNameAndTenantID("test-client", 1)
+		result, err := NewClientRepository(gdb).FindByNameAndTenantID(context.Background(), "test-client", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -164,7 +165,7 @@ func TestClientRepository_FindByNameAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*name = \$1.*tenant_id = \$2`).
 			WithArgs("test-client", int64(1), 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindByNameAndTenantID("test-client", 1)
+		result, err := NewClientRepository(gdb).FindByNameAndTenantID(context.Background(), "test-client", 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -201,7 +202,7 @@ func TestClientRepository_FindSystem(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "system-tenant", "active", now, now))
 
-		result, err := NewClientRepository(gdb).FindSystem()
+		result, err := NewClientRepository(gdb).FindSystem(context.Background())
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, shared.SystemClientNameAuthConsole, result.Name)
@@ -213,7 +214,7 @@ func TestClientRepository_FindSystem(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN tenants`).
 			WithArgs(true, "active", shared.SystemClientNameAuthConsole, true, 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindSystem()
+		result, err := NewClientRepository(gdb).FindSystem(context.Background())
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -224,7 +225,7 @@ func TestClientRepository_FindSystem(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN tenants.*WHERE.*clients\.is_system = \$1.*clients\.status = \$2.*clients\.name = \$3.*tenants\.is_system = \$4.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs(true, "active", shared.SystemClientNameAuthConsole, true, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
-		result, err := NewClientRepository(gdb).FindSystem()
+		result, err := NewClientRepository(gdb).FindSystem(context.Background())
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -254,7 +255,7 @@ func TestClientRepository_FindByClientID(t *testing.T) {
 			WithArgs("1", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 1, "test-client", "active", now, now))
-		result, err := NewClientRepository(gdb).FindByClientID("1", 1)
+		result, err := NewClientRepository(gdb).FindByClientID(context.Background(), "1", 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, int64(1), result.ClientID)
@@ -266,7 +267,7 @@ func TestClientRepository_FindByClientID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*client_id = \$1.*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("999", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
-		result, err := NewClientRepository(gdb).FindByClientID("999", 1)
+		result, err := NewClientRepository(gdb).FindByClientID(context.Background(), "999", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -277,7 +278,7 @@ func TestClientRepository_FindByClientID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*client_id = \$1.*tenant_id = \$2`).
 			WithArgs("1", int64(1), 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindByClientID("1", 1)
+		result, err := NewClientRepository(gdb).FindByClientID(context.Background(), "1", 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -294,7 +295,7 @@ func TestClientRepository_FindAllByTenantID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 1, "test-client", "active", now, now))
-		result, err := NewClientRepository(gdb).FindAllByTenantID(1)
+		result, err := NewClientRepository(gdb).FindAllByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -305,7 +306,7 @@ func TestClientRepository_FindAllByTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE clients\.tenant_id = \$1 AND "clients"\."deleted_at" IS NULL`).
 			WithArgs(int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
-		result, err := NewClientRepository(gdb).FindAllByTenantID(1)
+		result, err := NewClientRepository(gdb).FindAllByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Empty(t, result)
@@ -317,7 +318,7 @@ func TestClientRepository_FindAllByTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE clients\.tenant_id = \$1`).
 			WithArgs(int64(1)).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindAllByTenantID(1)
+		result, err := NewClientRepository(gdb).FindAllByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -350,7 +351,7 @@ func TestClientRepository_FindDefaultByTenantID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "test-tenant", "active", now, now))
-		result, err := NewClientRepository(gdb).FindDefaultByTenantID(1)
+		result, err := NewClientRepository(gdb).FindDefaultByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.True(t, result.IsDefault)
@@ -362,7 +363,7 @@ func TestClientRepository_FindDefaultByTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*is_default = true.*status = \$1.*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("active", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
-		result, err := NewClientRepository(gdb).FindDefaultByTenantID(1)
+		result, err := NewClientRepository(gdb).FindDefaultByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -373,7 +374,7 @@ func TestClientRepository_FindDefaultByTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*is_default = true.*status = \$1.*tenant_id = \$2`).
 			WithArgs("active", int64(1), 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindDefaultByTenantID(1)
+		result, err := NewClientRepository(gdb).FindDefaultByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -390,7 +391,7 @@ func TestClientRepository_SetStatusByUUID(t *testing.T) {
 			WithArgs("inactive", sqlmock.AnyArg(), id, int64(1)).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		err := NewClientRepository(gdb).SetStatusByUUID(id, 1, "inactive")
+		err := NewClientRepository(gdb).SetStatusByUUID(context.Background(), id, 1, "inactive")
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -402,7 +403,7 @@ func TestClientRepository_SetStatusByUUID(t *testing.T) {
 			WithArgs("inactive", sqlmock.AnyArg(), id, int64(1)).
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
-		err := NewClientRepository(gdb).SetStatusByUUID(id, 1, "inactive")
+		err := NewClientRepository(gdb).SetStatusByUUID(context.Background(), id, 1, "inactive")
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -438,7 +439,7 @@ func TestClientRepository_FindByClientIDAndIdentityProvider(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "test-tenant", "active", now, now))
 
-		result, err := NewClientRepository(gdb).FindByClientIDAndIdentityProvider("client-ident", "idp-ident")
+		result, err := NewClientRepository(gdb).FindByClientIDAndIdentityProvider(context.Background(), "client-ident", "idp-ident")
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "test-client", result.Name)
@@ -452,7 +453,7 @@ func TestClientRepository_FindByClientIDAndIdentityProvider(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*JOIN identity_providers.*WHERE.*clients\.identifier = \$1.*clients\.status = \$2.*identity_providers\.identifier = \$3.*identity_providers\.status = \$4.*client_identity_providers\.enabled = \$5.*client_identity_providers\.deleted_at IS NULL.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("missing-client", "active", "idp-ident", "active", true, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
-		result, err := NewClientRepository(gdb).FindByClientIDAndIdentityProvider("missing-client", "idp-ident")
+		result, err := NewClientRepository(gdb).FindByClientIDAndIdentityProvider(context.Background(), "missing-client", "idp-ident")
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -463,7 +464,7 @@ func TestClientRepository_FindByClientIDAndIdentityProvider(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "clients" JOIN client_identity_providers.*JOIN identity_providers.*WHERE.*clients\.identifier = \$1.*clients\.status = \$2.*identity_providers\.identifier = \$3.*identity_providers\.status = \$4.*client_identity_providers\.enabled = \$5`).
 			WithArgs("client-ident", "active", "idp-ident", "active", true, 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindByClientIDAndIdentityProvider("client-ident", "idp-ident")
+		result, err := NewClientRepository(gdb).FindByClientIDAndIdentityProvider(context.Background(), "client-ident", "idp-ident")
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -480,7 +481,7 @@ func TestClientRepository_DeleteByUUIDAndTenantID(t *testing.T) {
 			WithArgs(sqlmock.AnyArg(), id, int64(1)).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		err := NewClientRepository(gdb).DeleteByUUIDAndTenantID(id, 1)
+		err := NewClientRepository(gdb).DeleteByUUIDAndTenantID(context.Background(), id, 1)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -492,7 +493,7 @@ func TestClientRepository_DeleteByUUIDAndTenantID(t *testing.T) {
 			WithArgs(sqlmock.AnyArg(), id, int64(1)).
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
-		err := NewClientRepository(gdb).DeleteByUUIDAndTenantID(id, 1)
+		err := NewClientRepository(gdb).DeleteByUUIDAndTenantID(context.Background(), id, 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -504,7 +505,7 @@ func TestClientRepository_DeleteByUUIDAndTenantID(t *testing.T) {
 			WithArgs(sqlmock.AnyArg(), id, int64(1)).
 			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
-		err := NewClientRepository(gdb).DeleteByUUIDAndTenantID(id, 1)
+		err := NewClientRepository(gdb).DeleteByUUIDAndTenantID(context.Background(), id, 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -538,7 +539,7 @@ func TestClientRepository_FindPaginated(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "test-tenant", "active", now, now))
-		result, err := NewClientRepository(gdb).FindPaginated(ClientRepositoryGetFilter{
+		result, err := NewClientRepository(gdb).FindPaginated(context.Background(), ClientRepositoryGetFilter{
 			TenantID:  1,
 			Page:      1,
 			Limit:     10,
@@ -555,7 +556,7 @@ func TestClientRepository_FindPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT count\(\*\) FROM "clients" WHERE.*clients\.tenant_id = \$1`).
 			WithArgs(int64(1)).
 			WillReturnError(assert.AnError)
-		result, err := NewClientRepository(gdb).FindPaginated(ClientRepositoryGetFilter{
+		result, err := NewClientRepository(gdb).FindPaginated(context.Background(), ClientRepositoryGetFilter{
 			TenantID:  1,
 			Page:      1,
 			Limit:     10,
@@ -594,7 +595,7 @@ func TestClientRepository_FindPaginated(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "tenant_uuid", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), "test-tenant", "active", now, now))
-		result, err := NewClientRepository(gdb).FindPaginated(ClientRepositoryGetFilter{
+		result, err := NewClientRepository(gdb).FindPaginated(context.Background(), ClientRepositoryGetFilter{
 			TenantID:           1,
 			Status:             []string{"active"},
 			IsDefault:          &isDef,
@@ -619,7 +620,7 @@ func TestClientRepository_FindByUUIDAndTenantIDForUpdate(t *testing.T) {
 	mock.ExpectQuery(`SELECT \* FROM "clients" WHERE .*client_uuid = \$1.*tenant_id = \$2.* FOR UPDATE OF "clients"`).
 		WithArgs(id, int64(1), 1).
 		WillReturnRows(sqlmock.NewRows([]string{"client_id"}))
-	got, err := NewClientRepository(gdb).FindByUUIDAndTenantIDForUpdate(id, 1)
+	got, err := NewClientRepository(gdb).FindByUUIDAndTenantIDForUpdate(context.Background(), id, 1)
 	require.NoError(t, err)
 	assert.Nil(t, got)
 	assert.NoError(t, mock.ExpectationsWereMet())

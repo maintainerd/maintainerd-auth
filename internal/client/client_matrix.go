@@ -229,7 +229,7 @@ func (s *clientService) assertConnectionMutationKeepsClientUsable(
 
 	// Non-built-in connection: it must not be the last enabled one.
 	if removing || !wantEnabled {
-		connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(clientID)
+		connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(context.TODO(), clientID)
 		if err != nil {
 			return err
 		}
@@ -263,7 +263,7 @@ func (s *clientService) assertSystemClientKeepsBuiltInDefault(tx *gorm.DB, clien
 	if client == nil || !client.IsSystem {
 		return nil
 	}
-	connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(client.ClientID)
+	connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(context.TODO(), client.ClientID)
 	if err != nil {
 		return err
 	}

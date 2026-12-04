@@ -50,24 +50,24 @@ type ClientRepository interface {
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Client], error)
 	WithTx(tx *gorm.DB) ClientRepository
-	FindByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) (*Client, error)
+	FindByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error)
 	// FindByUUIDAndTenantIDForUpdate is FindByUUIDAndTenantID holding the row
 	// lock (SELECT ... FOR UPDATE) for the rest of the transaction.
-	FindByUUIDAndTenantIDForUpdate(clientUUID uuid.UUID, tenantID int64) (*Client, error)
-	FindByNameAndIdentityProvider(name string, identityProviderID int64, tenantID int64) (*Client, error)
-	FindByNameAndTenantID(name string, tenantID int64) (*Client, error)
-	FindByClientID(clientID string, tenantID int64) (*Client, error)
-	FindByIdentifier(identifier string) (*Client, error)
-	ExistsByIdentifier(identifier string) (bool, error)
-	FindAllByTenantID(tenantID int64) ([]Client, error)
-	FindSystem() (*Client, error)
-	FindSystemByTenantIdentifier(tenantIdentifier string) (*Client, error)
-	FindSystemByTenantIdentifierAndName(tenantIdentifier, name string) (*Client, error)
-	FindDefaultByTenantID(tenantID int64) (*Client, error)
-	FindPaginated(filter ClientRepositoryGetFilter) (*PaginationResult[Client], error)
-	SetStatusByUUID(clientUUID uuid.UUID, tenantID int64, status string) error
-	FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error)
-	DeleteByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) error
+	FindByUUIDAndTenantIDForUpdate(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error)
+	FindByNameAndIdentityProvider(ctx context.Context, name string, identityProviderID int64, tenantID int64) (*Client, error)
+	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Client, error)
+	FindByClientID(ctx context.Context, clientID string, tenantID int64) (*Client, error)
+	FindByIdentifier(ctx context.Context, identifier string) (*Client, error)
+	ExistsByIdentifier(ctx context.Context, identifier string) (bool, error)
+	FindAllByTenantID(ctx context.Context, tenantID int64) ([]Client, error)
+	FindSystem(ctx context.Context) (*Client, error)
+	FindSystemByTenantIdentifier(ctx context.Context, tenantIdentifier string) (*Client, error)
+	FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error)
+	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*Client, error)
+	FindPaginated(ctx context.Context, filter ClientRepositoryGetFilter) (*PaginationResult[Client], error)
+	SetStatusByUUID(ctx context.Context, clientUUID uuid.UUID, tenantID int64, status string) error
+	FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*Client, error)
+	DeleteByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) error
 }
 
 type clientRepository struct {
@@ -86,16 +86,16 @@ func (r *clientRepository) WithTx(tx *gorm.DB) ClientRepository {
 	}
 }
 
-func (r *clientRepository) FindByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) (*Client, error) {
-	return r.findByUUIDAndTenantID(r.DB(), clientUUID, tenantID)
+func (r *clientRepository) FindByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error) {
+	return r.findByUUIDAndTenantID(r.DB().WithContext(ctx), clientUUID, tenantID)
 }
 
 // FindByUUIDAndTenantIDForUpdate locks the client row, so read-modify-write
 // mutations (Update, RotateSecret, SetStatus) serialize: the optimistic
 // updated_at check cannot pass twice, and a whole-row Save cannot write back a
 // secret a concurrent rotation just replaced (TEN-015).
-func (r *clientRepository) FindByUUIDAndTenantIDForUpdate(clientUUID uuid.UUID, tenantID int64) (*Client, error) {
-	return r.findByUUIDAndTenantID(r.DB().Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: clause.CurrentTable}}), clientUUID, tenantID)
+func (r *clientRepository) FindByUUIDAndTenantIDForUpdate(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error) {
+	return r.findByUUIDAndTenantID(r.DB().WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: clause.CurrentTable}}), clientUUID, tenantID)
 }
 
 func (r *clientRepository) findByUUIDAndTenantID(db *gorm.DB, clientUUID uuid.UUID, tenantID int64) (*Client, error) {
@@ -118,9 +118,9 @@ func (r *clientRepository) findByUUIDAndTenantID(db *gorm.DB, clientUUID uuid.UU
 	return &client, nil
 }
 
-func (r *clientRepository) FindByNameAndIdentityProvider(name string, identityProviderID int64, tenantID int64) (*Client, error) {
+func (r *clientRepository) FindByNameAndIdentityProvider(ctx context.Context, name string, identityProviderID int64, tenantID int64) (*Client, error) {
 	var client Client
-	query := r.DB().Where("clients.name = ?", name).Scopes(database.TenantScopeOn("clients", tenantID))
+	query := r.DB().WithContext(ctx).Where("clients.name = ?", name).Scopes(database.TenantScopeOn("clients", tenantID))
 	if identityProviderID > 0 {
 		query = query.
 			Joins("JOIN client_identity_providers ON client_identity_providers.client_id = clients.client_id").
@@ -140,9 +140,9 @@ func (r *clientRepository) FindByNameAndIdentityProvider(name string, identityPr
 
 // FindByIdentifier returns the active client with the given globally-unique
 // identifier string, preloading its tenant and enabled provider connections.
-func (r *clientRepository) FindByIdentifier(identifier string) (*Client, error) {
+func (r *clientRepository) FindByIdentifier(ctx context.Context, identifier string) (*Client, error) {
 	var client Client
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("identifier = ? AND status = ?", identifier, shared.StatusActive).
 		Preload("Tenant").
 		Preload("ConnectedProviders", "enabled = ?", true).
@@ -162,9 +162,9 @@ func (r *clientRepository) FindByIdentifier(identifier string) (*Client, error) 
 // to active rows, which is the wrong question when allocating a new identifier —
 // an inactive or soft-deleted client still owns the value, and reusing it would
 // re-point anything still holding the old client_id at a different client.
-func (r *clientRepository) ExistsByIdentifier(identifier string) (bool, error) {
+func (r *clientRepository) ExistsByIdentifier(ctx context.Context, identifier string) (bool, error) {
 	var count int64
-	err := r.DB().Unscoped().
+	err := r.DB().WithContext(ctx).Unscoped().
 		Model(&Client{}).
 		Where("identifier = ?", identifier).
 		Count(&count).Error
@@ -174,9 +174,9 @@ func (r *clientRepository) ExistsByIdentifier(identifier string) (bool, error) {
 	return count > 0, nil
 }
 
-func (r *clientRepository) FindByClientID(clientID string, tenantID int64) (*Client, error) {
+func (r *clientRepository) FindByClientID(ctx context.Context, clientID string, tenantID int64) (*Client, error) {
 	var client Client
-	err := r.DB().Where("client_id = ?", clientID).Scopes(database.TenantScope(tenantID)).First(&client).Error
+	err := r.DB().WithContext(ctx).Where("client_id = ?", clientID).Scopes(database.TenantScope(tenantID)).First(&client).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -186,9 +186,9 @@ func (r *clientRepository) FindByClientID(clientID string, tenantID int64) (*Cli
 	return &client, nil
 }
 
-func (r *clientRepository) FindAllByTenantID(tenantID int64) ([]Client, error) {
+func (r *clientRepository) FindAllByTenantID(ctx context.Context, tenantID int64) ([]Client, error) {
 	var clients []Client
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Scopes(database.TenantScopeOn("clients", tenantID)).
 		Find(&clients).Error
 	return clients, err
@@ -197,9 +197,9 @@ func (r *clientRepository) FindAllByTenantID(tenantID int64) ([]Client, error) {
 // FindSystem returns the active system client belonging to the system tenant
 // (is_system = true on both tenant and client). The seeded system client is the
 // auth-console SPA used to bootstrap the management surface on port 8080.
-func (r *clientRepository) FindSystem() (*Client, error) {
+func (r *clientRepository) FindSystem(ctx context.Context) (*Client, error) {
 	var client Client
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id").
 		Where("clients.is_system = ? AND clients.status = ?", true, shared.StatusActive).
 		Where("clients.name = ?", shared.SystemClientNameAuthConsole).
@@ -222,16 +222,16 @@ func (r *clientRepository) FindSystem() (*Client, error) {
 // FindSystemByTenantIdentifier returns the active is_system client belonging
 // to the tenant identified by its name (the DNS slug). This is used when the
 // API consumer provides a tenant_id (tenant name) instead of a client_id.
-func (r *clientRepository) FindSystemByTenantIdentifier(tenantIdentifier string) (*Client, error) {
-	return r.FindSystemByTenantIdentifierAndName(tenantIdentifier, shared.SystemClientNameAuthConsole)
+func (r *clientRepository) FindSystemByTenantIdentifier(ctx context.Context, tenantIdentifier string) (*Client, error) {
+	return r.FindSystemByTenantIdentifierAndName(ctx, tenantIdentifier, shared.SystemClientNameAuthConsole)
 }
 
 // FindSystemByTenantIdentifierAndName returns the named active is_system client
 // belonging to the tenant identified by its name (the DNS slug). The
 // tenantIdentifier argument now carries the tenant name.
-func (r *clientRepository) FindSystemByTenantIdentifierAndName(tenantIdentifier, name string) (*Client, error) {
+func (r *clientRepository) FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error) {
 	var client Client
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id").
 		Where("clients.is_system = ? AND clients.status = ?", true, shared.StatusActive).
 		Where("clients.name = ?", name).
@@ -253,9 +253,9 @@ func (r *clientRepository) FindSystemByTenantIdentifierAndName(tenantIdentifier,
 
 // FindByNameAndTenantID returns the client with the given name within the
 // tenant, regardless of which identity provider it is attached to.
-func (r *clientRepository) FindByNameAndTenantID(name string, tenantID int64) (*Client, error) {
+func (r *clientRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Client, error) {
 	var client Client
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("name = ?", name).Scopes(database.TenantScope(tenantID)).
 		Preload("Tenant").
 		// Callers create user identities against this client, and an identity
@@ -274,9 +274,9 @@ func (r *clientRepository) FindByNameAndTenantID(name string, tenantID int64) (*
 	return &client, nil
 }
 
-func (r *clientRepository) FindDefaultByTenantID(tenantID int64) (*Client, error) {
+func (r *clientRepository) FindDefaultByTenantID(ctx context.Context, tenantID int64) (*Client, error) {
 	var client Client
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("is_default = true AND status = ?", shared.StatusActive).Scopes(database.TenantScope(tenantID)).
 		Preload("Tenant").
 		Preload("ConnectedProviders", "enabled = ?", true).
@@ -294,8 +294,8 @@ func (r *clientRepository) FindDefaultByTenantID(tenantID int64) (*Client, error
 	return &client, nil
 }
 
-func (r *clientRepository) FindPaginated(filter ClientRepositoryGetFilter) (*PaginationResult[Client], error) {
-	query := r.DB().Model(&Client{}).Scopes(database.TenantScopeOn("clients", filter.TenantID))
+func (r *clientRepository) FindPaginated(ctx context.Context, filter ClientRepositoryGetFilter) (*PaginationResult[Client], error) {
+	query := r.DB().WithContext(ctx).Model(&Client{}).Scopes(database.TenantScopeOn("clients", filter.TenantID))
 
 	// Filters with LIKE
 	query = database.ApplyILike(query, "clients.name", filter.Name)
@@ -334,16 +334,16 @@ func (r *clientRepository) FindPaginated(filter ClientRepositoryGetFilter) (*Pag
 	return database.PaginateQuery[Client](query, filter.Page, filter.Limit)
 }
 
-func (r *clientRepository) SetStatusByUUID(clientUUID uuid.UUID, tenantID int64, status string) error {
-	return r.DB().Model(&Client{}).
+func (r *clientRepository) SetStatusByUUID(ctx context.Context, clientUUID uuid.UUID, tenantID int64, status string) error {
+	return r.DB().WithContext(ctx).Model(&Client{}).
 		Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
 
-func (r *clientRepository) FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error) {
+func (r *clientRepository) FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*Client, error) {
 	var client Client
 
-	query := r.DB().
+	query := r.DB().WithContext(ctx).
 		Where("clients.identifier = ?", clientID).
 		Where("clients.status = ?", shared.StatusActive).
 		Preload("Tenant").
@@ -369,8 +369,8 @@ func (r *clientRepository) FindByClientIDAndIdentityProvider(clientID, identityP
 	return &client, nil
 }
 
-func (r *clientRepository) DeleteByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) error {
-	result := r.DB().Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).Delete(&Client{})
+func (r *clientRepository) DeleteByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) error {
+	result := r.DB().WithContext(ctx).Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).Delete(&Client{})
 	if result.Error != nil {
 		return result.Error
 	}

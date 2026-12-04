@@ -77,22 +77,22 @@ func TestGrantAuthority_ActorAndRolePermissions(t *testing.T) {
 	}
 
 	t.Run("actor holds only active permissions of active, live roles in this tenant (cases 7, 9)", func(t *testing.T) {
-		got, err := repo.ActorPermissions(a.user, a.tenant)
+		got, err := repo.ActorPermissions(context.Background(), a.user, a.tenant)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"held:read", "other-api:write"}, names(got))
 	})
 
 	t.Run("a permission held only in another tenant does not count here (case 8)", func(t *testing.T) {
-		got, err := repo.ActorPermissions(b.user, a.tenant)
+		got, err := repo.ActorPermissions(context.Background(), b.user, a.tenant)
 		require.NoError(t, err)
 		assert.Empty(t, got)
-		got, err = repo.ActorPermissions(b.user, b.tenant)
+		got, err = repo.ActorPermissions(context.Background(), b.user, b.tenant)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"b-only:admin"}, names(got), "control: it does count in its own tenant")
 	})
 
 	t.Run("a role confers every live permission, across APIs and parked ones included (case 10)", func(t *testing.T) {
-		got, err := repo.RolePermissions(r1)
+		got, err := repo.RolePermissions(context.Background(), r1)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"held:read", "other-api:write", "parked:write"}, names(got),
 			"an inactive permission is still attached and must count; only a deleted one is gone")

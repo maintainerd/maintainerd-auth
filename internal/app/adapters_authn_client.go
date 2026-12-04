@@ -68,57 +68,57 @@ func (a *authnClientRepoAdapter) Paginate(c map[string]any, page, limit int, p .
 }
 
 func (a *authnClientRepoAdapter) FindSystem() (*authn.Client, error) {
-	r, err := a.repo.FindSystem()
+	r, err := a.repo.FindSystem(context.TODO())
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByIdentifier(identifier string) (*authn.Client, error) {
-	r, err := a.repo.FindByIdentifier(identifier)
+	r, err := a.repo.FindByIdentifier(context.TODO(), identifier)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindSystemByTenantIdentifier(tenantIdentifier string) (*authn.Client, error) {
-	r, err := a.repo.FindSystemByTenantIdentifier(tenantIdentifier)
+	r, err := a.repo.FindSystemByTenantIdentifier(context.TODO(), tenantIdentifier)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindSystemByTenantIdentifierAndName(tenantIdentifier, name string) (*authn.Client, error) {
-	r, err := a.repo.FindSystemByTenantIdentifierAndName(tenantIdentifier, name)
+	r, err := a.repo.FindSystemByTenantIdentifierAndName(context.TODO(), tenantIdentifier, name)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByClientIDAndIdentityProvider(clientID, providerID string) (*authn.Client, error) {
-	r, err := a.repo.FindByClientIDAndIdentityProvider(clientID, providerID)
+	r, err := a.repo.FindByClientIDAndIdentityProvider(context.TODO(), clientID, providerID)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64) (*authn.Client, error) {
-	r, err := a.repo.FindByUUIDAndTenantID(id, tenantID)
+	r, err := a.repo.FindByUUIDAndTenantID(context.TODO(), id, tenantID)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByNameAndIdentityProvider(name string, ipID, tenantID int64) (*authn.Client, error) {
-	r, err := a.repo.FindByNameAndIdentityProvider(name, ipID, tenantID)
+	r, err := a.repo.FindByNameAndIdentityProvider(context.TODO(), name, ipID, tenantID)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByNameAndTenantID(name string, tenantID int64) (*authn.Client, error) {
-	r, err := a.repo.FindByNameAndTenantID(name, tenantID)
+	r, err := a.repo.FindByNameAndTenantID(context.TODO(), name, tenantID)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByClientID(clientID string, tenantID int64) (*authn.Client, error) {
-	r, err := a.repo.FindByClientID(clientID, tenantID)
+	r, err := a.repo.FindByClientID(context.TODO(), clientID, tenantID)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindAllByTenantID(tenantID int64) ([]authn.Client, error) {
-	r, err := a.repo.FindAllByTenantID(tenantID)
+	r, err := a.repo.FindAllByTenantID(context.TODO(), tenantID)
 	return mapAuthnClients(r), err
 }
 
 func (a *authnClientRepoAdapter) FindDefaultByTenantID(tenantID int64) (*authn.Client, error) {
-	r, err := a.repo.FindDefaultByTenantID(tenantID)
+	r, err := a.repo.FindDefaultByTenantID(context.TODO(), tenantID)
 	return toAuthnClient(r), err
 }
 
@@ -130,7 +130,7 @@ func (a *authnClientRepoAdapter) FindPaginated(f authn.ClientRepositoryGetFilter
 	if f.Status != nil {
 		cf.Status = []string{*f.Status}
 	}
-	r, err := a.repo.FindPaginated(cf)
+	r, err := a.repo.FindPaginated(context.TODO(), cf)
 	if err != nil || r == nil {
 		return nil, err
 	}
@@ -138,9 +138,9 @@ func (a *authnClientRepoAdapter) FindPaginated(f authn.ClientRepositoryGetFilter
 }
 
 func (a *authnClientRepoAdapter) SetStatusByUUID(id uuid.UUID, tenantID int64, status string) error {
-	return a.repo.SetStatusByUUID(id, tenantID, status)
+	return a.repo.SetStatusByUUID(context.TODO(), id, tenantID, status)
 }
 
 func (a *authnClientRepoAdapter) DeleteByUUIDAndTenantID(id uuid.UUID, tenantID int64) error {
-	return a.repo.DeleteByUUIDAndTenantID(id, tenantID)
+	return a.repo.DeleteByUUIDAndTenantID(context.TODO(), id, tenantID)
 }

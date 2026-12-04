@@ -128,7 +128,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 			return apperror.NewValidation(fmt.Sprintf("service %q is not registered; call RegisterControlService first so the control policy exists to bind to", serviceName))
 		}
 
-		existing, err := txClientRepo.FindByNameAndTenantID(name, sysTenant.TenantID)
+		existing, err := txClientRepo.FindByNameAndTenantID(ctx, name, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -579,7 +579,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txClientURIRepo := s.clientURIRepo.WithTx(tx)
 
-		record, err := txClientRepo.FindByNameAndTenantID(name, sysTenant.TenantID)
+		record, err := txClientRepo.FindByNameAndTenantID(ctx, name, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -669,7 +669,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 			{corsOrigins, shared.ClientURITypeCORSOrigin, nil},
 		} {
 			for _, uri := range spec.uris {
-				existing, err := txClientURIRepo.FindByURIAndType(uri, spec.uriType, record.ClientID, sysTenant.TenantID)
+				existing, err := txClientURIRepo.FindByURIAndType(ctx, uri, spec.uriType, record.ClientID, sysTenant.TenantID)
 				if err != nil {
 					return err
 				}

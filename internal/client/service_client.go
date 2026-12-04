@@ -219,7 +219,7 @@ type ClientPublicServiceDataResult struct {
 }
 
 func (s *clientService) GetPublicByIdentifier(ctx context.Context, identifier string) (*ClientPublicServiceDataResult, error) {
-	client, err := s.clientRepo.FindByIdentifier(strings.TrimSpace(identifier))
+	client, err := s.clientRepo.FindByIdentifier(ctx, strings.TrimSpace(identifier))
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +238,7 @@ func (s *clientService) GetPublicByIdentifier(ctx context.Context, identifier st
 }
 
 func (s *clientService) GetPublicConsoleByTenantIdentifier(ctx context.Context, tenantIdentifier string) (*ClientPublicServiceDataResult, error) {
-	client, err := s.clientRepo.FindSystemByTenantIdentifierAndName(
+	client, err := s.clientRepo.FindSystemByTenantIdentifierAndName(ctx,
 		strings.TrimSpace(tenantIdentifier),
 		shared.SystemClientNameAuthConsole,
 	)
@@ -264,7 +264,7 @@ func (s *clientService) GetPublicConsoleByTenantIdentifier(ctx context.Context, 
 // so the domain-bootstrap endpoint can advertise the correct per-surface client:
 // console → auth-console, identity → auth-identity.
 func (s *clientService) GetPublicIdentityByTenantIdentifier(ctx context.Context, tenantIdentifier string) (*ClientPublicServiceDataResult, error) {
-	client, err := s.clientRepo.FindSystemByTenantIdentifierAndName(
+	client, err := s.clientRepo.FindSystemByTenantIdentifierAndName(ctx,
 		strings.TrimSpace(tenantIdentifier),
 		shared.SystemClientNameAuthIdentity,
 	)
@@ -289,12 +289,12 @@ func (s *clientService) GetPublicIdentityByTenantIdentifier(ctx context.Context,
 // first-party management client (the auth-console system client). The internal
 // management API uses this to reject tokens minted for any other client, even
 // when their subject holds the required permissions.
-func (s *clientService) IsManagementClient(_ context.Context, clientIdentifier string) bool {
+func (s *clientService) IsManagementClient(ctx context.Context, clientIdentifier string) bool {
 	id := strings.TrimSpace(clientIdentifier)
 	if id == "" {
 		return false
 	}
-	c, err := s.clientRepo.FindByIdentifier(id)
+	c, err := s.clientRepo.FindByIdentifier(ctx, id)
 	if err != nil || c == nil {
 		return false
 	}
@@ -338,12 +338,12 @@ func (s *clientService) IsManagementClient(_ context.Context, clientIdentifier s
 //
 // Never derived from anything the caller supplies: the domain is read from the
 // stored client record, and the deployment's own hostname from verified config.
-func (s *clientService) IsFirstPartyClient(_ context.Context, clientIdentifier string) bool {
+func (s *clientService) IsFirstPartyClient(ctx context.Context, clientIdentifier string) bool {
 	id := strings.TrimSpace(clientIdentifier)
 	if id == "" {
 		return false
 	}
-	c, err := s.clientRepo.FindByIdentifier(id)
+	c, err := s.clientRepo.FindByIdentifier(ctx, id)
 	if err != nil || c == nil {
 		// Fail closed: an unresolvable client is not first-party.
 		return false
@@ -360,7 +360,7 @@ func (s *clientService) IsFirstPartyClient(_ context.Context, clientIdentifier s
 	// point. It is first-party only when it has redirect URIs and every one of
 	// them is same-site too — a same-site domain with a partner.example callback
 	// is a third party.
-	redirects, err := s.clientURIRepo.FindByClientIDAndType(c.ClientID, shared.ClientURITypeRedirect, c.TenantID)
+	redirects, err := s.clientURIRepo.FindByClientIDAndType(ctx, c.ClientID, shared.ClientURITypeRedirect, c.TenantID)
 	if err != nil || len(redirects) == 0 {
 		return false
 	}
@@ -402,7 +402,7 @@ func generateUniqueClientIdentifier(repo ClientRepository) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		taken, err := repo.ExistsByIdentifier(candidate)
+		taken, err := repo.ExistsByIdentifier(context.TODO(), candidate)
 		if err != nil {
 			return "", err
 		}
@@ -539,7 +539,7 @@ func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) 
 		SortOrder:          filter.SortOrder,
 	}
 
-	result, err := s.clientRepo.FindPaginated(queryFilter)
+	result, err := s.clientRepo.FindPaginated(ctx, queryFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch clients")
@@ -563,14 +563,14 @@ func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) 
 }
 
 func (s *clientService) GetByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) (*ClientServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "client.get")
+	ctx, span := tracer.Start(ctx, "client.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	Client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+	Client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch client")
@@ -586,14 +586,14 @@ func (s *clientService) GetByUUID(ctx context.Context, ClientUUID uuid.UUID, ten
 }
 
 func (s *clientService) GetConfigByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) (datatypes.JSON, error) {
-	_, span := tracer.Start(ctx, "client.getConfig")
+	ctx, span := tracer.Start(ctx, "client.getConfig")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	Client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+	Client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch client")
@@ -687,7 +687,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		}
 		boundServiceID := boundServiceIDOf(bound)
 
-		existingClient, err := txClientRepo.FindByNameAndTenantID(name, tenantID)
+		existingClient, err := txClientRepo.FindByNameAndTenantID(ctx, name, tenantID)
 		if err != nil {
 			return err
 		}
@@ -958,7 +958,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(clientUUID, tenantID)
+		client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ctx, clientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -1122,7 +1122,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Get auth client
-		Client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -1183,7 +1183,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 
 		// Check if auth client already exist
 		if Client.Name != name {
-			existingClient, err := txClientRepo.FindByNameAndTenantID(name, tenantID)
+			existingClient, err := txClientRepo.FindByNameAndTenantID(ctx, name, tenantID)
 			if err != nil {
 				return err
 			}
@@ -1330,7 +1330,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Get auth client
-		Client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -1415,7 +1415,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Get auth client
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -1527,7 +1527,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Find the auth client by UUID and tenant
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
@@ -1568,7 +1568,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Find the auth client updated with the new URI
-		ClientCreated, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		ClientCreated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || ClientCreated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -1650,7 +1650,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Find the auth client by UUID and tenant
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
@@ -1674,7 +1674,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Find the URI entry by UUID and tenant
-		existingURI, err := txURIRepo.FindByUUIDAndTenantID(ClientURIUUID.String(), tenantID)
+		existingURI, err := txURIRepo.FindByUUIDAndTenantID(ctx, ClientURIUUID.String(), tenantID)
 		if err != nil || existingURI == nil {
 			return apperror.NewNotFoundWithReason("URI not found or access denied")
 		}
@@ -1699,7 +1699,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Find the auth client updated with the new URI
-		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -1747,7 +1747,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Find the auth client by UUID and tenant
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
@@ -1775,7 +1775,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Find the URI entry by UUID and tenant
-		existingURI, err := txURIRepo.FindByUUIDAndTenantID(ClientURIUUID.String(), tenantID)
+		existingURI, err := txURIRepo.FindByUUIDAndTenantID(ctx, ClientURIUUID.String(), tenantID)
 		if err != nil || existingURI == nil {
 			return apperror.NewNotFoundWithReason("URI not found or access denied")
 		}
@@ -1786,7 +1786,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Delete the entry
-		if err := txURIRepo.DeleteByUUIDAndTenantID(ClientURIUUID.String(), tenantID); err != nil {
+		if err := txURIRepo.DeleteByUUIDAndTenantID(ctx, ClientURIUUID.String(), tenantID); err != nil {
 			return err
 		}
 
@@ -1842,7 +1842,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 		txURIRepo := s.clientURIRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || client == nil || client.TenantID != tenantID {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
@@ -1877,12 +1877,12 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 				keep[uri] = true
 			}
 
-			existing, err := txURIRepo.FindByClientIDAndType(client.ClientID, uriType, tenantID)
+			existing, err := txURIRepo.FindByClientIDAndType(ctx, client.ClientID, uriType, tenantID)
 			if err != nil {
 				return err
 			}
 			if uriType == shared.ClientURITypeCORSOrigin {
-				legacy, err := txURIRepo.FindByClientIDAndType(client.ClientID, shared.ClientURITypeOrigin, tenantID)
+				legacy, err := txURIRepo.FindByClientIDAndType(ctx, client.ClientID, shared.ClientURITypeOrigin, tenantID)
 				if err != nil {
 					return err
 				}
@@ -1893,7 +1893,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 					delete(keep, row.URI) // already present: keep the row and its id
 					continue
 				}
-				if err := txURIRepo.DeleteByUUIDAndTenantID(row.ClientURIUUID.String(), tenantID); err != nil {
+				if err := txURIRepo.DeleteByUUIDAndTenantID(ctx, row.ClientURIUUID.String(), tenantID); err != nil {
 					return err
 				}
 			}
@@ -1908,7 +1908,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 			}
 		}
 
-		updatedClient, err = txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		updatedClient, err = txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || updatedClient == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -1937,14 +1937,14 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 
 // GetConnections returns the identity provider connections enabled on a client.
 func (s *clientService) GetConnections(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientIdentityProviderServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "client.getConnections")
+	ctx, span := tracer.Start(ctx, "client.getConnections")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	Client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+	Client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to load auth client")
@@ -1984,7 +1984,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		txIDPRepo := s.idpRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
@@ -2014,7 +2014,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		}
 		providerName = identityProvider.Name
 
-		existing, err := txConnectionRepo.FindByClientAndProvider(Client.ClientID, identityProvider.IdentityProviderID)
+		existing, err := txConnectionRepo.FindByClientAndProvider(ctx, Client.ClientID, identityProvider.IdentityProviderID)
 		if err != nil {
 			return err
 		}
@@ -2026,7 +2026,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			if err := s.assertSystemClientKeepsBuiltInDefault(tx, Client, 0); err != nil {
 				return err
 			}
-			if err := txConnectionRepo.UnsetDefaultForClient(Client.ClientID, 0); err != nil {
+			if err := txConnectionRepo.UnsetDefaultForClient(ctx, Client.ClientID, 0); err != nil {
 				return err
 			}
 		}
@@ -2045,7 +2045,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			return err
 		}
 
-		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -2092,7 +2092,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 		txConnectionRepo := s.clientIdentityProviderRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
@@ -2113,7 +2113,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
 
-		connection, err := txConnectionRepo.FindByUUIDAndTenantID(connectionUUID.String(), tenantID)
+		connection, err := txConnectionRepo.FindByUUIDAndTenantID(ctx, connectionUUID.String(), tenantID)
 		if err != nil || connection == nil {
 			return apperror.NewNotFoundWithReason("identity provider connection not found or access denied")
 		}
@@ -2147,7 +2147,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			if err := s.assertSystemClientKeepsBuiltInDefault(tx, Client, connection.ClientIdentityProviderID); err != nil {
 				return err
 			}
-			if err := txConnectionRepo.UnsetDefaultForClient(Client.ClientID, connection.ClientIdentityProviderID); err != nil {
+			if err := txConnectionRepo.UnsetDefaultForClient(ctx, Client.ClientID, connection.ClientIdentityProviderID); err != nil {
 				return err
 			}
 		}
@@ -2163,7 +2163,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			return err
 		}
 
-		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -2212,7 +2212,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 		txConnectionRepo := s.clientIdentityProviderRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
@@ -2233,7 +2233,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
 
-		connection, err := txConnectionRepo.FindByUUIDAndTenantID(connectionUUID.String(), tenantID)
+		connection, err := txConnectionRepo.FindByUUIDAndTenantID(ctx, connectionUUID.String(), tenantID)
 		if err != nil || connection == nil {
 			return apperror.NewNotFoundWithReason("identity provider connection not found or access denied")
 		}
@@ -2246,11 +2246,11 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 			return err
 		}
 
-		if err := txConnectionRepo.DeleteByUUIDAndTenantID(connectionUUID.String(), tenantID); err != nil {
+		if err := txConnectionRepo.DeleteByUUIDAndTenantID(ctx, connectionUUID.String(), tenantID); err != nil {
 			return err
 		}
 
-		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -2380,14 +2380,14 @@ func ToClientServiceDataResult(Client *Client) *ClientServiceDataResult {
 
 // Get APIs assigned to auth client
 func (s *clientService) GetClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID) ([]ClientAPIServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "client.getAPIs")
+	ctx, span := tracer.Start(ctx, "client.getAPIs")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch client")
@@ -2399,7 +2399,7 @@ func (s *clientService) GetClientAPIs(ctx context.Context, tenantID int64, Clien
 	}
 
 	// Get auth client APIs from repository
-	ClientAPIs, err := s.clientAPIRepo.FindByClientUUID(ClientUUID)
+	ClientAPIs, err := s.clientAPIRepo.FindByClientUUID(ctx, ClientUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch client apis")
@@ -2459,7 +2459,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 			return err
 		}
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -2482,7 +2482,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 			}
 
 			// Check if relationship already exists
-			existing, err := txClientAPIRepo.FindByClientAndAPI(Client.ClientID, api.APIID)
+			existing, err := txClientAPIRepo.FindByClientAndAPI(ctx, Client.ClientID, api.APIID)
 			if err != nil {
 				return err
 			}
@@ -2536,7 +2536,7 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 			return err
 		}
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -2545,7 +2545,7 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 		}
 
 		// Remove the API relationship (this will cascade delete permissions)
-		err = txClientAPIRepo.RemoveByClientUUIDAndAPIUUID(ClientUUID, apiUUID)
+		err = txClientAPIRepo.RemoveByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
 		if err != nil {
 			return err
 		}
@@ -2563,7 +2563,7 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 
 // Get permissions for a specific API assigned to auth client
 func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "client.getAPIPermissions")
+	ctx, span := tracer.Start(ctx, "client.getAPIPermissions")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("client.uuid", ClientUUID.String()),
@@ -2574,7 +2574,7 @@ func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID in
 	// Resolve the client in the caller's tenant first: the unscoped pair lookup
 	// ran first and answered differently for another tenant's client than for a
 	// missing one, an existence oracle (MTN-020).
-	Client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+	Client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch client")
@@ -2586,7 +2586,7 @@ func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID in
 	}
 
 	// Get auth client API relationship
-	ClientAPI, err := s.clientAPIRepo.FindByClientUUIDAndAPIUUID(ClientUUID, apiUUID)
+	ClientAPI, err := s.clientAPIRepo.FindByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch client api relationship")
@@ -2597,7 +2597,7 @@ func (s *clientService) GetClientAPIPermissions(ctx context.Context, tenantID in
 		return nil, apperror.NewNotFoundWithReason("auth client API relationship not found")
 	}
 	// Get permissions for this auth client API
-	ClientPermissions, err := s.clientPermissionRepo.FindByClientAPIID(ClientAPI.ClientAPIID)
+	ClientPermissions, err := s.clientPermissionRepo.FindByClientAPIID(ctx, ClientAPI.ClientAPIID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch permissions")
@@ -2635,7 +2635,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 			return err
 		}
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -2644,7 +2644,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		}
 
 		// Get auth client API relationship
-		ClientAPI, err := txClientAPIRepo.FindByClientUUIDAndAPIUUID(ClientUUID, apiUUID)
+		ClientAPI, err := txClientAPIRepo.FindByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
 		if err != nil {
 			return err
 		}
@@ -2675,7 +2675,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 			}
 
 			// Check if relationship already exists
-			existing, err := txClientPermissionRepo.FindByClientAPIAndPermission(ClientAPI.ClientAPIID, permission.PermissionID)
+			existing, err := txClientPermissionRepo.FindByClientAPIAndPermission(ctx, ClientAPI.ClientAPIID, permission.PermissionID)
 			if err != nil {
 				return err
 			}
@@ -2740,7 +2740,7 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 			return err
 		}
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -2749,7 +2749,7 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		}
 
 		// Get auth client API relationship
-		ClientAPI, err := txClientAPIRepo.FindByClientUUIDAndAPIUUID(ClientUUID, apiUUID)
+		ClientAPI, err := txClientAPIRepo.FindByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
 		if err != nil {
 			return err
 		}
@@ -2773,7 +2773,7 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		}
 
 		// Remove the permission relationship
-		err = txClientPermissionRepo.RemoveByClientAPIAndPermission(ClientAPI.ClientAPIID, permission.PermissionID)
+		err = txClientPermissionRepo.RemoveByClientAPIAndPermission(ctx, ClientAPI.ClientAPIID, permission.PermissionID)
 		if err != nil {
 			return err
 		}
@@ -2906,7 +2906,7 @@ func (s *clientService) actorPermissions(tx *gorm.DB, actorUserID, tenantID int6
 	if s.grantAuthorityRepo == nil {
 		return nil, apperror.NewInternal("could not resolve the acting user's permissions", nil)
 	}
-	held, err := s.grantAuthorityRepo.WithTx(tx).ActorPermissions(actorUserID, tenantID)
+	held, err := s.grantAuthorityRepo.WithTx(tx).ActorPermissions(context.TODO(), actorUserID, tenantID)
 	if err != nil {
 		return nil, apperror.NewInternal("could not resolve the acting user's permissions", err)
 	}
@@ -2936,7 +2936,7 @@ func (s *clientService) assertServiceBindingWithinActorAuthority(tx *gorm.DB, ac
 	if s.grantAuthorityRepo == nil {
 		return apperror.NewInternal("could not resolve the permissions this service grants", nil)
 	}
-	docs, err := s.grantAuthorityRepo.WithTx(tx).ServicePolicyDocuments(bound.ServiceID)
+	docs, err := s.grantAuthorityRepo.WithTx(tx).ServicePolicyDocuments(context.TODO(), bound.ServiceID)
 	if err != nil {
 		// Fail CLOSED: an unreadable bundle must not be treated as an empty one.
 		return apperror.NewInternal("could not resolve the permissions this service grants", err)
@@ -2981,7 +2981,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 	// 404, not 403: a distinct "belongs to another tenant" answer confirms the UUID
 	// exists, which turns these endpoints into an existence oracle across tenants.
 	// Every other client mutation already answers "not found or access denied".
-	client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil || client == nil {
 		return nil, apperror.NewNotFoundWithReason("client not found or access denied")
 	}
@@ -2996,7 +2996,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 	if s.grantAuthorityRepo == nil {
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", nil)
 	}
-	conferred, err := s.grantAuthorityRepo.RolePermissions(role.RoleID)
+	conferred, err := s.grantAuthorityRepo.RolePermissions(ctx, role.RoleID)
 	if err != nil {
 		// Fail CLOSED: an unreadable role must not be treated as an empty one.
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", err)
@@ -3005,7 +3005,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		return nil, err
 	}
 
-	return s.clientRoleRepo.AssignRole(client.ClientID, role.RoleID, &actorID)
+	return s.clientRoleRepo.AssignRole(ctx, client.ClientID, role.RoleID, &actorID)
 }
 
 func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
@@ -3013,7 +3013,7 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 		return err
 	}
 
-	client, err := s.clientRepo.FindByUUIDAndTenantID(ClientUUID, tenantID)
+	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil || client == nil {
 		return apperror.NewNotFoundWithReason("client not found or access denied")
 	}
@@ -3025,7 +3025,7 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 		return apperror.NewNotFoundWithReason("role not found or access denied")
 	}
 
-	return s.clientRoleRepo.RemoveRole(client.ClientID, role.RoleID)
+	return s.clientRoleRepo.RemoveRole(ctx, client.ClientID, role.RoleID)
 }
 
 func (s *clientService) ListClientRoles(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientRole, error) {
@@ -3035,7 +3035,7 @@ func (s *clientService) ListClientRoles(ctx context.Context, ClientUUID uuid.UUI
 		return nil, apperror.NewNotFound("client not found")
 	}
 
-	return s.clientRoleRepo.ListRoles(client.ClientID)
+	return s.clientRoleRepo.ListRoles(ctx, client.ClientID)
 }
 
 // firstCacheInvalidator unwraps the optional variadic invalidator.
@@ -3053,12 +3053,12 @@ func firstCacheInvalidator(in []cache.Invalidator) cache.Invalidator {
 // an ordinary bearer token. It deliberately does NOT distinguish "no binding"
 // from "client not found": an unresolvable client is not bound to anything, and
 // the caller's own authentication already established that the token is valid.
-func (s *clientService) BoundCertThumbprint(_ context.Context, clientIdentifier string) string {
+func (s *clientService) BoundCertThumbprint(ctx context.Context, clientIdentifier string) string {
 	id := strings.TrimSpace(clientIdentifier)
 	if id == "" {
 		return ""
 	}
-	c, err := s.clientRepo.FindByIdentifier(id)
+	c, err := s.clientRepo.FindByIdentifier(ctx, id)
 	if err != nil || c == nil || c.MTLSBoundCertThumbprint == nil {
 		return ""
 	}

@@ -1,6 +1,8 @@
 package client
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -8,9 +10,9 @@ import (
 type ClientRoleRepository interface {
 	BaseRepositoryMethods[ClientRole]
 	WithTx(tx *gorm.DB) ClientRoleRepository
-	AssignRole(clientID int64, roleID int64, createdBy *int64) (*ClientRole, error)
-	RemoveRole(clientID int64, roleID int64) error
-	ListRoles(clientID int64) ([]ClientRole, error)
+	AssignRole(ctx context.Context, clientID int64, roleID int64, createdBy *int64) (*ClientRole, error)
+	RemoveRole(ctx context.Context, clientID int64, roleID int64) error
+	ListRoles(ctx context.Context, clientID int64) ([]ClientRole, error)
 }
 
 type clientRoleRepository struct {
@@ -29,27 +31,27 @@ func (r *clientRoleRepository) WithTx(tx *gorm.DB) ClientRoleRepository {
 	}
 }
 
-func (r *clientRoleRepository) AssignRole(clientID int64, roleID int64, createdBy *int64) (*ClientRole, error) {
+func (r *clientRoleRepository) AssignRole(ctx context.Context, clientID int64, roleID int64, createdBy *int64) (*ClientRole, error) {
 	cr := &ClientRole{
 		ClientID:  clientID,
 		RoleID:    roleID,
 		CreatedBy: createdBy,
 	}
-	if err := r.DB().Create(cr).Error; err != nil {
+	if err := r.DB().WithContext(ctx).Create(cr).Error; err != nil {
 		return nil, err
 	}
 	return cr, nil
 }
 
-func (r *clientRoleRepository) RemoveRole(clientID int64, roleID int64) error {
-	return r.DB().
+func (r *clientRoleRepository) RemoveRole(ctx context.Context, clientID int64, roleID int64) error {
+	return r.DB().WithContext(ctx).
 		Where("client_id = ? AND role_id = ?", clientID, roleID).
 		Delete(&ClientRole{}).Error
 }
 
-func (r *clientRoleRepository) ListRoles(clientID int64) ([]ClientRole, error) {
+func (r *clientRoleRepository) ListRoles(ctx context.Context, clientID int64) ([]ClientRole, error) {
 	var roles []ClientRole
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("client_id = ?", clientID).
 		Preload("Role").
 		Find(&roles).Error

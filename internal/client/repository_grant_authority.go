@@ -1,6 +1,8 @@
 package client
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
@@ -18,12 +20,12 @@ type GrantAuthorityRepository interface {
 	WithTx(tx *gorm.DB) GrantAuthorityRepository
 	// ActorPermissions returns the permission rows the acting user can actually
 	// exercise in a tenant right now.
-	ActorPermissions(userID, tenantID int64) ([]shared.PermissionRef, error)
+	ActorPermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error)
 	// RolePermissions returns the permission rows a role would confer.
-	RolePermissions(roleID int64) ([]shared.PermissionRef, error)
+	RolePermissions(ctx context.Context, roleID int64) ([]shared.PermissionRef, error)
 	// ServicePolicyDocuments returns the documents of every policy attached to a
 	// service: what binding a client to that service would confer.
-	ServicePolicyDocuments(serviceID int64) ([][]byte, error)
+	ServicePolicyDocuments(ctx context.Context, serviceID int64) ([][]byte, error)
 }
 
 type grantAuthorityRepository struct {
@@ -45,9 +47,9 @@ func (r *grantAuthorityRepository) WithTx(tx *gorm.DB) GrantAuthorityRepository 
 // context is filtered, so a soft-deleted or deactivated role or permission
 // cannot satisfy the escalation guard for an actor who can no longer exercise
 // it.
-func (r *grantAuthorityRepository) ActorPermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
+func (r *grantAuthorityRepository) ActorPermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
 	var held []shared.PermissionRef
-	err := r.db.
+	err := r.db.WithContext(ctx).
 		Table("user_roles").
 		Joins("JOIN roles ON roles.role_id = user_roles.role_id").
 		Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
@@ -70,9 +72,9 @@ func (r *grantAuthorityRepository) ActorPermissions(userID, tenantID int64) ([]s
 // actor smuggle tenant:delete onto a client inside a role while the permission
 // is parked inactive, then have someone reactivate it. Only a soft-deleted
 // permission is genuinely gone.
-func (r *grantAuthorityRepository) RolePermissions(roleID int64) ([]shared.PermissionRef, error) {
+func (r *grantAuthorityRepository) RolePermissions(ctx context.Context, roleID int64) ([]shared.PermissionRef, error) {
 	var conferred []shared.PermissionRef
-	err := r.db.
+	err := r.db.WithContext(ctx).
 		Table("role_permissions").
 		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
 		Where("role_permissions.role_id = ?", roleID).
@@ -86,9 +88,9 @@ func (r *grantAuthorityRepository) RolePermissions(roleID int64) ([]shared.Permi
 // reason RolePermissions ignores permissions.status: a parked policy is still
 // attached and reactivating it is a flip on another endpoint. Only a
 // soft-deleted policy is gone.
-func (r *grantAuthorityRepository) ServicePolicyDocuments(serviceID int64) ([][]byte, error) {
+func (r *grantAuthorityRepository) ServicePolicyDocuments(ctx context.Context, serviceID int64) ([][]byte, error) {
 	var docs []string
-	err := r.db.
+	err := r.db.WithContext(ctx).
 		Table("service_policies").
 		Joins("JOIN policies ON policies.policy_id = service_policies.policy_id").
 		Where("service_policies.service_id = ? AND policies.deleted_at IS NULL", serviceID).

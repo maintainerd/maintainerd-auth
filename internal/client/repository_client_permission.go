@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -10,9 +11,9 @@ import (
 type ClientPermissionRepository interface {
 	BaseRepositoryMethods[ClientPermission]
 	WithTx(tx *gorm.DB) ClientPermissionRepository
-	FindByClientAPIAndPermission(clientAPIID int64, permissionID int64) (*ClientPermission, error)
-	RemoveByClientAPIAndPermission(clientAPIID int64, permissionID int64) error
-	FindByClientAPIID(clientAPIID int64) ([]ClientPermission, error)
+	FindByClientAPIAndPermission(ctx context.Context, clientAPIID int64, permissionID int64) (*ClientPermission, error)
+	RemoveByClientAPIAndPermission(ctx context.Context, clientAPIID int64, permissionID int64) error
+	FindByClientAPIID(ctx context.Context, clientAPIID int64) ([]ClientPermission, error)
 }
 
 type clientPermissionRepository struct {
@@ -31,9 +32,9 @@ func (r *clientPermissionRepository) WithTx(tx *gorm.DB) ClientPermissionReposit
 	}
 }
 
-func (r *clientPermissionRepository) FindByClientAPIAndPermission(clientAPIID int64, permissionID int64) (*ClientPermission, error) {
+func (r *clientPermissionRepository) FindByClientAPIAndPermission(ctx context.Context, clientAPIID int64, permissionID int64) (*ClientPermission, error) {
 	var clientPermission ClientPermission
-	err := r.DB().Where("client_api_id = ? AND permission_id = ?", clientAPIID, permissionID).First(&clientPermission).Error
+	err := r.DB().WithContext(ctx).Where("client_api_id = ? AND permission_id = ?", clientAPIID, permissionID).First(&clientPermission).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -45,15 +46,15 @@ func (r *clientPermissionRepository) FindByClientAPIAndPermission(clientAPIID in
 	return &clientPermission, err
 }
 
-func (r *clientPermissionRepository) RemoveByClientAPIAndPermission(clientAPIID int64, permissionID int64) error {
-	return r.DB().
+func (r *clientPermissionRepository) RemoveByClientAPIAndPermission(ctx context.Context, clientAPIID int64, permissionID int64) error {
+	return r.DB().WithContext(ctx).
 		Where("client_api_id = ? AND permission_id = ?", clientAPIID, permissionID).
 		Unscoped().Delete(&ClientPermission{}).Error
 }
 
-func (r *clientPermissionRepository) FindByClientAPIID(clientAPIID int64) ([]ClientPermission, error) {
+func (r *clientPermissionRepository) FindByClientAPIID(ctx context.Context, clientAPIID int64) ([]ClientPermission, error) {
 	var permissions []ClientPermission
-	err := r.DB().Where("client_api_id = ?", clientAPIID).
+	err := r.DB().WithContext(ctx).Where("client_api_id = ?", clientAPIID).
 		Preload("Permission").
 		Find(&permissions).Error
 

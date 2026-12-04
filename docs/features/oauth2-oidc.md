@@ -101,7 +101,7 @@ The authorization code is a 32-byte random string; only its `HashAuthorizationCo
 
 `generateTokens` (`service_token.go:937`) → `internal/platform/jwt`:
 
-- **Access token** — JWT (RFC 9068 profile), **RS256 only**, `kid`-selected key. `aud` = the requested API (RFC 8707) or the client; `iss` = `TokenIssuer` (below). Real session `acr`/`amr`/`auth_time` are carried from the session row (never hardcoded pwd/acr=1); `sid` stamps the browser session so a single-session logout is possible. `token_type` becomes `"DPoP"` and a `cnf.jkt` is bound when a DPoP proof was presented; otherwise `"Bearer"`.
+- **Access token** — JWT (RFC 9068 profile), **RS256 only**, `kid`-selected key. `aud` = the requested API (RFC 8707) or the client; `iss` = `TokenIssuer` (below). Real session `acr`/`amr`/`auth_time` are carried from the session row (never hardcoded pwd/acr=1); `sid` stamps the browser session so a single-session logout is possible. `token_type` becomes `"DPoP"` and a `cnf.jkt` is bound when a DPoP proof was presented; otherwise `"Bearer"`. The JOSE header is `typ: at+jwt` (ID and refresh tokens are `JWT`, logout tokens `logout+jwt`), and `jwt.ValidateAccessTokenWithContext`, which every request-authentication path uses, refuses any other `typ` (TOK-008). What a resource server must check is in [integration.md §5](../integration.md#5-verify-tokens-in-your-api).
 - **ID token** — JWT RS256; `at_hash` binds it to the access token, `nonce` echoed, `auth_time`/`acr`/`amr`/`sid` set. Operator `claim_mappers`/`scope_claim_mappings` are merged but reserved names are stripped (`jwt.SanitizeClientClaimMappers`, `service_token.go:1188`).
 - Response headers: `Cache-Control: no-store`, `Pragma: no-cache` (`handler_token.go:277`).
 

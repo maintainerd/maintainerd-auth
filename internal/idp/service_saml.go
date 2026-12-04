@@ -48,7 +48,7 @@ const samlRelayNonceTTL = 15 * time.Minute
 // InitiateSAMLSSO looks up the SAML IdP, builds the SP, generates an
 // AuthnRequest, and returns the IdP redirect URL the browser should follow.
 func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiateInput) (*SAMLInitiateResult, error) {
-	idp, err := s.idpRepo.FindByIdentifier(in.ProviderIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, in.ProviderIdentifier)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
@@ -68,7 +68,7 @@ func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiate
 	// URIs before we ever start the flow. This is defense-in-depth: HandleSAMLResponse
 	// re-validates before appending the exchange code, but rejecting here fails fast
 	// and avoids issuing an AuthnRequest for an unregistered redirect target.
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(in.ClientID, idp.Identifier)
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, in.ClientID, idp.Identifier)
 	if err != nil || client == nil {
 		return nil, apperror.NewNotFound("client not found for this provider")
 	}
@@ -113,7 +113,7 @@ func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiate
 // would otherwise leak the one-time SAML exchange code to an attacker-controlled
 // URL. Reuses clientpkg.MatchClientRedirectURI rather than a looser local check.
 func (s *federationService) validateSAMLRedirectURI(clientID int64, redirectURI string) error {
-	uris, err := s.clientRepo.FindRedirectURIs(clientID)
+	uris, err := s.clientRepo.FindRedirectURIs(context.TODO(), clientID)
 	if err != nil {
 		return apperror.NewInternal("redirect URI lookup failed", err)
 	}
@@ -162,7 +162,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 		}, nil
 	}
 
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(rs.ClientID, idp.Identifier)
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, rs.ClientID, idp.Identifier)
 	if err != nil || client == nil {
 		return nil, apperror.NewNotFound("client not found for this provider")
 	}
@@ -181,7 +181,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 // validateSAMLResponse verifies the IdP's Response for the AuthnRequest the
 // RelayState names, burns the RelayState and returns the assertion.
 func (s *federationService) validateSAMLResponse(ctx context.Context, r *http.Request, rs *samlRelayState) (*IdentityProvider, *SAMLProviderConfig, *crewsaml.Assertion, error) {
-	idp, err := s.idpRepo.FindByIdentifier(rs.ProviderIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, rs.ProviderIdentifier)
 	if err != nil || idp == nil {
 		return nil, nil, nil, apperror.NewNotFound("identity provider not found")
 	}
@@ -239,7 +239,7 @@ func (s *federationService) samlIdentityMetadata(idp *IdentityProvider, cfg *SAM
 	// provisionUser can never silently merge on an unproven email; JIT creation of
 	// a brand-new user still works.
 	if email != "" {
-		allowed, domErr := s.emailDomainRepo.FindByProviderID(idp.IdentityProviderID)
+		allowed, domErr := s.emailDomainRepo.FindByProviderID(context.TODO(), idp.IdentityProviderID)
 		if domErr != nil {
 			return meta, apperror.NewInternal("email domain lookup failed", domErr)
 		}
@@ -260,7 +260,7 @@ func (s *federationService) finishSAMLSSO(ctx context.Context, idp *IdentityProv
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
+		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
@@ -360,7 +360,7 @@ func samlSessionIndex(a *crewsaml.Assertion) string {
 // an AuthnRequest whose RelayState carries the broker session's state, so the
 // ACS can finish at the OAuth broker callback (IDP-017).
 func (s *federationService) BrokerSAMLRequestURL(ctx context.Context, providerIdentifier, brokerState string) (string, error) {
-	idp, err := s.idpRepo.FindByIdentifier(providerIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil {
 		return "", apperror.NewNotFound("identity provider not found")
 	}
@@ -448,7 +448,7 @@ func (s *federationService) ExchangeSAMLCode(ctx context.Context, in SAMLExchang
 	if err := crypto.ValidatePKCEChallenge(in.CodeVerifier, grant.CodeChallenge, crypto.PKCEChallengeMethodS256); err != nil {
 		return nil, apperror.NewUnauthorized("invalid code_verifier")
 	}
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(grant.ClientID, grant.ProviderIdentifier)
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, grant.ClientID, grant.ProviderIdentifier)
 	if err != nil || client == nil {
 		return nil, apperror.NewNotFound("client not found for this provider")
 	}
@@ -465,7 +465,7 @@ func (s *federationService) ExchangeSAMLCode(ctx context.Context, in SAMLExchang
 
 // SAMLMetadata returns the SP metadata XML for the given provider identifier.
 func (s *federationService) SAMLMetadata(ctx context.Context, identifier string) ([]byte, error) {
-	idp, err := s.idpRepo.FindByIdentifier(identifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, identifier)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}

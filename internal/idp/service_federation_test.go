@@ -64,35 +64,35 @@ func (m *mockFederationUserIdentityRepo) WithTx(_ *gorm.DB) UserIdentityReposito
 	return m
 }
 
-func (m *mockFederationUserIdentityRepo) FindByUserID(userID int64) ([]UserIdentity, error) {
+func (m *mockFederationUserIdentityRepo) FindByUserID(_ context.Context, userID int64) ([]UserIdentity, error) {
 	if m.findByUserIDFn != nil {
 		return m.findByUserIDFn(userID)
 	}
 	return nil, nil
 }
 
-func (m *mockFederationUserIdentityRepo) FindByIdentityProviderAndSub(tenantID, idpID int64, sub string) (*UserIdentity, error) {
+func (m *mockFederationUserIdentityRepo) FindByIdentityProviderAndSub(_ context.Context, tenantID, idpID int64, sub string) (*UserIdentity, error) {
 	if m.findByIDPAndSubFn != nil {
 		return m.findByIDPAndSubFn(tenantID, idpID, sub)
 	}
 	return nil, nil
 }
 
-func (m *mockFederationUserIdentityRepo) FindByTenantAndSub(tenantID int64, sub string) (*UserIdentity, error) {
+func (m *mockFederationUserIdentityRepo) FindByTenantAndSub(_ context.Context, tenantID int64, sub string) (*UserIdentity, error) {
 	if m.findByTenantAndSubFn != nil {
 		return m.findByTenantAndSubFn(tenantID, sub)
 	}
 	return nil, nil
 }
 
-func (m *mockFederationUserIdentityRepo) FindByUserIDAndProvider(userID int64, provider string) (*UserIdentity, error) {
+func (m *mockFederationUserIdentityRepo) FindByUserIDAndProvider(_ context.Context, userID int64, provider string) (*UserIdentity, error) {
 	if m.findByUserIDAndProviderFn != nil {
 		return m.findByUserIDAndProviderFn(userID, provider)
 	}
 	return nil, nil
 }
 
-func (m *mockFederationUserIdentityRepo) FindByUserIDAndIdentityProviderID(userID int64, idpID int64) (*UserIdentity, error) {
+func (m *mockFederationUserIdentityRepo) FindByUserIDAndIdentityProviderID(_ context.Context, userID int64, idpID int64) (*UserIdentity, error) {
 	if m.findByUserIDAndIDPIDFn != nil {
 		return m.findByUserIDAndIDPIDFn(userID, idpID)
 	}
@@ -103,14 +103,14 @@ func (m *mockFederationUserIdentityRepo) FindByUserIDAndIdentityProviderID(userI
 // identity when a test does not care which one it is.
 const testClientSub = "client-sub"
 
-func (m *mockFederationUserIdentityRepo) FindByUserIDAndClientReachable(userID, clientID int64) (*UserIdentity, error) {
+func (m *mockFederationUserIdentityRepo) FindByUserIDAndClientReachable(_ context.Context, userID, clientID int64) (*UserIdentity, error) {
 	if m.findByUserIDAndClientReachableFn != nil {
 		return m.findByUserIDAndClientReachableFn(userID, clientID)
 	}
 	return &UserIdentity{UserID: userID, Sub: testClientSub}, nil
 }
 
-func (m *mockFederationUserIdentityRepo) DeleteByUserID(_ int64) error {
+func (m *mockFederationUserIdentityRepo) DeleteByUserID(_ context.Context, _ int64) error {
 	return nil
 }
 
@@ -128,7 +128,7 @@ func (m *mockFederationUserIdentityRepo) Create(_ context.Context, identity *Use
 	return identity, nil
 }
 
-func (m *mockFederationUserIdentityRepo) CreateByTenantProviderSubIfAbsent(identity *UserIdentity) (*UserIdentity, bool, error) {
+func (m *mockFederationUserIdentityRepo) CreateByTenantProviderSubIfAbsent(_ context.Context, identity *UserIdentity) (*UserIdentity, bool, error) {
 	if m.createIfAbsentFn != nil {
 		return m.createIfAbsentFn(identity)
 	}
@@ -1773,9 +1773,9 @@ func TestFederationService_ResolveExistingUserIdentity_DisambiguatesMaintainerd(
 		// Sanity: the two identities are distinct rows differing only by
 		// identity_provider_id / sub — resolving each id yields a different sub.
 		svc := newSvc()
-		sys, err := svc.userIdentityRepo.FindByUserIDAndIdentityProviderID(theUserID, systemIDPID)
+		sys, err := svc.userIdentityRepo.FindByUserIDAndIdentityProviderID(context.Background(), theUserID, systemIDPID)
 		require.NoError(t, err)
-		ext, err := svc.userIdentityRepo.FindByUserIDAndIdentityProviderID(theUserID, externalIDID)
+		ext, err := svc.userIdentityRepo.FindByUserIDAndIdentityProviderID(context.Background(), theUserID, externalIDID)
 		require.NoError(t, err)
 		assert.NotEqual(t, sys.Sub, ext.Sub)
 	})

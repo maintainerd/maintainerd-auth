@@ -355,7 +355,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 	span.SetAttributes(attribute.String("provider_identifier", req.ProviderIdentifier))
 
 	// 1. Look up the configured external IDP.
-	idp, err := s.idpRepo.FindByIdentifier(req.ProviderIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, req.ProviderIdentifier)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
@@ -418,7 +418,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 			return nil, apperror.NewNotFound("client not found for this provider")
 		}
 
-		found, lookupErr := s.clientRepo.FindByClientIDAndIdentityProvider(req.ClientID, req.ProviderIdentifier)
+		found, lookupErr := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, req.ClientID, req.ProviderIdentifier)
 		if lookupErr != nil {
 			return nil, apperror.NewInternal("client lookup failed", lookupErr)
 		}
@@ -435,7 +435,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 		// The connection must allow this client to exchange the provider's
 		// tokens, and a confidential client must prove it is that client
 		// (IDP-015, Keycloak's per-client token-exchange permission).
-		grant, grantErr := s.clientRepo.FindTokenExchangeGrant(req.ClientID, req.ProviderIdentifier)
+		grant, grantErr := s.clientRepo.FindTokenExchangeGrant(ctx, req.ClientID, req.ProviderIdentifier)
 		if grantErr != nil {
 			return nil, apperror.NewInternal("client lookup failed", grantErr)
 		}
@@ -459,7 +459,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, err := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
+		existing, err := txUserIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 		if err != nil {
 			return apperror.NewInternal("identity lookup failed", err)
 		}
@@ -585,7 +585,7 @@ func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID i
 		attribute.String("provider_identifier", req.ProviderIdentifier),
 	)
 
-	idp, err := s.idpRepo.FindByIdentifier(req.ProviderIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, req.ProviderIdentifier)
 	// Identifiers are global: without the tenant check a user could attach an
 	// identity at another tenant's provider and then sign in to that tenant
 	// (same guard as StartIdentityLink).
@@ -653,7 +653,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 	// Ensure this external identity isn't already claimed by another user.
 	// (tenant, sub) is the uniqueness key, so a row held by another user or by
 	// another provider in this tenant can never be this link.
-	existing, err := s.userIdentityRepo.FindByTenantAndSub(idp.TenantID, externalSub)
+	existing, err := s.userIdentityRepo.FindByTenantAndSub(ctx, idp.TenantID, externalSub)
 	if err != nil {
 		return nil, err
 	}
@@ -755,7 +755,7 @@ func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, id
 		attribute.String("identity.uuid", identityUUIDStr),
 	)
 
-	identities, err := s.userIdentityRepo.FindByUserID(userID)
+	identities, err := s.userIdentityRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return apperror.NewInternal("identity lookup failed", err)
 	}
@@ -866,7 +866,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 		return apperror.NewNotFound("user not found")
 	}
 
-	identities, err := s.userIdentityRepo.FindByUserID(target.UserID)
+	identities, err := s.userIdentityRepo.FindByUserID(ctx, target.UserID)
 	if err != nil {
 		return apperror.NewInternal("identity lookup failed", err)
 	}
@@ -925,7 +925,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 }
 
 func (s *federationService) GetUserIdentities(ctx context.Context, userID int64) ([]IdentityDTO, error) {
-	identities, err := s.userIdentityRepo.FindByUserID(userID)
+	identities, err := s.userIdentityRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, apperror.NewInternal("identity lookup failed", err)
 	}
@@ -953,7 +953,7 @@ func (s *federationService) homeRealmDiscovery(ctx context.Context, tenantID int
 
 	// Single indexed lookup on the child table (uq_idp_email_domain) replaces the
 	// former full-scan-and-JSON-parse over every provider in the tenant.
-	match, err := s.emailDomainRepo.FindByTenantAndDomain(tenantID, domain)
+	match, err := s.emailDomainRepo.FindByTenantAndDomain(ctx, tenantID, domain)
 	if err != nil {
 		return nil, apperror.NewInternal("provider lookup failed", err)
 	}
@@ -966,7 +966,7 @@ func (s *federationService) homeRealmDiscovery(ctx context.Context, tenantID int
 	}
 
 	// No domain mapped to an external provider — return the default (maintainerd) IDP.
-	defaultIDP, _ := s.idpRepo.FindDefaultByTenantID(tenantID)
+	defaultIDP, _ := s.idpRepo.FindDefaultByTenantID(ctx, tenantID)
 	if defaultIDP == nil {
 		return nil, apperror.NewNotFound("no identity provider found for this tenant")
 	}
@@ -982,7 +982,7 @@ func (s *federationService) HomeRealmDiscoveryByClient(ctx context.Context, clie
 		return nil, apperror.NewValidation("client_id is required")
 	}
 
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(clientID, "")
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, clientID, "")
 	if err != nil {
 		return nil, apperror.NewInternal("client lookup failed", err)
 	}
@@ -991,7 +991,7 @@ func (s *federationService) HomeRealmDiscoveryByClient(ctx context.Context, clie
 	}
 
 	connected := func(idp *IdentityProvider) bool {
-		c, cerr := s.clientRepo.FindByClientIDAndIdentityProvider(clientID, idp.Identifier)
+		c, cerr := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, clientID, idp.Identifier)
 		return cerr == nil && c != nil
 	}
 	return s.homeRealmDiscovery(ctx, client.TenantID, email, connected)
@@ -1019,7 +1019,7 @@ func (s *federationService) resolveAuthorizeEndpoint(ctx context.Context, issuer
 
 // ResolveBrokerProvider implements FederationService.
 func (s *federationService) ResolveBrokerProvider(ctx context.Context, idpIdentifier string) (*BrokerProviderInfo, error) {
-	idp, err := s.idpRepo.FindByIdentifier(idpIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, idpIdentifier)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
@@ -1289,7 +1289,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
+		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
@@ -1310,7 +1310,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 			user = u
 		}
 
-		identity, txErr := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(user.UserID, idp.IdentityProviderID)
+		identity, txErr := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, idp.IdentityProviderID)
 		if txErr != nil || identity == nil {
 			return apperror.NewInternal("failed to resolve internal identity", txErr)
 		}
@@ -1600,7 +1600,7 @@ func (s *federationService) provisionUser(
 	var user *User
 	var isNew bool
 	if email != "" {
-		existing, err := txUserRepo.FindByEmailAndTenantID(email, idp.TenantID)
+		existing, err := txUserRepo.FindByEmailAndTenantID(ctx, email, idp.TenantID)
 		if err != nil {
 			return nil, false, apperror.NewInternal("email lookup failed", err)
 		}
@@ -1686,7 +1686,7 @@ func (s *federationService) provisionUser(
 					// the name. Never look up '' — it matched a stranger's account.
 					return nil, false, apperror.NewConflict("could not allocate a username; try again")
 				}
-				existing, lookupErr := txUserRepo.FindByEmailAndTenantID(email, idp.TenantID)
+				existing, lookupErr := txUserRepo.FindByEmailAndTenantID(ctx, email, idp.TenantID)
 				if lookupErr == nil && existing != nil && resolveFederatedEmailVerified(idp, email, meta) {
 					return nil, false, &errEmailCollision{
 						tenantID:           idp.TenantID,
@@ -1718,14 +1718,14 @@ func (s *federationService) provisionUser(
 	// built-in identity is keyed to the tenant's system IdP — never the provider
 	// string — so it stays distinct from any external "maintainerd" identity
 	// federated in as an enterprise IdP.
-	systemIDP, sysErr := s.idpRepo.FindSystemByTenantID(idp.TenantID)
+	systemIDP, sysErr := s.idpRepo.FindSystemByTenantID(ctx, idp.TenantID)
 	if sysErr != nil {
 		return nil, false, apperror.NewInternal("system identity provider lookup failed", sysErr)
 	}
 	if systemIDP == nil {
 		return nil, false, apperror.NewInternal("tenant has no system identity provider", nil)
 	}
-	defaultIdentity, err := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(user.UserID, systemIDP.IdentityProviderID)
+	defaultIdentity, err := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, systemIDP.IdentityProviderID)
 	if err != nil {
 		return nil, false, apperror.NewInternal("default identity lookup failed", err)
 	}
@@ -1761,7 +1761,7 @@ func (s *federationService) provisionUser(
 		JITProvisionedAt:   &jitNow,
 		ProvisioningSource: &provisioningSource,
 	}
-	existing, created, err := txUserIdentityRepo.CreateByTenantProviderSubIfAbsent(extIdentity)
+	existing, created, err := txUserIdentityRepo.CreateByTenantProviderSubIfAbsent(ctx, extIdentity)
 	if err != nil {
 		return nil, false, apperror.NewInternal("failed to create external identity", err)
 	}
@@ -1798,7 +1798,7 @@ func (s *federationService) provisionUser(
 // system identity (resolved via the tenant's system IdP id); otherwise it is the
 // external identity's own sub.
 func (s *federationService) resolveExistingUserIdentity(idp *IdentityProvider, externalSub string, useSystemIdentity bool) (*User, string, error) {
-	existing, err := s.userIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
+	existing, err := s.userIdentityRepo.FindByIdentityProviderAndSub(context.TODO(), idp.TenantID, idp.IdentityProviderID, externalSub)
 	if err != nil {
 		return nil, "", apperror.NewInternal("identity lookup failed", err)
 	}
@@ -1819,7 +1819,7 @@ func (s *federationService) resolveExistingUserIdentity(idp *IdentityProvider, e
 	if err != nil {
 		return nil, "", err
 	}
-	identity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(user.UserID, systemIDPID)
+	identity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(context.TODO(), user.UserID, systemIDPID)
 	if err != nil || identity == nil {
 		return nil, "", apperror.NewInternal("identity resolution failed", err)
 	}
@@ -1842,7 +1842,7 @@ func assertUserCanAuthenticate(user *User) error {
 // "maintainerd" provider string so they never collide with an external
 // (enterprise) maintainerd IdP federated into the same tenant.
 func (s *federationService) systemIdentityProviderID(tenantID int64) (int64, error) {
-	systemIDP, err := s.idpRepo.FindSystemByTenantID(tenantID)
+	systemIDP, err := s.idpRepo.FindSystemByTenantID(context.TODO(), tenantID)
 	if err != nil {
 		return 0, apperror.NewInternal("system identity provider lookup failed", err)
 	}
@@ -1868,7 +1868,7 @@ func (s *federationService) isSystemBuiltinIdentity(identity *UserIdentity) (boo
 		// unlink their only means of signing in.
 		return identity.Provider == shared.ProviderMaintainerd, nil
 	}
-	systemIDP, err := s.idpRepo.FindSystemByTenantID(identity.TenantID)
+	systemIDP, err := s.idpRepo.FindSystemByTenantID(context.TODO(), identity.TenantID)
 	if err != nil {
 		return false, apperror.NewInternal("system identity provider lookup failed", err)
 	}
@@ -1945,7 +1945,7 @@ var federatedAMR = []string{"federated"}
 // to pick its own identity row, so SAML and oauth2-callback minted the upstream
 // NameID / provider user id as `sub` (IDP-014).
 func (s *federationService) federationSub(userID, clientID int64) (string, error) {
-	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(userID, clientID)
+	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(context.TODO(), userID, clientID)
 	if err != nil {
 		return "", apperror.NewInternal("identity resolution failed", err)
 	}
@@ -2148,7 +2148,7 @@ type policyAwareSessionService interface {
 // default role without requiring a separate repository method.
 func (s *federationService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (*Role, error) {
 	isDefault := true
-	result, err := roleRepo.FindPaginated(RoleRepositoryGetFilter{
+	result, err := roleRepo.FindPaginated(context.TODO(), RoleRepositoryGetFilter{
 		IsDefault: &isDefault,
 		TenantID:  tenantID,
 		Page:      1,
@@ -2157,7 +2157,7 @@ func (s *federationService) findDefaultRole(roleRepo RoleRepository, tenantID in
 	if err == nil && len(result.Data) > 0 {
 		return &result.Data[0], nil
 	}
-	return roleRepo.FindByNameAndTenantID(shared.RoleRegistered, tenantID)
+	return roleRepo.FindByNameAndTenantID(context.TODO(), shared.RoleRegistered, tenantID)
 }
 
 // Pure helpers
@@ -2298,7 +2298,7 @@ func randomUsername() string { return "user_" + uuid.New().String()[:8] }
 func availableUsername(repo UserRepository, base string, tenantID int64) (string, error) {
 	candidate := base
 	for range 5 {
-		taken, err := repo.FindByUsernameAndTenantID(candidate, tenantID)
+		taken, err := repo.FindByUsernameAndTenantID(context.TODO(), candidate, tenantID)
 		if err != nil {
 			return "", apperror.NewInternal("username lookup failed", err)
 		}

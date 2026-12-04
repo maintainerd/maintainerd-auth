@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestIdentityProviderAllowedAudienceRepository_ReplaceForProvider(t *testing
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_allowed_audience_id"}).AddRow(int64(1)).AddRow(int64(2)))
 		mock.ExpectCommit()
 		repo := NewIdentityProviderAllowedAudienceRepository(gdb)
-		err := repo.ReplaceForProvider(10, 20, []string{"app-1", "  app-2  ", "", "app-1"})
+		err := repo.ReplaceForProvider(context.Background(), 10, 20, []string{"app-1", "  app-2  ", "", "app-1"})
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -40,7 +41,7 @@ func TestIdentityProviderAllowedAudienceRepository_ReplaceForProvider(t *testing
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 		repo := NewIdentityProviderAllowedAudienceRepository(gdb)
-		err := repo.ReplaceForProvider(10, 20, nil)
+		err := repo.ReplaceForProvider(context.Background(), 10, 20, nil)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -54,7 +55,7 @@ func TestIdentityProviderAllowedAudienceRepository_ReplaceForProvider(t *testing
 		mock.ExpectCommit()
 		mock.ExpectQuery(`SELECT a.audience FROM identity_provider_allowed_audiences a`).
 			WillReturnRows(sqlmock.NewRows([]string{"audience"}).AddRow("app-1"))
-		err := NewIdentityProviderAllowedAudienceRepository(gdb).ReplaceForProvider(10, 20, []string{"app-1"})
+		err := NewIdentityProviderAllowedAudienceRepository(gdb).ReplaceForProvider(context.Background(), 10, 20, []string{"app-1"})
 		var conflict *apperror.ConflictError
 		require.ErrorAs(t, err, &conflict)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -68,7 +69,7 @@ func TestIdentityProviderAllowedAudienceRepository_ReplaceForProvider(t *testing
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 		repo := NewIdentityProviderAllowedAudienceRepository(gdb)
-		err := repo.ReplaceForProvider(10, 20, []string{"app-1"})
+		err := repo.ReplaceForProvider(context.Background(), 10, 20, []string{"app-1"})
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -83,7 +84,7 @@ func TestIdentityProviderAllowedAudienceRepository_FindByProviderID(t *testing.T
 				AddRow(1, 20, "app-1").
 				AddRow(2, 20, "app-2"))
 		repo := NewIdentityProviderAllowedAudienceRepository(gdb)
-		audiences, err := repo.FindByProviderID(20)
+		audiences, err := repo.FindByProviderID(context.Background(), 20)
 		require.NoError(t, err)
 		require.Len(t, audiences, 2)
 		assert.Equal(t, "app-1", audiences[0].Audience)
@@ -96,7 +97,7 @@ func TestIdentityProviderAllowedAudienceRepository_FindByProviderID(t *testing.T
 			WithArgs(int64(99)).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_allowed_audience_id", "identity_provider_id", "audience"}))
 		repo := NewIdentityProviderAllowedAudienceRepository(gdb)
-		audiences, err := repo.FindByProviderID(99)
+		audiences, err := repo.FindByProviderID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Empty(t, audiences)
 		assert.NoError(t, mock.ExpectationsWereMet())

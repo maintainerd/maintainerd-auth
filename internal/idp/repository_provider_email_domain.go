@@ -1,9 +1,11 @@
 package idp
 
 import (
+	"context"
 	"errors"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"strings"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 
 	"gorm.io/gorm"
 )
@@ -14,11 +16,11 @@ import (
 // lookup replacing the former full-scan-and-JSON-parse over every provider.
 type IdentityProviderEmailDomainRepository interface {
 	WithTx(tx *gorm.DB) IdentityProviderEmailDomainRepository
-	FindByTenantAndDomain(tenantID int64, domain string) (*IdentityProviderEmailDomain, error)
-	FindByProviderID(idpID int64) ([]IdentityProviderEmailDomain, error)
+	FindByTenantAndDomain(ctx context.Context, tenantID int64, domain string) (*IdentityProviderEmailDomain, error)
+	FindByProviderID(ctx context.Context, idpID int64) ([]IdentityProviderEmailDomain, error)
 	// ReplaceForProvider sets a provider's email-domain membership to exactly the
 	// provided set (deletes existing, inserts the new normalized/deduped list).
-	ReplaceForProvider(tenantID, idpID int64, domains []string) error
+	ReplaceForProvider(ctx context.Context, tenantID, idpID int64, domains []string) error
 }
 
 type identityProviderEmailDomainRepository struct {
@@ -33,9 +35,9 @@ func (r *identityProviderEmailDomainRepository) WithTx(tx *gorm.DB) IdentityProv
 	return &identityProviderEmailDomainRepository{db: tx}
 }
 
-func (r *identityProviderEmailDomainRepository) FindByTenantAndDomain(tenantID int64, domain string) (*IdentityProviderEmailDomain, error) {
+func (r *identityProviderEmailDomainRepository) FindByTenantAndDomain(ctx context.Context, tenantID int64, domain string) (*IdentityProviderEmailDomain, error) {
 	var d IdentityProviderEmailDomain
-	err := r.db.
+	err := r.db.WithContext(ctx).
 		Where("domain = ? AND deleted_at IS NULL", strings.ToLower(strings.TrimSpace(domain))).Scopes(database.TenantScope(tenantID)).
 		First(&d).Error
 	if err != nil {
@@ -47,19 +49,19 @@ func (r *identityProviderEmailDomainRepository) FindByTenantAndDomain(tenantID i
 	return &d, nil
 }
 
-func (r *identityProviderEmailDomainRepository) FindByProviderID(idpID int64) ([]IdentityProviderEmailDomain, error) {
+func (r *identityProviderEmailDomainRepository) FindByProviderID(ctx context.Context, idpID int64) ([]IdentityProviderEmailDomain, error) {
 	var domains []IdentityProviderEmailDomain
-	err := r.db.
+	err := r.db.WithContext(ctx).
 		Where("identity_provider_id = ? AND deleted_at IS NULL", idpID).
 		Find(&domains).Error
 	return domains, err
 }
 
-func (r *identityProviderEmailDomainRepository) ReplaceForProvider(tenantID, idpID int64, domains []string) error {
+func (r *identityProviderEmailDomainRepository) ReplaceForProvider(ctx context.Context, tenantID, idpID int64, domains []string) error {
 	// Hard-delete the current set, then insert the new one. Hard delete keeps the
 	// table free of soft-deleted rows that would otherwise accumulate on every
 	// edit (they are already excluded from the unique index via deleted_at).
-	if err := r.db.Unscoped().
+	if err := r.db.WithContext(ctx).Unscoped().
 		Where("identity_provider_id = ?", idpID).
 		Delete(&IdentityProviderEmailDomain{}).Error; err != nil {
 		return err
@@ -85,5 +87,5 @@ func (r *identityProviderEmailDomainRepository) ReplaceForProvider(tenantID, idp
 	if len(rows) == 0 {
 		return nil
 	}
-	return r.db.Create(&rows).Error
+	return r.db.WithContext(ctx).Create(&rows).Error
 }

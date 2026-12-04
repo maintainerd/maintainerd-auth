@@ -172,7 +172,7 @@ func NewIdentityProviderService(
 }
 
 func (s *identityProviderService) Get(ctx context.Context, filter IdentityProviderServiceGetFilter) (*IdentityProviderServiceGetResult, error) {
-	_, span := tracer.Start(ctx, "identityProvider.list")
+	ctx, span := tracer.Start(ctx, "identityProvider.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
@@ -194,7 +194,7 @@ func (s *identityProviderService) Get(ctx context.Context, filter IdentityProvid
 		SortOrder:    filter.SortOrder,
 	}
 
-	result, err := s.idpRepo.FindPaginated(queryFilter)
+	result, err := s.idpRepo.FindPaginated(ctx, queryFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to list identity providers")
@@ -217,7 +217,7 @@ func (s *identityProviderService) Get(ctx context.Context, filter IdentityProvid
 }
 
 func (s *identityProviderService) GetByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64) (*IdentityProviderServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "identityProvider.get")
+	ctx, span := tracer.Start(ctx, "identityProvider.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("idp.uuid", idpUUID.String()),
@@ -228,7 +228,7 @@ func (s *identityProviderService) GetByUUID(ctx context.Context, idpUUID uuid.UU
 	// relations the create/update paths return so a re-opened provider shows its
 	// saved email domains AND allowed audiences (the detail page + edit form both
 	// load through here).
-	idp, err := s.idpRepo.FindByUUIDSafe(idpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
+	idp, err := s.idpRepo.FindByUUIDSafe(ctx, idpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
 	if err != nil || idp == nil {
 		span.SetStatus(codes.Error, "identity provider not found or access denied")
 		return nil, apperror.NewNotFoundWithReason("identity provider not found or access denied")
@@ -309,7 +309,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 		}
 
 		// Check if idp already exists
-		existingIdp, err := txIdpRepo.FindByName(in.Name, tenant.TenantID)
+		existingIdp, err := txIdpRepo.FindByName(ctx, in.Name, tenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -363,16 +363,16 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 			return err
 		}
 
-		if err := txEmailDomainRepo.ReplaceForProvider(tenant.TenantID, newIdp.IdentityProviderID, in.EmailDomains); err != nil {
+		if err := txEmailDomainRepo.ReplaceForProvider(ctx, tenant.TenantID, newIdp.IdentityProviderID, in.EmailDomains); err != nil {
 			return err
 		}
 		if s.allowedAudienceRepo != nil {
-			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(tenant.TenantID, newIdp.IdentityProviderID, in.AllowedAudiences); err != nil {
+			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(ctx, tenant.TenantID, newIdp.IdentityProviderID, in.AllowedAudiences); err != nil {
 				return err
 			}
 		}
 
-		createdIdp, err = txIdpRepo.FindByUUIDSafe(newIdp.IdentityProviderUUID, "Tenant", "EmailDomains", "AllowedAudiences")
+		createdIdp, err = txIdpRepo.FindByUUIDSafe(ctx, newIdp.IdentityProviderUUID, "Tenant", "EmailDomains", "AllowedAudiences")
 		if err != nil {
 			return err
 		}
@@ -425,7 +425,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 		// Lock first: the full-row save below would otherwise write back a stale
 		// copy over a concurrent edit (DAT-013). Under READ COMMITTED the read
 		// that follows the lock sees the latest committed row.
-		if err := txIdpRepo.LockByUUID(in.IdpUUID); err != nil {
+		if err := txIdpRepo.LockByUUID(ctx, in.IdpUUID); err != nil {
 			return err
 		}
 		// Full read — needs the existing encrypted secret to honor the write-only
@@ -461,7 +461,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 
 		// Check if idp already exist
 		if idp.Name != in.Name {
-			existingIdp, err := txIdpRepo.FindByName(in.Name, idp.TenantID)
+			existingIdp, err := txIdpRepo.FindByName(ctx, in.Name, idp.TenantID)
 			if err != nil {
 				return err
 			}
@@ -505,16 +505,16 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 			return err
 		}
 
-		if err := txEmailDomainRepo.ReplaceForProvider(idp.TenantID, idp.IdentityProviderID, in.EmailDomains); err != nil {
+		if err := txEmailDomainRepo.ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, in.EmailDomains); err != nil {
 			return err
 		}
 		if s.allowedAudienceRepo != nil {
-			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(idp.TenantID, idp.IdentityProviderID, in.AllowedAudiences); err != nil {
+			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, in.AllowedAudiences); err != nil {
 				return err
 			}
 		}
 
-		updatedIdp, err = txIdpRepo.FindByUUIDSafe(in.IdpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
+		updatedIdp, err = txIdpRepo.FindByUUIDSafe(ctx, in.IdpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
 		if err != nil {
 			return err
 		}
@@ -599,7 +599,7 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 		}
 
 		// Re-fetch safe (no secret) for the response.
-		updatedIdp, err = txIdpRepo.FindByUUIDSafe(idpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
+		updatedIdp, err = txIdpRepo.FindByUUIDSafe(ctx, idpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
 		if err != nil {
 			return err
 		}
@@ -626,7 +626,7 @@ func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid
 	)
 
 	// Safe read (no secret) — delete does not re-save the row.
-	idp, err := s.idpRepo.FindByUUIDSafe(idpUUID, "Tenant", "EmailDomains")
+	idp, err := s.idpRepo.FindByUUIDSafe(ctx, idpUUID, "Tenant", "EmailDomains")
 	if err != nil || idp == nil {
 		span.SetStatus(codes.Error, "identity provider not found or access denied")
 		return nil, apperror.NewNotFoundWithReason("identity provider not found or access denied")
@@ -667,11 +667,11 @@ func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid
 	// (unique-constraint violation) and misrouting home-realm discovery to a deleted
 	// IdP. Clear the children and soft-delete the provider atomically.
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.emailDomainRepo.WithTx(tx).ReplaceForProvider(idp.TenantID, idp.IdentityProviderID, nil); err != nil {
+		if err := s.emailDomainRepo.WithTx(tx).ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, nil); err != nil {
 			return err
 		}
 		if s.allowedAudienceRepo != nil {
-			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(idp.TenantID, idp.IdentityProviderID, nil); err != nil {
+			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, nil); err != nil {
 				return err
 			}
 		}

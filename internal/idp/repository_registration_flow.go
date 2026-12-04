@@ -40,17 +40,17 @@ type RegistrationFlowRepository interface {
 	FindByID(ctx context.Context, id any, preloads ...string) (*RegistrationFlow, error)
 	WithTx(tx *gorm.DB) RegistrationFlowRepository
 	UpdateByID(ctx context.Context, id any, updatedData any) (*RegistrationFlow, error)
-	FindPaginated(filter RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error)
-	FindByUUIDAndTenantID(registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
+	FindPaginated(ctx context.Context, filter RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error)
+	FindByUUIDAndTenantID(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
 	// FindByNameAndClientTenant resolves the public registration-link selector
 	// (the flow name). Both the client AND the tenant are part of the predicate:
 	// the client alone proves existence, not ownership, and this is the highest
 	// privilege path in the domain (it decides which roles a new user gets).
-	FindByNameAndClientTenant(name string, clientID, tenantID int64) (*RegistrationFlow, error)
+	FindByNameAndClientTenant(ctx context.Context, name string, clientID, tenantID int64) (*RegistrationFlow, error)
 	// FindByNameAndTenantID backs the uniqueness pre-check. It is tenant-scoped
 	// to match uq_registration_flows_tenant_name exactly, so a collision
 	// surfaces as 409 rather than a driver-level 500.
-	FindByNameAndTenantID(name string, tenantID int64) (*RegistrationFlow, error)
+	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*RegistrationFlow, error)
 }
 
 type registrationFlowRepository struct {
@@ -69,12 +69,12 @@ func (r *registrationFlowRepository) WithTx(tx *gorm.DB) RegistrationFlowReposit
 	}
 }
 
-func (r *registrationFlowRepository) FindPaginated(filter RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error) {
+func (r *registrationFlowRepository) FindPaginated(ctx context.Context, filter RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&RegistrationFlow{})
+	query := r.DB().WithContext(ctx).Model(&RegistrationFlow{})
 
 	// Free-text search spans name and description. The name is also the value an
 	// integrator pastes back from a broken registration URL, so it is the
@@ -104,9 +104,9 @@ func (r *registrationFlowRepository) FindPaginated(filter RegistrationFlowReposi
 	return database.PaginateQuery[RegistrationFlow](query, filter.Page, filter.Limit)
 }
 
-func (r *registrationFlowRepository) FindByNameAndClientTenant(name string, clientID, tenantID int64) (*RegistrationFlow, error) {
+func (r *registrationFlowRepository) FindByNameAndClientTenant(ctx context.Context, name string, clientID, tenantID int64) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("name = ? AND client_id = ?", name, clientID).Scopes(database.TenantScope(tenantID)).
 		First(&registrationFlow).Error
 	if err != nil {
@@ -118,9 +118,9 @@ func (r *registrationFlowRepository) FindByNameAndClientTenant(name string, clie
 	return &registrationFlow, nil
 }
 
-func (r *registrationFlowRepository) FindByUUIDAndTenantID(registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error) {
+func (r *registrationFlowRepository) FindByUUIDAndTenantID(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
-	query := r.DB().Where("registration_flow_uuid = ?", registrationFlowUUID).Scopes(database.TenantScope(tenantID))
+	query := r.DB().WithContext(ctx).Where("registration_flow_uuid = ?", registrationFlowUUID).Scopes(database.TenantScope(tenantID))
 
 	for _, preload := range preloads {
 		query = query.Preload(preload)
@@ -136,9 +136,9 @@ func (r *registrationFlowRepository) FindByUUIDAndTenantID(registrationFlowUUID 
 	return &registrationFlow, nil
 }
 
-func (r *registrationFlowRepository) FindByNameAndTenantID(name string, tenantID int64) (*RegistrationFlow, error) {
+func (r *registrationFlowRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
-	err := r.DB().Where("name = ?", name).Scopes(database.TenantScope(tenantID)).First(&registrationFlow).Error
+	err := r.DB().WithContext(ctx).Where("name = ?", name).Scopes(database.TenantScope(tenantID)).First(&registrationFlow).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

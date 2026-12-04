@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -40,7 +41,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowID(t *testing.T) {
 				AddRow(10, uuid.New(), "admin", now, now).
 				AddRow(20, uuid.New(), "user", now, now))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowID(1)
+		result, err := repo.FindByRegistrationFlowID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -52,7 +53,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowID(t *testing.T) {
 			WithArgs(int64(99)).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_role_id", "registration_flow_role_uuid", "registration_flow_id", "role_id"}))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowID(99)
+		result, err := repo.FindByRegistrationFlowID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Empty(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -64,7 +65,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnError(errors.New("db error"))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowID(1)
+		result, err := repo.FindByRegistrationFlowID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -90,7 +91,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowIDPaginated(t *tes
 				AddRow(10, uuid.New(), "admin", now, now).
 				AddRow(20, uuid.New(), "user", now, now))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowIDPaginated(1, 1, 10)
+		result, err := repo.FindByRegistrationFlowIDPaginated(context.Background(), 1, 1, 10)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Len(t, result.Data, 2)
@@ -107,7 +108,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowIDPaginated(t *tes
 			WithArgs(int64(1)).
 			WillReturnError(errors.New("db error"))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowIDPaginated(1, 1, 10)
+		result, err := repo.FindByRegistrationFlowIDPaginated(context.Background(), 1, 1, 10)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -122,7 +123,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowIDPaginated(t *tes
 			WithArgs(int64(1), 10).
 			WillReturnError(errors.New("query error"))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowIDPaginated(1, 1, 10)
+		result, err := repo.FindByRegistrationFlowIDPaginated(context.Background(), 1, 1, 10)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -137,7 +138,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowIDPaginated(t *tes
 			WithArgs(int64(7), 10).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_role_id", "registration_flow_role_uuid", "registration_flow_id", "role_id"}))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowIDPaginated(7, 1, 10)
+		result, err := repo.FindByRegistrationFlowIDPaginated(context.Background(), 7, 1, 10)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Empty(t, result.Data)
@@ -158,7 +159,7 @@ func TestRegistrationFlowRoleRepository_DeleteByRegistrationFlowID(t *testing.T)
 			WillReturnResult(sqlmock.NewResult(0, 3))
 		mock.ExpectCommit()
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		require.NoError(t, repo.DeleteByRegistrationFlowID(1))
+		require.NoError(t, repo.DeleteByRegistrationFlowID(context.Background(), 1))
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -170,7 +171,7 @@ func TestRegistrationFlowRoleRepository_DeleteByRegistrationFlowID(t *testing.T)
 			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		require.NoError(t, repo.DeleteByRegistrationFlowID(99))
+		require.NoError(t, repo.DeleteByRegistrationFlowID(context.Background(), 99))
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -182,7 +183,7 @@ func TestRegistrationFlowRoleRepository_DeleteByRegistrationFlowID(t *testing.T)
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		require.Error(t, repo.DeleteByRegistrationFlowID(1))
+		require.Error(t, repo.DeleteByRegistrationFlowID(context.Background(), 1))
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -196,7 +197,7 @@ func TestRegistrationFlowRoleRepository_DeleteByRegistrationFlowIDAndRoleID(t *t
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		err := repo.DeleteByRegistrationFlowIDAndRoleID(1, 10)
+		err := repo.DeleteByRegistrationFlowIDAndRoleID(context.Background(), 1, 10)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -209,7 +210,7 @@ func TestRegistrationFlowRoleRepository_DeleteByRegistrationFlowIDAndRoleID(t *t
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		err := repo.DeleteByRegistrationFlowIDAndRoleID(1, 10)
+		err := repo.DeleteByRegistrationFlowIDAndRoleID(context.Background(), 1, 10)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -225,7 +226,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowIDAndRoleID(t *tes
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_role_id", "registration_flow_role_uuid", "registration_flow_id", "role_id", "created_at"}).
 				AddRow(1, uuid.New(), int64(1), int64(10), now))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowIDAndRoleID(1, 10)
+		result, err := repo.FindByRegistrationFlowIDAndRoleID(context.Background(), 1, 10)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, int64(1), result.RegistrationFlowID)
@@ -239,7 +240,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowIDAndRoleID(t *tes
 			WithArgs(int64(1), int64(99), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_role_id", "registration_flow_role_uuid", "registration_flow_id", "role_id"}))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowIDAndRoleID(1, 99)
+		result, err := repo.FindByRegistrationFlowIDAndRoleID(context.Background(), 1, 99)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -251,7 +252,7 @@ func TestRegistrationFlowRoleRepository_FindByRegistrationFlowIDAndRoleID(t *tes
 			WithArgs(int64(1), int64(10), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewRegistrationFlowRoleRepository(gdb)
-		result, err := repo.FindByRegistrationFlowIDAndRoleID(1, 10)
+		result, err := repo.FindByRegistrationFlowIDAndRoleID(context.Background(), 1, 10)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())

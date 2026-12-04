@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ func TestIdentityProviderRepository_FindByName(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "test", now, now))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByName("test", 1)
+		result, err := repo.FindByName(context.Background(), "test", 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "test", result.Name)
@@ -47,7 +48,7 @@ func TestIdentityProviderRepository_FindByName(t *testing.T) {
 			WithArgs("nonexistent", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name"}))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByName("nonexistent", 1)
+		result, err := repo.FindByName(context.Background(), "nonexistent", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -59,7 +60,7 @@ func TestIdentityProviderRepository_FindByName(t *testing.T) {
 			WithArgs("test", int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByName("test", 1)
+		result, err := repo.FindByName(context.Background(), "test", 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -76,7 +77,7 @@ func TestIdentityProviderRepository_FindByIdentifier(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "identifier", "name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "idp-abc", "test", now, now))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByIdentifier("idp-abc")
+		result, err := repo.FindByIdentifier(context.Background(), "idp-abc")
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "idp-abc", result.Identifier)
@@ -89,7 +90,7 @@ func TestIdentityProviderRepository_FindByIdentifier(t *testing.T) {
 			WithArgs("nonexistent", 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "identifier"}))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByIdentifier("nonexistent")
+		result, err := repo.FindByIdentifier(context.Background(), "nonexistent")
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -101,7 +102,7 @@ func TestIdentityProviderRepository_FindByIdentifier(t *testing.T) {
 			WithArgs("idp-abc", 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByIdentifier("idp-abc")
+		result, err := repo.FindByIdentifier(context.Background(), "idp-abc")
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -118,7 +119,7 @@ func TestIdentityProviderRepository_FindDefaultByTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "is_default", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "default-idp", true, now, now))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindDefaultByTenantID(1)
+		result, err := repo.FindDefaultByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.True(t, result.IsDefault)
@@ -131,7 +132,7 @@ func TestIdentityProviderRepository_FindDefaultByTenantID(t *testing.T) {
 			WithArgs(int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name"}))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindDefaultByTenantID(1)
+		result, err := repo.FindDefaultByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.NotNil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -143,7 +144,7 @@ func TestIdentityProviderRepository_FindDefaultByTenantID(t *testing.T) {
 			WithArgs(int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindDefaultByTenantID(1)
+		result, err := repo.FindDefaultByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.NotNil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -169,7 +170,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 				AddRow(1, uuid.New(), "tenant1", now, now))
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Page:      1,
 			Limit:     10,
@@ -190,7 +191,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Page:      1,
 			Limit:     10,
@@ -215,7 +216,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Provider:  []string{"google"},
 			Page:      1,
@@ -241,7 +242,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Status:    []string{"active"},
 			Page:      1,
@@ -268,7 +269,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:  &tenantID,
 			IsDefault: &defaultVal,
 			Page:      1,
@@ -295,7 +296,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:  &tenantID,
 			IsSystem:  &systemVal,
 			Page:      1,
@@ -322,7 +323,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:     &tenantID,
 			ProviderType: &ptype,
 			Page:         1,
@@ -349,7 +350,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:   &tenantID,
 			Identifier: &id,
 			Page:       1,
@@ -376,7 +377,7 @@ func TestIdentityProviderRepository_FindPaginated(t *testing.T) {
 
 		repo := NewIdentityProviderRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(IdentityProviderRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), IdentityProviderRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Name:      &name,
 			Page:      1,
@@ -400,7 +401,7 @@ func TestIdentityProviderRepository_FindByTenantAndProvider(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "provider", "name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "google", "google-idp", now, now))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByTenantAndProvider(1, "google")
+		result, err := repo.FindByTenantAndProvider(context.Background(), 1, "google")
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "google", result.Provider)
@@ -413,7 +414,7 @@ func TestIdentityProviderRepository_FindByTenantAndProvider(t *testing.T) {
 			WithArgs("unknown", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "provider", "name"}))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByTenantAndProvider(1, "unknown")
+		result, err := repo.FindByTenantAndProvider(context.Background(), 1, "unknown")
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -425,7 +426,7 @@ func TestIdentityProviderRepository_FindByTenantAndProvider(t *testing.T) {
 			WithArgs("google", int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByTenantAndProvider(1, "google")
+		result, err := repo.FindByTenantAndProvider(context.Background(), 1, "google")
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -443,7 +444,7 @@ func TestIdentityProviderRepository_FindAllByTenantID(t *testing.T) {
 				AddRow(1, uuid.New(), int64(1), "idp1", now, now).
 				AddRow(2, uuid.New(), int64(1), "idp2", now, now))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindAllByTenantID(1)
+		result, err := repo.FindAllByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -455,7 +456,7 @@ func TestIdentityProviderRepository_FindAllByTenantID(t *testing.T) {
 			WithArgs(int64(99)).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name"}))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindAllByTenantID(99)
+		result, err := repo.FindAllByTenantID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Empty(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -467,7 +468,7 @@ func TestIdentityProviderRepository_FindAllByTenantID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindAllByTenantID(1)
+		result, err := repo.FindAllByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -483,7 +484,7 @@ func TestIdentityProviderRepository_FindFederatedByIssuerAndAudiences(t *testing
 			WithArgs("https://idp.example.com", "active", "aud-1", 2).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "issuer", "status", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "idp1", "https://idp.example.com", "active", now, now))
-		result, err := NewIdentityProviderRepository(gdb).FindFederatedByIssuerAndAudiences("https://idp.example.com", []string{"aud-1"})
+		result, err := NewIdentityProviderRepository(gdb).FindFederatedByIssuerAndAudiences(context.Background(), "https://idp.example.com", []string{"aud-1"})
 		require.NoError(t, err)
 		require.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -492,10 +493,10 @@ func TestIdentityProviderRepository_FindFederatedByIssuerAndAudiences(t *testing
 	t.Run("no issuer or no audience matches nothing without a query", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindFederatedByIssuerAndAudiences("", []string{"aud-1"})
+		result, err := repo.FindFederatedByIssuerAndAudiences(context.Background(), "", []string{"aud-1"})
 		require.NoError(t, err)
 		assert.Empty(t, result)
-		result, err = repo.FindFederatedByIssuerAndAudiences("https://idp.example.com", nil)
+		result, err = repo.FindFederatedByIssuerAndAudiences(context.Background(), "https://idp.example.com", nil)
 		require.NoError(t, err)
 		assert.Empty(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -504,7 +505,7 @@ func TestIdentityProviderRepository_FindFederatedByIssuerAndAudiences(t *testing
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
 		mock.ExpectQuery(`SELECT .* FROM "identity_providers"`).WillReturnError(errors.New("db error"))
-		_, err := NewIdentityProviderRepository(gdb).FindFederatedByIssuerAndAudiences("https://idp.example.com", []string{"aud-1"})
+		_, err := NewIdentityProviderRepository(gdb).FindFederatedByIssuerAndAudiences(context.Background(), "https://idp.example.com", []string{"aud-1"})
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -521,7 +522,7 @@ func TestIdentityProviderRepository_FindByUUIDSafe(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id", "identity_provider_uuid", "tenant_id", "name", "created_at", "updated_at"}).
 				AddRow(1, idpUUID, int64(1), "idp1", now, now))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByUUIDSafe(idpUUID)
+		result, err := repo.FindByUUIDSafe(context.Background(), idpUUID)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "idp1", result.Name)
@@ -534,7 +535,7 @@ func TestIdentityProviderRepository_FindByUUIDSafe(t *testing.T) {
 			WithArgs(idpUUID, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_id"}))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByUUIDSafe(idpUUID)
+		result, err := repo.FindByUUIDSafe(context.Background(), idpUUID)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -546,7 +547,7 @@ func TestIdentityProviderRepository_FindByUUIDSafe(t *testing.T) {
 			WithArgs(idpUUID, 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderRepository(gdb)
-		result, err := repo.FindByUUIDSafe(idpUUID)
+		result, err := repo.FindByUUIDSafe(context.Background(), idpUUID)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())

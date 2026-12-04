@@ -67,17 +67,17 @@ func (a *authnIDPRepoAdapter) Paginate(c map[string]any, page, limit int, p ...s
 }
 
 func (a *authnIDPRepoAdapter) FindByIdentifier(identifier string) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindByIdentifier(identifier)
+	r, err := a.repo.FindByIdentifier(context.TODO(), identifier)
 	return toAuthnIDPFromIdp(r), err
 }
 
 func (a *authnIDPRepoAdapter) FindByName(name string, tenantID int64) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindByName(name, tenantID)
+	r, err := a.repo.FindByName(context.TODO(), name, tenantID)
 	return toAuthnIDPFromIdp(r), err
 }
 
 func (a *authnIDPRepoAdapter) FindDefaultByTenantID(tenantID int64) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindDefaultByTenantID(tenantID)
+	r, err := a.repo.FindDefaultByTenantID(context.TODO(), tenantID)
 	return toAuthnIDPFromIdp(r), err
 }
 
@@ -89,7 +89,7 @@ func (a *authnIDPRepoAdapter) FindPaginated(f authn.IdentityProviderRepositoryGe
 	if f.Status != nil {
 		df.Status = []string{*f.Status}
 	}
-	r, err := a.repo.FindPaginated(df)
+	r, err := a.repo.FindPaginated(context.TODO(), df)
 	if err != nil || r == nil {
 		return nil, err
 	}
@@ -97,11 +97,11 @@ func (a *authnIDPRepoAdapter) FindPaginated(f authn.IdentityProviderRepositoryGe
 }
 
 func (a *authnIDPRepoAdapter) FindAllByTenantID(tenantID int64) ([]authn.IdentityProvider, error) {
-	r, err := a.repo.FindAllByTenantID(tenantID)
+	r, err := a.repo.FindAllByTenantID(context.TODO(), tenantID)
 	return mapAuthnIDPs(r), err
 }
 
 func (a *authnIDPRepoAdapter) FindByTenantAndProvider(tenantID int64, provider string) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindByTenantAndProvider(tenantID, provider)
+	r, err := a.repo.FindByTenantAndProvider(context.TODO(), tenantID, provider)
 	return toAuthnIDPFromIdp(r), err
 }

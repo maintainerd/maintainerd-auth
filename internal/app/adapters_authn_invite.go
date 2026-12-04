@@ -40,7 +40,7 @@ func (a *authnRegistrationFlowRoleRepoAdapter) FindByID(registrationFlowID int64
 }
 
 func (a *authnRegistrationFlowRoleRepoAdapter) FindByNameAndClientTenant(name string, clientID, tenantID int64) (*authn.RegistrationFlow, error) {
-	flow, err := a.flowRepo.FindByNameAndClientTenant(name, clientID, tenantID)
+	flow, err := a.flowRepo.FindByNameAndClientTenant(context.TODO(), name, clientID, tenantID)
 	if err != nil {
 		return nil, err
 	}

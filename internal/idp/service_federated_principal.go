@@ -85,7 +85,7 @@ func (s *federationService) resolveFederatedPrincipal(
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, externalSub)
+		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
@@ -115,7 +115,7 @@ func (s *federationService) resolveFederatedPrincipal(
 		if sysErr != nil {
 			return sysErr
 		}
-		defaultIdentity, txErr := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(user.UserID, systemIDPID)
+		defaultIdentity, txErr := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, systemIDPID)
 		if txErr != nil {
 			return apperror.NewInternal("default identity lookup failed", txErr)
 		}

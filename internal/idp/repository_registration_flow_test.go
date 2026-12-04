@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 				AddRow(20, uuid.New(), "client2", now, now))
 		repo := NewRegistrationFlowRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Page:      1,
 			Limit:     10,
@@ -65,7 +66,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		repo := NewRegistrationFlowRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Page:      1,
 			Limit:     10,
@@ -90,7 +91,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 
 		repo := NewRegistrationFlowRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Status:    []string{"active"},
 			Page:      1,
@@ -117,7 +118,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 
 		repo := NewRegistrationFlowRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 			TenantID:  &tenantID,
 			ClientID:  &clientID,
 			Page:      1,
@@ -145,7 +146,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 
 		repo := NewRegistrationFlowRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Name:      &name,
 			Page:      1,
@@ -175,7 +176,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 
 		repo := NewRegistrationFlowRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Search:    &search,
 			Name:      &name,
@@ -203,7 +204,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 
 		repo := NewRegistrationFlowRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 			TenantID: &tenantID, Search: &search, Name: &name, Page: 1, Limit: 10,
 		})
 		require.NoError(t, err)
@@ -226,7 +227,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 
 				repo := NewRegistrationFlowRepository(gdb)
 				tenantID := int64(1)
-				result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+				result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 					TenantID: &tenantID, IsSystem: &isSystem, Page: 1, Limit: 10,
 				})
 				require.NoError(t, err)
@@ -242,7 +243,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 	t.Run("nil tenant_id is rejected", func(t *testing.T) {
 		gdb, _ := newMockGormDBRegex(t)
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{Page: 1, Limit: 10})
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{Page: 1, Limit: 10})
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.Contains(t, err.Error(), "tenant_id is required")
@@ -252,7 +253,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 		gdb, _ := newMockGormDBRegex(t)
 		repo := NewRegistrationFlowRepository(gdb)
 		zero := int64(0)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{TenantID: &zero, Page: 1, Limit: 10})
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{TenantID: &zero, Page: 1, Limit: 10})
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.Contains(t, err.Error(), "tenant_id is required")
@@ -273,7 +274,7 @@ func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 
 		repo := NewRegistrationFlowRepository(gdb)
 		tenantID := int64(1)
-		result, err := repo.FindPaginated(RegistrationFlowRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), RegistrationFlowRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Name:      &emptyName,
 			Page:      1,
@@ -300,7 +301,7 @@ func TestRegistrationFlowRepository_FindByNameAndClientTenant(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "client_id", "name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(7), int64(1), "my-flow", now, now))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByNameAndClientTenant("my-flow", 1, 7)
+		result, err := repo.FindByNameAndClientTenant(context.Background(), "my-flow", 1, 7)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "my-flow", result.Name)
@@ -314,7 +315,7 @@ func TestRegistrationFlowRepository_FindByNameAndClientTenant(t *testing.T) {
 			WithArgs("none", int64(1), int64(7), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "client_id", "name"}))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByNameAndClientTenant("none", 1, 7)
+		result, err := repo.FindByNameAndClientTenant(context.Background(), "none", 1, 7)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -328,7 +329,7 @@ func TestRegistrationFlowRepository_FindByNameAndClientTenant(t *testing.T) {
 			WithArgs("my-flow", int64(1), int64(8), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "client_id", "name"}))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByNameAndClientTenant("my-flow", 1, 8)
+		result, err := repo.FindByNameAndClientTenant(context.Background(), "my-flow", 1, 8)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -340,7 +341,7 @@ func TestRegistrationFlowRepository_FindByNameAndClientTenant(t *testing.T) {
 			WithArgs("my-flow", int64(1), int64(7), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByNameAndClientTenant("my-flow", 1, 7)
+		result, err := repo.FindByNameAndClientTenant(context.Background(), "my-flow", 1, 7)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -358,7 +359,7 @@ func TestRegistrationFlowRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "name", "created_at", "updated_at"}).
 				AddRow(1, flowUUID, int64(1), "flow name", now, now))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(flowUUID, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), flowUUID, 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, flowUUID, result.RegistrationFlowUUID)
@@ -371,7 +372,7 @@ func TestRegistrationFlowRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(flowUUID, int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "name"}))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(flowUUID, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), flowUUID, 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -383,7 +384,7 @@ func TestRegistrationFlowRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(flowUUID, int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(flowUUID, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), flowUUID, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -401,7 +402,7 @@ func TestRegistrationFlowRepository_FindByUUIDAndTenantID(t *testing.T) {
 				AddRow(10, uuid.New(), "client1"))
 
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(flowUUID, 1, "Client")
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), flowUUID, 1, "Client")
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, flowUUID, result.RegistrationFlowUUID)
@@ -419,7 +420,7 @@ func TestRegistrationFlowRepository_FindByNameAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "test flow", now, now))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByNameAndTenantID("test flow", 1)
+		result, err := repo.FindByNameAndTenantID(context.Background(), "test flow", 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "test flow", result.Name)
@@ -432,7 +433,7 @@ func TestRegistrationFlowRepository_FindByNameAndTenantID(t *testing.T) {
 			WithArgs("none", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "name"}))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByNameAndTenantID("none", 1)
+		result, err := repo.FindByNameAndTenantID(context.Background(), "none", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -444,7 +445,7 @@ func TestRegistrationFlowRepository_FindByNameAndTenantID(t *testing.T) {
 			WithArgs("test flow", int64(2), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id", "registration_flow_uuid", "tenant_id", "name"}))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByNameAndTenantID("test flow", 2)
+		result, err := repo.FindByNameAndTenantID(context.Background(), "test flow", 2)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -456,7 +457,7 @@ func TestRegistrationFlowRepository_FindByNameAndTenantID(t *testing.T) {
 			WithArgs("test flow", int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewRegistrationFlowRepository(gdb)
-		result, err := repo.FindByNameAndTenantID("test flow", 1)
+		result, err := repo.FindByNameAndTenantID(context.Background(), "test flow", 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())

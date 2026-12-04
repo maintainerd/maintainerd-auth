@@ -56,14 +56,16 @@ branch/path of the unit under test* (each `if`/`switch`/`for`/early-return), not
 Applies to every exported function, service method, validation method, and HTTP handler.
 Mock all external dependencies (DB, cache, network, clock, RNG). Fast, no I/O, deterministic.
 
-**Folders that do NOT need a unit test.** Do not create `_test.go` files beside these — they
-are pure wiring, generated, or require real infrastructure, so they are excluded from Codecov
-and verified through the integration/e2e tiers instead:
+**Folders excluded from Codecov.** These are mostly wiring, generated, or need real
+infrastructure, so their coverage is not counted and they are verified through the
+integration/e2e tiers. They are not branch-free: `cmd/server` (worker lifecycle) and
+`internal/app` (adapters, purge and worker wiring) have unit tests for the branching they do
+have, and new branching there gets a test like anywhere else:
 
 | Folder | Why it's skipped | Where it's covered |
 |--------|------------------|--------------------|
 | `cmd/server` | Process entrypoint / bootstrap wiring | e2e (server boots) |
-| `internal/app` | DI composition root — only constructs & connects deps | e2e |
+| `internal/app` | DI composition root and cross-domain adapters | unit tests for adapters + e2e |
 | `internal/platform/database` | GORM engine/driver setup (needs a real DB) | repository integration |
 | `internal/platform/database/migration` | Schema migrations | applied by the integration harness |
 | `internal/platform/runner` | Process/worker lifecycle (background loops, signals) | e2e / manual |
@@ -263,7 +265,7 @@ All commands below are available via `make` or raw `go test`.
 
 ### gRPC transport tests
 
-Use `internal/server/grpctest.New` for in-process gRPC handler tests. It creates a
+Use `grpctest.New` (`internal/server/grpctest`) for in-process gRPC handler tests. It creates a
 `bufconn` listener, registers the supplied service(s), dials with an in-memory
 client connection, and cleans up automatically with `t.Cleanup`.
 
@@ -947,7 +949,7 @@ func TestTenantIsolation_CrossTenantNeverLeaks(t *testing.T) {
 
 ### Database (GORM + go-sqlmock)
 
-Services accept a `*gorm.DB`. Use `go-sqlmock` to assert that transactions are opened, committed, or rolled back without a real database.
+Most services accept a `*gorm.DB` (some take a `UnitOfWork` instead, such as `internal/tenant/unit_of_work.go`, so they do not depend on GORM). For the `*gorm.DB` ones, use `go-sqlmock` to assert that transactions are opened, committed, or rolled back without a real database.
 
 ```go
 db, mock, err := sqlmock.New()
@@ -1033,7 +1035,7 @@ func TestGenerateSignedURL(t *testing.T) {
 
 ### JWT keys (service-layer tests)
 
-Service tests that call `util.GenerateAccessToken` or `util.GenerateIDToken` require RSA keys to be initialised. Call the shared helper defined in `internal/service/login_service_test.go`:
+Service tests that mint tokens (`jwt.GenerateAccessToken*`, `jwt.GenerateIDToken*`, or a service that does) require RSA keys to be initialised. Test helpers are package-local, so each package that needs keys has its own `initTestJWTKeysService` (for example `internal/authn/service_login_test.go`, `internal/oauth/http_testhelpers_test.go`, `internal/idp/service_federation_test.go`); copy that shape:
 
 ```go
 func TestMyService(t *testing.T) {

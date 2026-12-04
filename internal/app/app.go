@@ -171,7 +171,8 @@ func (a *App) Shutdown() {
 //  1. initRepos    — every repository, bound to db
 //  2. initServices — every service, consuming repos
 //
-// Handler creation is delegated to transport packages (rest, grpcserver).
+// internal/server builds the handlers, except the two webhook management
+// handlers, which need the delivery path built here.
 func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, error) {
 	r := initRepos(db)
 	appCache := cache.New(redisClient)

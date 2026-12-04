@@ -54,7 +54,7 @@ Use it to understand what is already instrumented, how the pieces connect, and t
                      └───────────────┘
 ```
 
-The OTel SDK is initialized once in `main()`. When disabled (`OTEL_ENABLED != "true"`), a **no-op TracerProvider** is installed so all `otel.Tracer()` calls are safe without branching.
+The OTel SDK is initialized once at startup (`initTelemetry` in `cmd/server/telemetry.go`, called by `run`). When disabled (`OTEL_ENABLED != "true"`), a **no-op TracerProvider** is installed so all `otel.Tracer()` calls are safe without branching.
 
 ---
 
@@ -62,7 +62,7 @@ The OTel SDK is initialized once in `main()`. When disabled (`OTEL_ENABLED != "t
 
 | File | Function | Purpose |
 |---|---|---|
-| `internal/telemetry/telemetry.go` | `Init(ctx)` | Bootstraps TracerProvider, exporter, propagators |
+| `internal/platform/telemetry/telemetry.go` | `Init(ctx)` | Bootstraps TracerProvider, exporter, propagators |
 | `cmd/server/telemetry.go` | `initTelemetry(ctx)` | Calls `telemetry.Init()` / `telemetry.InitMetrics()` at startup and returns the deferred shutdown function |
 
 **What `Init()` does when enabled:**
@@ -86,7 +86,7 @@ The OTel SDK is initialized once in `main()`. When disabled (`OTEL_ENABLED != "t
 | Item | Value |
 |---|---|
 | **Package** | `go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp` |
-| **File** | `internal/rest/server/server.go` |
+| **File** | `internal/server/rest.go` |
 | **Integration** | `otelhttp.NewHandler(router, serverName)` wraps each HTTP server |
 | **Servers** | Internal (port 8080, span prefix `"internal"`), Public (port 8081, span prefix `"public"`) |
 
@@ -110,7 +110,7 @@ The OTel SDK is initialized once in `main()`. When disabled (`OTEL_ENABLED != "t
 | Item | Value |
 |---|---|
 | **Package** | `go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc` |
-| **File** | `internal/grpc/server/server.go` |
+| **File** | `internal/server/grpc.go` |
 | **Integration** | `grpc.StatsHandler(otelgrpc.NewServerHandler())` passed to `grpc.NewServer()` |
 
 **Auto-captured attributes:**
@@ -129,7 +129,7 @@ The OTel SDK is initialized once in `main()`. When disabled (`OTEL_ENABLED != "t
 | Item | Value |
 |---|---|
 | **Package** | `github.com/uptrace/opentelemetry-go-extra/otelgorm` |
-| **File** | `internal/config/db.go` |
+| **File** | `internal/platform/config/db.go` |
 | **Integration** | `db.Use(otelgorm.NewPlugin())` after `gorm.Open()` |
 
 **Auto-captured attributes:**
@@ -150,7 +150,7 @@ The OTel SDK is initialized once in `main()`. When disabled (`OTEL_ENABLED != "t
 | Item | Value |
 |---|---|
 | **Package** | `github.com/redis/go-redis/extra/redisotel/v9` |
-| **File** | `internal/config/redis.go` |
+| **File** | `internal/platform/config/redis.go` |
 | **Integration** | `redisotel.InstrumentTracing(rdb)` after client creation and ping |
 
 **Auto-captured attributes:**
@@ -170,7 +170,7 @@ The OTel SDK is initialized once in `main()`. When disabled (`OTEL_ENABLED != "t
 | Item | Value |
 |---|---|
 | **Package** | `go.opentelemetry.io/otel` (manual instrumentation) |
-| **File** | `internal/email/email.go` |
+| **File** | `internal/platform/email/smtp.go` |
 | **Tracer name** | `"email"` |
 | **Span name** | `"smtp.send"` |
 
@@ -193,7 +193,7 @@ The OTel SDK is initialized once in `main()`. When disabled (`OTEL_ENABLED != "t
 
 | Item | Value |
 |---|---|
-| **File** | `internal/middleware/logging_middleware.go` |
+| **File** | `internal/platform/middleware/logging_middleware.go` |
 | **Integration** | `telemetry.TraceIDFromContext(r.Context())` extracts IDs from active span |
 
 **Injected log fields:**
@@ -218,9 +218,9 @@ Complete list of spans produced by a typical request:
 | 2 | `{rpc.service}/{rpc.method}` | `otelgrpc` | Auto |
 | 3 | `{db.operation} {db.sql.table}` | `otelgorm` | Auto |
 | 4 | `{redis.command}` | `redisotel` | Auto |
-| 5 | `smtp.send` | `internal/email` | Manual |
+| 5 | `smtp.send` | `internal/platform/email` | Manual |
 
-> Rows 1–4 are created automatically by instrumentation libraries. Row 5 is created by our code.
+> Rows 1–4 are created automatically by instrumentation libraries. Row 5 and the per-operation service spans (see Conventions) are created by our code.
 
 ---
 
@@ -231,13 +231,13 @@ The following are **not** currently covered by tracing. They are either startup-
 | Area | Reason | Priority |
 |---|---|---|
 | Secret manager calls (AWS, Vault, GCP, Azure) | Runs once at startup, before TracerProvider is initialized | Low |
-| Signed URL generation (`internal/signedurl`) | CPU-only, no I/O | Low |
+| Signed URL generation (`internal/platform/signedurl`) | CPU-only, no I/O | Low |
 | Template rendering | CPU-only, no I/O | Low |
 | JWT signing / verification | CPU-only, very fast | Low |
-| OTP generation (`internal/crypto`) | CPU-only | Low |
+| OTP generation (`internal/platform/crypto`) | CPU-only | Low |
 | Database migrations / seeders | Runs at startup | Low |
 
-> If any of these become performance bottlenecks, add a manual span following the pattern in `internal/email/email.go`.
+> If any of these become performance bottlenecks, add a manual span following the pattern in `internal/platform/email/smtp.go`.
 
 ---
 
@@ -273,7 +273,11 @@ func doSomething(ctx context.Context) error {
 
 ### Conventions
 
-- **Tracer name:** Use the package name (e.g. `"email"`, `"signedurl"`).
+- **Tracer name:** A domain package declares one tracer, named by its import path, in its `foundation.go`:
+  `var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/<pkg>")`, and every span in
+  the package starts from it as `ctx, span := tracer.Start(ctx, "<pkg>.<operation>")` (ARC-008). Platform
+  helpers (`internal/platform/{email,cache,jwt,security}`) still use a short tracer name such as `"email"`
+  or `"cache"`; new platform code should follow the domain convention.
 - **Span name:** Use `noun.verb` format (e.g. `"smtp.send"`, `"vault.get_secret"`).
 - **Attributes:** Follow [OpenTelemetry Semantic Conventions](https://opentelemetry.io/docs/specs/semconv/) when a matching convention exists.
 - **Errors:** Always call `span.RecordError(err)` and `span.SetStatus(codes.Error, msg)` on failure.

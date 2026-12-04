@@ -20,7 +20,7 @@ coverage:
 #   2. Generated code    — should not be hand-tested (internal/platform/gen)
 #   3. Infra-dependent   — covered by the integration/e2e tiers instead
 #                          (internal/platform/database[/migration], internal/platform/runner,
-#                           internal/platform/model, internal/setup/seeder)
+#                           internal/setup/seeder)
 #
 # The Go test command (go test ./...) is intentionally left unfiltered so the
 # raw coverage.out reflects exactly what the test suite exercises. Codecov then
@@ -32,6 +32,5 @@ ignore:
   - "internal/platform/database"      # also covers internal/platform/database/migration
   - "internal/platform/runner"
   - "internal/platform/gen"
-  - "internal/platform/model"
   - "internal/setup/seeder"
 

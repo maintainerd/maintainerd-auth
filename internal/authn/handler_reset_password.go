@@ -37,6 +37,33 @@ func (h *ResetPasswordHandler) ResetPasswordPublic(w http.ResponseWriter, r *htt
 	}
 }
 
+// ResetPasswordContextPublic names the account a signed reset link resets
+// (username and email), so the reset form can fill its hidden username field
+// for password managers and check the new password against it (UIX-113). The
+// token is read, never spent; a bad signature, a dead token, a spent token or
+// an inactive account all answer alike.
+func (h *ResetPasswordHandler) ResetPasswordContextPublic(w http.ResponseWriter, r *http.Request) {
+	signedParams, err := signedurl.ValidateSignedURL(signedurl.PurposeResetPassword, r.URL.Query())
+	clientID, token := signedParams["client_id"], signedParams["token"]
+	if err != nil || clientID == "" || signedParams["tenant_id"] != "" || token == "" {
+		resp.Error(w, http.StatusBadRequest, resetLinkInvalidMessage)
+		return
+	}
+	// Same per-token lockout as the reset itself, so the read is no faster probe.
+	if err := security.CheckRateLimit(token); err != nil {
+		resp.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again later.")
+		return
+	}
+	account, err := h.resetPasswordService.ResetPasswordContext(r.Context(), token, &clientID) // nosemgrep
+	if err != nil {
+		security.RecordFailedAttempt(token)
+		resp.HandleServiceError(w, r, resetLinkInvalidMessage, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	resp.Success(w, account, "Reset link is valid")
+}
+
 // PasswordChangeLoginPublic finishes a forced password change that login
 // answered with require_password_change (AUN-022, UIX-101): it sets the new
 // password exactly as /reset-password does, then issues the session with the

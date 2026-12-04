@@ -186,6 +186,8 @@ func ResetPasswordPublicRoute(r chi.Router, resetPasswordHandler *ResetPasswordH
 
 		// Public reset password (with signed client_id or tenant_id)
 		r.Post("/reset-password", resetPasswordHandler.ResetPasswordPublic)
+		// Which account the link resets, without spending it (UIX-113).
+		r.Post("/reset-password/context", resetPasswordHandler.ResetPasswordContextPublic)
 		// Forced password change from login, then the session (UIX-101).
 		r.Post("/login/password-change", resetPasswordHandler.PasswordChangeLoginPublic)
 	})

@@ -12,20 +12,18 @@ interface EmailTemplateActionsProps {
 export function EmailTemplateActions({ template }: EmailTemplateActionsProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { showSuccess, showError } = useToast()
+  const { showError } = useToast()
   const updateStatusMutation = useUpdateEmailTemplateStatus()
   const from = `${location.pathname}${location.search}` || "/branding?tab=email-templates"
   const listState = { from, backLabel: "Back to Email Templates" }
 
+  // The hook confirms success; the error is this caller's to report.
   const changeStatus = async (status: "active" | "inactive") => {
     try {
       await updateStatusMutation.mutateAsync({
         id: template.emailTemplateId,
         data: { status },
       })
-      showSuccess(
-        `Email template ${status === "active" ? "activated" : "deactivated"} successfully`,
-      )
     } catch (error) {
       showError(error)
     }

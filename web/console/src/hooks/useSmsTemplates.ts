@@ -78,8 +78,9 @@ export function useUpdateSmsTemplate() {
  */
 export function useUpdateSmsTemplateStatus() {
   const queryClient = useQueryClient()
-  const { showSuccess, showError } = useToast()
+  const { showSuccess } = useToast()
 
+  // Errors are the caller's to report (UIX-012).
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateSmsTemplateStatusRequest }) =>
       updateSmsTemplateStatus(id, data),
@@ -88,6 +89,5 @@ export function useUpdateSmsTemplateStatus() {
       queryClient.invalidateQueries({ queryKey: smsTemplateKeys.detail(result.smsTemplateId) })
       showSuccess(`SMS template ${result.status === 'active' ? 'activated' : 'deactivated'} successfully`)
     },
-    onError: (e) => showError(e),
   })
 }

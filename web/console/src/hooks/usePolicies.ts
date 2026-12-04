@@ -118,6 +118,7 @@ export function useDeletePolicy() {
  */
 export function usePolicyHistory(policyId: string) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: policyKeys.history(policyId),
     queryFn: () => fetchPolicyHistory(policyId),
     enabled: !!policyId,

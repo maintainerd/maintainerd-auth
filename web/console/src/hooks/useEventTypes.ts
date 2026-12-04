@@ -25,6 +25,7 @@ export const tenantEventTypeKeys = {
 
 export function useEventTypes() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: eventTypeKeys.list(),
     queryFn: fetchEventTypes,
   })

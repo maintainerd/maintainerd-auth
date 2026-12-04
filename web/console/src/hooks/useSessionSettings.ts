@@ -9,6 +9,7 @@ export const sessionSettingsKeys = {
 
 export function useSessionSettings() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: sessionSettingsKeys.detail(),
     queryFn: fetchSessionSettings,
   })

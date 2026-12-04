@@ -23,6 +23,7 @@ export function useAuthEventsList(params: Record<string, unknown>) {
 
 export function useAuthEvent(eventId: string) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: authEventKeys.detail(eventId),
     queryFn: () => fetchAuthEventById(eventId),
     enabled: !!eventId,

@@ -26,6 +26,7 @@ export function useInvites() {
 // Single invitation fetched from the dedicated GET-by-id endpoint.
 export function useInvite(inviteId: string | undefined) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: inviteKeys.detail(inviteId ?? ''),
     queryFn: () => fetchInviteById(inviteId!),
     enabled: !!inviteId,

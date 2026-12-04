@@ -80,6 +80,7 @@ export function useIdentityProvider(identityProviderId: string) {
  */
 export function useSamlServiceProviderMetadata(identifier: string, enabled: boolean) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: identityProviderKeys.samlServiceProvider(identifier),
     queryFn: () => fetchSamlServiceProviderMetadata(identifier),
     enabled: enabled && !!identifier,

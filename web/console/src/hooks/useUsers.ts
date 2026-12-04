@@ -169,6 +169,7 @@ export function useUpdateUserStatus() {
  */
 export function useUserRoles(userId: string, params?: UserRolesQueryParams) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: userKeys.rolesList(userId, params),
     queryFn: () => fetchUserRoles(userId, params),
     enabled: !!userId,
@@ -181,6 +182,7 @@ export function useUserRoles(userId: string, params?: UserRolesQueryParams) {
  */
 export function useUserIdentities(userId: string, params?: UserIdentitiesQueryParams) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: userKeys.identitiesList(userId, params),
     queryFn: () => fetchUserIdentities(userId, params),
     enabled: !!userId,
@@ -193,6 +195,7 @@ export function useUserIdentities(userId: string, params?: UserIdentitiesQueryPa
  */
 export function useUserProfiles(userId: string, params?: UserProfilesQueryParams) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: userKeys.profilesList(userId, params),
     queryFn: () => fetchUserProfiles(userId, params),
     enabled: !!userId,
@@ -368,6 +371,7 @@ export function useResetUserMfaMethod() {
  */
 export function useUserActivity(userId: string, params?: UserActivityQueryParams) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: userKeys.activityList(userId, params),
     queryFn: () => fetchUserActivity(userId, params),
     enabled: !!userId,
@@ -381,6 +385,7 @@ export function useUserActivity(userId: string, params?: UserActivityQueryParams
  */
 export function useRecentActivity(params?: UserActivityQueryParams) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: ['auth-events', 'recent', params] as const,
     queryFn: () => fetchRecentActivity(params),
   })
@@ -391,6 +396,7 @@ export function useRecentActivity(params?: UserActivityQueryParams) {
  */
 export function useUserSessions(userId: string) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: userKeys.sessions(userId),
     queryFn: () => fetchUserSessions(userId),
     enabled: !!userId,
@@ -417,6 +423,7 @@ export function useRevokeUserSession() {
  */
 export function useUserMFA(userId: string) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: userKeys.mfa(userId),
     queryFn: () => fetchUserMFA(userId),
     enabled: !!userId,
@@ -451,6 +458,7 @@ export function useUnlinkUserIdentity() {
  */
 export function useUserConsents(userId: string) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: [...userKeys.all, 'consents', userId] as const,
     queryFn: () => fetchUserConsents(userId),
     enabled: !!userId,
@@ -462,6 +470,7 @@ export function useUserConsents(userId: string) {
  */
 export function useUserTrustedDevices(userId: string) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: [...userKeys.all, 'devices', userId] as const,
     queryFn: () => fetchUserTrustedDevices(userId),
     enabled: !!userId,

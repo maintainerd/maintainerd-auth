@@ -12,6 +12,7 @@ export const tokenConfigKeys = {
 
 export function useTokenConfig() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: tokenConfigKeys.detail(),
     queryFn: fetchTokenConfig,
   })

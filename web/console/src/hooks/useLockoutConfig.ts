@@ -12,6 +12,7 @@ export const lockoutConfigKeys = {
 
 export function useLockoutConfig() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: lockoutConfigKeys.detail(),
     queryFn: fetchLockoutConfig,
   })

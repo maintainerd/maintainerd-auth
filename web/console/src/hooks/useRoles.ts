@@ -185,6 +185,7 @@ export function useRolePermissions(
   params?: RolePermissionsQueryParams,
 ) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     // params MUST be part of the key — otherwise changing page/limit reuses the
     // cached first page and pagination appears broken.
     queryKey: roleKeys.permissionsList(roleId, params),

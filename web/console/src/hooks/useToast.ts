@@ -61,7 +61,8 @@ export function useToast(options: UseToastOptions = {}) {
       errorMessage = String(error.message)
     }
 
-    toast.error(errorMessage)
+    // Deduped by message, like query failures: a burst of one failure is one toast.
+    toast.error(errorMessage, { toastId: errorMessage })
   }, [defaultErrorDescription])
 
   const showSuccess = useCallback((

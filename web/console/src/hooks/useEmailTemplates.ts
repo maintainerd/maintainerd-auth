@@ -78,8 +78,9 @@ export function useUpdateEmailTemplate() {
  */
 export function useUpdateEmailTemplateStatus() {
   const queryClient = useQueryClient()
-  const { showSuccess, showError } = useToast()
+  const { showSuccess } = useToast()
 
+  // Errors are the caller's to report (UIX-012).
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateEmailTemplateStatusRequest }) =>
       updateEmailTemplateStatus(id, data),
@@ -88,6 +89,5 @@ export function useUpdateEmailTemplateStatus() {
       queryClient.invalidateQueries({ queryKey: emailTemplateKeys.detail(result.emailTemplateId) })
       showSuccess(`Email template ${result.status === 'active' ? 'activated' : 'deactivated'} successfully`)
     },
-    onError: (e) => showError(e),
   })
 }

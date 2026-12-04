@@ -23,6 +23,7 @@ export function useAuditLogList(params: Record<string, unknown>) {
 
 export function useAuditLogEntry(uuid: string) {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: auditLogKeys.detail(uuid),
     queryFn: () => fetchAuditLogEntry(uuid),
     enabled: !!uuid,

@@ -9,6 +9,7 @@ export const auditConfigKeys = {
 
 export function useAuditConfig() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: auditConfigKeys.detail(),
     queryFn: fetchAuditConfig,
   })

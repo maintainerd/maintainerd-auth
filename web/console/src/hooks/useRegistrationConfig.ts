@@ -12,6 +12,7 @@ export const registrationConfigKeys = {
 
 export function useRegistrationConfig() {
   return useQuery({
+    meta: { silent: true }, // the page renders its own error state (UIX-012)
     queryKey: registrationConfigKeys.detail(),
     queryFn: fetchRegistrationConfig,
   })

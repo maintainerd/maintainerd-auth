@@ -1,11 +1,12 @@
 package user
 
 import (
-	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
+	"regexp"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
+
 	validation "github.com/go-ozzo/ozzo-validation/v4"
-	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -23,7 +24,7 @@ func (r ProfileRequestDTO) Validate() error {
 		validation.Field(&r.Email, validation.NilOrNotEmpty, valid.Email.Error("Invalid email format"), validation.RuneLength(0, 255).Error("Email must be at most 255 characters")),
 		validation.Field(&r.Timezone, validation.NilOrNotEmpty, validation.RuneLength(0, 50).Error("Timezone must be at most 50 characters")),
 		validation.Field(&r.Language, validation.NilOrNotEmpty, validation.RuneLength(0, 10).Error("Language must be at most 10 characters")),
-		validation.Field(&r.ProfileURL, validation.NilOrNotEmpty, is.URL.Error("Invalid profile URL format"), validation.RuneLength(0, 1000).Error("Profile URL must be at most 1000 characters")),
+		validation.Field(&r.ProfileURL, validation.NilOrNotEmpty, validation.By(validateProfileURLField), validation.RuneLength(0, 1000).Error("Profile URL must be at most 1000 characters")),
 	)
 }
 
@@ -36,6 +37,25 @@ func validateDateFormat(value any) error {
 		if _, err := time.Parse("2006-01-02", *str); err != nil {
 			return validation.NewError("validation_invalid_date", "Birthdate must be in YYYY-MM-DD format (e.g., 1990-01-25)")
 		}
+	}
+	return nil
+}
+
+// uploadedPicturePath is ProfilePictureURL's shape: an avatar uploaded to this
+// server is stored as its relative serve path, which the profile form sends back.
+var uploadedPicturePath = regexp.MustCompile(`^/api/v1/profiles/[0-9a-fA-F-]{36}/picture$`)
+
+// validateProfileURLField accepts this server's own avatar path or an absolute
+// https URL without credentials (ValidateProfileURL). The value is rendered as
+// an <img> src and emitted as the picture claim, so http, javascript: and data:
+// are refused.
+func validateProfileURLField(value any) error {
+	str, ok := value.(*string)
+	if !ok || str == nil || uploadedPicturePath.MatchString(*str) {
+		return nil
+	}
+	if _, err := ValidateProfileURL(*str); err != nil {
+		return validation.NewError("validation_invalid_profile_url", "Profile URL must be an https URL")
 	}
 	return nil
 }

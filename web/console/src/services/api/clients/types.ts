@@ -87,6 +87,8 @@ export type Client = {
   status: ClientStatus
   is_default: boolean
   is_system: boolean
+  /** "dcr" for an app that registered itself (RFC 7591), else "console". */
+  registered_via?: "console" | "dcr"
   branding_id?: string | null
   allow_registration: boolean
   allow_magic_link: boolean
@@ -186,6 +188,8 @@ export interface ClientResponse {
   status: ClientStatus
   is_default: boolean
   is_system: boolean
+  /** "dcr" for an app that registered itself (RFC 7591), else "console". */
+  registered_via?: "console" | "dcr"
   branding_id?: string | null
   allow_registration: boolean
   allow_magic_link: boolean

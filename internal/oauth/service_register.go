@@ -190,6 +190,8 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		// A dynamically registered client is third-party: the user consents
 		// before it gets a token (Keycloak's anonymous-DCR default).
 		RequireConsent: true,
+		// Lets operators find and review self-registered apps (UIX-021).
+		RegisteredVia: "dcr",
 		// GORM writes a nil pointer and a zero UUID literally; the columns are
 		// NOT NULL (require_pkce defaults TRUE), so set both as the DB would.
 		ClientUUID:  uuid.New(),

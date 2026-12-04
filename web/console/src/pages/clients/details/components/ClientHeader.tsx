@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
-import { SystemBadge } from "@/components/badges"
+import { DcrBadge, SystemBadge } from "@/components/badges"
 import { useDeleteClient, useUpdateClientStatus } from "@/hooks/useClients"
 import { useBrandings } from "@/hooks/useBranding"
 import { useToast } from "@/hooks/useToast"
@@ -129,6 +129,7 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
           <div className="flex items-center gap-2">
             <StatusBadge status={client.status} />
             <SystemBadge isSystem={client.is_system} />
+            <DcrBadge registeredVia={client.registered_via} />
             {client.is_default && (
               <Badge variant="outline" className="text-xs">
                 Default

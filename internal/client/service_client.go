@@ -75,6 +75,7 @@ type ClientServiceDataResult struct {
 	FrontchannelLogoutURI            *string
 	BackchannelLogoutSessionRequired bool
 	DPoPRequired                     bool
+	RegisteredVia                    string
 
 	// OAuth metadata as enforced by the runtime (real columns, not the config blob)
 	TokenEndpointAuthMethod string
@@ -2307,6 +2308,7 @@ func ToClientServiceDataResult(Client *Client) *ClientServiceDataResult {
 		FrontchannelLogoutURI:            Client.FrontchannelLogoutURI,
 		BackchannelLogoutSessionRequired: Client.BackchannelLogoutSessionRequired,
 		DPoPRequired:                     Client.DPoPRequired,
+		RegisteredVia:                    Client.RegisteredVia,
 		RequirePKCE:                      Client.RequirePKCE,
 		RequiredACR:                      Client.RequiredACR,
 		SessionIdleTimeout:               Client.SessionIdleTimeout,

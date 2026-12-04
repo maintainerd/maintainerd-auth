@@ -83,4 +83,11 @@ describe("ClientListing", () => {
     await u().click(buttons[0])
     expect(navigateMock).toHaveBeenCalledWith("/clients/create")
   })
+
+  // UIX-021: self-registered (RFC 7591) clients are marked in the list.
+  it("marks a dynamically registered client", () => {
+    setClients({ data: { rows: [makeClient({ client_id: "c1", display_name: "Self App", registered_via: "dcr" }), makeClient({ client_id: "c2", display_name: "Admin App" })], total: 2 } })
+    renderWithProviders(<ClientListing />)
+    expect(screen.getAllByText("Self-registered")).toHaveLength(1)
+  })
 })

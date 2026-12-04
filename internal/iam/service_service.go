@@ -126,7 +126,7 @@ func SetServiceUserRepository(svc ServiceService, users UserRepository) {
 }
 
 func (s *serviceService) Get(ctx context.Context, filter ServiceServiceGetFilter) (*ServiceServiceGetResult, error) {
-	_, span := tracer.Start(ctx, "list")
+	ctx, span := tracer.Start(ctx, "list")
 	defer span.End()
 
 	serviceFilter := ServiceRepositoryGetFilter{
@@ -143,7 +143,7 @@ func (s *serviceService) Get(ctx context.Context, filter ServiceServiceGetFilter
 		SortOrder:   filter.SortOrder,
 	}
 
-	result, err := s.serviceRepo.FindPaginated(serviceFilter)
+	result, err := s.serviceRepo.FindPaginated(ctx, serviceFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list services failed")
@@ -212,7 +212,7 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
 		// Check if service already exists for this tenant
-		existingService, err := txServiceRepo.FindByNameAndTenantID(name, tenantID)
+		existingService, err := txServiceRepo.FindByNameAndTenantID(ctx, name, tenantID)
 		if err != nil {
 			return err
 		}
@@ -288,7 +288,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 			// Tenant-scoped, matching the uq_services_tenant_name index. A global lookup
 			// refused a legitimate rename whenever another tenant used the name, and
 			// leaked that tenant's service names through the 409.
-			existingService, err := txServiceRepo.FindByNameAndTenantID(name, tenantID)
+			existingService, err := txServiceRepo.FindByNameAndTenantID(ctx, name, tenantID)
 			if err != nil {
 				return err
 			}
@@ -476,11 +476,11 @@ func serviceCounts(apiRepo APIRepository, serviceRepo ServiceRepository, service
 	for i := range services {
 		ids[i] = services[i].ServiceID
 	}
-	apiCounts, err := apiRepo.CountByServiceIDs(ids, tenantID)
+	apiCounts, err := apiRepo.CountByServiceIDs(context.TODO(), ids, tenantID)
 	if err != nil {
 		return nil, nil, err
 	}
-	policyCounts, err := serviceRepo.CountPoliciesByServiceIDs(ids)
+	policyCounts, err := serviceRepo.CountPoliciesByServiceIDs(context.TODO(), ids)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -510,10 +510,10 @@ func (s *serviceService) toServiceServiceDataResultWithCounts(service *Service, 
 // failing a successful create/update over it would be worse than showing zero.
 func (s *serviceService) toServiceServiceDataResult(service *Service, tenantID int64) *ServiceServiceDataResult {
 	// Get API count for this service scoped to the caller's tenant
-	apiCount, _ := s.apiRepo.CountByServiceID(service.ServiceID, tenantID)
+	apiCount, _ := s.apiRepo.CountByServiceID(context.TODO(), service.ServiceID, tenantID)
 
 	// Get policy count for this service
-	policyCount, _ := s.serviceRepo.CountPoliciesByServiceID(service.ServiceID)
+	policyCount, _ := s.serviceRepo.CountPoliciesByServiceID(context.TODO(), service.ServiceID)
 
 	return &ServiceServiceDataResult{
 		ServiceUUID: service.ServiceUUID,
@@ -555,7 +555,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 			return apperror.NewNotFoundWithReason("service not found or access denied")
 		}
 		// Check if policy exists and belongs to the same tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -563,7 +563,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 			return apperror.NewNotFoundWithReason("policy not found or access denied")
 		}
 		// Check if assignment already exists
-		existing, err := txServicePolicyRepo.FindByServiceAndPolicy(service.ServiceID, policy.PolicyID)
+		existing, err := txServicePolicyRepo.FindByServiceAndPolicy(ctx, service.ServiceID, policy.PolicyID)
 		if err != nil {
 			return err
 		}
@@ -654,7 +654,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 			return apperror.NewForbidden("policies cannot be removed from a system service")
 		}
 		// Check if policy exists and belongs to the same tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -662,7 +662,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 			return apperror.NewNotFoundWithReason("policy not found or access denied")
 		}
 		// Check if assignment exists
-		existing, err := txServicePolicyRepo.FindByServiceAndPolicy(service.ServiceID, policy.PolicyID)
+		existing, err := txServicePolicyRepo.FindByServiceAndPolicy(ctx, service.ServiceID, policy.PolicyID)
 		if err != nil {
 			return err
 		}
@@ -672,7 +672,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 		}
 
 		// Remove the service-policy assignment
-		if err := txServicePolicyRepo.DeleteByServiceAndPolicy(service.ServiceID, policy.PolicyID); err != nil {
+		if err := txServicePolicyRepo.DeleteByServiceAndPolicy(ctx, service.ServiceID, policy.PolicyID); err != nil {
 			return err
 		}
 
@@ -721,7 +721,7 @@ func assertPolicyWithinActorAuthority(users UserRepository, actorUserID, tenantI
 	if users == nil {
 		return apperror.NewInternal("could not resolve the acting user's permissions", nil)
 	}
-	held, err := users.EffectivePermissions(actorUserID, tenantID)
+	held, err := users.EffectivePermissions(context.TODO(), actorUserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable permission set is not "holds everything".
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)

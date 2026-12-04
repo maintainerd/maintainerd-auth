@@ -30,14 +30,14 @@ type ServiceRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) ServiceRepository
 	UpdateByID(ctx context.Context, id any, updatedData any) (*Service, error)
-	FindByName(serviceName string) (*Service, error)
-	FindByNameAndTenantID(serviceName string, tenantID int64) (*Service, error)
-	FindByTenantID(tenantID int64) ([]Service, error)
-	FindPaginated(filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
-	FindServicesByPolicyUUID(policyUUID uuid.UUID, filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
-	SetStatusByUUID(serviceUUID uuid.UUID, tenantID int64, status string) error
-	CountPoliciesByServiceID(serviceID int64) (int64, error)
-	CountPoliciesByServiceIDs(serviceIDs []int64) (map[int64]int64, error)
+	FindByName(ctx context.Context, serviceName string) (*Service, error)
+	FindByNameAndTenantID(ctx context.Context, serviceName string, tenantID int64) (*Service, error)
+	FindByTenantID(ctx context.Context, tenantID int64) ([]Service, error)
+	FindPaginated(ctx context.Context, filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
+	FindServicesByPolicyUUID(ctx context.Context, policyUUID uuid.UUID, filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error)
+	SetStatusByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, status string) error
+	CountPoliciesByServiceID(ctx context.Context, serviceID int64) (int64, error)
+	CountPoliciesByServiceIDs(ctx context.Context, serviceIDs []int64) (map[int64]int64, error)
 }
 
 type serviceRepository struct {
@@ -67,9 +67,9 @@ var serviceSortColumns = map[string]struct{}{
 	"version": {}, "status": {}, "is_system": {}, "tenant_id": {},
 }
 
-func (r *serviceRepository) FindByName(serviceName string) (*Service, error) {
+func (r *serviceRepository) FindByName(ctx context.Context, serviceName string) (*Service, error) {
 	var service Service
-	err := r.DB().Where("name = ?", serviceName).First(&service).Error
+	err := r.DB().WithContext(ctx).Where("name = ?", serviceName).First(&service).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -79,9 +79,9 @@ func (r *serviceRepository) FindByName(serviceName string) (*Service, error) {
 	return &service, nil
 }
 
-func (r *serviceRepository) FindByNameAndTenantID(serviceName string, tenantID int64) (*Service, error) {
+func (r *serviceRepository) FindByNameAndTenantID(ctx context.Context, serviceName string, tenantID int64) (*Service, error) {
 	var service Service
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("services.name = ?", serviceName).Scopes(database.TenantScopeOn("services", tenantID)).
 		First(&service).Error
 	if err != nil {
@@ -93,20 +93,20 @@ func (r *serviceRepository) FindByNameAndTenantID(serviceName string, tenantID i
 	return &service, nil
 }
 
-func (r *serviceRepository) FindByTenantID(tenantID int64) ([]Service, error) {
+func (r *serviceRepository) FindByTenantID(ctx context.Context, tenantID int64) ([]Service, error) {
 	var services []Service
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Scopes(database.TenantScopeOn("services", tenantID)).
 		Find(&services).Error
 	return services, err
 }
 
-func (r *serviceRepository) FindPaginated(filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
+func (r *serviceRepository) FindPaginated(ctx context.Context, filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&Service{})
+	query := r.DB().WithContext(ctx).Model(&Service{})
 
 	// Filters with LIKE
 	query = database.ApplyILike(query, "name", filter.Name)
@@ -131,7 +131,7 @@ func (r *serviceRepository) FindPaginated(filter ServiceRepositoryGetFilter) (*P
 	return database.PaginateQuery[Service](query, filter.Page, filter.Limit)
 }
 
-func (r *serviceRepository) FindServicesByPolicyUUID(policyUUID uuid.UUID, filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
+func (r *serviceRepository) FindServicesByPolicyUUID(ctx context.Context, policyUUID uuid.UUID, filter ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
 	// Required, exactly as in FindPaginated: this query had no tenant predicate at
 	// all, so GET /policies/{uuid}/services returned another tenant's service
 	// names, UUIDs and descriptions whenever the policy UUID reached it.
@@ -139,7 +139,7 @@ func (r *serviceRepository) FindServicesByPolicyUUID(policyUUID uuid.UUID, filte
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&Service{}).
+	query := r.DB().WithContext(ctx).Model(&Service{}).
 		Joins("INNER JOIN service_policies ON services.service_id = service_policies.service_id").
 		Joins("INNER JOIN policies ON service_policies.policy_id = policies.policy_id").
 		Where("policies.policy_uuid = ?", policyUUID).
@@ -177,15 +177,15 @@ func (r *serviceRepository) FindServicesByPolicyUUID(policyUUID uuid.UUID, filte
 // It previously had no tenant predicate — an unscoped cross-tenant writer sitting in
 // the interface. It currently has no caller (the service layer goes through
 // CreateOrUpdate), but an unusable-safely method is worse than an unused one.
-func (r *serviceRepository) SetStatusByUUID(serviceUUID uuid.UUID, tenantID int64, status string) error {
-	return r.DB().Model(&Service{}).
+func (r *serviceRepository) SetStatusByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, status string) error {
+	return r.DB().WithContext(ctx).Model(&Service{}).
 		Where("service_uuid = ?", serviceUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
 
 // CountPoliciesByServiceIDs counts a page of services' policies in one grouped query.
-func (r *serviceRepository) CountPoliciesByServiceIDs(serviceIDs []int64) (map[int64]int64, error) {
-	return countGrouped(r.DB().Model(&ServicePolicy{}).Where("service_id IN ?", serviceIDs))
+func (r *serviceRepository) CountPoliciesByServiceIDs(ctx context.Context, serviceIDs []int64) (map[int64]int64, error) {
+	return countGrouped(r.DB().WithContext(ctx).Model(&ServicePolicy{}).Where("service_id IN ?", serviceIDs))
 }
 
 // countGrouped runs "SELECT service_id, COUNT(*) ... GROUP BY service_id" on q.
@@ -204,9 +204,9 @@ func countGrouped(q *gorm.DB) (map[int64]int64, error) {
 	return counts, nil
 }
 
-func (r *serviceRepository) CountPoliciesByServiceID(serviceID int64) (int64, error) {
+func (r *serviceRepository) CountPoliciesByServiceID(ctx context.Context, serviceID int64) (int64, error) {
 	var count int64
-	err := r.DB().Model(&ServicePolicy{}).
+	err := r.DB().WithContext(ctx).Model(&ServicePolicy{}).
 		Where("service_id = ?", serviceID).
 		Count(&count).Error
 	return count, err

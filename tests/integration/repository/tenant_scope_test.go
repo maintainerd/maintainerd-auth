@@ -3,6 +3,7 @@
 package repository_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -48,10 +49,10 @@ func TestTenantScope_TenantACannotSeeTenantB(t *testing.T) {
 		require.NotNil(t, got, "client control")
 
 		roles := iam.NewRoleRepository(env.DB)
-		role, err := roles.FindByUUIDAndTenantID(b.roleUUID, a.tenant)
+		role, err := roles.FindByUUIDAndTenantID(context.Background(), b.roleUUID, a.tenant)
 		require.NoError(t, err)
 		assert.Nil(t, role, "role")
-		role, err = roles.FindByUUIDAndTenantID(b.roleUUID, b.tenant)
+		role, err = roles.FindByUUIDAndTenantID(context.Background(), b.roleUUID, b.tenant)
 		require.NoError(t, err)
 		require.NotNil(t, role, "role control")
 	})

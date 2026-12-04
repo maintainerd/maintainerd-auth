@@ -64,7 +64,7 @@ func (s *serviceAuthorizationService) PolicyBundle(ctx context.Context, identity
 	if identity.TenantID <= 0 {
 		return nil, "", apperror.NewForbidden("this token is not bound to a tenant")
 	}
-	service, err := s.serviceRepo.FindByNameAndTenantID(identity.ServiceName, identity.TenantID)
+	service, err := s.serviceRepo.FindByNameAndTenantID(ctx, identity.ServiceName, identity.TenantID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -72,7 +72,7 @@ func (s *serviceAuthorizationService) PolicyBundle(ctx context.Context, identity
 		return nil, "", apperror.NewNotFoundWithReason("service principal not found or inactive")
 	}
 
-	policies, err := s.servicePolicyRepo.FindPoliciesByServiceID(service.ServiceID)
+	policies, err := s.servicePolicyRepo.FindPoliciesByServiceID(ctx, service.ServiceID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -125,7 +125,7 @@ func (s *serviceAuthorizationService) userPolicies(req AuthzRequest) ([]PolicyDo
 	if s.rolePolicyRepo == nil {
 		return nil, "", apperror.NewInternal("user principals are not wired", nil)
 	}
-	policies, err := s.rolePolicyRepo.FindPoliciesByUserUUID(userUUID, req.TenantID)
+	policies, err := s.rolePolicyRepo.FindPoliciesByUserUUID(context.TODO(), userUUID, req.TenantID)
 	if err != nil {
 		return nil, "", err
 	}

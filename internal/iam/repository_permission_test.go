@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"testing"
@@ -38,15 +39,15 @@ func TestPermissionRepository(t *testing.T) {
 		expectAnySelect(mock, "permissions").WillReturnError(errors.New("db error"))
 
 		repo := NewPermissionRepository(db)
-		got, err := repo.FindByUUIDAndTenantID(testResourceUUID, tenantID)
+		got, err := repo.FindByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID)
 		require.NoError(t, err)
 		require.NotNil(t, got)
 
-		got, err = repo.FindByUUIDAndTenantID(testResourceUUID, tenantID)
+		got, err = repo.FindByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID)
 		require.NoError(t, err)
 		assert.Nil(t, got)
 
-		got, err = repo.FindByUUIDAndTenantID(testResourceUUID, tenantID)
+		got, err = repo.FindByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID)
 		require.Error(t, err)
 		assert.Nil(t, got)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -62,19 +63,19 @@ func TestPermissionRepository(t *testing.T) {
 		expectAnySelect(mock, "permissions").WillReturnRows(twoRows)
 
 		repo := NewPermissionRepository(db)
-		got, err := repo.FindByName("permission", tenantID)
+		got, err := repo.FindByName(context.Background(), "permission", tenantID)
 		require.NoError(t, err)
 		require.NotNil(t, got)
 
-		got, err = repo.FindByName("missing", tenantID)
+		got, err = repo.FindByName(context.Background(), "missing", tenantID)
 		require.NoError(t, err)
 		assert.Nil(t, got)
 
-		got, err = repo.FindByName("permission", tenantID)
+		got, err = repo.FindByName(context.Background(), "permission", tenantID)
 		require.Error(t, err)
 		assert.Nil(t, got)
 
-		got, err = repo.FindByName("permission", tenantID)
+		got, err = repo.FindByName(context.Background(), "permission", tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "more than one service")
 		assert.Nil(t, got)
@@ -92,7 +93,7 @@ func TestPermissionRepository(t *testing.T) {
 		status := "active"
 		flag := true
 
-		got, err := NewPermissionRepository(db).FindPaginated(PermissionRepositoryGetFilter{
+		got, err := NewPermissionRepository(db).FindPaginated(context.Background(), PermissionRepositoryGetFilter{
 			TenantID: tenantID, Name: &name, Description: &name, APIID: &apiID, RoleID: &roleID,
 			Status: &status, IsSystem: &flag, Page: 1, Limit: 10,
 		})
@@ -116,9 +117,9 @@ func TestPermissionRepository(t *testing.T) {
 		mock.ExpectRollback()
 
 		repo := NewPermissionRepository(db)
-		require.NoError(t, repo.DeleteByUUIDAndTenantID(testResourceUUID, tenantID))
-		require.ErrorIs(t, repo.DeleteByUUIDAndTenantID(testResourceUUID, tenantID), gorm.ErrRecordNotFound)
-		require.Error(t, repo.DeleteByUUIDAndTenantID(testResourceUUID, tenantID))
+		require.NoError(t, repo.DeleteByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID))
+		require.ErrorIs(t, repo.DeleteByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID), gorm.ErrRecordNotFound)
+		require.Error(t, repo.DeleteByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID))
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

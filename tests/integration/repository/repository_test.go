@@ -123,10 +123,10 @@ func TestTenantScopedFinders_DoNotCrossTenants(t *testing.T) {
 	assert.True(t, got == nil || err != nil, "tenant B must not resolve tenant A's client")
 
 	roles := iam.NewRoleRepository(env.DB)
-	role, err := roles.FindByUUIDAndTenantID(a.roleUUID, a.tenant)
+	role, err := roles.FindByUUIDAndTenantID(context.Background(), a.roleUUID, a.tenant)
 	require.NoError(t, err)
 	require.NotNil(t, role)
-	role, err = roles.FindByUUIDAndTenantID(a.roleUUID, b.tenant)
+	role, err = roles.FindByUUIDAndTenantID(context.Background(), a.roleUUID, b.tenant)
 	assert.True(t, role == nil || err != nil, "tenant B must not resolve tenant A's role")
 }
 

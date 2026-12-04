@@ -207,12 +207,12 @@ func NewPolicyService(
 }
 
 func (s *policyService) Get(ctx context.Context, filter PolicyServiceGetFilter) (*PolicyServiceGetResult, error) {
-	_, span := tracer.Start(ctx, "policy.list")
+	ctx, span := tracer.Start(ctx, "policy.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 	repoFilter := PolicyRepositoryGetFilter(filter)
 
-	result, err := s.policyRepo.FindPaginated(repoFilter)
+	result, err := s.policyRepo.FindPaginated(ctx, repoFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list policies failed")
@@ -244,10 +244,10 @@ func (s *policyService) Get(ctx context.Context, filter PolicyServiceGetFilter) 
 }
 
 func (s *policyService) GetByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64) (*PolicyServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "policy.get")
+	ctx, span := tracer.Start(ctx, "policy.get")
 	defer span.End()
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
-	policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+	policy, err := s.policyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get policy failed")
@@ -271,14 +271,14 @@ func (s *policyService) GetByUUID(ctx context.Context, policyUUID uuid.UUID, ten
 }
 
 func (s *policyService) GetServicesByPolicyUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, filter PolicyServiceServicesFilter) (*PolicyServiceServicesResult, error) {
-	_, span := tracer.Start(ctx, "policy.getServices")
+	ctx, span := tracer.Start(ctx, "policy.getServices")
 	defer span.End()
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	// First check if policy exists and belongs to tenant. The returned policy must
 	// be inspected, not just err: FindByUUIDAndTenantID reports not-found as
 	// (nil, nil), so checking err alone let a foreign policy UUID fall straight
 	// through to the service listing below.
-	policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+	policy, err := s.policyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get services by policy failed")
@@ -303,7 +303,7 @@ func (s *policyService) GetServicesByPolicyUUID(ctx context.Context, policyUUID 
 	}
 
 	// Get services that use this policy
-	result, err := s.serviceRepo.FindServicesByPolicyUUID(policyUUID, repoFilter)
+	result, err := s.serviceRepo.FindServicesByPolicyUUID(ctx, policyUUID, repoFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get services by policy failed")
@@ -366,7 +366,7 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 
 		// Check if policy with same name and version already exists
-		existingPolicy, err := txPolicyRepo.FindByNameAndVersion(name, version, tenantID)
+		existingPolicy, err := txPolicyRepo.FindByNameAndVersion(ctx, name, version, tenantID)
 		if err != nil {
 			return err
 		}
@@ -443,7 +443,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 
 		// Check if policy exists and belongs to tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -468,7 +468,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 
 		// Check if another policy with same name and version exists (excluding current policy)
 		if policy.Name != name || policy.Version != version {
-			existingPolicy, err := txPolicyRepo.FindByNameAndVersion(name, version, tenantID)
+			existingPolicy, err := txPolicyRepo.FindByNameAndVersion(ctx, name, version, tenantID)
 			if err != nil {
 				return err
 			}
@@ -504,7 +504,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		// at all. The columns already existed and were never populated.
 		if s.historyRepo != nil {
 			txHistoryRepo := s.historyRepo.WithTx(tx)
-			nextVersion, verr := txHistoryRepo.NextVersionNumber(policy.PolicyID)
+			nextVersion, verr := txHistoryRepo.NextVersionNumber(ctx, policy.PolicyID)
 			if verr != nil {
 				return verr
 			}
@@ -585,20 +585,20 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 // containment rule to document when the policy is attached to any service.
 // Unattached drafts are checked when they are attached.
 func (s *policyService) assertAttachedPolicyWithinActorAuthority(policyUUID uuid.UUID, tenantID, actorUserID int64, document datatypes.JSON) error {
-	attached, err := s.serviceRepo.FindServicesByPolicyUUID(policyUUID, ServiceRepositoryGetFilter{TenantID: &tenantID, Page: 1, Limit: 1})
+	attached, err := s.serviceRepo.FindServicesByPolicyUUID(context.TODO(), policyUUID, ServiceRepositoryGetFilter{TenantID: &tenantID, Page: 1, Limit: 1})
 	if err != nil {
 		return err
 	}
 	if attached == nil || attached.Total == 0 {
 		// Attached to a role is attached too (IAM-008).
-		policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(context.TODO(), policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
 		if policy == nil || s.rolePolicyRepo == nil {
 			return nil
 		}
-		n, err := s.rolePolicyRepo.CountByPolicyID(policy.PolicyID)
+		n, err := s.rolePolicyRepo.CountByPolicyID(context.TODO(), policy.PolicyID)
 		if err != nil {
 			return err
 		}
@@ -627,7 +627,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 
 		// Check if policy exists and belongs to tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -650,12 +650,12 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		}
 
 		// Update status
-		if err := txPolicyRepo.SetStatusByUUID(policyUUID, tenantID, status); err != nil {
+		if err := txPolicyRepo.SetStatusByUUID(ctx, policyUUID, tenantID, status); err != nil {
 			return err
 		}
 
 		// Get updated policy
-		updatedPolicy, err = txPolicyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+		updatedPolicy, err = txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -713,7 +713,7 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 		txPolicyRepo := s.policyRepo.WithTx(tx)
 
 		// Check if policy exists and belongs to tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -729,7 +729,7 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 		deletedPolicy = policy
 
 		// Delete policy
-		if err := txPolicyRepo.DeleteByUUIDAndTenantID(policyUUID, tenantID); err != nil {
+		if err := txPolicyRepo.DeleteByUUIDAndTenantID(ctx, policyUUID, tenantID); err != nil {
 			return err
 		}
 
@@ -767,14 +767,14 @@ func (s *policyService) GetHistory(ctx context.Context, policyUUID uuid.UUID, te
 	if s.historyRepo == nil {
 		return nil, apperror.NewNotFoundWithReason("policy version history is not available")
 	}
-	policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+	policy, err := s.policyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 	if err != nil {
 		return nil, err
 	}
 	if policy == nil {
 		return nil, apperror.NewNotFoundWithReason("policy not found or access denied")
 	}
-	entries, err := s.historyRepo.FindByPolicyIDPaginated(policy.PolicyID, page, limit)
+	entries, err := s.historyRepo.FindByPolicyIDPaginated(ctx, policy.PolicyID, page, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -795,14 +795,14 @@ func (s *policyService) GetHistoryVersion(ctx context.Context, policyUUID uuid.U
 	if s.historyRepo == nil {
 		return nil, apperror.NewNotFoundWithReason("policy version history is not available")
 	}
-	policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+	policy, err := s.policyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 	if err != nil {
 		return nil, err
 	}
 	if policy == nil {
 		return nil, apperror.NewNotFoundWithReason("policy not found or access denied")
 	}
-	entry, err := s.historyRepo.FindByPolicyIDAndVersion(policy.PolicyID, versionNumber)
+	entry, err := s.historyRepo.FindByPolicyIDAndVersion(ctx, policy.PolicyID, versionNumber)
 	if err != nil {
 		return nil, err
 	}

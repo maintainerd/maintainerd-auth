@@ -1,8 +1,10 @@
 package app
 
 import (
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"context"
 	"testing"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"github.com/stretchr/testify/assert"
@@ -31,14 +33,14 @@ func TestIAMUserRepo_EffectivePermissionsIsTheUserRepositorys(t *testing.T) {
 	users := &permsUserRepo{names: []shared.PermissionRef{{ID: 7, Name: "role:create"}}}
 	repo := newIAMUserRepo(&gorm.DB{}, users)
 
-	got, err := repo.EffectivePermissions(1, 2)
+	got, err := repo.EffectivePermissions(context.Background(), 1, 2)
 	require.NoError(t, err)
 	assert.Equal(t, users.names, got)
 
 	txRepo, ok := repo.WithTx(&gorm.DB{}).(*iamUserRepo)
 	require.True(t, ok)
 	assert.True(t, txRepo.perms.(*permsUserRepo).inTx, "a transaction must reach the permission query too")
-	got, err = txRepo.EffectivePermissions(1, 2)
+	got, err = txRepo.EffectivePermissions(context.Background(), 1, 2)
 	require.NoError(t, err)
 	assert.Equal(t, users.names, got)
 }

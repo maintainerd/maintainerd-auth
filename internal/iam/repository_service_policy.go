@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -19,10 +20,10 @@ type ServicePolicyRepositoryGetFilter struct {
 type ServicePolicyRepository interface {
 	BaseRepositoryMethods[ServicePolicy]
 	WithTx(tx *gorm.DB) ServicePolicyRepository
-	FindPaginated(filter ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error)
-	FindByServiceAndPolicy(serviceID int64, policyID int64) (*ServicePolicy, error)
-	DeleteByServiceAndPolicy(serviceID int64, policyID int64) error
-	FindPoliciesByServiceID(serviceID int64) ([]Policy, error)
+	FindPaginated(ctx context.Context, filter ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error)
+	FindByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) (*ServicePolicy, error)
+	DeleteByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) error
+	FindPoliciesByServiceID(ctx context.Context, serviceID int64) ([]Policy, error)
 	// FindServicesByPolicyID is gone: zero-caller, and unlike the FindPaginated
 	// path it took no tenant filter, so the first caller would have inherited a
 	// cross-tenant read. Callers wanting this use
@@ -45,9 +46,9 @@ func (r *servicePolicyRepository) WithTx(tx *gorm.DB) ServicePolicyRepository {
 	}
 }
 
-func (r *servicePolicyRepository) FindByServiceAndPolicy(serviceID int64, policyID int64) (*ServicePolicy, error) {
+func (r *servicePolicyRepository) FindByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) (*ServicePolicy, error) {
 	var servicePolicy ServicePolicy
-	err := r.DB().Where("service_id = ? AND policy_id = ?", serviceID, policyID).First(&servicePolicy).Error
+	err := r.DB().WithContext(ctx).Where("service_id = ? AND policy_id = ?", serviceID, policyID).First(&servicePolicy).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -57,13 +58,13 @@ func (r *servicePolicyRepository) FindByServiceAndPolicy(serviceID int64, policy
 	return &servicePolicy, nil
 }
 
-func (r *servicePolicyRepository) DeleteByServiceAndPolicy(serviceID int64, policyID int64) error {
-	return r.DB().Where("service_id = ? AND policy_id = ?", serviceID, policyID).Delete(&ServicePolicy{}).Error
+func (r *servicePolicyRepository) DeleteByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) error {
+	return r.DB().WithContext(ctx).Where("service_id = ? AND policy_id = ?", serviceID, policyID).Delete(&ServicePolicy{}).Error
 }
 
-func (r *servicePolicyRepository) FindPoliciesByServiceID(serviceID int64) ([]Policy, error) {
+func (r *servicePolicyRepository) FindPoliciesByServiceID(ctx context.Context, serviceID int64) ([]Policy, error) {
 	var policies []Policy
-	err := r.DB().Table("policies").
+	err := r.DB().WithContext(ctx).Table("policies").
 		Joins("INNER JOIN service_policies ON policies.policy_id = service_policies.policy_id").
 		Where("service_policies.service_id = ?", serviceID).
 		Find(&policies).Error
@@ -79,8 +80,8 @@ var servicePolicySortColumns = map[string]struct{}{
 	"created_at": {}, "service_id": {}, "policy_id": {},
 }
 
-func (r *servicePolicyRepository) FindPaginated(filter ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error) {
-	query := r.DB().Model(&ServicePolicy{})
+func (r *servicePolicyRepository) FindPaginated(ctx context.Context, filter ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error) {
+	query := r.DB().WithContext(ctx).Model(&ServicePolicy{})
 
 	// Apply filters
 	if filter.ServiceID != nil {

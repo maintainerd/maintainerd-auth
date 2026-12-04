@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"regexp"
@@ -51,7 +52,7 @@ func TestAPIRepository(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectAnySelect(mock, "apis").WillReturnRows(apiRows())
 
-		got, err := NewAPIRepository(db).FindByUUIDAndTenantID(testResourceUUID, tenantID)
+		got, err := NewAPIRepository(db).FindByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID)
 
 		require.NoError(t, err)
 		require.NotNil(t, got)
@@ -63,7 +64,7 @@ func TestAPIRepository(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectAnySelect(mock, "apis").WillReturnError(gorm.ErrRecordNotFound)
 
-		got, err := NewAPIRepository(db).FindByUUIDAndTenantID(testResourceUUID, tenantID)
+		got, err := NewAPIRepository(db).FindByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID)
 
 		require.NoError(t, err)
 		assert.Nil(t, got)
@@ -74,7 +75,7 @@ func TestAPIRepository(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectAnySelect(mock, "apis").WillReturnError(errors.New("db error"))
 
-		got, err := NewAPIRepository(db).FindByUUIDAndTenantID(testResourceUUID, tenantID)
+		got, err := NewAPIRepository(db).FindByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID)
 
 		require.Error(t, err)
 		assert.Nil(t, got)
@@ -87,11 +88,11 @@ func TestAPIRepository(t *testing.T) {
 		expectAnySelect(mock, "apis").WillReturnError(gorm.ErrRecordNotFound)
 
 		repo := NewAPIRepository(db)
-		got, err := repo.FindByName("api", tenantID)
+		got, err := repo.FindByName(context.Background(), "api", tenantID)
 		require.NoError(t, err)
 		require.NotNil(t, got)
 
-		missing, err := repo.FindByName("missing", tenantID)
+		missing, err := repo.FindByName(context.Background(), "missing", tenantID)
 		require.NoError(t, err)
 		assert.Nil(t, missing)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -101,7 +102,7 @@ func TestAPIRepository(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectAnySelect(mock, "apis").WillReturnError(errors.New("db error"))
 
-		got, err := NewAPIRepository(db).FindByName("api", tenantID)
+		got, err := NewAPIRepository(db).FindByName(context.Background(), "api", tenantID)
 
 		require.Error(t, err)
 		assert.Nil(t, got)
@@ -114,11 +115,11 @@ func TestAPIRepository(t *testing.T) {
 		expectAnySelect(mock, "apis").WillReturnError(errors.New("db error"))
 
 		repo := NewAPIRepository(db)
-		got, err := repo.FindByIdentifier("svc:api")
+		got, err := repo.FindByIdentifier(context.Background(), "svc:api")
 		require.NoError(t, err)
 		require.NotNil(t, got)
 
-		got, err = repo.FindByIdentifier("svc:missing")
+		got, err = repo.FindByIdentifier(context.Background(), "svc:missing")
 		require.Error(t, err)
 		// On a query error the repo returns (nil, err), like every sibling finder.
 		assert.Nil(t, got)
@@ -135,7 +136,7 @@ func TestAPIRepository(t *testing.T) {
 		statuses := []string{"active"}
 		isSystem := true
 
-		got, err := NewAPIRepository(db).FindPaginated(APIRepositoryGetFilter{
+		got, err := NewAPIRepository(db).FindPaginated(context.Background(), APIRepositoryGetFilter{
 			TenantID: tenantID, Name: &name, DisplayName: &name, Identifier: &identifier,
 			ServiceID: &serviceID, Status: statuses, IsSystem: &isSystem, Page: 1, Limit: 10,
 		})
@@ -152,7 +153,7 @@ func TestAPIRepository(t *testing.T) {
 		expectAnyUpdate(mock, "apis").WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewAPIRepository(db).SetStatusByUUID(testResourceUUID, tenantID, "active")
+		err := NewAPIRepository(db).SetStatusByUUID(context.Background(), testResourceUUID, tenantID, "active")
 
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -162,7 +163,7 @@ func TestAPIRepository(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectAnyCount(mock, "apis").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
 
-		count, err := NewAPIRepository(db).CountByServiceID(7, tenantID)
+		count, err := NewAPIRepository(db).CountByServiceID(context.Background(), 7, tenantID)
 
 		require.NoError(t, err)
 		assert.Equal(t, int64(3), count)
@@ -175,7 +176,7 @@ func TestAPIRepository(t *testing.T) {
 		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "apis"`) + `.*`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewAPIRepository(db).DeleteByUUIDAndTenantID(testResourceUUID, tenantID)
+		err := NewAPIRepository(db).DeleteByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID)
 
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())

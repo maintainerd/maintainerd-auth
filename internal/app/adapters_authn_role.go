@@ -76,7 +76,7 @@ func (a *authnRoleRepoAdapter) FindPaginated(f authn.RoleRepositoryGetFilter) (*
 		Name: f.Name, Description: f.Description, IsDefault: f.IsDefault, IsSystem: f.IsSystem,
 		Status: status, TenantID: f.TenantID, Page: f.Page, Limit: f.Limit, SortBy: f.SortBy, SortOrder: f.SortOrder,
 	}
-	r, err := a.repo.FindPaginated(rf)
+	r, err := a.repo.FindPaginated(context.TODO(), rf)
 	if err != nil || r == nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (a *authnRoleRepoAdapter) FindPaginated(f authn.RoleRepositoryGetFilter) (*
 }
 
 func (a *authnRoleRepoAdapter) FindByNameAndTenantID(name string, tenantID int64) (*authn.Role, error) {
-	r, err := a.repo.FindByNameAndTenantID(name, tenantID)
+	r, err := a.repo.FindByNameAndTenantID(context.TODO(), name, tenantID)
 	return toAuthnRole(r), err
 }
 

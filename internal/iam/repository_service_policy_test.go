@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"testing"
@@ -37,13 +38,13 @@ func TestServicePolicyRepository(t *testing.T) {
 		expectAnySelect(mock, "service_policies").WillReturnError(errors.New("db error"))
 		repo := NewServicePolicyRepository(db)
 
-		got, err := repo.FindByServiceAndPolicy(2, 3)
+		got, err := repo.FindByServiceAndPolicy(context.Background(), 2, 3)
 		require.NoError(t, err)
 		require.NotNil(t, got)
-		got, err = repo.FindByServiceAndPolicy(2, 3)
+		got, err = repo.FindByServiceAndPolicy(context.Background(), 2, 3)
 		require.NoError(t, err)
 		assert.Nil(t, got)
-		got, err = repo.FindByServiceAndPolicy(2, 3)
+		got, err = repo.FindByServiceAndPolicy(context.Background(), 2, 3)
 		require.Error(t, err)
 		assert.Nil(t, got)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -57,8 +58,8 @@ func TestServicePolicyRepository(t *testing.T) {
 		expectAnySelect(mock, "policies").WillReturnRows(policyRows())
 		repo := NewServicePolicyRepository(db)
 
-		require.NoError(t, repo.DeleteByServiceAndPolicy(2, 3))
-		policies, err := repo.FindPoliciesByServiceID(2)
+		require.NoError(t, repo.DeleteByServiceAndPolicy(context.Background(), 2, 3))
+		policies, err := repo.FindPoliciesByServiceID(context.Background(), 2)
 		require.NoError(t, err)
 		assert.Len(t, policies, 1)
 		// The FindServicesByPolicyID case went with the method — zero-caller and
@@ -86,7 +87,7 @@ func TestServicePolicyRepository(t *testing.T) {
 		serviceID := int64(2)
 		policyID := int64(3)
 
-		got, err := NewServicePolicyRepository(db).FindPaginated(ServicePolicyRepositoryGetFilter{
+		got, err := NewServicePolicyRepository(db).FindPaginated(context.Background(), ServicePolicyRepositoryGetFilter{
 			ServiceID: &serviceID, PolicyID: &policyID, Page: 1, Limit: 10,
 		})
 

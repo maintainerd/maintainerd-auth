@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"testing"
@@ -39,9 +40,13 @@ func TestPolicyRepository(t *testing.T) {
 		repo := NewPolicyRepository(db)
 
 		for _, run := range []func() (*Policy, error){
-			func() (*Policy, error) { return repo.FindByUUIDAndTenantID(testResourceUUID, tenantID) },
-			func() (*Policy, error) { return repo.FindByName("policy", tenantID) },
-			func() (*Policy, error) { return repo.FindByNameAndVersion("policy", "v1", tenantID) },
+			func() (*Policy, error) {
+				return repo.FindByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID)
+			},
+			func() (*Policy, error) { return repo.FindByName(context.Background(), "policy", tenantID) },
+			func() (*Policy, error) {
+				return repo.FindByNameAndVersion(context.Background(), "policy", "v1", tenantID)
+			},
 		} {
 			got, err := run()
 			require.NoError(t, err)
@@ -67,8 +72,8 @@ func TestPolicyRepository(t *testing.T) {
 		}
 		repo := NewPolicyRepository(db)
 
-		require.NoError(t, repo.SetStatusByUUID(testResourceUUID, tenantID, "active"))
-		require.NoError(t, repo.DeleteByUUIDAndTenantID(testResourceUUID, tenantID))
+		require.NoError(t, repo.SetStatusByUUID(context.Background(), testResourceUUID, tenantID, "active"))
+		require.NoError(t, repo.DeleteByUUIDAndTenantID(context.Background(), testResourceUUID, tenantID))
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -79,7 +84,7 @@ func TestPolicyRepository(t *testing.T) {
 		name := "policy"
 		isSystem := true
 
-		got, err := NewPolicyRepository(db).FindPaginated(PolicyRepositoryGetFilter{
+		got, err := NewPolicyRepository(db).FindPaginated(context.Background(), PolicyRepositoryGetFilter{
 			TenantID: tenantID, Name: &name, Description: &name, Version: &name,
 			Status: []string{"active"}, IsSystem: &isSystem, ServiceID: &testResourceUUID, Page: 1, Limit: 10,
 		})

@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"testing"
@@ -39,8 +40,8 @@ func TestServiceRepository(t *testing.T) {
 		repo := NewServiceRepository(db)
 
 		for _, run := range []func() (*Service, error){
-			func() (*Service, error) { return repo.FindByName("service") },
-			func() (*Service, error) { return repo.FindByNameAndTenantID("service", tenantID) },
+			func() (*Service, error) { return repo.FindByName(context.Background(), "service") },
+			func() (*Service, error) { return repo.FindByNameAndTenantID(context.Background(), "service", tenantID) },
 		} {
 			got, err := run()
 			require.NoError(t, err)
@@ -59,7 +60,7 @@ func TestServiceRepository(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectAnySelect(mock, "services").WillReturnRows(serviceRows())
 
-		got, err := NewServiceRepository(db).FindByTenantID(tenantID)
+		got, err := NewServiceRepository(db).FindByTenantID(context.Background(), tenantID)
 
 		require.NoError(t, err)
 		assert.Len(t, got, 1)
@@ -73,7 +74,7 @@ func TestServiceRepository(t *testing.T) {
 		name := "service"
 		flag := true
 
-		got, err := NewServiceRepository(db).FindPaginated(ServiceRepositoryGetFilter{
+		got, err := NewServiceRepository(db).FindPaginated(context.Background(), ServiceRepositoryGetFilter{
 			Name: &name, DisplayName: &name, Description: &name, Version: &name, TenantID: ptrInt64(tenantID),
 			Status: []string{"active"}, IsSystem: &flag, Page: 1, Limit: 10,
 		})
@@ -94,7 +95,7 @@ func TestServiceRepository(t *testing.T) {
 
 		scopedTenantID := tenantID
 
-		got, err := NewServiceRepository(db).FindServicesByPolicyUUID(testResourceUUID, ServiceRepositoryGetFilter{
+		got, err := NewServiceRepository(db).FindServicesByPolicyUUID(context.Background(), testResourceUUID, ServiceRepositoryGetFilter{
 			Name: &name, DisplayName: &name, Description: &name, Version: &name, Status: []string{"active"},
 			IsSystem: &flag, TenantID: &scopedTenantID, Page: 1, Limit: 10,
 		})
@@ -113,7 +114,7 @@ func TestServiceRepository(t *testing.T) {
 		zero := int64(0)
 
 		for _, filter := range []ServiceRepositoryGetFilter{{}, {TenantID: &zero}} {
-			got, err := NewServiceRepository(db).FindServicesByPolicyUUID(testResourceUUID, filter)
+			got, err := NewServiceRepository(db).FindServicesByPolicyUUID(context.Background(), testResourceUUID, filter)
 
 			require.ErrorContains(t, err, "tenant_id is required")
 			assert.Nil(t, got)
@@ -126,7 +127,7 @@ func TestServiceRepository(t *testing.T) {
 		expectAnyCount(mock, "services").WillReturnError(errors.New("count error"))
 		scopedTenantID := tenantID
 
-		got, err := NewServiceRepository(db).FindServicesByPolicyUUID(testResourceUUID, ServiceRepositoryGetFilter{TenantID: &scopedTenantID})
+		got, err := NewServiceRepository(db).FindServicesByPolicyUUID(context.Background(), testResourceUUID, ServiceRepositoryGetFilter{TenantID: &scopedTenantID})
 
 		require.Error(t, err)
 		assert.Nil(t, got)
@@ -141,8 +142,8 @@ func TestServiceRepository(t *testing.T) {
 		expectAnyCount(mock, "service_policies").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 
 		repo := NewServiceRepository(db)
-		require.NoError(t, repo.SetStatusByUUID(testResourceUUID, tenantID, "active"))
-		count, err := repo.CountPoliciesByServiceID(1)
+		require.NoError(t, repo.SetStatusByUUID(context.Background(), testResourceUUID, tenantID, "active"))
+		count, err := repo.CountPoliciesByServiceID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.Equal(t, int64(2), count)
 		assert.NoError(t, mock.ExpectationsWereMet())

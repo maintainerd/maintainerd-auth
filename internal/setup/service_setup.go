@@ -385,7 +385,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		}
 
 		// Get registered role for setup admin
-		registeredRole, err := txRoleRepo.FindRegisteredRoleForSetup(defaultTenant.TenantID)
+		registeredRole, err := txRoleRepo.FindRegisteredRoleForSetup(ctx, defaultTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -404,7 +404,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		}
 
 		// Get super-admin system role
-		superAdminRole, err := txRoleRepo.FindSuperAdminRoleForSetup(defaultTenant.TenantID)
+		superAdminRole, err := txRoleRepo.FindSuperAdminRoleForSetup(ctx, defaultTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -436,7 +436,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			if name == "" {
 				continue
 			}
-			role, rerr := txRoleRepo.FindByNameAndTenantID(name, defaultTenant.TenantID)
+			role, rerr := txRoleRepo.FindByNameAndTenantID(ctx, name, defaultTenant.TenantID)
 			if rerr != nil {
 				return rerr
 			}
@@ -554,7 +554,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 		}
 		controlPolicy = policy
 
-		service, err := txServiceRepo.FindByNameAndTenantID(req.Name, sysTenant.TenantID)
+		service, err := txServiceRepo.FindByNameAndTenantID(ctx, req.Name, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -580,7 +580,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 			registeredService = service
 		}
 
-		existingAttachment, err := txServicePolicyRepo.FindByServiceAndPolicy(registeredService.ServiceID, policy.PolicyID)
+		existingAttachment, err := txServicePolicyRepo.FindByServiceAndPolicy(ctx, registeredService.ServiceID, policy.PolicyID)
 		if err != nil {
 			return err
 		}

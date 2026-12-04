@@ -120,7 +120,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 		// The service must already exist. Creating it here would let a client be
 		// bound to a principal that carries no policy — authentication would work
 		// and authorization would not, which is the harder failure to diagnose.
-		boundSvc, err := txServiceRepo.FindByNameAndTenantID(serviceName, sysTenant.TenantID)
+		boundSvc, err := txServiceRepo.FindByNameAndTenantID(ctx, serviceName, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -261,7 +261,7 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 		txAPIRepo := s.apiRepo.WithTx(tx)
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 
-		service, err := txServiceRepo.FindByNameAndTenantID(serviceName, sysTenant.TenantID)
+		service, err := txServiceRepo.FindByNameAndTenantID(ctx, serviceName, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -283,7 +283,7 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 		}
 		out.ServiceUUID = service.ServiceUUID.String()
 
-		api, err := txAPIRepo.FindByIdentifier(identifier)
+		api, err := txAPIRepo.FindByIdentifier(ctx, identifier)
 		if err != nil {
 			return err
 		}
@@ -323,7 +323,7 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 			}
 			// Within the service being provisioned: names are unique per service
 			// (IAM-003), so another service's same name is not a conflict.
-			existing, err := txPermissionRepo.FindByNameAndServiceID(permName, sysTenant.TenantID, service.ServiceID)
+			existing, err := txPermissionRepo.FindByNameAndServiceID(ctx, permName, sysTenant.TenantID, service.ServiceID)
 			if err != nil {
 				return err
 			}
@@ -405,7 +405,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 
-		role, err := txRoleRepo.FindByNameAndTenantID(name, sysTenant.TenantID)
+		role, err := txRoleRepo.FindByNameAndTenantID(ctx, name, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -425,19 +425,19 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 			if permName == "" {
 				continue
 			}
-			permission, err := txPermissionRepo.FindByName(permName, sysTenant.TenantID)
+			permission, err := txPermissionRepo.FindByName(ctx, permName, sysTenant.TenantID)
 			if err != nil {
 				return err
 			}
 			if permission == nil {
 				return apperror.NewValidation(fmt.Sprintf("permission %q does not exist; register it with EnsureResourceAPI first", permName))
 			}
-			existing, err := txRolePermissionRepo.FindByRoleAndPermission(role.RoleID, permission.PermissionID)
+			existing, err := txRolePermissionRepo.FindByRoleAndPermission(ctx, role.RoleID, permission.PermissionID)
 			if err != nil {
 				return err
 			}
 			if existing == nil {
-				if _, err := txRolePermissionRepo.Assign(&iammodel.RolePermission{
+				if _, err := txRolePermissionRepo.Assign(ctx, &iammodel.RolePermission{
 					RolePermissionUUID: uuid.New(),
 					RoleID:             role.RoleID,
 					PermissionID:       permission.PermissionID,
@@ -955,7 +955,7 @@ func (s *setupService) ensureControlPolicy(repo PolicyRepository, tenantID int64
 	if name == "" {
 		name = DefaultControlPolicyName
 	}
-	existing, err := repo.FindByNameAndVersion(name, "v1", tenantID)
+	existing, err := repo.FindByNameAndVersion(context.TODO(), name, "v1", tenantID)
 	if err != nil {
 		return nil, err
 	}

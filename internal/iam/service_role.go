@@ -116,6 +116,10 @@ type RoleService interface {
 	RemoveRolePermissions(ctx context.Context, roleUUID uuid.UUID, tenantID int64, permissionUUID uuid.UUID, actor RoleActor) (*RoleServiceDataResult, error)
 	AttachPolicy(ctx context.Context, roleUUID, policyUUID uuid.UUID, tenantID, actorUserID int64) error
 	DetachPolicy(ctx context.Context, roleUUID, policyUUID uuid.UUID, tenantID, actorUserID int64) error
+	// ListPolicies lists the policies attached to a role of tenantID (UIX-007).
+	ListPolicies(ctx context.Context, roleUUID uuid.UUID, tenantID int64) ([]PolicyServiceDataResult, error)
+	// ListRolesByPolicy lists the roles of tenantID a policy is attached to (UIX-007).
+	ListRolesByPolicy(ctx context.Context, policyUUID uuid.UUID, tenantID int64) ([]RoleServiceDataResult, error)
 }
 
 type roleService struct {

@@ -574,6 +574,58 @@ func (h *RoleHandler) changePolicy(w http.ResponseWriter, r *http.Request, attac
 	resp.Success(w, nil, msg)
 }
 
+// ListPolicies lists the policies attached to a role (UIX-007).
+//
+// GET /roles/{role_uuid}/policies
+func (h *RoleHandler) ListPolicies(w http.ResponseWriter, r *http.Request) {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
+		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		return
+	}
+	roleUUID, err := uuid.Parse(chi.URLParam(r, "role_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid role UUID")
+		return
+	}
+	policies, err := h.service.ListPolicies(r.Context(), roleUUID, tenant.TenantID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to list role policies", err)
+		return
+	}
+	out := make([]PolicyResponseDTO, 0, len(policies))
+	for _, p := range policies {
+		out = append(out, toPolicyResponseDTO(p))
+	}
+	resp.Success(w, out, "Role policies fetched successfully")
+}
+
+// ListRolesByPolicy lists the roles a policy is attached to (UIX-007).
+//
+// GET /policies/{policy_uuid}/roles
+func (h *RoleHandler) ListRolesByPolicy(w http.ResponseWriter, r *http.Request) {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
+		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		return
+	}
+	policyUUID, err := uuid.Parse(chi.URLParam(r, "policy_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid policy UUID")
+		return
+	}
+	roles, err := h.service.ListRolesByPolicy(r.Context(), policyUUID, tenant.TenantID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to list policy roles", err)
+		return
+	}
+	out := make([]RoleResponseDTO, 0, len(roles))
+	for _, role := range roles {
+		out = append(out, toRoleResponseDTO(role))
+	}
+	resp.Success(w, out, "Policy roles fetched successfully")
+}
+
 // toRoleResponseDTO converts a service result to a role response DTO.
 func toRoleResponseDTO(r RoleServiceDataResult) RoleResponseDTO {
 	result := RoleResponseDTO{

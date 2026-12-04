@@ -107,3 +107,66 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 	span.SetStatus(codes.Ok, "")
 	return nil
 }
+
+// ListPolicies lists the policies attached to a role. The role must belong to
+// tenantID; another tenant's role reads as not found (MTN-020).
+func (s *roleService) ListPolicies(ctx context.Context, roleUUID uuid.UUID, tenantID int64) ([]PolicyServiceDataResult, error) {
+	_, span := otel.Tracer("service").Start(ctx, "role.listPolicies")
+	defer span.End()
+	if s.rolePolicyRepo == nil {
+		return nil, apperror.NewInternal("role policies are not wired", nil)
+	}
+	role, err := s.roleRepo.FindByUUID(roleUUID)
+	if err != nil {
+		span.RecordError(err)
+		return nil, err
+	}
+	if role == nil || role.TenantID != tenantID {
+		return nil, apperror.NewNotFoundWithReason("role not found or access denied")
+	}
+	policies, err := s.rolePolicyRepo.FindPoliciesByRoleID(role.RoleID)
+	if err != nil {
+		span.RecordError(err)
+		return nil, err
+	}
+	out := make([]PolicyServiceDataResult, 0, len(policies))
+	for _, p := range policies {
+		out = append(out, PolicyServiceDataResult{
+			PolicyUUID: p.PolicyUUID, Name: p.Name, Description: p.Description, Document: p.Document,
+			Version: p.Version, Status: p.Status, IsSystem: p.IsSystem, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		})
+	}
+	span.SetStatus(codes.Ok, "")
+	return out, nil
+}
+
+// ListRolesByPolicy lists the roles a policy of tenantID is attached to.
+func (s *roleService) ListRolesByPolicy(ctx context.Context, policyUUID uuid.UUID, tenantID int64) ([]RoleServiceDataResult, error) {
+	_, span := otel.Tracer("service").Start(ctx, "role.listByPolicy")
+	defer span.End()
+	if s.policyRepo == nil || s.rolePolicyRepo == nil {
+		return nil, apperror.NewInternal("role policies are not wired", nil)
+	}
+	policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+	if err != nil {
+		span.RecordError(err)
+		return nil, err
+	}
+	if policy == nil {
+		return nil, apperror.NewNotFoundWithReason("policy not found or access denied")
+	}
+	roles, err := s.rolePolicyRepo.FindRolesByPolicyID(policy.PolicyID)
+	if err != nil {
+		span.RecordError(err)
+		return nil, err
+	}
+	out := make([]RoleServiceDataResult, 0, len(roles))
+	for _, r := range roles {
+		out = append(out, RoleServiceDataResult{
+			RoleUUID: r.RoleUUID, Name: r.Name, Description: r.Description, IsDefault: r.IsDefault,
+			IsSystem: r.IsSystem, Status: r.Status, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		})
+	}
+	span.SetStatus(codes.Ok, "")
+	return out, nil
+}

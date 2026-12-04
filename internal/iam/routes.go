@@ -91,6 +91,7 @@ func PolicyRoute(
 	r chi.Router,
 	policyHandler *PolicyHandler,
 	policyHistoryHandler *PolicyHistoryHandler,
+	roleHandler *RoleHandler,
 	userService middleware.UserContextProvider,
 	appCache *cache.Cache,
 	rateLimitMiddleware ...middleware.Middleware,
@@ -108,6 +109,10 @@ func PolicyRoute(
 
 		r.With(middleware.PermissionMiddleware([]string{"policy:read"})).
 			Get("/{policy_uuid}/services", policyHandler.GetServicesByPolicyUUID)
+
+		// The roles this policy is attached to (IAM-008, UIX-007).
+		r.With(middleware.PermissionMiddleware([]string{"policy:read"})).
+			Get("/{policy_uuid}/roles", roleHandler.ListRolesByPolicy)
 
 		// Policy version history (append-only audit / rollback source)
 		r.With(middleware.PermissionMiddleware([]string{"policy:read"})).
@@ -177,6 +182,9 @@ func RoleRoute(
 
 		// Attaching a policy to a role grants it to every holder, the same
 		// escalation surface as attaching permissions, so the same guards (IAM-008).
+		r.With(middleware.PermissionMiddleware([]string{"role:read"})).
+			Get("/{role_uuid}/policies", roleHandler.ListPolicies)
+
 		r.With(middleware.PermissionMiddleware([]string{"role:permission:create"}), middleware.RequireStepUp).
 			Post("/{role_uuid}/policies/{policy_uuid}", roleHandler.AttachPolicy)
 

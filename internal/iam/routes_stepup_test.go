@@ -89,7 +89,7 @@ func iamStepUpRouter() chi.Router {
 	r := chi.NewRouter()
 	APIRoute(r, NewAPIHandler(&mockAPIService{}), nil, nil)
 	PermissionRoute(r, NewPermissionHandler(&mockPermissionService{}), nil, nil)
-	PolicyRoute(r, NewPolicyHandler(&mockPolicyService{}), NewPolicyHistoryHandler(&mockPolicyService{}), nil, nil)
+	PolicyRoute(r, NewPolicyHandler(&mockPolicyService{}), NewPolicyHistoryHandler(&mockPolicyService{}), NewRoleHandler(&mockRoleService{}), nil, nil)
 	ServiceRoute(r, NewServiceHandler(&mockServiceService{}), nil, nil)
 	return r
 }

@@ -1,14 +1,15 @@
 import { useParams, useNavigate, useSearchParams } from "react-router-dom"
-import { Shield, Users } from "lucide-react"
+import { FileText, Shield, Users } from "lucide-react"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { useRole } from "@/hooks/useRoles"
-import { RoleHeader, RolePermissionsTab, RoleUsers } from "./components"
+import { RoleHeader, RolePermissionsTab, RolePoliciesTab, RoleUsers } from "./components"
 
 const TABS = [
   { value: "permissions", label: "Permissions", icon: Shield },
   { value: "users", label: "Users", icon: Users },
+  { value: "policies", label: "Policies", icon: FileText },
 ] as const
 
 export default function RoleDetailsPage() {
@@ -48,6 +49,9 @@ export default function RoleDetailsPage() {
         </TabsContent>
         <TabsContent value="users">
           <RoleUsers roleId={roleId!} />
+        </TabsContent>
+        <TabsContent value="policies">
+          <RolePoliciesTab roleId={roleId!} isSystem={role?.is_system ?? false} />
         </TabsContent>
       </DetailTabs>
     </DetailLayout>

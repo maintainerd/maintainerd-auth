@@ -32,6 +32,7 @@ vi.mock("./components", () => ({
   RoleHeader: ({ role }: { role: Role }) => <div data-testid="role-header">{role.name}</div>,
   RolePermissionsTab: () => <div data-testid="permissions-tab" />,
   RoleUsers: () => <div data-testid="users-tab" />,
+  RolePoliciesTab: () => <div data-testid="policies-tab" />,
 }))
 
 function makeRole(overrides: Partial<Role> = {}): Role {

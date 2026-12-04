@@ -161,6 +161,7 @@ export default function ChangePasswordPage() {
         autoComplete="new-password"
         error={form.formState.errors.new_password?.message}
         passwordConfig={passwordConfig}
+        identity={{ email: account?.email }}
         {...form.register('new_password', { required: 'New password is required.' })}
       />
       <FormPasswordField

@@ -4,10 +4,12 @@ import { FormPasswordField, PasswordRequirements, type FormPasswordFieldProps } 
 
 export interface FormPasswordFieldWithPolicyProps extends FormPasswordFieldProps {
   passwordConfig?: PasswordConfigPublic
+  /** Who the password belongs to, for the "must not contain your email" check. */
+  identity?: { email?: string; username?: string }
 }
 
 export const FormPasswordFieldWithPolicy = forwardRef<HTMLInputElement, FormPasswordFieldWithPolicyProps>(
-  ({ passwordConfig, onChange, ...props }, ref) => {
+  ({ passwordConfig, identity, onChange, ...props }, ref) => {
     const [password, setPassword] = useState('')
 
     return (
@@ -19,7 +21,7 @@ export const FormPasswordFieldWithPolicy = forwardRef<HTMLInputElement, FormPass
         {...props}
         footer={
           password.length > 0 ? (
-            <PasswordRequirements password={password} config={passwordConfig} />
+            <PasswordRequirements password={password} config={passwordConfig} identity={identity} />
           ) : undefined
         }
         onChange={(event) => {

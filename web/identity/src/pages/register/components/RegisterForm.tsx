@@ -52,6 +52,7 @@ const RegisterForm = () => {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting }
   } = useForm<RegisterFormData>({
     resolver: yupResolver(registerSchema) as Resolver<RegisterFormData>,
@@ -217,6 +218,7 @@ const RegisterForm = () => {
             disabled={isSubmitting}
             error={errors.password?.message}
             passwordConfig={passwordConfig}
+            identity={{ email: watch("email") }}
             required
             {...register("password")}
           />

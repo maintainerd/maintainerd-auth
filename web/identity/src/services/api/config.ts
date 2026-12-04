@@ -79,6 +79,8 @@ export const API_ENDPOINTS = {
     LOGIN_MFA_SEND_SMS: '/login/mfa/send-sms',
     LOGIN_MFA_SEND_EMAIL_OTP: '/login/mfa/send-email-otp',
     LOGIN_MFA_WEBAUTHN_BEGIN: '/login/mfa/webauthn/begin',
+    // The tenant's enforced password policy applied to a candidate (UIX-113).
+    PASSWORD_CHECK: '/password/check',
     // Forced password change from login, then the session (UIX-101).
     LOGIN_PASSWORD_CHANGE: '/login/password-change',
     SMS_LOGIN_SEND: '/sms-login/send',

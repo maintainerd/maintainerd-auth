@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -147,9 +148,27 @@ func TestClientHandler_ReplaceURIs(t *testing.T) {
 			return nil, apperror.NewValidation("redirect URI must be https")
 		}}
 		w := httptest.NewRecorder()
-		NewClientHandler(svc).ReplaceURIs(w, withTenantAndUser(req(`{"redirect_uri":["x"]}`, testResourceUUID.String())))
+		NewClientHandler(svc).ReplaceURIs(w, withTenantAndUser(req(`{"redirect_uri":["http://app.example/cb"]}`, testResourceUUID.String())))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
+	for name, body := range map[string]string{
+		"empty uri":     `{"redirect_uri":[""]}`,
+		"too short uri": `{"logout_uri":["x"]}`,
+		"too long uri":  `{"cors_origin_uri":["https://` + strings.Repeat("a", 2048) + `"]}`,
+		"too many uris": `{"redirect_uri":[` + strings.TrimSuffix(strings.Repeat(`"https://a.example",`, 101), ",") + `]}`,
+	} {
+		t.Run("request validation: "+name+" returns 400 before the service", func(t *testing.T) {
+			called := false
+			svc := &mockClientService{replaceURIsFn: func(uuid.UUID, int64, map[string][]string, uuid.UUID) (*ClientServiceDataResult, error) {
+				called = true
+				return &ClientServiceDataResult{}, nil
+			}}
+			w := httptest.NewRecorder()
+			NewClientHandler(svc).ReplaceURIs(w, withTenantAndUser(req(body, testResourceUUID.String())))
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+			assert.False(t, called)
+		})
+	}
 	t.Run("service error returns 500", func(t *testing.T) {
 		svc := &mockClientService{replaceURIsFn: func(uuid.UUID, int64, map[string][]string, uuid.UUID) (*ClientServiceDataResult, error) {
 			return nil, errors.New("db error")

@@ -159,7 +159,8 @@ describe("ClientAddOrUpdateForm", () => {
     await u().click(screen.getByRole("button", { name: /create client/i }))
     expect(await screen.findByText("Client name is required")).toBeInTheDocument()
     expect(screen.getByText("Display name is required")).toBeInTheDocument()
-    expect(screen.getByText("Domain is required")).toBeInTheDocument()
+    // Domain is optional (TEN-014).
+    expect(screen.queryByText(/domain is required/i)).not.toBeInTheDocument()
     expect(createMutateAsync).not.toHaveBeenCalled()
   })
 

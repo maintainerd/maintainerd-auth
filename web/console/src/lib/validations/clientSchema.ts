@@ -166,8 +166,7 @@ export const clientSchema = yup.object({
     .transform((v: string) => (v === '' ? undefined : v))
     .optional()
     .min(3, 'Domain must be at least 3 characters')
-    // 253 and a host pattern, matching the column and clientDomainPattern. The
-    // domain becomes the token issuer, so free text here is load-bearing.
+    // 253 and a host pattern, matching the column and clientDomainPattern.
     .max(253, 'Domain must not exceed 253 characters')
     .matches(DOMAIN_PATTERN, 'Domain must be a hostname or an https URL'),
   status: yup

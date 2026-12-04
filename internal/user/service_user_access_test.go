@@ -10,6 +10,62 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestValidateTenantAccess(t *testing.T) {
+	tenantID := int64(1)
+
+	t.Run("nil actor returns unauthorized", func(t *testing.T) {
+		err := ValidateTenantAccess(nil, &Tenant{TenantID: tenantID})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "actor user not found")
+	})
+
+	t.Run("nil target returns not found", func(t *testing.T) {
+		err := ValidateTenantAccess(&User{}, nil)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "tenant not found")
+	})
+
+	t.Run("actor with no identities returns forbidden", func(t *testing.T) {
+		err := ValidateTenantAccess(&User{}, &Tenant{TenantID: tenantID})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "actor user has no identities")
+	})
+
+	t.Run("matching tenant ID permits access", func(t *testing.T) {
+		actor := &User{
+			UserIdentities: []UserIdentity{
+				{TenantID: tenantID},
+			},
+		}
+		err := ValidateTenantAccess(actor, &Tenant{TenantID: tenantID})
+		require.NoError(t, err)
+	})
+
+	t.Run("system tenant denied cross-tenant", func(t *testing.T) {
+		// Lockdown: a system-tenant identity no longer grants cross-tenant
+		// access. The system override lives only in the tenant package.
+		actor := &User{
+			UserIdentities: []UserIdentity{
+				{TenantID: 99, Tenant: &Tenant{TenantID: 99, IsSystem: true}},
+			},
+		}
+		err := ValidateTenantAccess(actor, &Tenant{TenantID: tenantID})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "tenant access denied")
+	})
+
+	t.Run("wrong tenant ID returns forbidden", func(t *testing.T) {
+		actor := &User{
+			UserIdentities: []UserIdentity{
+				{TenantID: 99},
+			},
+		}
+		err := ValidateTenantAccess(actor, &Tenant{TenantID: tenantID})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "tenant access denied")
+	})
+}
+
 // IDP-005: holding user:update must not let an actor take over an account more
 // privileged than their own, nor the tenant owner's.
 

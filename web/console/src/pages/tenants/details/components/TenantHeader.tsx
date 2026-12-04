@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useDeleteTenant, useUpdateTenantStatus } from "@/hooks/useTenants"
 import { useToast } from "@/hooks/useToast"
+import { useControlledMode } from "@/hooks/useSetup"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { safeFormat } from "@/lib/formatDate"
@@ -59,6 +60,8 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
   const updateStatusMutation = useUpdateTenantStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null)
+  // TEN-017: on a controlled instance core owns status and delete; the backend refuses them.
+  const controlled = useControlledMode()
 
   const handleDelete = async () => {
     try {
@@ -129,7 +132,7 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
                 <Edit className="size-4" />
                 Edit
               </Button>
-              {!tenant.is_system && (
+              {!tenant.is_system && !controlled && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">

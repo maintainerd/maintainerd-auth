@@ -711,6 +711,11 @@ func authorizeTenantManagement(ctx context.Context, ms TenantMemberService, acti
 		return ctx, apperror.NewUnauthorized("authenticated actor is required")
 	}
 	if target.TenantID != scope.ActorTenant {
+		// Only root IT may learn that another tenant exists; anyone else gets
+		// the answer a missing tenant gets (no existence oracle).
+		if root, err := middleware.IsRootActor(ctx); err != nil || !root {
+			return ctx, apperror.NewNotFound("tenant not found")
+		}
 		return middleware.AuthorizeCrossTenant(ctx, action, target.TenantID)
 	}
 	if actorUserID <= 0 {

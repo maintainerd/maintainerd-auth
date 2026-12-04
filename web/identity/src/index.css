@@ -4,10 +4,19 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --radius-xs: 3px;
   --radius-sm: 3px;
   --radius-md: 3px;
   --radius-lg: 3px;
   --radius-xl: 3px;
+  /* Three elevation steps (UIX-206): every shadow-* utility maps onto them. */
+  --shadow-2xs: var(--elevation-sm);
+  --shadow-xs: var(--elevation-sm);
+  --shadow-sm: var(--elevation-sm);
+  --shadow-md: var(--elevation-md);
+  --shadow-lg: var(--elevation-lg);
+  --shadow-xl: var(--elevation-lg);
+  --shadow-2xl: var(--elevation-lg);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -109,6 +118,9 @@
   --info: #2563eb;
   --info-subtle: #eef4fe;
   --info-text: #224bb2;
+  --elevation-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --elevation-md: 0 4px 12px -2px rgb(15 23 42 / 0.1), 0 2px 4px -2px rgb(15 23 42 / 0.06);
+  --elevation-lg: 0 1px 2px rgb(15 23 42 / 0.04), 0 16px 40px -20px rgb(15 23 42 / 0.25);
 }
 
 .dark {
@@ -161,6 +173,10 @@
   --info: #77a4f6;
   --info-subtle: #1b2942;
   --info-text: #a8c5f9;
+  /* Shadows do not read on dark surfaces; a 1px ring carries the edge. */
+  --elevation-sm: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.1);
+  --elevation-md: 0 0 0 1px var(--border), 0 4px 12px -2px rgb(0 0 0 / 0.2), 0 2px 4px -2px rgb(0 0 0 / 0.12);
+  --elevation-lg: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.08), 0 16px 40px -20px rgb(0 0 0 / 0.5);
 }
 
 @layer base {
@@ -173,6 +189,13 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-family, Inter, ui-sans-serif, system-ui, sans-serif);
+  }
+  /* Reduced motion (UIX-206): pulses and spinners hold still. */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-pulse,
+    .animate-spin {
+      animation: none;
+    }
   }
 }
 
@@ -189,7 +212,7 @@
     --auth-form-panel-background,
     color-mix(in srgb, var(--branding-top-panel-background, var(--card)) 96%, transparent)
   );
-  box-shadow: var(--auth-form-panel-shadow, 0 24px 80px -42px rgb(15 23 42 / 0.4));
+  box-shadow: var(--auth-form-panel-shadow, var(--elevation-lg));
 }
 
 .auth-form-panel {

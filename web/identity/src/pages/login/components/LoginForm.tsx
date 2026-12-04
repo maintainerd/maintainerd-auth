@@ -28,6 +28,7 @@ import AuthDivider from '@/components/auth/AuthDivider'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import ProviderIcon from '@/components/icon/ProviderIcon'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
+import { useCooldown } from '@/hooks/useCooldown'
 
 type OAuthAuthorizeTarget = {
   pathname: string
@@ -69,6 +70,9 @@ const LoginForm = () => {
   const { getCurrentTenant, bootstrap } = useTenant()
   const { showSuccess } = useToast()
   const [loginError, setLoginError] = useState<string | null>(null)
+  // A lockout keeps the flow and offers the ways out in place (UIX-107).
+  const [loginLimit, setLoginLimit] = useState<'locked' | null>(null)
+  const { secondsLeft, start: startCooldown } = useCooldown()
   const [mfaChallenge, setMfaChallenge] = useState<{ token: string; methods: string[]; totpDigits: number } | null>(() => federatedMfaChallengeFromParams(searchParams))
   const [passwordChange, setPasswordChange] = useState<{ identifier: string; params: ResetPasswordQueryParams } | null>(null)
   const [isSendingMagicLink, setIsSendingMagicLink] = useState(false)
@@ -230,9 +234,11 @@ const LoginForm = () => {
       }
       finishLogin(response.account)
     } catch (err: unknown) {
-      const errorMessage = (err instanceof Error ? err.message : (err as { message?: string })?.message) || "Invalid email or password"
+      // The thunk rejects with a plain {message, code, retryAfter} object.
+      const failure = (err ?? {}) as { message?: string; code?: string; retryAfter?: number }
+      const errorMessage = failure.message || "Invalid email or password"
 
-      if (errorMessage === 'email is not verified') {
+      if (failure.code === 'email_not_verified') {
         sessionStorage.setItem('register_email', data.email)
         navigate('/email-verification', { replace: true })
         return
@@ -243,12 +249,18 @@ const LoginForm = () => {
       // successful code proves phone possession, marks it verified server-side,
       // and issues the session — so route there rather than dead-ending. Preserve
       // the auth context (client_id) so the public SMS flow resolves its client.
-      if (errorMessage === 'phone is not verified') {
+      if (failure.code === 'phone_not_verified') {
         sessionStorage.setItem('phone_verification_required', '1')
         navigate({ pathname: '/sms-login', search: searchParams.toString() }, { replace: true })
         return
       }
 
+      if (failure.code === 'tenant_unavailable') return // the interceptor shows the status page
+
+      if (failure.code === 'rate_limited' || failure.code === 'account_locked') {
+        startCooldown(failure.retryAfter)
+      }
+      setLoginLimit(failure.code === 'account_locked' ? 'locked' : null)
       setLoginError(errorMessage)
     }
   }
@@ -465,8 +477,28 @@ const LoginForm = () => {
                 className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                <span>{loginError}</span>
+                <span>
+                  {loginError}
+                  {loginLimit === 'locked' && (
+                    <>
+                      {' '}
+                      <Link to={{ pathname: '/forgot-password', search: searchParams.toString() }} className="font-medium underline underline-offset-4">
+                        Reset your password
+                      </Link>{' '}
+                      or{' '}
+                      <Link to={{ pathname: '/recovery', search: searchParams.toString() }} className="font-medium underline underline-offset-4">
+                        use a backup code
+                      </Link>
+                      .
+                    </>
+                  )}
+                </span>
               </div>
+            )}
+            {secondsLeft > 0 && (
+              <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+                You can try again in {secondsLeft} {secondsLeft === 1 ? 'second' : 'seconds'}.
+              </p>
             )}
 
             {/* FormInputField, not FormEmailField: sign-in accepts a username
@@ -507,6 +539,7 @@ const LoginForm = () => {
               isSubmitting={isSubmitting}
               submitText="Sign in"
               submittingText="Signing in…"
+              disabled={secondsLeft > 0}
               className="w-full"
             />
 

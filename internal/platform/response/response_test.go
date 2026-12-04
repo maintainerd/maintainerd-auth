@@ -249,6 +249,31 @@ func TestHandleServiceError(t *testing.T) {
 	}
 }
 
+// UIX-104: a refusal the client must route on carries a stable code next to the
+// human message, so a copy edit cannot break sign-in routing.
+func TestHandleServiceError_Code(t *testing.T) {
+	for _, tc := range []struct {
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{apperror.NewUnauthorizedWithCode("email_not_verified", "email is not verified"), http.StatusUnauthorized, "email_not_verified"},
+		{apperror.NewConflictWithCode("phone_in_use", "another account already uses this phone number"), http.StatusConflict, "phone_in_use"},
+		{apperror.NewUnauthorized("invalid credentials"), http.StatusUnauthorized, ""},
+	} {
+		rr := httptest.NewRecorder()
+		HandleServiceError(rr, httptest.NewRequest(http.MethodGet, "/", nil), "fallback", tc.err)
+		assert.Equal(t, tc.wantStatus, rr.Code)
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &body))
+		if tc.wantCode == "" {
+			assert.NotContains(t, body, "code")
+		} else {
+			assert.Equal(t, tc.wantCode, body["code"])
+		}
+	}
+}
+
 func TestHandleServiceError_RetryAfter(t *testing.T) {
 	cases := []struct {
 		name           string

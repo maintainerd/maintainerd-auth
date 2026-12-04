@@ -20,6 +20,14 @@ import {
 import type { AccountEntity } from '@/services/api/auth/types'
 import { ApiError } from '@/services/api/client'
 
+// The rejected payload keeps the typed code and Retry-After, so the form
+// branches on the code and counts down instead of matching text (UIX-104/107).
+function rejection(error: unknown, message: string) {
+  return error instanceof ApiError
+    ? { message, code: error.code, retryAfter: error.retryAfter, status: error.status }
+    : { message }
+}
+
 // Extended register request with optional query parameters
 export interface RegisterAsyncRequest extends Omit<RegisterRequest, 'username'> {
   clientId?: string
@@ -84,7 +92,7 @@ export const loginAsync = createAsyncThunk<LoginThunkResult, LoginRequest>(
 			return { data: account, message: response.message }
 		} catch (error: unknown) {
 			const errorMessage = error instanceof Error ? error.message : 'Login failed'
-			return thunkAPI.rejectWithValue({ message: errorMessage })
+			return thunkAPI.rejectWithValue(rejection(error, errorMessage))
 		}
   }
 )
@@ -111,7 +119,7 @@ export const completeMFALoginAsync = createAsyncThunk<LoginThunkResult, MFALogin
       return { data: account, message: response.message }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'MFA verification failed'
-      return thunkAPI.rejectWithValue({ message: errorMessage })
+      return thunkAPI.rejectWithValue(rejection(error, errorMessage))
     }
   }
 )

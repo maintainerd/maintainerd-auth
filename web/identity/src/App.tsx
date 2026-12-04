@@ -44,6 +44,7 @@ const VerifyPhonePage = lazy(() => import('./pages/account/phone/VerifyPhonePage
 const BackupCodeRecoveryPage = lazy(() => import('./pages/recovery/BackupCodeRecoveryPage'))
 const AccountLockedPage = lazy(() => import('./pages/account-locked/AccountLockedPage'))
 const TooManyRequestsPage = lazy(() => import('./pages/too-many-requests/TooManyRequestsPage'))
+const TenantUnavailablePage = lazy(() => import('./pages/tenant-unavailable/TenantUnavailablePage'))
 const NotFoundPage = lazy(() => import('./pages/not-found/NotFoundPage'))
 const AccountLinkPage = lazy(() => import('./pages/account-link/AccountLinkPage'))
 const ErasurePage = lazy(() => import('./pages/account/erasure/ErasurePage'))
@@ -109,6 +110,7 @@ function App() {
         <Route path="/recovery" element={<BackupCodeRecoveryPage />} />
         <Route path="/account-locked" element={<AccountLockedPage />} />
         <Route path="/too-many-requests" element={<TooManyRequestsPage />} />
+        <Route path="/tenant-unavailable" element={<TenantUnavailablePage />} />
         <Route path="/account-link" element={<AccountLinkPage />} />
         <Route path="/account/erasure" element={<ErasurePage />} />
         <Route path="/account" element={<Navigate to="/account/profile" replace />} />

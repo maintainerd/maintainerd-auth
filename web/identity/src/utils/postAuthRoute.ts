@@ -29,6 +29,9 @@ export const SERVICE_UNAVAILABLE_ROUTE = '/service-unavailable'
 // them straight to /login.
 export const ACCOUNT_LOCKED_ROUTE = '/account-locked'
 export const TOO_MANY_REQUESTS_ROUTE = '/too-many-requests'
+// A suspended or inactive tenant (403 tenant_unavailable): sent here by the API
+// layer, and it must render with or without a session (UIX-104).
+export const TENANT_UNAVAILABLE_ROUTE = '/tenant-unavailable'
 export const LOGIN_SUCCESS_ROUTE = '/login-success'
 // Landing point for this app's own federated logins. The page exchanges the
 // authorization code and then routes itself via resolvePostAuthRoute.
@@ -126,7 +129,8 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
     pathname === NO_ACCESS_ROUTE ||
     pathname === SERVICE_UNAVAILABLE_ROUTE ||
     pathname === ACCOUNT_LOCKED_ROUTE ||
-    pathname === TOO_MANY_REQUESTS_ROUTE
+    pathname === TOO_MANY_REQUESTS_ROUTE ||
+    pathname === TENANT_UNAVAILABLE_ROUTE
   ) {
     return null
   }

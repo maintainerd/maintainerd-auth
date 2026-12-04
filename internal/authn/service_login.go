@@ -216,7 +216,7 @@ func (s *loginService) enforceLoginEmailVerification(user *User, tenantID int64)
 	}
 	regPolicy := secpolicy.LoadRegistrationPolicy(s.securitySettingRepo, tenantID)
 	if regPolicy.RequireEmailVerification {
-		return apperror.NewUnauthorized("email is not verified")
+		return apperror.NewUnauthorizedWithCode("email_not_verified", "email is not verified")
 	}
 	return nil
 }
@@ -239,7 +239,7 @@ func (s *loginService) enforceLoginPhoneVerification(user *User, tenantID int64)
 	}
 	regPolicy := secpolicy.LoadRegistrationPolicy(s.securitySettingRepo, tenantID)
 	if regPolicy.RequirePhoneVerification {
-		return apperror.NewUnauthorized("phone is not verified")
+		return apperror.NewUnauthorizedWithCode("phone_not_verified", "phone is not verified")
 	}
 	return nil
 }
@@ -1690,7 +1690,7 @@ func (s *loginService) checkLockout(ctx context.Context, tenantID int64, identif
 		return nil
 	}
 	if locked {
-		return apperror.NewUnauthorized("account is temporarily locked due to too many failed login attempts")
+		return apperror.NewUnauthorizedWithCode("account_locked", "account is temporarily locked due to too many failed login attempts")
 	}
 	return nil
 }

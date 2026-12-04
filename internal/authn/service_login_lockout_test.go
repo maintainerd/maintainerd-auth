@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/stretchr/testify/assert"
@@ -129,6 +130,10 @@ func TestEnforceLoginPhoneVerification(t *testing.T) {
 		err := svc.enforceLoginPhoneVerification(&User{IsPhoneVerified: false}, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "phone is not verified")
+		// UIX-104: the SPA routes on the code, not the sentence.
+		var unauthorized *apperror.UnauthorizedError
+		require.ErrorAs(t, err, &unauthorized)
+		assert.Equal(t, "phone_not_verified", unauthorized.Code)
 	})
 
 	t.Run("allows a verified phone", func(t *testing.T) {

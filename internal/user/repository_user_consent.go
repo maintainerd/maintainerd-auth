@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
@@ -54,6 +55,9 @@ func (r *userConsentRepository) FindLatestByUserAndType(ctx context.Context, use
 		Order("created_at DESC").
 		First(&consent).Error
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return &consent, nil

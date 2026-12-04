@@ -106,11 +106,11 @@ func registerEnvSigningKey(ctx context.Context, repo SigningKeyRepository) error
 	kid := jwtplatform.EnvKeyID()
 	registered := func() (bool, error) {
 		row, err := repo.FindByKID(ctx, kid)
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return false, nil
-		}
 		if err != nil {
 			return false, fmt.Errorf("signing key: query DB: %w", err)
+		}
+		if row == nil {
+			return false, nil
 		}
 		if pub, perr := jwtlib.ParseRSAPublicKeyFromPEM([]byte(row.PublicKeyPEM)); perr != nil || !pub.Equal(&priv.PublicKey) {
 			// One kid naming two keys makes every verifier pick the wrong one.

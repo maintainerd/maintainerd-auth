@@ -66,3 +66,23 @@ func TestBrandingRepository_WithTx(t *testing.T) {
 	txRepo := repo.WithTx(gdb)
 	assert.NotNil(t, txRepo)
 }
+
+// TestBrandingRepository_SystemNotFoundIsNil: the system-branding finders follow
+// the repository not-found contract (nil, nil) like every other finder
+// (DAT-020), instead of returning the raw gorm.ErrRecordNotFound.
+func TestBrandingRepository_SystemNotFoundIsNil(t *testing.T) {
+	gdb, mock := newMockGormDBRegex(t)
+	mock.ExpectQuery(`SELECT \* FROM "branding" WHERE \(is_system = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2`).
+		WillReturnRows(sqlmock.NewRows([]string{"branding_id"}))
+	mock.ExpectQuery(`SELECT \* FROM "branding" WHERE \(is_system = true AND is_active = true AND deleted_at IS NULL\)`).
+		WillReturnRows(sqlmock.NewRows([]string{"branding_id"}))
+	repo := NewBrandingRepository(gdb)
+
+	b, err := repo.FindSystem(context.Background(), 1)
+	require.NoError(t, err)
+	assert.Nil(t, b)
+	b, err = repo.FindSystemDefault(context.Background())
+	require.NoError(t, err)
+	assert.Nil(t, b)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

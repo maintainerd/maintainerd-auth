@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -33,6 +34,9 @@ func (r *signingKeyRepository) FindByKID(ctx context.Context, kid string) (*Sign
 	var key SigningKey
 	err := r.DB().WithContext(ctx).Where("kid = ?", kid).First(&key).Error
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return &key, nil

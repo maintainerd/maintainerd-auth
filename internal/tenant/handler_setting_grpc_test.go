@@ -59,13 +59,13 @@ func TestTenantSettingGRPCHandler(t *testing.T) {
 		assert.Equal(t, float64(100), resp.Config.AsMap()["requests_per_window"])
 	})
 
-	t.Run("principal of another tenant is denied", func(t *testing.T) {
+	t.Run("principal of another tenant gets not found, like a missing tenant (TST-013)", func(t *testing.T) {
 		h := NewTenantSettingGRPCHandler(tenantSvc(), &mockTenantMemberService{
 			canManageTenantFn: func(int64, uuid.UUID) (bool, error) { return false, nil },
 		}, &mockTenantSettingService{})
 		otherCtx := grpcAuthCtx(777, 5)
 		_, err := h.GetMaintenanceConfig(otherCtx, &authv1.GetMaintenanceConfigRequest{TenantId: tenantUUID.String()})
-		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Equal(t, codes.NotFound, status.Code(err))
 	})
 
 	// Regression: the Update* RPCs wrote GetConfig().AsMap() straight to the

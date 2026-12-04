@@ -89,8 +89,9 @@ func IsRootActor(ctx context.Context) (bool, error) {
 //  5. A human changing state needs a fresh step-up.
 //
 // On success the returned context carries the target's scope, marked
-// CrossTenant when it is another tenant. Every failure is a 403 and fails
-// closed: no policy installed, no root tenant, no credential, zero ids.
+// CrossTenant when it is another tenant. Every failure fails closed (no policy
+// installed, no root tenant, no credential, zero ids) and is a 403, except a
+// non-root caller naming another tenant: that gets the 404 of a missing one.
 func AuthorizeCrossTenant(ctx context.Context, action string, targetTenantID int64) (context.Context, error) {
 	scope := tenancy.FromContext(ctx)
 	if scope == nil || scope.ActorTenant == 0 || targetTenantID == 0 {
@@ -104,7 +105,9 @@ func AuthorizeCrossTenant(ctx context.Context, action string, targetTenantID int
 		return ctx, err
 	}
 	if !root {
-		return ctx, crossTenantDenied("this caller may only act on its own tenant")
+		// A regular tenant must not learn that another tenant exists: answer
+		// exactly like a missing tenant (R3, TST-013).
+		return ctx, apperror.NewNotFound("tenant not found")
 	}
 	auth := AuthFromContext(ctx)
 	claims := JWTClaimsFromContext(ctx)

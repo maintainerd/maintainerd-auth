@@ -269,7 +269,7 @@ func TestTenantGRPCHandler_TenantRPCs(t *testing.T) {
 
 		// Boundary parity with HTTP: only a system-tenant principal may delete.
 		_, err = h.DeleteTenant(grpcAuthCtx(777, 7), &authv1.DeleteTenantRequest{TenantId: tenantUUID.String()})
-		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Equal(t, codes.NotFound, status.Code(err))
 
 		// A service principal carries no user identity to attribute the delete to.
 		_, err = h.DeleteTenant(grpcServiceCtx(sysTID), &authv1.DeleteTenantRequest{TenantId: tenantUUID.String(), ActorUserId: uuid.New().String()})
@@ -455,22 +455,22 @@ func TestTenantGRPCHandler_MemberRPCsEnforceBoundaryAndTokenActor(t *testing.T) 
 		ctx := grpcAuthCtx(777, 9)
 
 		_, err := h.ListTenantMembers(ctx, &authv1.ListTenantMembersRequest{TenantId: tenantUUID.String()})
-		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Equal(t, codes.NotFound, status.Code(err))
 
 		_, err = h.AddTenantMember(ctx, &authv1.AddTenantMemberRequest{
 			TenantId: tenantUUID.String(), UserId: userUUID.String(), Role: "owner", ActorUserId: userUUID.String(),
 		})
-		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Equal(t, codes.NotFound, status.Code(err))
 
 		_, err = h.UpdateTenantMemberRole(ctx, &authv1.UpdateTenantMemberRoleRequest{
 			TenantId: tenantUUID.String(), TenantMemberId: memberUUID.String(), Role: "owner", ActorUserId: userUUID.String(),
 		})
-		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Equal(t, codes.NotFound, status.Code(err))
 
 		_, err = h.RemoveTenantMember(ctx, &authv1.RemoveTenantMemberRequest{
 			TenantId: tenantUUID.String(), TenantMemberId: memberUUID.String(), ActorUserId: userUUID.String(),
 		})
-		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Equal(t, codes.NotFound, status.Code(err))
 	})
 
 	t.Run("a service principal has no user identity and is refused", func(t *testing.T) {

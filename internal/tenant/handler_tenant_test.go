@@ -907,7 +907,7 @@ func TestTenantHandler_Delete(t *testing.T) {
 		ts.getSystemFn = func() (*TenantServiceDataResult, error) {
 			return &TenantServiceDataResult{TenantID: tenantID + 999}, nil
 		}
-		assert.Equal(t, http.StatusForbidden, del(ts))
+		assert.Equal(t, http.StatusNotFound, del(ts), "answered like a missing tenant (TST-013)")
 	})
 
 	t.Run("a tenant cannot delete itself", func(t *testing.T) {

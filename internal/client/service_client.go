@@ -2909,11 +2909,9 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 
 func (s *clientService) ListClientRoles(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientRole, error) {
 	client, err := s.clientRepo.FindByUUID(ClientUUID)
-	if err != nil || client == nil {
+	// Another tenant's client answers like a missing one (TST-013).
+	if err != nil || client == nil || client.TenantID != tenantID {
 		return nil, apperror.NewNotFound("client not found")
-	}
-	if client.TenantID != tenantID {
-		return nil, apperror.NewForbidden("client does not belong to your tenant")
 	}
 
 	return s.clientRoleRepo.ListRoles(client.ClientID)

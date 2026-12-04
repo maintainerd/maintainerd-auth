@@ -229,7 +229,7 @@ func TestResolveIAMTenant_EnforcesTheTenantBoundary(t *testing.T) {
 	t.Run("a caller may NOT act on another tenant", func(t *testing.T) {
 		_, err := resolveIAMTenant(grpcCallerCtx(4242), resolver, targetUUID.String())
 		require.Error(t, err)
-		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		assert.Equal(t, codes.NotFound, status.Code(err), "answered like a missing tenant (TST-013)")
 	})
 
 	// The control plane lives in the system tenant and must be able to configure any

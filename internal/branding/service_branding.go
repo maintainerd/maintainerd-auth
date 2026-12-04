@@ -323,14 +323,13 @@ func (s *brandingService) Delete(ctx context.Context, brandingUUID uuid.UUID, te
 	defer span.End()
 
 	b, err := s.brandingRepo.FindByUUID(brandingUUID)
-	if err != nil || b == nil {
+	// The tenant scope comes before the is_system check, or another tenant's
+	// system branding answers differently from a missing one (TST-013).
+	if err != nil || b == nil || b.TenantID != tenantID {
 		return apperror.NewNotFoundWithReason("branding not found")
 	}
 	if b.IsSystem {
 		return apperror.NewValidation("system branding cannot be deleted")
-	}
-	if b.TenantID != tenantID {
-		return apperror.NewNotFoundWithReason("branding not found")
 	}
 
 	return s.brandingRepo.DeleteByUUID(brandingUUID)

@@ -22,10 +22,14 @@ func TestGRPCAssertCallerMayActOnTenant(t *testing.T) {
 	if err := withAction(nil, ctA); err != nil {
 		t.Fatalf("own tenant: %v", err)
 	}
+	// A regular tenant naming another one gets the NotFound of a missing tenant
+	// (no existence oracle, TST-013).
+	if code := status.Code(withAction(recordingCrossTenantPolicy{root: ctRoot}, ctB)); code != codes.NotFound {
+		t.Errorf("regular tenant on another: expected NotFound, got %v", code)
+	}
 	for name, err := range map[string]error{
-		"regular tenant on another": withAction(recordingCrossTenantPolicy{root: ctRoot}, ctB),
-		"policy denies the target":  withAction(recordingCrossTenantPolicy{root: ctRoot, deny: apperror.NewForbidden("no")}, ctRoot),
-		"no policy installed":       withAction(nil, ctRoot),
+		"policy denies the target": withAction(recordingCrossTenantPolicy{root: ctRoot, deny: apperror.NewForbidden("no")}, ctRoot),
+		"no policy installed":      withAction(nil, ctRoot),
 	} {
 		if code := status.Code(err); code != codes.PermissionDenied {
 			t.Errorf("%s: expected PermissionDenied, got %v (%v)", name, code, err)

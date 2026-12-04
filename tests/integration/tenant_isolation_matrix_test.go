@@ -21,23 +21,6 @@ import (
 
 var routeParam = regexp.MustCompile(`\{([a-z_]+)\}`)
 
-// knownOracles are routes found by the matrix that refuse another tenant's
-// resource differently from a missing one (403 or a specific message instead
-// of the 404 a missing id gets), which tells tenant A that B's id exists.
-// Nothing is read or changed (the matrix asserts no 2xx and B's rows survive);
-// each is a real bug, pinned until the lookup is tenant-scoped first.
-var knownOracles = map[string]string{
-	"DELETE /api/v1/branding/{branding_uuid}":                               `"system branding cannot be deleted": the is_system check runs before the tenant scope`,
-	"GET /api/v1/clients/{client_uuid}/roles":                               `"client does not belong to your tenant" instead of 404`,
-	"PUT /api/v1/users/{user_uuid}/force-password-change":                   `"access denied: user does not belong to your tenant" instead of 404`,
-	"PUT /api/v1/tenants/{tenant_uuid}":                                     `403 "You do not have access to update this tenant" instead of 404`,
-	"PUT /api/v1/tenants/{tenant_uuid}/status":                              `403 "You do not have access to update this tenant" instead of 404`,
-	"GET /api/v1/tenants/{tenant_uuid}/members/":                            `403 "You do not have access to manage this tenant" instead of 404`,
-	"POST /api/v1/tenants/{tenant_uuid}/members/":                           `403 "You do not have access to manage this tenant" instead of 404`,
-	"DELETE /api/v1/tenants/{tenant_uuid}/members/{tenant_member_uuid}":     `403 "You do not have access to manage this tenant" instead of 404`,
-	"PATCH /api/v1/tenants/{tenant_uuid}/members/{tenant_member_uuid}/role": `403 "You do not have access to manage this tenant" instead of 404`,
-}
-
 // uuidTable finds the tenant-scoped table whose own public id is column
 // param (e.g. client_uuid → clients), so the matrix needs no hand-kept map.
 func uuidTable(t *testing.T, param string) string {
@@ -134,9 +117,6 @@ func TestTenantIsolation_GeneratedMatrix(t *testing.T) {
 			got, gotBody := call(r, victim)
 			none, noneBody := call(r, uuid.NewString())
 			assert.False(t, got >= 200 && got < 300, "tenant A reached tenant B's %s: %d %s", r.param, got, gotBody)
-			if reason, ok := knownOracles[r.method+" "+r.path]; ok {
-				t.Skip("BUG: existence oracle: " + reason)
-			}
 			assert.Equal(t, none, got, "B's resource must answer like a missing one (B: %s / missing: %s)", gotBody, noneBody)
 			assert.NotContains(t, gotBody, victim, "the answer must not echo B's id")
 		})

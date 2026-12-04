@@ -301,6 +301,21 @@ func TestBrandingService_UpdateByUUID_Layout(t *testing.T) {
 	})
 }
 
+// TST-013: the is_system check ran before the tenant scope, so deleting
+// another tenant's system branding answered "system branding cannot be
+// deleted" instead of the 404 a missing id gets.
+func TestBrandingService_Delete_ForeignLooksMissing(t *testing.T) {
+	del := func(b *Branding) error {
+		return newBrandingSvc(&mockBrandingRepo{
+			findByUUIDFn: func(uuid.UUID) (*Branding, error) { return b, nil },
+		}).Delete(context.Background(), uuid.New(), 1)
+	}
+	foreign, missing := del(&Branding{TenantID: 2, IsSystem: true}), del(nil)
+	require.Error(t, foreign)
+	assert.Equal(t, missing, foreign)
+	assert.Contains(t, del(&Branding{TenantID: 1, IsSystem: true}).Error(), "system branding cannot be deleted")
+}
+
 // ---------------------------------------------------------------------------
 // RestoreSystem
 // ---------------------------------------------------------------------------

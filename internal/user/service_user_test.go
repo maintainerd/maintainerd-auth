@@ -1994,7 +1994,8 @@ func TestUserService_ForcePasswordChange(t *testing.T) {
 		require.Error(t, err)
 	})
 
-	t.Run("wrong tenant returns forbidden", func(t *testing.T) {
+	// TST-013: another tenant's user answers exactly like a missing one.
+	t.Run("wrong tenant answers like a missing user", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		userUUID := uuid.New()
 		ur.findByUUIDFn = func(any, ...string) (*User, error) {
@@ -2003,6 +2004,10 @@ func TestUserService_ForcePasswordChange(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		err := svc.ForcePasswordChange(context.Background(), userUUID, 1, true, userUUID)
 		require.Error(t, err)
+
+		ur.findByUUIDFn = func(any, ...string) (*User, error) { return nil, nil }
+		missing := svc.ForcePasswordChange(context.Background(), userUUID, 1, true, userUUID)
+		assert.Equal(t, missing, err)
 	})
 
 	t.Run("success", func(t *testing.T) {

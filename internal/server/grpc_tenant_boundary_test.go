@@ -76,8 +76,9 @@ func TestGRPCTenantBoundary_ForeignTenantRefusedOnEveryMethod(t *testing.T) {
 					return nil
 				}
 				_, err := m.Handler(tc.impl, boundaryCtx(boundaryTenantB), dec, nil)
-				if code := status.Code(err); code != codes.PermissionDenied {
-					t.Fatalf("expected PermissionDenied, got %v (%v)", code, err)
+				// NotFound, like a missing tenant: no existence oracle (TST-013).
+				if code := status.Code(err); code != codes.NotFound {
+					t.Fatalf("expected NotFound, got %v (%v)", code, err)
 				}
 			})
 		}
@@ -93,7 +94,7 @@ func TestGRPCTenantBoundary_Resolvers(t *testing.T) {
 	}{
 		{"own tenant allowed", boundaryTenantA, codes.OK},
 		{"system tenant may act on any tenant", boundarySystemTenantID, codes.OK},
-		{"other tenant refused", boundaryTenantB, codes.PermissionDenied},
+		{"other tenant refused like a missing one (TST-013)", boundaryTenantB, codes.NotFound},
 		{"token without tenant refused", 0, codes.PermissionDenied},
 	}
 	for _, tc := range cases {

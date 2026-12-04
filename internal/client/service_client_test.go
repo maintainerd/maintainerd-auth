@@ -3238,6 +3238,19 @@ func TestClientService_ClientRoleGrants(t *testing.T) {
 		assert.False(t, removedCalled)
 	})
 
+	// TST-013: listing a foreign client's roles answered 403 "client does not
+	// belong to your tenant", confirming the id exists elsewhere.
+	t.Run("listing a cross-tenant client's roles answers like a missing client", func(t *testing.T) {
+		list := func(c *Client) error {
+			repo := &mockClientRepo{findByUUIDFn: func(any, ...string) (*Client, error) { return c, nil }}
+			_, err := buildSvc(repo, inTenantRole, &mockClientRoleRepo{}).ListClientRoles(context.Background(), cUUID, tenantID)
+			return err
+		}
+		foreign, missing := list(&Client{ClientID: 10, TenantID: 99}), list(nil)
+		require.Error(t, foreign)
+		assert.Equal(t, missing, foreign)
+	})
+
 	t.Run("an actor outside the tenant cannot grant a role", func(t *testing.T) {
 		gormDB, _ := newMockGormDB(t)
 		foreignActor := &mockUserRepo{

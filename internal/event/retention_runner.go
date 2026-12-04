@@ -3,7 +3,6 @@ package event
 import (
 	"context"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,48 +29,34 @@ type DeliveryHistoryPurger interface {
 type RetentionRunner struct {
 	outboxRepo  OutboxRepository
 	historyRepo DeliveryHistoryPurger
-	stopCh      chan struct{}
-	wg          sync.WaitGroup
 }
 
-// NewRetentionRunner creates a new retention runner. historyRepo may be nil to
-// disable delivery-history purging.
+// NewRetentionRunner creates an idle retention runner; Run drives it.
+// historyRepo may be nil to disable delivery-history purging.
 func NewRetentionRunner(outboxRepo OutboxRepository, historyRepo DeliveryHistoryPurger) *RetentionRunner {
 	return &RetentionRunner{
 		outboxRepo:  outboxRepo,
 		historyRepo: historyRepo,
-		stopCh:      make(chan struct{}),
 	}
 }
 
-// Start begins the periodic retention loop in a background goroutine.
-func (r *RetentionRunner) Start() {
-	r.wg.Add(1)
-	go r.loop()
+// Run purges on every interval until ctx is cancelled, then returns once a
+// running purge has finished.
+func (r *RetentionRunner) Run(ctx context.Context) {
 	slog.Info("retention runner: started",
 		"interval", retentionInterval,
 		"outbox_days", outboxRetentionDays,
 		"delivery_history_days", deliveryHistoryRetentionDays,
 	)
-}
-
-// Shutdown stops the retention loop and waits for a running purge (PLT-021).
-func (r *RetentionRunner) Shutdown() {
-	close(r.stopCh)
-	r.wg.Wait()
-}
-
-func (r *RetentionRunner) loop() {
-	defer r.wg.Done()
 	ticker := time.NewTicker(retentionInterval)
 	defer ticker.Stop()
 
 	for {
 		select {
-		case <-r.stopCh:
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			r.run(context.Background())
+			r.run(ctx)
 		}
 	}
 }

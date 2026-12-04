@@ -25,66 +25,40 @@ type Relay struct {
 	outboxRepo     OutboxRepository
 	deliverWebhook WebhookDeliveryFunc
 	deliverBroker  BrokerDeliveryFunc
-
-	wg     sync.WaitGroup
-	stopCh chan struct{}
-	// ctx is cancelled by Shutdown so in-flight deliveries abort instead of
-	// running to their own timeouts (PLT-021); unfinished rows are re-claimed.
-	ctx    context.Context
-	cancel context.CancelFunc
 }
 
-// NewRelay creates a new outbox relay.
+// NewRelay creates an idle outbox relay; Run drives it.
 func NewRelay(
 	outboxRepo OutboxRepository,
 	deliverWebhook WebhookDeliveryFunc,
 	deliverBroker BrokerDeliveryFunc,
 ) *Relay {
-	r := &Relay{
+	return &Relay{
 		outboxRepo:     outboxRepo,
 		deliverWebhook: deliverWebhook,
 		deliverBroker:  deliverBroker,
-		stopCh:         make(chan struct{}),
-	}
-	r.ctx, r.cancel = context.WithCancel(context.Background())
-
-	r.wg.Add(1)
-	go r.runLoop()
-
-	return r
-}
-
-// runLoop runs the relay loop and restarts it if a panic escapes processing,
-// so a single bad batch never permanently kills the relay.
-func (r *Relay) runLoop() {
-	defer r.wg.Done()
-	for {
-		select {
-		case <-r.stopCh:
-			return
-		default:
-		}
-		func() {
-			defer func() {
-				if rec := recover(); rec != nil {
-					slog.Error("relay: loop panicked, restarting", "panic", rec)
-				}
-			}()
-			r.loop()
-		}()
 	}
 }
 
-func (r *Relay) loop() {
+// Run polls the outbox until ctx is cancelled, then returns once the batch in
+// flight has finished. Deliveries get ctx, so cancelling aborts them instead
+// of running to their own timeouts (PLT-021); unfinished rows are re-claimed.
+// A panic escaping a batch restarts the loop, so one bad batch never
+// permanently kills the relay.
+func (r *Relay) Run(ctx context.Context) {
+	runUntilCancelled(ctx, "relay", func() { r.loop(ctx) })
+}
+
+func (r *Relay) loop(ctx context.Context) {
 	ticker := time.NewTicker(relayPollInterval)
 	defer ticker.Stop()
 
 	for {
 		select {
-		case <-r.stopCh:
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			r.processBatch(r.ctx)
+			r.processBatch(ctx)
 		}
 	}
 }
@@ -162,9 +136,17 @@ func (r *Relay) deliverOne(ctx context.Context, row *Outbox) {
 	}
 }
 
-// Shutdown stops the relay loop and waits for in-flight deliveries.
-func (r *Relay) Shutdown() {
-	close(r.stopCh)
-	r.cancel()
-	r.wg.Wait()
+// runUntilCancelled runs loop until ctx is cancelled, restarting it when a
+// panic escapes, so a single bad batch never permanently kills a worker.
+func runUntilCancelled(ctx context.Context, name string, loop func()) {
+	for ctx.Err() == nil {
+		func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					slog.Error(name+": loop panicked, restarting", "panic", rec)
+				}
+			}()
+			loop()
+		}()
+	}
 }

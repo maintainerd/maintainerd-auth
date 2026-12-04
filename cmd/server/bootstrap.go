@@ -114,19 +114,24 @@ func run(ctx context.Context) error {
 		return revocationRepo.IsRevokedByJTI(jti)
 	})
 
-	// Background workers use a child context so they are cancelled after the
-	// blocking REST server returns from graceful shutdown.
-	bgCtx, cancelBackground := context.WithCancel(ctx)
-	defer cancelBackground()
+	// gRPC and the background workers get child contexts so they are stopped
+	// after the blocking REST server returns from graceful shutdown. They start
+	// before REST begins blocking; REST owns process lifetime.
+	grpcCtx, stopGRPC := context.WithCancel(ctx)
+	defer stopGRPC()
+	workerCtx, stopWorkers := context.WithCancel(ctx)
+	defer stopWorkers()
 
-	// Background workers start before REST begins blocking, while REST remains
-	// the foreground server that owns process lifetime.
-	waitWorkers := startBackgroundWorkers(bgCtx, application, serverApplication)
+	waitWorkers := startBackgroundWorkers(workerCtx, application)
+	waitGRPC := startGRPC(grpcCtx, serverApplication)
 	err = appserver.StartRESTServer(serverApplication)
 
-	// Shutdown order (PLT-021): HTTP has drained; now let gRPC finish its
-	// in-flight RPCs, then stop the event workers and close Redis and the DB.
-	cancelBackground()
+	// Shutdown order (PLT-021, ARC-014): HTTP has drained; gRPC finishes its
+	// in-flight RPCs; every background worker stops and is waited for; then the
+	// broker, Redis and the DB close.
+	stopGRPC()
+	waitGRPC()
+	stopWorkers()
 	waitWorkers()
 	application.Shutdown()
 	return err

@@ -350,10 +350,10 @@ next begins:
 5. Connect to Redis and validate the connection
 6. Run database migrations (with an advisory lock) + seeders
 7. Wire the dependency graph  →  app.NewApp(db, redisClient)
-8. Start background workers (retention, key rotation, opt-in gRPC)
+8. Start background workers (event relay/retrier, retention, cleanup, key sync) and gRPC
 9. Start two REST servers (internal + public)
 10. Wait for an OS signal (SIGINT / SIGTERM)
-11. Graceful shutdown: drain REST, cancel worker contexts, exit
+11. Graceful shutdown: drain REST, drain gRPC, cancel the workers and wait for them, close broker/Redis/DB
 ```
 
 If any step from 1–7 fails, the process exits immediately with a non-zero code.

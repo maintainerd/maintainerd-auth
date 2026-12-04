@@ -117,7 +117,7 @@ type App struct {
 	// middleware.AuthorizeCrossTenant, on REST and gRPC (MTN-004).
 	CrossTenantPolicy middleware.CrossTenantPolicy
 
-	// Background workers started by NewApp; Shutdown stops them (PLT-021).
+	// Event workers NewApp built idle; cmd/server runs them (ARC-014).
 	relay           *event.Relay
 	retrier         *event.BackgroundRetrier
 	retentionRunner *event.RetentionRunner
@@ -125,23 +125,30 @@ type App struct {
 	amqpClose       func() // nil when the broker is disabled
 }
 
-// Shutdown stops the event workers NewApp started (relay first, so no new
-// deliveries begin), then closes Redis and the database pool. Call it once,
-// after the HTTP and gRPC servers have drained.
-func (a *App) Shutdown() {
+// BackgroundWorkers returns the event workers' Run funcs, relay first. The
+// caller runs each until its ctx is cancelled and waits for them to return
+// before calling Shutdown.
+func (a *App) BackgroundWorkers() []func(context.Context) {
+	var workers []func(context.Context)
 	if a.relay != nil {
-		a.relay.Shutdown()
+		workers = append(workers, a.relay.Run)
 	}
 	if a.retrier != nil {
-		a.retrier.Shutdown()
+		workers = append(workers, a.retrier.Run)
 	}
 	if a.retentionRunner != nil {
-		a.retentionRunner.Shutdown()
+		workers = append(workers, a.retentionRunner.Run)
 	}
 	if a.writeGate != nil {
-		a.writeGate.Shutdown()
+		workers = append(workers, a.writeGate.Run)
 	}
-	// After the relay: it is the only broker publisher.
+	return workers
+}
+
+// Shutdown closes the broker connection, Redis and the database pool. Call it
+// once, after the servers have drained and the background workers returned
+// (the relay is the only broker publisher).
+func (a *App) Shutdown() {
 	if a.amqpClose != nil {
 		a.amqpClose()
 	}

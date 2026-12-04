@@ -21,6 +21,7 @@ var (
 	startRetentionRunner       = authevent.StartRetentionRunner
 	startTenantRetentionRunner = tenant.StartRetentionRunner
 	startHistoryRetention      = auditlog.StartHistoryRetentionRunner
+	startPartitionManager      = authevent.StartPartitionManager
 	startSigningKeySync        = oauth.StartSigningKeySync
 	startSecretRefreshRunner   = runner.StartSecretRefreshRunner
 	startCleanupRunner         = oauth.StartCleanupRunner
@@ -28,49 +29,88 @@ var (
 	startGRPCServer            = appserver.StartGRPCServer
 )
 
-// startBackgroundWorkers launches non-REST runtimes that should stop when the
-// bootstrap context is cancelled during shutdown.
-// The returned func waits for the gRPC server to finish draining after ctx is
-// cancelled.
-func startBackgroundWorkers(ctx context.Context, application *app.App, serverApplication *appserver.Application) (wait func()) {
+// workerDrainTimeout bounds how long shutdown waits for the workers to return,
+// so one stuck in a slow query cannot keep the process from closing its stores.
+var workerDrainTimeout = 30 * time.Second
+
+// startBackgroundWorkers is the one place background workers start (ARC-014).
+// Every worker blocks until ctx is cancelled and runs in its own goroutine; the
+// returned wait blocks until all of them have returned (or workerDrainTimeout).
+func startBackgroundWorkers(ctx context.Context, application *app.App) (wait func()) {
+	var wg sync.WaitGroup
+	run := func(worker func()) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			worker()
+		}()
+	}
+
+	// Event outbox relay, webhook retrier, event retention and the write-gate
+	// cache refresh, built idle by app.NewApp.
+	for _, worker := range application.BackgroundWorkers() {
+		run(func() { worker(ctx) })
+	}
+
 	// Retention runs periodically and exits when ctx is cancelled.
-	go startRetentionRunner(ctx, application.AuthEventService, application.DB, authevent.DefaultRetentionPeriod, authevent.DefaultRetentionInterval)
-	go startTenantRetentionRunner(ctx, application.DB, tenant.DefaultTenantRetentionPeriod, tenant.DefaultTenantRetentionInterval)
+	run(func() {
+		startRetentionRunner(ctx, application.AuthEventService, application.DB, authevent.DefaultRetentionPeriod, authevent.DefaultRetentionInterval)
+	})
+	run(func() {
+		startTenantRetentionRunner(ctx, application.DB, tenant.DefaultTenantRetentionPeriod, tenant.DefaultTenantRetentionInterval)
+	})
 	// Audit/history tables age out by each tenant's audit retention (DAT-010).
-	go startHistoryRetention(ctx, application.DB, auditlog.DefaultHistoryRetentionInterval)
+	run(func() { startHistoryRetention(ctx, application.DB, auditlog.DefaultHistoryRetentionInterval) })
 
 	// Ephemeral-row cleanup runs at 5-minute intervals to prevent unbounded
-	// growth of short-lived tables (OAuth codes, tokens, challenges, OTPs, etc.).
-	go startCleanupRunner(ctx, application.DB, 5*time.Minute)
+	// growth of short-lived tables (OAuth codes, tokens, challenges, OTPs,
+	// broker sessions, etc.).
+	run(func() { startCleanupRunner(ctx, application.DB, 5*time.Minute) })
 
 	// GDPR Article 17 erasure worker: anonymizes users whose erasure request is
 	// due and not under legal hold. Distinct from the DELETE-expired cleanup jobs
 	// because erasure is a multi-table anonymization.
-	go startDataErasureWorker(ctx, application.DataErasureService, 15*time.Minute)
+	run(func() { startDataErasureWorker(ctx, application.DataErasureService, 15*time.Minute) })
 
-	// Partition manager pre-creates next month's auth_events partition daily.
-	authevent.StartPartitionManager(ctx, application.DB, 24*time.Hour)
+	// auth_events has no DEFAULT partition, so the current month is ensured
+	// before anything serves; the manager then pre-creates the next months daily.
+	if err := authevent.EnsurePartitions(ctx, application.DB); err != nil {
+		slog.Warn("partition manager: initial ensure failed", "err", err)
+	}
+	run(func() { startPartitionManager(ctx, application.DB, 24*time.Hour) })
 
 	// Every replica reloads the shared signing-key set, so a key rotated, retired
 	// or marked compromised on one replica takes effect on all of them. Rotation
 	// itself is manual (POST /oauth/signing-keys/rotate); nothing rotates on a timer.
-	go startSigningKeySync(ctx, application.DB, oauth.SigningKeySyncInterval)
+	run(func() { startSigningKeySync(ctx, application.DB, oauth.SigningKeySyncInterval) })
 
 	secretRefreshPeriod := time.Duration(config.SecretRefreshPeriodSeconds) * time.Second
 	if secretRefreshPeriod <= 0 {
 		secretRefreshPeriod = 5 * time.Minute
 	}
-	go startSecretRefreshRunner(ctx, secretRefreshPeriod)
+	run(func() { startSecretRefreshRunner(ctx, secretRefreshPeriod) })
 
-	// gRPC is best-effort alongside REST: failures are logged here while REST
-	// keeps owning process lifetime and graceful shutdown.
-	var grpcDone sync.WaitGroup
-	grpcDone.Add(1)
+	return func() {
+		done := make(chan struct{})
+		go func() { wg.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(workerDrainTimeout):
+			slog.Warn("background workers did not stop in time; shutting down without them")
+		}
+	}
+}
+
+// startGRPC runs the gRPC server until ctx is cancelled. gRPC is best-effort
+// alongside REST: failures are logged here while REST keeps owning process
+// lifetime. The returned wait blocks until the server has drained.
+func startGRPC(ctx context.Context, serverApplication *appserver.Application) (wait func()) {
+	done := make(chan struct{})
 	go func() {
-		defer grpcDone.Done()
+		defer close(done)
 		if err := startGRPCServer(ctx, serverApplication); err != nil {
 			slog.Error("gRPC server error", "error", err)
 		}
 	}()
-	return grpcDone.Wait
+	return func() { <-done }
 }

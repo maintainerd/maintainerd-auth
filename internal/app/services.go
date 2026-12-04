@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"log/slog"
-	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -199,9 +198,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	// Retention: purge published outbox rows (>7d) and delivery history (>90d).
 	retentionRunner := event.NewRetentionRunner(r.outboxRepo, r.deliveryHistoryRepo)
-	retentionRunner.Start()
 
-	eventSvc := event.NewEventService(r.outboxRepo, writeGate, relay)
+	eventSvc := event.NewEventService(r.outboxRepo, writeGate)
 
 	eventTypeSvc := event.NewEventTypeServiceImpl(r.eventTypeRepo)
 	tenantEventTypeConfigSvc := event.NewTenantEventTypeConfigService(db, r.tenantEventTypeRepo, r.eventTypeRepo, writeGate)
@@ -443,10 +441,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	// Wire the account-link verifier so BrokerResume can validate confirmed tokens.
 	oauth.SetBrokerAccountLinkVerifier(&accountLinkVerifierAdapter{repo: r.accountLinkRequestRepo})
-
-	// Sweep expired broker sessions every 5 minutes so single-use short-lived
-	// rows don't accumulate in the database.
-	oauth.SweepExpiredBrokerSessions(context.Background(), db, 5*time.Minute)
 
 	// Inject event service into ServiceService (uses setter to avoid breaking test constructors)
 	iam.SetServiceEventService(s.serviceService, eventSvc)

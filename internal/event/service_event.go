@@ -16,27 +16,21 @@ type EventService interface {
 	// The write gate is checked before writing. Returns the event if emitted, nil if gated.
 	// Callers must pass a tx that is part of their mutation transaction.
 	Emit(ctx context.Context, tx *gorm.DB, event *IntegrationEvent) (*IntegrationEvent, error)
-
-	// Shutdown stops the outbox relay and any background workers.
-	Shutdown()
 }
 
 type eventService struct {
 	outboxRepo OutboxRepository
 	writeGate  *WriteGate
-	relay      *Relay
 }
 
 // NewEventService creates a new EventService.
 func NewEventService(
 	outboxRepo OutboxRepository,
 	writeGate *WriteGate,
-	relay *Relay,
 ) EventService {
 	return &eventService{
 		outboxRepo: outboxRepo,
 		writeGate:  writeGate,
-		relay:      relay,
 	}
 }
 
@@ -84,11 +78,4 @@ func (s *eventService) Emit(ctx context.Context, tx *gorm.DB, event *Integration
 	span.SetStatus(codes.Ok, "")
 
 	return event, nil
-}
-
-// Shutdown stops the outbox relay and background workers.
-func (s *eventService) Shutdown() {
-	if s.relay != nil {
-		s.relay.Shutdown()
-	}
 }

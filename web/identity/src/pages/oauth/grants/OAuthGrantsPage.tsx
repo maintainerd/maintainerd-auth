@@ -7,6 +7,7 @@ import { listOAuthConsentGrants, revokeOAuthConsentGrant } from '@/services/api/
 import type { OAuthConsentGrant } from '@/services/api/oauth/types'
 import { useTenant } from '@/hooks/useTenant'
 import { useToast } from '@/hooks/useToast'
+import { describeScope } from '@/lib/scopes'
 
 export default function OAuthGrantsPage() {
   const { currentTenant } = useTenant()
@@ -81,8 +82,8 @@ export default function OAuthGrantsPage() {
                   <p className="font-medium">{grant.client_name}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {grant.scopes.map((scope) => (
-                      <span key={scope} className="rounded border px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                        {scope}
+                      <span key={scope} title={scope} className="rounded border px-2 py-0.5 text-xs text-muted-foreground">
+                        {describeScope(scope) ?? <span className="font-mono">{scope}</span>}
                       </span>
                     ))}
                   </div>

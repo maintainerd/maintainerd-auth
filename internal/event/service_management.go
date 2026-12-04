@@ -53,7 +53,7 @@ func (s *eventRouteServiceImpl) ListByTenant(ctx context.Context, tenantID int64
 	ctx, span := tracer.Start(ctx, "eventRoute.list")
 	defer span.End()
 
-	routes, err := s.eventRouteRepo.FindByTenantID(tenantID)
+	routes, err := s.eventRouteRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}

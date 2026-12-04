@@ -39,4 +39,4 @@ func TestEventWorkers_RunReturnsOnCancel(t *testing.T) {
 // gateEventTypes satisfies EventTypeRepository for the gate's refresh.
 type gateEventTypes struct{ EventTypeRepository }
 
-func (gateEventTypes) FindAllActive() ([]EventType, error) { return nil, nil }
+func (gateEventTypes) FindAllActive(_ context.Context) ([]EventType, error) { return nil, nil }

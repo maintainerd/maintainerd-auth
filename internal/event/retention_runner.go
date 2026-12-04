@@ -65,7 +65,7 @@ func (r *RetentionRunner) run(ctx context.Context) {
 	defer span.End()
 
 	outboxCutoff := time.Now().AddDate(0, 0, -outboxRetentionDays)
-	deleted, err := r.outboxRepo.DeleteOlderThan(outboxCutoff)
+	deleted, err := r.outboxRepo.DeleteOlderThan(ctx, outboxCutoff)
 	if err != nil {
 		slog.Error("retention: outbox purge failed", "err", err)
 		span.RecordError(err)

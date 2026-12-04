@@ -23,16 +23,37 @@ func (m *relayMockOutboxRepo) Create(_ context.Context, o *Outbox) (*Outbox, err
 func (m *relayMockOutboxRepo) CreateOrUpdate(_ context.Context, o *Outbox) (*Outbox, error) {
 	return o, nil
 }
-func (m *relayMockOutboxRepo) FindUnpublished(int) ([]Outbox, error)        { return nil, nil }
-func (m *relayMockOutboxRepo) ClaimUnpublished(int) ([]Outbox, error)       { return nil, nil }
-func (m *relayMockOutboxRepo) FindByTenantID(int64) ([]Outbox, error)       { return nil, nil }
-func (m *relayMockOutboxRepo) FindByEventID(uuid.UUID) (*Outbox, error)     { return nil, nil }
-func (m *relayMockOutboxRepo) MarkWebhookDelivered(int64) error             { m.markWebhook++; return nil }
-func (m *relayMockOutboxRepo) MarkBrokerPublished(int64) error              { m.markBroker++; return nil }
-func (m *relayMockOutboxRepo) MarkPublished(int64) error                    { m.markPublished++; return nil }
-func (m *relayMockOutboxRepo) DeleteOlderThan(time.Time) (int64, error)     { return 0, nil }
-func (m *relayMockOutboxRepo) DeleteBySubjectUUID(uuid.UUID) (int64, error) { return 0, nil }
-func (m *relayMockOutboxRepo) WithTx(*gorm.DB) OutboxRepository             { return m }
+func (m *relayMockOutboxRepo) FindUnpublished(context.Context, int) ([]Outbox, error) {
+	return nil, nil
+}
+func (m *relayMockOutboxRepo) ClaimUnpublished(context.Context, int) ([]Outbox, error) {
+	return nil, nil
+}
+func (m *relayMockOutboxRepo) FindByTenantID(context.Context, int64) ([]Outbox, error) {
+	return nil, nil
+}
+func (m *relayMockOutboxRepo) FindByEventID(context.Context, uuid.UUID) (*Outbox, error) {
+	return nil, nil
+}
+func (m *relayMockOutboxRepo) MarkWebhookDelivered(context.Context, int64) error {
+	m.markWebhook++
+	return nil
+}
+func (m *relayMockOutboxRepo) MarkBrokerPublished(context.Context, int64) error {
+	m.markBroker++
+	return nil
+}
+func (m *relayMockOutboxRepo) MarkPublished(context.Context, int64) error {
+	m.markPublished++
+	return nil
+}
+func (m *relayMockOutboxRepo) DeleteOlderThan(context.Context, time.Time) (int64, error) {
+	return 0, nil
+}
+func (m *relayMockOutboxRepo) DeleteBySubjectUUID(context.Context, uuid.UUID) (int64, error) {
+	return 0, nil
+}
+func (m *relayMockOutboxRepo) WithTx(*gorm.DB) OutboxRepository { return m }
 
 // TestRelay_DeliverOne_ArmsAreDecoupled verifies the F6 fix: when the broker arm
 // fails but the webhook arm succeeds, the webhook arm is marked done and the row

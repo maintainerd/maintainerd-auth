@@ -52,16 +52,22 @@ func (m *mockEventTypeRepo) DeleteByID(id any) error     { return nil }
 func (m *mockEventTypeRepo) Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*database.PaginationResult[event.EventType], error) {
 	return nil, nil
 }
-func (m *mockEventTypeRepo) FindAllActive() ([]event.EventType, error) { return nil, nil }
-func (m *mockEventTypeRepo) FindActiveByTenantID(int64) ([]event.EventType, error) {
+func (m *mockEventTypeRepo) FindAllActive(_ context.Context) ([]event.EventType, error) {
 	return nil, nil
 }
-func (m *mockEventTypeRepo) FindByKey(key string) (*event.EventType, error) { return nil, nil }
-func (m *mockEventTypeRepo) FindByKeyAndTenantID(key string, tenantID int64) (*event.EventType, error) {
+func (m *mockEventTypeRepo) FindActiveByTenantID(context.Context, int64) ([]event.EventType, error) {
 	return nil, nil
 }
-func (m *mockEventTypeRepo) FindByKeys(keys []string) ([]event.EventType, error) { return nil, nil }
-func (m *mockEventTypeRepo) FindByCategory(category string) ([]event.EventType, error) {
+func (m *mockEventTypeRepo) FindByKey(_ context.Context, key string) (*event.EventType, error) {
+	return nil, nil
+}
+func (m *mockEventTypeRepo) FindByKeyAndTenantID(_ context.Context, key string, tenantID int64) (*event.EventType, error) {
+	return nil, nil
+}
+func (m *mockEventTypeRepo) FindByKeys(_ context.Context, keys []string) ([]event.EventType, error) {
+	return nil, nil
+}
+func (m *mockEventTypeRepo) FindByCategory(_ context.Context, category string) ([]event.EventType, error) {
 	return nil, nil
 }
 func (m *mockEventTypeRepo) WithTx(tx *gorm.DB) event.EventTypeRepository { return m }

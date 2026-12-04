@@ -129,7 +129,7 @@ func (c *listenerChecker) HasAnyActiveListener(tenantID int64) (bool, error) {
 		return true, nil
 	}
 
-	routes, err := c.eventRouteRepo.FindEnabledByTenantID(tenantID)
+	routes, err := c.eventRouteRepo.FindEnabledByTenantID(context.TODO(), tenantID)
 	if err != nil {
 		return false, err
 	}

@@ -26,7 +26,9 @@ func (f *flakyListenerChecker) HasAnyActiveListener(int64) (bool, error) {
 // FindDisabledKeysByTenantID is called.
 type disabledKeysOnly struct{ TenantEventTypeRepository }
 
-func (disabledKeysOnly) FindDisabledKeysByTenantID(int64) ([]string, error) { return nil, nil }
+func (disabledKeysOnly) FindDisabledKeysByTenantID(context.Context, int64) ([]string, error) {
+	return nil, nil
+}
 
 // DAT-009: a DB error used to cache a guess for the tenant until a pub/sub
 // message that might never come; with Redis there was no TTL at all.

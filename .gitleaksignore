@@ -175,3 +175,7 @@ d419f3793772fd9862d429461427000fd014f3eb:internal/federation/validation_workload
 e4e50e9ee465cdcbbfc32623f1a6137e7d2481f4:doc/TOKEN_DELIVERY.md:generic-api-key:31
 e4e50e9ee465cdcbbfc32623f1a6137e7d2481f4:doc/TOKEN_DELIVERY.md:generic-api-key:32
 e4e50e9ee465cdcbbfc32623f1a6137e7d2481f4:doc/TOKEN_DELIVERY.md:generic-api-key:33
+
+# internal/authn/service_logout_test.go — unsigned alg:none test JWT moved from
+# service_login_test.go:1926 (already allow-listed above) by the ARC-013 split.
+internal/authn/service_logout_test.go:jwt:459

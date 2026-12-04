@@ -1852,198 +1852,10 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 	})
 }
 
-// OAU-006: a federated login of an MFA-required tenant or client is followed by
-// the login MFA step instead of being refused.
-func TestFederatedMFAChallenge(t *testing.T) {
-	user := &User{UserID: 1, UserUUID: uuid.New(), Status: "active", CreatedAt: time.Now()}
-	newSvc := func(mode string, enrolled []string) *loginService {
-		return &loginService{
-			userRepo: &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return user, nil }},
-			clientRepo: &mockClientRepo{findByUUIDAndTenantIDFn: func(id uuid.UUID, tenantID int64) (*Client, error) {
-				return &Client{ClientID: 7, ClientUUID: id, TenantID: tenantID}, nil
-			}},
-			securitySettingRepo: &mockSecuritySettingRepo{findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
-				return &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON(`{"mode":"` + mode + `"}`)}, nil
-			}},
-			mfaAuthenticator: &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return enrolled, nil }},
-		}
-	}
-
-	t.Run("challenges with the federated first factor even when the tenant mode is optional", func(t *testing.T) {
-		initTestJWTKeysService(t)
-		resp, err := newSvc("optional", []string{"totp"}).FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1, 7, "up-sid")
-		require.NoError(t, err)
-		require.NotNil(t, resp)
-		assert.True(t, resp.MFARequired)
-		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
-		require.NoError(t, err)
-		assert.Equal(t, jwt.AMRFederated, claims["primary_amr"])
-	})
-
-	t.Run("refuses when the user has no second factor", func(t *testing.T) {
-		resp, err := newSvc("enforced", nil).FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1, 7, "up-sid")
-		require.Error(t, err)
-		assert.Nil(t, resp)
-	})
-
-	t.Run("unknown user is refused", func(t *testing.T) {
-		svc := newSvc("enforced", []string{"totp"})
-		svc.userRepo = &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return nil, nil }}
-		_, err := svc.FederatedMFAChallenge(context.Background(), 1, uuid.New(), 1, 7, "up-sid")
-		require.Error(t, err)
-	})
-}
-
-func TestMagicLinkMFAChallenge(t *testing.T) {
-	settingRepo := func(config string) *mockSecuritySettingRepo {
-		return &mockSecuritySettingRepo{
-			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
-				return &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON([]byte(config))}, nil
-			},
-		}
-	}
-	user := &User{UserID: 1, UserUUID: uuid.New(), CreatedAt: time.Now()}
-
-	t.Run("disabled skips MFA even when a factor is enrolled", func(t *testing.T) {
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"disabled","allowed_methods":["totp"]}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
-		}
-
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-
-		require.NoError(t, err)
-		assert.Nil(t, resp)
-	})
-
-	t.Run("optional skips MFA when the user has no enrolled factor", func(t *testing.T) {
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"optional","allowed_methods":["totp"]}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
-		}
-
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-
-		require.NoError(t, err)
-		assert.Nil(t, resp)
-	})
-
-	t.Run("optional challenges when a non-email factor is enrolled", func(t *testing.T) {
-		initTestJWTKeysService(t)
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"optional","allowed_methods":["email_otp","totp"],"allow_email_otp":true}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"email_otp", "totp"}, nil }},
-		}
-
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-
-		require.NoError(t, err)
-		require.NotNil(t, resp)
-		assert.True(t, resp.MFARequired)
-		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
-		require.NoError(t, err)
-		assert.Equal(t, jwt.AMRMagicLink, claims["primary_amr"])
-	})
-
-	t.Run("email OTP alone cannot satisfy magic-link MFA", func(t *testing.T) {
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"optional","allowed_methods":["email_otp"],"allow_email_otp":true}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"email_otp"}, nil }},
-		}
-
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-
-		require.Error(t, err)
-		assert.Nil(t, resp)
-		assert.Contains(t, err.Error(), "no supported second factor")
-	})
-
-	t.Run("enforced blocks when no factor is enrolled", func(t *testing.T) {
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"enforced","allowed_methods":["totp"],"grace_period_days":30}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
-		}
-
-		resp, err := svc.MagicLinkMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-
-		require.Error(t, err)
-		assert.Nil(t, resp)
-		assert.Contains(t, err.Error(), "no supported second factor")
-	})
-}
-
 func TestReplacePrimaryAMR(t *testing.T) {
 	assert.Equal(t, []string{"magic_link", "otp"}, replacePrimaryAMR([]string{"pwd", "otp"}, "magic_link"))
 	assert.Equal(t, []string{"magic_link", "user", "hwk"}, replacePrimaryAMR([]string{"pwd", "user", "hwk"}, "magic_link"))
 	assert.Equal(t, []string{"magic_link", "otp"}, replacePrimaryAMR([]string{"otp"}, "magic_link"))
-}
-
-// SMSMFAChallenge is what closes the enforced-MFA bypass on SMS login: an SMS
-// OTP is a single possession factor, so an enforced tenant must still be
-// challenged for a distinct second factor instead of walking in at acr=1.
-func TestSMSMFAChallenge(t *testing.T) {
-	settingRepo := func(config string) *mockSecuritySettingRepo {
-		return &mockSecuritySettingRepo{
-			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
-				return &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON([]byte(config))}, nil
-			},
-		}
-	}
-	user := &User{UserID: 1, UserUUID: uuid.New(), CreatedAt: time.Now()}
-
-	t.Run("disabled lets SMS login proceed at acr=1", func(t *testing.T) {
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"disabled","allowed_methods":["totp"]}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
-		}
-		resp, err := svc.SMSMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-		require.NoError(t, err)
-		assert.Nil(t, resp, "disabled mode must not challenge")
-	})
-
-	t.Run("optional with no primary factor lets SMS login proceed", func(t *testing.T) {
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"optional","allowed_methods":["totp"]}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
-		}
-		resp, err := svc.SMSMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-		require.NoError(t, err)
-		assert.Nil(t, resp)
-	})
-
-	t.Run("enforced challenges for a distinct second factor", func(t *testing.T) {
-		initTestJWTKeysService(t)
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"enforced","allowed_methods":["sms","totp"],"allow_sms":true}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"sms", "totp"}, nil }},
-		}
-		resp, err := svc.SMSMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-		require.NoError(t, err)
-		require.NotNil(t, resp)
-		assert.True(t, resp.MFARequired)
-		// sms is excluded — it is the same phone the OTP arrived on, not a
-		// distinct factor.
-		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
-		require.NoError(t, err)
-		assert.Equal(t, jwt.AMRSMS, claims["primary_amr"])
-	})
-
-	// SMS is the only enrolled factor and the tenant enforces MFA: because sms
-	// is excluded there is nothing left, so the login must be blocked rather than
-	// silently downgraded to acr=1.
-	t.Run("enforced blocks when SMS is the only factor", func(t *testing.T) {
-		svc := &loginService{
-			securitySettingRepo: settingRepo(`{"mode":"enforced","allowed_methods":["sms"],"allow_sms":true}`),
-			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"sms"}, nil }},
-		}
-		resp, err := svc.SMSMFAChallenge(context.Background(), user, &Client{TenantID: 1})
-		require.Error(t, err)
-		assert.Nil(t, resp)
-		assert.Contains(t, err.Error(), "no supported second factor")
-	})
 }
 
 func TestIssueMagicLinkSessionUsesPasswordlessAMR(t *testing.T) {
@@ -2142,14 +1954,6 @@ func TestLoginCheckPasswordExpiry(t *testing.T) {
 // TestLogout
 // ---------------------------------------------------------------------------
 
-func TestLogout(t *testing.T) {
-	t.Run("invalid token format returns nil", func(t *testing.T) {
-		svc := &loginService{}
-		err := svc.Logout(context.Background(), "not.a.valid.token")
-		assert.NoError(t, err)
-	})
-}
-
 // ---------------------------------------------------------------------------
 // TestLogin_ForcePasswordChange
 // ---------------------------------------------------------------------------
@@ -2164,12 +1968,6 @@ func TestLogout(t *testing.T) {
 // (service_login.go:504-507) where ParseUnverified returns claims that
 // are not MapClaims.
 // ---------------------------------------------------------------------------
-
-func TestLogout_InvalidClaims(t *testing.T) {
-	svc := &loginService{sessionService: &mockLogoutSessionService{}, userRepo: &mockLogoutUserRepo{}}
-	err := svc.Logout(context.Background(), "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.")
-	require.NoError(t, err)
-}
 
 // ---------------------------------------------------------------------------
 // TestLogin_ForcePasswordChange

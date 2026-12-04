@@ -445,3 +445,17 @@ func TestLoginService_Logout(t *testing.T) {
 		assert.Contains(t, err.Error(), "denylist error")
 	})
 }
+
+func TestLogout(t *testing.T) {
+	t.Run("invalid token format returns nil", func(t *testing.T) {
+		svc := &loginService{}
+		err := svc.Logout(context.Background(), "not.a.valid.token")
+		assert.NoError(t, err)
+	})
+}
+
+func TestLogout_InvalidClaims(t *testing.T) {
+	svc := &loginService{sessionService: &mockLogoutSessionService{}, userRepo: &mockLogoutUserRepo{}}
+	err := svc.Logout(context.Background(), "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0.")
+	require.NoError(t, err)
+}

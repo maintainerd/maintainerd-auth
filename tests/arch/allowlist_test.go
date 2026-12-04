@@ -226,3 +226,17 @@ var handlerRepositoryAllowList = []string{
 	"internal/webhook.SubscriptionHandler holds WebhookEndpointEventRepository",
 	"internal/webhook.SubscriptionHandler holds WebhookEndpointRepository",
 }
+
+// R21: source files over 1000 lines (ARC-013).
+var oversizedFileAllowList = []string{
+	"internal/client/handler_client.go",
+	"internal/client/service_client.go",
+	"internal/iam/service_role.go",
+	"internal/oauth/service_authorize.go",
+	"internal/oauth/service_token.go",
+	"internal/platform/jwt/jwt.go",
+	"internal/setup/service_setup_provision.go",
+	"internal/user/handler_user.go",
+	"internal/user/service_account.go",
+	"internal/user/service_user.go",
+}

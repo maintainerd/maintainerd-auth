@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func TestBrandingRepository_FindByTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"branding_id", "branding_uuid", "tenant_id", "company_name", "created_at", "updated_at"}).
 				AddRow(1, uuid.New(), int64(1), "Acme Corp", now, now))
 		repo := NewBrandingRepository(gdb)
-		result, err := repo.FindByTenantID(1)
+		result, err := repo.FindByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "Acme Corp", result.CompanyName)
@@ -33,7 +34,7 @@ func TestBrandingRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(2), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"branding_id", "branding_uuid", "tenant_id", "company_name"}))
 		repo := NewBrandingRepository(gdb)
-		result, err := repo.FindByTenantID(2)
+		result, err := repo.FindByTenantID(context.Background(), 2)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -45,7 +46,7 @@ func TestBrandingRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(1), 1).
 			WillReturnError(assert.AnError)
 		repo := NewBrandingRepository(gdb)
-		result, err := repo.FindByTenantID(1)
+		result, err := repo.FindByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())

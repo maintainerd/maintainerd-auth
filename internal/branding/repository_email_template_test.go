@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestEmailTemplateRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"email_template_id", "email_template_uuid", "tenant_id", "name", "subject", "body_html", "status", "is_default", "created_at", "updated_at"}).
 				AddRow(1, id, int64(1), "Welcome", "Hello", "<p>Hi</p>", "active", true, now, now))
 		repo := NewEmailTemplateRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(id, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), id, 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, id, result.EmailTemplateUUID)
@@ -35,7 +36,7 @@ func TestEmailTemplateRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(id, int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"email_template_id", "email_template_uuid", "tenant_id", "name"}))
 		repo := NewEmailTemplateRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(id, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), id, 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -47,7 +48,7 @@ func TestEmailTemplateRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(id, int64(1), 1).
 			WillReturnError(assert.AnError)
 		repo := NewEmailTemplateRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(id, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), id, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -60,7 +61,7 @@ func TestEmailTemplateRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"email_template_id", "email_template_uuid", "tenant_id", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, id, 1, "Test", "active", now, now))
 		repo := NewEmailTemplateRepository(gdb)
-		_, _ = repo.FindByUUIDAndTenantID(id, 1, "any_relation")
+		_, _ = repo.FindByUUIDAndTenantID(context.Background(), id, 1, "any_relation")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -77,7 +78,7 @@ func TestEmailTemplateRepository_FindByName(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"email_template_id", "email_template_uuid", "tenant_id", "name", "subject", "body_html", "status", "is_default", "created_at", "updated_at"}).
 				AddRow(1, id, int64(1), "Welcome", "Hello", "<p>Hi</p>", "active", true, now, now))
 		repo := NewEmailTemplateRepository(gdb)
-		result, err := repo.FindByName("Welcome")
+		result, err := repo.FindByName(context.Background(), "Welcome")
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "Welcome", result.Name)
@@ -90,7 +91,7 @@ func TestEmailTemplateRepository_FindByName(t *testing.T) {
 			WithArgs("Missing", shared.StatusActive, 1).
 			WillReturnRows(sqlmock.NewRows([]string{"email_template_id", "email_template_uuid", "tenant_id", "name"}))
 		repo := NewEmailTemplateRepository(gdb)
-		result, err := repo.FindByName("Missing")
+		result, err := repo.FindByName(context.Background(), "Missing")
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -102,7 +103,7 @@ func TestEmailTemplateRepository_FindByName(t *testing.T) {
 			WithArgs("Welcome", shared.StatusActive, 1).
 			WillReturnError(assert.AnError)
 		repo := NewEmailTemplateRepository(gdb)
-		result, err := repo.FindByName("Welcome")
+		result, err := repo.FindByName(context.Background(), "Welcome")
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -132,7 +133,7 @@ func TestEmailTemplateRepository_FindPaginated(t *testing.T) {
 		active := true
 		sys := false
 		repo := NewEmailTemplateRepository(gdb)
-		result, err := repo.FindPaginated(EmailTemplateRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), EmailTemplateRepositoryGetFilter{
 			Name:      &name,
 			Status:    []string{"active"},
 			TenantID:  ptrI64(1),
@@ -156,7 +157,7 @@ func TestEmailTemplateRepository_FindPaginated(t *testing.T) {
 			WillReturnError(assert.AnError)
 
 		repo := NewEmailTemplateRepository(gdb)
-		_, err := repo.FindPaginated(EmailTemplateRepositoryGetFilter{TenantID: ptrI64(1), Page: 1, Limit: 10})
+		_, err := repo.FindPaginated(context.Background(), EmailTemplateRepositoryGetFilter{TenantID: ptrI64(1), Page: 1, Limit: 10})
 
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())

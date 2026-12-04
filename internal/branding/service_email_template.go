@@ -53,7 +53,7 @@ func NewEmailTemplateService(emailTemplateRepo EmailTemplateRepository) EmailTem
 }
 
 func (s *emailTemplateService) GetAll(ctx context.Context, tenantID int64, name *string, status []string, isDefault, isSystem *bool, page, limit int, sortBy, sortOrder string) (*EmailTemplateServiceListResult, error) {
-	_, span := tracer.Start(ctx, "emailTemplate.list")
+	ctx, span := tracer.Start(ctx, "emailTemplate.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -69,7 +69,7 @@ func (s *emailTemplateService) GetAll(ctx context.Context, tenantID int64, name 
 		SortOrder: sortOrder,
 	}
 
-	result, err := s.emailTemplateRepo.FindPaginated(filter)
+	result, err := s.emailTemplateRepo.FindPaginated(ctx, filter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to list email templates")
@@ -92,14 +92,14 @@ func (s *emailTemplateService) GetAll(ctx context.Context, tenantID int64, name 
 }
 
 func (s *emailTemplateService) GetByUUID(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64) (*EmailTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "emailTemplate.get")
+	ctx, span := tracer.Start(ctx, "emailTemplate.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("email_template.uuid", emailTemplateUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	template, err := s.emailTemplateRepo.FindByUUIDAndTenantID(emailTemplateUUID, tenantID)
+	template, err := s.emailTemplateRepo.FindByUUIDAndTenantID(ctx, emailTemplateUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch email template")
@@ -155,7 +155,7 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	template, err := s.emailTemplateRepo.FindByUUIDAndTenantID(emailTemplateUUID, tenantID)
+	template, err := s.emailTemplateRepo.FindByUUIDAndTenantID(ctx, emailTemplateUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch email template")
@@ -200,7 +200,7 @@ func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUU
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	template, err := s.emailTemplateRepo.FindByUUIDAndTenantID(emailTemplateUUID, tenantID)
+	template, err := s.emailTemplateRepo.FindByUUIDAndTenantID(ctx, emailTemplateUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch email template")
@@ -242,7 +242,7 @@ func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uui
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	template, err := s.emailTemplateRepo.FindByUUIDAndTenantID(emailTemplateUUID, tenantID)
+	template, err := s.emailTemplateRepo.FindByUUIDAndTenantID(ctx, emailTemplateUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch email template")

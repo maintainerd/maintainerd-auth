@@ -164,11 +164,11 @@ func validateBrandingLayout(layout string) error {
 // Get retrieves the active branding for a tenant, falling back to the system
 // branding if no custom active record exists.
 func (s *brandingService) Get(ctx context.Context, tenantID int64) (*BrandingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "branding.get")
+	ctx, span := tracer.Start(ctx, "branding.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	b, err := s.brandingRepo.FindActive(tenantID)
+	b, err := s.brandingRepo.FindActive(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get branding failed")
@@ -187,7 +187,7 @@ func (s *brandingService) Update(ctx context.Context, tenantID int64, name, comp
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	branding, err := s.brandingRepo.FindByTenantID(tenantID)
+	branding, err := s.brandingRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +243,7 @@ func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, 
 
 	// Any branding can be activated — including system themes (e.g. light/dark);
 	// activating one deactivates the rest so exactly one is active.
-	if err := s.brandingRepo.DeactivateAll(tenantID); err != nil {
+	if err := s.brandingRepo.DeactivateAll(ctx, tenantID); err != nil {
 		return nil, err
 	}
 
@@ -342,14 +342,14 @@ func (s *brandingService) GetPublic(ctx context.Context, tenantID int64) (*Brand
 // GetPublicByID returns a specific tenant-owned branding record for public
 // consumption. It is used when a public client has an attached theme.
 func (s *brandingService) GetPublicByID(ctx context.Context, tenantID, brandingID int64) (*BrandingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "branding.get_public_by_id")
+	ctx, span := tracer.Start(ctx, "branding.get_public_by_id")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.Int64("branding.id", brandingID))
 
 	// Public/theming read: deliberately excludes the logo bytes. The response
 	// carries logo_url and the browser fetches the image separately, so pulling
 	// 256 KB here would be read and discarded on every login page render.
-	b, err := s.brandingRepo.FindPublicByID(brandingID)
+	b, err := s.brandingRepo.FindPublicByID(ctx, brandingID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get branding by id failed")
@@ -399,11 +399,11 @@ func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUI
 
 // List returns every branding record (themes) for a tenant.
 func (s *brandingService) List(ctx context.Context, tenantID int64) ([]*BrandingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "branding.list")
+	ctx, span := tracer.Start(ctx, "branding.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	rows, err := s.brandingRepo.FindAllByTenantID(tenantID)
+	rows, err := s.brandingRepo.FindAllByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err

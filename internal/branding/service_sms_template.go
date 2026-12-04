@@ -52,7 +52,7 @@ func NewSMSTemplateService(smsTemplateRepo SMSTemplateRepository) SMSTemplateSer
 }
 
 func (s *smsTemplateService) GetAll(ctx context.Context, tenantID int64, name *string, status []string, isDefault, isSystem *bool, page, limit int, sortBy, sortOrder string) (*SMSTemplateServiceListResult, error) {
-	_, span := tracer.Start(ctx, "smsTemplate.list")
+	ctx, span := tracer.Start(ctx, "smsTemplate.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -68,7 +68,7 @@ func (s *smsTemplateService) GetAll(ctx context.Context, tenantID int64, name *s
 		SortOrder: sortOrder,
 	}
 
-	result, err := s.smsTemplateRepo.FindPaginated(filter)
+	result, err := s.smsTemplateRepo.FindPaginated(ctx, filter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list sms templates failed")
@@ -91,11 +91,11 @@ func (s *smsTemplateService) GetAll(ctx context.Context, tenantID int64, name *s
 }
 
 func (s *smsTemplateService) GetByUUID(ctx context.Context, smsTemplateUUID uuid.UUID, tenantID int64) (*SMSTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "smsTemplate.getByUUID")
+	ctx, span := tracer.Start(ctx, "smsTemplate.getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	template, err := s.smsTemplateRepo.FindByUUIDAndTenantID(smsTemplateUUID.String(), tenantID)
+	template, err := s.smsTemplateRepo.FindByUUIDAndTenantID(ctx, smsTemplateUUID.String(), tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get sms template failed")
@@ -144,7 +144,7 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	template, err := s.smsTemplateRepo.FindByUUIDAndTenantID(smsTemplateUUID.String(), tenantID)
+	template, err := s.smsTemplateRepo.FindByUUIDAndTenantID(ctx, smsTemplateUUID.String(), tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms template failed")
@@ -184,7 +184,7 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	template, err := s.smsTemplateRepo.FindByUUIDAndTenantID(smsTemplateUUID.String(), tenantID)
+	template, err := s.smsTemplateRepo.FindByUUIDAndTenantID(ctx, smsTemplateUUID.String(), tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms template status failed")
@@ -223,7 +223,7 @@ func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UU
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	template, err := s.smsTemplateRepo.FindByUUIDAndTenantID(smsTemplateUUID.String(), tenantID)
+	template, err := s.smsTemplateRepo.FindByUUIDAndTenantID(ctx, smsTemplateUUID.String(), tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete sms template failed")

@@ -129,6 +129,21 @@ Resend and revoke are **idempotent under races**: the status predicate lives in 
 | `captcha_on_signup` | `true` | Require CAPTCHA on signup (only enforced when a provider is configured) |
 | `registration_rate_limit_per_ip_per_hour` | `10` | Per-IP signup ceiling (floored to 10 if ≤0) |
 
+**Root tenant sign-up (MTN-010).** As in Keycloak's `master` realm, the root tenant's own `self_registration_enabled` is the opt-in: re-opening sign-up there means a root administrator sets it to `true` through `PUT /security-settings/registration`, which needs `security-setting:update` plus step-up (there is no gRPC write for it), and turns on `allow_registration` for the client. No other tenant can write the root tenant's settings. A deployment set up before this default keeps its open root; close it and review the accounts strangers may have created:
+
+```sql
+UPDATE security_settings SET registration_config = jsonb_set(registration_config, '{self_registration_enabled}', 'false')
+ WHERE tenant_id = (SELECT tenant_id FROM tenants WHERE is_system);
+UPDATE clients SET allow_registration = false
+ WHERE is_system AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system);
+-- Report (do not delete): root accounts whose only role is `registered` and that belong to no tenant.
+SELECT u.user_uuid, u.username, u.email, u.created_at FROM users u
+ WHERE u.tenant_id = (SELECT tenant_id FROM tenants WHERE is_system) AND u.deleted_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id
+                    WHERE ur.user_id = u.user_id AND r.name <> 'registered')
+   AND NOT EXISTS (SELECT 1 FROM tenant_members tm WHERE tm.user_id = u.user_id);
+```
+
 Per-flow settings (owned by `internal/idp`): `required_fields`, `verification_required`, `is_system`, `status`, plus the granted roles in `registration_flow_roles`.
 
 ## Security considerations

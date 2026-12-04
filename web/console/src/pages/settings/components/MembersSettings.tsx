@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react"
-import { AlertCircle, Users, Search, Plus } from "lucide-react"
+import { AlertCircle, Users, Search, Plus, Mail } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { InformationCard } from "@/components/card"
@@ -9,7 +9,8 @@ import { EmptyState, ListSkeleton } from "@/components/details"
 import { MemberItem } from "./MemberItem"
 import { AddMemberDialog } from "./AddMemberDialog"
 import { TransferOwnershipDialog } from "./TransferOwnershipDialog"
-import { useTenantMembers, useDeleteTenantMember } from "@/hooks/useTenantMembers"
+import { useTenantMembers, useDeleteTenantMember, useMemberPermissions } from "@/hooks/useTenantMembers"
+import { InviteMemberDialog, UpdateMemberRoleDialog } from "./MemberRoleDialogs"
 import { useToast } from "@/hooks/useToast"
 import { useAppSelector } from '@/store/hooks'
 import type { TenantMember } from "@/services/api/tenants/members"
@@ -30,6 +31,10 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
   
   const [searchQuery, setSearchQuery] = useState("")
   const [addMemberDialogOpen, setAddMemberDialogOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [roleMember, setRoleMember] = useState<TenantMember | null>(null)
+  // Who may do what here, from the caller's own member role (UIX-008).
+  const perms = useMemberPermissions(tenantId)
   const [transferOwnershipDialog, setTransferOwnershipDialog] = useState<{
     open: boolean
     owner: TenantMember | null
@@ -125,10 +130,18 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
                 className="pl-8"
               />
             </div>
-            <Button size="sm" className="gap-2" onClick={() => setAddMemberDialogOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Add Member
-            </Button>
+            {perms.canManageMembers && (
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" className="gap-2" onClick={() => setInviteOpen(true)}>
+                  <Mail className="h-4 w-4" />
+                  Invite
+                </Button>
+                <Button size="sm" className="gap-2" onClick={() => setAddMemberDialogOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  Add Member
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Horizontal line */}
@@ -158,18 +171,21 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
               <div className="space-y-2">
                 {filteredData.map((member: TenantMember) => {
                   const isOwner = member.role === 'owner'
-                  const isProtectedOwner = isSystemTenant && isOwner
+                  // The root tenant's owner is fixed (MTN-011); only the owner
+                  // or root IT transfers or re-roles (TEN-003).
+                  const canTransfer = isOwner && !isSystemTenant && perms.canChangeRoles
                   return (
                     <MemberItem
                       key={member.tenant_member_id}
                       member={member}
-                      onTransferOwnership={isOwner && !isProtectedOwner ? () =>
+                      onUpdateRole={!isOwner && perms.canChangeRoles ? () => setRoleMember(member) : undefined}
+                      onTransferOwnership={canTransfer ? () =>
                         setTransferOwnershipDialog({
                           open: true,
                           owner: member
                         })
                       : undefined}
-                      onDelete={isOwner ? undefined : (memberId, memberName) =>
+                      onDelete={isOwner || !perms.canManageMembers ? undefined : (memberId, memberName) =>
                         setDeleteMemberDialog({
                           open: true,
                           memberId,
@@ -198,7 +214,10 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
         open={addMemberDialogOpen}
         onOpenChange={setAddMemberDialogOpen}
         tenantId={tenantId}
+        canAssignOwner={perms.canAssignOwner}
       />
+      <InviteMemberDialog tenantId={tenantId} open={inviteOpen} onOpenChange={setInviteOpen} />
+      <UpdateMemberRoleDialog tenantId={tenantId} member={roleMember} onOpenChange={(open) => { if (!open) setRoleMember(null) }} />
 
       {/* Transfer Ownership Dialog */}
       {transferOwnershipDialog.owner && (
@@ -211,6 +230,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
           }}
           tenantId={tenantId}
           currentOwner={transferOwnershipDialog.owner}
+          requireReason={perms.reassignNeedsReason}
         />
       )}
 
@@ -229,7 +249,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
             ? `Are you sure you want to remove "${deleteMemberDialog.memberName}" from this tenant?`
             : "Are you sure you want to remove this member from the tenant?"
         }
-        confirmationText="This will permanently remove this member from the tenant and revoke their access. This action cannot be undone."
+        confirmationText="Their account in this tenant is deactivated and every session it holds is signed out. Add them again to restore access."
         itemName={deleteMemberDialog.username || ""}
         isDeleting={deleteMemberMutation.isPending}
       />

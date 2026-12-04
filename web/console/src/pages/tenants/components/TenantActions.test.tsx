@@ -133,4 +133,23 @@ describe("TenantActions", () => {
 
     expect(updateStatusMutateAsync).toHaveBeenCalledWith({ tenantId: "t-1", status: "active" })
   })
+
+  // UIX-008: the root tenant's status and existence are fixed (MTN-011).
+  it("offers no status or delete actions on the root tenant", async () => {
+    renderWithProviders(<TenantActions tenant={makeTenant({ is_system: true, name: "system" })} />)
+    await openMenu()
+    expect(screen.getByRole("menuitem", { name: "Edit Tenant" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Delete Tenant" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /Suspend|Deactivate/ })).not.toBeInTheDocument()
+  })
+
+  it("deletes with the typed tenant name as confirm_name", async () => {
+    deleteMutateAsync.mockResolvedValue(undefined)
+    renderWithProviders(<TenantActions tenant={makeTenant()} />)
+    const user = await openMenu()
+    await user.click(screen.getByRole("menuitem", { name: "Delete Tenant" }))
+    await user.type(screen.getByRole("textbox"), "acme-corp")
+    await user.click(screen.getByRole("button", { name: /^delete$/i }))
+    expect(deleteMutateAsync).toHaveBeenCalledWith({ tenantId: "t-1", confirmName: "acme-corp" })
+  })
 })

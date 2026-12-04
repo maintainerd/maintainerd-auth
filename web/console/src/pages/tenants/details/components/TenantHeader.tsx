@@ -62,7 +62,7 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
 
   const handleDelete = async () => {
     try {
-      await deleteTenantMutation.mutateAsync(tenantId)
+      await deleteTenantMutation.mutateAsync({ tenantId, confirmName: tenant.name })
       showSuccess("Tenant deleted successfully")
       navigate(`/tenants`)
     } catch (error) {
@@ -112,8 +112,9 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
         subtitle={<span className="font-mono text-xs text-muted-foreground">{tenant.name}</span>}
         attributes={attributes}
         actions={
-          !tenant.is_system && (
-            <>
+          // Root IT edits the root tenant's display name and description; its
+          // slug, status and existence are fixed (MTN-011, MTN-022).
+          <>
               <Button
                 data-md-details-edit-button
                 variant="outline"
@@ -128,6 +129,7 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
                 <Edit className="size-4" />
                 Edit
               </Button>
+              {!tenant.is_system && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
@@ -153,8 +155,8 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </>
-          )
+              )}
+          </>
         }
       />
 
@@ -175,7 +177,7 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
         onConfirm={handleDelete}
         title="Delete Tenant"
         description="This action cannot be undone. This will permanently delete the tenant and all associated users, roles, and configuration."
-        itemName={tenant.display_name}
+        itemName={tenant.name}
         isDeleting={deleteTenantMutation.isPending}
       />
     </>

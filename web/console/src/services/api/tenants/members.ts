@@ -71,8 +71,20 @@ export async function updateTenantMemberRole(tenantId: string, tenant_member_id:
   return patch(`${API_ENDPOINTS.TENANT}s/${tenantId}/members/${tenant_member_id}/role`, { role })
 }
 
-export async function transferTenantOwnership(tenantId: string, new_owner_member_id: string) {
-  return patch(`${API_ENDPOINTS.TENANT}s/${tenantId}/members/${new_owner_member_id}/role`, { role: 'owner' })
+/**
+ * Makes a member the owner. The current owner transfers; root IT may reassign
+ * a tenant whose owner lost access, and must then give a reason (MTN-007).
+ */
+export async function transferTenantOwnership(tenantId: string, new_owner_member_id: string, reason?: string) {
+  return patch(`${API_ENDPOINTS.TENANT}s/${tenantId}/members/${new_owner_member_id}/role`, {
+    role: 'owner',
+    ...(reason ? { reason } : {}),
+  })
+}
+
+/** Invites an email address to join the tenant (MTN-006). */
+export async function inviteTenantMember(tenantId: string, email: string, role: 'admin' | 'member') {
+  return post(`${API_ENDPOINTS.TENANT}s/${tenantId}/members/invites`, { email, role })
 }
 
 export async function deleteTenantMember(tenantId: string, tenant_member_id: string) {

@@ -5,8 +5,10 @@ import {
   updateTenantMemberRole,
   deleteTenantMember,
   transferTenantOwnership,
+  inviteTenantMember,
 } from '@/services/api/tenants/members'
 import type { TenantMembersListParams } from '@/services/api/tenants/members'
+import { useAppSelector } from '@/store/hooks'
 
 export function useTenantMembers(tenantId: string, params: TenantMembersListParams = {}) {
   return useQuery({
@@ -52,10 +54,43 @@ export function useDeleteTenantMember(tenantId: string) {
 export function useTransferTenantOwnership(tenantId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (new_owner_member_id: string) =>
-      transferTenantOwnership(tenantId, new_owner_member_id),
+    mutationFn: ({ memberId, reason }: { memberId: string; reason?: string }) =>
+      transferTenantOwnership(tenantId, memberId, reason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenant-members', tenantId] })
     },
   })
+}
+
+export function useInviteTenantMember(tenantId: string) {
+  return useMutation({
+    mutationFn: ({ email, role }: { email: string; role: 'admin' | 'member' }) =>
+      inviteTenantMember(tenantId, email, role),
+  })
+}
+
+/**
+ * What the signed-in caller may do with this tenant's members, mirroring the
+ * backend (TEN-003, MTN-007). Root IT (the root tenant's console) manages any
+ * tenant; otherwise the caller's own member role decides.
+ */
+export function useMemberPermissions(tenantId: string) {
+  const viewerId = useAppSelector((state) => state.auth.account?.user_id)
+  const rootIT = useAppSelector((state) => state.tenant.currentTenant?.is_system ?? false)
+  const { data: owners } = useTenantMembers(tenantId, { role: 'owner', limit: 1 })
+  const { data: admins } = useTenantMembers(tenantId, { role: 'admin', limit: 100 })
+  const isOwner = !!viewerId && (owners?.data?.rows ?? []).some((m) => m.user.user_id === viewerId)
+  const isAdmin = !!viewerId && (admins?.data?.rows ?? []).some((m) => m.user.user_id === viewerId)
+  return {
+    rootIT,
+    isOwner,
+    /** Add, invite and remove members: the owner, an admin, or root IT. */
+    canManageMembers: rootIT || isOwner || isAdmin,
+    /** Change a member's role and transfer ownership: the owner or root IT. */
+    canChangeRoles: rootIT || isOwner,
+    /** Only root IT assigns an owner directly. */
+    canAssignOwner: rootIT,
+    /** Root IT reassigning someone else's tenant must give a reason. */
+    reassignNeedsReason: rootIT && !isOwner,
+  }
 }

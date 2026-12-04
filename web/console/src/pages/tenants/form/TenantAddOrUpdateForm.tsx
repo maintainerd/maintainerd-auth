@@ -144,11 +144,17 @@ export default function TenantAddOrUpdateForm() {
         await createTenantMutation.mutateAsync(requestData)
         showSuccess("Tenant created successfully")
       } else {
-        await updateTenantMutation.mutateAsync({
+        const updated = await updateTenantMutation.mutateAsync({
           tenantId: id!,
           data: requestData,
         })
-        showSuccess("Tenant updated successfully")
+        // A rename moves the tenant's console and login to the new slug's hosts
+        // (TEN-005); the old URLs stop resolving to it.
+        showSuccess(
+          existingTenant && updated?.name !== existingTenant.name && updated?.console_url
+            ? `Tenant renamed. Its console is now at ${updated.console_url}`
+            : "Tenant updated successfully",
+        )
       }
 
       navigate(backTo)

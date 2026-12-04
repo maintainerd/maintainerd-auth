@@ -1081,3 +1081,41 @@ func namedRefs(names []string) []shared.PermissionRef {
 	}
 	return refs
 }
+
+// mockHistoryRepo is a function-field mock of PolicyVersionHistoryRepository.
+type mockHistoryRepo struct {
+	createFn        func(*PolicyVersionHistory) (*PolicyVersionHistory, error)
+	nextVersionFn   func(int64) (int, error)
+	findPaginatedFn func(int64, int, int) (*PaginationResult[PolicyVersionHistory], error)
+	findByVersionFn func(int64, int) (*PolicyVersionHistory, error)
+}
+
+func (m *mockHistoryRepo) WithTx(_ *gorm.DB) PolicyVersionHistoryRepository { return m }
+
+func (m *mockHistoryRepo) Create(_ context.Context, e *PolicyVersionHistory) (*PolicyVersionHistory, error) {
+	if m.createFn != nil {
+		return m.createFn(e)
+	}
+	return e, nil
+}
+
+func (m *mockHistoryRepo) NextVersionNumber(_ context.Context, policyID int64) (int, error) {
+	if m.nextVersionFn != nil {
+		return m.nextVersionFn(policyID)
+	}
+	return 1, nil
+}
+
+func (m *mockHistoryRepo) FindByPolicyIDPaginated(_ context.Context, policyID int64, page, limit int) (*PaginationResult[PolicyVersionHistory], error) {
+	if m.findPaginatedFn != nil {
+		return m.findPaginatedFn(policyID, page, limit)
+	}
+	return &PaginationResult[PolicyVersionHistory]{}, nil
+}
+
+func (m *mockHistoryRepo) FindByPolicyIDAndVersion(_ context.Context, policyID int64, versionNumber int) (*PolicyVersionHistory, error) {
+	if m.findByVersionFn != nil {
+		return m.findByVersionFn(policyID, versionNumber)
+	}
+	return nil, nil
+}

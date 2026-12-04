@@ -8,6 +8,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -202,5 +203,141 @@ func TestUserService_GetUserMFA(t *testing.T) {
 		assert.Equal(t, 0, res.BackupCodesCount)
 		assert.Nil(t, res.FirstMFAEnrolledAt)
 		assert.Empty(t, res.WebAuthnKeys)
+	})
+}
+
+func TestUserService_SetPassword(t *testing.T) {
+	targetUUID := uuid.New()
+	actorUUID := uuid.New()
+
+	t.Run("user not found", func(t *testing.T) {
+		ur := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil }}
+		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{})
+		err := svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, false, actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "user not found")
+	})
+
+	t.Run("cross-tenant target is refused", func(t *testing.T) {
+		other := adminTargetUser()
+		other.UserIdentities = []UserIdentity{{TenantID: 99, Tenant: &Tenant{TenantID: 99}}}
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, other)
+		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{})
+		err := svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, false, actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "access denied")
+	})
+
+	t.Run("password below tenant policy is rejected", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{})
+		err := svc.SetPassword(context.Background(), targetUUID, 1, "short", false, actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "at least")
+	})
+
+	t.Run("a password that restates the account's own email is rejected", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{})
+		err := svc.SetPassword(context.Background(), targetUUID, 1, "target@example.com-x", false, actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "must not contain")
+	})
+
+	// Fail CLOSED: the shipped default policy keeps 5 passwords of history, so a
+	// missing history repo is a wiring fault, never licence to skip the check.
+	t.Run("policy requires history but none is configured", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, nil)
+		err := svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, false, actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "password history is required by policy")
+	})
+
+	t.Run("an unreadable history is not an empty history", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{findErr: errors.New("db down")})
+		err := svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, false, actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "failed to read password history")
+	})
+
+	t.Run("a recently used password is refused", func(t *testing.T) {
+		prior, hErr := security.HashPasswordWithPolicy(context.Background(), []byte(adminSetPlaintext),
+			security.PasswordPolicy{HashAlgorithm: "bcrypt"})
+		require.NoError(t, hErr)
+
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{recent: []string{string(prior)}})
+		err := svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, false, actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "used recently")
+	})
+
+	t.Run("permanent set writes the password and evicts every credential", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		var written map[string]any
+		ur.updateByIDFn = func(_ any, data any) (*User, error) {
+			written, _ = data.(map[string]any)
+			return &User{}, nil
+		}
+		history := &stubPasswordHistoryRepo{}
+		mock, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, history)
+		mock.ExpectBegin()
+		// An admin set is the remedy for a suspected compromise, so unlike
+		// self-service rotation it spares nothing.
+		expectCredentialRevocation(mock)
+		mock.ExpectCommit()
+
+		require.NoError(t, svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, false, actorUUID))
+		require.NoError(t, mock.ExpectationsWereMet())
+
+		require.NotNil(t, written)
+		assert.NotEmpty(t, written["password"])
+		assert.Equal(t, false, written["force_password_change"])
+		assert.Nil(t, written["temporary_password_expires_at"],
+			"a permanent password must stop being subject to temp-password expiry")
+		assert.Len(t, history.added, 1, "the new hash must enter history or reuse detection has a hole")
+	})
+
+	t.Run("temporary set forces a change and starts the expiry clock", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		var written map[string]any
+		ur.updateByIDFn = func(_ any, data any) (*User, error) {
+			written, _ = data.(map[string]any)
+			return &User{}, nil
+		}
+		mock, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{})
+		mock.ExpectBegin()
+		expectCredentialRevocation(mock)
+		mock.ExpectCommit()
+
+		require.NoError(t, svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, true, actorUUID))
+		assert.Equal(t, true, written["force_password_change"])
+		assert.NotNil(t, written["temporary_password_expires_at"])
+	})
+
+	t.Run("a failed revoke rolls the password back", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		ur.updateByIDFn = func(any, any) (*User, error) { return &User{}, nil }
+		mock, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{})
+		mock.ExpectBegin()
+		mock.ExpectExec(`UPDATE "user_sessions"`).WillReturnError(errors.New("revoke boom"))
+		mock.ExpectRollback()
+
+		// Reporting a reset that left the attacker's session spendable is worse
+		// than reporting a failure, so the write does not survive.
+		err := svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, false, actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "failed to revoke sessions")
 	})
 }

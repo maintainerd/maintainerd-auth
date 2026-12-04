@@ -15,15 +15,15 @@ type EventTypeService interface {
 	ListByCategory(ctx context.Context, category string) ([]EventTypeServiceDataResult, error)
 }
 
-type eventTypeServiceImpl struct {
+type eventTypeService struct {
 	eventTypeRepo EventTypeRepository
 }
 
-func NewEventTypeServiceImpl(eventTypeRepo EventTypeRepository) EventTypeService {
-	return &eventTypeServiceImpl{eventTypeRepo: eventTypeRepo}
+func NewEventTypeService(eventTypeRepo EventTypeRepository) EventTypeService {
+	return &eventTypeService{eventTypeRepo: eventTypeRepo}
 }
 
-func (s *eventTypeServiceImpl) ListActive(ctx context.Context, tenantID int64) ([]EventTypeServiceDataResult, error) {
+func (s *eventTypeService) ListActive(ctx context.Context, tenantID int64) ([]EventTypeServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "eventType.listActive")
 	defer span.End()
 
@@ -42,7 +42,7 @@ func (s *eventTypeServiceImpl) ListActive(ctx context.Context, tenantID int64) (
 	return result, nil
 }
 
-func (s *eventTypeServiceImpl) ListByCategory(ctx context.Context, category string) ([]EventTypeServiceDataResult, error) {
+func (s *eventTypeService) ListByCategory(ctx context.Context, category string) ([]EventTypeServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "eventType.listByCategory")
 	defer span.End()
 	span.SetAttributes(attribute.String("category", category))

@@ -6,6 +6,8 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"testing"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -903,4 +906,41 @@ func TestAuthenticateOAuthClient_UnsupportedAuthMethod(t *testing.T) {
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_client", oerr.Code)
 	assert.Contains(t, oerr.Description, "unsupported")
+}
+
+func TestClientSecretMatches(t *testing.T) {
+	currentHash, err := security.HashClientSecret(context.Background(), "current-secret")
+	require.NoError(t, err)
+	previousHash, err := security.HashClientSecret(context.Background(), "previous-secret")
+	require.NoError(t, err)
+
+	future := time.Now().Add(time.Hour)
+	past := time.Now().Add(-time.Hour)
+
+	assert.True(t, clientSecretMatches(&Client{SecretHash: &currentHash}, "current-secret"))
+	assert.True(t, clientSecretMatches(&Client{SecretHash: ptr.Ptr(currentHash), PreviousSecretHash: &previousHash, PreviousSecretExpiresAt: &future}, "previous-secret"))
+	assert.False(t, clientSecretMatches(&Client{SecretHash: ptr.Ptr(currentHash), PreviousSecretHash: &previousHash, PreviousSecretExpiresAt: &past}, "previous-secret"))
+	assert.False(t, clientSecretMatches(&Client{SecretHash: ptr.Ptr(currentHash)}, "wrong-secret"))
+	assert.False(t, clientSecretMatches(&Client{SecretHash: ptr.Ptr(currentHash)}, ""))
+}
+
+func TestExtractOAuthClientCredentials(t *testing.T) {
+	t.Run("uses basic auth when present", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)
+		req.SetBasicAuth("basic-client", "basic-secret")
+
+		creds := extractOAuthClientCredentials(req, "form-client", "form-secret")
+
+		assert.Equal(t, "basic-client", creds.ClientID)
+		assert.Equal(t, "basic-secret", creds.ClientSecret)
+	})
+
+	t.Run("uses form credentials without basic auth", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)
+
+		creds := extractOAuthClientCredentials(req, "form-client", "form-secret")
+
+		assert.Equal(t, "form-client", creds.ClientID)
+		assert.Equal(t, "form-secret", creds.ClientSecret)
+	})
 }

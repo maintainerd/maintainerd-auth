@@ -5,10 +5,12 @@ import (
 	"errors"
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestUserService_GetUserIdentities(t *testing.T) {
@@ -171,5 +173,99 @@ func TestUserService_FindBySubAndClientID(t *testing.T) {
 		user, err := svc.FindBySubAndClientID(context.Background(), "sub1", "client1")
 		require.Error(t, err)
 		assert.Nil(t, user)
+	})
+}
+
+func TestUserService_AdminLinkIdentity(t *testing.T) {
+	targetUUID := uuid.New()
+	actorUUID := uuid.New()
+	idpUUID := uuid.New()
+
+	t.Run("blank sub is rejected", func(t *testing.T) {
+		_, svc := adminUserSvc(t, &mockUserRepo{}, &mockUserIdentityRepo{}, nil)
+		_, err := svc.AdminLinkIdentity(context.Background(), targetUUID, 1, idpUUID, "   ", actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "sub is required")
+	})
+
+	t.Run("user not found", func(t *testing.T) {
+		ur := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil }}
+		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, nil)
+		_, err := svc.AdminLinkIdentity(context.Background(), targetUUID, 1, idpUUID, "sub-1", actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "user not found")
+	})
+
+	// A provider belonging to another tenant reads as missing, not forbidden, so
+	// the endpoint cannot be used to enumerate other tenants' providers.
+	t.Run("unknown or cross-tenant provider reads as not found", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		mock, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, nil)
+		mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).WillReturnError(gorm.ErrRecordNotFound)
+		_, err := svc.AdminLinkIdentity(context.Background(), targetUUID, 1, idpUUID, "sub-1", actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "identity provider not found")
+	})
+
+	t.Run("a deactivated provider cannot be linked", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		mock, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, nil)
+		expectProviderLookup(mock, 5, idpUUID, shared.StatusInactive)
+		_, err := svc.AdminLinkIdentity(context.Background(), targetUUID, 1, idpUUID, "sub-1", actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "not active")
+	})
+
+	// The uniqueness constraint is (tenant_id, sub), so a sub already linked
+	// anywhere in the tenant is a conflict — even under a different provider slug.
+	t.Run("a sub already linked to another user is a conflict, never a move", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		mock, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, nil)
+		expectProviderLookup(mock, 5, idpUUID, shared.StatusActive)
+		mock.ExpectQuery(`SELECT \* FROM "user_identities"`).
+			WillReturnRows(sqlmock.NewRows([]string{"user_identity_id", "user_id", "tenant_id", "sub"}).
+				AddRow(int64(7), int64(4242), int64(1), "sub-1"))
+		_, err := svc.AdminLinkIdentity(context.Background(), targetUUID, 1, idpUUID, "sub-1", actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "already linked to another user")
+	})
+
+	t.Run("an unreadable existing-link check fails closed", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		mock, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, nil)
+		expectProviderLookup(mock, 5, idpUUID, shared.StatusActive)
+		mock.ExpectQuery(`SELECT \* FROM "user_identities"`).WillReturnError(errors.New("db down"))
+		_, err := svc.AdminLinkIdentity(context.Background(), targetUUID, 1, idpUUID, "sub-1", actorUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "failed to check existing identity links")
+	})
+
+	t.Run("success links the identity to the target user", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		target := adminTargetUser()
+		adminTargetAndActor(ur, target)
+		var created *UserIdentity
+		ui := &mockUserIdentityRepo{createFn: func(e *UserIdentity) (*UserIdentity, error) {
+			created = e
+			e.UserIdentityUUID = uuid.New()
+			return e, nil
+		}}
+		mock, svc := adminUserSvc(t, ur, ui, nil)
+		expectProviderLookup(mock, 5, idpUUID, shared.StatusActive)
+		mock.ExpectQuery(`SELECT \* FROM "user_identities"`).WillReturnError(gorm.ErrRecordNotFound)
+
+		res, err := svc.AdminLinkIdentity(context.Background(), targetUUID, 1, idpUUID, " sub-1 ", actorUUID)
+		require.NoError(t, err)
+		require.NotNil(t, res)
+		require.NotNil(t, created)
+		assert.Equal(t, target.UserID, created.UserID)
+		assert.Equal(t, int64(5), created.IdentityProviderID)
+		assert.Equal(t, "google", created.Provider)
+		assert.Equal(t, "sub-1", created.Sub, "the sub must be trimmed before it reaches the unique index")
+		assert.Equal(t, "google", res.Provider)
 	})
 }

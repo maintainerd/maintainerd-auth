@@ -33,7 +33,7 @@ type EventRouteServiceResult struct {
 	UpdatedAt      time.Time
 }
 
-type eventRouteServiceImpl struct {
+type eventRouteService struct {
 	eventRouteRepo EventRouteRepository
 	eventTypeRepo  EventTypeRepository
 	writeGate      *WriteGate
@@ -41,10 +41,10 @@ type eventRouteServiceImpl struct {
 }
 
 func NewEventRouteService(db *gorm.DB, eventRouteRepo EventRouteRepository, eventTypeRepo EventTypeRepository, writeGate *WriteGate) EventRouteService {
-	return &eventRouteServiceImpl{eventRouteRepo: eventRouteRepo, eventTypeRepo: eventTypeRepo, writeGate: writeGate, db: db}
+	return &eventRouteService{eventRouteRepo: eventRouteRepo, eventTypeRepo: eventTypeRepo, writeGate: writeGate, db: db}
 }
 
-func (s *eventRouteServiceImpl) ListByTenant(ctx context.Context, tenantID int64) ([]EventRouteServiceResult, error) {
+func (s *eventRouteService) ListByTenant(ctx context.Context, tenantID int64) ([]EventRouteServiceResult, error) {
 	ctx, span := tracer.Start(ctx, "eventRoute.list")
 	defer span.End()
 
@@ -74,7 +74,7 @@ func (s *eventRouteServiceImpl) ListByTenant(ctx context.Context, tenantID int64
 	return result, nil
 }
 
-func (s *eventRouteServiceImpl) GetByUUID(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID) (*EventRouteServiceResult, error) {
+func (s *eventRouteService) GetByUUID(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID) (*EventRouteServiceResult, error) {
 	route, err := s.eventRouteRepo.FindByUUID(ctx, eventRouteUUID)
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func (s *eventRouteServiceImpl) GetByUUID(ctx context.Context, tenantID int64, e
 	}, nil
 }
 
-func (s *eventRouteServiceImpl) Create(ctx context.Context, tenantID int64, eventTypeUUID string) (*EventRouteServiceResult, error) {
+func (s *eventRouteService) Create(ctx context.Context, tenantID int64, eventTypeUUID string) (*EventRouteServiceResult, error) {
 	ctx, span := tracer.Start(ctx, "eventRoute.create")
 	defer span.End()
 
@@ -150,7 +150,7 @@ func (s *eventRouteServiceImpl) Create(ctx context.Context, tenantID int64, even
 	}, nil
 }
 
-func (s *eventRouteServiceImpl) Update(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID, enabled bool) (*EventRouteServiceResult, error) {
+func (s *eventRouteService) Update(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID, enabled bool) (*EventRouteServiceResult, error) {
 	ctx, span := tracer.Start(ctx, "eventRoute.update")
 	defer span.End()
 
@@ -192,7 +192,7 @@ func (s *eventRouteServiceImpl) Update(ctx context.Context, tenantID int64, even
 	}, nil
 }
 
-func (s *eventRouteServiceImpl) Delete(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID) error {
+func (s *eventRouteService) Delete(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID) error {
 	ctx, span := tracer.Start(ctx, "eventRoute.delete")
 	defer span.End()
 

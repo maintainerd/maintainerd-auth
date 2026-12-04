@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"net/http"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"gorm.io/gorm"
 )
 
@@ -436,4 +438,68 @@ func ptrOrEmpty(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// OAuthClientCredentials holds the resolved client_id and client_secret from
+// either the Authorization header (Basic auth) or the POST body.
+type OAuthClientCredentials struct {
+	ClientID            string
+	ClientSecret        string
+	ClientAssertionType string
+	ClientAssertion     string
+	// MultipleMethods is true when the request used more than one client
+	// authentication method; RFC 6749 §2.3 forbids it.
+	MultipleMethods bool
+}
+
+// extractOAuthClientCredentials is the one place every endpoint reads client
+// credentials from: HTTP Basic (RFC 6749 §2.3.1), the body client_id /
+// client_secret, or a client_assertion (RFC 7523) — all of them, so a
+// private_key_jwt client can use every endpoint (OAU-017).
+func extractOAuthClientCredentials(r *http.Request, clientID, clientSecret string) OAuthClientCredentials {
+	creds := OAuthClientCredentials{
+		ClientID:            clientID,
+		ClientSecret:        clientSecret,
+		ClientAssertionType: r.FormValue("client_assertion_type"),
+		ClientAssertion:     r.FormValue("client_assertion"),
+	}
+	if id, secret, ok := parseBasicAuth(r); ok {
+		creds.MultipleMethods = clientSecret != "" || creds.ClientAssertion != ""
+		creds.ClientID, creds.ClientSecret = id, secret
+		return creds
+	}
+	creds.MultipleMethods = clientSecret != "" && creds.ClientAssertion != ""
+	if creds.ClientID == "" && creds.ClientAssertion != "" {
+		creds.ClientID = assertionSubject(creds.ClientAssertion)
+	}
+	return creds
+}
+
+// assertionSubject reads the unverified sub of a client assertion. RFC 7521
+// §4.2 makes client_id optional with an assertion, whose sub is the client
+// (RFC 7523 §3). It only selects the client: the signature and iss/sub are
+// verified against that client's keys afterwards.
+func assertionSubject(assertion string) string {
+	claims := jwtlib.MapClaims{}
+	if _, _, err := jwtlib.NewParser().ParseUnverified(assertion, claims); err != nil {
+		return ""
+	}
+	sub, _ := claims["sub"].(string)
+	return sub
+}
+
+func clientSecretMatches(client *Client, plaintext string) bool {
+	if plaintext == "" {
+		return false
+	}
+	if client.SecretHash != nil && security.CompareClientSecret(plaintext, *client.SecretHash) {
+		return true
+	}
+	if client.PreviousSecretHash == nil || client.PreviousSecretExpiresAt == nil {
+		return false
+	}
+	if !client.PreviousSecretExpiresAt.After(time.Now()) {
+		return false
+	}
+	return security.CompareClientSecret(plaintext, *client.PreviousSecretHash)
 }

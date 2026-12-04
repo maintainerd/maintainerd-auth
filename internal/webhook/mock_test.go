@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/event"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
 
@@ -222,3 +224,79 @@ type mockDeliveryHistoryRepo struct {
 func (m *mockDeliveryHistoryRepo) FindByEndpointID(_ context.Context, endpointID int64, limit int) ([]DeliveryHistory, error) {
 	return m.findByEndpointIDFn(endpointID, limit)
 }
+
+type mockEventTypeRepo struct {
+	findByUUIDFn func(uuid string) (*event.EventType, error)
+}
+
+func (m *mockEventTypeRepo) Create(_ context.Context, entity *event.EventType) (*event.EventType, error) {
+	return entity, nil
+}
+
+func (m *mockEventTypeRepo) CreateOrUpdate(_ context.Context, entity *event.EventType) (*event.EventType, error) {
+	return entity, nil
+}
+
+func (m *mockEventTypeRepo) FindAll(_ context.Context, preloads ...string) ([]event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindByUUID(_ context.Context, uuid any, preloads ...string) (*event.EventType, error) {
+	if m.findByUUIDFn != nil {
+		s, _ := uuid.(string)
+		return m.findByUUIDFn(s)
+	}
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindByUUIDs(uuids []string, preloads ...string) ([]event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindByID(_ context.Context, id any, preloads ...string) (*event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) UpdateByUUID(uuid any, updatedData any) (*event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) UpdateByID(id any, updatedData any) (*event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) DeleteByUUID(uuid any) error { return nil }
+
+func (m *mockEventTypeRepo) DeleteByID(id any) error { return nil }
+
+func (m *mockEventTypeRepo) Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*database.PaginationResult[event.EventType], error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindAllActive(_ context.Context) ([]event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindActiveByTenantID(context.Context, int64) ([]event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindByKey(_ context.Context, key string) (*event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindByKeyAndTenantID(_ context.Context, key string, tenantID int64) (*event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindByKeys(_ context.Context, keys []string) ([]event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) FindByCategory(_ context.Context, category string) ([]event.EventType, error) {
+	return nil, nil
+}
+
+func (m *mockEventTypeRepo) WithTx(tx *gorm.DB) event.EventTypeRepository { return m }
+
+func noopEventTypeRepo() *mockEventTypeRepo { return &mockEventTypeRepo{} }

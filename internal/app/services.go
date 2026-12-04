@@ -204,7 +204,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	eventSvc := event.NewEventService(r.outboxRepo, writeGate)
 
-	eventTypeSvc := event.NewEventTypeServiceImpl(r.eventTypeRepo)
+	eventTypeSvc := event.NewEventTypeService(r.eventTypeRepo)
 	tenantEventTypeConfigSvc := event.NewTenantEventTypeConfigService(db, r.tenantEventTypeRepo, r.eventTypeRepo, writeGate)
 	eventRouteSvc := event.NewEventRouteService(db, r.eventRouteRepo, r.eventTypeRepo, writeGate)
 

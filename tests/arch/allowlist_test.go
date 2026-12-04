@@ -240,3 +240,6 @@ var oversizedFileAllowList = []string{
 	"internal/user/service_account.go",
 	"internal/user/service_user.go",
 }
+
+// R24: test-support files outside the four shared names (ARC-019).
+var testHelperNameAllowList = []string{}

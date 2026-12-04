@@ -11,7 +11,7 @@ type PasswordStrengthError struct {
 func (e *PasswordStrengthError) Error() string { return e.Err.Error() }
 func (e *PasswordStrengthError) Unwrap() error { return e.Err }
 
-// IsPasswordStrengthError reports whether err originated from ValidatePasswordStrength.
+// IsPasswordStrengthError reports whether err is a PasswordStrengthError.
 func IsPasswordStrengthError(err error) bool {
 	var pse *PasswordStrengthError
 	return errors.As(err, &pse)

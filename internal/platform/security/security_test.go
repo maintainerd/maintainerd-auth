@@ -15,10 +15,10 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// ValidatePasswordStrength
+// ValidatePasswordPolicy with the merge base
 // ---------------------------------------------------------------------------
 
-func TestValidatePasswordStrength_Valid(t *testing.T) {
+func TestValidatePasswordPolicy_Base_Valid(t *testing.T) {
 	validPasswords := []string{
 		"Str0ng@Pass",
 		"C0mpl3x!Secure",
@@ -26,7 +26,7 @@ func TestValidatePasswordStrength_Valid(t *testing.T) {
 	}
 	for _, pw := range validPasswords {
 		t.Run(pw, func(t *testing.T) {
-			assert.NoError(t, ValidatePasswordStrength(pw))
+			assert.NoError(t, ValidatePasswordPolicy(pw, basePasswordPolicy()))
 		})
 	}
 }
@@ -35,57 +35,57 @@ func TestValidatePasswordStrength_Valid(t *testing.T) {
 // wearing the suffix composition rules push people into adding. This case used
 // to be asserted VALID, which is exactly the weakness the normalized blocklist
 // lookup exists to close.
-func TestValidatePasswordStrength_RejectsCompositionCompliantBlocklistEntry(t *testing.T) {
-	err := ValidatePasswordStrength("Abcdef1!")
+func TestValidatePasswordPolicy_Base_RejectsCompositionCompliantBlocklistEntry(t *testing.T) {
+	err := ValidatePasswordPolicy("Abcdef1!", basePasswordPolicy())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "common weak password")
 }
 
-func TestValidatePasswordStrength_TooShort(t *testing.T) {
-	err := ValidatePasswordStrength("Ab1!")
+func TestValidatePasswordPolicy_Base_TooShort(t *testing.T) {
+	err := ValidatePasswordPolicy("Ab1!", basePasswordPolicy())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "at least 8 characters")
 }
 
-func TestValidatePasswordStrength_TooLong(t *testing.T) {
+func TestValidatePasswordPolicy_Base_TooLong(t *testing.T) {
 	pw := strings.Repeat("A1!a", 33) // 132 chars
-	err := ValidatePasswordStrength(pw)
+	err := ValidatePasswordPolicy(pw, basePasswordPolicy())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "128 characters")
 }
 
-func TestValidatePasswordStrength_MissingUppercase(t *testing.T) {
-	err := ValidatePasswordStrength("abcdef1!")
+func TestValidatePasswordPolicy_Base_MissingUppercase(t *testing.T) {
+	err := ValidatePasswordPolicy("abcdef1!", basePasswordPolicy())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "uppercase")
 }
 
-func TestValidatePasswordStrength_MissingLowercase(t *testing.T) {
-	err := ValidatePasswordStrength("ABCDEF1!")
+func TestValidatePasswordPolicy_Base_MissingLowercase(t *testing.T) {
+	err := ValidatePasswordPolicy("ABCDEF1!", basePasswordPolicy())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "lowercase")
 }
 
-func TestValidatePasswordStrength_MissingDigit(t *testing.T) {
-	err := ValidatePasswordStrength("Abcdefg!")
+func TestValidatePasswordPolicy_Base_MissingDigit(t *testing.T) {
+	err := ValidatePasswordPolicy("Abcdefg!", basePasswordPolicy())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "digit")
 }
 
-func TestValidatePasswordStrength_MissingSpecial(t *testing.T) {
-	err := ValidatePasswordStrength("Abcdefg1")
+func TestValidatePasswordPolicy_Base_MissingSpecial(t *testing.T) {
+	err := ValidatePasswordPolicy("Abcdefg1", basePasswordPolicy())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "special character")
 }
 
-func TestValidatePasswordStrength_CommonPassword(t *testing.T) {
-	err := ValidatePasswordStrength("Password1!")
+func TestValidatePasswordPolicy_Base_CommonPassword(t *testing.T) {
+	err := ValidatePasswordPolicy("Password1!", basePasswordPolicy())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "common weak password")
 }
 
-func TestValidatePasswordStrength_CommonPasswordSubstringAllowed(t *testing.T) {
-	err := ValidatePasswordStrength("ThisPasswordWordIsFine1!")
+func TestValidatePasswordPolicy_Base_CommonPasswordSubstringAllowed(t *testing.T) {
+	err := ValidatePasswordPolicy("ThisPasswordWordIsFine1!", basePasswordPolicy())
 	assert.NoError(t, err)
 }
 
@@ -584,24 +584,24 @@ func TestValidateRedirectURI(t *testing.T) {
 
 func TestMergePasswordPolicy_EmptyReturnsDefault(t *testing.T) {
 	p := MergePasswordPolicy(nil)
-	assert.Equal(t, DefaultPasswordPolicy(), p)
+	assert.Equal(t, basePasswordPolicy(), p)
 
 	p = MergePasswordPolicy([]byte{})
-	assert.Equal(t, DefaultPasswordPolicy(), p)
+	assert.Equal(t, basePasswordPolicy(), p)
 
 	p = MergePasswordPolicy([]byte("{}"))
-	assert.Equal(t, DefaultPasswordPolicy(), p)
+	assert.Equal(t, basePasswordPolicy(), p)
 
 	p = MergePasswordPolicy([]byte("null"))
-	assert.Equal(t, DefaultPasswordPolicy(), p)
+	assert.Equal(t, basePasswordPolicy(), p)
 
 	p = MergePasswordPolicy([]byte("  "))
-	assert.Equal(t, DefaultPasswordPolicy(), p)
+	assert.Equal(t, basePasswordPolicy(), p)
 }
 
 func TestMergePasswordPolicy_InvalidJSONReturnsDefault(t *testing.T) {
 	p := MergePasswordPolicy([]byte("not-json"))
-	assert.Equal(t, DefaultPasswordPolicy(), p)
+	assert.Equal(t, basePasswordPolicy(), p)
 }
 
 func TestMergePasswordPolicy_OverridesFields(t *testing.T) {
@@ -729,11 +729,11 @@ func TestCheckAndRecordSMSDailyBudget_MultipleScopes(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// DefaultPasswordPolicy
+// basePasswordPolicy
 // ---------------------------------------------------------------------------
 
-func TestDefaultPasswordPolicy_Fields(t *testing.T) {
-	p := DefaultPasswordPolicy()
+func TestBasePasswordPolicy_Fields(t *testing.T) {
+	p := basePasswordPolicy()
 	assert.Equal(t, 8, p.MinLength)
 	assert.Equal(t, 128, p.MaxLength)
 	assert.True(t, p.RequireUpper)

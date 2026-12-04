@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -582,48 +583,27 @@ func toTenantServiceDataResult(tenant *Tenant) *TenantServiceDataResult {
 // The actor is supplied as a consumer-defined interface so this package does
 // not depend on the user domain (see deps.go).
 func ValidateTenantAccess(actor AccessActor, targetTenant *Tenant) error {
-	if actor == nil {
-		return apperror.NewValidation("actor user is nil")
+	var targetID int64
+	if targetTenant != nil {
+		targetID = targetTenant.TenantID
 	}
-	if targetTenant == nil {
-		return apperror.NewValidation("target tenant is nil")
-	}
-	return validateTenantAccessByID(actor, targetTenant.TenantID)
+	return validateTenantAccessByID(actor, targetTenant != nil, targetID)
 }
 
 // ValidateTenantAccessByID validates tenant access using a tenant ID.
 func ValidateTenantAccessByID(actor AccessActor, targetTenantID int64) error {
-	if actor == nil {
-		return apperror.NewValidation("actor user is nil")
-	}
-	return validateTenantAccessByID(actor, targetTenantID)
+	return validateTenantAccessByID(actor, true, targetTenantID)
 }
 
-func validateTenantAccessByID(actor AccessActor, targetTenantID int64) error {
-	identities := actor.AccessIdentities()
-
-	// Actor must have at least one identity.
-	if len(identities) == 0 {
-		return apperror.NewValidation("actor user has no identities")
-	}
-
-	hasAccessToTargetTenant := false
-	for _, identity := range identities {
-		// Strict isolation: access is granted ONLY to the actor's own tenant(s).
-		// A system-tenant identity is intentionally NOT a cross-tenant override
-		// here — that would let a compromised system-admin token read every
-		// tenant's records, which rules #9/#10 forbid. The tenant-management
-		// override lives in CanManageTenant, scoped to tenant-management only.
-		if identity.TenantID == targetTenantID {
-			hasAccessToTargetTenant = true
+// validateTenantAccessByID adapts the actor to tenancy.ActorAccess, the one rule.
+func validateTenantAccessByID(actor AccessActor, targetFound bool, targetTenantID int64) error {
+	var ids []int64
+	if actor != nil {
+		for _, identity := range actor.AccessIdentities() {
+			ids = append(ids, identity.TenantID)
 		}
 	}
-
-	if hasAccessToTargetTenant {
-		return nil
-	}
-
-	return apperror.NewForbidden("access denied: user does not have access to this tenant")
+	return tenancy.ActorAccess(actor != nil, ids, targetFound, targetTenantID)
 }
 
 // SlugReservationPeriod is how long a slug released by a rename or a delete

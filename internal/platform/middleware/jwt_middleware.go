@@ -176,7 +176,7 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 	service, _ := rawClaims["svc"].(string)
 	subjectType, _ := rawClaims["sub_type"].(string)
 	acr, _ := rawClaims["acr"].(string)
-	amr := stringSliceClaim(rawClaims["amr"])
+	amr := StringSliceClaim(rawClaims["amr"])
 	iat := numericDateClaim(rawClaims["iat"])
 	authTime := numericDateClaim(rawClaims["auth_time"])
 	exp := numericDateClaim(rawClaims["exp"])
@@ -214,7 +214,9 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 	}
 }
 
-func stringSliceClaim(raw any) []string {
+// StringSliceClaim reads a JSON string-array claim (e.g. amr), dropping
+// empty and non-string entries. REST and gRPC parse claims with it (ARC-005).
+func StringSliceClaim(raw any) []string {
 	values, ok := raw.([]any)
 	if !ok {
 		return nil

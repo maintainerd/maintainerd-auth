@@ -27,11 +27,6 @@ Example:
 		return err
 	}
 
-	// Password validation
-	if err := util.ValidatePasswordStrength(password); err != nil {
-		return err
-	}
-
 	// Security logging
 	util.LogSecurityEvent(util.SecurityEvent{
 		EventType: "login_success",
@@ -191,16 +186,6 @@ var (
 	reDigit   = regexp.MustCompile(`[0-9]`)
 	reSpecial = regexp.MustCompile(`[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]`)
 )
-
-// ValidatePasswordStrength enforces the system-default password complexity requirements.
-// For per-tenant policy enforcement, use ValidatePasswordPolicy with a loaded PasswordPolicy.
-// Complies with SOC2 CC6.1 and ISO27001 A.9.4.3
-func ValidatePasswordStrength(password string) error {
-	if err := ValidatePasswordPolicy(password, DefaultPasswordPolicy()); err != nil {
-		return &PasswordStrengthError{Err: err}
-	}
-	return nil
-}
 
 // SanitizeInput sanitizes user input to prevent injection attacks
 // Complies with SOC2 CC6.1 and ISO27001 A.14.2.1

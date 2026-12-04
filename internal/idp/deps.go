@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -314,24 +314,17 @@ type RolePermissionNameReader interface {
 }
 
 func ValidateTenantAccess(actor *User, target *Tenant) error {
-	if actor == nil {
-		return apperror.NewUnauthorized("actor user not found")
-	}
-	if target == nil {
-		return apperror.NewNotFoundWithReason("tenant not found")
-	}
-	if len(actor.UserIdentities) == 0 {
-		return apperror.NewForbidden("actor user has no identities")
-	}
-	// Tenant isolation: access is granted only to the actor's own tenant(s).
-	// System-tenant identities do NOT get a cross-tenant override here — that
-	// override is confined to the tenant package (tenant-management ops only).
-	for _, identity := range actor.UserIdentities {
-		if identity.TenantID == target.TenantID {
-			return nil
+	var ids []int64
+	if actor != nil {
+		for _, identity := range actor.UserIdentities {
+			ids = append(ids, identity.TenantID)
 		}
 	}
-	return apperror.NewForbidden("tenant access denied")
+	var targetID int64
+	if target != nil {
+		targetID = target.TenantID
+	}
+	return tenancy.ActorAccess(actor != nil, ids, target != nil, targetID)
 }
 
 func toTenantServiceDataResult(t *Tenant) *TenantServiceDataResult {

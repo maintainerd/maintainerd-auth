@@ -104,7 +104,7 @@ func defaultPasswordPolicy() security.PasswordPolicy {
 	cfg := MustDefaultSecuritySettingConfig("password")
 	b, err := json.Marshal(cfg)
 	if err != nil {
-		return security.DefaultPasswordPolicy()
+		return security.MergePasswordPolicy(nil)
 	}
 	return security.MergePasswordPolicy(b)
 }

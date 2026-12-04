@@ -847,14 +847,14 @@ func TestValidateTenantAccess(t *testing.T) {
 			user:        nil,
 			target:      buildTenant(10, false),
 			expectError: true,
-			errContains: "actor user is nil",
+			errContains: "actor user not found",
 		},
 		{
 			name:        "nil target → error",
 			user:        buildUserWithIdentities([]AccessIdentity{buildIdentity(10, false)}),
 			target:      nil,
 			expectError: true,
-			errContains: "target tenant is nil",
+			errContains: "tenant not found",
 		},
 		{
 			name:        "no identities → error",
@@ -926,7 +926,7 @@ func TestValidateTenantAccessByID(t *testing.T) {
 			user:           nil,
 			targetTenantID: 10,
 			expectError:    true,
-			errContains:    "actor user is nil",
+			errContains:    "actor user not found",
 		},
 		{
 			name:           "no identities → error",

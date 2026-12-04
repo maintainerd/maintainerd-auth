@@ -5,8 +5,18 @@ import {
   SidebarContent,
 } from "@/components/ui/sidebar"
 import { data } from "./constants"
+import { useCanAccess } from "@/hooks/useAccess"
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  // Only what the caller may open (UIX-009); empty sections drop out.
+  const canAccess = useCanAccess()
+  const sections = React.useMemo(
+    () =>
+      data.navSections
+        .map((section) => ({ ...section, items: section.items.filter((item) => canAccess(item.route)) }))
+        .filter((section) => section.items.length > 0),
+    [canAccess],
+  )
   return (
     <Sidebar
       data-console-sidebar
@@ -15,7 +25,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       className="!top-14 !h-[calc(100svh-3.5rem)] [&_[data-sidebar=sidebar]]:overflow-y-auto [&_[data-sidebar=sidebar]]:border-sidebar-border [&_[data-sidebar=sidebar]]:bg-sidebar [&_[data-sidebar=sidebar]]:text-sidebar-foreground"
     >
       <SidebarContent className="flex-none gap-1 overflow-visible bg-sidebar px-3 pb-4 pt-4">
-        <NavMain sections={data.navSections} />
+        <NavMain sections={sections} />
       </SidebarContent>
     </Sidebar>
   )

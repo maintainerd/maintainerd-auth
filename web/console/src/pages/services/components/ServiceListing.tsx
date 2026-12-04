@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { serviceColumns } from "./ServiceColumns"
@@ -14,6 +15,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function ServiceListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -25,7 +27,7 @@ export function ServiceListing({ tableInCard }: { tableInCard?: boolean } = {}) 
       useData={useServicesList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(service) => navigate(`/services/${service.service_id}`)}
-      onCreate={() => navigate(`/services/create`)}
+      onCreate={canAccess("/services/create") ? () => navigate(`/services/create`) : undefined}
       createLabel="New Service"
       emptyTitle="No services yet"
       emptyDescription="Register your first service to start managing its APIs, permissions, and policies."

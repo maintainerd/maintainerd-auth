@@ -18,6 +18,7 @@ import {
   CommandList,
 } from "@/components/ui/command"
 import featureIndex from "@/data/features.json"
+import { useCanAccess } from "@/hooks/useAccess"
 
 interface ScoredFeature {
   label: string
@@ -48,6 +49,7 @@ export function FeatureSearch({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   useEffect(() => {
     if (!open) return
@@ -77,6 +79,8 @@ export function FeatureSearch({ className }: { className?: string }) {
     const scored: ScoredFeature[] = []
     for (const cat of featureIndex.categories) {
       for (const feat of cat.features) {
+        // Never offer a page the caller cannot open (UIX-009).
+        if (!canAccess(feat.path)) continue
         const score = scoreFeature(feat, q)
         if (score > 0) {
           scored.push({ ...feat, score, category: cat.name })
@@ -92,7 +96,7 @@ export function FeatureSearch({ className }: { className?: string }) {
       else grouped.set(item.category, [item])
     }
     return { scored, grouped }
-  }, [query])
+  }, [query, canAccess])
 
   const select = (path: string) => {
     setOpen(false)

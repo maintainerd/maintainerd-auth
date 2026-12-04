@@ -13,24 +13,6 @@ import type { ProfileEntity, AccountEntity, CreateProfileRequest, CreateProfileR
 
 type AccountResponse = ApiResponse<AccountEntity>
 
-/**
- * Local-only logout: clears the console's stored OAuth session marker and performs a
- * full-document navigation to `to` (defaults to the public `/login` page).
- *
- * This does NOT end the hosted-identity SSO session — use it for flows that want
- * to re-authenticate immediately (e.g. switching tenants). For a real "sign me
- * out" use `logout()`.
- *
- * The hard navigation is deliberate: a React Router `navigate` would flip
- * `isAuthenticated` to false while still on a protected route, and the route
- * guard would momentarily see "unauthenticated on a protected route" and fire
- * the hosted-identity OAuth redirect — bouncing the user straight back in.
- */
-export function logoutAndRedirect(to: string = '/login'): void {
-  clearOAuthSession()
-  window.location.replace(to)
-}
-
 // Set when the console's own session could not be ended, so the post-logout
 // landing can say so instead of pretending the sign-out worked (UIX-001).
 export const LOGOUT_INCOMPLETE_KEY = 'maintainerd.console.logout-incomplete'

@@ -1,4 +1,4 @@
-import { Gauge, FileText, Wrench } from "lucide-react"
+import { Building2, Gauge, FileText, Wrench } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { DetailsContainer } from "@/components/container"
 import { PageHeader } from "@/components/layout"
@@ -8,22 +8,35 @@ import {
   MaintenanceSettingsPanel,
   RateLimitSettingsPanel,
 } from "./components/SettingsPanels"
+import { useCan } from "@/hooks/useAccess"
+import { useTenant } from "@/hooks/useTenant"
+import { TenantUrls } from "@/pages/tenants/details/components/TenantUrls"
+import { MembersSettings } from "@/pages/settings/components/MembersSettings"
 
 const SETTINGS_TABS = [
+  {
+    value: "general",
+    label: "General",
+    icon: Building2,
+    requires: "tenant:read",
+  },
   {
     value: "rate-limit",
     label: "Rate Limits",
     icon: Gauge,
+    requires: "tenant-setting:read",
   },
   {
     value: "audit",
     label: "Audit",
     icon: FileText,
+    requires: "tenant-setting:read",
   },
   {
     value: "maintenance",
     label: "Maintenance",
     icon: Wrench,
+    requires: "tenant-setting:read",
   },
 ] as const
 
@@ -37,8 +50,14 @@ function isSettingsTab(value: string | null): value is SettingsTab {
 
 export function TenantSettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { consoleUrl, identityUrl } = useTenant()
+  const canReadTenant = useCan("tenant:read")
+  const canReadSettings = useCan("tenant-setting:read")
+  // Only the tabs the caller may read (UIX-009).
+  const tabs = SETTINGS_TABS.filter((t) => (t.requires === "tenant:read" ? canReadTenant : canReadSettings))
+  const defaultTab: SettingsTab = tabs[0]?.value ?? DEFAULT_TAB
   const requestedTab = searchParams.get("tab")
-  const tab: SettingsTab = isSettingsTab(requestedTab) ? requestedTab : DEFAULT_TAB
+  const tab: SettingsTab = isSettingsTab(requestedTab) && tabs.some((t) => t.value === requestedTab) ? requestedTab : defaultTab
 
   return (
     <DetailsContainer>
@@ -50,11 +69,11 @@ export function TenantSettingsPage() {
 
         <Tabs
           value={tab}
-          onValueChange={(value) => setSearchParams(value === DEFAULT_TAB ? {} : { tab: value })}
+          onValueChange={(value) => setSearchParams(value === defaultTab ? {} : { tab: value })}
           className="space-y-6"
         >
           <TabsList className="h-auto flex-wrap justify-start">
-            {SETTINGS_TABS.map((settingsTab) => (
+            {tabs.map((settingsTab) => (
               <TabsTrigger key={settingsTab.value} value={settingsTab.value} className="gap-2">
                 <settingsTab.icon className="size-4" />
                 {settingsTab.label}
@@ -62,6 +81,11 @@ export function TenantSettingsPage() {
             ))}
           </TabsList>
 
+          {/* This tenant's own console and login URLs, and its members (UIX-099). */}
+          <TabsContent value="general" className="space-y-6">
+            <TenantUrls consoleUrl={consoleUrl ?? window.location.origin} identityUrl={identityUrl} />
+            <MembersSettings />
+          </TabsContent>
           <TabsContent value="rate-limit">
             <RateLimitSettingsPanel />
           </TabsContent>

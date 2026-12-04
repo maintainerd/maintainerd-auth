@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { registrationFlowColumns } from "./RegistrationFlowColumns"
@@ -18,6 +19,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function RegistrationFlowListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -29,7 +31,7 @@ export function RegistrationFlowListing({ tableInCard }: { tableInCard?: boolean
       useData={useRegistrationFlowsList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(flow) => navigate(`/registration-flows/${flow.registration_flow_id}`)}
-      onCreate={() => navigate(`/registration-flows/create`)}
+      onCreate={canAccess("/registration-flows/create") ? () => navigate(`/registration-flows/create`) : undefined}
       createLabel="New Registration Flow"
       emptyTitle="No registration flows yet"
       emptyDescription="Create your first registration flow to define how users onboard into your applications and which roles they receive."

@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { TenantSwitcher } from "@/components/navigation/TenantSwitcher"
+import { Badge } from "@/components/ui/badge"
 import { FeatureSearch } from "@/components/navigation/FeatureSearch"
 import { CreateMenu } from "@/components/navigation/CreateMenu"
 import { useAppSelector } from "@/store/hooks"
@@ -23,6 +23,7 @@ import {
   ExternalLink,
   HelpCircle,
   LogOut,
+  Shield,
   MessageSquare,
   User,
 } from "lucide-react"
@@ -37,6 +38,7 @@ export function AppTopNav() {
   const profile = useAppSelector((state) => state.auth.profile)
   const branding = useAppSelector((state) => state.tenant.currentTenant?.branding)
   const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
+  const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
 
   const displayName = profile?.display_name || profile?.email || "User"
   const initials = displayName.slice(0, 2).toUpperCase()
@@ -72,7 +74,23 @@ export function AppTopNav() {
           </span>
         )}
         <div className="hidden items-center gap-2 sm:flex ml-6">
-          <TenantSwitcher />
+          {/* The current tenant, as context only: each console is one tenant's
+              console; other tenants are reached through Tenants → details (UIX-099). */}
+          {currentTenant && (
+            <span
+              data-console-tenant-label
+              title="Current tenant"
+              className="flex h-10 min-w-0 max-w-56 items-center gap-2 rounded-md border border-slate-700 bg-white/5 px-2 text-sm text-slate-300"
+            >
+              <span className="truncate font-medium">{currentTenant.display_name || currentTenant.name}</span>
+              {currentTenant.is_system && (
+                <Badge variant="secondary" className="h-4 shrink-0 gap-0.5 px-1 text-[10px]">
+                  <Shield className="size-2.5" />
+                  Root
+                </Badge>
+              )}
+            </span>
+          )}
           <FeatureSearch className="w-80" />
         </div>
       </div>

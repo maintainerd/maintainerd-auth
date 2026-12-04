@@ -288,7 +288,7 @@ For every folder under `src/services/api/<resource>/` (currently 25 of them), a 
 - [ ] 🔴 Encode the active tenant in **Query keys** (see §6).
 - [ ] 🟡 Encode the active tenant in **request headers** via Axios interceptor (services stop caring about it).
 - [ ] 🟡 Resolve the `:tenantId` URL segment **once** via a route loader; today both `App.tsx` and individual pages re-derive it.
-- [ ] 🟡 Tenant switcher with explicit "switch tenant" action that clears Query caches and navigates.
+- [x] No tenant switcher: each console is one tenant's; root IT opens another tenant's console from Tenants → details (UIX-099).
 - [ ] 🟢 Cross-tenant guard rails: warn if a stored Query key doesn't match the URL tenant after navigation.
 
 ---

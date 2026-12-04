@@ -70,6 +70,9 @@ export interface TenantEntity {
   // TenantPublicResponseDTO carries is_default, and that is a different shape.
   // Declaring it here let callers branch on a field that is always undefined.
   is_system: boolean
+  /** This tenant's console and hosted-login origins (management responses only, UIX-099). */
+  console_url?: string
+  identity_url?: string
   created_at: string
   updated_at: string
   password_config?: PasswordConfigPublic

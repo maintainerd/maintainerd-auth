@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import { Palette, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,6 +17,7 @@ export default function BrandingTemplatesPage({ standalone = true }: { standalon
   const { data, isLoading, isError } = useBrandings()
   const [search, setSearch] = useState("")
   const createTemplate = () => navigate("/branding/templates/create", { state: BRANDING_THEMES_BACK_STATE })
+  const canCreate = useCanAccess()("/branding/templates/create")
 
   const brandings = useMemo(() => {
     const all = data ?? []
@@ -39,10 +41,12 @@ export default function BrandingTemplatesPage({ standalone = true }: { standalon
             className="pl-9"
           />
         </div>
-        <Button className="w-full gap-2 sm:w-auto" onClick={createTemplate}>
-          <Plus className="size-4" />
-          New Template
-        </Button>
+        {canCreate && (
+          <Button className="w-full gap-2 sm:w-auto" onClick={createTemplate}>
+            <Plus className="size-4" />
+            New Template
+          </Button>
+        )}
       </div>
 
       {isLoading && (
@@ -74,7 +78,7 @@ export default function BrandingTemplatesPage({ standalone = true }: { standalon
               : "Create a branding template to customize the look of your auth experience."
           }
           action={
-            !search ? (
+            !search && canCreate ? (
               <Button size="sm" className="gap-2" onClick={createTemplate}>
                 <Plus className="size-4" />
                 New Template

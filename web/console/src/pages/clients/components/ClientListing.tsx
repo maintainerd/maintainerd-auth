@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { clientColumns } from "./ClientColumns"
@@ -16,6 +17,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function ClientListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -27,7 +29,7 @@ export function ClientListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       useData={useClientsList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(client) => navigate(`/clients/${client.client_id}`)}
-      onCreate={() => navigate(`/clients/create`)}
+      onCreate={canAccess("/clients/create") ? () => navigate(`/clients/create`) : undefined}
       createLabel="New Client"
       emptyTitle="No clients yet"
       emptyDescription="Register your first client application, then connect the identity providers it can use for sign-in."

@@ -184,7 +184,7 @@ Pages are declarative — they consume hooks and render UI. They do **not** impo
 | `ui/`        | shadcn-style primitives wrapping Radix UI (Button, Dialog, etc.)   |
 | `layout/`    | `PrivateLayout`, page shells, sidebar/header composition           |
 | `sidebar/`   | Navigation entries and user menu                                   |
-| `header/`    | Top bar, tenant switcher, breadcrumbs                              |
+| `header/`    | Top bar, current-tenant label, breadcrumbs                         |
 | `data-table/`| Generic table built on `@tanstack/react-table`                     |
 | `form/`      | Reusable form fields wired to `react-hook-form` + `yup` resolvers  |
 | `dialog/`    | Confirmation and form modals                                       |

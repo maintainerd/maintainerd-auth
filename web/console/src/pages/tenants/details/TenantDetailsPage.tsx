@@ -4,7 +4,7 @@ import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { useTenantById } from "@/hooks/useTenants"
-import { TenantHeader, TenantMembers } from "./components"
+import { TenantHeader, TenantMembers, TenantUrls } from "./components"
 
 const TABS = [
   { value: "members", label: "Members", icon: Users },
@@ -41,6 +41,7 @@ export default function TenantDetailsPage() {
       {tenant && (
         <>
           <TenantHeader tenant={tenant} tenantId={id!} />
+          <TenantUrls consoleUrl={tenant.console_url} identityUrl={tenant.identity_url} />
 
           <DetailTabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList>

@@ -1,5 +1,7 @@
 import { Suspense, type CSSProperties } from "react"
-import { Outlet } from "react-router-dom"
+import { Outlet, useLocation } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
+import { ForbiddenState } from "@/components/details/ForbiddenState"
 import { AppSidebar } from "@/components/sidebar/AppSideBar"
 import { AppTopNav } from "@/components/navigation/AppTopNav"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
@@ -16,6 +18,8 @@ interface PrivateLayoutProps {
 // Chrome: the brand bar spans the full app, while the sidebar and content sit
 // beneath it on the same calm canvas color as the login side-panel template.
 export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
+  const { pathname } = useLocation()
+  const canAccess = useCanAccess()
   return (
     <div className="min-h-svh bg-background">
       <SidebarProvider style={{ "--sidebar-width": "17rem" } as CSSProperties}>
@@ -30,7 +34,8 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
           >
             {/* Route tier (UIX-208): a lazy page keeps the shell and shows a bar under the top panel. */}
             <Suspense fallback={<RouteProgress className="fixed inset-x-0 top-14 z-40" />}>
-              <Outlet />
+              {/* A page the caller may not open shows the forbidden state, inside the shell (UIX-009). */}
+            {canAccess(pathname) ? <Outlet /> : <ForbiddenState />}
             </Suspense>
           </main>
         </SidebarInset>

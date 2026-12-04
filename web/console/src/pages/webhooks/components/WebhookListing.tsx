@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { webhookColumns } from "./WebhookColumns"
@@ -13,6 +14,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function WebhookListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -26,7 +28,7 @@ export function WebhookListing({ tableInCard }: { tableInCard?: boolean } = {}) 
       onRowClick={(webhook) =>
         navigate(`/webhooks/${webhook.webhook_endpoint_id}`, { state: WEBHOOKS_BACK_STATE })
       }
-      onCreate={() => navigate(`/webhooks/create`, { state: WEBHOOKS_BACK_STATE })}
+      onCreate={canAccess("/webhooks/create") ? () => navigate(`/webhooks/create`, { state: WEBHOOKS_BACK_STATE }) : undefined}
       createLabel="New Webhook"
       emptyTitle="No webhooks yet"
       emptyDescription="Register your first webhook to receive event notifications whenever something happens in your tenant."

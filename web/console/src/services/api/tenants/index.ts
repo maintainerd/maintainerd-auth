@@ -8,8 +8,6 @@ import { API_ENDPOINTS } from '../config'
 import type {
   TenantEntity,
   TenantResponse,
-  TenantListResponse,
-  TenantListParams,
   CreateTenantRequest,
   UpdateTenantRequest,
   TenantBootstrapData,
@@ -38,34 +36,6 @@ export async function fetchTenantBootstrap(domain: string): Promise<TenantBootst
     )
   }
   return response.data
-}
-
-/**
- * Fetch list of tenants
- * @param params - Query parameters
- * @returns Promise<TenantListResponse>
- */
-export async function fetchTenantList(params?: TenantListParams): Promise<TenantListResponse> {
-  // Always include all expected params, even if empty, and use correct defaults
-  const qp: Record<string, string> = {
-    name: params?.name ?? '',
-    // display_name is read by the list handler (maintainerd-auth
-    // internal/tenant/handler_tenant.go:110) but was never serialized, so the
-    // param was silently dropped. There is no is_default counterpart — the
-    // handler reads no such key, so sending it was pure noise.
-    display_name: params?.display_name ?? '',
-    description: params?.description ?? '',
-    status: params?.status ?? '',
-    is_system: params?.is_system !== undefined ? String(params.is_system) : '',
-    page: params?.page !== undefined ? String(params.page) : '1',
-    limit: params?.limit !== undefined ? String(params.limit) : '10',
-    sort_by: params?.sort_by ?? 'created_at',
-    sort_order: params?.sort_order ?? 'desc',
-  }
-  const queryParams = new URLSearchParams(qp)
-  const url = `${API_ENDPOINTS.TENANT}s?${queryParams.toString()}`
-  const response = await get<TenantListResponse>(url)
-  return response
 }
 
 /**

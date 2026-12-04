@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { roleColumns } from "./RoleColumns"
@@ -12,6 +13,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function RoleListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -23,7 +25,7 @@ export function RoleListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       useData={useRoles}
       filterGroups={FILTER_GROUPS}
       onRowClick={(role) => navigate(`/roles/${role.role_id}`)}
-      onCreate={() => navigate(`/roles/create`)}
+      onCreate={canAccess("/roles/create") ? () => navigate(`/roles/create`) : undefined}
       createLabel="New Role"
       emptyTitle="No roles yet"
       emptyDescription="Add your first role to define permission groups and control what users can access."

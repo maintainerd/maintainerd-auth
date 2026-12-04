@@ -78,7 +78,7 @@ Legend:
 - [x] Active tenant in Redux (`store/tenant`)
 - [x] Tenant fetch by identifier and default tenant fetch
 - [x] Tenant member listing (`useTenantMembers`)
-- [x] Tenant switcher in header
+- [x] Current tenant shown in the header (no switcher: other tenants are reached through Tenants → details, which shows their console and login URLs)
 - [ ] 🟡 Tenant settings editor page (rename, metadata, branding defaults)
 - [ ] 🟡 Tenant member management UI (invite, remove, change role)
 - [ ] 🟡 Create-new-tenant flow from the console (post-bootstrap)

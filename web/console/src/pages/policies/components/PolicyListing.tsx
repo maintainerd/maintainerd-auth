@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { policyColumns } from "./PolicyColumns"
@@ -14,6 +15,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function PolicyListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -25,7 +27,7 @@ export function PolicyListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       useData={usePoliciesList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(policy) => navigate(`/policies/${policy.policy_id}`)}
-      onCreate={() => navigate(`/policies/create`)}
+      onCreate={canAccess("/policies/create") ? () => navigate(`/policies/create`) : undefined}
       createLabel="New Policy"
       emptyTitle="No policies yet"
       emptyDescription="Create your first policy to control service access with allow and deny statements."

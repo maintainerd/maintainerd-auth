@@ -1,0 +1,85 @@
+import { matchPath } from "react-router-dom"
+
+/**
+ * One table decides what the console offers the caller (UIX-009). It mirrors
+ * the backend's route permissions so the UI hides what the server would refuse;
+ * the backend still enforces every request.
+ *
+ * `any` follows the backend's PermissionMiddleware: the caller needs at least
+ * one of the listed permissions (exact names, no wildcards). `rootOnly` areas
+ * exist only in the root tenant's console (MTN-004, UIX-099).
+ */
+export interface AccessRule {
+  any?: readonly string[]
+  rootOnly?: boolean
+}
+
+export interface AccessContext {
+  permissions: readonly string[]
+  isRootTenant: boolean
+}
+
+type Rule = [pattern: string, rule: AccessRule]
+
+// create → :create, edit → :update, everything else under the base → :read.
+function crud(base: string, resource: string, extra: AccessRule = {}): Rule[] {
+  return [
+    [`${base}/create`, { ...extra, any: [`${resource}:create`] }],
+    [`${base}/:id/edit`, { ...extra, any: [`${resource}:update`] }],
+    [`${base}/*`, { ...extra, any: [`${resource}:read`] }],
+  ]
+}
+
+// First match wins, so specific patterns come before their base.
+const RULES: Rule[] = [
+  ...crud("/tenants", "tenant", { rootOnly: true }),
+  ["/user-management", { any: ["user:read", "role:read", "user:invite"] }],
+  ...crud("/users", "user"),
+  ...crud("/roles", "role"),
+  ["/invites/*", { any: ["user:invite"] }],
+  ["/authentication", { any: ["idp:read", "registration-flow:read"] }],
+  ...crud("/providers/identity", "idp"),
+  ...crud("/registration-flows", "registration-flow"),
+  ["/applications", { any: ["client:read", "workload-identity-federation:read"] }],
+  ...crud("/clients", "client"),
+  ...crud("/workload-identity", "workload-identity-federation"),
+  ["/apis-resources", { any: ["service:read", "api:read", "policy:read"] }],
+  ...crud("/services", "service"),
+  ...crud("/apis", "api"),
+  ...crud("/policies", "policy"),
+  ["/permissions", { any: ["permission:read"] }],
+  ...crud("/webhooks", "webhook-endpoint"),
+  ["/security/keys", { any: ["security:rotate-keys"], rootOnly: true }],
+  ["/security/*", { any: ["security-setting:read", "ip-restriction-rule:read"] }],
+  ...crud("/branding/templates", "branding"),
+  ...crud("/branding/email-templates", "email-template"),
+  ...crud("/branding/sms-templates", "sms-template"),
+  ["/branding", { any: ["branding:read", "email-template:read", "sms-template:read"] }],
+  ["/messaging/email/configure", { any: ["email-config:update"] }],
+  ["/messaging/sms/configure", { any: ["sms-config:update"] }],
+  ["/messaging", { any: ["email-config:read", "sms-config:read"] }],
+  ["/monitoring", { any: ["auth_event:read", "audit:read"] }],
+  ["/logs/*", { any: ["auth_event:read"] }],
+  ["/audit-log/*", { any: ["audit:read"] }],
+  ["/settings", { any: ["tenant-setting:read", "tenant:read"] }],
+]
+
+/** Every permission the table checks (tests grant these to a full admin). */
+export const ACCESS_PERMISSIONS: readonly string[] = [...new Set(RULES.flatMap(([, rule]) => rule.any ?? []))]
+
+export function accessRuleFor(pathname: string): AccessRule | undefined {
+  return RULES.find(([pattern]) => matchPath({ path: pattern, end: true }, pathname))?.[1]
+}
+
+/** Whether the caller holds at least one of `required` (backend any-of). */
+export function hasAnyPermission(permissions: readonly string[], required: readonly string[]): boolean {
+  return required.some((p) => permissions.includes(p))
+}
+
+/** Whether the caller may open `pathname`. Paths with no rule are open. */
+export function canAccess(pathname: string, ctx: AccessContext): boolean {
+  const rule = accessRuleFor(pathname)
+  if (!rule) return true
+  if (rule.rootOnly && !ctx.isRootTenant) return false
+  return !rule.any || hasAnyPermission(ctx.permissions, rule.any)
+}

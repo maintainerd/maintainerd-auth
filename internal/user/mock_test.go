@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -1293,4 +1294,13 @@ func namedRefs(names []string) []shared.PermissionRef {
 		refs[i] = shared.PermissionRef{Name: n}
 	}
 	return refs
+}
+
+// captureAuditLogger records the serialized change payloads so a test can assert
+// what does — and does not — reach the management audit log.
+type captureAuditLogger struct{ changes []string }
+
+func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
+	c.changes = append(c.changes, e.Changes)
+	return nil
 }

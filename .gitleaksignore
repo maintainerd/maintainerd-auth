@@ -179,3 +179,4 @@ e4e50e9ee465cdcbbfc32623f1a6137e7d2481f4:doc/TOKEN_DELIVERY.md:generic-api-key:3
 # internal/authn/service_logout_test.go — unsigned alg:none test JWT moved from
 # service_login_test.go:1926 (already allow-listed above) by the ARC-013 split.
 internal/authn/service_logout_test.go:jwt:459
+6e761588327b662048ad512a731ad50ec301b218:internal/authn/service_logout_test.go:jwt:459

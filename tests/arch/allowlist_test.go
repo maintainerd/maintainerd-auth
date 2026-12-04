@@ -119,11 +119,8 @@ var tableAllowList = []string{
 	"users in internal/user",
 }
 
-// DAT-012: files that open a transaction without a request context. Their
-// methods take no ctx yet (repository signatures, DAT-012 items 1-2).
-var txWithoutContextAllowList = []string{
-	"internal/authevent/repository_event.go",
-}
+// DAT-012: files that open a transaction without a request context.
+var txWithoutContextAllowList = []string{}
 
 // MTN-004: functions that compare a value with the root tenant's id for a
 // data rule, not to decide what the caller may do.

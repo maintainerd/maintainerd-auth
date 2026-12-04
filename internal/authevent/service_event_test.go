@@ -63,37 +63,37 @@ func (m *mockAuthEventRepo) DeleteByID(_ context.Context, _ any) error   { retur
 func (m *mockAuthEventRepo) Paginate(_ map[string]any, _ int, _ int, _ ...string) (*PaginationResult[AuthEvent], error) {
 	return nil, nil
 }
-func (m *mockAuthEventRepo) FindPaginated(filter AuthEventRepositoryGetFilter) (*PaginationResult[AuthEvent], error) {
+func (m *mockAuthEventRepo) FindPaginated(_ context.Context, filter AuthEventRepositoryGetFilter) (*PaginationResult[AuthEvent], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(filter)
 	}
 	return &PaginationResult[AuthEvent]{}, nil
 }
-func (m *mockAuthEventRepo) FindByUUIDAndTenantID(uid string, tid int64) (*AuthEvent, error) {
+func (m *mockAuthEventRepo) FindByUUIDAndTenantID(_ context.Context, uid string, tid int64) (*AuthEvent, error) {
 	if m.findByUUIDAndTIDFn != nil {
 		return m.findByUUIDAndTIDFn(uid, tid)
 	}
 	return nil, nil
 }
-func (m *mockAuthEventRepo) FindByDateRange(tid int64, from, to time.Time) ([]AuthEvent, error) {
+func (m *mockAuthEventRepo) FindByDateRange(_ context.Context, tid int64, from, to time.Time) ([]AuthEvent, error) {
 	if m.findByDateRangeFn != nil {
 		return m.findByDateRangeFn(tid, from, to)
 	}
 	return nil, nil
 }
-func (m *mockAuthEventRepo) DeleteOlderThan(cutoff time.Time) (int64, error) {
+func (m *mockAuthEventRepo) DeleteOlderThan(_ context.Context, cutoff time.Time) (int64, error) {
 	if m.deleteOlderThanFn != nil {
 		return m.deleteOlderThanFn(cutoff)
 	}
 	return 0, nil
 }
-func (m *mockAuthEventRepo) DeleteExpiredByAuditConfig(now time.Time, defaultRetentionDays int) (int64, error) {
+func (m *mockAuthEventRepo) DeleteExpiredByAuditConfig(_ context.Context, now time.Time, defaultRetentionDays int) (int64, error) {
 	if m.deleteExpiredByAuditConfigFn != nil {
 		return m.deleteExpiredByAuditConfigFn(now, defaultRetentionDays)
 	}
 	return 0, nil
 }
-func (m *mockAuthEventRepo) CountByEventType(eventType string, tenantID int64) (int64, error) {
+func (m *mockAuthEventRepo) CountByEventType(_ context.Context, eventType string, tenantID int64) (int64, error) {
 	if m.countByEventTypeFn != nil {
 		return m.countByEventTypeFn(eventType, tenantID)
 	}

@@ -63,7 +63,7 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 		WillReturnRows(authEventRows().AddRow(1, eventUUID, tenantID, "10.0.0.1", category, eventType, severity, resultValue, []byte(`{}`), to))
 
 	repo := NewAuthEventRepository(db)
-	page, err := repo.FindPaginated(AuthEventRepositoryGetFilter{
+	page, err := repo.FindPaginated(context.Background(), AuthEventRepositoryGetFilter{
 		TenantID:     &tenantID,
 		ActorUserID:  &actorID,
 		TargetUserID: &targetID,
@@ -96,7 +96,7 @@ func TestAuthEventRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(eventUUID.String(), int64(1), 1).
 			WillReturnRows(authEventRows().AddRow(1, eventUUID, 1, "10.0.0.1", AuthEventCategoryAuthn, AuthEventTypeLoginSuccess, AuthEventSeverityInfo, AuthEventResultSuccess, []byte(`{}`), now))
 
-		result, err := NewAuthEventRepository(db).FindByUUIDAndTenantID(eventUUID.String(), 1)
+		result, err := NewAuthEventRepository(db).FindByUUIDAndTenantID(context.Background(), eventUUID.String(), 1)
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -110,7 +110,7 @@ func TestAuthEventRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(eventUUID.String(), int64(1), 1).
 			WillReturnRows(authEventRows())
 
-		result, err := NewAuthEventRepository(db).FindByUUIDAndTenantID(eventUUID.String(), 1)
+		result, err := NewAuthEventRepository(db).FindByUUIDAndTenantID(context.Background(), eventUUID.String(), 1)
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -123,7 +123,7 @@ func TestAuthEventRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(eventUUID.String(), int64(1), 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewAuthEventRepository(db).FindByUUIDAndTenantID(eventUUID.String(), 1)
+		result, err := NewAuthEventRepository(db).FindByUUIDAndTenantID(context.Background(), eventUUID.String(), 1)
 
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -141,7 +141,7 @@ func TestAuthEventRepository_FindByDateRange(t *testing.T) {
 		WithArgs(from, to, int64(1)).
 		WillReturnRows(authEventRows().AddRow(1, eventUUID, 1, "10.0.0.1", AuthEventCategoryAuthn, AuthEventTypeLoginSuccess, AuthEventSeverityInfo, AuthEventResultSuccess, []byte(`{}`), to))
 
-	events, err := NewAuthEventRepository(db).FindByDateRange(1, from, to)
+	events, err := NewAuthEventRepository(db).FindByDateRange(context.Background(), 1, from, to)
 
 	require.NoError(t, err)
 	require.Len(t, events, 1)
@@ -162,7 +162,7 @@ func TestAuthEventRepository_DeleteOlderThan(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 3))
 	mock.ExpectCommit()
 
-	count, err := NewAuthEventRepository(db).DeleteOlderThan(cutoff)
+	count, err := NewAuthEventRepository(db).DeleteOlderThan(context.Background(), cutoff)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), count)
@@ -182,7 +182,7 @@ func TestAuthEventRepository_DeleteExpiredByAuditConfig(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 4))
 	mock.ExpectCommit()
 
-	count, err := NewAuthEventRepository(db).DeleteExpiredByAuditConfig(now, 90)
+	count, err := NewAuthEventRepository(db).DeleteExpiredByAuditConfig(context.Background(), now, 90)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(4), count)
@@ -221,7 +221,7 @@ func TestAuthEventRepository_CountByEventType(t *testing.T) {
 			WithArgs(AuthEventTypeLoginSuccess, int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
 
-		count, err := NewAuthEventRepository(db).CountByEventType(AuthEventTypeLoginSuccess, 1)
+		count, err := NewAuthEventRepository(db).CountByEventType(context.Background(), AuthEventTypeLoginSuccess, 1)
 
 		require.NoError(t, err)
 		assert.Equal(t, int64(5), count)
@@ -234,7 +234,7 @@ func TestAuthEventRepository_CountByEventType(t *testing.T) {
 			WithArgs(AuthEventTypeLoginSuccess, int64(1)).
 			WillReturnError(assert.AnError)
 
-		count, err := NewAuthEventRepository(db).CountByEventType(AuthEventTypeLoginSuccess, 1)
+		count, err := NewAuthEventRepository(db).CountByEventType(context.Background(), AuthEventTypeLoginSuccess, 1)
 
 		require.Error(t, err)
 		assert.Equal(t, int64(0), count)

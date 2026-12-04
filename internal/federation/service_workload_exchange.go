@@ -137,7 +137,7 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 	}
 	span.SetAttributes(attribute.String("wif.issuer", issuer))
 
-	feds, err := s.repo.FindActiveByIssuer(issuer)
+	feds, err := s.repo.FindActiveByIssuer(ctx, issuer)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "federation lookup failed")

@@ -30,7 +30,7 @@ type fakeWIFRepo struct {
 	feds []WorkloadIdentityFederation
 }
 
-func (f fakeWIFRepo) FindActiveByIssuer(string) ([]WorkloadIdentityFederation, error) {
+func (f fakeWIFRepo) FindActiveByIssuer(context.Context, string) ([]WorkloadIdentityFederation, error) {
 	return f.feds, nil
 }
 

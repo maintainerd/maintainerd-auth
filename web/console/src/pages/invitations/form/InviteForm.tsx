@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
-import { FormSelectField, FormSubmitButton, type SelectOption, applyServerErrors } from "@/components/form"
+import { FormSelectField, FormSubmitButton, type SelectOption, applyServerErrors, FormErrorSummary } from "@/components/form"
 import { FormEmailField } from "@/components/inputs"
 import { useSendInvite } from "@/hooks/useInvites"
 import { useRegistrationFlows } from "@/hooks/useRegistrationFlows"
@@ -161,6 +161,7 @@ export default function InviteForm() {
             </CardContent>
           </Card>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button
               type="button"

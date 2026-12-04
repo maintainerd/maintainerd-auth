@@ -16,6 +16,7 @@ import {
   FormSwitchField,
   type SelectOption,
   applyServerErrors,
+  FormErrorSummary,
 } from "@/components/form"
 import { FormSlugField, FormSearchableSelectField, type SearchableSelectOption } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -380,6 +381,7 @@ export default function ApiAddOrUpdateForm() {
           </Card>
 
           {/* Actions */}
+          <FormErrorSummary errors={errors} />
           <div className="flex items-center justify-end gap-3">
             <Button
               type="button"

@@ -43,7 +43,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
-import { FormCheckboxField, FormInputField, FormSelectField, FormSubmitButton, FormTextareaField, applyServerErrors } from "@/components/form"
+import { FormCheckboxField, FormInputField, FormSelectField, FormSubmitButton, FormTextareaField, applyServerErrors, FormErrorSummary } from "@/components/form"
 import { FormFileUploadField, FormUrlField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
 import { cn } from "@/lib/utils"
@@ -1009,6 +1009,7 @@ export default function BrandingForm() {
             ))}
           </div>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isLoading}>
               Cancel

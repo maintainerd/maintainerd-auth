@@ -18,6 +18,7 @@ import {
   type SelectOption,
   applyServerErrors,
   hintsFromFieldMap,
+  FormErrorSummary,
 } from "@/components/form"
 import { FormSlugField, FormSwitchSubContainer, FormSearchableSelectField, FormCheckboxSubContainer } from "@/components/inputs"
 import { registrationFlowSchema, type RegistrationFlowFormData } from "@/lib/validations"
@@ -498,6 +499,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
             </CardContent>
           </Card>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button
               type="button"

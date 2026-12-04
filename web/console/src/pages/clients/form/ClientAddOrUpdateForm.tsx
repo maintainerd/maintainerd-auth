@@ -19,6 +19,7 @@ import {
   FormTextareaField,
   type SelectOption,
   applyServerErrors,
+  FormErrorSummary,
 } from "@/components/form"
 import { FormSlugField, FormScopeField, FormSwitchSubContainer, FormUrlField, MetadataFieldEditor } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -1322,6 +1323,7 @@ export default function ClientAddOrUpdateForm() {
           </Card>
 
           {/* Form Actions */}
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button
               type="button"

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSelectField, FormCheckboxField, FormSubmitButton, applyServerErrors } from '@/components/form'
+import { FormInputField, FormSelectField, FormCheckboxField, FormSubmitButton, applyServerErrors, FormErrorSummary } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useTokenConfig, useUpdateTokenConfig } from '@/hooks/useTokenConfig'
 import { useToast } from '@/hooks/useToast'
@@ -214,6 +214,7 @@ export default function TokenConfigPage() {
             </CardContent>
           </Card>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               Cancel

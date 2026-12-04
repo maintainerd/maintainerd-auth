@@ -22,7 +22,8 @@ export function applyServerErrors<T extends FieldValues>(
   for (const [key, message] of Object.entries(parsed.fieldErrors ?? {})) {
     const field = fieldMap[key]
     if (field && message) {
-      setError(field, { type: "server", message })
+      // Focus the first one, so a keyboard user lands on what to fix (UIX-017).
+      setError(field, { type: "server", message }, { shouldFocus: !mapped })
       mapped = true
     }
   }
@@ -30,7 +31,7 @@ export function applyServerErrors<T extends FieldValues>(
   const lower = parsed.message.toLowerCase()
   const hit = hints.find(([keyword]) => lower.includes(keyword.toLowerCase()))
   if (!hit) return false
-  setError(hit[1], { type: "server", message: hit[2] ?? parsed.message })
+  setError(hit[1], { type: "server", message: hit[2] ?? parsed.message }, { shouldFocus: true })
   return true
 }
 

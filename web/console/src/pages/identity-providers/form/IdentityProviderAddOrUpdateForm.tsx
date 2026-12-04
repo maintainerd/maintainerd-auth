@@ -19,6 +19,7 @@ import {
   type SelectOption,
   applyServerErrors,
   hintsFromFieldMap,
+  FormErrorSummary,
 } from "@/components/form"
 import { FormSlugField, FormSwitchSubContainer, FormUrlField } from "@/components/inputs"
 import { sanitizeName } from "@/lib/validations/regex"
@@ -649,6 +650,7 @@ export default function IdentityProviderAddOrUpdateForm() {
               // discovery-based connection to test (OAuth2-only / SAML / built-in).
               <span />
             )}
+            <FormErrorSummary errors={errors} />
             <div className="flex items-center gap-3">
               <Button
                 type="button"

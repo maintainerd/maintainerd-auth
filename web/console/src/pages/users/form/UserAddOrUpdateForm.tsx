@@ -15,6 +15,7 @@ import {
   FormSubmitButton,
   type SelectOption,
   applyServerErrors,
+  FormErrorSummary,
 } from "@/components/form"
 import {
   FormEmailField,
@@ -368,6 +369,7 @@ export default function UserAddOrUpdateForm() {
           </Card>
 
           {/* Form Actions */}
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button
               type="button"

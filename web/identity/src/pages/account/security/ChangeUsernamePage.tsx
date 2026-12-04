@@ -7,7 +7,6 @@ import { useToast } from '@/hooks/useToast'
 import { changeUsername } from '@/services/api/account'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { SecurityFormPage, SECURITY_ROUTE } from './components/SecurityFormPage'
-import { isAlreadyTakenError } from './serverErrors'
 
 interface UsernameForm {
   username: string
@@ -34,18 +33,14 @@ export default function ChangeUsernamePage() {
         setFormError(rateLimitMessage(err))
         return
       }
-      // Surface a conflict on the field itself rather than only in a toast —
-      // "already taken" is about this input and the user needs to edit it.
-      const status = (err as { status?: number }).status
-      if (isAlreadyTakenError(err, /already taken/i)) {
-        form.setError('username', { message: 'That username is already taken.' })
-        return
-      }
-      if (status === 401) {
+      if ((err as { status?: number }).status === 401) {
         form.setError('current_password', { message: 'Current password is incorrect.' })
         return
       }
-      if (applyServerErrors(parseError(err), form.setError, { username: 'username', current_password: 'current_password' })) return
+      // Surface a conflict on the field itself rather than only in a toast —
+      // "already taken" is about this input and the user needs to edit it.
+      const fields = { username: 'username', current_password: 'current_password' } as const
+      if (applyServerErrors(parseError(err), form.setError, fields, [['already taken', 'username', 'That username is already taken.']])) return
       setFormError(err instanceof Error && err.message ? err.message : 'Could not update username')
     },
   })

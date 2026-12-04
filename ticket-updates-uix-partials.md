@@ -48,3 +48,24 @@ No new columns were needed: a client already carries its own branding (`clients.
 The three parts left open are in. **DCR filter:** `GET /clients?registered_via=console|dcr` (validated, passed through handler → service → repository `clients.registered_via = ?`); the gRPC `ListClientsRequest` takes the same `registered_via` and the gRPC `Client` now returns `registered_via` (it was REST-only). The console clients list has a "Registration: self-registered / operator" filter (`clientListQuery` maps the labels). **RFC 7592 card:** a self-registered client's overview shows a read-only "Registration metadata" card (registered via, registered at, OAuth client_id, configuration endpoint `…/oauth/register/{client_id}`). **Deleted users:** `GET /users?deleted=true` lists only soft-deleted users (repository uses `Unscoped()` plus `deleted_at IS NOT NULL`), each row with `deleted_at`; gRPC `ListUsersRequest.deleted` and `User.deleted_at` mirror it. Same route and `user:read` guard; the route table is unchanged. The console users list has a "Show: deleted" filter; a deleted row shows a "Deleted" status, does not open the (404) details page, and offers only "Request Erasure" (type-to-confirm, step-up through the shared interceptor) on the existing erasure endpoint. OpenAPI documents both query params. Protos regenerated with the local buf/protoc-gen-go; only `client.pb.go` and `user.pb.go` were kept (the other regenerated files differed only by generator version and were reverted).
 
 **Tests:** Go `TestClientHandler_Get_RegisteredViaFilter` (pass-through, 400 on an unknown value), `TestUserHandler_GetUsers_Deleted`, `TestUserRepository_FindPaginated` "deleted users only" (no soft-delete scope); console `hooks/useClients.test.ts`, `ClientInformation.test.tsx` (card only for DCR), `UserActions.test.tsx` "offers only erasure for a deleted user". `go test ./internal/user`, `./internal/client`, `./internal/app`, `./internal/server` (OpenAPI + route table) pass.
+
+## UIX-017 — Status: 🟨 Partial (axe page tests and jsx-a11y lint need new npm dev dependencies, not added in this run; WCAG 2.2 AA review open)
+
+## Fix
+Form error summaries: new `components/form/FormErrorSummary.tsx` (the design-system `Alert`, destructive variant, so `role="alert"`) sits above the actions of all 21 react-hook-form forms that map server errors. After a rejected submit, client-side or server-side, it says how many fields need attention; each message stays on its field, which already carries `aria-invalid`/`aria-describedby`. `applyServerErrors` now focuses the first field it marks, so a keyboard user lands on what to fix. A disabled control says why: the root tenant's name field describes that the name is fixed (its description is the control's `aria-describedby`). Left: `vitest-axe` and `eslint-plugin-jsx-a11y` (new dev dependencies, out of scope: "no new npm dependencies"), and the contrast/target-size review (UIX-201/203).
+
+**Tests:** `components/form/FormErrorSummary.test.tsx`; `serverErrors.test.ts` asserts the focus; the 38 form test files pass with the summary in place.
+
+## UIX-112 — Status: 🟨 Partial (axe gate and jsx-a11y lint still need dev dependencies)
+
+## Fix
+Colour-only status sweep done across identity (and the console's chips): every status chip and status icon is paired with text (MFA method "Active/Inactive" chip, protected/not protected panel with distinct icons and a heading, verified-phone and active-factor cards with titles, password checklist with "(met)/(not met)"); no colour-only signal remained to change. Left: the `vitest-axe` gate and `jsx-a11y` lint, which need new npm dev dependencies.
+
+**Tests:** none new (no code change needed for the sweep).
+
+## UIX-016 — Status: 🟨 Partial (the two god-form splits are not done)
+
+## Fix
+One shared server-field-error helper per app: `components/form/serverErrors.ts` (`applyServerErrors` + `hintsFromFieldMap`) in the console replaces the copied block in 20 forms (UIX-004), and the identity copy replaces identity's own `pages/account/security/serverErrors.ts` (deleted; its "already in use/taken" matching is now two hints with replacement copy). No form keeps its own field-error loop. Left: splitting `ClientAddOrUpdateForm` (≈1.3k lines, many `useState`) and `BrandingForm` (≈3.4k lines) into react-hook-form sections; that refactor was not started in this pass to keep the diff reviewable and the risk to the client save flow (UIX-003) low.
+
+**Tests:** `components/form/serverErrors.test.ts` (both apps); existing form tests unchanged and passing.

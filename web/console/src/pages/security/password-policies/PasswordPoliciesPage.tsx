@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors, hintsFromFieldMap } from '@/components/form'
+import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors, hintsFromFieldMap, FormErrorSummary } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { ConfirmationDialog } from '@/components/dialog'
@@ -372,6 +372,7 @@ export default function PasswordPoliciesFormPage() {
               <RotateCcw className="size-4" />
               Restore recommended defaults
             </Button>
+            <FormErrorSummary errors={errors} />
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
                 Cancel

@@ -15,6 +15,7 @@ import {
   FormSubmitButton,
   type SelectOption,
   applyServerErrors,
+  FormErrorSummary,
 } from "@/components/form"
 import { FormSlugField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -257,7 +258,10 @@ export default function TenantAddOrUpdateForm() {
                 <FormSlugField
                   label="Tenant Name"
                   placeholder="e.g., acme-corp"
-                  description="Unique identifier (lowercase letters, numbers, and hyphens only)"
+                  // A disabled field says why (UIX-017); the description is its aria-describedby.
+                  description={existingTenant?.is_system
+                    ? "The root tenant's name is fixed: the platform identifies it by this name."
+                    : "Unique identifier (lowercase letters, numbers, and hyphens only)"}
                   sanitize={sanitizeName}
                   disabled={existingTenant?.is_system || isLoading}
                   error={errors.name?.message}
@@ -307,6 +311,7 @@ export default function TenantAddOrUpdateForm() {
             </CardContent>
           </Card>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button
               type="button"

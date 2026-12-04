@@ -15,8 +15,8 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/redis/go-redis/v9"
@@ -269,14 +269,14 @@ func TestRegisterPublic_RateLimited(t *testing.T) {
 	m := defaultRegPublicMocks()
 	svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
 		m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwt.Minter{})
-	ctx := middleware.WithGateClientTenants(context.Background(), map[string]int64{"c": 1})
+	ctx := tenancy.With(context.Background(), &tenancy.Scope{TenantID: 1})
 	resp, err := svc.RegisterPublic(ctx, "ratelimited-user", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 	require.Error(t, err)
 	assert.Nil(t, resp)
 	assert.Contains(t, err.Error(), "locked")
 
 	// MTN-015: the same username through another tenant's client is not locked.
-	other := middleware.WithGateClientTenants(context.Background(), map[string]int64{"c": 2})
+	other := tenancy.With(context.Background(), &tenancy.Scope{TenantID: 2})
 	_, err = svc.RegisterPublic(other, "ratelimited-user", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 	assert.NotContains(t, fmt.Sprint(err), "locked")
 }

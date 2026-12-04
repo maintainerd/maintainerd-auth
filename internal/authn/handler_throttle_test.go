@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // freshRateLimiter wires an empty miniredis into the security limiter.
@@ -84,7 +84,7 @@ func TestSendEndpoints_ThrottlePerAddress(t *testing.T) {
 // same address untouched; the key used to carry no tenant at all.
 func TestSendEndpoints_ThrottleIsPerTenant(t *testing.T) {
 	inTenant := func(r *http.Request, tenantID int64) *http.Request {
-		return r.WithContext(middleware.WithGateClientTenants(r.Context(), map[string]int64{"app": tenantID}))
+		return r.WithContext(tenancy.With(r.Context(), &tenancy.Scope{TenantID: tenantID}))
 	}
 	cases := map[string]func(tenantID int64) int{
 		"forgot password": func(tenantID int64) int {

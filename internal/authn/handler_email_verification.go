@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 type EmailVerificationHandler struct {
@@ -239,10 +239,12 @@ func identifierThrottleKey(tenantID int64, flow, identifier string) string {
 }
 
 // publicClientTenant is the tenant of the client a public credential request
-// names, as the pre-auth gates resolved it; 0 when unresolved.
+// names: the request's scope, which the pre-auth gates write from that client
+// (MTN-005). 0 when unresolved.
 func publicClientTenant(ctx context.Context, clientID *string) int64 {
-	if clientID == nil {
+	scope := tenancy.FromContext(ctx)
+	if clientID == nil || scope == nil {
 		return 0
 	}
-	return middleware.GateClientTenantID(ctx, *clientID)
+	return scope.TenantID
 }

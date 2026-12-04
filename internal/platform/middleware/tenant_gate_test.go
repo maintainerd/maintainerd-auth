@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -135,19 +136,43 @@ func TestAuthEndpointIPRestriction_KeyedOnClientNotHost(t *testing.T) {
 	})
 }
 
-// MTN-015: the identifier throttles behind the gates read each client's tenant
-// from what the gates resolved.
-func TestGateClientTenantID(t *testing.T) {
-	resolver := &stubSlugResolver{idByClient: map[string]int64{"acme-app": 7}}
-	r := httptest.NewRequest(http.MethodPost, "/api/v1/forgot-password?client_id=acme-app", nil)
-	var got, unknown int64
-	serve(AuthEndpointTenantStatusMiddleware(resolver), r, func(_ http.ResponseWriter, r *http.Request) {
-		got = GateClientTenantID(r.Context(), "acme-app")
-		unknown = GateClientTenantID(r.Context(), "nobody")
+// MTN-005 (R1, anonymous surface): the gates write the request's one
+// tenancy.Scope, the tenant that owns the client it names. The identifier
+// throttles behind them (MTN-015) read it from there.
+func TestGateWritesAnonymousScope(t *testing.T) {
+	resolver := &stubSlugResolver{idByClient: map[string]int64{"acme-app": 7, "acme-console": 7, "beta-app": 8}}
+	scopeAfterGate := func(r *http.Request) *tenancy.Scope {
+		var got *tenancy.Scope
+		serve(AuthEndpointTenantStatusMiddleware(resolver), r, func(_ http.ResponseWriter, r *http.Request) {
+			got = tenancy.FromContext(r.Context())
+		})
+		return got
+	}
+
+	t.Run("the client's tenant, with no actor", func(t *testing.T) {
+		got := scopeAfterGate(httptest.NewRequest(http.MethodPost, "/api/v1/forgot-password?client_id=acme-app", nil))
+		require.NotNil(t, got)
+		assert.Equal(t, tenancy.Scope{TenantID: 7, Status: "active"}, *got)
 	})
-	assert.Equal(t, int64(7), got)
-	assert.Zero(t, unknown)
-	assert.Zero(t, GateClientTenantID(context.Background(), "acme-app"), "no gate ran")
+	t.Run("clients of one tenant agree", func(t *testing.T) {
+		r := formRequest("/api/v1/oauth/token?client_id=acme-app", url.Values{"client_id": {"acme-console"}})
+		got := scopeAfterGate(r)
+		require.NotNil(t, got)
+		assert.Equal(t, int64(7), got.TenantID)
+	})
+	t.Run("clients of two tenants name no tenant", func(t *testing.T) {
+		r := formRequest("/api/v1/oauth/token?client_id=acme-app", url.Values{"client_id": {"beta-app"}})
+		assert.Nil(t, scopeAfterGate(r))
+	})
+	t.Run("unknown client", func(t *testing.T) {
+		assert.Nil(t, scopeAfterGate(httptest.NewRequest(http.MethodPost, "/api/v1/login?client_id=nobody", nil)))
+	})
+	t.Run("an authenticated scope is kept", func(t *testing.T) {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/login?client_id=acme-app", nil)
+		principal := &tenancy.Scope{TenantID: 8, ActorTenant: 8}
+		r = r.WithContext(tenancy.With(r.Context(), principal))
+		assert.Same(t, principal, scopeAfterGate(r))
+	})
 }
 
 func TestAuthEndpointTenantStatus_KeyedOnClientNotHost(t *testing.T) {

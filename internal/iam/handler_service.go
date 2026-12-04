@@ -50,7 +50,7 @@ func (h *ServiceHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -139,7 +139,7 @@ func (h *ServiceHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -174,7 +174,7 @@ func (h *ServiceHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -228,7 +228,7 @@ func (h *ServiceHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -289,7 +289,7 @@ func (h *ServiceHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -340,7 +340,7 @@ func (h *ServiceHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -399,7 +399,7 @@ func (h *ServiceHandler) AssignPolicy(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -420,7 +420,7 @@ func (h *ServiceHandler) AssignPolicy(w http.ResponseWriter, r *http.Request) {
 	// The acting human must hold what the policy grants (IAM-002).
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -451,7 +451,7 @@ func (h *ServiceHandler) RemovePolicy(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -472,7 +472,7 @@ func (h *ServiceHandler) RemovePolicy(w http.ResponseWriter, r *http.Request) {
 	// The acting human may not detach from a system service (IAM-002).
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 	actorUserID := &user.UserID

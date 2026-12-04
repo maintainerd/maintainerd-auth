@@ -170,7 +170,7 @@ func (h *SecuritySettingHandler) UpdateTokenConfig(w http.ResponseWriter, r *htt
 func (h *SecuritySettingHandler) getConfig(w http.ResponseWriter, r *http.Request, configType string) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -190,7 +190,7 @@ func (h *SecuritySettingHandler) updateConfig(w http.ResponseWriter, r *http.Req
 	user := middleware.AuthFromRequest(r).User
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 

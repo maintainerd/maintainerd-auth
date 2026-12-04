@@ -109,6 +109,13 @@ func CreatedWithCookies(w http.ResponseWriter, r *http.Request, data interface{}
 	})
 }
 
+// Messages for the request-context failures every authenticated handler
+// shares, so the wording cannot drift between handlers.
+const (
+	MsgTenantNotInContext = "Tenant not found in context"
+	MsgUserNotInContext   = "User not found in context"
+)
+
 // Error sends an error response with the specified status code
 func Error(w http.ResponseWriter, status int, err string, details ...any) {
 	resp := response{

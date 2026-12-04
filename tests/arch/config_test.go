@@ -45,3 +45,22 @@ func TestEnvironmentReadOnlyByConfig(t *testing.T) {
 		"internal/platform/security: MAINTAINERD_DEV_LOG_OTP",
 	})
 }
+
+// ARC-020: the shared request-context failure messages are spelled once, in
+// platform/response, so 200+ handlers cannot drift apart.
+func TestSharedResponseMessagesAreConstants(t *testing.T) {
+	shared := map[string]bool{`"Tenant not found in context"`: true, `"User not found in context"`: true}
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if f.pkg == "internal/platform/response" {
+			continue
+		}
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.BasicLit); ok && shared[lit.Value] {
+				got[f.path+": "+lit.Value] = true
+			}
+			return true
+		})
+	}
+	ratchet(t, "ARC-020 shared response messages", got, nil)
+}

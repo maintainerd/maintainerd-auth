@@ -26,7 +26,7 @@ func NewManagementHandler(eventRouteService EventRouteService) *ManagementHandle
 func (h *ManagementHandler) ListEventRoutes(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -58,7 +58,7 @@ func (h *ManagementHandler) ListEventRoutes(w http.ResponseWriter, r *http.Reque
 func (h *ManagementHandler) GetEventRoute(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -92,7 +92,7 @@ func (h *ManagementHandler) GetEventRoute(w http.ResponseWriter, r *http.Request
 func (h *ManagementHandler) CreateEventRoute(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -134,7 +134,7 @@ func (h *ManagementHandler) CreateEventRoute(w http.ResponseWriter, r *http.Requ
 func (h *ManagementHandler) UpdateEventRoute(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -183,7 +183,7 @@ func (h *ManagementHandler) UpdateEventRoute(w http.ResponseWriter, r *http.Requ
 func (h *ManagementHandler) DeleteEventRoute(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 

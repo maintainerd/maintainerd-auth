@@ -23,7 +23,7 @@ func PermissionMiddleware(requiredPermissions []string) func(http.Handler) http.
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			auth := AuthFromRequest(r)
 			if auth.User == nil {
-				resp.Error(w, http.StatusUnauthorized, "User not found in context")
+				resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 				return
 			}
 

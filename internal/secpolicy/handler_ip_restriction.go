@@ -35,7 +35,7 @@ func (h *IPRestrictionRuleHandler) GetAll(w http.ResponseWriter, r *http.Request
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -91,7 +91,7 @@ func (h *IPRestrictionRuleHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -122,14 +122,14 @@ func (h *IPRestrictionRuleHandler) Create(w http.ResponseWriter, r *http.Request
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -177,14 +177,14 @@ func (h *IPRestrictionRuleHandler) Update(w http.ResponseWriter, r *http.Request
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -243,7 +243,7 @@ func (h *IPRestrictionRuleHandler) Delete(w http.ResponseWriter, r *http.Request
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -274,14 +274,14 @@ func (h *IPRestrictionRuleHandler) UpdateStatus(w http.ResponseWriter, r *http.R
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 

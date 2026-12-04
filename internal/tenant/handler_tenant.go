@@ -661,11 +661,10 @@ func refuseWhenControlled(w http.ResponseWriter) bool {
 	if !config.ControlPlaneEnabled {
 		return false
 	}
-	resp.ErrorWithCode(w, http.StatusForbidden, "tenant_managed_by_controller", controlledLifecycleMessage)
+	resp.ErrorWithCode(w, http.StatusForbidden, "tenant_managed_by_controller",
+		"Tenant creation, renaming, status changes and deletion are managed by the control plane on this instance")
 	return true
 }
-
-const controlledLifecycleMessage = "Tenant creation, renaming, status changes and deletion are managed by the control plane on this instance"
 
 // authorizeLifecycleChange applies the owner-only rename/status rule (TEN-003)
 // and writes the error response when it refuses.

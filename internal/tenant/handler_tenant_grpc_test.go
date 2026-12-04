@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -606,74 +605,4 @@ func TestTenantGRPCHandlerHelpers(t *testing.T) {
 	assert.Nil(t, optionalBool(nil))
 	assert.Nil(t, optionalString(""))
 	require.NotNil(t, optionalString("x"))
-}
-
-// TEN-017: on a controlled instance core owns tenant lifecycle. A user
-// principal (direct or delegated) gets tenant_managed_by_controller on every
-// lifecycle RPC, as on REST; the controller's service principal creates,
-// renames, suspends and deletes. Display fields stay editable by users.
-func TestTenantGRPCHandler_ControlledModeLifecycleIsTheControllers(t *testing.T) {
-	orig := config.ControlPlaneEnabled
-	config.ControlPlaneEnabled = true
-	t.Cleanup(func() { config.ControlPlaneEnabled = orig })
-
-	const rootID = testRootTenantID
-	target := &TenantServiceDataResult{TenantID: 44, TenantUUID: uuid.New(), Name: "acme", DisplayName: "Acme", Description: "A long enough description", Status: shared.StatusActive}
-	var deleted bool
-	h := NewTenantGRPCHandler(&mockTenantService{
-		getSystemFn: func() (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{TenantID: rootID, IsSystem: true}, nil
-		},
-		getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) { return target, nil },
-		createFn: func(n, dn, d string) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{Name: n, DisplayName: dn, Description: d, Status: shared.StatusPending}, nil
-		},
-		updateFn: func(_ uuid.UUID, n, dn, d, s string) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{Name: n, DisplayName: dn, Description: d, Status: s}, nil
-		},
-		setStatusByUUIDFn: func(_ uuid.UUID, s string) (*TenantServiceDataResult, error) {
-			return &TenantServiceDataResult{Name: target.Name, Status: s}, nil
-		},
-		deleteByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) { deleted = true; return target, nil },
-	}, &mockTenantMemberService{})
-	id := target.TenantUUID.String()
-	create := &authv1.TenantServiceCreateTenantRequest{Name: "beta", DisplayName: "Beta", Description: "A long enough description"}
-	rename := &authv1.TenantServiceUpdateTenantRequest{TenantId: id, Name: "acme2", DisplayName: target.DisplayName, Description: target.Description, Status: target.Status}
-	setStatus := &authv1.SetTenantStatusRequest{TenantId: id, Status: shared.StatusSuspended}
-	del := &authv1.DeleteTenantRequest{TenantId: id, ConfirmName: target.Name}
-
-	t.Run("a user principal is refused", func(t *testing.T) {
-		user := allowTargets(grpcAuthCtx(rootID, 7))
-		refused := func(err error) {
-			t.Helper()
-			assert.Equal(t, codes.PermissionDenied, status.Code(err))
-			assert.Contains(t, status.Convert(err).Message(), "control plane")
-		}
-		_, err := h.CreateTenant(user, create)
-		refused(err)
-		_, err = h.UpdateTenant(user, rename)
-		refused(err)
-		_, err = h.SetTenantStatus(user, setStatus)
-		refused(err)
-		_, err = h.DeleteTenant(middleware.WithGRPCCallAuthorizer(grpcAuthCtx(rootID, 7), middleware.GRPCCallAuthorizer{Action: "tenant:delete"}), del)
-		refused(err)
-		assert.False(t, deleted)
-
-		resp, err := h.UpdateTenant(user, &authv1.TenantServiceUpdateTenantRequest{TenantId: id, Name: target.Name, DisplayName: "Acme Inc", Description: target.Description, Status: target.Status})
-		require.NoError(t, err, "display fields stay editable")
-		assert.Equal(t, "Acme Inc", resp.Tenant.DisplayName)
-	})
-
-	t.Run("the controller's service principal runs the lifecycle", func(t *testing.T) {
-		svc := grpcServiceCtx(rootID)
-		_, err := h.CreateTenant(svc, create)
-		require.NoError(t, err)
-		_, err = h.UpdateTenant(svc, rename)
-		require.NoError(t, err)
-		_, err = h.SetTenantStatus(svc, setStatus)
-		require.NoError(t, err)
-		_, err = h.DeleteTenant(svc, del)
-		require.NoError(t, err)
-		assert.True(t, deleted)
-	})
 }

@@ -17,7 +17,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -127,7 +126,7 @@ func (s *workloadIdentityFederationService) probeIssuer(ctx context.Context, iss
 
 // ExchangeWorkloadToken implements WorkloadIdentityFederationService.
 func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Context, in WorkloadExchangeInput) (*WorkloadExchangeResult, *apperror.OAuthError) {
-	ctx, span := otel.Tracer("service").Start(ctx, "workloadIdentityFederation.exchange")
+	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.exchange")
 	defer span.End()
 
 	// Extract the unverified issuer to decide whether any federation applies.

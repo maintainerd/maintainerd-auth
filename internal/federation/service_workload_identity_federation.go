@@ -11,7 +11,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -263,7 +262,7 @@ func (s *workloadIdentityFederationService) resolveClientUUIDs(
 
 // GetAll retrieves a paginated list of federations for a tenant.
 func (s *workloadIdentityFederationService) GetAll(ctx context.Context, tenantID int64, filter WorkloadIdentityFederationListFilter) (*WorkloadIdentityFederationServiceListResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "workloadIdentityFederation.list")
+	_, span := tracer.Start(ctx, "workloadIdentityFederation.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -310,7 +309,7 @@ func (s *workloadIdentityFederationService) GetAll(ctx context.Context, tenantID
 
 // GetByUUID retrieves a single federation by UUID, verifying tenant ownership.
 func (s *workloadIdentityFederationService) GetByUUID(ctx context.Context, tenantID int64, federationUUID uuid.UUID) (*WorkloadIdentityFederationServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "workloadIdentityFederation.get")
+	_, span := tracer.Start(ctx, "workloadIdentityFederation.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -351,7 +350,7 @@ func (s *workloadIdentityFederationService) clientUUIDFor(clientID int64) (uuid.
 
 // Create validates the issuer via OIDC discovery, then persists the federation.
 func (s *workloadIdentityFederationService) Create(ctx context.Context, tenantID int64, in WorkloadIdentityFederationCreateInput) (*WorkloadIdentityFederationServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "workloadIdentityFederation.create")
+	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -421,7 +420,7 @@ func (s *workloadIdentityFederationService) Create(ctx context.Context, tenantID
 
 // Update mutates an existing federation, verifying tenant ownership.
 func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID int64, federationUUID uuid.UUID, in WorkloadIdentityFederationUpdateInput) (*WorkloadIdentityFederationServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "workloadIdentityFederation.update")
+	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -499,7 +498,7 @@ func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID
 
 // Delete soft-deletes a federation, verifying tenant ownership.
 func (s *workloadIdentityFederationService) Delete(ctx context.Context, tenantID int64, federationUUID uuid.UUID) (*WorkloadIdentityFederationServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "workloadIdentityFederation.delete")
+	_, span := tracer.Start(ctx, "workloadIdentityFederation.delete")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 

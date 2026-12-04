@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -93,7 +92,7 @@ func toErasureResult(r *DataErasureRequest) *DataErasureRequestResult {
 
 // RequestErasure implements DataErasureService.
 func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasureInput) (*DataErasureRequestResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "dataErasure.request")
+	ctx, span := tracer.Start(ctx, "dataErasure.request")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", in.TenantID), attribute.Int64("user.id", in.UserID))
 

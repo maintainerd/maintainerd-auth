@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -59,7 +58,7 @@ func toTenantSettingServiceDataResult(ts *TenantSetting) *TenantSettingServiceDa
 
 // Get retrieves the full tenant setting record, auto-creating if missing.
 func (s *tenantSettingService) Get(ctx context.Context, tenantID int64) (*TenantSettingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantSetting.get")
+	_, span := tracer.Start(ctx, "tenantSetting.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -76,7 +75,7 @@ func (s *tenantSettingService) Get(ctx context.Context, tenantID int64) (*Tenant
 
 // GetRateLimitConfig retrieves the rate_limit_config JSONB section.
 func (s *tenantSettingService) GetRateLimitConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantSetting.getRateLimit")
+	_, span := tracer.Start(ctx, "tenantSetting.getRateLimit")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -92,7 +91,7 @@ func (s *tenantSettingService) GetRateLimitConfig(ctx context.Context, tenantID 
 
 // GetAuditConfig retrieves the audit_config JSONB section.
 func (s *tenantSettingService) GetAuditConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantSetting.getAudit")
+	_, span := tracer.Start(ctx, "tenantSetting.getAudit")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -108,7 +107,7 @@ func (s *tenantSettingService) GetAuditConfig(ctx context.Context, tenantID int6
 
 // GetMaintenanceConfig retrieves the maintenance_config JSONB section.
 func (s *tenantSettingService) GetMaintenanceConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantSetting.getMaintenance")
+	_, span := tracer.Start(ctx, "tenantSetting.getMaintenance")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -138,7 +137,7 @@ func (s *tenantSettingService) UpdateMaintenanceConfig(ctx context.Context, tena
 }
 
 func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64, configType string, config map[string]any) (*TenantSettingServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantSetting.update."+configType)
+	_, span := tracer.Start(ctx, "tenantSetting.update."+configType)
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 

@@ -17,7 +17,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -33,7 +32,7 @@ import (
 // The consumed refresh token's JTI is added to the denylist so it cannot be
 // replayed — refresh tokens are single-use (rotation).
 func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, sessionID string) (*LoginResponseDTO, error) {
-	ctx, span := otel.Tracer("service").Start(ctx, "login.refresh_token")
+	ctx, span := tracer.Start(ctx, "login.refresh_token")
 	defer span.End()
 
 	if strings.TrimSpace(refreshToken) == "" {

@@ -7,7 +7,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -44,7 +43,7 @@ func NewOAuthConsentService(
 
 // ListGrants implements OAuthConsentService.
 func (s *oauthConsentService) ListGrants(ctx context.Context, userID int64) ([]OAuthConsentGrantResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_consent.list_grants")
+	_, span := tracer.Start(ctx, "oauth_consent.list_grants")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -80,7 +79,7 @@ func (s *oauthConsentService) ListGrants(ctx context.Context, userID int64) ([]O
 
 // RevokeGrant implements OAuthConsentService.
 func (s *oauthConsentService) RevokeGrant(ctx context.Context, grantUUID uuid.UUID, userID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_consent.revoke_grant")
+	ctx, span := tracer.Start(ctx, "oauth_consent.revoke_grant")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("consent.grant_uuid", grantUUID.String()),

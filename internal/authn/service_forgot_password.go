@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -73,7 +72,7 @@ func NewForgotPasswordService(
 }
 
 func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, email string, clientID, tenantID *string, isInternal bool) (*ForgotPasswordResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "forgotPassword.sendResetEmail")
+	ctx, span := tracer.Start(ctx, "forgotPassword.sendResetEmail")
 	defer span.End()
 
 	// Pad every exit — including the error returns below — to a common floor so

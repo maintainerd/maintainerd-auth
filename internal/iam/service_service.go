@@ -11,7 +11,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -127,7 +126,7 @@ func SetServiceUserRepository(svc ServiceService, users UserRepository) {
 }
 
 func (s *serviceService) Get(ctx context.Context, filter ServiceServiceGetFilter) (*ServiceServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "list")
+	_, span := tracer.Start(ctx, "list")
 	defer span.End()
 
 	serviceFilter := ServiceRepositoryGetFilter{
@@ -183,7 +182,7 @@ func (s *serviceService) Get(ctx context.Context, filter ServiceServiceGetFilter
 }
 
 func (s *serviceService) GetByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*ServiceServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "getByUUID")
+	_, span := tracer.Start(ctx, "getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -203,7 +202,7 @@ func (s *serviceService) GetByUUID(ctx context.Context, serviceUUID uuid.UUID, t
 }
 
 func (s *serviceService) Create(ctx context.Context, name string, displayName string, description string, version string, isSystem bool, status string, tenantID int64) (*ServiceServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "create")
+	ctx, span := tracer.Start(ctx, "create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -262,7 +261,7 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 }
 
 func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, name string, displayName string, description string, version string, isSystem bool, status string) (*ServiceServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "update")
+	ctx, span := tracer.Start(ctx, "update")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -335,7 +334,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 }
 
 func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, status string) (*ServiceServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "setStatus")
+	ctx, span := tracer.Start(ctx, "setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -389,7 +388,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 }
 
 func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*ServiceServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "delete")
+	ctx, span := tracer.Start(ctx, "delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -532,7 +531,7 @@ func (s *serviceService) toServiceServiceDataResult(service *Service, tenantID i
 }
 
 func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "assignPolicy")
+	ctx, span := tracer.Start(ctx, "assignPolicy")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -624,7 +623,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 }
 
 func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "removePolicy")
+	ctx, span := tracer.Start(ctx, "removePolicy")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 

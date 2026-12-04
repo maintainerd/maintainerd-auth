@@ -17,7 +17,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -89,7 +88,7 @@ func NewOAuthRegisterService(
 
 // Register implements OAuthRegisterService.
 func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegistrationRequestDTO, tenantID int64) (*OAuthClientRegistrationResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_register.register")
+	ctx, span := tracer.Start(ctx, "oauth_register.register")
 	defer span.End()
 
 	// The tenant is the authenticated caller's, never a default. Falling back to
@@ -332,7 +331,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 
 // Read implements OAuthRegisterService (RFC 7592 §2.1).
 func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string, tenantID int64) (*OAuthClientRegistrationResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_register.read")
+	_, span := tracer.Start(ctx, "oauth_register.read")
 	defer span.End()
 
 	if tenantID <= 0 {

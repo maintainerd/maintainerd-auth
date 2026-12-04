@@ -22,7 +22,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -288,7 +287,7 @@ func (s *userService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (
 }
 
 func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*UserServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.list")
+	_, span := tracer.Start(ctx, "user.list")
 	defer span.End()
 
 	// Convert role UUID to ID if provided
@@ -362,7 +361,7 @@ func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*Us
 }
 
 func (s *userService) GetByUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.getByUUID")
+	_, span := tracer.Start(ctx, "user.getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -386,7 +385,7 @@ func (s *userService) GetByUUID(ctx context.Context, userUUID uuid.UUID, tenantI
 }
 
 func (s *userService) Create(ctx context.Context, username string, email *string, phone *string, password string, status string, metadata datatypes.JSON, tenantUUID string, creatorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.create")
+	ctx, span := tracer.Start(ctx, "user.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.username", username))
 	// The admin and gRPC create paths apply the same username rule as
@@ -599,7 +598,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 }
 
 func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID int64, username string, email *string, phone *string, status string, metadata datatypes.JSON, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.update")
+	ctx, span := tracer.Start(ctx, "user.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -871,7 +870,7 @@ func (s *userService) notifyEmailReplacedByAdmin(ctx context.Context, user *User
 }
 
 func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.setStatus")
+	ctx, span := tracer.Start(ctx, "user.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID), attribute.String("user.status", status))
 
@@ -954,7 +953,7 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 }
 
 func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.verifyEmail")
+	ctx, span := tracer.Start(ctx, "user.verifyEmail")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -996,7 +995,7 @@ func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenan
 }
 
 func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.verifyPhone")
+	ctx, span := tracer.Start(ctx, "user.verifyPhone")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -1040,7 +1039,7 @@ func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenan
 }
 
 func (s *userService) CompleteAccount(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.completeAccount")
+	ctx, span := tracer.Start(ctx, "user.completeAccount")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -1073,7 +1072,7 @@ func (s *userService) CompleteAccount(ctx context.Context, userUUID uuid.UUID, t
 }
 
 func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64, deleterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.delete")
+	ctx, span := tracer.Start(ctx, "user.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -1202,7 +1201,7 @@ func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tena
 //     PII) and are immutable (BEFORE UPDATE triggers raise). They are left as-is;
 //     the referenced user row is already scrubbed, so no PII is reachable.
 func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "user.anonymize")
+	ctx, span := tracer.Start(ctx, "user.anonymize")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -1516,7 +1515,7 @@ func assertCanManageUser(repo UserRepository, actor *User, target *User, tenantI
 }
 
 func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, roleUUIDs []uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.assignRoles")
+	ctx, span := tracer.Start(ctx, "user.assignRoles")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -1627,7 +1626,7 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 }
 
 func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUUID uuid.UUID) (*UserServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.removeRole")
+	ctx, span := tracer.Start(ctx, "user.removeRole")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -1817,7 +1816,7 @@ func toUserServiceDataResult(user *User) *UserServiceDataResult {
 }
 
 func (s *userService) GetUserRoles(ctx context.Context, userUUID uuid.UUID, tenantID int64, filter GetUserRolesFilter) ([]RoleServiceDataResult, int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.getUserRoles")
+	_, span := tracer.Start(ctx, "user.getUserRoles")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
@@ -1855,7 +1854,7 @@ func (s *userService) GetUserRoles(ctx context.Context, userUUID uuid.UUID, tena
 // GetUserSessions returns the active sessions for a user (admin view). The user
 // must belong to the requesting tenant.
 func (s *userService) GetUserSessions(ctx context.Context, userUUID uuid.UUID, tenantID int64) ([]*SessionDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.getUserSessions")
+	_, span := tracer.Start(ctx, "user.getUserSessions")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
@@ -1897,7 +1896,7 @@ func (s *userService) GetUserSessions(ctx context.Context, userUUID uuid.UUID, t
 // RevokeUserSession revokes a single active session for a user (admin action).
 // The user must belong to the requesting tenant; revoke is idempotent.
 func (s *userService) RevokeUserSession(ctx context.Context, userUUID uuid.UUID, tenantID int64, sessionUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "user.revokeUserSession")
+	_, span := tracer.Start(ctx, "user.revokeUserSession")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
@@ -1925,7 +1924,7 @@ func (s *userService) RevokeUserSession(ctx context.Context, userUUID uuid.UUID,
 // force global sign-out). The user must belong to the requesting tenant; the
 // operation is idempotent.
 func (s *userService) RevokeAllUserSessions(ctx context.Context, userUUID uuid.UUID, tenantID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "user.revokeAllUserSessions")
+	_, span := tracer.Start(ctx, "user.revokeAllUserSessions")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
@@ -1950,7 +1949,7 @@ func (s *userService) RevokeAllUserSessions(ctx context.Context, userUUID uuid.U
 }
 
 func (s *userService) GetUserIdentities(ctx context.Context, userUUID uuid.UUID, tenantID int64, filter GetUserIdentitiesFilter) ([]UserIdentityServiceDataResult, int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.getUserIdentities")
+	_, span := tracer.Start(ctx, "user.getUserIdentities")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
@@ -2068,7 +2067,7 @@ type MembershipCandidateDTO struct {
 // The system tenant is resolved server-side rather than taken as a parameter,
 // so this cannot be pointed at an arbitrary tenant.
 func (s *userService) ListMembershipCandidates(ctx context.Context, search *string, page, limit int) ([]MembershipCandidateDTO, int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.listMembershipCandidates")
+	ctx, span := tracer.Start(ctx, "user.listMembershipCandidates")
 	defer span.End()
 
 	systemTenant, err := s.tenantRepo.FindSystem()
@@ -2117,7 +2116,7 @@ func (s *userService) FindClientByIdentifier(_ context.Context, identifier strin
 }
 
 func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "user.forcePasswordChange")
+	_, span := tracer.Start(ctx, "user.forcePasswordChange")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
@@ -2168,7 +2167,7 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 // temporary=true marks the credential as one-time — the user is forced to
 // choose their own on next login and the temp-password expiry clock starts.
 func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenantID int64, newPassword string, temporary bool, actorUserUUID uuid.UUID) error {
-	ctx, span := otel.Tracer("service").Start(ctx, "user.setPassword")
+	ctx, span := tracer.Start(ctx, "user.setPassword")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID), attribute.Bool("password.temporary", temporary))
 
@@ -2314,7 +2313,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 // non-deleted provider OF THIS TENANT, so this cannot be used to attach an
 // identity from a provider the tenant does not own.
 func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID, tenantID int64, providerUUID uuid.UUID, sub string, actorUserUUID uuid.UUID) (*UserIdentityServiceDataResult, error) {
-	ctx, span := otel.Tracer("service").Start(ctx, "user.adminLinkIdentity")
+	ctx, span := tracer.Start(ctx, "user.adminLinkIdentity")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -2456,7 +2455,7 @@ func isAuthenticatable(user *User) bool {
 // identifier. This satisfies the middleware.UserContextProvider interface so
 // the middleware can be wired without a direct repository dependency.
 func (s *userService) FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*User, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.findBySubAndClientID")
+	_, span := tracer.Start(ctx, "user.findBySubAndClientID")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.sub", sub), attribute.String("client.id", clientID))
 
@@ -2499,7 +2498,7 @@ func (s *userService) FindByUserID(ctx context.Context, userID int64) (*User, er
 }
 
 func (s *userService) GetUserMFA(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserMFAResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.getMFA")
+	ctx, span := tracer.Start(ctx, "user.getMFA")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -2691,7 +2690,7 @@ func (s *userService) isSMSVerified(ctx context.Context, userID int64) bool {
 }
 
 func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID, targetTenantID int64) (int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "user.ensureInTenant")
+	ctx, span := tracer.Start(ctx, "user.ensureInTenant")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("target.tenant.id", targetTenantID))
 
@@ -2832,7 +2831,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 }
 
 func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, tenantID int64, roleName string) error {
-	_, span := otel.Tracer("service").Start(ctx, "user.grantRoleByName")
+	ctx, span := tracer.Start(ctx, "user.grantRoleByName")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID), attribute.String("role.name", roleName))
 

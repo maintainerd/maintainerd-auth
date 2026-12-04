@@ -15,7 +15,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
@@ -87,7 +86,7 @@ func (s *magicLinkService) SendMagicLink(ctx context.Context, emailAddr string, 
 }
 
 func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, clientID, tenantID *string, isInternal bool) (*SendMagicLinkResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "magicLink.send")
+	ctx, span := tracer.Start(ctx, "magicLink.send")
 	defer span.End()
 	// Same timing floor as forgot password: an unknown address must not answer
 	// faster than a known one (AUN-006).
@@ -202,7 +201,7 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 }
 
 func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string, clientID, tenantID *string) (*LoginResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "magicLink.login")
+	ctx, span := tracer.Start(ctx, "magicLink.login")
 	defer func() { span.End() }()
 	startTime := time.Now()
 

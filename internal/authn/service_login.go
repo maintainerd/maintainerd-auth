@@ -22,7 +22,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -255,7 +254,7 @@ func (s *loginService) EnforcePhoneVerification(_ context.Context, user *User, t
 // clientID and tenantID are optional (pointer params).  Priority: clientID > tenantID > system default.
 // Used by external applications on port 8081.
 func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, password string, clientID, tenantID *string) (result *LoginResponseDTO, err error) {
-	_, span := otel.Tracer("service").Start(ctx, "login.public")
+	ctx, span := tracer.Start(ctx, "login.public")
 	defer func() {
 		if err != nil {
 			span.RecordError(err)
@@ -490,7 +489,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 // fallback is intentionally forbidden because email addresses are unique only
 // inside a tenant.
 func (s *loginService) GetUserByEmail(ctx context.Context, email string, tenantID int64) (*User, error) {
-	_, span := otel.Tracer("service").Start(ctx, "login.getUserByEmail")
+	_, span := tracer.Start(ctx, "login.getUserByEmail")
 	defer span.End()
 	if tenantID <= 0 {
 		return nil, apperror.NewValidation("tenant_id is required")
@@ -536,7 +535,7 @@ func logoutTokenClaims(accessToken string) jwtlib.MapClaims {
 }
 
 func (s *loginService) Logout(ctx context.Context, accessToken string) error {
-	_, span := otel.Tracer("service").Start(ctx, "login.logout")
+	ctx, span := tracer.Start(ctx, "login.logout")
 	defer span.End()
 
 	if accessToken == "" || s.sessionService == nil {

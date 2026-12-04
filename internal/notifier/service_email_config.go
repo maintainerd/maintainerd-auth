@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -81,7 +80,7 @@ func toEmailConfigServiceDataResult(ec *EmailConfig) *EmailConfigServiceDataResu
 // Get retrieves the email config for a tenant, returning not-found if none
 // exists.
 func (s *emailConfigService) Get(ctx context.Context, tenantID int64) (*EmailConfigServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailConfig.get")
+	_, span := tracer.Start(ctx, "emailConfig.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -105,7 +104,7 @@ func (s *emailConfigService) Get(ctx context.Context, tenantID int64) (*EmailCon
 // GetStatus reports whether email delivery is configured well enough to send:
 // a record exists, is active, has a sender address, and has the SMTP host.
 func (s *emailConfigService) GetStatus(ctx context.Context, tenantID int64) (*ConfigStatusResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailConfig.getStatus")
+	_, span := tracer.Start(ctx, "emailConfig.getStatus")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -133,7 +132,7 @@ func (s *emailConfigService) GetStatus(ctx context.Context, tenantID int64) (*Co
 // Update upserts the email config for a tenant. The password field is only
 // written when a non-empty value is provided (preserves existing on blank).
 func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provider, host string, port int, username, password, fromAddress, fromName, replyTo, encryption, logoURL string, testMode *bool) (*EmailConfigServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "emailConfig.update")
+	_, span := tracer.Start(ctx, "emailConfig.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 

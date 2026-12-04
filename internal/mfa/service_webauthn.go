@@ -18,7 +18,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -136,7 +135,7 @@ func (u *webAuthnUser) WebAuthnCredentials() []webauthn.Credential { return u.cr
 // ──────────────────────────────────────────────────────────────────────────────
 
 func (s *webAuthnService) BeginRegistration(ctx context.Context, userID int64) (*protocol.CredentialCreation, error) {
-	_, span := otel.Tracer("service").Start(ctx, "webauthn.begin_registration")
+	ctx, span := tracer.Start(ctx, "webauthn.begin_registration")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -175,7 +174,7 @@ func (s *webAuthnService) BeginRegistration(ctx context.Context, userID int64) (
 }
 
 func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, credName string, response *protocol.ParsedCredentialCreationData) (*UserMFAWebAuthnCredential, error) {
-	_, span := otel.Tracer("service").Start(ctx, "webauthn.finish_registration")
+	ctx, span := tracer.Start(ctx, "webauthn.finish_registration")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -270,7 +269,7 @@ func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, 
 // ──────────────────────────────────────────────────────────────────────────────
 
 func (s *webAuthnService) BeginAuthentication(ctx context.Context, userID int64) (*protocol.CredentialAssertion, error) {
-	_, span := otel.Tracer("service").Start(ctx, "webauthn.begin_authentication")
+	ctx, span := tracer.Start(ctx, "webauthn.begin_authentication")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -308,7 +307,7 @@ func (s *webAuthnService) BeginAuthentication(ctx context.Context, userID int64)
 }
 
 func (s *webAuthnService) FinishAuthentication(ctx context.Context, userID int64, response *protocol.ParsedCredentialAssertionData) (*UserMFAWebAuthnCredential, error) {
-	_, span := otel.Tracer("service").Start(ctx, "webauthn.finish_authentication")
+	ctx, span := tracer.Start(ctx, "webauthn.finish_authentication")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -385,7 +384,7 @@ func (s *webAuthnService) FinishAuthentication(ctx context.Context, userID int64
 }
 
 func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDStr string, userID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "webauthn.delete_credential")
+	ctx, span := tracer.Start(ctx, "webauthn.delete_credential")
 	defer span.End()
 
 	creds, err := s.mfaWebAuthnCredRepo.FindByUserID(userID)

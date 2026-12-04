@@ -29,7 +29,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/oauth2"
@@ -351,7 +350,7 @@ func (s *federationService) ExchangeExternalToken(ctx context.Context, req Feder
 // token is an upstream access token, validated as one. clientAuthenticated: the
 // OAuth token endpoint already authenticated req.ClientID with its own method.
 func (s *federationService) exchangeExternalToken(ctx context.Context, req FederationTokenRequestDTO, accessToken, clientAuthenticated bool) (*LoginResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "federation.exchange_external_token")
+	ctx, span := tracer.Start(ctx, "federation.exchange_external_token")
 	defer span.End()
 	span.SetAttributes(attribute.String("provider_identifier", req.ProviderIdentifier))
 
@@ -579,7 +578,7 @@ func resolveTokenEndpoint(ctx context.Context, issuer string, cfg OIDCProviderCo
 // Identity linking / unlinking
 
 func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "federation.link_identity")
+	ctx, span := tracer.Start(ctx, "federation.link_identity")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("user.id", userID),
@@ -749,7 +748,7 @@ func (s *federationService) linkOAuth2OnlyIdentity(ctx context.Context, userID i
 }
 
 func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, identityUUIDStr string) error {
-	_, span := otel.Tracer("service").Start(ctx, "federation.unlink_identity")
+	ctx, span := tracer.Start(ctx, "federation.unlink_identity")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("user.id", userID),
@@ -847,7 +846,7 @@ func (s *federationService) refuseLastSignInMethod(userID int64, identities []Us
 }
 
 func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID int64, actorUserID int64, userUUID uuid.UUID, identityUUID string) error {
-	_, span := otel.Tracer("service").Start(ctx, "federation.admin_unlink_identity")
+	ctx, span := tracer.Start(ctx, "federation.admin_unlink_identity")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", tenantID),
@@ -944,7 +943,7 @@ func (s *federationService) GetUserIdentities(ctx context.Context, userID int64)
 // usable (connected to the calling client); otherwise the tenant default is
 // returned, so login is never routed into a provider that will refuse (IDP-032).
 func (s *federationService) homeRealmDiscovery(ctx context.Context, tenantID int64, email string, usable func(*IdentityProvider) bool) (*HRDResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "federation.hrd")
+	_, span := tracer.Start(ctx, "federation.hrd")
 	defer span.End()
 
 	domain := emailDomain(email)

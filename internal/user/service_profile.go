@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -210,7 +209,7 @@ func (s *profileService) CreateOrUpdateProfile(
 	profileURL *string,
 	metadata map[string]any,
 ) (*ProfileServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "profile.createOrUpdate")
+	ctx, span := tracer.Start(ctx, "profile.createOrUpdate")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 	var updatedProfile *Profile
@@ -293,7 +292,7 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 	profileURL *string,
 	metadata map[string]any,
 ) (*ProfileServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "profile.createOrUpdateSpecific")
+	ctx, span := tracer.Start(ctx, "profile.createOrUpdateSpecific")
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 	var updatedProfile *Profile
@@ -376,7 +375,7 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 }
 
 func (s *profileService) GetByUUID(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "profile.get")
+	_, span := tracer.Start(ctx, "profile.get")
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 	// Find user by UUID to get userID
@@ -408,7 +407,7 @@ func (s *profileService) GetByUUID(ctx context.Context, profileUUID uuid.UUID, u
 }
 
 func (s *profileService) GetByUserUUID(ctx context.Context, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "profile.getByUser")
+	_, span := tracer.Start(ctx, "profile.getByUser")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
@@ -440,7 +439,7 @@ func (s *profileService) GetAll(
 	page, limit int,
 	sortBy, sortOrder string,
 ) (*ProfileServiceListResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "profile.list")
+	_, span := tracer.Start(ctx, "profile.list")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
@@ -492,7 +491,7 @@ func (s *profileService) GetAll(
 }
 
 func (s *profileService) DeleteByUUID(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "profile.delete")
+	ctx, span := tracer.Start(ctx, "profile.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 
@@ -600,7 +599,7 @@ func toProfileServiceDataResult(profile *Profile) *ProfileServiceDataResult {
 }
 
 func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "profile.set_default")
+	ctx, span := tracer.Start(ctx, "profile.set_default")
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 

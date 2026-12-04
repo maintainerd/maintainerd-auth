@@ -44,7 +44,7 @@ func newSMTPProvider(cfg ProviderConfig) Provider {
 }
 
 func (p *smtpProvider) Send(ctx context.Context, params SendParams) error {
-	_, span := otel.Tracer("email").Start(ctx, "smtp.send")
+	ctx, span := otel.Tracer("email").Start(ctx, "smtp.send")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("smtp.host", p.host),

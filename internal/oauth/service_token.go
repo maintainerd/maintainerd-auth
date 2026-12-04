@@ -21,7 +21,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -127,7 +126,7 @@ func NewOAuthTokenService(
 
 // Exchange implements OAuthTokenService.
 func (s *oauthTokenService) Exchange(ctx context.Context, req OAuthTokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_token.exchange")
+	ctx, span := tracer.Start(ctx, "oauth_token.exchange")
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.grant_type", req.GrantType))
 
@@ -146,7 +145,7 @@ func (s *oauthTokenService) Exchange(ctx context.Context, req OAuthTokenRequestD
 
 // exchangeAuthorizationCode handles the authorization_code grant (RFC 6749 §4.1.3).
 func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req OAuthTokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_token.exchange_authorization_code")
+	ctx, span := tracer.Start(ctx, "oauth_token.exchange_authorization_code")
 	defer span.End()
 
 	if req.Code == "" {
@@ -383,7 +382,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 
 // exchangeRefreshToken handles the refresh_token grant (RFC 6749 §6).
 func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthTokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_token.exchange_refresh_token")
+	ctx, span := tracer.Start(ctx, "oauth_token.exchange_refresh_token")
 	defer span.End()
 
 	if req.RefreshToken == "" {
@@ -646,7 +645,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 
 // exchangeClientCredentials handles the client_credentials grant (RFC 6749 §4.4).
 func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req OAuthTokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResult, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_token.exchange_client_credentials")
+	ctx, span := tracer.Start(ctx, "oauth_token.exchange_client_credentials")
 	defer span.End()
 
 	// Authenticate the client.
@@ -764,7 +763,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 
 // Revoke implements OAuthTokenService.
 func (s *oauthTokenService) Revoke(ctx context.Context, req OAuthRevokeRequestDTO, creds OAuthClientCredentials) *apperror.OAuthError {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_token.revoke")
+	ctx, span := tracer.Start(ctx, "oauth_token.revoke")
 	defer span.End()
 
 	// Authenticate the client.
@@ -878,7 +877,7 @@ func tokenRemainingTTL(expClaim any) time.Duration {
 
 // Introspect implements OAuthTokenService.
 func (s *oauthTokenService) Introspect(ctx context.Context, req OAuthIntrospectRequestDTO, creds OAuthClientCredentials) (*OAuthIntrospectResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_token.introspect")
+	ctx, span := tracer.Start(ctx, "oauth_token.introspect")
 	defer span.End()
 
 	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
@@ -903,7 +902,7 @@ func (s *oauthTokenService) IntrospectAsClient(ctx context.Context, req OAuthInt
 }
 
 func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospectRequestDTO, client *Client) (*OAuthIntrospectResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_token.introspect_for")
+	ctx, span := tracer.Start(ctx, "oauth_token.introspect_for")
 	defer span.End()
 
 	// Access tokens only: an ID token is a receipt handed to relying parties,

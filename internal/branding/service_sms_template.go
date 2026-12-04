@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -53,7 +52,7 @@ func NewSMSTemplateService(smsTemplateRepo SMSTemplateRepository) SMSTemplateSer
 }
 
 func (s *smsTemplateService) GetAll(ctx context.Context, tenantID int64, name *string, status []string, isDefault, isSystem *bool, page, limit int, sortBy, sortOrder string) (*SMSTemplateServiceListResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsTemplate.list")
+	_, span := tracer.Start(ctx, "smsTemplate.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -92,7 +91,7 @@ func (s *smsTemplateService) GetAll(ctx context.Context, tenantID int64, name *s
 }
 
 func (s *smsTemplateService) GetByUUID(ctx context.Context, smsTemplateUUID uuid.UUID, tenantID int64) (*SMSTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsTemplate.getByUUID")
+	_, span := tracer.Start(ctx, "smsTemplate.getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -114,7 +113,7 @@ func (s *smsTemplateService) GetByUUID(ctx context.Context, smsTemplateUUID uuid
 }
 
 func (s *smsTemplateService) Create(ctx context.Context, tenantID int64, name string, description *string, message string, status string) (*SMSTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsTemplate.create")
+	_, span := tracer.Start(ctx, "smsTemplate.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -141,7 +140,7 @@ func (s *smsTemplateService) Create(ctx context.Context, tenantID int64, name st
 }
 
 func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UUID, tenantID int64, description *string, message string, status string) (*SMSTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsTemplate.update")
+	_, span := tracer.Start(ctx, "smsTemplate.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -181,7 +180,7 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 }
 
 func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID uuid.UUID, tenantID int64, status string) (*SMSTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsTemplate.updateStatus")
+	_, span := tracer.Start(ctx, "smsTemplate.updateStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -220,7 +219,7 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 }
 
 func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UUID, tenantID int64) (*SMSTemplateServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "smsTemplate.delete")
+	_, span := tracer.Start(ctx, "smsTemplate.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 

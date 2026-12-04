@@ -15,7 +15,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -85,7 +84,7 @@ func NewOAuthTokenExchangeService(
 
 // Exchange implements OAuthTokenExchangeService.
 func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthTokenExchangeRequestDTO, creds OAuthClientCredentials) (*OAuthTokenExchangeResponseDTO, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_token_exchange.exchange")
+	ctx, span := tracer.Start(ctx, "oauth_token_exchange.exchange")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("oauth.client_id", creds.ClientID),

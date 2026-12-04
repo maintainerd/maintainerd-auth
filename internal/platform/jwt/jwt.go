@@ -1246,7 +1246,7 @@ func validateToken(ctx context.Context, tokenString string, parserOpts ...jwtlib
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	_, span := otel.Tracer("jwt").Start(ctx, "jwt.validate_token")
+	ctx, span := otel.Tracer("jwt").Start(ctx, "jwt.validate_token")
 	defer span.End()
 
 	if !defaultKeyStore.hasPublicKey() {

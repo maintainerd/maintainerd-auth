@@ -14,7 +14,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -67,7 +66,7 @@ func SetBrokerAccountLinkVerifier(v AccountLinkVerifier) {
 
 // HandleCallback implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthorizeRequestDTO) (*OAuthAuthorizeResult, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.start_broker")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.start_broker")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("oauth.client_id", req.ClientID),
@@ -361,7 +360,7 @@ func CanonicalUpstreamErrorMessage(code string) string {
 
 // HandleCallback implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifier, code, state string) (string, string, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.handle_broker_callback")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.handle_broker_callback")
 	defer span.End()
 
 	state = strings.TrimSpace(state)
@@ -633,7 +632,7 @@ func (s *oauthAuthorizeService) brokerNeedsConsent(client *Client, userID int64,
 
 // BrokerResume implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResumeRequestDTO, userID, authTenantID int64) (*BrokerResumeResult, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.broker_resume")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.broker_resume")
 	defer span.End()
 
 	if brokerAccountLinkVerifier == nil {

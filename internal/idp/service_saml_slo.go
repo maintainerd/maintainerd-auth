@@ -2,10 +2,11 @@ package idp
 
 import (
 	"context"
-	"github.com/google/uuid"
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/google/uuid"
 
 	crewsaml "github.com/crewjam/saml"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -15,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -38,7 +38,7 @@ const samlLogoutRevokeReason = "logout"
 // to the IdP: if the user never comes back from the IdP (closed tab, IdP error),
 // the sessions here must already be gone.
 func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogoutInitiateInput) (*SAMLLogoutInitiateResult, error) {
-	ctx, span := otel.Tracer("service").Start(ctx, "federation.initiate_saml_logout")
+	ctx, span := tracer.Start(ctx, "federation.initiate_saml_logout")
 	defer span.End()
 	span.SetAttributes(attribute.String("provider_identifier", in.ProviderIdentifier))
 
@@ -245,7 +245,7 @@ func (s *federationService) revokeSAMLLogoutSessions(ctx context.Context, userID
 // (see readSAMLLogoutMessage) — the endpoint is unauthenticated by protocol
 // design, so the signature is the whole trust decision.
 func (s *federationService) HandleSAMLSingleLogout(ctx context.Context, r *http.Request, providerIdentifier string) (*SAMLSingleLogoutResult, error) {
-	ctx, span := otel.Tracer("service").Start(ctx, "federation.saml_single_logout")
+	ctx, span := tracer.Start(ctx, "federation.saml_single_logout")
 	defer span.End()
 	span.SetAttributes(attribute.String("provider_identifier", providerIdentifier))
 

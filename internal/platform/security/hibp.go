@@ -30,7 +30,7 @@ func CheckHIBPPassword(ctx context.Context, password []byte) bool {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	_, span := otel.Tracer("security").Start(ctx, "security.hibp_check")
+	ctx, span := otel.Tracer("security").Start(ctx, "security.hibp_check")
 	defer span.End()
 
 	sum := sha1.Sum(password) // #nosec G401 -- HIBP API requires SHA-1 nosemgrep

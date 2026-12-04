@@ -8,7 +8,6 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -87,7 +86,7 @@ func NewAccountLinkRequestService(repo AccountLinkRequestRepository, userRepo Us
 
 // Initiate implements AccountLinkRequestService.
 func (s *accountLinkRequestService) Initiate(ctx context.Context, in InitiateAccountLinkInput) (*AccountLinkRequest, error) {
-	_, span := otel.Tracer("service").Start(ctx, "accountLink.initiate")
+	_, span := tracer.Start(ctx, "accountLink.initiate")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", in.TenantID), attribute.Int64("user.id", in.ExistingUserID))
 
@@ -179,7 +178,7 @@ func (s *accountLinkRequestService) Describe(_ context.Context, token, browserBi
 
 // Confirm implements AccountLinkRequestService.
 func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserBinding string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "accountLink.confirm")
+	_, span := tracer.Start(ctx, "accountLink.confirm")
 	defer span.End()
 
 	req, err := s.repo.FindByToken(token)
@@ -269,7 +268,7 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 
 // ExpireStale implements AccountLinkRequestService.
 func (s *accountLinkRequestService) ExpireStale(ctx context.Context) (int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "accountLink.expireStale")
+	_, span := tracer.Start(ctx, "accountLink.expireStale")
 	defer span.End()
 	return s.repo.ExpireStale(time.Now())
 }

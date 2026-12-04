@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -173,7 +172,7 @@ func NewIdentityProviderService(
 }
 
 func (s *identityProviderService) Get(ctx context.Context, filter IdentityProviderServiceGetFilter) (*IdentityProviderServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "identityProvider.list")
+	_, span := tracer.Start(ctx, "identityProvider.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
@@ -218,7 +217,7 @@ func (s *identityProviderService) Get(ctx context.Context, filter IdentityProvid
 }
 
 func (s *identityProviderService) GetByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64) (*IdentityProviderServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "identityProvider.get")
+	_, span := tracer.Start(ctx, "identityProvider.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("idp.uuid", idpUUID.String()),
@@ -246,7 +245,7 @@ func (s *identityProviderService) GetByUUID(ctx context.Context, idpUUID uuid.UU
 }
 
 func (s *identityProviderService) Create(ctx context.Context, in IdentityProviderCreateInput) (*IdentityProviderServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "identityProvider.create")
+	ctx, span := tracer.Start(ctx, "identityProvider.create")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", in.TenantID),
@@ -390,7 +389,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 }
 
 func (s *identityProviderService) Update(ctx context.Context, in IdentityProviderUpdateInput) (*IdentityProviderServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "identityProvider.update")
+	ctx, span := tracer.Start(ctx, "identityProvider.update")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("idp.uuid", in.IdpUUID.String()),
@@ -534,7 +533,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 }
 
 func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID uuid.UUID, status string, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "identityProvider.setStatus")
+	ctx, span := tracer.Start(ctx, "identityProvider.setStatus")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("idp.uuid", idpUUID.String()),
@@ -617,7 +616,7 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 }
 
 func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "identityProvider.delete")
+	ctx, span := tracer.Start(ctx, "identityProvider.delete")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("idp.uuid", idpUUID.String()),

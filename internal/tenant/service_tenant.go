@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -110,7 +109,7 @@ func NewTenantService(tenantRepo TenantRepository, uow UnitOfWork, eventService 
 }
 
 func (s *tenantService) Get(ctx context.Context, filter TenantServiceGetFilter) (*TenantServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenant.list")
+	_, span := tracer.Start(ctx, "tenant.list")
 	defer span.End()
 
 	tenantFilter := TenantRepositoryGetFilter(filter)
@@ -138,7 +137,7 @@ func (s *tenantService) Get(ctx context.Context, filter TenantServiceGetFilter) 
 }
 
 func (s *tenantService) GetByUUID(ctx context.Context, tenantUUID uuid.UUID) (*TenantServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenant.getByUUID")
+	_, span := tracer.Start(ctx, "tenant.getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))
 
@@ -158,7 +157,7 @@ func (s *tenantService) GetByUUID(ctx context.Context, tenantUUID uuid.UUID) (*T
 // GetSystem returns the unique system tenant (is_system = true).
 // This is the root tenant used for no-client_id login and registration on port 8080.
 func (s *tenantService) GetSystem(ctx context.Context) (*TenantServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenant.getSystem")
+	_, span := tracer.Start(ctx, "tenant.getSystem")
 	defer span.End()
 
 	tenant, err := s.tenantRepo.FindSystem()
@@ -175,7 +174,7 @@ func (s *tenantService) GetSystem(ctx context.Context) (*TenantServiceDataResult
 }
 
 func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenant.getByName")
+	_, span := tracer.Start(ctx, "tenant.getByName")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.name", name))
 
@@ -193,7 +192,7 @@ func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServ
 }
 
 func (s *tenantService) Create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenant.create")
+	ctx, span := tracer.Start(ctx, "tenant.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.name", name))
 
@@ -279,7 +278,7 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 }
 
 func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenant.update")
+	ctx, span := tracer.Start(ctx, "tenant.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))
 
@@ -417,7 +416,7 @@ func refuseSystemTenantChange(t *Tenant, change string) error {
 }
 
 func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenant.setStatus")
+	ctx, span := tracer.Start(ctx, "tenant.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()), attribute.String("tenant.status", status))
 
@@ -471,7 +470,7 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 }
 
 func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, actorUserID int64) (*TenantServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenant.delete")
+	ctx, span := tracer.Start(ctx, "tenant.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))
 

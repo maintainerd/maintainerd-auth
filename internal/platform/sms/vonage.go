@@ -26,7 +26,7 @@ func newVonageProvider(cfg ProviderConfig) Provider {
 }
 
 func (p *vonageProvider) Send(ctx context.Context, to, body string) error {
-	_, span := otel.Tracer("sms").Start(ctx, "vonage.send")
+	ctx, span := otel.Tracer("sms").Start(ctx, "vonage.send")
 	defer span.End()
 
 	payload := map[string]string{

@@ -8,7 +8,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -98,7 +97,7 @@ func NewAPIService(
 }
 
 func (s *apiService) Get(ctx context.Context, filter APIServiceGetFilter) (*APIServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "api.list")
+	_, span := tracer.Start(ctx, "api.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
@@ -127,7 +126,7 @@ func (s *apiService) Get(ctx context.Context, filter APIServiceGetFilter) (*APIS
 }
 
 func (s *apiService) GetByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*APIServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "api.get")
+	_, span := tracer.Start(ctx, "api.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("api.uuid", apiUUID.String()),
@@ -150,7 +149,7 @@ func (s *apiService) GetByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID 
 }
 
 func (s *apiService) GetServiceIDByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (int64, error) {
-	_, span := otel.Tracer("service").Start(ctx, "api.getServiceID")
+	_, span := tracer.Start(ctx, "api.getServiceID")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()))
 
@@ -174,7 +173,7 @@ func (s *apiService) GetServiceIDByUUID(ctx context.Context, serviceUUID uuid.UU
 }
 
 func (s *apiService) Create(ctx context.Context, tenantID int64, name string, displayName string, description string, status string, isSystem bool, serviceUUID string, identifier string) (*APIServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "api.create")
+	ctx, span := tracer.Start(ctx, "api.create")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", tenantID),
@@ -273,7 +272,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 }
 
 func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int64, name string, displayName string, description string, status string, serviceUUID string, includePermissionsInToken *bool) (*APIServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "api.update")
+	ctx, span := tracer.Start(ctx, "api.update")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("api.uuid", apiUUID.String()),
@@ -381,7 +380,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 }
 
 func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64, status string) (*APIServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "api.setStatus")
+	ctx, span := tracer.Start(ctx, "api.setStatus")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("api.uuid", apiUUID.String()),
@@ -439,7 +438,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 }
 
 func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*APIServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "api.delete")
+	ctx, span := tracer.Start(ctx, "api.delete")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("api.uuid", apiUUID.String()),

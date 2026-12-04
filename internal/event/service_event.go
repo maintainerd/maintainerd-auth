@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -44,7 +43,7 @@ func NewEventService(
 // Emit writes a new integration event to the outbox inside the given transaction.
 // The write gate is checked first — if the gate is closed, nothing is written.
 func (s *eventService) Emit(ctx context.Context, tx *gorm.DB, event *IntegrationEvent) (*IntegrationEvent, error) {
-	_, span := otel.Tracer("service").Start(ctx, "event.emit")
+	ctx, span := tracer.Start(ctx, "event.emit")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("event.type", event.EventType),

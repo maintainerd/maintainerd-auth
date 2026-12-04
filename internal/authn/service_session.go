@@ -10,7 +10,6 @@ import (
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -66,7 +65,7 @@ func NewSessionService(sessionRepo UserSessionRepository, refreshRevoker ...Refr
 }
 
 func (s *sessionService) ListSessions(ctx context.Context, userID int64) ([]*SessionDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "session.list")
+	_, span := tracer.Start(ctx, "session.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -86,7 +85,7 @@ func (s *sessionService) ListSessions(ctx context.Context, userID int64) ([]*Ses
 }
 
 func (s *sessionService) RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
-	_, span := otel.Tracer("service").Start(ctx, "session.revoke")
+	_, span := tracer.Start(ctx, "session.revoke")
 	defer span.End()
 
 	sess, err := s.sessionRepo.FindActiveByUUID(userID, sessionUUID)
@@ -121,7 +120,7 @@ func (s *sessionService) RevokeSession(ctx context.Context, userID int64, sessio
 }
 
 func (s *sessionService) RevokeAllSessions(ctx context.Context, userID int64, reason string) error {
-	_, span := otel.Tracer("service").Start(ctx, "session.revokeAll")
+	_, span := tracer.Start(ctx, "session.revokeAll")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -178,7 +177,7 @@ func (s *sessionService) CreateSession(ctx context.Context, userID, tenantID int
 }
 
 func (s *sessionService) CreateSessionWithPolicy(ctx context.Context, userID, tenantID int64, ipAddress, userAgent string, policy secpolicy.EffectiveSessionPolicy, attrs SessionAttributes) (*UserSession, error) {
-	_, span := otel.Tracer("service").Start(ctx, "session.create")
+	_, span := tracer.Start(ctx, "session.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -234,7 +233,7 @@ func (s *sessionService) EnforceConcurrentLimit(ctx context.Context, userUUID uu
 }
 
 func (s *sessionService) EnforceConcurrentLimitWithPolicy(ctx context.Context, userUUID uuid.UUID, userID int64, policy secpolicy.EffectiveSessionPolicy) error {
-	_, span := otel.Tracer("service").Start(ctx, "session.enforceConcurrentLimit")
+	_, span := tracer.Start(ctx, "session.enforceConcurrentLimit")
 	defer span.End()
 
 	maxSessions := policy.MaxConcurrentSessions
@@ -291,7 +290,7 @@ func (s *sessionService) EnforceConcurrentLimitWithPolicy(ctx context.Context, u
 }
 
 func (s *sessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "session.validateAndTouch")
+	_, span := tracer.Start(ctx, "session.validateAndTouch")
 	defer span.End()
 
 	sess, err := s.sessionRepo.FindActiveByUUID(userID, sessionUUID)

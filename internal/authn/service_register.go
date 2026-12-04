@@ -17,7 +17,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -410,7 +409,7 @@ func (s *registerService) RegisterPublic(
 	tenantID *string,
 	registrationFlowName string,
 ) (*RegisterResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "register.public")
+	ctx, span := tracer.Start(ctx, "register.public")
 	defer span.End()
 	if clientID != nil {
 		span.SetAttributes(attribute.String("client.id", *clientID))
@@ -653,7 +652,7 @@ func (s *registerService) RegisterInvitePublic(
 	tenantID,
 	inviteToken string,
 ) (*RegisterResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "register.invitePublic")
+	ctx, span := tracer.Start(ctx, "register.invitePublic")
 	defer span.End()
 	span.SetAttributes(attribute.String("client.id", clientID))
 

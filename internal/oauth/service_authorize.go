@@ -19,7 +19,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -246,7 +245,7 @@ func wrongTenantHost(client *Client, redirectURI string) *apperror.OAuthError {
 
 // Authorize implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthorizeRequestDTO, userID int64, tenantID int64) (_ *OAuthAuthorizeResult, oerr *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.authorize")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.authorize")
 	defer span.End()
 	// Once client and redirect_uri are known good, errors go to the client
 	// (OAU-013); before that, they stay on the login page.
@@ -550,7 +549,7 @@ func (s *oauthAuthorizeService) sessionAuthTime(ctx context.Context, sessionID s
 
 // PrepareAuthorize implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) PrepareAuthorize(ctx context.Context, req OAuthAuthorizeRequestDTO) *apperror.OAuthError {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.prepare")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.prepare")
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", req.ClientID))
 
@@ -654,7 +653,7 @@ func isPublicOAuthSystemClientAllowed(client *Client) bool {
 
 // GetConsentChallenge implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challengeUUID uuid.UUID, userID int64) (*OAuthConsentChallengeResponseDTO, error) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.get_consent_challenge")
+	_, span := tracer.Start(ctx, "oauth_authorize.get_consent_challenge")
 	defer span.End()
 	span.SetAttributes(attribute.String("consent.challenge_uuid", challengeUUID.String()))
 
@@ -712,7 +711,7 @@ func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challen
 
 // HandleConsent implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAuthConsentDecisionDTO, userID int64) (*OAuthConsentDecisionResult, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.handle_consent")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.handle_consent")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("consent.challenge_id", decision.ChallengeID),
@@ -1124,7 +1123,7 @@ func splitScopes(scope string) []string {
 const authorizeRequestTTL = 10 * time.Minute
 
 func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req OAuthAuthorizeRequestDTO) (string, string, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.prepare_authorize_signup")
+	_, span := tracer.Start(ctx, "oauth_authorize.prepare_authorize_signup")
 	defer span.End()
 
 	client, err := s.resolveAuthorizeClient(req)
@@ -1200,7 +1199,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 }
 
 func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID string, bindingSecret string, userID int64, tenantID int64) (*OAuthAuthorizeResult, *apperror.OAuthError) {
-	_, span := otel.Tracer("service").Start(ctx, "oauth_authorize.continue_authorize")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.continue_authorize")
 	defer span.End()
 
 	requestUUID, err := uuid.Parse(requestID)

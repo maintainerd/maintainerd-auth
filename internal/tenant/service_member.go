@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -145,7 +144,7 @@ func NewTenantMemberService(tenantMemberRepo TenantMemberRepository, userRepo Us
 }
 
 func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID int64, role string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.create")
+	ctx, span := tracer.Start(ctx, "tenantMember.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.Int64("user.id", userID))
 
@@ -290,7 +289,7 @@ func validateMemberRole(role string) error {
 }
 
 func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int64, userUUID uuid.UUID, role string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.createByUserUUID")
+	ctx, span := tracer.Start(ctx, "tenantMember.createByUserUUID")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("user.uuid", userUUID.String()))
 
@@ -362,7 +361,7 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 }
 
 func (s *tenantMemberService) GetByUUID(ctx context.Context, tenantMemberUUID uuid.UUID) (*TenantMemberServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.getByUUID")
+	_, span := tracer.Start(ctx, "tenantMember.getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
 
@@ -379,7 +378,7 @@ func (s *tenantMemberService) GetByUUID(ctx context.Context, tenantMemberUUID uu
 }
 
 func (s *tenantMemberService) GetByTenantAndUser(ctx context.Context, tenantID int64, userID int64) (*TenantMemberServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.getByTenantAndUser")
+	_, span := tracer.Start(ctx, "tenantMember.getByTenantAndUser")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.Int64("user.id", userID))
 
@@ -396,7 +395,7 @@ func (s *tenantMemberService) GetByTenantAndUser(ctx context.Context, tenantID i
 }
 
 func (s *tenantMemberService) ListByTenant(ctx context.Context, filter TenantMemberServiceListFilter) (*TenantMemberServiceListResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.listByTenant")
+	_, span := tracer.Start(ctx, "tenantMember.listByTenant")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
@@ -430,7 +429,7 @@ func (s *tenantMemberService) ListByTenant(ctx context.Context, filter TenantMem
 }
 
 func (s *tenantMemberService) ListByUser(ctx context.Context, userID int64) ([]TenantMemberServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.listByUser")
+	_, span := tracer.Start(ctx, "tenantMember.listByUser")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -450,7 +449,7 @@ func (s *tenantMemberService) ListByUser(ctx context.Context, userID int64) ([]T
 }
 
 func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role, reason string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.updateRole")
+	ctx, span := tracer.Start(ctx, "tenantMember.updateRole")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
 
@@ -602,7 +601,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 }
 
 func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, actorUserID int64) error {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.delete")
+	ctx, span := tracer.Start(ctx, "tenantMember.delete")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
 
@@ -812,7 +811,7 @@ func (s *tenantMemberService) IsTenantOwner(_ context.Context, userID int64, ten
 
 // IsUserInTenant checks if a user is a member of the specified tenant
 func (s *tenantMemberService) IsUserInTenant(ctx context.Context, userID int64, tenantUUID uuid.UUID) (bool, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.isUserInTenant")
+	_, span := tracer.Start(ctx, "tenantMember.isUserInTenant")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID), attribute.String("tenant.uuid", tenantUUID.String()))
 
@@ -842,7 +841,7 @@ func (s *tenantMemberService) IsUserInTenant(ctx context.Context, userID int64, 
 // the same-tenant half of authorizeTenantManagement. Root IT reaches another
 // tenant only through the cross-tenant rule, never through this.
 func (s *tenantMemberService) CanManageTenant(ctx context.Context, userID int64, tenantUUID uuid.UUID) (bool, error) {
-	_, span := otel.Tracer("service").Start(ctx, "tenantMember.canManageTenant")
+	_, span := tracer.Start(ctx, "tenantMember.canManageTenant")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID), attribute.String("tenant.uuid", tenantUUID.String()))
 

@@ -15,7 +15,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -208,7 +207,7 @@ func NewPolicyService(
 }
 
 func (s *policyService) Get(ctx context.Context, filter PolicyServiceGetFilter) (*PolicyServiceGetResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "policy.list")
+	_, span := tracer.Start(ctx, "policy.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 	repoFilter := PolicyRepositoryGetFilter(filter)
@@ -245,7 +244,7 @@ func (s *policyService) Get(ctx context.Context, filter PolicyServiceGetFilter) 
 }
 
 func (s *policyService) GetByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64) (*PolicyServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "policy.get")
+	_, span := tracer.Start(ctx, "policy.get")
 	defer span.End()
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
@@ -272,7 +271,7 @@ func (s *policyService) GetByUUID(ctx context.Context, policyUUID uuid.UUID, ten
 }
 
 func (s *policyService) GetServicesByPolicyUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, filter PolicyServiceServicesFilter) (*PolicyServiceServicesResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "policy.getServices")
+	_, span := tracer.Start(ctx, "policy.getServices")
 	defer span.End()
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	// First check if policy exists and belongs to tenant. The returned policy must
@@ -350,7 +349,7 @@ func (s *policyService) GetServicesByPolicyUUID(ctx context.Context, policyUUID 
 }
 
 func (s *policyService) Create(ctx context.Context, tenantID int64, name string, description *string, document datatypes.JSON, version string, status string, isSystem bool) (*PolicyServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "policy.create")
+	ctx, span := tracer.Start(ctx, "policy.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 	var createdPolicy *Policy
@@ -427,7 +426,7 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 }
 
 func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenantID int64, name string, description *string, document datatypes.JSON, version string, status string, change PolicyChangeContext) (*PolicyServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "policy.update")
+	ctx, span := tracer.Start(ctx, "policy.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPolicy *Policy
@@ -619,7 +618,7 @@ func SetPolicyRoleAttachments(svc PolicyService, rolePolicies RolePolicyReposito
 }
 
 func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string, actorUserID *int64) (*PolicyServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "policy.setStatus")
+	ctx, span := tracer.Start(ctx, "policy.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPolicy *Policy
@@ -705,7 +704,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 }
 
 func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64) (*PolicyServiceDataResult, error) {
-	_, span := otel.Tracer("service").Start(ctx, "policy.delete")
+	ctx, span := tracer.Start(ctx, "policy.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var deletedPolicy *Policy

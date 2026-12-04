@@ -57,13 +57,13 @@ func (h *SubscriptionHandler) ListSubscriptions(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	ep, err := h.endpointRepo.FindByUUIDAndTenantID(epUUID, tenant.TenantID)
+	ep, err := h.endpointRepo.FindByUUIDAndTenantID(r.Context(), epUUID, tenant.TenantID)
 	if err != nil || ep == nil {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 		return
 	}
 
-	subs, err := h.endpointEventRepo.FindByEndpointID(ep.WebhookEndpointID)
+	subs, err := h.endpointEventRepo.FindByEndpointID(r.Context(), ep.WebhookEndpointID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to list subscriptions", err)
 		return
@@ -101,7 +101,7 @@ func (h *SubscriptionHandler) AddSubscription(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	ep, err := h.endpointRepo.FindByUUIDAndTenantID(epUUID, tenant.TenantID)
+	ep, err := h.endpointRepo.FindByUUIDAndTenantID(r.Context(), epUUID, tenant.TenantID)
 	if err != nil || ep == nil {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 		return
@@ -163,7 +163,7 @@ func (h *SubscriptionHandler) RemoveSubscription(w http.ResponseWriter, r *http.
 		return
 	}
 
-	ep, err := h.endpointRepo.FindByUUIDAndTenantID(epUUID, tenant.TenantID)
+	ep, err := h.endpointRepo.FindByUUIDAndTenantID(r.Context(), epUUID, tenant.TenantID)
 	if err != nil || ep == nil {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 		return
@@ -189,7 +189,7 @@ func (h *SubscriptionHandler) RemoveSubscription(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if err := h.endpointEventRepo.DeleteByEndpointIDAndEventTypeID(ep.WebhookEndpointID, et.EventTypeID); err != nil {
+	if err := h.endpointEventRepo.DeleteByEndpointIDAndEventTypeID(r.Context(), ep.WebhookEndpointID, et.EventTypeID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to remove subscription", err)
 		return
 	}

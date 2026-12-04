@@ -75,11 +75,11 @@ func toWebhookEndpointServiceDataResult(we *WebhookEndpoint) WebhookEndpointServ
 
 // GetAll retrieves a paginated list of webhook endpoints for a tenant.
 func (s *webhookEndpointService) GetAll(ctx context.Context, tenantID int64, status []string, url *string, page, limit int, sortBy, sortOrder string) (*WebhookEndpointServiceListResult, error) {
-	_, span := tracer.Start(ctx, "webhookEndpoint.list")
+	ctx, span := tracer.Start(ctx, "webhookEndpoint.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	result, err := s.webhookEndpointRepo.FindPaginated(WebhookEndpointRepositoryGetFilter{
+	result, err := s.webhookEndpointRepo.FindPaginated(ctx, WebhookEndpointRepositoryGetFilter{
 		TenantID:  &tenantID,
 		Status:    status,
 		URL:       url,
@@ -111,14 +111,14 @@ func (s *webhookEndpointService) GetAll(ctx context.Context, tenantID int64, sta
 
 // GetByUUID retrieves a single webhook endpoint by UUID, verifying tenant ownership.
 func (s *webhookEndpointService) GetByUUID(ctx context.Context, tenantID int64, webhookEndpointUUID uuid.UUID) (*WebhookEndpointServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "webhookEndpoint.get")
+	ctx, span := tracer.Start(ctx, "webhookEndpoint.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("webhook.uuid", webhookEndpointUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	ep, err := s.webhookEndpointRepo.FindByUUIDAndTenantID(webhookEndpointUUID, tenantID)
+	ep, err := s.webhookEndpointRepo.FindByUUIDAndTenantID(ctx, webhookEndpointUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get webhook endpoint failed")
@@ -195,7 +195,7 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	ep, err := s.webhookEndpointRepo.FindByUUIDAndTenantID(webhookEndpointUUID, tenantID)
+	ep, err := s.webhookEndpointRepo.FindByUUIDAndTenantID(ctx, webhookEndpointUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find webhook endpoint for update failed")
@@ -243,7 +243,7 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 		return nil, err
 	}
 	if reactivating {
-		if rErr := s.webhookEndpointRepo.ResetConsecutiveFailures(updated.WebhookEndpointID); rErr != nil {
+		if rErr := s.webhookEndpointRepo.ResetConsecutiveFailures(ctx, updated.WebhookEndpointID); rErr != nil {
 			span.RecordError(rErr)
 		}
 	}
@@ -262,7 +262,7 @@ func (s *webhookEndpointService) UpdateStatus(ctx context.Context, tenantID int6
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	ep, err := s.webhookEndpointRepo.FindByUUIDAndTenantID(webhookEndpointUUID, tenantID)
+	ep, err := s.webhookEndpointRepo.FindByUUIDAndTenantID(ctx, webhookEndpointUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find webhook endpoint for status update failed")
@@ -285,7 +285,7 @@ func (s *webhookEndpointService) UpdateStatus(ctx context.Context, tenantID int6
 	// Clear the failure counter on reactivation so a re-armed endpoint gets a
 	// clean slate instead of re-quarantining on the next failure.
 	if reactivating {
-		if rErr := s.webhookEndpointRepo.ResetConsecutiveFailures(updated.WebhookEndpointID); rErr != nil {
+		if rErr := s.webhookEndpointRepo.ResetConsecutiveFailures(ctx, updated.WebhookEndpointID); rErr != nil {
 			span.RecordError(rErr)
 		}
 	}
@@ -304,7 +304,7 @@ func (s *webhookEndpointService) Delete(ctx context.Context, tenantID int64, web
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	ep, err := s.webhookEndpointRepo.FindByUUIDAndTenantID(webhookEndpointUUID, tenantID)
+	ep, err := s.webhookEndpointRepo.FindByUUIDAndTenantID(ctx, webhookEndpointUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find webhook endpoint for delete failed")

@@ -56,28 +56,28 @@ func (m *mockWebhookEndpointRepo) WithTx(tx *gorm.DB) WebhookEndpointRepository 
 	return m
 }
 
-func (m *mockWebhookEndpointRepo) FindByTenantID(tenantID int64) ([]WebhookEndpoint, error) {
+func (m *mockWebhookEndpointRepo) FindByTenantID(_ context.Context, tenantID int64) ([]WebhookEndpoint, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
 
-func (m *mockWebhookEndpointRepo) FindActiveByTenantID(tenantID int64) ([]WebhookEndpoint, error) {
+func (m *mockWebhookEndpointRepo) FindActiveByTenantID(_ context.Context, tenantID int64) ([]WebhookEndpoint, error) {
 	if m.findActiveByTenantIDFn != nil {
 		return m.findActiveByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
 
-func (m *mockWebhookEndpointRepo) FindByUUIDAndTenantID(webhookEndpointUUID uuid.UUID, tenantID int64) (*WebhookEndpoint, error) {
+func (m *mockWebhookEndpointRepo) FindByUUIDAndTenantID(_ context.Context, webhookEndpointUUID uuid.UUID, tenantID int64) (*WebhookEndpoint, error) {
 	if m.findByUUIDAndTenantFn != nil {
 		return m.findByUUIDAndTenantFn(webhookEndpointUUID, tenantID)
 	}
 	return nil, nil
 }
 
-func (m *mockWebhookEndpointRepo) FindPaginated(filter WebhookEndpointRepositoryGetFilter) (*PaginationResult[WebhookEndpoint], error) {
+func (m *mockWebhookEndpointRepo) FindPaginated(_ context.Context, filter WebhookEndpointRepositoryGetFilter) (*PaginationResult[WebhookEndpoint], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(filter)
 	}
@@ -108,35 +108,35 @@ func (m *mockWebhookEndpointRepo) DeleteByUUID(_ context.Context, id any) error 
 	return nil
 }
 
-func (m *mockWebhookEndpointRepo) UpdateLastTriggeredAt(webhookEndpointID int64, t time.Time) error {
+func (m *mockWebhookEndpointRepo) UpdateLastTriggeredAt(_ context.Context, webhookEndpointID int64, t time.Time) error {
 	if m.updateLastTriggeredFn != nil {
 		return m.updateLastTriggeredFn(webhookEndpointID, t)
 	}
 	return nil
 }
 
-func (m *mockWebhookEndpointRepo) CountByTenantID(tenantID int64) (int64, error) {
+func (m *mockWebhookEndpointRepo) CountByTenantID(_ context.Context, tenantID int64) (int64, error) {
 	if m.countByTenantIDFn != nil {
 		return m.countByTenantIDFn(tenantID)
 	}
 	return 0, nil
 }
 
-func (m *mockWebhookEndpointRepo) IncrementConsecutiveFailures(webhookEndpointID int64) (int, error) {
+func (m *mockWebhookEndpointRepo) IncrementConsecutiveFailures(_ context.Context, webhookEndpointID int64) (int, error) {
 	if m.incrementFailuresFn != nil {
 		return m.incrementFailuresFn(webhookEndpointID)
 	}
 	return 0, nil
 }
 
-func (m *mockWebhookEndpointRepo) ResetConsecutiveFailures(webhookEndpointID int64) error {
+func (m *mockWebhookEndpointRepo) ResetConsecutiveFailures(_ context.Context, webhookEndpointID int64) error {
 	if m.resetFailuresFn != nil {
 		return m.resetFailuresFn(webhookEndpointID)
 	}
 	return nil
 }
 
-func (m *mockWebhookEndpointRepo) Quarantine(webhookEndpointID int64) error {
+func (m *mockWebhookEndpointRepo) Quarantine(_ context.Context, webhookEndpointID int64) error {
 	if m.quarantineFn != nil {
 		return m.quarantineFn(webhookEndpointID)
 	}
@@ -163,42 +163,42 @@ func (m *mockWebhookEndpointEventRepo) WithTx(tx *gorm.DB) WebhookEndpointEventR
 	return m
 }
 
-func (m *mockWebhookEndpointEventRepo) FindByEndpointID(id int64) ([]WebhookEndpointEvent, error) {
+func (m *mockWebhookEndpointEventRepo) FindByEndpointID(_ context.Context, id int64) ([]WebhookEndpointEvent, error) {
 	if m.findByEndpointIDFn != nil {
 		return m.findByEndpointIDFn(id)
 	}
 	return nil, nil
 }
 
-func (m *mockWebhookEndpointEventRepo) ExistsByEndpointAndEventKey(epID int64, eventTypeKey string) (bool, error) {
+func (m *mockWebhookEndpointEventRepo) ExistsByEndpointAndEventKey(_ context.Context, epID int64, eventTypeKey string) (bool, error) {
 	if m.existsByEndpointAndKeyFn != nil {
 		return m.existsByEndpointAndKeyFn(epID, eventTypeKey)
 	}
 	return false, nil
 }
 
-func (m *mockWebhookEndpointEventRepo) FindByEndpointIDAndEventTypeID(epID, etID int64) (*WebhookEndpointEvent, error) {
+func (m *mockWebhookEndpointEventRepo) FindByEndpointIDAndEventTypeID(_ context.Context, epID, etID int64) (*WebhookEndpointEvent, error) {
 	if m.findByEndpointAndEvtFn != nil {
 		return m.findByEndpointAndEvtFn(epID, etID)
 	}
 	return nil, nil
 }
 
-func (m *mockWebhookEndpointEventRepo) DeleteByEndpointIDAndEventTypeID(epID, etID int64) error {
+func (m *mockWebhookEndpointEventRepo) DeleteByEndpointIDAndEventTypeID(_ context.Context, epID, etID int64) error {
 	if m.deleteByIdAndEvtFn != nil {
 		return m.deleteByIdAndEvtFn(epID, etID)
 	}
 	return nil
 }
 
-func (m *mockWebhookEndpointEventRepo) DeleteByEndpointID(id int64) error {
+func (m *mockWebhookEndpointEventRepo) DeleteByEndpointID(_ context.Context, id int64) error {
 	if m.deleteByEndpointIDFn != nil {
 		return m.deleteByEndpointIDFn(id)
 	}
 	return nil
 }
 
-func (m *mockWebhookEndpointEventRepo) BulkCreate(entries []WebhookEndpointEvent) error {
+func (m *mockWebhookEndpointEventRepo) BulkCreate(_ context.Context, entries []WebhookEndpointEvent) error {
 	if m.bulkCreateFn != nil {
 		return m.bulkCreateFn(entries)
 	}

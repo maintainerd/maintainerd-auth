@@ -21,7 +21,7 @@ type rescheduleRecorder struct {
 	next         *time.Time
 }
 
-func (r *rescheduleRecorder) UpdateAttempt(_ int64, attemptCount int, _ *int, _ string, _ string, next *time.Time, status string) error {
+func (r *rescheduleRecorder) UpdateAttempt(_ context.Context, _ int64, attemptCount int, _ *int, _ string, _ string, next *time.Time, status string) error {
 	r.attempted, r.attemptCount, r.next, r.status = true, attemptCount, next, status
 	return nil
 }

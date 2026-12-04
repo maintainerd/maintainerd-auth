@@ -38,7 +38,7 @@ func (h *DeliveryHistoryHandler) GetDeliveries(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	endpoint, err := h.webhookEndpointRepo.FindByUUIDAndTenantID(endpointUUID, tenant.TenantID)
+	endpoint, err := h.webhookEndpointRepo.FindByUUIDAndTenantID(r.Context(), endpointUUID, tenant.TenantID)
 	if err != nil || endpoint == nil {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 		return
@@ -46,7 +46,7 @@ func (h *DeliveryHistoryHandler) GetDeliveries(w http.ResponseWriter, r *http.Re
 
 	pageReq := pagination.ParseQuery(r)
 
-	result, err := h.deliveryHistoryRepo.FindByEndpointID(endpoint.WebhookEndpointID, pageReq.Limit)
+	result, err := h.deliveryHistoryRepo.FindByEndpointID(r.Context(), endpoint.WebhookEndpointID, pageReq.Limit)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to retrieve delivery history", err)
 		return

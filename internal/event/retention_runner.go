@@ -20,8 +20,8 @@ const (
 // Implemented by the webhook delivery-history repository; declared here to keep
 // the event package decoupled from the webhook package.
 type DeliveryHistoryPurger interface {
-	DeleteOlderThan(cutoff time.Time) (int64, error)
-	DeleteBySubjectUUID(subjectUUID uuid.UUID) (int64, error)
+	DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
+	DeleteBySubjectUUID(ctx context.Context, subjectUUID uuid.UUID) (int64, error)
 }
 
 // RetentionRunner periodically purges old events from the outbox and delivery history.
@@ -61,7 +61,7 @@ func (r *RetentionRunner) Run(ctx context.Context) {
 }
 
 func (r *RetentionRunner) run(ctx context.Context) {
-	_, span := tracer.Start(ctx, "retention.run")
+	ctx, span := tracer.Start(ctx, "retention.run")
 	defer span.End()
 
 	outboxCutoff := time.Now().AddDate(0, 0, -outboxRetentionDays)
@@ -77,7 +77,7 @@ func (r *RetentionRunner) run(ctx context.Context) {
 
 	if r.historyRepo != nil {
 		historyCutoff := time.Now().AddDate(0, 0, -deliveryHistoryRetentionDays)
-		hDeleted, hErr := r.historyRepo.DeleteOlderThan(historyCutoff)
+		hDeleted, hErr := r.historyRepo.DeleteOlderThan(ctx, historyCutoff)
 		if hErr != nil {
 			slog.Error("retention: delivery history purge failed", "err", hErr)
 			span.RecordError(hErr)

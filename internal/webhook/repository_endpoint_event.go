@@ -1,6 +1,8 @@
 package webhook
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -8,14 +10,14 @@ import (
 // WebhookEndpointEventRepository defines persistence for webhook_endpoint_events M:N.
 type WebhookEndpointEventRepository interface {
 	BaseRepositoryMethods[WebhookEndpointEvent]
-	FindByEndpointID(webhookEndpointID int64) ([]WebhookEndpointEvent, error)
+	FindByEndpointID(ctx context.Context, webhookEndpointID int64) ([]WebhookEndpointEvent, error)
 	// ExistsByEndpointAndEventKey reports whether the endpoint subscribes to the
 	// exact event type (resolved via the event_types catalog by canonical key).
-	ExistsByEndpointAndEventKey(webhookEndpointID int64, eventTypeKey string) (bool, error)
-	FindByEndpointIDAndEventTypeID(webhookEndpointID, eventTypeID int64) (*WebhookEndpointEvent, error)
-	DeleteByEndpointIDAndEventTypeID(webhookEndpointID, eventTypeID int64) error
-	DeleteByEndpointID(webhookEndpointID int64) error
-	BulkCreate(entries []WebhookEndpointEvent) error
+	ExistsByEndpointAndEventKey(ctx context.Context, webhookEndpointID int64, eventTypeKey string) (bool, error)
+	FindByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) (*WebhookEndpointEvent, error)
+	DeleteByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) error
+	DeleteByEndpointID(ctx context.Context, webhookEndpointID int64) error
+	BulkCreate(ctx context.Context, entries []WebhookEndpointEvent) error
 	WithTx(tx *gorm.DB) WebhookEndpointEventRepository
 }
 
@@ -35,15 +37,15 @@ func (r *webhookEndpointEventRepository) WithTx(tx *gorm.DB) WebhookEndpointEven
 	}
 }
 
-func (r *webhookEndpointEventRepository) FindByEndpointID(webhookEndpointID int64) ([]WebhookEndpointEvent, error) {
+func (r *webhookEndpointEventRepository) FindByEndpointID(ctx context.Context, webhookEndpointID int64) ([]WebhookEndpointEvent, error) {
 	var subs []WebhookEndpointEvent
-	err := r.DB().Where("webhook_endpoint_id = ?", webhookEndpointID).Find(&subs).Error
+	err := r.DB().WithContext(ctx).Where("webhook_endpoint_id = ?", webhookEndpointID).Find(&subs).Error
 	return subs, err
 }
 
-func (r *webhookEndpointEventRepository) ExistsByEndpointAndEventKey(webhookEndpointID int64, eventTypeKey string) (bool, error) {
+func (r *webhookEndpointEventRepository) ExistsByEndpointAndEventKey(ctx context.Context, webhookEndpointID int64, eventTypeKey string) (bool, error) {
 	var count int64
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Table("webhook_endpoint_events AS wee").
 		Joins("JOIN event_types et ON et.event_type_id = wee.event_type_id").
 		Where("wee.webhook_endpoint_id = ? AND et.key = ?", webhookEndpointID, eventTypeKey).
@@ -51,9 +53,9 @@ func (r *webhookEndpointEventRepository) ExistsByEndpointAndEventKey(webhookEndp
 	return count > 0, err
 }
 
-func (r *webhookEndpointEventRepository) FindByEndpointIDAndEventTypeID(webhookEndpointID, eventTypeID int64) (*WebhookEndpointEvent, error) {
+func (r *webhookEndpointEventRepository) FindByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) (*WebhookEndpointEvent, error) {
 	var sub WebhookEndpointEvent
-	err := r.DB().Where("webhook_endpoint_id = ? AND event_type_id = ?", webhookEndpointID, eventTypeID).First(&sub).Error
+	err := r.DB().WithContext(ctx).Where("webhook_endpoint_id = ? AND event_type_id = ?", webhookEndpointID, eventTypeID).First(&sub).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -63,17 +65,17 @@ func (r *webhookEndpointEventRepository) FindByEndpointIDAndEventTypeID(webhookE
 	return &sub, nil
 }
 
-func (r *webhookEndpointEventRepository) DeleteByEndpointIDAndEventTypeID(webhookEndpointID, eventTypeID int64) error {
-	return r.DB().Where("webhook_endpoint_id = ? AND event_type_id = ?", webhookEndpointID, eventTypeID).Delete(&WebhookEndpointEvent{}).Error
+func (r *webhookEndpointEventRepository) DeleteByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) error {
+	return r.DB().WithContext(ctx).Where("webhook_endpoint_id = ? AND event_type_id = ?", webhookEndpointID, eventTypeID).Delete(&WebhookEndpointEvent{}).Error
 }
 
-func (r *webhookEndpointEventRepository) DeleteByEndpointID(webhookEndpointID int64) error {
-	return r.DB().Where("webhook_endpoint_id = ?", webhookEndpointID).Delete(&WebhookEndpointEvent{}).Error
+func (r *webhookEndpointEventRepository) DeleteByEndpointID(ctx context.Context, webhookEndpointID int64) error {
+	return r.DB().WithContext(ctx).Where("webhook_endpoint_id = ?", webhookEndpointID).Delete(&WebhookEndpointEvent{}).Error
 }
 
-func (r *webhookEndpointEventRepository) BulkCreate(entries []WebhookEndpointEvent) error {
+func (r *webhookEndpointEventRepository) BulkCreate(ctx context.Context, entries []WebhookEndpointEvent) error {
 	if len(entries) == 0 {
 		return nil
 	}
-	return r.DB().Create(&entries).Error
+	return r.DB().WithContext(ctx).Create(&entries).Error
 }

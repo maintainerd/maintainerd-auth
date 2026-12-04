@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ func TestDeliveryHistory_DeleteOlderThan_AllStatusesInBatches(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 2))
 	mock.ExpectCommit()
 
-	n, err := NewDeliveryHistoryRepository(db).DeleteOlderThan(time.Now())
+	n, err := NewDeliveryHistoryRepository(db).DeleteOlderThan(context.Background(), time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, int64(2), n)
 	assert.NoError(t, mock.ExpectationsWereMet())

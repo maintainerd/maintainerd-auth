@@ -3,9 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"log/slog"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -120,7 +121,7 @@ type listenerChecker struct {
 }
 
 func (c *listenerChecker) HasAnyActiveListener(tenantID int64) (bool, error) {
-	endpoints, err := c.webhookEndpointRepo.FindActiveByTenantID(tenantID)
+	endpoints, err := c.webhookEndpointRepo.FindActiveByTenantID(context.TODO(), tenantID)
 	if err != nil {
 		return false, err
 	}

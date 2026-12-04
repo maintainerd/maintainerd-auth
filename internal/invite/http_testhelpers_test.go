@@ -27,6 +27,7 @@ type mockInviteService struct {
 	listInvitesFn  func(int64) ([]Invite, error)
 	revokeInviteFn func(uuid.UUID, int64) error
 	getByTokenFn   func(string) (*Invite, error)
+	getByUUIDFn    func(uuid.UUID, int64) (*Invite, error)
 }
 
 func (m *mockInviteService) SendInvite(_ context.Context, tenantID int64, email string, userID int64, registrationFlowUUID *string, callbackURL *string) (*Invite, error) {
@@ -69,6 +70,9 @@ func (m *mockInviteService) GetByToken(_ context.Context, inviteToken string) (*
 }
 
 func (m *mockInviteService) GetByUUID(_ context.Context, inviteUUID uuid.UUID, tenantID int64) (*Invite, error) {
+	if m.getByUUIDFn != nil {
+		return m.getByUUIDFn(inviteUUID, tenantID)
+	}
 	return nil, nil
 }
 

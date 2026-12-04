@@ -54,8 +54,14 @@ func TestMFAHandler_AdminReset_WritesAuditRow(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := &mockMFAService{
-				adminResetMFAFn:       func(context.Context, string, int64) error { return tc.svcErr },
-				adminResetMFAMethodFn: func(context.Context, string, string, int64) error { return tc.svcErr },
+				adminResetMFAFn: func(_ context.Context, _ string, _, tid int64) error {
+					assert.Equal(t, mfaTestTenantID, tid)
+					return tc.svcErr
+				},
+				adminResetMFAMethodFn: func(_ context.Context, _, _ string, _, tid int64) error {
+					assert.Equal(t, mfaTestTenantID, tid)
+					return tc.svcErr
+				},
 			}
 			h := NewMFAHandler(svc, &mockWebAuthnService{})
 			audit := &captureAuditLogger{}

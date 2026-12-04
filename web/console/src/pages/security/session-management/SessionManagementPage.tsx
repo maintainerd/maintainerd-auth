@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSelectField, FormSubmitButton } from '@/components/form'
+import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useSessionSettings, useUpdateSessionSettings } from '@/hooks/useSessionSettings'
 import { useToast } from '@/hooks/useToast'
@@ -15,7 +15,7 @@ import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { sessionSettingsSchema, type SessionSettingsFormData } from '@/lib/validations'
 
-const BACKEND_FIELD_MAP: Record<string, string> = {
+const BACKEND_FIELD_MAP: Record<string, keyof SessionSettingsFormData> = {
   access_token_ttl_minutes: 'access_token_ttl_minutes',
   refresh_token_ttl_days: 'refresh_token_ttl_days',
   max_concurrent_sessions: 'max_concurrent_sessions',
@@ -93,37 +93,19 @@ export default function SessionManagementPage() {
       showSuccess('Session settings saved successfully')
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField as never, { type: 'server', message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, string]> = [
-          ['refresh_token_reuse_interval_seconds', 'refresh_token_reuse_interval_seconds'],
-          ['revoke_sessions_on_password_change', 'revoke_sessions_on_password_change'],
-          ['absolute_timeout_hours', 'absolute_timeout_hours'],
-          ['idle_timeout_minutes', 'idle_timeout_minutes'],
-          ['refresh_token_ttl_days', 'refresh_token_ttl_days'],
-          ['access_token_ttl_minutes', 'access_token_ttl_minutes'],
-          ['max_concurrent_sessions', 'max_concurrent_sessions'],
-          ['rotate_refresh_tokens', 'rotate_refresh_tokens'],
-          ['cookie_same_site', 'cookie_same_site'],
-          ['cookie_http_only', 'cookie_http_only'],
-          ['cookie_secure', 'cookie_secure'],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1] as never, { type: 'server', message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ['refresh_token_reuse_interval_seconds', 'refresh_token_reuse_interval_seconds'],
+        ['revoke_sessions_on_password_change', 'revoke_sessions_on_password_change'],
+        ['absolute_timeout_hours', 'absolute_timeout_hours'],
+        ['idle_timeout_minutes', 'idle_timeout_minutes'],
+        ['refresh_token_ttl_days', 'refresh_token_ttl_days'],
+        ['access_token_ttl_minutes', 'access_token_ttl_minutes'],
+        ['max_concurrent_sessions', 'max_concurrent_sessions'],
+        ['rotate_refresh_tokens', 'rotate_refresh_tokens'],
+        ['cookie_same_site', 'cookie_same_site'],
+        ['cookie_http_only', 'cookie_http_only'],
+        ['cookie_secure', 'cookie_secure'],
+      ])
       showError(error)
     }
   }

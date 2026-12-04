@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSubmitButton } from '@/components/form'
+import { FormInputField, FormSubmitButton, applyServerErrors } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useThreatDetectionSettings, useUpdateThreatDetectionSettings } from '@/hooks/useThreatDetectionSettings'
 import { useToast } from '@/hooks/useToast'
@@ -15,7 +15,7 @@ import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { threatDetectionSettingsSchema, type ThreatDetectionSettingsFormData } from '@/lib/validations'
 
-const BACKEND_FIELD_MAP: Record<string, string> = {
+const BACKEND_FIELD_MAP: Record<string, keyof ThreatDetectionSettingsFormData> = {
   brute_force_detection_enabled: 'brute_force_detection_enabled',
   impossible_travel_detection_enabled: 'impossible_travel_detection_enabled',
   new_device_notification_enabled: 'new_device_notification_enabled',
@@ -90,38 +90,20 @@ export default function ThreatDetectionPage() {
       showSuccess('Attack protection settings saved successfully')
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField as never, { type: 'server', message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, string]> = [
-          ['compromised_credential_monitoring_enabled', 'compromised_credential_monitoring_enabled'],
-          ['impossible_travel_detection_enabled', 'impossible_travel_detection_enabled'],
-          ['new_device_notification_enabled', 'new_device_notification_enabled'],
-          ['distinct_accounts_per_ip_per_hour', 'distinct_accounts_per_ip_per_hour'],
-          ['velocity_failures_per_ip_per_hour', 'velocity_failures_per_ip_per_hour'],
-          ['velocity_check_enabled', 'velocity_check_enabled'],
-          ['risk_based_step_up_enabled', 'risk_based_step_up_enabled'],
-          ['risk_step_up_threshold', 'risk_step_up_threshold'],
-          ['risk_block_threshold', 'risk_block_threshold'],
-          ['ip_reputation_check_enabled', 'ip_reputation_check_enabled'],
-          ['brute_force_detection_enabled', 'brute_force_detection_enabled'],
-          ['block_tor_exit_nodes', 'block_tor_exit_nodes'],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1] as never, { type: 'server', message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ['compromised_credential_monitoring_enabled', 'compromised_credential_monitoring_enabled'],
+        ['impossible_travel_detection_enabled', 'impossible_travel_detection_enabled'],
+        ['new_device_notification_enabled', 'new_device_notification_enabled'],
+        ['distinct_accounts_per_ip_per_hour', 'distinct_accounts_per_ip_per_hour'],
+        ['velocity_failures_per_ip_per_hour', 'velocity_failures_per_ip_per_hour'],
+        ['velocity_check_enabled', 'velocity_check_enabled'],
+        ['risk_based_step_up_enabled', 'risk_based_step_up_enabled'],
+        ['risk_step_up_threshold', 'risk_step_up_threshold'],
+        ['risk_block_threshold', 'risk_block_threshold'],
+        ['ip_reputation_check_enabled', 'ip_reputation_check_enabled'],
+        ['brute_force_detection_enabled', 'brute_force_detection_enabled'],
+        ['block_tor_exit_nodes', 'block_tor_exit_nodes'],
+      ])
       showError(error)
     }
   }

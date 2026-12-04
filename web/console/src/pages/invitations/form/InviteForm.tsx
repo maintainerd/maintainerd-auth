@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
-import { FormSelectField, FormSubmitButton, type SelectOption } from "@/components/form"
+import { FormSelectField, FormSubmitButton, type SelectOption, applyServerErrors } from "@/components/form"
 import { FormEmailField } from "@/components/inputs"
 import { useSendInvite } from "@/hooks/useInvites"
 import { useRegistrationFlows } from "@/hooks/useRegistrationFlows"
@@ -84,24 +84,7 @@ export default function InviteForm() {
       showSuccess(`Invitation sent to ${data.email.trim()}`)
       navigate(listUrl)
     } catch (error) {
-      const parsed = parseError(error)
-      const known = ["email"] as const
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          if ((known as readonly string[]).includes(field)) {
-            setError(field as (typeof known)[number], { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const field = known.find((f) => lower.includes(f))
-        if (field) {
-          setError(field, { type: "server", message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, { email: "email" }, [["email", "email"]])
       showError(error)
     }
   }

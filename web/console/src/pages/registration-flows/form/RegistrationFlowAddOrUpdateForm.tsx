@@ -15,7 +15,9 @@ import {
   FormTextareaField,
   FormSelectField,
   FormSubmitButton,
-  type SelectOption
+  type SelectOption,
+  applyServerErrors,
+  hintsFromFieldMap,
 } from "@/components/form"
 import { FormSlugField, FormSwitchSubContainer, FormSearchableSelectField, FormCheckboxSubContainer } from "@/components/inputs"
 import { registrationFlowSchema, type RegistrationFlowFormData } from "@/lib/validations"
@@ -192,7 +194,6 @@ export default function RegistrationFlowAddOrUpdateForm() {
       // field errors first, otherwise keyword-match the message (this is what
       // surfaces the 409 "registration flow with this name already exists" on the
       // name field). The backend keys field errors by its snake_case JSON tag.
-      const parsed = parseError(error)
       const BACKEND_FIELD_MAP: Record<string, keyof RegistrationFlowFormData> = {
         name: "name",
         description: "description",
@@ -202,25 +203,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
         required_fields: "requiredFields",
         role_ids: "roleIds",
       }
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const rhfField = BACKEND_FIELD_MAP[field]
-          if (rhfField) {
-            setError(rhfField, { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const match = Object.entries(BACKEND_FIELD_MAP).find(
-          ([backendField, rhfField]) => lower.includes(backendField) || lower.includes(rhfField.toLowerCase())
-        )
-        if (match) {
-          setError(match[1], { type: "server", message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, hintsFromFieldMap(BACKEND_FIELD_MAP))
       showError(error)
     }
   }

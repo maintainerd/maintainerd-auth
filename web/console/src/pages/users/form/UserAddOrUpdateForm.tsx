@@ -13,7 +13,8 @@ import {
   FormInputField,
   FormSelectField,
   FormSubmitButton,
-  type SelectOption
+  type SelectOption,
+  applyServerErrors,
 } from "@/components/form"
 import {
   FormEmailField,
@@ -157,24 +158,13 @@ export default function UserAddOrUpdateForm() {
       // field errors first, otherwise keyword-match the message (duplicate
       // username/email, or a password-policy rejection the client can't pre-check
       // — strength/common/HIBP). Anything unmapped still shows via the toast.
-      const parsed = parseError(error)
       const known = ["username", "email", "phone", "password", "status"] as const
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          if ((known as readonly string[]).includes(field)) {
-            setError(field as (typeof known)[number], { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const field = known.find((f) => lower.includes(f) && (f !== "password" || isCreating))
-        if (field) {
-          setError(field, { type: "server", message: parsed.message })
-        }
-      }
+      applyServerErrors(
+        parseError(error),
+        setError,
+        Object.fromEntries(known.map((f) => [f, f])),
+        known.filter((f) => f !== "password" || isCreating).map((f) => [f, f] as const),
+      )
       showError(error)
     }
   }

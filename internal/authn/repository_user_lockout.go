@@ -169,6 +169,11 @@ func (r *userLockoutRepository) ClearLockout(ctx context.Context, tenantID int64
 		}).Error
 }
 
+// StaleLockoutAge is how long an unlocked user_lockouts row may sit idle before
+// the cleanup runner deletes it; far beyond any failure window or progression
+// reset.
+const StaleLockoutAge = 30 * 24 * time.Hour
+
 // DeleteStale hard-deletes rows that are not locked (permanently or by a
 // running timed lock) and were last written before the cutoff. Permanent locks
 // stay for an admin; recent rows keep their failure window and escalation level.

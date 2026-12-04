@@ -65,7 +65,7 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 	// Ephemeral-row cleanup runs at 5-minute intervals to prevent unbounded
 	// growth of short-lived tables (OAuth codes, tokens, challenges, OTPs,
 	// broker sessions, etc.).
-	run(func() { startCleanupRunner(ctx, application.DB, 5*time.Minute) })
+	run(func() { startCleanupRunner(ctx, application.DB, 5*time.Minute, application.ExpiredRowPurges) })
 
 	// GDPR Article 17 erasure worker: anonymizes users whose erasure request is
 	// due and not under legal hold. Distinct from the DELETE-expired cleanup jobs

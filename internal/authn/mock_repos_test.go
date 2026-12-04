@@ -360,6 +360,14 @@ func (m *mockRegisterService) RegisterInvitePublic(ctx context.Context, username
 
 type mockResetPasswordService struct {
 	resetPasswordFn func(token, newPassword string, clientID, providerID *string) (*ResetPasswordResponseDTO, error)
+	contextFn       func(token string, clientID *string) (*ResetPasswordContextResponseDTO, error)
+}
+
+func (m *mockResetPasswordService) ResetPasswordContext(ctx context.Context, token string, clientID *string) (*ResetPasswordContextResponseDTO, error) {
+	if m.contextFn != nil {
+		return m.contextFn(token, clientID)
+	}
+	return &ResetPasswordContextResponseDTO{}, nil
 }
 
 func (m *mockResetPasswordService) ResetPassword(ctx context.Context, token, newPassword string, clientID, providerID *string) (*ResetPasswordResponseDTO, error) {

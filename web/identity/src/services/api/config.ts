@@ -113,6 +113,7 @@ export const API_ENDPOINTS = {
     MAGIC_LINK_VERIFY: '/magic-link/verify',
     FORGOT_PASSWORD: '/forgot-password',
     RESET_PASSWORD: '/reset-password',
+    RESET_PASSWORD_CONTEXT: '/reset-password/context',
   },
   TENANT: '/tenant',
 } as const

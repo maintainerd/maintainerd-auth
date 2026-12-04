@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -17,6 +18,9 @@ import (
 
 type ResetPasswordService interface {
 	ResetPassword(ctx context.Context, token, newPassword string, clientID, tenantID *string) (*ResetPasswordResponseDTO, error)
+	// ResetPasswordContext names the account a live reset link belongs to
+	// without spending it (UIX-113).
+	ResetPasswordContext(ctx context.Context, token string, clientID *string) (*ResetPasswordContextResponseDTO, error)
 }
 
 type resetPasswordService struct {
@@ -103,77 +107,12 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
-		txClientRepo := s.clientRepo.WithTx(tx)
 
-		// Validate auth client first
 		var Client *Client
 		var txErr error
-		switch {
-		case clientID != nil && tenantID != nil:
-			// Compatibility for already-issued legacy links whose second value was
-			// the provider identifier.
-			Client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(ctx, *clientID, *tenantID)
-		case publicAuthSurfaceFromContext(ctx):
-			Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
-		case clientID != nil:
-			Client, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
-		case tenantID != nil:
-			Client, txErr = resolveClient(ctx, txClientRepo, nil, tenantID)
-		default:
-			Client, txErr = txClientRepo.FindSystem(ctx)
-		}
+		Client, user, userToken, txErr = s.findResetAccount(ctx, tx, token, clientID, tenantID)
 		if txErr != nil {
-			return apperror.NewInternal("failed to find auth client", txErr)
-		}
-		if Client == nil {
-			return apperror.NewUnauthorized("invalid client credentials")
-		}
-
-		// Find the reset token by searching all password reset tokens
-		// Note: This is not the most efficient approach, but works with current repository methods
-		var foundToken *UserToken
-
-		// We need to find all password reset tokens and check which one matches our token
-		// This is a security consideration - we don't want to reveal if a token exists
-		allTokens := []UserToken{}
-		txErr = tx.Where("token_type = ? AND token = ? AND is_revoked = false", shared.TokenTypePasswordReset, hashUserBearerToken(token)).Find(&allTokens).Error
-		if txErr != nil {
-			return apperror.NewInternal("failed to find reset token", txErr)
-		}
-
-		if len(allTokens) == 0 {
-			return apperror.NewUnauthorized("invalid or expired reset token")
-		}
-
-		foundToken = &allTokens[0]
-		userToken = foundToken
-
-		// Check if token is expired
-		if userToken.ExpiresAt != nil && time.Now().After(*userToken.ExpiresAt) {
-			return apperror.NewUnauthorized("reset token has expired")
-		}
-
-		// Check if token is revoked
-		if userToken.IsRevoked {
-			return apperror.NewUnauthorized("reset token has been revoked")
-		}
-
-		// Find the user
-		user, txErr = txUserRepo.FindByID(ctx, userToken.UserID)
-		if txErr != nil {
-			return apperror.NewInternal("failed to find user", txErr)
-		}
-		if user == nil {
-			return apperror.NewNotFound("user not found")
-		}
-
-		if user.TenantID != clientTenantID(Client) {
-			return apperror.NewUnauthorized("invalid or expired reset token")
-		}
-
-		// Check if user is active
-		if user.Status != shared.StatusActive {
-			return apperror.NewUnauthorized("user account is not active")
+			return txErr
 		}
 
 		// Validate password against tenant policy
@@ -342,3 +281,83 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		UserUUID: user.UserUUID,
 	}, nil
 }
+
+// findResetAccount resolves the client and the account a reset token belongs
+// to, and checks that the token is live (not expired, revoked or spent) and
+// the account active and in the client's tenant. It only reads.
+func (s *resetPasswordService) findResetAccount(ctx context.Context, tx *gorm.DB, token string, clientID, tenantID *string) (*Client, *User, *UserToken, error) {
+	txClientRepo := s.clientRepo.WithTx(tx)
+
+	var client *Client
+	var err error
+	switch {
+	case clientID != nil && tenantID != nil:
+		// Compatibility for already-issued legacy links whose second value was
+		// the provider identifier.
+		client, err = txClientRepo.FindByClientIDAndIdentityProvider(ctx, *clientID, *tenantID)
+	case publicAuthSurfaceFromContext(ctx):
+		client, err = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
+	case clientID != nil:
+		client, err = txClientRepo.FindByIdentifier(ctx, *clientID)
+	case tenantID != nil:
+		client, err = resolveClient(ctx, txClientRepo, nil, tenantID)
+	default:
+		client, err = txClientRepo.FindSystem(ctx)
+	}
+	if err != nil {
+		return nil, nil, nil, apperror.NewInternal("failed to find auth client", err)
+	}
+	if client == nil {
+		return nil, nil, nil, apperror.NewUnauthorized("invalid client credentials")
+	}
+
+	// Look the token up by its hash only; the raw value is never stored.
+	var tokens []UserToken
+	if err = tx.Where("token_type = ? AND token = ? AND is_revoked = false", shared.TokenTypePasswordReset, hashUserBearerToken(token)).Find(&tokens).Error; err != nil {
+		return nil, nil, nil, apperror.NewInternal("failed to find reset token", err)
+	}
+	if len(tokens) == 0 {
+		return nil, nil, nil, apperror.NewUnauthorized("invalid or expired reset token")
+	}
+	userToken := &tokens[0]
+	if userToken.ExpiresAt != nil && time.Now().After(*userToken.ExpiresAt) {
+		return nil, nil, nil, apperror.NewUnauthorized("reset token has expired")
+	}
+	if userToken.IsRevoked {
+		return nil, nil, nil, apperror.NewUnauthorized("reset token has been revoked")
+	}
+
+	user, err := s.userRepo.WithTx(tx).FindByID(ctx, userToken.UserID)
+	if err != nil {
+		return nil, nil, nil, apperror.NewInternal("failed to find user", err)
+	}
+	if user == nil {
+		return nil, nil, nil, apperror.NewNotFound("user")
+	}
+	if user.TenantID != clientTenantID(client) {
+		return nil, nil, nil, apperror.NewUnauthorized("invalid or expired reset token")
+	}
+	if user.Status != shared.StatusActive {
+		return nil, user, nil, apperror.NewUnauthorized("user account is not active")
+	}
+	return client, user, userToken, nil
+}
+
+// ResetPasswordContext names the account a live reset link belongs to, so the
+// reset form can fill its username field and check the new password against
+// it (UIX-113). It never spends the token, and every reason the link is not
+// usable answers with the same error, so it is no oracle for token state.
+func (s *resetPasswordService) ResetPasswordContext(ctx context.Context, token string, clientID *string) (*ResetPasswordContextResponseDTO, error) {
+	_, user, _, err := s.findResetAccount(ctx, s.db.WithContext(ctx), token, clientID, nil)
+	if err != nil {
+		var internal *apperror.InternalError
+		if errors.As(err, &internal) {
+			return nil, err
+		}
+		return nil, apperror.NewUnauthorized(resetLinkInvalidMessage)
+	}
+	return &ResetPasswordContextResponseDTO{Username: user.Username, Email: user.Email}, nil
+}
+
+// resetLinkInvalidMessage is the one answer for any reset link that cannot be used.
+const resetLinkInvalidMessage = "Invalid or expired reset link"

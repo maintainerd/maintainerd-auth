@@ -264,6 +264,20 @@ export async function forgotPassword(data: ForgotPasswordRequest): Promise<Forgo
   return response
 }
 
+// The reset link's parameters, sent back as signed.
+function resetLinkQuery(queryParams: ResetPasswordQueryParams): string {
+  return appendPublicAuthContext(new URLSearchParams({
+    expires: queryParams.expires,
+    sig: queryParams.sig,
+    token: queryParams.token,
+    // Signed with the rest of the link, so it must go back verbatim.
+    ...(queryParams.request_id ? { request_id: queryParams.request_id } : {}),
+  }), {
+    clientId: queryParams.client_id,
+    tenantId: queryParams.tenant_id,
+  }).toString()
+}
+
 /**
  * Reset password with token from query params
  * @param data - New password
@@ -274,21 +288,25 @@ export async function resetPassword(
   data: ResetPasswordRequest,
   queryParams: ResetPasswordQueryParams
 ): Promise<ResetPasswordResponse> {
-  const params = appendPublicAuthContext(new URLSearchParams({
-    expires: queryParams.expires,
-    sig: queryParams.sig,
-    token: queryParams.token,
-    // Signed with the rest of the link, so it must go back verbatim.
-    ...(queryParams.request_id ? { request_id: queryParams.request_id } : {}),
-  }), {
-    clientId: queryParams.client_id,
-    tenantId: queryParams.tenant_id,
-  })
-
-  const url = `${API_ENDPOINTS.AUTH.RESET_PASSWORD}?${params.toString()}`
+  const url = `${API_ENDPOINTS.AUTH.RESET_PASSWORD}?${resetLinkQuery(queryParams)}`
 
   const response = await post<ResetPasswordResponse>(url, data)
   return response
+}
+
+export interface ResetPasswordContext {
+  username: string
+  email: string
+}
+
+/**
+ * The account a reset link resets, so the form can fill its username field for
+ * password managers and check the new password against it (UIX-113). The
+ * server reads the token without spending it; a dead link answers 401.
+ */
+export async function fetchResetPasswordContext(queryParams: ResetPasswordQueryParams): Promise<ResetPasswordContext> {
+  const response = await post<ApiResponse<ResetPasswordContext>>(`${API_ENDPOINTS.AUTH.RESET_PASSWORD_CONTEXT}?${resetLinkQuery(queryParams)}`, {})
+  return unwrap(response, 'reset password context')
 }
 
 /**

@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/useToast"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useFlowLink } from '@/utils/flowContext'
+import { fetchResetPasswordContext, type ResetPasswordContext } from '@/services/api/auth'
 
 const ResetPasswordForm = () => {
   const navigate = useNavigate()
@@ -22,6 +23,9 @@ const ResetPasswordForm = () => {
   const [resetPasswordError, setResetPasswordError] = useState<string | null>(null)
   const [passwordReset, setPasswordReset] = useState(false)
   const [passwordTyped, setPasswordTyped] = useState(false)
+  // The account this link resets (UIX-113); a dead link shows the invalid page.
+  const [account, setAccount] = useState<ResetPasswordContext | null>(null)
+  const [linkDead, setLinkDead] = useState(false)
 
   // Get query params
   const clientId = searchParams.get('client_id')
@@ -31,7 +35,8 @@ const ResetPasswordForm = () => {
   const token = searchParams.get('token')
 
   // Check if all required query params are present
-  const hasValidParams = Boolean((clientId ? 1 : 0) + (tenantId ? 1 : 0) === 1 && expires && sig && token)
+  const hasValidParams = Boolean((clientId ? 1 : 0) + (tenantId ? 1 : 0) === 1 && expires && sig && token) && !linkDead
+  const requestId = searchParams.get('request_id')
   const passwordConfig = getCurrentTenant()?.password_config
   const resetSchema = useMemo(() => buildResetPasswordSchema(passwordConfig), [passwordConfig])
 
@@ -54,6 +59,27 @@ const ResetPasswordForm = () => {
   const passwordValue = watch("password") || ""
 
   useEffect(() => {
+    if (!expires || !sig || !token || (clientId ? 1 : 0) + (tenantId ? 1 : 0) !== 1) return
+    let cancelled = false
+    fetchResetPasswordContext({
+      client_id: clientId || undefined,
+      tenant_id: tenantId || undefined,
+      expires, sig, token,
+      request_id: requestId || undefined,
+    })
+      .then((ctx) => { if (!cancelled) setAccount(ctx) })
+      .catch((err: unknown) => {
+        // 400/401: the link is unusable. Anything else (rate limit, network)
+        // leaves the form usable without the account name.
+        const status = (err as { status?: number })?.status
+        if (!cancelled && (status === 400 || status === 401)) setLinkDead(true)
+      })
+    return () => { cancelled = true }
+  }, [clientId, tenantId, expires, sig, token, requestId])
+
+  const identity = account ? { email: account.email || undefined, username: account.username || undefined } : undefined
+
+  useEffect(() => {
     if (passwordValue.length > 0) setPasswordTyped(true)
   }, [passwordValue])
 
@@ -73,7 +99,7 @@ const ResetPasswordForm = () => {
           expires: expires!,
           sig: sig!,
           token: token!,
-          request_id: searchParams.get('request_id') || undefined,
+          request_id: requestId || undefined,
         }
       })
       setPasswordReset(true)
@@ -150,11 +176,13 @@ const ResetPasswordForm = () => {
       <div className="flex flex-col items-center gap-2 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
         <p className="text-sm text-muted-foreground">
-          Enter your new password below.
+          {account ? <>Enter a new password for <span className="font-medium text-foreground">{account.email || account.username}</span>.</> : "Enter your new password below."}
         </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>
+        {/* Hidden identifier so password managers update the right saved entry. */}
+        <input type="text" name="username" autoComplete="username" value={account?.username || account?.email || ""} readOnly hidden />
         <FieldGroup>
           {resetPasswordError && (
             <div
@@ -174,7 +202,7 @@ const ResetPasswordForm = () => {
             required
             footer={
               passwordTyped ? (
-                <PasswordRequirements password={passwordValue} config={passwordConfig} />
+                <PasswordRequirements password={passwordValue} config={passwordConfig} identity={identity} />
               ) : undefined
             }
             {...register("password")}

@@ -5754,6 +5754,30 @@ paths:
           description: 'Success: valid, message, strength_score, min_strength_score'
         default:
           description: Error envelope (see the error schemas)
+  /reset-password/context:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: Name the account a reset link resets
+      operationId: authnResetPasswordContextPublic
+      description: >-
+        Query: the signed reset link parameters verbatim (`client_id`,
+        `token`, `expires`, `sig`, and `request_id` when present). Returns the
+        account's `username` and `email` so the reset form can fill its
+        username field for password managers and check the new password
+        against them. The token is read, never spent. An unknown, expired,
+        revoked or used token and an inactive account all answer 401
+        "Invalid or expired reset link"; a bad signature answers 400.
+        Rate-limited per IP with the other credential endpoints and per token
+        like `/reset-password`. The body is an empty JSON object.
+      security: []
+      responses:
+        '2XX':
+          description: 'Success: username, email'
+        default:
+          description: Error envelope (see the error schemas)
   /login/password-change:
     servers:
       - url: http://localhost:8081/api/v1

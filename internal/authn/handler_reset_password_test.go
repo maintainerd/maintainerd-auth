@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -144,6 +145,69 @@ func TestResetPasswordHandler_ResetPasswordPublic_RateLimit(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.ResetPasswordPublic(w, r)
 	assert.Equal(t, http.StatusTooManyRequests, w.Code)
+}
+
+// UIX-113: /reset-password/context names the account a signed link resets.
+func TestResetPasswordHandler_ResetPasswordContextPublic(t *testing.T) {
+	call := func(t *testing.T, svc *mockResetPasswordService, query string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := withSecurityCtx(httptest.NewRequest(http.MethodPost, "/reset-password/context?"+query, nil))
+		w := httptest.NewRecorder()
+		NewResetPasswordHandler(svc).ResetPasswordContextPublic(w, r)
+		return w
+	}
+	signed := func(token string) string {
+		return validSignedQuery(t, map[string]string{"client_id": "c1", "token": token})
+	}
+
+	t.Run("unsigned or incomplete link is refused before the service", func(t *testing.T) {
+		svc := &mockResetPasswordService{contextFn: func(string, *string) (*ResetPasswordContextResponseDTO, error) {
+			t.Fatal("service must not run")
+			return nil, nil
+		}}
+		for _, q := range []string{
+			"client_id=c1&token=t&expires=1&sig=x",
+			validSignedQuery(t, map[string]string{"client_id": "c1"}),
+			validSignedQuery(t, map[string]string{"token": "t"}),
+			validSignedQuery(t, map[string]string{"client_id": "c1", "tenant_id": "x", "token": "t"}),
+		} {
+			w := call(t, svc, q)
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+			assert.Contains(t, w.Body.String(), resetLinkInvalidMessage)
+		}
+	})
+
+	t.Run("token locked out answers 429", func(t *testing.T) {
+		defer lockedRateLimiter(t, "tok-ctx-locked")()
+		assert.Equal(t, http.StatusTooManyRequests, call(t, &mockResetPasswordService{}, signed("tok-ctx-locked")).Code)
+	})
+
+	t.Run("dead link answers the generic error", func(t *testing.T) {
+		svc := &mockResetPasswordService{contextFn: func(string, *string) (*ResetPasswordContextResponseDTO, error) {
+			return nil, apperror.NewUnauthorized(resetLinkInvalidMessage)
+		}}
+		w := call(t, svc, signed("tok-ctx-dead"))
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+		assert.Contains(t, w.Body.String(), resetLinkInvalidMessage)
+	})
+
+	t.Run("live link returns the account, uncached", func(t *testing.T) {
+		var gotToken, gotClient string
+		svc := &mockResetPasswordService{contextFn: func(token string, clientID *string) (*ResetPasswordContextResponseDTO, error) {
+			gotToken, gotClient = token, *clientID
+			return &ResetPasswordContextResponseDTO{Username: "jdoe", Email: "jdoe@example.com"}, nil
+		}}
+		w := call(t, svc, signed("tok-ctx-live"))
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+		assert.Equal(t, "tok-ctx-live", gotToken)
+		assert.Equal(t, "c1", gotClient)
+		var body struct {
+			Data ResetPasswordContextResponseDTO `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		assert.Equal(t, ResetPasswordContextResponseDTO{Username: "jdoe", Email: "jdoe@example.com"}, body.Data)
+	})
 }
 
 // ── ResetPassword (internal): missing branches ───────────────────────────────

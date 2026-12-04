@@ -189,6 +189,13 @@ type ResetPasswordResponseDTO struct {
 	UserUUID uuid.UUID `json:"-"`
 }
 
+// ResetPasswordContextResponseDTO names the account a live reset link resets,
+// so the form can fill its username field and run the password context check.
+type ResetPasswordContextResponseDTO struct {
+	Username string `json:"username" example:"jdoe"`
+	Email    string `json:"email" example:"jdoe@example.com"`
+}
+
 // ResetPasswordQueryDTO represents query parameters for signed URL validation.
 type ResetPasswordQueryDTO struct {
 	Token      string `json:"token"`

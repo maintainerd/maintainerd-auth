@@ -2,8 +2,10 @@ import { Link } from "react-router-dom"
 import { Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import LoginLayout from "@/components/layout/LoginLayout"
+import { useFlowLink } from '@/utils/flowContext'
 
 export default function AccountLockedPage() {
+  const flowTo = useFlowLink()
   return (
     <LoginLayout>
       <div className="flex flex-col items-center gap-6 text-center w-full max-w-sm">
@@ -18,11 +20,11 @@ export default function AccountLockedPage() {
           </p>
         </div>
         <Button variant="outline" asChild>
-          <Link to="/login">Back to Login</Link>
+          <Link to={flowTo('/login')}>Back to Login</Link>
         </Button>
         <p className="text-sm text-muted-foreground">
           If you&apos;re locked out, you can use the{" "}
-          <Link to="/recovery" className="underline">backup code recovery</Link> option.
+          <Link to={flowTo('/recovery')} className="underline">backup code recovery</Link> option.
         </p>
       </div>
     </LoginLayout>

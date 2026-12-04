@@ -158,6 +158,8 @@ export type ProfileResponse = ApiResponse<ProfileEntity>
 
 export interface ForgotPasswordRequest {
   email: string
+  /** Pending authorize request to resume after the reset (UIX-106). */
+  request_id?: string
 }
 
 export type ForgotPasswordResponse = ApiResponse
@@ -174,6 +176,8 @@ export interface ResetPasswordQueryParams {
   token: string
   /** Factors a login already proved; only on a login-issued ticket. */
   amr?: string
+  /** Pending authorize request the reset was started from (UIX-106). */
+  request_id?: string
 }
 
 export type ResetPasswordResponse = ApiResponse

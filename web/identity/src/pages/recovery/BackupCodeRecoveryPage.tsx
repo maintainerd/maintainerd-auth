@@ -11,6 +11,7 @@ import { post } from "@/services/api/client"
 import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from "@/services/api/config"
 import { isRateLimitError, rateLimitMessage } from "@/services/api/rateLimit"
 import { resolvePublicAuthContext } from "@/utils/clientContext"
+import { useFlowLink } from '@/utils/flowContext'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -46,6 +47,7 @@ export default function BackupCodeRecoveryPage() {
   const [searchParams] = useSearchParams()
   const { refreshAccount } = useAuth()
   const finishSignIn = useFinishSignIn()
+  const flowTo = useFlowLink()
 
   const [email, setEmail] = useState(searchParams.get("email")?.trim() ?? "")
   const [password, setPassword] = useState("")
@@ -129,7 +131,7 @@ export default function BackupCodeRecoveryPage() {
             Backup-code recovery has to know which application you are signing in to. Start
             again from the sign-in page, or ask your administrator for a new recovery link.
           </RecoveryNotice>
-          <Button className="w-full" onClick={() => navigate("/login", { replace: true })}>
+          <Button className="w-full" onClick={() => navigate(flowTo("/login"), { replace: true })}>
             Go to sign in
           </Button>
         </div>
@@ -146,7 +148,7 @@ export default function BackupCodeRecoveryPage() {
             Your code was accepted and has now been used, but we could not sign you in on this
             device. Sign in with your password to continue — you will not need this code again.
           </RecoveryNotice>
-          <Button className="w-full" onClick={() => navigate("/login", { replace: true })}>
+          <Button className="w-full" onClick={() => navigate(flowTo("/login"), { replace: true })}>
             Go to sign in
           </Button>
         </div>

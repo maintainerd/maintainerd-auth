@@ -10,10 +10,12 @@ import { useTenant } from "@/hooks/useTenant"
 import { useToast } from "@/hooks/useToast"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useFlowLink } from '@/utils/flowContext'
 
 const ResetPasswordForm = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const flowTo = useFlowLink()
   const { resetPassword } = useAuth()
   const { getCurrentTenant } = useTenant()
   const { showSuccess, showError, parseError } = useToast()
@@ -69,7 +71,8 @@ const ResetPasswordForm = () => {
           tenant_id: tenantId || undefined,
           expires: expires!,
           sig: sig!,
-          token: token!
+          token: token!,
+          request_id: searchParams.get('request_id') || undefined,
         }
       })
       setPasswordReset(true)
@@ -106,7 +109,7 @@ const ResetPasswordForm = () => {
           <Button
             type="button"
             variant="outline"
-            onClick={() => navigate('/login')}
+            onClick={() => navigate(flowTo('/login'))}
             className="w-full"
           >
             Back to login
@@ -131,7 +134,7 @@ const ResetPasswordForm = () => {
 
         <Button
           type="button"
-          onClick={() => navigate('/login')}
+          onClick={() => navigate(flowTo('/login'))}
           className="w-full"
         >
           Go to login

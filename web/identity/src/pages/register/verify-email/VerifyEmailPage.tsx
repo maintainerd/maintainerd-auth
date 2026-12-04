@@ -16,6 +16,7 @@ import { useAuth } from "@/hooks/useAuth"
 import { useToast } from "@/hooks/useToast"
 import { getRequestId } from "@/utils/oauthRedirect"
 import { finishAuthStep } from "@/utils/oauthContinuation"
+import { useFlowLink } from '@/utils/flowContext'
 
 const schema = yup.object({
   code: yup.string().required('Code is required').min(6).max(6),
@@ -26,6 +27,7 @@ type FormData = yup.InferType<typeof schema>
 export default function VerifyEmailPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const flowTo = useFlowLink()
   const { currentTenant } = useTenant()
   const { isAuthenticated, refreshAccount } = useAuth()
   const { showSuccess, showError } = useToast()
@@ -105,7 +107,7 @@ export default function VerifyEmailPage() {
               Your email has been confirmed. You can now sign in to your account.
             </p>
           </div>
-          <Button className="w-full" onClick={() => navigate('/login', { replace: true })}>
+          <Button className="w-full" onClick={() => navigate(flowTo('/login'), { replace: true })}>
             Sign in
           </Button>
         </div>
@@ -161,7 +163,7 @@ export default function VerifyEmailPage() {
             type="button"
             variant="link"
             size="sm"
-            onClick={() => navigate('/login')}
+            onClick={() => navigate(flowTo('/login'))}
             className="text-muted-foreground"
           >
             Back to login

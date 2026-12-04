@@ -100,7 +100,8 @@ func (h *ForgotPasswordHandler) ForgotPasswordPublic(w http.ResponseWriter, r *h
 	security.RecordFailedAttempt(throttleKey)
 
 	// Process forgot password request (external - use APP_FRONTEND_IDENTITY_HOSTNAME)
-	response, err := h.forgotPasswordService.SendPasswordResetEmail(r.Context(), req.Email, clientID, tenantID, false) // nosemgrep
+	ctx := contextWithResetLinkRequestID(r.Context(), req.RequestID)
+	response, err := h.forgotPasswordService.SendPasswordResetEmail(ctx, req.Email, clientID, tenantID, false) // nosemgrep
 	if err != nil {
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "forgot_password_service_error",

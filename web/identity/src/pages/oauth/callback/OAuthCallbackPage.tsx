@@ -24,9 +24,11 @@ import { clearPendingOAuthFlow, consumePendingOAuthFlow } from '@/utils/oauthFlo
 import { safeAuthorizeContinuation } from '@/utils/oauthRedirect'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
+import { useFlowLink } from '@/utils/flowContext'
 
 export default function OAuthCallbackPage() {
   const [searchParams] = useSearchParams()
+  const flowTo = useFlowLink()
   const navigate = useNavigate()
   const { refreshAccount } = useAuth()
   const { currentTenant } = useTenant()
@@ -116,7 +118,7 @@ export default function OAuthCallbackPage() {
           </div>
 
           <div className="space-y-4">
-            <Button className="w-full" onClick={() => navigate('/login', { replace: true })}>
+            <Button className="w-full" onClick={() => navigate(flowTo('/login'), { replace: true })}>
               Back to sign in
             </Button>
           </div>

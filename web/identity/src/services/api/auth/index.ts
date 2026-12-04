@@ -308,7 +308,9 @@ export async function resetPassword(
   const params = appendPublicAuthContext(new URLSearchParams({
     expires: queryParams.expires,
     sig: queryParams.sig,
-    token: queryParams.token
+    token: queryParams.token,
+    // Signed with the rest of the link, so it must go back verbatim.
+    ...(queryParams.request_id ? { request_id: queryParams.request_id } : {}),
   }), {
     clientId: queryParams.client_id,
     tenantId: queryParams.tenant_id,

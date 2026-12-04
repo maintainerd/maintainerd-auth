@@ -186,6 +186,31 @@ export const revokeSession = (uuid: string): Promise<void> =>
 export const revokeAllSessions = (): Promise<void> =>
   deleteRequest<ApiResponse<void>>('/account/sessions').then(r => assertSuccess(r, 'revoke all sessions'))
 
+/** Ends every session except the caller's own (DELETE /account/sessions/others). */
+export const revokeOtherSessions = (): Promise<void> =>
+  deleteRequest<ApiResponse<void>>('/account/sessions/others').then(r => assertSuccess(r, 'revoke other sessions'))
+
+// ---------------------------------------------------------------------------
+// Consents (GDPR Art. 7): the caller's own ledger, newest decisions included
+// ---------------------------------------------------------------------------
+
+export type ConsentType = 'terms_of_service' | 'privacy_policy' | 'data_processing'
+
+// Matches the backend UserConsentResponseDTO (/account/consents).
+export interface UserConsent {
+  uuid: string
+  consent_type: ConsentType
+  policy_version: string
+  accepted: boolean
+  created_at: string
+}
+
+export const fetchConsents = (): Promise<UserConsent[]> =>
+  get<ApiResponse<UserConsent[]>>('/account/consents').then(r => (r.data ?? []) as UserConsent[])
+
+export const withdrawConsent = (consentType: ConsentType): Promise<void> =>
+  post<ApiResponse<void>>('/account/consents/withdraw', { consent_type: consentType }).then(r => assertSuccess(r, 'withdraw consent'))
+
 // ---------------------------------------------------------------------------
 // Trusted devices
 // ---------------------------------------------------------------------------

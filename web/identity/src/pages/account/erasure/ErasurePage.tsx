@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/services/api/client'
 import { Eraser, CheckCircle2, AlertCircle, ArrowLeft, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import LoginLayout from '@/components/layout/LoginLayout'
+import AccountLayout from '@/components/layout/AccountLayout'
 import { requestDataErasure } from '@/services/api/auth'
 
 export default function ErasurePage() {
@@ -23,7 +23,7 @@ export default function ErasurePage() {
 
   if (confirmed) {
     return (
-      <LoginLayout>
+      <AccountLayout>
         <div className="container mx-auto max-w-lg py-12 px-4 text-center">
           <CheckCircle2 className="h-12 w-12 mx-auto mb-4 text-success-text" />
           <h1 className="text-2xl font-bold mb-3">Request submitted</h1>
@@ -38,12 +38,12 @@ export default function ErasurePage() {
             <ArrowLeft className="h-3 w-3" /> Back to account
           </Link>
         </div>
-      </LoginLayout>
+      </AccountLayout>
     )
   }
 
   return (
-    <LoginLayout>
+    <AccountLayout>
       <div className="container mx-auto max-w-lg py-12 px-4">
         <Link
           to="/login-success"
@@ -141,6 +141,6 @@ export default function ErasurePage() {
           </div>
         )}
       </div>
-    </LoginLayout>
+    </AccountLayout>
   )
 }

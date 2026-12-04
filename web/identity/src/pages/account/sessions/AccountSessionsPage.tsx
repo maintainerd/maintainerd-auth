@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/useToast'
 import {
   fetchSessions,
   revokeAllSessions,
+  revokeOtherSessions,
   revokeSession,
   type UserSession,
 } from '@/services/api/account'
@@ -168,8 +169,29 @@ export default function AccountSessionsPage() {
     onError: (err) => showError(err, 'Could not sign out everywhere'),
   })
 
+  // Spares this browser's own session (UIX-115).
+  const revokeOthersMutation = useMutation({
+    mutationFn: revokeOtherSessions,
+    onSuccess: () => {
+      showSuccess('Signed out on your other devices')
+      queryClient.invalidateQueries({ queryKey: ['account', 'sessions'] })
+    },
+    onError: (err) => showError(err, 'Could not sign out your other devices'),
+  })
+
   const revokeAllAction = sessions.length > 0 ? (
-    <div className="flex w-full justify-end sm:w-auto">
+    <div className="flex w-full flex-col justify-end gap-2 sm:w-auto sm:flex-row">
+      {sessions.length > 1 && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-9 sm:h-7 w-full text-xs sm:w-auto"
+          disabled={revokeOthersMutation.isPending}
+          onClick={() => revokeOthersMutation.mutate()}
+        >
+          {revokeOthersMutation.isPending ? 'Signing out…' : 'Sign out other devices'}
+        </Button>
+      )}
       <Button
         size="sm"
         variant="outline"

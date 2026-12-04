@@ -5,7 +5,7 @@ import { Phone, ArrowLeft, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FormInputField } from "@/components/form"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import LoginLayout from "@/components/layout/LoginLayout"
+import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
 import { useAuth } from "@/hooks/useAuth"
 import { post } from "@/services/api/client"
@@ -52,7 +52,7 @@ export default function VerifyPhonePage() {
   const alreadyVerified = account?.phone_verified === true
 
   return (
-    <LoginLayout>
+    <AccountLayout>
       <div className="container mx-auto max-w-md py-12 px-4">
         <Link
           to="/login-success"
@@ -143,6 +143,6 @@ export default function VerifyPhonePage() {
           </Card>
         )}
       </div>
-    </LoginLayout>
+    </AccountLayout>
   )
 }

@@ -69,3 +69,13 @@ Colour-only status sweep done across identity (and the console's chips): every s
 One shared server-field-error helper per app: `components/form/serverErrors.ts` (`applyServerErrors` + `hintsFromFieldMap`) in the console replaces the copied block in 20 forms (UIX-004), and the identity copy replaces identity's own `pages/account/security/serverErrors.ts` (deleted; its "already in use/taken" matching is now two hints with replacement copy). No form keeps its own field-error loop. Left: splitting `ClientAddOrUpdateForm` (≈1.3k lines, many `useState`) and `BrandingForm` (≈3.4k lines) into react-hook-form sections; that refactor was not started in this pass to keep the diff reviewable and the risk to the client save flow (UIX-003) low.
 
 **Tests:** `components/form/serverErrors.test.ts` (both apps); existing form tests unchanged and passing.
+
+## UIX-115 — Status: 🟨 Partial (immediate `DELETE /account` decision, erasure re-auth that returns, erasure timing from configuration, and `LoginSuccessPage` as a pure continuation page are open)
+
+## Fix
+- Privacy consents: "Data & Privacy" has a new "Privacy consents" card (`pages/account/data/ConsentsCard.tsx`) on `GET /account/consents`, showing the newest decision per consent type (given/withdrawn, date, policy version) with "Withdraw" for one still given (`POST /account/consents/withdraw`).
+- Sessions: "Sign out other devices" (shown with more than one session) uses `DELETE /account/sessions/others` and keeps this browser signed in, beside the existing "Sign out everywhere".
+- Layouts: Connected apps (`/oauth/grants`), the erasure request and phone verification now render in the account shell (`AccountLayout`) instead of the sign-in layout, and "Connected Apps" is in the account nav.
+Left: whether the product offers immediate deletion (`DELETE /account`) besides erasure is a product decision; erasure "Sign in again" still logs out to `/login` instead of an in-place re-auth that returns; the "30 days" copy is not read from the retention setting (no public setting found); `LoginSuccessPage` still repeats the account nav.
+
+**Tests:** `ConsentsCard.test.tsx` (newest decision per type; withdraw only a given consent), `AccountSessionsPage.test.tsx` "signs out the other devices without leaving this one".

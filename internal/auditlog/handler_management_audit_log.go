@@ -29,7 +29,7 @@ func NewManagementAuditLogHandler(service ManagementAuditLogReader) *ManagementA
 func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -102,7 +102,7 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 func (h *ManagementAuditLogHandler) Get(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 

@@ -86,7 +86,7 @@ func (h *ClientHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -195,7 +195,7 @@ func (h *ClientHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -221,7 +221,7 @@ func (h *ClientHandler) GetConfigByUUID(w http.ResponseWriter, r *http.Request) 
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -246,14 +246,14 @@ func (h *ClientHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Get authentication context
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -306,14 +306,14 @@ func (h *ClientHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Get authentication context
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -354,14 +354,14 @@ func (h *ClientHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Get authentication context
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -405,12 +405,12 @@ func (h *ClientHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 func (h *ClientHandler) RotateSecret(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -458,14 +458,14 @@ func (h *ClientHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Get authentication context
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -494,7 +494,7 @@ func (h *ClientHandler) GetURIs(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -532,12 +532,12 @@ func (h *ClientHandler) GetURIs(w http.ResponseWriter, r *http.Request) {
 func (h *ClientHandler) ReplaceURIs(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 	clientUUID, err := uuid.Parse(chi.URLParam(r, "client_uuid"))
@@ -578,14 +578,14 @@ func (h *ClientHandler) CreateURI(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Get authentication context
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -640,14 +640,14 @@ func (h *ClientHandler) UpdateURI(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Get authentication context
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -715,14 +715,14 @@ func (h *ClientHandler) DeleteURI(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Get authentication context
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -759,7 +759,7 @@ func (h *ClientHandler) GetAPIs(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -845,7 +845,7 @@ func (h *ClientHandler) AddAPIs(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -853,7 +853,7 @@ func (h *ClientHandler) AddAPIs(w http.ResponseWriter, r *http.Request) {
 	// middleware-supplied tenant is the only one.
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -896,7 +896,7 @@ func (h *ClientHandler) RemoveAPI(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -905,7 +905,7 @@ func (h *ClientHandler) RemoveAPI(w http.ResponseWriter, r *http.Request) {
 	// middleware-supplied tenant is the only one.
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -947,7 +947,7 @@ func (h *ClientHandler) GetAPIPermissions(w http.ResponseWriter, r *http.Request
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -1008,7 +1008,7 @@ func (h *ClientHandler) AddAPIPermissions(w http.ResponseWriter, r *http.Request
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -1017,7 +1017,7 @@ func (h *ClientHandler) AddAPIPermissions(w http.ResponseWriter, r *http.Request
 	// middleware-supplied tenant is the only one.
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -1066,7 +1066,7 @@ func (h *ClientHandler) RemoveAPIPermission(w http.ResponseWriter, r *http.Reque
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -1075,7 +1075,7 @@ func (h *ClientHandler) RemoveAPIPermission(w http.ResponseWriter, r *http.Reque
 	// middleware-supplied tenant is the only one.
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -1218,7 +1218,7 @@ func toClientIdentityProviderDTOs(connections []ClientIdentityProviderServiceDat
 func (h *ClientHandler) GetConnections(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -1245,12 +1245,12 @@ func (h *ClientHandler) GetConnections(w http.ResponseWriter, r *http.Request) {
 func (h *ClientHandler) AddConnection(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -1300,12 +1300,12 @@ func (h *ClientHandler) AddConnection(w http.ResponseWriter, r *http.Request) {
 func (h *ClientHandler) UpdateConnection(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -1351,12 +1351,12 @@ func (h *ClientHandler) UpdateConnection(w http.ResponseWriter, r *http.Request)
 func (h *ClientHandler) RemoveConnection(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 

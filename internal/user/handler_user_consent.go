@@ -152,7 +152,7 @@ func (h *UserConsentHandler) GetUserConsents(w http.ResponseWriter, r *http.Requ
 
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -190,7 +190,7 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 

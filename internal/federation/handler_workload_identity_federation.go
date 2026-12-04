@@ -72,7 +72,7 @@ func auditChanges(d *WorkloadIdentityFederationServiceDataResult) string {
 func (h *WorkloadIdentityFederationHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -133,7 +133,7 @@ func (h *WorkloadIdentityFederationHandler) GetAll(w http.ResponseWriter, r *htt
 func (h *WorkloadIdentityFederationHandler) Get(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -159,14 +159,14 @@ func (h *WorkloadIdentityFederationHandler) Create(w http.ResponseWriter, r *htt
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 	// A keyless-auth trust rule must be attributable. Every comparable handler in
 	// this codebase requires both tenant and user; this one checked only tenant and
 	// then silently recorded created_by = NULL.
 	if auth.User == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -219,13 +219,13 @@ func (h *WorkloadIdentityFederationHandler) Update(w http.ResponseWriter, r *htt
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
 	// Changing a keyless-auth trust rule must be attributable.
 	if auth.User == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 
@@ -277,13 +277,13 @@ func (h *WorkloadIdentityFederationHandler) Delete(w http.ResponseWriter, r *htt
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 	// Deleting a federation instantly revokes a live workload's ability to
 	// authenticate, so it must be attributable.
 	if auth.User == nil {
-		resp.Error(w, http.StatusUnauthorized, "User not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
 		return
 	}
 	federationUUID, err := uuid.Parse(chi.URLParam(r, "workload_identity_federation_uuid"))

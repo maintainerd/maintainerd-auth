@@ -24,7 +24,7 @@ func NewEmailConfigHandler(emailConfigService EmailConfigService) *EmailConfigHa
 func (h *EmailConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -44,7 +44,7 @@ func (h *EmailConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *EmailConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 
@@ -67,7 +67,7 @@ func (h *EmailConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
 func (h *EmailConfigHandler) Update(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Tenant not found in context")
+		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
 		return
 	}
 

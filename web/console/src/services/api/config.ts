@@ -89,14 +89,10 @@ export const API_ENDPOINTS = {
     COMPLETE: '/setup/complete',
   },
   AUTH: {
+    // Identity-plane routes the console never calls; listed only so a 401 from
+    // them is never treated as an expired console session.
     LOGIN: '/login',
-    // Login MFA second step (issues an acr=2 session on success).
-    LOGIN_MFA_VERIFY: '/login/mfa/verify',
-    LOGIN_MFA_SEND_SMS: '/login/mfa/send-sms',
-    LOGIN_MFA_SEND_EMAIL_OTP: '/login/mfa/send-email-otp',
-    LOGIN_MFA_WEBAUTHN_BEGIN: '/login/mfa/webauthn/begin',
     REGISTER: '/register',
-    REGISTER_INVITE: '/register/invite',
     LOGOUT: '/logout',
     // POST /api/v1/refresh-token — rotates the session using the httpOnly
     // refresh-token cookie (scoped to this path) and Set-Cookies fresh tokens

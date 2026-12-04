@@ -1,32 +1,12 @@
 import { useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import type { ProfileEntity } from '@/services/api/auth/types'
-import {
-  validateAuthAsync,
-  initializeAuthAsync,
-  fetchProfileAsync,
-  refreshAccountAsync,
-} from '@/store/auth/actions'
-import {
-  clearError,
-  setProfile
-} from '@/store/auth/reducers'
+import { initializeAuthAsync, refreshAccountAsync } from '@/store/auth/actions'
 
 export function useAuth() {
   const dispatch = useAppDispatch()
   const queryClient = useQueryClient()
   const { profile, account, isAuthenticated, isLoading, isInitialized, error, status } = useAppSelector((state) => state.auth)
-
-  const checkAuth = useCallback(async () => {
-    try {
-      await dispatch(validateAuthAsync()).unwrap()
-      return true
-    } catch {
-      // Silent failure for auth check - don't show error toast
-      return false
-    }
-  }, [dispatch])
 
   const initializeAuth = useCallback(async () => {
     try {
@@ -36,24 +16,6 @@ export function useAuth() {
       // Silent failure for auth initialization
     }
   }, [dispatch, queryClient])
-
-  const clearAuthError = useCallback(() => {
-    dispatch(clearError())
-  }, [dispatch])
-
-  const getProfile = useCallback(() => {
-    return profile
-  }, [profile])
-
-  const fetchProfile = useCallback(async () => {
-    try {
-      const result = await dispatch(fetchProfileAsync()).unwrap()
-      return result
-    } catch {
-      // Silent failure - profile might not exist yet
-      return null
-    }
-  }, [dispatch])
 
   // refreshAccount re-syncs auth state with the live cookie session and returns
   // the fresh account (or null). Use after events that change the account but
@@ -67,10 +29,6 @@ export function useAuth() {
     }
   }, [dispatch])
 
-  const updateProfile = useCallback((profileData: ProfileEntity | null) => {
-    dispatch(setProfile(profileData))
-  }, [dispatch])
-
   return {
     // State
     profile,
@@ -81,12 +39,7 @@ export function useAuth() {
     status,
     error,
     // Actions
-    checkAuth,
     initializeAuth,
-    clearAuthError,
-    getProfile,
-    fetchProfile,
     refreshAccount,
-    updateProfile,
   }
 }

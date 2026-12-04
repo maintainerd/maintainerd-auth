@@ -4,7 +4,7 @@
  */
 
 import type { ActionReducerMapBuilder } from '@reduxjs/toolkit'
-import { validateAuthAsync, initializeAuthAsync, fetchProfileAsync, refreshAccountAsync } from './actions'
+import { initializeAuthAsync, refreshAccountAsync } from './actions'
 import type { AuthState } from './types'
 import type { AccountEntity, ProfileEntity } from '@/services/api/auth/types'
 
@@ -36,15 +36,6 @@ function setAuthed(state: AuthState, authed: boolean) {
 
 export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) => {
   builder
-    // Validate
-    .addCase(validateAuthAsync.fulfilled, (state, action) => {
-      populateAccount(state, action.payload)
-      setAuthed(state, true)
-    })
-    .addCase(validateAuthAsync.rejected, (state) => {
-      populateAccount(state, null)
-      setAuthed(state, false)
-    })
     // Initialize
     .addCase(initializeAuthAsync.pending, (state) => {
       state.isLoading = true
@@ -64,15 +55,6 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
       populateAccount(state, null)
       setAuthed(state, false)
       state.status = 'error'
-    })
-    // Fetch Profile
-    .addCase(fetchProfileAsync.fulfilled, (state, action) => {
-      populateAccount(state, action.payload)
-      setAuthed(state, true)
-    })
-    .addCase(fetchProfileAsync.rejected, (state) => {
-      populateAccount(state, null)
-      setAuthed(state, false)
     })
     // Refresh Account (sync auth state with the live cookie session)
     .addCase(refreshAccountAsync.fulfilled, (state, action) => {

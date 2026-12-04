@@ -5,5 +5,5 @@
 
 export { default as authReducer } from './slice'
 export { clearError, setProfile } from './slice'
-export { validateAuthAsync, initializeAuthAsync, fetchProfileAsync } from './actions'
+export { initializeAuthAsync } from './actions'
 export type { AuthState } from './types'

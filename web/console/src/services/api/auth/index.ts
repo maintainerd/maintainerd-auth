@@ -9,7 +9,7 @@ import { clearOAuthSession, getStoredOAuthSession } from '../oauth-session'
 import { clearElevatedToken } from '../stepUp'
 import { errorKind } from '../errors'
 import type { ApiResponse } from '../types'
-import type { ProfileEntity, AccountEntity, CreateProfileRequest, CreateProfileResponse, ProfileResponse } from './types'
+import type { AccountEntity } from './types'
 
 type AccountResponse = ApiResponse<AccountEntity>
 
@@ -51,54 +51,6 @@ export async function logout(identityUrl?: string | null): Promise<void> {
   params.set('post_logout_redirect_uri', `${window.location.origin}/logout`)
   const base = (identityUrl || API_CONFIG.IDENTITY_BASE_URL).replace(/\/$/, '')
   window.location.replace(`${base}/oauth/end_session?${params.toString()}`)
-}
-
-/**
- * Fetch user profile from API
- * @returns Promise<ProfileEntity | null> - Returns null if profile doesn't exist (e.g., newly registered user)
- */
-export async function fetchProfile(): Promise<ProfileEntity | null> {
-  try {
-    const response = await get<ProfileResponse>(API_ENDPOINTS.AUTH.PROFILE)
-
-    if (response.success && response.data) {
-      return response.data
-    }
-
-    return null
-  } catch (err: unknown) {
-    // A missing profile (404) is expected for newly registered users — return
-    // null. Any other error (401/403/5xx) is a real failure and must propagate.
-    const apiErr = err as { status?: number }
-    if (apiErr?.status === 404) return null
-    throw err
-  }
-}
-
-/**
- * Create user profile for authenticated users (requires cookie token)
- * @param data - Profile creation data
- * @returns Promise<CreateProfileResponse>
- */
-export async function createUserProfile(data: CreateProfileRequest): Promise<CreateProfileResponse> {
-  const response = await post<CreateProfileResponse>(
-    API_ENDPOINTS.AUTH.PROFILE,
-    data
-  )
-  return response
-}
-
-/**
- * Create profile for registered users (dedicated register flow)
- * @param data - Profile creation data
- * @returns Promise<CreateProfileResponse>
- */
-export async function createRegisterProfile(data: CreateProfileRequest): Promise<CreateProfileResponse> {
-  const response = await post<CreateProfileResponse>(
-    API_ENDPOINTS.AUTH.PROFILE,
-    data
-  )
-  return response
 }
 
 /**

@@ -27,10 +27,10 @@ type EmailTemplateRepository interface {
 	BaseRepositoryMethods[EmailTemplate]
 	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*EmailTemplate, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
-	FindByUUIDAndTenantID(emailTemplateUUID uuid.UUID, tenantID int64, preloads ...string) (*EmailTemplate, error)
-	FindByName(name string) (*EmailTemplate, error)
-	FindByNameAndTenantID(name string, tenantID int64) (*EmailTemplate, error)
-	FindPaginated(filter EmailTemplateRepositoryGetFilter) (*PaginationResult[EmailTemplate], error)
+	FindByUUIDAndTenantID(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64, preloads ...string) (*EmailTemplate, error)
+	FindByName(ctx context.Context, name string) (*EmailTemplate, error)
+	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*EmailTemplate, error)
+	FindPaginated(ctx context.Context, filter EmailTemplateRepositoryGetFilter) (*PaginationResult[EmailTemplate], error)
 }
 
 type emailTemplateRepository struct {
@@ -44,9 +44,9 @@ func NewEmailTemplateRepository(db *gorm.DB) EmailTemplateRepository {
 }
 
 // FindByUUIDAndTenantID retrieves an email template by UUID and tenant ID
-func (r *emailTemplateRepository) FindByUUIDAndTenantID(emailTemplateUUID uuid.UUID, tenantID int64, preloads ...string) (*EmailTemplate, error) {
+func (r *emailTemplateRepository) FindByUUIDAndTenantID(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64, preloads ...string) (*EmailTemplate, error) {
 	var template EmailTemplate
-	query := r.DB().Where("email_template_uuid = ?", emailTemplateUUID).Scopes(database.TenantScope(tenantID))
+	query := r.DB().WithContext(ctx).Where("email_template_uuid = ?", emailTemplateUUID).Scopes(database.TenantScope(tenantID))
 
 	for _, preload := range preloads {
 		query = query.Preload(preload)
@@ -66,9 +66,9 @@ func (r *emailTemplateRepository) FindByUUIDAndTenantID(emailTemplateUUID uuid.U
 // FindByName returns the platform default: the system tenant's active template
 // with that name. It used to match any tenant's row, so a tenant without its own
 // template was mailed another tenant's content (TEN-011).
-func (r *emailTemplateRepository) FindByName(name string) (*EmailTemplate, error) {
+func (r *emailTemplateRepository) FindByName(ctx context.Context, name string) (*EmailTemplate, error) {
 	var template EmailTemplate
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("name = ? AND status = ? AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system = true AND deleted_at IS NULL LIMIT 1)", name, shared.StatusActive).
 		First(&template).Error
 	if err != nil {
@@ -80,9 +80,9 @@ func (r *emailTemplateRepository) FindByName(name string) (*EmailTemplate, error
 	return &template, nil
 }
 
-func (r *emailTemplateRepository) FindByNameAndTenantID(name string, tenantID int64) (*EmailTemplate, error) {
+func (r *emailTemplateRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*EmailTemplate, error) {
 	var template EmailTemplate
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("name = ? AND status = ?", name, shared.StatusActive).Scopes(database.TenantScope(tenantID)).
 		First(&template).Error
 	if err != nil {
@@ -95,12 +95,12 @@ func (r *emailTemplateRepository) FindByNameAndTenantID(name string, tenantID in
 }
 
 // FindPaginated retrieves paginated email templates with filtering
-func (r *emailTemplateRepository) FindPaginated(filter EmailTemplateRepositoryGetFilter) (*PaginationResult[EmailTemplate], error) {
+func (r *emailTemplateRepository) FindPaginated(ctx context.Context, filter EmailTemplateRepositoryGetFilter) (*PaginationResult[EmailTemplate], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&EmailTemplate{})
+	query := r.DB().WithContext(ctx).Model(&EmailTemplate{})
 
 	// Apply filters
 	query = database.ApplyILike(query, "name", filter.Name)

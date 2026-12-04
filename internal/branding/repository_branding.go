@@ -20,18 +20,18 @@ type BrandingRepository interface {
 	// SELECT * fetched them anyway, so every login page render pulled up to
 	// 256 KB out of Postgres and discarded it. Naming the columns is what keeps
 	// that off the hottest unauthenticated path.
-	FindPublicByID(id int64) (*Branding, error)
+	FindPublicByID(ctx context.Context, id int64) (*Branding, error)
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Branding, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
 	// UpdateByID writes only the given columns (DAT-013).
 	UpdateByID(ctx context.Context, id any, updatedData any) (*Branding, error)
 	WithTx(tx *gorm.DB) BrandingRepository
-	FindByTenantID(tenantID int64) (*Branding, error)
-	FindAllByTenantID(tenantID int64) ([]Branding, error)
-	FindActive(tenantID int64) (*Branding, error)
-	FindSystem(tenantID int64) (*Branding, error)
-	FindSystemDefault() (*Branding, error)
-	DeactivateAll(tenantID int64) error
+	FindByTenantID(ctx context.Context, tenantID int64) (*Branding, error)
+	FindAllByTenantID(ctx context.Context, tenantID int64) ([]Branding, error)
+	FindActive(ctx context.Context, tenantID int64) (*Branding, error)
+	FindSystem(ctx context.Context, tenantID int64) (*Branding, error)
+	FindSystemDefault(ctx context.Context) (*Branding, error)
+	DeactivateAll(ctx context.Context, tenantID int64) error
 }
 
 type brandingRepository struct {
@@ -63,9 +63,9 @@ var brandingPublicColumns = []string{
 	"created_at", "updated_at",
 }
 
-func (r *brandingRepository) FindPublicByID(id int64) (*Branding, error) {
+func (r *brandingRepository) FindPublicByID(ctx context.Context, id int64) (*Branding, error) {
 	var b Branding
-	err := r.DB().Select(brandingPublicColumns).Where("branding_id = ?", id).First(&b).Error
+	err := r.DB().WithContext(ctx).Select(brandingPublicColumns).Where("branding_id = ?", id).First(&b).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -75,9 +75,9 @@ func (r *brandingRepository) FindPublicByID(id int64) (*Branding, error) {
 	return &b, nil
 }
 
-func (r *brandingRepository) FindByTenantID(tenantID int64) (*Branding, error) {
+func (r *brandingRepository) FindByTenantID(ctx context.Context, tenantID int64) (*Branding, error) {
 	var branding Branding
-	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&branding).Error
+	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).First(&branding).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -89,9 +89,9 @@ func (r *brandingRepository) FindByTenantID(tenantID int64) (*Branding, error) {
 
 // FindAllByTenantID returns every branding record for a tenant, system records
 // first, then newest. Used by the admin branding list.
-func (r *brandingRepository) FindAllByTenantID(tenantID int64) ([]Branding, error) {
+func (r *brandingRepository) FindAllByTenantID(ctx context.Context, tenantID int64) ([]Branding, error) {
 	var brandings []Branding
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("deleted_at IS NULL").Scopes(database.TenantScope(tenantID)).
 		Order("is_system DESC, created_at ASC").
 		Find(&brandings).Error
@@ -101,12 +101,12 @@ func (r *brandingRepository) FindAllByTenantID(tenantID int64) ([]Branding, erro
 // FindActive returns the active branding for a tenant, or falls back to the
 // system branding if no custom active record exists. When tenantID is 0,
 // resolves the global system branding (active, is_system=true) directly.
-func (r *brandingRepository) FindActive(tenantID int64) (*Branding, error) {
+func (r *brandingRepository) FindActive(ctx context.Context, tenantID int64) (*Branding, error) {
 	if tenantID == 0 {
-		return r.FindSystemDefault()
+		return r.FindSystemDefault(ctx)
 	}
 	var b Branding
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("is_active = ? AND deleted_at IS NULL", true).Scopes(database.TenantScope(tenantID)).
 		First(&b).Error
 	if err == nil {
@@ -115,12 +115,12 @@ func (r *brandingRepository) FindActive(tenantID int64) (*Branding, error) {
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
-	return r.FindSystem(tenantID)
+	return r.FindSystem(ctx, tenantID)
 }
 
-func (r *brandingRepository) FindSystemDefault() (*Branding, error) {
+func (r *brandingRepository) FindSystemDefault(ctx context.Context) (*Branding, error) {
 	var b Branding
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("is_system = true AND is_active = true AND deleted_at IS NULL").
 		First(&b).Error
 	if err != nil {
@@ -130,9 +130,9 @@ func (r *brandingRepository) FindSystemDefault() (*Branding, error) {
 }
 
 // FindSystem returns the immutable system branding record.
-func (r *brandingRepository) FindSystem(tenantID int64) (*Branding, error) {
+func (r *brandingRepository) FindSystem(ctx context.Context, tenantID int64) (*Branding, error) {
 	var b Branding
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("is_system = ? AND deleted_at IS NULL", true).Scopes(database.TenantScope(tenantID)).
 		First(&b).Error
 	if err != nil {
@@ -144,8 +144,8 @@ func (r *brandingRepository) FindSystem(tenantID int64) (*Branding, error) {
 // DeactivateAll sets is_active=false for ALL branding records of the given
 // tenant (including system records) so a different one can become active —
 // system themes (e.g. light/dark) are switchable, just not deletable.
-func (r *brandingRepository) DeactivateAll(tenantID int64) error {
-	return r.DB().
+func (r *brandingRepository) DeactivateAll(ctx context.Context, tenantID int64) error {
+	return r.DB().WithContext(ctx).
 		Model(&Branding{}).
 		Scopes(database.TenantScope(tenantID)).
 		Update("is_active", false).Error

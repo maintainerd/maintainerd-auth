@@ -26,8 +26,8 @@ type SMSTemplateRepository interface {
 	BaseRepositoryMethods[SMSTemplate]
 	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*SMSTemplate, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
-	FindByUUIDAndTenantID(uuid string, tenantID int64) (*SMSTemplate, error)
-	FindPaginated(filter SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error)
+	FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*SMSTemplate, error)
+	FindPaginated(ctx context.Context, filter SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error)
 }
 
 type smsTemplateRepository struct {
@@ -41,9 +41,9 @@ func NewSMSTemplateRepository(db *gorm.DB) SMSTemplateRepository {
 }
 
 // FindByUUIDAndTenantID retrieves an SMS template by UUID and tenant ID
-func (r *smsTemplateRepository) FindByUUIDAndTenantID(uuid string, tenantID int64) (*SMSTemplate, error) {
+func (r *smsTemplateRepository) FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*SMSTemplate, error) {
 	var template SMSTemplate
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("sms_template_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).
 		First(&template).Error
 	if err != nil {
@@ -56,12 +56,12 @@ func (r *smsTemplateRepository) FindByUUIDAndTenantID(uuid string, tenantID int6
 }
 
 // FindPaginated retrieves paginated SMS templates with filtering
-func (r *smsTemplateRepository) FindPaginated(filter SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error) {
+func (r *smsTemplateRepository) FindPaginated(ctx context.Context, filter SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&SMSTemplate{})
+	query := r.DB().WithContext(ctx).Model(&SMSTemplate{})
 
 	// Apply filters
 	if filter.TenantID != nil {

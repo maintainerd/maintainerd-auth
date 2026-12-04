@@ -352,9 +352,9 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token string, Client *Client, isInternal bool, linkTenantID *string) error {
 	var templateEntity *branding.EmailTemplate
 	var err error
-	templateEntity, err = s.emailTemplateRepo.FindByNameAndTenantID(MagicLinkTemplateName, clientTenantID(Client))
+	templateEntity, err = s.emailTemplateRepo.FindByNameAndTenantID(ctx, MagicLinkTemplateName, clientTenantID(Client))
 	if err != nil || templateEntity == nil {
-		templateEntity, err = s.emailTemplateRepo.FindByName(MagicLinkTemplateName)
+		templateEntity, err = s.emailTemplateRepo.FindByName(ctx, MagicLinkTemplateName)
 	}
 	if err != nil {
 		return apperror.NewInternal("failed to fetch magic link email template", err)

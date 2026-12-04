@@ -26,13 +26,13 @@ type mockBrandingRepo struct {
 
 func (m *mockBrandingRepo) WithTx(_ *gorm.DB) BrandingRepository { return m }
 
-func (m *mockBrandingRepo) FindByTenantID(tenantID int64) (*Branding, error) {
+func (m *mockBrandingRepo) FindByTenantID(_ context.Context, tenantID int64) (*Branding, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockBrandingRepo) FindAllByTenantID(tenantID int64) ([]Branding, error) {
+func (m *mockBrandingRepo) FindAllByTenantID(_ context.Context, tenantID int64) ([]Branding, error) {
 	if m.findAllByTenantIDFn != nil {
 		return m.findAllByTenantIDFn(tenantID)
 	}
@@ -44,22 +44,22 @@ func (m *mockBrandingRepo) Create(_ context.Context, e *Branding) (*Branding, er
 	}
 	return e, nil
 }
-func (m *mockBrandingRepo) FindActive(tenantID int64) (*Branding, error) {
+func (m *mockBrandingRepo) FindActive(_ context.Context, tenantID int64) (*Branding, error) {
 	if m.findActiveFn != nil {
 		return m.findActiveFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockBrandingRepo) FindSystem(tenantID int64) (*Branding, error) {
+func (m *mockBrandingRepo) FindSystem(_ context.Context, tenantID int64) (*Branding, error) {
 	if m.findSystemFn != nil {
 		return m.findSystemFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockBrandingRepo) FindSystemDefault() (*Branding, error) {
-	return m.FindSystem(0)
+func (m *mockBrandingRepo) FindSystemDefault(ctx context.Context) (*Branding, error) {
+	return m.FindSystem(ctx, 0)
 }
-func (m *mockBrandingRepo) DeactivateAll(tenantID int64) error {
+func (m *mockBrandingRepo) DeactivateAll(_ context.Context, tenantID int64) error {
 	if m.deactivateAllFn != nil {
 		return m.deactivateAllFn(tenantID)
 	}
@@ -92,7 +92,7 @@ func (m *mockBrandingRepo) FindByID(_ context.Context, id any, p ...string) (*Br
 // FindPublicByID shares findByIDFn: the mock has no columns, so the only thing
 // the two differ in — whether logo bytes come back — is not observable here.
 // The exclusion is a property of the real SQL, asserted separately.
-func (m *mockBrandingRepo) FindPublicByID(id int64) (*Branding, error) {
+func (m *mockBrandingRepo) FindPublicByID(_ context.Context, id int64) (*Branding, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id)
 	}
@@ -124,13 +124,13 @@ type mockEmailTemplateRepo struct {
 	findByNameFn            func(string) (*EmailTemplate, error)
 }
 
-func (m *mockEmailTemplateRepo) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64, p ...string) (*EmailTemplate, error) {
+func (m *mockEmailTemplateRepo) FindByUUIDAndTenantID(_ context.Context, id uuid.UUID, tenantID int64, p ...string) (*EmailTemplate, error) {
 	if m.findByUUIDAndTenantIDFn != nil {
 		return m.findByUUIDAndTenantIDFn(id, tenantID, p...)
 	}
 	return nil, nil
 }
-func (m *mockEmailTemplateRepo) FindPaginated(f EmailTemplateRepositoryGetFilter) (*PaginationResult[EmailTemplate], error) {
+func (m *mockEmailTemplateRepo) FindPaginated(_ context.Context, f EmailTemplateRepositoryGetFilter) (*PaginationResult[EmailTemplate], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}
@@ -172,14 +172,14 @@ func (m *mockEmailTemplateRepo) DeleteByID(id any) error { return nil }
 func (m *mockEmailTemplateRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[EmailTemplate], error) {
 	return nil, nil
 }
-func (m *mockEmailTemplateRepo) FindByName(name string) (*EmailTemplate, error) {
+func (m *mockEmailTemplateRepo) FindByName(_ context.Context, name string) (*EmailTemplate, error) {
 	if m.findByNameFn != nil {
 		return m.findByNameFn(name)
 	}
 	return nil, nil
 }
-func (m *mockEmailTemplateRepo) FindByNameAndTenantID(name string, tenantID int64) (*EmailTemplate, error) {
-	return m.FindByName(name)
+func (m *mockEmailTemplateRepo) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*EmailTemplate, error) {
+	return m.FindByName(ctx, name)
 }
 
 // ---------------------------------------------------------------------------
@@ -194,13 +194,13 @@ type mockSMSTemplateRepo struct {
 	deleteByUUIDFn          func(any) error
 }
 
-func (m *mockSMSTemplateRepo) FindByUUIDAndTenantID(id string, tenantID int64) (*SMSTemplate, error) {
+func (m *mockSMSTemplateRepo) FindByUUIDAndTenantID(_ context.Context, id string, tenantID int64) (*SMSTemplate, error) {
 	if m.findByUUIDAndTenantIDFn != nil {
 		return m.findByUUIDAndTenantIDFn(id, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockSMSTemplateRepo) FindPaginated(f SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error) {
+func (m *mockSMSTemplateRepo) FindPaginated(_ context.Context, f SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}

@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestSMSTemplateRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"sms_template_id", "sms_template_uuid", "tenant_id", "name", "status", "is_default", "created_at", "updated_at"}).
 				AddRow(1, id, int64(1), "OTP", "active", true, now, now))
 		repo := NewSMSTemplateRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(uuidStr, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), uuidStr, 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, id, result.SMSTemplateUUID)
@@ -35,7 +36,7 @@ func TestSMSTemplateRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(uuidStr, int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"sms_template_id", "sms_template_uuid", "tenant_id", "name"}))
 		repo := NewSMSTemplateRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(uuidStr, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), uuidStr, 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -47,7 +48,7 @@ func TestSMSTemplateRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(uuidStr, int64(1), 1).
 			WillReturnError(assert.AnError)
 		repo := NewSMSTemplateRepository(gdb)
-		result, err := repo.FindByUUIDAndTenantID(uuidStr, 1)
+		result, err := repo.FindByUUIDAndTenantID(context.Background(), uuidStr, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -76,7 +77,7 @@ func TestSMSTemplateRepository_FindPaginated(t *testing.T) {
 				AddRow(1, uuid.New(), "OTP", "active", now, now))
 
 		repo := NewSMSTemplateRepository(gdb)
-		result, err := repo.FindPaginated(SMSTemplateRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), SMSTemplateRepositoryGetFilter{
 			TenantID:  ptrI64(1),
 			Name:      &name,
 			Status:    []string{"active"},
@@ -99,7 +100,7 @@ func TestSMSTemplateRepository_FindPaginated(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"sms_template_id", "sms_template_uuid", "name", "status", "created_at", "updated_at"}))
 
 	repo := NewSMSTemplateRepository(gdb)
-	result, err := repo.FindPaginated(SMSTemplateRepositoryGetFilter{TenantID: ptrI64(1), Page: 1, Limit: 10})
+	result, err := repo.FindPaginated(context.Background(), SMSTemplateRepositoryGetFilter{TenantID: ptrI64(1), Page: 1, Limit: 10})
 
 	require.NoError(t, err)
 	assert.NotNil(t, result)

@@ -464,7 +464,6 @@ maintainerd-auth/
 │   ├── webhook/                    # outbound webhook endpoints + delivery
 │   ├── setup/                      # first-run bootstrap / provisioning
 │   ├── dashboard/                  # tenant summary metrics
-│   ├── authctx/                    # shared auth-context types (thin, no behavior)
 │   ├── webui/                      # embedded admin console + hosted identity SPAs
 │   ├── shared/                     # last-resort shared value types (thin leaf)
 │   └── platform/                   # cross-cutting infrastructure (see below)
@@ -575,11 +574,7 @@ runs seeders. Replay-guarded and idempotent. Exposes both a REST `/setup` surfac
 `handler_setup_grpc.go`, `seeder/`. See [setup and bootstrap](../features/setup-and-bootstrap.md).
 
 **`dashboard/`** — Read-only tenant summary metrics (user/role/client counts) for the admin
-console. Representative: `service.go`, `handler.go`.
-
-**`authctx/`** — A thin, behavior-free package holding the shared auth-context types
-(`UserContext`, `AuthContext`, and the `AuthUser`/`AuthTenant`/`AuthProvider`/`AuthClient`
-structs) that middleware populates and the cache serializes. Single file: `types.go`.
+console. Representative: `service_dashboard.go`, `handler_dashboard.go`.
 
 **`webui/`** — Serves the bundled admin console and hosted identity SPAs directly from the Go
 process (embedded assets), so the all-in-one release image is a single binary with no nginx and
@@ -595,6 +590,7 @@ All cross-cutting infrastructure lives under `internal/platform/`. Domains impor
 | Package | Purpose |
 |---|---|
 | `platform/apperror` | Domain error types + HTTP/gRPC status mapping |
+| `platform/authctx` | Behavior-free auth-context types (`UserContext`, `AuthContext`, `AuthUser`, …) that middleware populates and the cache serializes |
 | `platform/cache` | Redis-backed cache abstraction + JTI denylist |
 | `platform/config` | Env loading, secret resolution, DB init, Redis client |
 | `platform/cookie` | Secure cookie helpers |

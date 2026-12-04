@@ -13,6 +13,8 @@ export type PolicyStatus = Extract<Status, 'active' | 'inactive'>
  * Policy statement type
  */
 export type PolicyStatement = {
+  /** Optional statement id, echoed in decisions and the audit trail. */
+  sid?: string
   effect: 'allow' | 'deny'
   action: string[]
   resource: string[]

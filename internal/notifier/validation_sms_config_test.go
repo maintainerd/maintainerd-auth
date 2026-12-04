@@ -56,6 +56,16 @@ func TestSMSConfigUpdateRequestDTO_Validate(t *testing.T) {
 		require.NoError(t, d.Validate())
 	})
 
+	// UIX-010: the config response lists exactly what Validate accepts.
+	t.Run("allowed providers follow the environment", func(t *testing.T) {
+		orig := config.AppEnv
+		t.Cleanup(func() { config.AppEnv = orig })
+		config.AppEnv = "production"
+		assert.Equal(t, []string{"twilio", "sns", "vonage"}, toSMSConfigResponseDTO(&SMSConfigServiceDataResult{}).AllowedProviders)
+		config.AppEnv = "development"
+		assert.Contains(t, toSMSConfigResponseDTO(&SMSConfigServiceDataResult{}).AllowedProviders, "log")
+	})
+
 	t.Run("invalid provider", func(t *testing.T) {
 		d := validSMSConfigUpdate()
 		d.Provider = "unknown"

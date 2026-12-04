@@ -78,6 +78,26 @@ describe("client auth method helpers", () => {
 // Mirrors ValidateClientOAuthMatrix. These combinations are individually legal and
 // jointly unsafe or unusable.
 describe("validateClientOAuthConfig", () => {
+  // UIX-010 / ECO-019: wildcard scopes are refused like the server does.
+  it.each(["*", "*:*", " * "])("refuses the wildcard scope %j", (scope) => {
+    const errors = validateClientOAuthConfig({
+      clientType: "m2m",
+      tokenEndpointAuthMethod: "client_secret_basic",
+      grantTypes: ["client_credentials"],
+      allowedScopes: ["api:read", scope],
+    })
+    expect(errors.allowedScopes).toMatch(/wildcard scope/)
+  })
+  it("keeps a scope that merely contains * among other characters", () => {
+    const errors = validateClientOAuthConfig({
+      clientType: "m2m",
+      tokenEndpointAuthMethod: "client_secret_basic",
+      grantTypes: ["client_credentials"],
+      allowedScopes: ["api:*"],
+    })
+    expect(errors.allowedScopes).toBeUndefined()
+  })
+
   it("accepts a public client using none with authorization_code", () => {
     const errors = validateClientOAuthConfig({
       clientType: "spa",

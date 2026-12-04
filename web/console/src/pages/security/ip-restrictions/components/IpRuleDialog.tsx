@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { FormInputField } from '@/components/form/FormInputField'
 import { FormSelectField } from '@/components/form/FormSelectField'
 import type { IpRestrictionRule } from '@/services/api/ip-restriction-rules/types'
+import { isIpOrCidr } from '@/lib/ip'
 
 const ipRuleSchema = yup.object({
   description: yup.string().required('Description is required'),
@@ -25,9 +26,10 @@ const ipRuleSchema = yup.object({
   ipAddress: yup
     .string()
     .required('IP address is required')
-    .matches(
-      /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/,
-      'Invalid IP address format (e.g., 192.168.1.1 or 192.168.1.0/24)'
+    .test(
+      'ip-or-cidr',
+      'Enter an IPv4/IPv6 address or CIDR range (e.g., 192.168.1.0/24 or 2001:db8::/32)',
+      (value) => !value || isIpOrCidr(value),
     ),
   status: yup.string().oneOf(['active', 'inactive'] as const).required('Status is required'),
 })
@@ -93,7 +95,7 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
         <form onSubmit={handleFormSubmitWithStopPropagation} className="space-y-4">
           <FormInputField
             label="IP Address/Range"
-            placeholder="e.g., 192.168.1.1 or 192.168.1.0/24"
+            placeholder="e.g., 192.168.1.0/24 or 2001:db8::/32"
             error={errors.ipAddress?.message}
             required
             {...register('ipAddress')}

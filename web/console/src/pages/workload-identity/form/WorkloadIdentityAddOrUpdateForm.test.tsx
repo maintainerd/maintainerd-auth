@@ -37,6 +37,9 @@ vi.mock("@/hooks/useWorkloadIdentity", () => ({
   useUpdateWorkloadIdentity: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
 }))
 
+const clientApisMock = vi.hoisted(() => ({
+  value: { apis: [{ api: { status: "active", identifier: "https://auth.example.com" } }] } as unknown,
+}))
 vi.mock("@/hooks/useClients", () => ({
   useClients: () => ({
     data: {
@@ -45,6 +48,8 @@ vi.mock("@/hooks/useClients", () => ({
       ],
     },
   }),
+  // The client's linked APIs: the only valid audiences (IAM-004).
+  useClientApis: (clientId: string) => ({ data: clientId ? clientApisMock.value : undefined, isSuccess: !!clientId }),
 }))
 
 vi.mock("@/hooks/useToast", () => ({
@@ -200,6 +205,24 @@ describe("WorkloadIdentityAddOrUpdateForm", () => {
       renderWithProviders(<WorkloadIdentityAddOrUpdateForm />)
       await waitFor(() => expect(screen.getByLabelText(/^name/i)).toHaveValue("github-actions"))
       expect(screen.getByText(/cannot be changed after creation/i)).toBeInTheDocument()
+    })
+  })
+
+  // UIX-010: the audience must be an API linked to the chosen client.
+  describe("audience", () => {
+    it("refuses an audience that is not a linked API before sending", async () => {
+      const user = u()
+      vi.mocked(useParams).mockReturnValue({ federationId: "fed-uuid-1" })
+      useWorkloadIdentityMock.mockReturnValue({ data: existingFederation, isLoading: false })
+      clientApisMock.value = { apis: [{ api: { status: "active", identifier: "https://billing.example.com" } }] }
+      updateMutateAsync.mockResolvedValue({})
+      renderWithProviders(<WorkloadIdentityAddOrUpdateForm />)
+      await waitFor(() => expect(screen.getByLabelText(/^name/i)).toHaveValue("github-actions"))
+      expect(screen.getByRole("button", { name: "https://billing.example.com" })).toBeInTheDocument()
+      await user.click(screen.getByRole("button", { name: /save changes/i }))
+      expect(await screen.findByText(/linked to the selected client/i)).toBeInTheDocument()
+      expect(updateMutateAsync).not.toHaveBeenCalled()
+      clientApisMock.value = { apis: [{ api: { status: "active", identifier: "https://auth.example.com" } }] }
     })
   })
 })

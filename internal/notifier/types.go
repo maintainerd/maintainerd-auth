@@ -35,16 +35,19 @@ type EmailConfigUpdateRequestDTO struct {
 }
 
 type SMSConfigResponseDTO struct {
-	SMSConfigID    string    `json:"sms_config_id"`
-	Provider       string    `json:"provider"`
-	AccountSID     string    `json:"account_sid"`
-	FromNumber     string    `json:"from_number"`
-	SenderID       string    `json:"sender_id"`
-	TestMode       bool      `json:"test_mode"`
-	DailySendLimit int       `json:"daily_send_limit"`
-	Status         string    `json:"status"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	SMSConfigID    string `json:"sms_config_id"`
+	Provider       string `json:"provider"`
+	AccountSID     string `json:"account_sid"`
+	FromNumber     string `json:"from_number"`
+	SenderID       string `json:"sender_id"`
+	TestMode       bool   `json:"test_mode"`
+	DailySendLimit int    `json:"daily_send_limit"`
+	Status         string `json:"status"`
+	// AllowedProviders are the providers this deployment accepts on update
+	// ("log" in development only), so the console offers no refused choice.
+	AllowedProviders []string  `json:"allowed_providers"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 type SMSConfigUpdateRequestDTO struct {

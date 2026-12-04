@@ -9,6 +9,11 @@ import * as yup from 'yup'
  * Policy statement schema
  */
 export const policyStatementSchema = yup.object({
+  // Optional statement id (internal/iam/validation_policy.go policySidPattern).
+  sid: yup
+    .string()
+    .max(128, 'Statement ID must be at most 128 characters')
+    .matches(/^[A-Za-z0-9_.-]*$/, "Statement ID may contain only letters, digits, '_', '-' and '.'"),
   effect: yup
     .string()
     .oneOf(['allow', 'deny'], 'Effect must be either allow or deny')

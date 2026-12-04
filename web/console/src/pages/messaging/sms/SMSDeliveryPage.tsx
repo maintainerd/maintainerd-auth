@@ -15,7 +15,6 @@ const PROVIDER_LABELS: Record<string, string> = {
   twilio: "Twilio",
   sns: "AWS SNS",
   vonage: "Vonage",
-  messagebird: "MessageBird",
   log: "Log (testing)",
 }
 

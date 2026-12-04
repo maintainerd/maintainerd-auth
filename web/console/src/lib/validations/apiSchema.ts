@@ -18,6 +18,23 @@ export const API_LIMITS = {
   descriptionMax: 200,
 } as const
 
+/**
+ * Mirrors validateAPIIdentifier (internal/iam/validation_api.go, ECO-017): an
+ * absolute https:// URI or a urn:, no fragment, no surrounding spaces. Empty
+ * means "generate one".
+ */
+export function isApiIdentifier(value: string): boolean {
+  if (value === "") return true
+  if (value.trim() !== value || value.includes("#")) return false
+  try {
+    const url = new URL(value)
+    if (url.protocol === "https:") return url.host !== ""
+    return url.protocol === "urn:" && url.pathname !== ""
+  } catch {
+    return false
+  }
+}
+
 // API Form Schema
 export const apiSchema = yup.object({
   name: yup
@@ -53,7 +70,15 @@ export const apiSchema = yup.object({
   // legitimate UUIDs the server accepts (the backend uses a plain is.UUID check).
   serviceId: yup
     .string()
-    .required('Service is required')
+    .required('Service is required'),
+  // The API's audience (RFC 8707 resource). Set once at creation; the server
+  // generates a URN when it is left empty.
+  identifier: yup
+    .string()
+    .defined()
+    .default('')
+    .max(255, 'Identifier must be at most 255 characters')
+    .test('api-identifier', 'Identifier must be an absolute https:// URI or a urn: without a fragment', (v) => isApiIdentifier(v ?? '')),
 })
 
 export type ApiFormData = yup.InferType<typeof apiSchema>

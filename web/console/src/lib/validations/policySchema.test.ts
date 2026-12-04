@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { policySchema } from "./policySchema"
+import { policySchema, policyStatementSchema } from "./policySchema"
 
 /**
  * Each case pins the client schema to a rule in the Go source, so a drift in
@@ -100,3 +100,15 @@ describe("policySchema", () => {
     expect(isValid({ document: { statement: [] } })).toBe(false)
   })
 })
+
+// UIX-010: statements take an optional sid (policySidPattern, max 128).
+describe("policyStatementSchema sid", () => {
+  const stmt = (sid?: string) => ({ sid, effect: "allow", action: ["user:read"], resource: ["*"] })
+  it.each([undefined, "", "AllowBilling.Read_v1-2"])("accepts %j", (sid) => {
+    expect(policyStatementSchema.isValidSync(stmt(sid))).toBe(true)
+  })
+  it.each(["has space", "a:b", "x".repeat(129)])("refuses %j", (sid) => {
+    expect(policyStatementSchema.isValidSync(stmt(sid))).toBe(false)
+  })
+})
+

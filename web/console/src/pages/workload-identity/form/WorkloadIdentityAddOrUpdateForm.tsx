@@ -18,7 +18,7 @@ import {
 import { FormUrlField, FormScopeField, FormSwitchSubContainer } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
 import { useToast } from "@/hooks/useToast"
-import { useClients } from "@/hooks/useClients"
+import { useClients, useClientApis } from "@/hooks/useClients"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import {
   useWorkloadIdentity,
@@ -75,6 +75,8 @@ export default function WorkloadIdentityAddOrUpdateForm() {
     control,
     reset,
     setError,
+    watch,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<WorkloadIdentityFormData>({
     resolver: yupResolver(workloadIdentitySchema) as Resolver<WorkloadIdentityFormData>,
@@ -90,6 +92,15 @@ export default function WorkloadIdentityAddOrUpdateForm() {
       is_active: true,
     },
   })
+
+  // The audience becomes the issued token's aud and must be an active API linked
+  // to the chosen client (IAM-004); offer exactly those (UIX-010).
+  const selectedClientId = watch("client_id")
+  const { data: clientApis, isSuccess: clientApisLoaded } = useClientApis(selectedClientId)
+  const linkedAudiences = (clientApis?.apis ?? [])
+    .map((a) => a.api)
+    .filter((api) => api.status === "active" && api.identifier)
+    .map((api) => api.identifier as string)
 
   useEffect(() => {
     if (!isEditing || !federation || hydrated.current) return
@@ -158,6 +169,14 @@ export default function WorkloadIdentityAddOrUpdateForm() {
       return
     }
     setMappingError("")
+
+    if (clientApisLoaded && !linkedAudiences.includes(formData.audience)) {
+      setError("audience", {
+        type: "server",
+        message: "Must be the identifier of an active API linked to the selected client",
+      })
+      return
+    }
 
     const payload = {
       name: formData.name,
@@ -357,15 +376,41 @@ export default function WorkloadIdentityAddOrUpdateForm() {
                 {...register("issuer_url")}
               />
 
-              <FormInputField
-                label="Audience"
-                required
-                placeholder="https://auth.example.com"
-                description="The aud claim the workload's token must carry."
-                error={errors.audience?.message}
-                disabled={isSaving}
-                {...register("audience")}
-              />
+              <div className="space-y-2">
+                <FormInputField
+                  label="Audience"
+                  required
+                  placeholder="https://api.example.com/billing"
+                  description="The API the issued token is for: the identifier of an active API linked to the selected client."
+                  error={errors.audience?.message}
+                  disabled={isSaving}
+                  {...register("audience")}
+                />
+                {selectedClientId && clientApisLoaded && (
+                  linkedAudiences.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      This client has no linked API. Link one on the client's APIs tab first.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span>Linked APIs:</span>
+                      {linkedAudiences.map((aud) => (
+                        <Button
+                          key={aud}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 font-mono text-xs"
+                          disabled={isSaving}
+                          onClick={() => setValue("audience", aud, { shouldDirty: true, shouldValidate: true })}
+                        >
+                          {aud}
+                        </Button>
+                      ))}
+                    </div>
+                  )
+                )}
+              </div>
 
               <FormInputField
                 label="Subject claim"

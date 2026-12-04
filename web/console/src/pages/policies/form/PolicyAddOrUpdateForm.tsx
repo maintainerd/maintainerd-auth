@@ -128,6 +128,8 @@ export default function PolicyAddOrUpdateForm() {
         status: data.status,
         document: {
           ...data.document,
+          // An empty sid is "none": send no key rather than "".
+          statement: data.document.statement.map(({ sid, ...rest }) => (sid?.trim() ? { sid: sid.trim(), ...rest } : rest)),
           // The document grammar version, not the policy row version: the
           // evaluator reads only "v1" and the backend refuses anything else.
           version: "v1",

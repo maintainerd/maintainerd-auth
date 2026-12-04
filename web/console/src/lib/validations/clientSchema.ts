@@ -244,6 +244,15 @@ export function validateClientOAuthConfig(
       errors.allowedScopes = 'A client using client_credentials must declare its allowed scopes'
     }
   }
+  // A wildcard scope ("*", "*:*") is refused by the server (ECO-019,
+  // internal/client/client_matrix.go): resource servers read it as every permission.
+  const wildcard = v.allowedScopes?.find((scope) => {
+    const t = scope.trim()
+    return t.includes('*') && t.replace(/^[*:]+|[*:]+$/g, '') === ''
+  })
+  if (wildcard !== undefined && !errors.allowedScopes) {
+    errors.allowedScopes = `allowed_scopes may not contain a wildcard scope ("${wildcard}"); list the scopes the client may request`
+  }
   if (grants.includes('authorization_code') && v.clientType === 'm2m') {
     errors.grantTypes =
       'authorization_code is not valid for an m2m client: there is no user to authorize'

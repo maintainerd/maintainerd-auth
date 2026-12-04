@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/useToast'
 import { fetchConsents, withdrawConsent, type ConsentType } from '@/services/api/account'
 import { currentConsents } from './currentConsents'
-import { ListSkeleton } from '@/components/ui/skeleton-patterns'
+import { ListSkeleton } from '@/components/details'
 
 const CONSENT_LABELS: Record<ConsentType, string> = {
   terms_of_service: 'Terms of service',

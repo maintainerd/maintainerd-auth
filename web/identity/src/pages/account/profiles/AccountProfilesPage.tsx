@@ -19,7 +19,7 @@ import {
   deleteProfile,
   type UserProfile,
 } from '@/services/api/account'
-import { ListSkeleton } from '@/components/ui/skeleton-patterns'
+import { ListSkeleton } from '@/components/details'
 
 function profileName(p: UserProfile): string {
   return (

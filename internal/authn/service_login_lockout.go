@@ -1,0 +1,83 @@
+package authn
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+)
+
+func (s *loginService) checkLockout(ctx context.Context, tenantID int64, identifier string, lockoutPolicy *security.RateLimitConfig) error {
+	if s.lockoutRepo == nil || lockoutPolicy == nil {
+		return nil
+	}
+	if !lockoutPolicy.Enabled {
+		return nil
+	}
+	locked, err := s.lockoutRepo.IsLocked(ctx, tenantID, identifier)
+	if err != nil {
+		return nil
+	}
+	if locked {
+		return apperror.NewUnauthorizedWithCode("account_locked", "account is temporarily locked due to too many failed login attempts")
+	}
+	return nil
+}
+
+// lockoutUserKey is the lockout identifier of a resolved account. Keying on it
+// makes the username and the email of one account share one failure budget.
+func lockoutUserKey(userID int64) string {
+	return fmt.Sprintf("uid:%d", userID)
+}
+
+// recordLockoutFailure records one failed login against identifier (and any
+// extraKeys, e.g. the account key) and applies the tenant's full lockout
+// policy through the DB path. When the failure tips any key into a fresh lock
+// and the policy asks for it, the user notification fires exactly once via the
+// same OnAccountLockout hook the settings wired for lockout.
+func (s *loginService) recordLockoutFailure(ctx context.Context, tenantID int64, identifier string, policy *security.RateLimitConfig, extraKeys ...string) {
+	if s.lockoutRepo == nil || policy == nil || !policy.Enabled {
+		return
+	}
+	justLocked := false
+	for _, key := range append([]string{identifier}, extraKeys...) {
+		result, err := s.lockoutRepo.RecordFailure(ctx, tenantID, key, middleware.ClientIPFromContext(ctx), lockoutRulesFromPolicy(policy))
+		if err == nil && result.JustLocked {
+			justLocked = true
+		}
+	}
+	if justLocked && policy.NotifyUserOnLockout && security.OnAccountLockout != nil {
+		security.OnAccountLockout(ctx, identifier)
+	}
+}
+
+func lockoutRulesFromPolicy(policy *security.RateLimitConfig) UserLockoutRules {
+	return UserLockoutRules{
+		MaxAttempts:       policy.MaxFailedAttempts,
+		BaseDuration:      policy.LockoutDuration,
+		ObservationWindow: policy.ObservationWindow,
+		Progressive:       policy.ProgressiveLockout,
+		MaxDuration:       policy.MaxLockoutDuration,
+		ProgressionReset:  policy.ProgressionReset,
+		AutoUnlock:        policy.AutoUnlock,
+	}
+}
+
+// UserLockoutRules aliases the repository's LockoutRules so callers in this file
+// read naturally. It is the same type.
+type UserLockoutRules = LockoutRules
+
+// clearLockout resets an identifier's lockout state on successful login, unless
+// the tenant has opted out via reset_count_on_success=false — in which case the
+// accumulated failure count is left to persist across successful logins.
+func (s *loginService) clearLockout(ctx context.Context, tenantID int64, identifier string, policy *security.RateLimitConfig) {
+	if s.lockoutRepo == nil {
+		return
+	}
+	if policy != nil && !policy.ResetCountOnSuccess {
+		return
+	}
+	_ = s.lockoutRepo.ClearLockout(ctx, tenantID, identifier)
+}

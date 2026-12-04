@@ -53,6 +53,26 @@ func TestProfileRequestDto_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 
+	// The picture is an <img> src and the picture claim: https or this server's
+	// own uploaded-avatar path only (ValidateProfileURL was written but unwired).
+	t.Run("profile url must be https or the uploaded avatar path", func(t *testing.T) {
+		for _, ok := range []string{
+			"https://cdn.example.com/a.png",
+			ProfilePictureURL(uuid.New()),
+		} {
+			assert.NoError(t, ProfileRequestDTO{FirstName: "John", ProfileURL: strPtr(ok)}.Validate(), ok)
+		}
+		for _, bad := range []string{
+			"http://cdn.example.com/a.png",
+			"https://user:pass@cdn.example.com/a.png",
+			"javascript:alert(1)",
+			"/api/v1/profiles/x/picture/../../../admin",
+			"/avatars/me.png",
+		} {
+			assert.Error(t, ProfileRequestDTO{FirstName: "John", ProfileURL: strPtr(bad)}.Validate(), bad)
+		}
+	})
+
 	t.Run("valid female gender", func(t *testing.T) {
 		d := ProfileRequestDTO{FirstName: "Jane", Gender: strPtr(shared.GenderFemale)}
 		assert.NoError(t, d.Validate())

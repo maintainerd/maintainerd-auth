@@ -32,6 +32,10 @@ func idpHTTPClient() *http.Client {
 
 var idpHTTPClientFactory = idpHTTPClient
 
+// lookupIPAddr is the DNS lookup of every IdP dial; a var so tests can play a
+// rebinding or multi-answer resolver (TST-006).
+var lookupIPAddr = net.DefaultResolver.LookupIPAddr
+
 // idpValidatedTransport resolves the target hostname to its IP(s) and rejects
 // any connection to a restricted address before the dial, preventing SSRF to
 // internal infrastructure. The wrapped transport handles the actual connection.
@@ -53,7 +57,7 @@ func resolveAndValidate(ctx context.Context, network, addr string) (net.Conn, er
 		// target, so fail closed rather than guess.
 		return nil, fmt.Errorf("idp validated transport: invalid dial address %q: %w", addr, err)
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	ips, err := lookupIPAddr(ctx, host)
 	if err != nil {
 		return nil, fmt.Errorf("idp validated transport: host resolution failed for %s: %w", host, err)
 	}
@@ -62,7 +66,7 @@ func resolveAndValidate(ctx context.Context, network, addr string) (net.Conn, er
 	}
 	for _, ipAddr := range ips {
 		if security.IsDisallowedOutboundIP(ipAddr.IP) {
-			return nil, fmt.Errorf("idp validated transport: %s resolves to restricted address %s", host, ipAddr.IP)
+			return nil, fmt.Errorf("idp validated transport: %s resolves to a restricted address", host) // never echo the IP (TST-006)
 		}
 	}
 	// Dial the exact IP(s) we just validated — NEVER the hostname. Handing the
@@ -98,13 +102,13 @@ func (t *idpValidatedTransport) RoundTrip(req *http.Request) (*http.Response, er
 	if strings.TrimSpace(host) != host {
 		return nil, errors.New("idp validated transport: hostname is not valid")
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(req.Context(), host)
+	ips, err := lookupIPAddr(req.Context(), host)
 	if err != nil {
 		return nil, fmt.Errorf("idp validated transport: host resolution failed for %s: %w", host, err)
 	}
 	for _, ipAddr := range ips {
 		if security.IsDisallowedOutboundIP(ipAddr.IP) {
-			return nil, fmt.Errorf("idp validated transport: %s resolves to restricted address %s", host, ipAddr.IP)
+			return nil, fmt.Errorf("idp validated transport: %s resolves to a restricted address", host) // never echo the IP (TST-006)
 		}
 	}
 	if t.wrapped == nil {

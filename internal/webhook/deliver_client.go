@@ -33,12 +33,21 @@ var SafeDeliveryClient = &http.Client{
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: 1 * time.Second,
 	},
-	CheckRedirect: func(r *http.Request, _ []*http.Request) error {
+	CheckRedirect: func(r *http.Request, via []*http.Request) error {
+		// A custom CheckRedirect replaces net/http's 10-hop default, so the limit
+		// is restated here or a redirect loop runs until the delivery timeout.
+		if len(via) >= 10 {
+			return fmt.Errorf("webhook delivery redirected too many times")
+		}
 		return ValidateDeliveryURL(r.Context(), r.URL.String())
 	},
 }
 
 var safeDialer = &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+
+// lookupIPAddr is the one DNS lookup of a delivery; a var so tests can play a
+// rebinding or multi-answer resolver (TST-006).
+var lookupIPAddr = net.DefaultResolver.LookupIPAddr
 
 // pinnedSafeDialContext resolves the destination host once, rejects if ANY
 // resolved address is unsafe (so an attacker cannot smuggle a private IP in a
@@ -53,7 +62,7 @@ func pinnedSafeDialContext(ctx context.Context, network, addr string) (net.Conn,
 	if literal := net.ParseIP(host); literal != nil {
 		ips = []net.IP{literal}
 	} else {
-		resolved, rerr := net.DefaultResolver.LookupIPAddr(ctx, host)
+		resolved, rerr := lookupIPAddr(ctx, host)
 		if rerr != nil {
 			return nil, fmt.Errorf("resolve %s: %w", host, rerr)
 		}

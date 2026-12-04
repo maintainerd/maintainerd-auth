@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -681,22 +682,32 @@ func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challen
 
 	scopes := []string(challenge.Scope)
 
-	clientName := ""
-	clientUUID := ""
-	if challenge.Client != nil {
-		clientName = challenge.Client.DisplayName
-		clientUUID = challenge.Client.ClientUUID.String()
-	}
-
-	span.SetStatus(codes.Ok, "")
-	return &OAuthConsentChallengeResponseDTO{
+	dto := &OAuthConsentChallengeResponseDTO{
 		ChallengeID: challenge.OAuthConsentChallengeUUID.String(),
-		ClientName:  clientName,
-		ClientUUID:  clientUUID,
 		Scopes:      scopes,
 		RedirectURI: challenge.RedirectURI,
 		ExpiresAt:   challenge.ExpiresAt.Unix(),
-	}, nil
+	}
+	if c := challenge.Client; c != nil {
+		dto.ClientName = c.DisplayName
+		dto.ClientUUID = c.ClientUUID.String()
+		if c.Domain != nil && *c.Domain != "" {
+			dto.ClientURI = *c.Domain
+			if !strings.HasPrefix(dto.ClientURI, "https://") {
+				dto.ClientURI = "https://" + dto.ClientURI
+			}
+		}
+		// Only the client's own branding: the tenant fallback would present the
+		// tenant's logo and policies as this application's (UIX-109).
+		if c.BrandingID != nil && s.db != nil {
+			if b := branding.NewClientBrandingResolver(s.db).ResolveByID(*c.BrandingID, c.TenantID); b != nil {
+				dto.ClientLogoURL, dto.PolicyURI, dto.TOSURI = b.LogoURL, b.PrivacyPolicyURL, b.TermsOfServiceURL
+			}
+		}
+	}
+
+	span.SetStatus(codes.Ok, "")
+	return dto, nil
 }
 
 // HandleConsent implements OAuthAuthorizeService.

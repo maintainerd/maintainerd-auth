@@ -1424,6 +1424,70 @@ func TestOAuthAuthorizeService_GetConsentChallenge(t *testing.T) {
 		assert.Equal(t, []string{"openid", "profile"}, result.Scopes)
 	})
 
+	// UIX-109: consent shows the client's identity from its own branding and
+	// domain, never the tenant's fallback branding.
+	t.Run("client identity from its own branding", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		brandingID := int64(7)
+		domain := "shop.example.com"
+		mock.ExpectQuery(`SELECT .* FROM "branding" WHERE branding_id = \$1 AND tenant_id = \$2`).
+			WithArgs(brandingID, int64(3), 1).
+			WillReturnRows(sqlmock.NewRows([]string{"logo_url", "privacy_policy_url", "terms_of_service_url"}).
+				AddRow("https://shop.example.com/logo.png", "https://shop.example.com/privacy", "https://shop.example.com/terms"))
+		svc := newOAuthAuthorizeSvc(db,
+			&mockClientRepo{}, &mockClientURIRepo{}, &mockOAuthAuthCodeRepo{},
+			&mockOAuthConsentGrantRepo{},
+			&mockOAuthConsentChallRepo{
+				findChallengeByUUIDFn: func(_ uuid.UUID) (*OAuthConsentChallenge, error) {
+					return &OAuthConsentChallenge{
+						OAuthConsentChallengeUUID: challengeUUID,
+						UserID:                    1,
+						Scope:                     parseScopeFields("openid"),
+						RedirectURI:               "https://shop.example.com/callback",
+						ExpiresAt:                 time.Now().Add(5 * time.Minute),
+						Client:                    &Client{ClientUUID: clientUUID, TenantID: 3, DisplayName: "Shop", Domain: &domain, BrandingID: &brandingID},
+					}, nil
+				},
+			},
+			&mockAuthEventService{},
+		)
+
+		result, err := svc.GetConsentChallenge(ctx, challengeUUID, 1)
+		require.NoError(t, err)
+		assert.Equal(t, "https://shop.example.com/logo.png", result.ClientLogoURL)
+		assert.Equal(t, "https://shop.example.com", result.ClientURI)
+		assert.Equal(t, "https://shop.example.com/privacy", result.PolicyURI)
+		assert.Equal(t, "https://shop.example.com/terms", result.TOSURI)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("no branding of its own shows none", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		svc := newOAuthAuthorizeSvc(db,
+			&mockClientRepo{}, &mockClientURIRepo{}, &mockOAuthAuthCodeRepo{},
+			&mockOAuthConsentGrantRepo{},
+			&mockOAuthConsentChallRepo{
+				findChallengeByUUIDFn: func(_ uuid.UUID) (*OAuthConsentChallenge, error) {
+					return &OAuthConsentChallenge{
+						OAuthConsentChallengeUUID: challengeUUID,
+						UserID:                    1,
+						ExpiresAt:                 time.Now().Add(5 * time.Minute),
+						Client:                    &Client{ClientUUID: clientUUID, TenantID: 3, DisplayName: "Shop"},
+					}, nil
+				},
+			},
+			&mockAuthEventService{},
+		)
+
+		result, err := svc.GetConsentChallenge(ctx, challengeUUID, 1)
+		require.NoError(t, err)
+		assert.Empty(t, result.ClientLogoURL)
+		assert.Empty(t, result.ClientURI)
+		assert.Empty(t, result.PolicyURI)
+		assert.Empty(t, result.TOSURI)
+		require.NoError(t, mock.ExpectationsWereMet(), "no tenant branding lookup")
+	})
+
 	t.Run("nil client", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := newOAuthAuthorizeSvc(db,

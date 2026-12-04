@@ -9494,7 +9494,7 @@ components:
           format: uuid
         client_name:
           type: string
-        client_uuid:
+        client_id:
           type: string
           format: uuid
         scopes:
@@ -9507,6 +9507,22 @@ components:
         expires_at:
           type: integer
           format: int64
+        client_logo_url:
+          type: string
+          format: uri
+          description: Logo from the client's own branding; omitted when it has none (never the tenant's).
+        client_uri:
+          type: string
+          format: uri
+          description: The client's website, from its registered domain.
+        policy_uri:
+          type: string
+          format: uri
+          description: Privacy policy from the client's own branding.
+        tos_uri:
+          type: string
+          format: uri
+          description: Terms of service from the client's own branding.
 
     OAuthConsentDecision:
       type: object

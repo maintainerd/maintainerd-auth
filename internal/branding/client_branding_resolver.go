@@ -55,7 +55,7 @@ func NewClientBrandingResolver(db *gorm.DB) *ClientBrandingResolver {
 
 func (r *ClientBrandingResolver) ResolveForClient(brandingID *int64, tenantID int64) *ClientBrandingResponse {
 	if brandingID != nil {
-		b := r.resolveByID(*brandingID, tenantID)
+		b := r.ResolveByID(*brandingID, tenantID)
 		if b != nil {
 			return b
 		}
@@ -69,7 +69,8 @@ func (r *ClientBrandingResolver) ResolveForClient(brandingID *int64, tenantID in
 	return r.systemFallback()
 }
 
-func (r *ClientBrandingResolver) resolveByID(brandingID int64, tenantID int64) *ClientBrandingResponse {
+// ResolveByID returns one branding of the tenant, or nil; no fallback.
+func (r *ClientBrandingResolver) ResolveByID(brandingID int64, tenantID int64) *ClientBrandingResponse {
 	var b resolvedBranding
 	err := r.db.Table("branding").
 		Where("branding_id = ? AND tenant_id = ? AND deleted_at IS NULL", brandingID, tenantID).

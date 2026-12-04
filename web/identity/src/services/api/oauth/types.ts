@@ -40,6 +40,11 @@ export interface OAuthConsentChallenge {
   scopes: string[]
   redirect_uri: string
   expires_at: number
+  /** The client's own identity links (UIX-109); absent when it has none. */
+  client_logo_url?: string
+  client_uri?: string
+  policy_uri?: string
+  tos_uri?: string
 }
 
 /** A pending device or CIBA request, as the server recorded it (UIX-108). */

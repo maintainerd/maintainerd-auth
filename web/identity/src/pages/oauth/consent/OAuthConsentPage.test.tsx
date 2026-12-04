@@ -42,6 +42,23 @@ describe('OAuthConsentPage', () => {
     expect(screen.getByText('photos:read')).toBeInTheDocument()
   })
 
+  it("shows the client's logo, website, privacy and terms links when it has them", async () => {
+    fetchMock.mockResolvedValue({
+      ...challenge,
+      client_logo_url: 'https://print.example.com/logo.png',
+      client_uri: 'https://print.example.com',
+      policy_uri: 'https://print.example.com/privacy',
+      tos_uri: 'javascript:alert(1)',
+    })
+    renderWithProviders(<OAuthConsentPage />, { route: '/oauth/consent/c1', path: '/oauth/consent/:challengeId' })
+
+    expect(await screen.findByRole('img', { name: 'Photo Printer logo' })).toHaveAttribute('src', 'https://print.example.com/logo.png')
+    expect(screen.getByRole('link', { name: 'Website' })).toHaveAttribute('href', 'https://print.example.com')
+    expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', 'https://print.example.com/privacy')
+    // A non-https link is never rendered.
+    expect(screen.queryByRole('link', { name: 'Terms of service' })).not.toBeInTheDocument()
+  })
+
   it('a failed submit is inline and the spent challenge cannot be resubmitted', async () => {
     const user = userEvent.setup()
     fetchMock.mockResolvedValue(challenge)

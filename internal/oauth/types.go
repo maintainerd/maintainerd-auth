@@ -111,6 +111,13 @@ type OAuthConsentChallengeResponseDTO struct {
 	Scopes      []string `json:"scopes"`
 	RedirectURI string   `json:"redirect_uri"`
 	ExpiresAt   int64    `json:"expires_at"`
+	// The client's identity (RFC 7591 §2 names): its own branding's logo,
+	// privacy and terms links, and its domain as the website. Empty when the
+	// client has none; never the tenant's fallback branding (UIX-109).
+	ClientLogoURL string `json:"client_logo_url,omitempty"`
+	ClientURI     string `json:"client_uri,omitempty"`
+	PolicyURI     string `json:"policy_uri,omitempty"`
+	TOSURI        string `json:"tos_uri,omitempty"`
 }
 
 // OAuthPendingRequestDTO describes a pending device or CIBA request to the

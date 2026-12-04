@@ -57,6 +57,18 @@ export default function OAuthConsentPage() {
     redirectOrigin = null
   }
 
+  // The client's own links, https only: a registered value is still never
+  // rendered as a script or plain-http link (UIX-109).
+  const safe = (url?: string) => (url && url.startsWith('https://') ? url : undefined)
+  const clientLinks = challenge
+    ? ([
+        ['Website', safe(challenge.client_uri)],
+        ['Privacy policy', safe(challenge.policy_uri)],
+        ['Terms of service', safe(challenge.tos_uri)],
+      ] as Array<[string, string | undefined]>).filter((link): link is [string, string] => Boolean(link[1]))
+    : []
+  const clientLogo = safe(challenge?.client_logo_url)
+
   const switchAccount = async () => {
     try {
       await logout()
@@ -89,6 +101,9 @@ export default function OAuthConsentPage() {
         {challenge && (
           <>
             <div className="flex flex-col items-center gap-2 text-center">
+              {clientLogo && (
+                <img src={clientLogo} alt={`${challenge.client_name} logo`} className="size-12 rounded-md object-contain" referrerPolicy="no-referrer" />
+              )}
               <h1 className="text-2xl font-semibold tracking-tight">{challenge.client_name}</h1>
               <p className="text-sm text-muted-foreground">wants access to your account.</p>
               {redirectOrigin && (
@@ -113,6 +128,16 @@ export default function OAuthConsentPage() {
               <p className="text-sm font-medium">This will allow {challenge.client_name} to:</p>
               <RequestedAccess scopes={challenge.scopes} />
             </div>
+
+            {clientLinks.length > 0 && (
+              <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                {clientLinks.map(([label, href]) => (
+                  <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-foreground">
+                    {label}
+                  </a>
+                ))}
+              </p>
+            )}
 
             {submitError && (
               <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">

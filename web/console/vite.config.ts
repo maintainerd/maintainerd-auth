@@ -38,7 +38,7 @@ export default defineConfig({
             '@radix-ui/react-tooltip', 'cmdk', 'react-day-picker', 'lucide-react',
             '@tabler/icons-react',
           ],
-          'util-vendor': ['date-fns', 'qrcode', 'clsx', 'tailwind-merge', 'class-variance-authority'],
+          'util-vendor': ['date-fns', 'clsx', 'tailwind-merge', 'class-variance-authority'],
         },
       },
     },

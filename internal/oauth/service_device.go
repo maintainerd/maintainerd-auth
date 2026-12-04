@@ -209,7 +209,7 @@ func (s *oauthDeviceService) VerifyUserCode(ctx context.Context, req OAuthDevice
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	record, err := s.deviceCodeRepo.FindByUserCode(req.UserCode)
+	record, err := s.deviceCodeRepo.FindByUserCode(ctx, req.UserCode)
 	if err != nil {
 		span.RecordError(err)
 		return apperror.NewOAuthServerError("an unexpected error occurred")
@@ -218,7 +218,7 @@ func (s *oauthDeviceService) VerifyUserCode(ctx context.Context, req OAuthDevice
 		return apperror.NewOAuthInvalidGrant("invalid or expired user_code")
 	}
 	if record.IsExpired() {
-		_ = s.deviceCodeRepo.UpdateStatus(record.OAuthDeviceCodeID, DeviceCodeStatusExpired, nil)
+		_ = s.deviceCodeRepo.UpdateStatus(ctx, record.OAuthDeviceCodeID, DeviceCodeStatusExpired, nil)
 		return apperror.NewOAuthInvalidGrant("user_code has expired")
 	}
 	if oerr := authorizeDeviceActor(record, tenantID); oerr != nil {
@@ -227,7 +227,7 @@ func (s *oauthDeviceService) VerifyUserCode(ctx context.Context, req OAuthDevice
 	}
 
 	acr, amr := authContextFromContext(ctx)
-	if err := s.deviceCodeRepo.UpdateApproval(record.OAuthDeviceCodeID, userID, acr, amr); err != nil {
+	if err := s.deviceCodeRepo.UpdateApproval(ctx, record.OAuthDeviceCodeID, userID, acr, amr); err != nil {
 		span.RecordError(err)
 		var conflict *apperror.ConflictError
 		if errors.As(err, &conflict) {
@@ -253,8 +253,8 @@ func (s *oauthDeviceService) VerifyUserCode(ctx context.Context, req OAuthDevice
 }
 
 // DescribeUserCode implements OAuthDeviceService.
-func (s *oauthDeviceService) DescribeUserCode(_ context.Context, req OAuthDeviceVerifyRequestDTO, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError) {
-	record, err := s.deviceCodeRepo.FindByUserCode(req.UserCode)
+func (s *oauthDeviceService) DescribeUserCode(ctx context.Context, req OAuthDeviceVerifyRequestDTO, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError) {
+	record, err := s.deviceCodeRepo.FindByUserCode(ctx, req.UserCode)
 	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
@@ -272,7 +272,7 @@ func (s *oauthDeviceService) DenyUserCode(ctx context.Context, req OAuthDeviceVe
 	ctx, span := tracer.Start(ctx, "oauth_device.deny_user_code")
 	defer span.End()
 
-	record, err := s.deviceCodeRepo.FindByUserCode(req.UserCode)
+	record, err := s.deviceCodeRepo.FindByUserCode(ctx, req.UserCode)
 	if err != nil {
 		span.RecordError(err)
 		return apperror.NewOAuthServerError("an unexpected error occurred")
@@ -287,7 +287,7 @@ func (s *oauthDeviceService) DenyUserCode(ctx context.Context, req OAuthDeviceVe
 		return oerr
 	}
 
-	if err := s.deviceCodeRepo.UpdateStatus(record.OAuthDeviceCodeID, DeviceCodeStatusDenied, nil); err != nil {
+	if err := s.deviceCodeRepo.UpdateStatus(ctx, record.OAuthDeviceCodeID, DeviceCodeStatusDenied, nil); err != nil {
 		span.RecordError(err)
 		var conflict *apperror.ConflictError
 		if errors.As(err, &conflict) {
@@ -325,7 +325,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 	}
 
 	deviceCodeHash := crypto.HashAuthorizationCode(req.DeviceCode)
-	record, err := s.deviceCodeRepo.FindByDeviceCodeHash(deviceCodeHash)
+	record, err := s.deviceCodeRepo.FindByDeviceCodeHash(ctx, deviceCodeHash)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -349,14 +349,14 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 
 	// Enforce slow-down: if the client is polling too quickly, return slow_down.
 	if record.LastPollAt != nil && time.Since(*record.LastPollAt) < time.Duration(record.Interval)*time.Second {
-		_ = s.deviceCodeRepo.UpdateLastPollAt(record.OAuthDeviceCodeID)
+		_ = s.deviceCodeRepo.UpdateLastPollAt(ctx, record.OAuthDeviceCodeID)
 		return nil, &apperror.OAuthError{
 			Code:        "slow_down",
 			Description: "polling too frequently; increase interval by 5 seconds",
 			StatusCode:  400,
 		}
 	}
-	_ = s.deviceCodeRepo.UpdateLastPollAt(record.OAuthDeviceCodeID)
+	_ = s.deviceCodeRepo.UpdateLastPollAt(ctx, record.OAuthDeviceCodeID)
 
 	switch record.Status {
 	case DeviceCodeStatusPending:
@@ -371,7 +371,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 		// Atomically transition approved → consumed before issuing tokens.
 		// A concurrent poll that already consumed this code will find 0 rows
 		// affected and receive a Conflict error here.
-		if err := s.deviceCodeRepo.ConsumeApproved(record.OAuthDeviceCodeID); err != nil {
+		if err := s.deviceCodeRepo.ConsumeApproved(ctx, record.OAuthDeviceCodeID); err != nil {
 			span.RecordError(err)
 			return nil, apperror.NewOAuthInvalidGrant("device code already redeemed")
 		}
@@ -383,7 +383,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 		return nil, apperror.NewOAuthServerError("approved device code has no associated user")
 	}
 
-	user, err := s.userRepo.FindByID(*record.UserID)
+	user, err := s.userRepo.FindByID(ctx, *record.UserID)
 	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}

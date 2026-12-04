@@ -48,7 +48,7 @@ type mockOAuthCIBARepo struct {
 	consumeApprovedFn   func(int64) error
 }
 
-func (m *mockOAuthCIBARepo) ConsumeApproved(id int64) error {
+func (m *mockOAuthCIBARepo) ConsumeApproved(_ context.Context, id int64) error {
 	if m.consumeApprovedFn != nil {
 		return m.consumeApprovedFn(id)
 	}
@@ -56,38 +56,40 @@ func (m *mockOAuthCIBARepo) ConsumeApproved(id int64) error {
 }
 
 func (m *mockOAuthCIBARepo) WithTx(_ *gorm.DB) OAuthCIBARequestRepository { return m }
-func (m *mockOAuthCIBARepo) FindByAuthReqIDHash(hash string) (*OAuthCIBARequest, error) {
+func (m *mockOAuthCIBARepo) FindByAuthReqIDHash(_ context.Context, hash string) (*OAuthCIBARequest, error) {
 	if m.findCIBAReqByHashFn != nil {
 		return m.findCIBAReqByHashFn(hash)
 	}
 	return nil, nil
 }
-func (m *mockOAuthCIBARepo) UpdateStatus(id int64, status string) error {
+func (m *mockOAuthCIBARepo) UpdateStatus(_ context.Context, id int64, status string) error {
 	if m.updateStatusFn != nil {
 		return m.updateStatusFn(id, status)
 	}
 	return nil
 }
-func (m *mockOAuthCIBARepo) UpdateApproval(id int64, userID int64) error {
+func (m *mockOAuthCIBARepo) UpdateApproval(_ context.Context, id int64, userID int64) error {
 	if m.updateApprovalFn != nil {
 		return m.updateApprovalFn(id, userID)
 	}
 	return nil
 }
-func (m *mockOAuthCIBARepo) UpdateApprovalContext(id int64, userID int64, acr string, amr []string) error {
+func (m *mockOAuthCIBARepo) UpdateApprovalContext(ctx context.Context, id int64, userID int64, acr string, amr []string) error {
 	if m.updateApprovalCtxFn != nil {
 		return m.updateApprovalCtxFn(id, userID, acr, amr)
 	}
-	return m.UpdateApproval(id, userID)
+	return m.UpdateApproval(ctx, id, userID)
 }
-func (m *mockOAuthCIBARepo) UpdateLastPollAt(id int64) error {
+func (m *mockOAuthCIBARepo) UpdateLastPollAt(_ context.Context, id int64) error {
 	if m.updateLastPollAtFn != nil {
 		return m.updateLastPollAtFn(id)
 	}
 	return nil
 }
-func (m *mockOAuthCIBARepo) MarkNotificationSent(_ int64) error       { return nil }
-func (m *mockOAuthCIBARepo) DeleteExpired(_ time.Time) (int64, error) { return 0, nil }
+func (m *mockOAuthCIBARepo) MarkNotificationSent(_ context.Context, _ int64) error { return nil }
+func (m *mockOAuthCIBARepo) DeleteExpired(_ context.Context, _ time.Time) (int64, error) {
+	return 0, nil
+}
 func (m *mockOAuthCIBARepo) Create(_ context.Context, e *OAuthCIBARequest) (*OAuthCIBARequest, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

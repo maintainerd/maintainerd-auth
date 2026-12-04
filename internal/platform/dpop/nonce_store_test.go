@@ -16,12 +16,12 @@ type fakeNonceStore struct {
 	consumeErr error
 }
 
-func (f *fakeNonceStore) SaveNonce(_, _ int64, nonce string, _ time.Time) error {
+func (f *fakeNonceStore) SaveNonce(_ context.Context, _, _ int64, nonce string, _ time.Time) error {
 	f.saved = append(f.saved, nonce)
 	return nil
 }
 
-func (f *fakeNonceStore) ConsumeNonce(_ string) (bool, error) {
+func (f *fakeNonceStore) ConsumeNonce(_ context.Context, _ string) (bool, error) {
 	return f.consumeOK, f.consumeErr
 }
 

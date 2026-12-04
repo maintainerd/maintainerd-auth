@@ -27,11 +27,11 @@ func newFederationExchangeAuditor(repo oauth.OAuthTokenExchangeRepository) *fede
 	return &federationExchangeAuditor{repo: repo}
 }
 
-func (a *federationExchangeAuditor) RecordExchange(_ context.Context, entry federation.ExchangeAuditEntry) error {
+func (a *federationExchangeAuditor) RecordExchange(ctx context.Context, entry federation.ExchangeAuditEntry) error {
 	if a.repo == nil {
 		return nil
 	}
-	return a.repo.Record(&oauth.OAuthTokenExchange{
+	return a.repo.Record(ctx, &oauth.OAuthTokenExchange{
 		TenantID:           entry.TenantID,
 		ActorClientID:      entry.ActorClientID,
 		SubjectTokenType:   entry.SubjectTokenType,

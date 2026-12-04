@@ -26,20 +26,26 @@ func oauthExpiredRowPurges(db *gorm.DB) []database.ExpiredRowPurge {
 	revocationRepo := NewOAuthTokenRevocationRepository(db)
 	dpopNonceRepo := NewOAuthDPoPNonceRepository(db)
 	return []database.ExpiredRowPurge{
-		{Table: "oauth_authorization_codes", Purge: func(ctx context.Context, now time.Time) (int64, error) { return authCodeRepo.DeleteExpired(now) }},
-		{Table: "oauth_refresh_tokens", Purge: func(ctx context.Context, now time.Time) (int64, error) { return refreshTokenRepo.DeleteExpired(now) }},
+		{Table: "oauth_authorization_codes", Purge: func(ctx context.Context, now time.Time) (int64, error) { return authCodeRepo.DeleteExpired(ctx, now) }},
+		{Table: "oauth_refresh_tokens", Purge: func(ctx context.Context, now time.Time) (int64, error) {
+			return refreshTokenRepo.DeleteExpired(ctx, now)
+		}},
 		{Table: "oauth_consent_challenges", Purge: func(ctx context.Context, now time.Time) (int64, error) {
-			return consentChallengeRepo.DeleteExpired(now)
+			return consentChallengeRepo.DeleteExpired(ctx, now)
 		}},
-		{Table: "oauth_par_requests", Purge: func(ctx context.Context, now time.Time) (int64, error) { return parRequestRepo.DeleteExpired(now) }},
-		{Table: "oauth_ciba_requests", Purge: func(ctx context.Context, now time.Time) (int64, error) { return cibaRequestRepo.DeleteExpired(now) }},
-		{Table: "oauth_device_codes", Purge: func(ctx context.Context, now time.Time) (int64, error) { return deviceCodeRepo.DeleteExpired(now) }},
+		{Table: "oauth_par_requests", Purge: func(ctx context.Context, now time.Time) (int64, error) { return parRequestRepo.DeleteExpired(ctx, now) }},
+		{Table: "oauth_ciba_requests", Purge: func(ctx context.Context, now time.Time) (int64, error) {
+			return cibaRequestRepo.DeleteExpired(ctx, now)
+		}},
+		{Table: "oauth_device_codes", Purge: func(ctx context.Context, now time.Time) (int64, error) { return deviceCodeRepo.DeleteExpired(ctx, now) }},
 		{Table: "oauth_authorize_requests", Purge: func(ctx context.Context, now time.Time) (int64, error) {
-			return authorizeRequestRepo.DeleteExpired(now)
+			return authorizeRequestRepo.DeleteExpired(ctx, now)
 		}},
-		{Table: "oauth_token_revocations", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return revocationRepo.DeleteExpired() }},
-		{Table: "oauth_dpop_nonces", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return dpopNonceRepo.DeleteExpired() }},
-		{Table: "oauth_broker_sessions", Purge: func(ctx context.Context, now time.Time) (int64, error) { return brokerSessionRepo.DeleteExpired(now) }},
+		{Table: "oauth_token_revocations", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return revocationRepo.DeleteExpired(ctx) }},
+		{Table: "oauth_dpop_nonces", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return dpopNonceRepo.DeleteExpired(ctx) }},
+		{Table: "oauth_broker_sessions", Purge: func(ctx context.Context, now time.Time) (int64, error) {
+			return brokerSessionRepo.DeleteExpired(ctx, now)
+		}},
 	}
 }
 

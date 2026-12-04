@@ -77,10 +77,10 @@ func NewKeyRotationService(repo SigningKeyRepository, db ...*gorm.DB) KeyRotatio
 }
 
 func (s *keyRotationService) ListKeys(ctx context.Context, tenantID int64) ([]SigningKeyResponseDTO, error) {
-	_, span := tracer.Start(ctx, "signing_keys.list")
+	ctx, span := tracer.Start(ctx, "signing_keys.list")
 	defer span.End()
 
-	keys, err := s.repo.FindActiveByTenantID(tenantID)
+	keys, err := s.repo.FindActiveByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list signing keys failed")
@@ -142,7 +142,7 @@ func (s *keyRotationService) Retire(ctx context.Context, kid string) error {
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
-	if err := s.repo.RetireByKID(kid); err != nil {
+	if err := s.repo.RetireByKID(ctx, kid); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "retire failed")
 		return apperror.NewInternal("retire signing key", err)
@@ -165,7 +165,7 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 	// the only one would keep a KNOWN-compromised key signing and verifying, which
 	// is strictly worse than an outage the operator can end by rotating.
 	wasSigner := kid == jwtplatform.ActiveKID()
-	if err := s.repo.MarkCompromised(kid); err != nil {
+	if err := s.repo.MarkCompromised(ctx, kid); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "mark compromised failed")
 		return apperror.NewInternal("mark signing key compromised", err)
@@ -194,7 +194,7 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 // Retiring it would empty the published key set while tokens are still being
 // issued, so every verification — internal and external — would start failing.
 func (s *keyRotationService) guardNotLastActiveKey(kid string) error {
-	keys, err := s.repo.FindActiveByTenantID(0)
+	keys, err := s.repo.FindActiveByTenantID(context.TODO(), 0)
 	if err != nil {
 		return apperror.NewInternal("list active signing keys", err)
 	}
@@ -211,10 +211,10 @@ func (s *keyRotationService) guardNotLastActiveKey(kid string) error {
 }
 
 func (s *keyRotationService) ListJWKS(ctx context.Context, tenantID int64) ([]JWKKeyDTO, error) {
-	_, span := tracer.Start(ctx, "signing_keys.list_jwks")
+	ctx, span := tracer.Start(ctx, "signing_keys.list_jwks")
 	defer span.End()
 
-	keys, err := s.repo.FindActiveByTenantID(tenantID)
+	keys, err := s.repo.FindActiveByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list jwks failed")
@@ -236,10 +236,10 @@ func (s *keyRotationService) ListJWKS(ctx context.Context, tenantID int64) ([]JW
 }
 
 func (s *keyRotationService) GetActiveSigningKey(ctx context.Context, tenantID int64) (*SigningKey, error) {
-	_, span := tracer.Start(ctx, "signing_keys.get_active")
+	ctx, span := tracer.Start(ctx, "signing_keys.get_active")
 	defer span.End()
 
-	keys, err := s.repo.FindActiveByTenantID(tenantID)
+	keys, err := s.repo.FindActiveByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get active signing key failed")

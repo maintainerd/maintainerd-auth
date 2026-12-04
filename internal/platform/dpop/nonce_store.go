@@ -27,10 +27,10 @@ var ErrInvalidNonce = errors.New("dpop: invalid or expired nonce")
 // repository exactly, so the repository satisfies this interface directly.
 type NonceStore interface {
 	// SaveNonce persists a freshly issued nonce for a client with a TTL.
-	SaveNonce(tenantID, clientID int64, nonce string, expiresAt time.Time) error
+	SaveNonce(ctx context.Context, tenantID, clientID int64, nonce string, expiresAt time.Time) error
 	// ConsumeNonce atomically validates and marks a nonce used. Returns ok=false
 	// when the nonce is unknown, already used, or expired.
-	ConsumeNonce(nonce string) (ok bool, err error)
+	ConsumeNonce(ctx context.Context, nonce string) (ok bool, err error)
 }
 
 // StoreNonceManager issues and consumes DB-backed, single-use, per-client DPoP
@@ -47,13 +47,13 @@ func NewStoreNonceManager(store NonceStore) *StoreNonceManager {
 
 // IssueNonce generates a fresh 32-byte base64url nonce, persists it for the
 // client with a 5-minute TTL, and returns it for the DPoP-Nonce response header.
-func (m *StoreNonceManager) IssueNonce(_ context.Context, tenantID, clientID int64) (string, error) {
+func (m *StoreNonceManager) IssueNonce(ctx context.Context, tenantID, clientID int64) (string, error) {
 	b := make([]byte, storeNonceBytes)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
 	nonce := base64.RawURLEncoding.EncodeToString(b)
-	if err := m.store.SaveNonce(tenantID, clientID, nonce, time.Now().Add(storeNonceTTL)); err != nil {
+	if err := m.store.SaveNonce(ctx, tenantID, clientID, nonce, time.Now().Add(storeNonceTTL)); err != nil {
 		return "", err
 	}
 	return nonce, nil
@@ -61,11 +61,11 @@ func (m *StoreNonceManager) IssueNonce(_ context.Context, tenantID, clientID int
 
 // ConsumeNonce validates and single-use-consumes a nonce. Returns
 // ErrInvalidNonce when the nonce is unknown, already used, or expired.
-func (m *StoreNonceManager) ConsumeNonce(_ context.Context, nonce string) error {
+func (m *StoreNonceManager) ConsumeNonce(ctx context.Context, nonce string) error {
 	if nonce == "" {
 		return ErrInvalidNonce
 	}
-	ok, err := m.store.ConsumeNonce(nonce)
+	ok, err := m.store.ConsumeNonce(ctx, nonce)
 	if err != nil {
 		return err
 	}

@@ -43,11 +43,11 @@ func NewOAuthConsentService(
 
 // ListGrants implements OAuthConsentService.
 func (s *oauthConsentService) ListGrants(ctx context.Context, userID int64) ([]OAuthConsentGrantResponseDTO, error) {
-	_, span := tracer.Start(ctx, "oauth_consent.list_grants")
+	ctx, span := tracer.Start(ctx, "oauth_consent.list_grants")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	grants, err := s.consentGrantRepo.FindByUserID(userID)
+	grants, err := s.consentGrantRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "consent grants lookup failed")
@@ -87,7 +87,7 @@ func (s *oauthConsentService) RevokeGrant(ctx context.Context, grantUUID uuid.UU
 	)
 
 	// Look up the grant to verify ownership.
-	grants, err := s.consentGrantRepo.FindByUserID(userID)
+	grants, err := s.consentGrantRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "consent grant lookup failed")
@@ -110,13 +110,13 @@ func (s *oauthConsentService) RevokeGrant(ctx context.Context, grantUUID uuid.UU
 	// The consent is the grant the client's refresh tokens rest on, so
 	// withdrawing it ends them (OAU-020). Revoked first: if the delete then
 	// fails, the user retries and nothing was left usable.
-	if _, err := s.refreshTokenRepo.RevokeByUserAndClient(userID, *found); err != nil {
+	if _, err := s.refreshTokenRepo.RevokeByUserAndClient(ctx, userID, *found); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "refresh token revocation failed")
 		return apperror.NewInternal("failed to revoke consent grant", err)
 	}
 
-	if err := s.consentGrantRepo.DeleteByUserAndClient(userID, *found); err != nil {
+	if err := s.consentGrantRepo.DeleteByUserAndClient(ctx, userID, *found); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "consent grant deletion failed")
 		return apperror.NewInternal("failed to revoke consent grant", err)

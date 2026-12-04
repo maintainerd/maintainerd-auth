@@ -146,7 +146,7 @@ func TestAuthCodeMarkUsed_ExactlyOneConcurrentWinner(t *testing.T) {
 	var wins, conflicts, others int
 	var mu sync.Mutex
 	race(n, func() {
-		err := repo.MarkUsed(codeID)
+		err := repo.MarkUsed(context.Background(), codeID)
 		var conflict *apperror.ConflictError
 		mu.Lock()
 		defer mu.Unlock()

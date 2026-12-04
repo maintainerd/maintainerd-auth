@@ -14,8 +14,8 @@ type OAuthAuthorizeRequestRepository interface {
 	BaseRepositoryMethods[OAuthAuthorizeRequest]
 	WithTx(tx *gorm.DB) OAuthAuthorizeRequestRepository
 	FindByUUID(ctx context.Context, uuid uuid.UUID) (*OAuthAuthorizeRequest, error)
-	Consume(id int64, tenantID int64, at time.Time) error
-	DeleteExpired(before time.Time) (int64, error)
+	Consume(ctx context.Context, id int64, tenantID int64, at time.Time) error
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
 
 type oauthAuthorizeRequestRepository struct {
@@ -48,8 +48,8 @@ func (r *oauthAuthorizeRequestRepository) FindByUUID(ctx context.Context, id uui
 	return &req, nil
 }
 
-func (r *oauthAuthorizeRequestRepository) Consume(id int64, tenantID int64, at time.Time) error {
-	result := r.DB().Model(&OAuthAuthorizeRequest{}).
+func (r *oauthAuthorizeRequestRepository) Consume(ctx context.Context, id int64, tenantID int64, at time.Time) error {
+	result := r.DB().WithContext(ctx).Model(&OAuthAuthorizeRequest{}).
 		Where("oauth_authorize_request_id = ? AND status = ? AND consumed_at IS NULL", id, "pending").
 		Updates(map[string]any{
 			"tenant_id":   tenantID,
@@ -65,10 +65,10 @@ func (r *oauthAuthorizeRequestRepository) Consume(id int64, tenantID int64, at t
 	return nil
 }
 
-func (r *oauthAuthorizeRequestRepository) DeleteExpired(before time.Time) (int64, error) {
+func (r *oauthAuthorizeRequestRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB(), &OAuthAuthorizeRequest{}, "oauth_authorize_request_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthAuthorizeRequest{}, "oauth_authorize_request_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }
 

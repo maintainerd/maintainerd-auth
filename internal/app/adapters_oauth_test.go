@@ -3,6 +3,7 @@
 package app
 
 import (
+	"context"
 	"database/sql/driver"
 	"regexp"
 	"testing"
@@ -63,7 +64,7 @@ func TestOAuthClientRepoFindByIdentifierPreloadsClientURIs(t *testing.T) {
 			"tenant_id", "tenant_uuid", "name", "display_name", "identifier", "status", "is_system", "created_at", "updated_at",
 		}).AddRow(int64(1), tenantUUID, "maintainerd", "Maintainerd Auth", "maintainerd", shared.StatusActive, true, now, now))
 
-	client, err := newOAuthClientRepo(db).FindByIdentifier("local-app-5141")
+	client, err := newOAuthClientRepo(db).FindByIdentifier(context.Background(), "local-app-5141")
 	if err != nil {
 		t.Fatalf("FindByIdentifier error: %v", err)
 	}

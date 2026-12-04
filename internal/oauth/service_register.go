@@ -331,14 +331,14 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 
 // Read implements OAuthRegisterService (RFC 7592 §2.1).
 func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string, tenantID int64) (*OAuthClientRegistrationResponseDTO, *apperror.OAuthError) {
-	_, span := tracer.Start(ctx, "oauth_register.read")
+	ctx, span := tracer.Start(ctx, "oauth_register.read")
 	defer span.End()
 
 	if tenantID <= 0 {
 		return nil, apperror.NewOAuthInvalidRequest("registration requires an authenticated tenant context")
 	}
 
-	client, err := s.clientRepo.FindByIdentifier(clientIdentifier)
+	client, err := s.clientRepo.FindByIdentifier(ctx, clientIdentifier)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")

@@ -190,7 +190,7 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 
 // ConsumeRequestURI implements OAuthPARService.
 func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI string) (*OAuthAuthorizeRequestDTO, *apperror.OAuthError) {
-	_, span := tracer.Start(ctx, "oauth_par.consume_request_uri")
+	ctx, span := tracer.Start(ctx, "oauth_par.consume_request_uri")
 	defer span.End()
 
 	rawToken := strings.TrimPrefix(requestURI, parURIPrefix)
@@ -201,7 +201,7 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 	}
 
 	tokenHash := crypto.HashAuthorizationCode(rawToken)
-	parReq, err := s.parRepo.FindByRequestURIHash(tokenHash)
+	parReq, err := s.parRepo.FindByRequestURIHash(ctx, tokenHash)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "par lookup failed")
@@ -219,7 +219,7 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 	}
 
 	// Mark as used before returning to prevent replay.
-	if err := s.parRepo.MarkUsed(parReq.OAuthPARRequestID); err != nil {
+	if err := s.parRepo.MarkUsed(ctx, parReq.OAuthPARRequestID); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "par mark-used failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")

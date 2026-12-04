@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -14,9 +15,9 @@ import (
 type OAuthAuthorizationCodeRepository interface {
 	BaseRepositoryMethods[OAuthAuthorizationCode]
 	WithTx(tx *gorm.DB) OAuthAuthorizationCodeRepository
-	FindByCodeHash(codeHash string) (*OAuthAuthorizationCode, error)
-	MarkUsed(codeID int64) error
-	DeleteExpired(before time.Time) (int64, error)
+	FindByCodeHash(ctx context.Context, codeHash string) (*OAuthAuthorizationCode, error)
+	MarkUsed(ctx context.Context, codeID int64) error
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
 
 type oauthAuthorizationCodeRepository struct {
@@ -38,9 +39,9 @@ func (r *oauthAuthorizationCodeRepository) WithTx(tx *gorm.DB) OAuthAuthorizatio
 
 // FindByCodeHash looks up an authorization code by its SHA-256 hash.
 // Returns nil, nil when no matching code exists.
-func (r *oauthAuthorizationCodeRepository) FindByCodeHash(codeHash string) (*OAuthAuthorizationCode, error) {
+func (r *oauthAuthorizationCodeRepository) FindByCodeHash(ctx context.Context, codeHash string) (*OAuthAuthorizationCode, error) {
 	var code OAuthAuthorizationCode
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Preload("Client").
 		Preload("Client.Tenant").
 		Where("code_hash = ?", codeHash).
@@ -57,9 +58,9 @@ func (r *oauthAuthorizationCodeRepository) FindByCodeHash(codeHash string) (*OAu
 // MarkUsed marks an authorization code as consumed so it cannot be reused.
 // The WHERE clause includes used = false so a concurrent redemption attempt
 // finds 0 rows affected and receives an error rather than silently succeeding.
-func (r *oauthAuthorizationCodeRepository) MarkUsed(codeID int64) error {
+func (r *oauthAuthorizationCodeRepository) MarkUsed(ctx context.Context, codeID int64) error {
 	now := time.Now()
-	result := r.DB().Model(&OAuthAuthorizationCode{}).
+	result := r.DB().WithContext(ctx).Model(&OAuthAuthorizationCode{}).
 		Where("oauth_authorization_code_id = ? AND used = false", codeID).
 		Updates(map[string]any{
 			"used":    true,
@@ -76,9 +77,9 @@ func (r *oauthAuthorizationCodeRepository) MarkUsed(codeID int64) error {
 
 // DeleteExpired removes authorization codes that expired before the given
 // cutoff time. Returns the number of rows deleted.
-func (r *oauthAuthorizationCodeRepository) DeleteExpired(before time.Time) (int64, error) {
+func (r *oauthAuthorizationCodeRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB(), &OAuthAuthorizationCode{}, "oauth_authorization_code_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthAuthorizationCode{}, "oauth_authorization_code_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

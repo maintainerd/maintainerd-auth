@@ -41,13 +41,13 @@ type mockOAuthPARRepo struct {
 }
 
 func (m *mockOAuthPARRepo) WithTx(_ *gorm.DB) OAuthPARRequestRepository { return m }
-func (m *mockOAuthPARRepo) FindByRequestURIHash(hash string) (*OAuthPARRequest, error) {
+func (m *mockOAuthPARRepo) FindByRequestURIHash(_ context.Context, hash string) (*OAuthPARRequest, error) {
 	if m.findByRequestURIHashFn != nil {
 		return m.findByRequestURIHashFn(hash)
 	}
 	return nil, nil
 }
-func (m *mockOAuthPARRepo) MarkUsed(id int64) error {
+func (m *mockOAuthPARRepo) MarkUsed(_ context.Context, id int64) error {
 	if m.markUsedFn != nil {
 		return m.markUsedFn(id)
 	}
@@ -59,7 +59,9 @@ func (m *mockOAuthPARRepo) Create(_ context.Context, e *OAuthPARRequest) (*OAuth
 	}
 	return e, nil
 }
-func (m *mockOAuthPARRepo) DeleteExpired(_ time.Time) (int64, error) { return 0, nil }
+func (m *mockOAuthPARRepo) DeleteExpired(_ context.Context, _ time.Time) (int64, error) {
+	return 0, nil
+}
 func (m *mockOAuthPARRepo) CreateOrUpdate(_ context.Context, e *OAuthPARRequest) (*OAuthPARRequest, error) {
 	return e, nil
 }

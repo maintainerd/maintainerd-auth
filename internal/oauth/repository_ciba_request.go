@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"time"
@@ -15,16 +16,16 @@ import (
 type OAuthCIBARequestRepository interface {
 	BaseRepositoryMethods[OAuthCIBARequest]
 	WithTx(tx *gorm.DB) OAuthCIBARequestRepository
-	FindByAuthReqIDHash(hash string) (*OAuthCIBARequest, error)
-	UpdateStatus(id int64, status string) error
+	FindByAuthReqIDHash(ctx context.Context, hash string) (*OAuthCIBARequest, error)
+	UpdateStatus(ctx context.Context, id int64, status string) error
 	// ConsumeApproved atomically spends an approved request so its auth_req_id
 	// cannot mint a second token.
-	ConsumeApproved(id int64) error
-	UpdateApproval(id int64, userID int64) error
-	UpdateApprovalContext(id int64, userID int64, acr string, amr []string) error
-	UpdateLastPollAt(id int64) error
-	MarkNotificationSent(id int64) error
-	DeleteExpired(before time.Time) (int64, error)
+	ConsumeApproved(ctx context.Context, id int64) error
+	UpdateApproval(ctx context.Context, id int64, userID int64) error
+	UpdateApprovalContext(ctx context.Context, id int64, userID int64, acr string, amr []string) error
+	UpdateLastPollAt(ctx context.Context, id int64) error
+	MarkNotificationSent(ctx context.Context, id int64) error
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
 
 type oauthCIBARequestRepository struct {
@@ -46,9 +47,9 @@ func (r *oauthCIBARequestRepository) WithTx(tx *gorm.DB) OAuthCIBARequestReposit
 
 // FindByAuthReqIDHash looks up a CIBA request by the SHA-256 hash of the
 // auth_req_id. Returns nil, nil when not found.
-func (r *oauthCIBARequestRepository) FindByAuthReqIDHash(hash string) (*OAuthCIBARequest, error) {
+func (r *oauthCIBARequestRepository) FindByAuthReqIDHash(ctx context.Context, hash string) (*OAuthCIBARequest, error) {
 	var req OAuthCIBARequest
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Preload("Client").
 		Preload("Client.Tenant").
 		Where("auth_req_id_hash = ?", hash).
@@ -64,8 +65,8 @@ func (r *oauthCIBARequestRepository) FindByAuthReqIDHash(hash string) (*OAuthCIB
 
 // UpdateStatus moves a still-pending CIBA request to status (denied, expired).
 // Returns apperror.Conflict when it is no longer pending (DAT-005).
-func (r *oauthCIBARequestRepository) UpdateStatus(id int64, status string) error {
-	result := r.DB().Model(&OAuthCIBARequest{}).
+func (r *oauthCIBARequestRepository) UpdateStatus(ctx context.Context, id int64, status string) error {
+	result := r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ? AND status = ?", id, CIBAStatusPending).
 		Update("status", status)
 	if result.Error != nil {
@@ -86,8 +87,8 @@ func (r *oauthCIBARequestRepository) UpdateStatus(id int64, status string) error
 // pending/approved/denied/expired; 'expired' is the one value in that set that
 // means "no longer redeemable", and ExchangeToken already maps it to the RFC's
 // expired_token response.
-func (r *oauthCIBARequestRepository) ConsumeApproved(id int64) error {
-	result := r.DB().Model(&OAuthCIBARequest{}).
+func (r *oauthCIBARequestRepository) ConsumeApproved(ctx context.Context, id int64) error {
+	result := r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ? AND status = ?", id, CIBAStatusApproved).
 		Update("status", CIBAStatusExpired)
 	if result.Error != nil {
@@ -100,11 +101,11 @@ func (r *oauthCIBARequestRepository) ConsumeApproved(id int64) error {
 }
 
 // UpdateApproval sets status=approved and records the approving user.
-func (r *oauthCIBARequestRepository) UpdateApproval(id int64, userID int64) error {
-	return r.UpdateApprovalContext(id, userID, "", nil)
+func (r *oauthCIBARequestRepository) UpdateApproval(ctx context.Context, id int64, userID int64) error {
+	return r.UpdateApprovalContext(ctx, id, userID, "", nil)
 }
 
-func (r *oauthCIBARequestRepository) UpdateApprovalContext(id int64, userID int64, acr string, amr []string) error {
+func (r *oauthCIBARequestRepository) UpdateApprovalContext(ctx context.Context, id int64, userID int64, acr string, amr []string) error {
 	updates := map[string]any{
 		"status":  CIBAStatusApproved,
 		"user_id": userID,
@@ -119,7 +120,7 @@ func (r *oauthCIBARequestRepository) UpdateApprovalContext(id int64, userID int6
 	// Only a pending, unexpired request can be approved: a redeemed one is
 	// 'expired', and approving it again would let the client poll a second
 	// token (DAT-005).
-	result := r.DB().Model(&OAuthCIBARequest{}).
+	result := r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ? AND status = ? AND expires_at > ?", id, CIBAStatusPending, time.Now()).
 		Updates(updates)
 	if result.Error != nil {
@@ -132,25 +133,25 @@ func (r *oauthCIBARequestRepository) UpdateApprovalContext(id int64, userID int6
 }
 
 // UpdateLastPollAt records when the client last polled.
-func (r *oauthCIBARequestRepository) UpdateLastPollAt(id int64) error {
+func (r *oauthCIBARequestRepository) UpdateLastPollAt(ctx context.Context, id int64) error {
 	now := time.Now()
-	return r.DB().Model(&OAuthCIBARequest{}).
+	return r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ?", id).
 		Update("last_poll_at", now).Error
 }
 
 // MarkNotificationSent sets the notification_sent_at timestamp.
-func (r *oauthCIBARequestRepository) MarkNotificationSent(id int64) error {
+func (r *oauthCIBARequestRepository) MarkNotificationSent(ctx context.Context, id int64) error {
 	now := time.Now()
-	return r.DB().Model(&OAuthCIBARequest{}).
+	return r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ?", id).
 		Update("notification_sent_at", now).Error
 }
 
 // DeleteExpired removes CIBA requests that expired before the given cutoff.
-func (r *oauthCIBARequestRepository) DeleteExpired(before time.Time) (int64, error) {
+func (r *oauthCIBARequestRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB(), &OAuthCIBARequest{}, "oauth_ciba_request_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthCIBARequest{}, "oauth_ciba_request_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

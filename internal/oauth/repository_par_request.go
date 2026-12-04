@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -14,9 +15,9 @@ import (
 type OAuthPARRequestRepository interface {
 	BaseRepositoryMethods[OAuthPARRequest]
 	WithTx(tx *gorm.DB) OAuthPARRequestRepository
-	FindByRequestURIHash(hash string) (*OAuthPARRequest, error)
-	MarkUsed(id int64) error
-	DeleteExpired(before time.Time) (int64, error)
+	FindByRequestURIHash(ctx context.Context, hash string) (*OAuthPARRequest, error)
+	MarkUsed(ctx context.Context, id int64) error
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
 
 type oauthPARRequestRepository struct {
@@ -38,9 +39,9 @@ func (r *oauthPARRequestRepository) WithTx(tx *gorm.DB) OAuthPARRequestRepositor
 
 // FindByRequestURIHash looks up a PAR request by the SHA-256 hash of its
 // request_uri token. Returns nil, nil when no matching record exists.
-func (r *oauthPARRequestRepository) FindByRequestURIHash(hash string) (*OAuthPARRequest, error) {
+func (r *oauthPARRequestRepository) FindByRequestURIHash(ctx context.Context, hash string) (*OAuthPARRequest, error) {
 	var req OAuthPARRequest
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Preload("Client").
 		Preload("Client.ClientURIs").
 		Where("request_uri_hash = ? AND used = false", hash).
@@ -57,8 +58,8 @@ func (r *oauthPARRequestRepository) FindByRequestURIHash(hash string) (*OAuthPAR
 // MarkUsed marks a PAR request as consumed so it cannot be replayed.
 // The WHERE clause includes used = false so concurrent redemption attempts
 // find 0 rows affected and receive an error rather than silently succeeding.
-func (r *oauthPARRequestRepository) MarkUsed(id int64) error {
-	result := r.DB().Model(&OAuthPARRequest{}).
+func (r *oauthPARRequestRepository) MarkUsed(ctx context.Context, id int64) error {
+	result := r.DB().WithContext(ctx).Model(&OAuthPARRequest{}).
 		Where("oauth_par_request_id = ? AND used = false", id).
 		Update("used", true)
 	if result.Error != nil {
@@ -71,9 +72,9 @@ func (r *oauthPARRequestRepository) MarkUsed(id int64) error {
 }
 
 // DeleteExpired removes PAR requests that expired before the given cutoff.
-func (r *oauthPARRequestRepository) DeleteExpired(before time.Time) (int64, error) {
+func (r *oauthPARRequestRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB(), &OAuthPARRequest{}, "oauth_par_request_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthPARRequest{}, "oauth_par_request_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

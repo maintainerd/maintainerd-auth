@@ -167,7 +167,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 
 	// Look up the authorization code by hash.
 	codeHash := crypto.HashAuthorizationCode(req.Code)
-	authCode, err := s.authCodeRepo.FindByCodeHash(codeHash)
+	authCode, err := s.authCodeRepo.FindByCodeHash(ctx, codeHash)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "authorization code lookup failed")
@@ -282,7 +282,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	// Mark the code as used — one-time use is enforced at the application level.
 	// A conflict here is a concurrent redemption of the same code: that is the
 	// caller's invalid_grant (RFC 6749 §5.2), not a server fault.
-	if err := s.authCodeRepo.MarkUsed(authCode.OAuthAuthorizationCodeID); err != nil {
+	if err := s.authCodeRepo.MarkUsed(ctx, authCode.OAuthAuthorizationCodeID); err != nil {
 		var conflict *apperror.ConflictError
 		if errors.As(err, &conflict) {
 			span.SetStatus(codes.Error, "authorization code already redeemed")
@@ -302,7 +302,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	}
 
 	// Get user for ID token profile claims.
-	user, err := s.userRepo.FindByID(authCode.UserID)
+	user, err := s.userRepo.FindByID(ctx, authCode.UserID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "user lookup failed")
@@ -401,7 +401,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 
 	// Look up the refresh token by hash.
 	tokenHash := crypto.HashRefreshToken(req.RefreshToken)
-	storedToken, err := s.refreshTokenRepo.FindByTokenHash(tokenHash)
+	storedToken, err := s.refreshTokenRepo.FindByTokenHash(ctx, tokenHash)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "refresh token lookup failed")
@@ -432,7 +432,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			Result:      authevent.AuthEventResultFailure,
 			Description: ptr.Ptr(fmt.Sprintf("Refresh token reuse detected, revoking family %s", storedToken.FamilyID)),
 		})
-		_, _ = s.refreshTokenRepo.RevokeByFamily(storedToken.FamilyID)
+		_, _ = s.refreshTokenRepo.RevokeByFamily(ctx, storedToken.FamilyID)
 		span.SetStatus(codes.Error, "refresh token reuse")
 		return nil, apperror.NewOAuthInvalidGrant("the refresh token has been revoked")
 	}
@@ -479,7 +479,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			})
 			// A proof over a different key means the token is in hands other than
 			// the ones it was issued to — treat it exactly like reuse.
-			_, _ = s.refreshTokenRepo.RevokeByFamily(storedToken.FamilyID)
+			_, _ = s.refreshTokenRepo.RevokeByFamily(ctx, storedToken.FamilyID)
 			span.SetStatus(codes.Error, "dpop key mismatch")
 			return nil, apperror.NewOAuthInvalidGrant("the refresh token is bound to a different DPoP key")
 		}
@@ -510,7 +510,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 
 		if rotate {
 			// Revoke old token.
-			if err := txRefreshRepo.RevokeByID(storedToken.OAuthRefreshTokenID); err != nil {
+			if err := txRefreshRepo.RevokeByID(ctx, storedToken.OAuthRefreshTokenID); err != nil {
 				return err
 			}
 		}
@@ -522,7 +522,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 		}
 
 		// Get user for profile claims.
-		user, err := s.userRepo.FindByID(storedToken.UserID)
+		user, err := s.userRepo.FindByID(ctx, storedToken.UserID)
 		if err != nil {
 			return fmt.Errorf("user lookup: %w", err)
 		}
@@ -774,13 +774,13 @@ func (s *oauthTokenService) Revoke(ctx context.Context, req OAuthRevokeRequestDT
 
 	// Try to revoke as refresh token first (most common).
 	tokenHash := crypto.HashRefreshToken(req.Token)
-	storedRT, err := s.refreshTokenRepo.FindByTokenHash(tokenHash)
+	storedRT, err := s.refreshTokenRepo.FindByTokenHash(ctx, tokenHash)
 	if err != nil {
 		span.RecordError(err)
 	}
 	if err == nil && storedRT != nil && storedRT.ClientID == client.ClientID {
 		if !storedRT.IsRevoked {
-			_ = s.refreshTokenRepo.RevokeByID(storedRT.OAuthRefreshTokenID)
+			_ = s.refreshTokenRepo.RevokeByID(ctx, storedRT.OAuthRefreshTokenID)
 			s.authEventService.Log(ctx, authevent.AuthEventInput{
 				TenantID:    client.TenantID,
 				ActorUserID: &storedRT.UserID,
@@ -969,7 +969,7 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 	// Try as a refresh token. Same tenant scoping as above — the stored row
 	// carries the tenant it was issued for.
 	tokenHash := crypto.HashRefreshToken(req.Token)
-	storedRT, lookupErr := s.refreshTokenRepo.FindByTokenHash(tokenHash)
+	storedRT, lookupErr := s.refreshTokenRepo.FindByTokenHash(ctx, tokenHash)
 	if lookupErr == nil && storedRT != nil && storedRT.IsActive() &&
 		client != nil && storedRT.TenantID == client.TenantID {
 		resp := &OAuthIntrospectResponseDTO{
@@ -1014,7 +1014,7 @@ func (s *oauthTokenService) introspectedSessionIsLive(ctx context.Context, claim
 	}
 	sub, _ := claims["sub"].(string)
 	clientID, _ := claims["client_id"].(string)
-	user, err := s.userRepo.FindBySubAndClientID(sub, clientID)
+	user, err := s.userRepo.FindBySubAndClientID(ctx, sub, clientID)
 	if err != nil || user == nil {
 		return false
 	}
@@ -1311,7 +1311,7 @@ func userMayGetTokens(u *User) bool {
 // so one user carries one sub per client and an unreachable provider mints
 // nothing (OAU-009).
 func resolveUserSub(repo UserIdentityRepository, userID, clientID int64) (string, error) {
-	identity, err := repo.FindByUserIDAndClientReachable(userID, clientID)
+	identity, err := repo.FindByUserIDAndClientReachable(context.TODO(), userID, clientID)
 	if err != nil {
 		return "", err
 	}

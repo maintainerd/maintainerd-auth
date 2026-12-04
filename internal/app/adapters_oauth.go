@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -21,7 +23,7 @@ func (r *oauthClientRepo) WithTx(tx *gorm.DB) oauth.ClientRepository {
 	return &oauthClientRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *oauthClientRepo) FindSystem() (*oauth.Client, error) {
+func (r *oauthClientRepo) FindSystem(ctx context.Context) (*oauth.Client, error) {
 	var c oauth.Client
 	err := r.DB().Where("is_system = ?", true).First(&c).Error
 	if err != nil {
@@ -30,7 +32,7 @@ func (r *oauthClientRepo) FindSystem() (*oauth.Client, error) {
 	return &c, nil
 }
 
-func (r *oauthClientRepo) FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*oauth.Client, error) {
+func (r *oauthClientRepo) FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*oauth.Client, error) {
 	query := r.DB().Model(&oauth.Client{}).
 		Where("clients.identifier = ?", clientID).
 		Where("clients.status = ?", shared.StatusActive)
@@ -52,11 +54,11 @@ func (r *oauthClientRepo) FindByClientIDAndIdentityProvider(clientID, identityPr
 	return &c, nil
 }
 
-func (r *oauthClientRepo) FindByIdentifier(identifier string) (*oauth.Client, error) {
-	return r.FindByClientIDAndIdentityProvider(identifier, "")
+func (r *oauthClientRepo) FindByIdentifier(ctx context.Context, identifier string) (*oauth.Client, error) {
+	return r.FindByClientIDAndIdentityProvider(ctx, identifier, "")
 }
 
-func (r *oauthClientRepo) FindSystemByTenantIdentifierAndName(tenantIdentifier, name string) (*oauth.Client, error) {
+func (r *oauthClientRepo) FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*oauth.Client, error) {
 	var c oauth.Client
 	err := r.DB().
 		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id").
@@ -97,7 +99,7 @@ func (r *oauthTenantRepo) WithTx(tx *gorm.DB) oauth.TenantRepository {
 	return &oauthTenantRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *oauthTenantRepo) FindSystem() (*oauth.Tenant, error) {
+func (r *oauthTenantRepo) FindSystem(ctx context.Context) (*oauth.Tenant, error) {
 	var t oauth.Tenant
 	err := r.DB().Where("is_system = ?", true).First(&t).Error
 	if err != nil {
@@ -126,7 +128,7 @@ func (r *oauthUserRepo) WithTx(tx *gorm.DB) oauth.UserRepository {
 // columns or foreign keys, so querying GORM directly into it fails schema
 // parsing. These finders therefore query the real `users` table model and map
 // the result instead of relying on the embedded BaseRepository.
-func (r *oauthUserRepo) FindByID(id any, _ ...string) (*oauth.User, error) {
+func (r *oauthUserRepo) FindByID(ctx context.Context, id any, _ ...string) (*oauth.User, error) {
 	var u user.User
 	err := userWithRolesQuery(r.DB()).Where("user_id = ?", id).First(&u).Error
 	if err != nil {
@@ -135,7 +137,7 @@ func (r *oauthUserRepo) FindByID(id any, _ ...string) (*oauth.User, error) {
 	return mapUserToOAuthUser(&u), nil
 }
 
-func (r *oauthUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*oauth.User, error) {
+func (r *oauthUserRepo) FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*oauth.User, error) {
 	// An empty email means "no email"; it must never match another user (DAT-007).
 	if email == "" {
 		return nil, nil
@@ -148,7 +150,7 @@ func (r *oauthUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*o
 	return mapUserToOAuthUser(&u), nil
 }
 
-func (r *oauthUserRepo) FindBySubAndClientID(sub, clientID string) (*oauth.User, error) {
+func (r *oauthUserRepo) FindBySubAndClientID(ctx context.Context, sub, clientID string) (*oauth.User, error) {
 	var u user.User
 	err := userWithRolesQuery(r.DB()).
 		Joins("JOIN user_identities ON user_identities.user_id = users.user_id").
@@ -259,7 +261,7 @@ func (r *oauthUserIdentityRepo) WithTx(tx *gorm.DB) oauth.UserIdentityRepository
 	return &oauthUserIdentityRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *oauthUserIdentityRepo) FindByUserIDAndClientReachable(userID, clientID int64) (*oauth.UserIdentity, error) {
+func (r *oauthUserIdentityRepo) FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*oauth.UserIdentity, error) {
 	var identity oauth.UserIdentity
 	err := clientReachableIdentityQuery(r.DB(), userID, clientID).First(&identity).Error
 	if err != nil {

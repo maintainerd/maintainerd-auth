@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -27,16 +28,16 @@ func TestDeviceAndCIBATransitions_RequirePending(t *testing.T) {
 		call  func(OAuthDeviceCodeRepository, OAuthCIBARequestRepository) error
 	}{
 		{"device approve", "oauth_device_codes", func(d OAuthDeviceCodeRepository, _ OAuthCIBARequestRepository) error {
-			return d.UpdateApproval(1, userID, "", nil)
+			return d.UpdateApproval(context.Background(), 1, userID, "", nil)
 		}},
 		{"device deny", "oauth_device_codes", func(d OAuthDeviceCodeRepository, _ OAuthCIBARequestRepository) error {
-			return d.UpdateStatus(1, DeviceCodeStatusDenied, nil)
+			return d.UpdateStatus(context.Background(), 1, DeviceCodeStatusDenied, nil)
 		}},
 		{"ciba approve", "oauth_ciba_requests", func(_ OAuthDeviceCodeRepository, c OAuthCIBARequestRepository) error {
-			return c.UpdateApproval(1, userID)
+			return c.UpdateApproval(context.Background(), 1, userID)
 		}},
 		{"ciba deny", "oauth_ciba_requests", func(_ OAuthDeviceCodeRepository, c OAuthCIBARequestRepository) error {
-			return c.UpdateStatus(1, CIBAStatusDenied)
+			return c.UpdateStatus(context.Background(), 1, CIBAStatusDenied)
 		}},
 	}
 	for _, tc := range cases {

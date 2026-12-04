@@ -111,7 +111,7 @@ func run(ctx context.Context) error {
 		if denied, err := application.Cache.IsJTIDenied(ctx, jti); denied || err != nil {
 			return denied, err
 		}
-		return revocationRepo.IsRevokedByJTI(jti)
+		return revocationRepo.IsRevokedByJTI(ctx, jti)
 	})
 
 	// gRPC and the background workers get child contexts so they are stopped

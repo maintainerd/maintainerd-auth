@@ -44,8 +44,8 @@ func (a identityLinkStoreAdapter) Create(ctx context.Context, req *idp.IdentityL
 	return nil
 }
 
-func (a identityLinkStoreAdapter) FindByState(_ context.Context, state string) (*idp.IdentityLinkRequest, error) {
-	row, err := a.sessions.FindByIdpState(state)
+func (a identityLinkStoreAdapter) FindByState(ctx context.Context, state string) (*idp.IdentityLinkRequest, error) {
+	row, err := a.sessions.FindByIdpState(ctx, state)
 	if err != nil || row == nil {
 		return nil, err
 	}
@@ -73,6 +73,6 @@ func (a identityLinkStoreAdapter) FindByState(_ context.Context, state string) (
 	}, nil
 }
 
-func (a identityLinkStoreAdapter) Consume(_ context.Context, id int64) error {
-	return a.sessions.Consume(id, time.Now())
+func (a identityLinkStoreAdapter) Consume(ctx context.Context, id int64) error {
+	return a.sessions.Consume(ctx, id, time.Now())
 }

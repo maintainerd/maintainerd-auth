@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/maintainerd/maintainerd-auth/internal/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 )
 
 // AuditTrail is a request-scoped note the management-audit backstop reads after

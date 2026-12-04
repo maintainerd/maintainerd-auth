@@ -171,7 +171,6 @@ var kernel = map[string]bool{
 	"internal/event":     true,
 	"internal/secpolicy": true,
 	"internal/shared":    true,
-	"internal/authctx":   true,
 }
 
 // R3: a domain never imports a sibling domain; it declares a consumer

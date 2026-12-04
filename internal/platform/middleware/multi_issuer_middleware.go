@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/maintainerd/maintainerd-auth/internal/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )

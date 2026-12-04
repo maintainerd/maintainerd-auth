@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"testing"
@@ -29,7 +30,7 @@ func TestRolePermissionRepository(t *testing.T) {
 		mock.ExpectCommit()
 		repo := NewRolePermissionRepository(db)
 
-		got, err := repo.Assign(&RolePermission{RoleID: 2, PermissionID: 3})
+		got, err := repo.Assign(context.Background(), &RolePermission{RoleID: 2, PermissionID: 3})
 
 		require.NoError(t, err)
 		require.NotNil(t, got)
@@ -44,13 +45,13 @@ func TestRolePermissionRepository(t *testing.T) {
 		expectAnySelect(mock, "role_permissions").WillReturnError(errors.New("db error"))
 		repo := NewRolePermissionRepository(db)
 
-		got, err := repo.FindByRoleAndPermission(2, 3)
+		got, err := repo.FindByRoleAndPermission(context.Background(), 2, 3)
 		require.NoError(t, err)
 		require.NotNil(t, got)
-		got, err = repo.FindByRoleAndPermission(2, 3)
+		got, err = repo.FindByRoleAndPermission(context.Background(), 2, 3)
 		require.NoError(t, err)
 		assert.Nil(t, got)
-		got, err = repo.FindByRoleAndPermission(2, 3)
+		got, err = repo.FindByRoleAndPermission(context.Background(), 2, 3)
 		require.Error(t, err)
 		assert.Nil(t, got)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -62,10 +63,10 @@ func TestRolePermissionRepository(t *testing.T) {
 		expectAnySelect(mock, "role_permissions").WillReturnRows(rolePermissionRows())
 		repo := NewRolePermissionRepository(db)
 
-		byRole, err := repo.FindAllByRoleID(2)
+		byRole, err := repo.FindAllByRoleID(context.Background(), 2)
 		require.NoError(t, err)
 		assert.Len(t, byRole, 1)
-		byPermission, err := repo.FindAllByPermissionID(3)
+		byPermission, err := repo.FindAllByPermissionID(context.Background(), 3)
 		require.NoError(t, err)
 		assert.Len(t, byPermission, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -81,8 +82,8 @@ func TestRolePermissionRepository(t *testing.T) {
 		mock.ExpectCommit()
 		repo := NewRolePermissionRepository(db)
 
-		require.NoError(t, repo.RemoveByRoleAndPermission(2, 3))
-		require.NoError(t, repo.SetDefaultStatusByUUID(testResourceUUID, true))
+		require.NoError(t, repo.RemoveByRoleAndPermission(context.Background(), 2, 3))
+		require.NoError(t, repo.SetDefaultStatusByUUID(context.Background(), testResourceUUID, true))
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

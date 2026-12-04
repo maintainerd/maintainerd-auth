@@ -87,7 +87,7 @@ type heldPermissionsRepo struct {
 
 func heldPermissions(names []string) iam.UserRepository { return heldPermissionsRepo{names: names} }
 
-func (h heldPermissionsRepo) EffectivePermissions(int64, int64) ([]shared.PermissionRef, error) {
+func (h heldPermissionsRepo) EffectivePermissions(context.Context, int64, int64) ([]shared.PermissionRef, error) {
 	refs := make([]shared.PermissionRef, 0, len(h.names))
 	for _, n := range h.names {
 		refs = append(refs, shared.PermissionRef{Name: n})

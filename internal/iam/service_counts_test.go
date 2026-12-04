@@ -79,7 +79,7 @@ func TestCountGrouped_SQL(t *testing.T) {
 	mock.ExpectQuery(`SELECT service_id, COUNT\(\*\) AS count FROM "apis" WHERE service_id IN \(\$1,\$2\) AND tenant_id = \$3 AND "apis"\."deleted_at" IS NULL GROUP BY "service_id"`).
 		WithArgs(int64(1), int64(2), int64(9)).
 		WillReturnRows(sqlmock.NewRows([]string{"service_id", "count"}).AddRow(int64(1), int64(3)))
-	got, err := NewAPIRepository(db).CountByServiceIDs([]int64{1, 2}, 9)
+	got, err := NewAPIRepository(db).CountByServiceIDs(context.Background(), []int64{1, 2}, 9)
 	require.NoError(t, err)
 	assert.Equal(t, map[int64]int64{1: 3}, got)
 	assert.NoError(t, mock.ExpectationsWereMet())

@@ -12,12 +12,12 @@ import (
 type RolePermissionRepository interface {
 	BaseRepositoryMethods[RolePermission]
 	WithTx(tx *gorm.DB) RolePermissionRepository
-	Assign(rolePermission *RolePermission) (*RolePermission, error)
-	FindByRoleAndPermission(roleID int64, permissionID int64) (*RolePermission, error)
-	FindAllByRoleID(roleID int64) ([]RolePermission, error)
-	FindAllByPermissionID(permissionID int64) ([]RolePermission, error)
-	RemoveByRoleAndPermission(roleID int64, permissionID int64) error
-	SetDefaultStatusByUUID(rolePermissionUUID uuid.UUID, isDefault bool) error
+	Assign(ctx context.Context, rolePermission *RolePermission) (*RolePermission, error)
+	FindByRoleAndPermission(ctx context.Context, roleID int64, permissionID int64) (*RolePermission, error)
+	FindAllByRoleID(ctx context.Context, roleID int64) ([]RolePermission, error)
+	FindAllByPermissionID(ctx context.Context, permissionID int64) ([]RolePermission, error)
+	RemoveByRoleAndPermission(ctx context.Context, roleID int64, permissionID int64) error
+	SetDefaultStatusByUUID(ctx context.Context, rolePermissionUUID uuid.UUID, isDefault bool) error
 }
 
 type rolePermissionRepository struct {
@@ -37,13 +37,13 @@ func (r *rolePermissionRepository) WithTx(tx *gorm.DB) RolePermissionRepository 
 }
 
 // Assign a role-permission pair and return the created record
-func (r *rolePermissionRepository) Assign(rolePermission *RolePermission) (*RolePermission, error) {
-	return r.Create(context.TODO(), rolePermission)
+func (r *rolePermissionRepository) Assign(ctx context.Context, rolePermission *RolePermission) (*RolePermission, error) {
+	return r.Create(ctx, rolePermission)
 }
 
-func (r *rolePermissionRepository) FindByRoleAndPermission(roleID int64, permissionID int64) (*RolePermission, error) {
+func (r *rolePermissionRepository) FindByRoleAndPermission(ctx context.Context, roleID int64, permissionID int64) (*RolePermission, error) {
 	var rp RolePermission
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("role_id = ? AND permission_id = ?", roleID, permissionID).
 		First(&rp).Error
 
@@ -59,26 +59,26 @@ func (r *rolePermissionRepository) FindByRoleAndPermission(roleID int64, permiss
 	return &rp, nil
 }
 
-func (r *rolePermissionRepository) FindAllByRoleID(roleID int64) ([]RolePermission, error) {
+func (r *rolePermissionRepository) FindAllByRoleID(ctx context.Context, roleID int64) ([]RolePermission, error) {
 	var rps []RolePermission
-	err := r.DB().Where("role_id = ?", roleID).Find(&rps).Error
+	err := r.DB().WithContext(ctx).Where("role_id = ?", roleID).Find(&rps).Error
 	return rps, err
 }
 
-func (r *rolePermissionRepository) FindAllByPermissionID(permissionID int64) ([]RolePermission, error) {
+func (r *rolePermissionRepository) FindAllByPermissionID(ctx context.Context, permissionID int64) ([]RolePermission, error) {
 	var rps []RolePermission
-	err := r.DB().Where("permission_id = ?", permissionID).Find(&rps).Error
+	err := r.DB().WithContext(ctx).Where("permission_id = ?", permissionID).Find(&rps).Error
 	return rps, err
 }
 
-func (r *rolePermissionRepository) RemoveByRoleAndPermission(roleID int64, permissionID int64) error {
-	return r.DB().
+func (r *rolePermissionRepository) RemoveByRoleAndPermission(ctx context.Context, roleID int64, permissionID int64) error {
+	return r.DB().WithContext(ctx).
 		Where("role_id = ? AND permission_id = ?", roleID, permissionID).
 		Unscoped().Delete(&RolePermission{}).Error
 }
 
-func (r *rolePermissionRepository) SetDefaultStatusByUUID(rolePermissionUUID uuid.UUID, isDefault bool) error {
-	return r.DB().Model(&RolePermission{}).
+func (r *rolePermissionRepository) SetDefaultStatusByUUID(ctx context.Context, rolePermissionUUID uuid.UUID, isDefault bool) error {
+	return r.DB().WithContext(ctx).Model(&RolePermission{}).
 		Where("role_permission_uuid = ?", rolePermissionUUID).
 		Update("is_default", isDefault).Error
 }

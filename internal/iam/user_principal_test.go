@@ -25,7 +25,7 @@ type stubRolePolicyRepo struct {
 	gotTen   int64
 }
 
-func (s *stubRolePolicyRepo) FindPoliciesByUserUUID(u uuid.UUID, tenantID int64) ([]Policy, error) {
+func (s *stubRolePolicyRepo) FindPoliciesByUserUUID(_ context.Context, u uuid.UUID, tenantID int64) ([]Policy, error) {
 	s.gotUser, s.gotTen = u, tenantID
 	return s.policies, nil
 }

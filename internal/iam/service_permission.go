@@ -96,7 +96,7 @@ func NewPermissionService(
 }
 
 func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGetFilter) (*PermissionServiceGetResult, error) {
-	_, span := tracer.Start(ctx, "permission.list")
+	ctx, span := tracer.Start(ctx, "permission.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 	var apiID *int64
@@ -108,7 +108,7 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 		if err != nil {
 			return nil, apperror.NewNotFound("api not found")
 		}
-		api, err := s.apiRepo.FindByUUIDAndTenantID(apiUUID, filter.TenantID)
+		api, err := s.apiRepo.FindByUUIDAndTenantID(ctx, apiUUID, filter.TenantID)
 		if err != nil || api == nil {
 			return nil, apperror.NewNotFound("api not found")
 		}
@@ -121,7 +121,7 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 		if err != nil {
 			return nil, apperror.NewNotFound("role not found")
 		}
-		role, err := s.roleRepo.FindByUUIDAndTenantID(roleUUID, filter.TenantID)
+		role, err := s.roleRepo.FindByUUIDAndTenantID(ctx, roleUUID, filter.TenantID)
 		if err != nil || role == nil {
 			return nil, apperror.NewNotFound("role not found")
 		}
@@ -150,7 +150,7 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 		SortOrder:   filter.SortOrder,
 	}
 
-	result, err := s.permissionRepo.FindPaginated(queryFilter)
+	result, err := s.permissionRepo.FindPaginated(ctx, queryFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list permissions failed")
@@ -173,10 +173,10 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 }
 
 func (s *permissionService) GetByUUID(ctx context.Context, permissionUUID uuid.UUID, tenantID int64) (*PermissionServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "permission.get")
+	ctx, span := tracer.Start(ctx, "permission.get")
 	defer span.End()
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
-	permission, err := s.permissionRepo.FindByUUIDAndTenantID(permissionUUID, tenantID)
+	permission, err := s.permissionRepo.FindByUUIDAndTenantID(ctx, permissionUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get permission failed")
@@ -206,7 +206,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 		}
 
 		// Check if api exists and belongs to the same tenant
-		api, err := txAPIRepo.FindByUUIDAndTenantID(apiUUIDParsed, tenantID)
+		api, err := txAPIRepo.FindByUUIDAndTenantID(ctx, apiUUIDParsed, tenantID)
 		if err != nil {
 			return err
 		}
@@ -223,7 +223,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 		// Permission names are unique inside the service boundary, not the whole
 		// tenant. Two services may both define a local name such as
 		// "users:read:all"; a second API under the same service may not.
-		existingPermission, err := txPermissionRepo.FindByNameAndServiceID(name, tenantID, api.ServiceID)
+		existingPermission, err := txPermissionRepo.FindByNameAndServiceID(ctx, name, tenantID, api.ServiceID)
 		if err != nil {
 			return err
 		}
@@ -247,7 +247,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 		}
 
 		// Fetch permission with api preloaded
-		createdPermission, err = txPermissionRepo.FindByUUIDAndTenantID(newPermission.PermissionUUID, tenantID)
+		createdPermission, err = txPermissionRepo.FindByUUIDAndTenantID(ctx, newPermission.PermissionUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -284,7 +284,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 
 		// Get permission and validate tenant ownership
-		permission, err := txPermissionRepo.FindByUUIDAndTenantID(permissionUUID, tenantID)
+		permission, err := txPermissionRepo.FindByUUIDAndTenantID(ctx, permissionUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -301,7 +301,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 			if permission.API == nil {
 				return apperror.NewInternal("permission API service boundary missing", errors.New("permission API preload is nil"))
 			}
-			existingPermission, err := txPermissionRepo.FindByNameAndServiceID(name, tenantID, permission.API.ServiceID)
+			existingPermission, err := txPermissionRepo.FindByNameAndServiceID(ctx, name, tenantID, permission.API.ServiceID)
 			if err != nil {
 				return err
 			}
@@ -373,7 +373,7 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 		txPermissionRepo := s.permissionRepo.WithTx(tx)
 
 		// Get permission and validate tenant ownership
-		permission, err := txPermissionRepo.FindByUUIDAndTenantID(permissionUUID, tenantID)
+		permission, err := txPermissionRepo.FindByUUIDAndTenantID(ctx, permissionUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -419,7 +419,7 @@ func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uui
 	defer span.End()
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	// Get permission and validate tenant ownership
-	permission, err := s.permissionRepo.FindByUUIDAndTenantID(permissionUUID, tenantID)
+	permission, err := s.permissionRepo.FindByUUIDAndTenantID(ctx, permissionUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete permission failed")
@@ -435,7 +435,7 @@ func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uui
 
 	// Delete + event emission commit together; cache invalidation runs after.
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.permissionRepo.WithTx(tx).DeleteByUUIDAndTenantID(permissionUUID, tenantID); err != nil {
+		if err := s.permissionRepo.WithTx(tx).DeleteByUUIDAndTenantID(ctx, permissionUUID, tenantID); err != nil {
 			return err
 		}
 		if s.eventService != nil {

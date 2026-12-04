@@ -97,13 +97,13 @@ func NewAPIService(
 }
 
 func (s *apiService) Get(ctx context.Context, filter APIServiceGetFilter) (*APIServiceGetResult, error) {
-	_, span := tracer.Start(ctx, "api.list")
+	ctx, span := tracer.Start(ctx, "api.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
 	apiFilter := APIRepositoryGetFilter(filter)
 
-	result, err := s.apiRepo.FindPaginated(apiFilter)
+	result, err := s.apiRepo.FindPaginated(ctx, apiFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch apis")
@@ -126,14 +126,14 @@ func (s *apiService) Get(ctx context.Context, filter APIServiceGetFilter) (*APIS
 }
 
 func (s *apiService) GetByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*APIServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "api.get")
+	ctx, span := tracer.Start(ctx, "api.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("api.uuid", apiUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	api, err := s.apiRepo.FindByUUIDAndTenantID(apiUUID, tenantID)
+	api, err := s.apiRepo.FindByUUIDAndTenantID(ctx, apiUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch api")
@@ -187,7 +187,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
 		// Check if api already exists
-		existingAPI, err := txAPIRepo.FindByName(name, tenantID)
+		existingAPI, err := txAPIRepo.FindByName(ctx, name, tenantID)
 		if err != nil {
 			return err
 		}
@@ -217,7 +217,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 		} else {
 			// Global, not per tenant: every tenant shares one issuer, so a second
 			// tenant holding the same identifier could mint tokens for it (MTN-002).
-			existing, err := txAPIRepo.FindByIdentifier(identifier)
+			existing, err := txAPIRepo.FindByIdentifier(ctx, identifier)
 			if err != nil {
 				return err
 			}
@@ -286,7 +286,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
 		// Get api and validate tenant ownership
-		api, err := txAPIRepo.FindByUUIDAndTenantID(apiUUID, tenantID)
+		api, err := txAPIRepo.FindByUUIDAndTenantID(ctx, apiUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -316,7 +316,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 
 		// Check if api already exist
 		if api.Name != name {
-			existingAPI, err := txAPIRepo.FindByName(name, tenantID)
+			existingAPI, err := txAPIRepo.FindByName(ctx, name, tenantID)
 			if err != nil {
 				return err
 			}
@@ -328,7 +328,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		// Permission names are unique per service (IAM-003); moving the API must
 		// not bring a name the target service already defines.
 		if api.ServiceID != service.ServiceID {
-			collisions, err := txAPIRepo.CountPermissionNameCollisions(api.APIID, service.ServiceID)
+			collisions, err := txAPIRepo.CountPermissionNameCollisions(ctx, api.APIID, service.ServiceID)
 			if err != nil {
 				return err
 			}
@@ -394,7 +394,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 		txAPIRepo := s.apiRepo.WithTx(tx)
 
 		// Get api and validate tenant ownership
-		api, err := txAPIRepo.FindByUUIDAndTenantID(apiUUID, tenantID)
+		api, err := txAPIRepo.FindByUUIDAndTenantID(ctx, apiUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -446,7 +446,7 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 	)
 
 	// Get api and validate tenant ownership
-	api, err := s.apiRepo.FindByUUIDAndTenantID(apiUUID, tenantID)
+	api, err := s.apiRepo.FindByUUIDAndTenantID(ctx, apiUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch api")
@@ -473,7 +473,7 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 			Update("deleted_at", time.Now()).Error; err != nil {
 			return err
 		}
-		if err := s.apiRepo.WithTx(tx).DeleteByUUIDAndTenantID(apiUUID, tenantID); err != nil {
+		if err := s.apiRepo.WithTx(tx).DeleteByUUIDAndTenantID(ctx, apiUUID, tenantID); err != nil {
 			return err
 		}
 		if s.eventService != nil {

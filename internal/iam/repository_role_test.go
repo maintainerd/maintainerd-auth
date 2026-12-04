@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"testing"
@@ -40,9 +41,9 @@ func TestRoleRepository(t *testing.T) {
 		repo := NewRoleRepository(db)
 
 		for _, run := range []func() (*Role, error){
-			func() (*Role, error) { return repo.FindByNameAndTenantID("role", tenantID) },
-			func() (*Role, error) { return repo.FindRegisteredRoleForSetup(tenantID) },
-			func() (*Role, error) { return repo.FindSuperAdminRoleForSetup(tenantID) },
+			func() (*Role, error) { return repo.FindByNameAndTenantID(context.Background(), "role", tenantID) },
+			func() (*Role, error) { return repo.FindRegisteredRoleForSetup(context.Background(), tenantID) },
+			func() (*Role, error) { return repo.FindSuperAdminRoleForSetup(context.Background(), tenantID) },
 		} {
 			got, err := run()
 			require.NoError(t, err)
@@ -61,7 +62,7 @@ func TestRoleRepository(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectAnySelect(mock, "roles").WillReturnRows(roleRows())
 
-		got, err := NewRoleRepository(db).FindAllByTenantID(tenantID)
+		got, err := NewRoleRepository(db).FindAllByTenantID(context.Background(), tenantID)
 
 		require.NoError(t, err)
 		assert.Len(t, got, 1)
@@ -76,7 +77,7 @@ func TestRoleRepository(t *testing.T) {
 		flag := true
 		status := "active"
 
-		got, err := NewRoleRepository(db).FindPaginated(RoleRepositoryGetFilter{
+		got, err := NewRoleRepository(db).FindPaginated(context.Background(), RoleRepositoryGetFilter{
 			TenantID: tenantID, Name: &name, Description: &name, IsDefault: &flag, IsSystem: &flag,
 			Status: []string{status}, Page: 1, Limit: 10,
 		})
@@ -114,7 +115,7 @@ func TestRoleRepository(t *testing.T) {
 		expectAnySelect(mock, "apis").WillReturnRows(apiRows(int64(9), testResourceUUID.String(), tenantID, int64(0), "api", "API", "desc", "svc:api", "active", false, time.Now(), time.Now()))
 		status := "active"
 
-		got, err := NewRoleRepository(db).GetPermissionsByRoleUUID(RoleRepositoryGetPermissionsFilter{
+		got, err := NewRoleRepository(db).GetPermissionsByRoleUUID(context.Background(), RoleRepositoryGetPermissionsFilter{
 			RoleUUID: testResourceUUID, Status: &status, Page: 1, Limit: 10,
 		})
 

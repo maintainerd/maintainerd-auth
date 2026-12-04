@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -49,6 +51,6 @@ func (r *iamUserRepo) WithTx(tx *gorm.DB) iam.UserRepository {
 
 // EffectivePermissions resolves what the user can actually do in a tenant
 // right now; see user.UserRepository.EffectivePermissions.
-func (r *iamUserRepo) EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
+func (r *iamUserRepo) EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
 	return r.perms.EffectivePermissions(userID, tenantID)
 }

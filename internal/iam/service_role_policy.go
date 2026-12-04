@@ -55,7 +55,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 			return apperror.NewValidation("system role is not allowed to be updated")
 		}
 		roleName = role.Name
-		policy, err := s.policyRepo.WithTx(tx).FindByUUIDAndTenantID(policyUUID, tenantID)
+		policy, err := s.policyRepo.WithTx(tx).FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -63,7 +63,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 			return apperror.NewNotFoundWithReason("policy not found or access denied")
 		}
 		repo := s.rolePolicyRepo.WithTx(tx)
-		existing, err := repo.FindByRoleAndPolicy(role.RoleID, policy.PolicyID)
+		existing, err := repo.FindByRoleAndPolicy(ctx, role.RoleID, policy.PolicyID)
 		if err != nil {
 			return err
 		}
@@ -71,7 +71,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 			if existing == nil {
 				return nil
 			}
-			return repo.DeleteByRoleAndPolicy(role.RoleID, policy.PolicyID)
+			return repo.DeleteByRoleAndPolicy(ctx, role.RoleID, policy.PolicyID)
 		}
 		if existing != nil {
 			return nil
@@ -123,7 +123,7 @@ func (s *roleService) ListPolicies(ctx context.Context, roleUUID uuid.UUID, tena
 	if role == nil || role.TenantID != tenantID {
 		return nil, apperror.NewNotFoundWithReason("role not found or access denied")
 	}
-	policies, err := s.rolePolicyRepo.FindPoliciesByRoleID(role.RoleID, tenantID)
+	policies, err := s.rolePolicyRepo.FindPoliciesByRoleID(ctx, role.RoleID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -141,12 +141,12 @@ func (s *roleService) ListPolicies(ctx context.Context, roleUUID uuid.UUID, tena
 
 // ListRolesByPolicy lists the roles a policy of tenantID is attached to.
 func (s *roleService) ListRolesByPolicy(ctx context.Context, policyUUID uuid.UUID, tenantID int64) ([]RoleServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "role.listByPolicy")
+	ctx, span := tracer.Start(ctx, "role.listByPolicy")
 	defer span.End()
 	if s.policyRepo == nil || s.rolePolicyRepo == nil {
 		return nil, apperror.NewInternal("role policies are not wired", nil)
 	}
-	policy, err := s.policyRepo.FindByUUIDAndTenantID(policyUUID, tenantID)
+	policy, err := s.policyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -154,7 +154,7 @@ func (s *roleService) ListRolesByPolicy(ctx context.Context, policyUUID uuid.UUI
 	if policy == nil {
 		return nil, apperror.NewNotFoundWithReason("policy not found or access denied")
 	}
-	roles, err := s.rolePolicyRepo.FindRolesByPolicyID(policy.PolicyID, tenantID)
+	roles, err := s.rolePolicyRepo.FindRolesByPolicyID(ctx, policy.PolicyID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err

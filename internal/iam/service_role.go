@@ -166,13 +166,13 @@ func NewRoleService(
 }
 
 func (s *roleService) Get(ctx context.Context, filter RoleServiceGetFilter) (*RoleServiceGetResult, error) {
-	_, span := tracer.Start(ctx, "role.list")
+	ctx, span := tracer.Start(ctx, "role.list")
 	defer span.End()
 
 	roleFilter := RoleRepositoryGetFilter(filter)
 
 	// Query paginated roles
-	result, err := s.roleRepo.FindPaginated(roleFilter)
+	result, err := s.roleRepo.FindPaginated(ctx, roleFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list roles failed")
@@ -252,7 +252,7 @@ func (s *roleService) GetRolePermissions(ctx context.Context, filter RoleService
 	}
 
 	// Query paginated permissions
-	result, err := s.roleRepo.GetPermissionsByRoleUUID(repoFilter)
+	result, err := s.roleRepo.GetPermissionsByRoleUUID(ctx, repoFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list role permissions failed")
@@ -330,7 +330,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		capturedTenantID = targetTenant.TenantID
 
 		// Check if role already exist
-		existingRole, err := txRoleRepo.FindByNameAndTenantID(name, targetTenant.TenantID)
+		existingRole, err := txRoleRepo.FindByNameAndTenantID(ctx, name, targetTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -452,7 +452,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 
 		// If role name is changed, check if duplicate
 		if role.Name != name {
-			existingRole, err := txRoleRepo.FindByNameAndTenantID(name, role.TenantID)
+			existingRole, err := txRoleRepo.FindByNameAndTenantID(ctx, name, role.TenantID)
 			if err != nil {
 				return err
 			}
@@ -738,7 +738,7 @@ func (s *roleService) assertNoPrivilegeEscalation(actorUserID, tenantID int64, g
 		return nil
 	}
 
-	held, err := s.userRepo.EffectivePermissions(actorUserID, tenantID)
+	held, err := s.userRepo.EffectivePermissions(context.TODO(), actorUserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable actor permission set must not be read as
 		// "holds everything".
@@ -838,7 +838,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		}
 
 		// Find permissions by UUIDs scoped to the tenant
-		permissions, err := txPermissionRepo.FindByUUIDsAndTenantID(permissionUUIDStrings, role.TenantID)
+		permissions, err := txPermissionRepo.FindByUUIDsAndTenantID(ctx, permissionUUIDStrings, role.TenantID)
 		if err != nil {
 			return err
 		}
@@ -860,7 +860,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		for _, permission := range permissions {
 
 			// Check if association already exists
-			existing, err := txRolePermissionRepo.FindByRoleAndPermission(role.RoleID, permission.PermissionID)
+			existing, err := txRolePermissionRepo.FindByRoleAndPermission(ctx, role.RoleID, permission.PermissionID)
 			if err != nil {
 				return err
 			}
@@ -994,7 +994,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		}
 
 		// Check if association exists
-		existing, err := txRolePermissionRepo.FindByRoleAndPermission(role.RoleID, permission.PermissionID)
+		existing, err := txRolePermissionRepo.FindByRoleAndPermission(ctx, role.RoleID, permission.PermissionID)
 		if err != nil {
 			return err
 		}
@@ -1010,7 +1010,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		}
 
 		// Remove the role-permission association
-		err = txRolePermissionRepo.RemoveByRoleAndPermission(role.RoleID, permission.PermissionID)
+		err = txRolePermissionRepo.RemoveByRoleAndPermission(ctx, role.RoleID, permission.PermissionID)
 		if err != nil {
 			return err
 		}

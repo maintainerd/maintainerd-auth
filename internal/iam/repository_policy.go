@@ -27,12 +27,12 @@ type PolicyRepository interface {
 	BaseRepositoryMethods[Policy]
 	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*Policy, error)
 	WithTx(tx *gorm.DB) PolicyRepository
-	FindByUUIDAndTenantID(policyUUID uuid.UUID, tenantID int64) (*Policy, error)
-	FindByName(policyName string, tenantID int64) (*Policy, error)
-	FindByNameAndVersion(policyName string, version string, tenantID int64) (*Policy, error)
-	FindPaginated(filter PolicyRepositoryGetFilter) (*PaginationResult[Policy], error)
-	SetStatusByUUID(policyUUID uuid.UUID, tenantID int64, status string) error
-	DeleteByUUIDAndTenantID(policyUUID uuid.UUID, tenantID int64) error
+	FindByUUIDAndTenantID(ctx context.Context, policyUUID uuid.UUID, tenantID int64) (*Policy, error)
+	FindByName(ctx context.Context, policyName string, tenantID int64) (*Policy, error)
+	FindByNameAndVersion(ctx context.Context, policyName string, version string, tenantID int64) (*Policy, error)
+	FindPaginated(ctx context.Context, filter PolicyRepositoryGetFilter) (*PaginationResult[Policy], error)
+	SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string) error
+	DeleteByUUIDAndTenantID(ctx context.Context, policyUUID uuid.UUID, tenantID int64) error
 }
 
 type policyRepository struct {
@@ -51,9 +51,9 @@ func (r *policyRepository) WithTx(tx *gorm.DB) PolicyRepository {
 	}
 }
 
-func (r *policyRepository) FindByUUIDAndTenantID(policyUUID uuid.UUID, tenantID int64) (*Policy, error) {
+func (r *policyRepository) FindByUUIDAndTenantID(ctx context.Context, policyUUID uuid.UUID, tenantID int64) (*Policy, error) {
 	var policy Policy
-	err := r.DB().Where("policy_uuid = ?", policyUUID).Scopes(database.TenantScope(tenantID)).First(&policy).Error
+	err := r.DB().WithContext(ctx).Where("policy_uuid = ?", policyUUID).Scopes(database.TenantScope(tenantID)).First(&policy).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -65,9 +65,9 @@ func (r *policyRepository) FindByUUIDAndTenantID(policyUUID uuid.UUID, tenantID 
 	return &policy, nil
 }
 
-func (r *policyRepository) FindByName(policyName string, tenantID int64) (*Policy, error) {
+func (r *policyRepository) FindByName(ctx context.Context, policyName string, tenantID int64) (*Policy, error) {
 	var policy Policy
-	err := r.DB().Where("name = ?", policyName).Scopes(database.TenantScope(tenantID)).First(&policy).Error
+	err := r.DB().WithContext(ctx).Where("name = ?", policyName).Scopes(database.TenantScope(tenantID)).First(&policy).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -79,9 +79,9 @@ func (r *policyRepository) FindByName(policyName string, tenantID int64) (*Polic
 	return &policy, nil
 }
 
-func (r *policyRepository) FindByNameAndVersion(policyName string, version string, tenantID int64) (*Policy, error) {
+func (r *policyRepository) FindByNameAndVersion(ctx context.Context, policyName string, version string, tenantID int64) (*Policy, error) {
 	var policy Policy
-	err := r.DB().Where("name = ? AND version = ?", policyName, version).Scopes(database.TenantScope(tenantID)).First(&policy).Error
+	err := r.DB().WithContext(ctx).Where("name = ? AND version = ?", policyName, version).Scopes(database.TenantScope(tenantID)).First(&policy).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -96,8 +96,8 @@ func (r *policyRepository) FindByNameAndVersion(policyName string, version strin
 // FindSystemPolicies and SetSystemStatusByUUID are gone: both were zero-caller.
 // is_system decides whether a policy can be edited or deleted at all, so a setter
 // for it should not sit in the interface until something actually needs one.
-func (r *policyRepository) SetStatusByUUID(policyUUID uuid.UUID, tenantID int64, status string) error {
-	return r.DB().Model(&Policy{}).
+func (r *policyRepository) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string) error {
+	return r.DB().WithContext(ctx).Model(&Policy{}).
 		Where("policy_uuid = ?", policyUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
@@ -111,8 +111,8 @@ var policySortColumns = map[string]struct{}{
 	"status": {}, "is_system": {}, "tenant_id": {},
 }
 
-func (r *policyRepository) FindPaginated(filter PolicyRepositoryGetFilter) (*PaginationResult[Policy], error) {
-	query := r.DB().Model(&Policy{})
+func (r *policyRepository) FindPaginated(ctx context.Context, filter PolicyRepositoryGetFilter) (*PaginationResult[Policy], error) {
+	query := r.DB().WithContext(ctx).Model(&Policy{})
 
 	// EVERY predicate is table-qualified. The service_id filter below joins
 	// `services`, which also has tenant_id, name, description, status and is_system —
@@ -142,6 +142,6 @@ func (r *policyRepository) FindPaginated(filter PolicyRepositoryGetFilter) (*Pag
 	return database.PaginateQuery[Policy](query, filter.Page, filter.Limit)
 }
 
-func (r *policyRepository) DeleteByUUIDAndTenantID(policyUUID uuid.UUID, tenantID int64) error {
-	return r.DB().Where("policy_uuid = ?", policyUUID).Scopes(database.TenantScope(tenantID)).Delete(&Policy{}).Error
+func (r *policyRepository) DeleteByUUIDAndTenantID(ctx context.Context, policyUUID uuid.UUID, tenantID int64) error {
+	return r.DB().WithContext(ctx).Where("policy_uuid = ?", policyUUID).Scopes(database.TenantScope(tenantID)).Delete(&Policy{}).Error
 }

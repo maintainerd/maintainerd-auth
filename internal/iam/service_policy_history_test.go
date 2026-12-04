@@ -24,19 +24,19 @@ func (m *mockHistoryRepo) Create(_ context.Context, e *PolicyVersionHistory) (*P
 	}
 	return e, nil
 }
-func (m *mockHistoryRepo) NextVersionNumber(policyID int64) (int, error) {
+func (m *mockHistoryRepo) NextVersionNumber(_ context.Context, policyID int64) (int, error) {
 	if m.nextVersionFn != nil {
 		return m.nextVersionFn(policyID)
 	}
 	return 1, nil
 }
-func (m *mockHistoryRepo) FindByPolicyIDPaginated(policyID int64, page, limit int) (*PaginationResult[PolicyVersionHistory], error) {
+func (m *mockHistoryRepo) FindByPolicyIDPaginated(_ context.Context, policyID int64, page, limit int) (*PaginationResult[PolicyVersionHistory], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(policyID, page, limit)
 	}
 	return &PaginationResult[PolicyVersionHistory]{}, nil
 }
-func (m *mockHistoryRepo) FindByPolicyIDAndVersion(policyID int64, versionNumber int) (*PolicyVersionHistory, error) {
+func (m *mockHistoryRepo) FindByPolicyIDAndVersion(_ context.Context, policyID int64, versionNumber int) (*PolicyVersionHistory, error) {
 	if m.findByVersionFn != nil {
 		return m.findByVersionFn(policyID, versionNumber)
 	}

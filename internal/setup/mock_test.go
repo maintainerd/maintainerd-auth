@@ -111,24 +111,28 @@ type mockServiceRepo struct {
 	createOrUpdateFn        func(*Service) (*Service, error)
 }
 
-func (m *mockServiceRepo) WithTx(_ *gorm.DB) ServiceRepository   { return m }
-func (m *mockServiceRepo) FindByName(_ string) (*Service, error) { return nil, nil }
-func (m *mockServiceRepo) FindByNameAndTenantID(name string, tenantID int64) (*Service, error) {
+func (m *mockServiceRepo) WithTx(_ *gorm.DB) ServiceRepository                      { return m }
+func (m *mockServiceRepo) FindByName(_ context.Context, _ string) (*Service, error) { return nil, nil }
+func (m *mockServiceRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Service, error) {
 	if m.findByNameAndTenantIDFn != nil {
 		return m.findByNameAndTenantIDFn(name, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockServiceRepo) FindByTenantID(int64) ([]Service, error) { return nil, nil }
-func (m *mockServiceRepo) FindPaginated(ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
+func (m *mockServiceRepo) FindByTenantID(context.Context, int64) ([]Service, error) { return nil, nil }
+func (m *mockServiceRepo) FindPaginated(context.Context, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
 	return &PaginationResult[Service]{}, nil
 }
-func (m *mockServiceRepo) FindServicesByPolicyUUID(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
+func (m *mockServiceRepo) FindServicesByPolicyUUID(context.Context, uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
 	return &PaginationResult[Service]{}, nil
 }
-func (m *mockServiceRepo) SetStatusByUUID(uuid.UUID, int64, string) error { return nil }
-func (m *mockServiceRepo) CountPoliciesByServiceID(int64) (int64, error)  { return 0, nil }
-func (m *mockServiceRepo) CountPoliciesByServiceIDs([]int64) (map[int64]int64, error) {
+func (m *mockServiceRepo) SetStatusByUUID(context.Context, uuid.UUID, int64, string) error {
+	return nil
+}
+func (m *mockServiceRepo) CountPoliciesByServiceID(context.Context, int64) (int64, error) {
+	return 0, nil
+}
+func (m *mockServiceRepo) CountPoliciesByServiceIDs(context.Context, []int64) (map[int64]int64, error) {
 	return map[int64]int64{}, nil
 }
 func (m *mockServiceRepo) CreateOrUpdate(_ context.Context, service *Service) (*Service, error) {
@@ -157,21 +161,23 @@ func (m *mockPolicyRepo) Create(_ context.Context, policy *Policy) (*Policy, err
 	return policy, nil
 }
 
-func (m *mockPolicyRepo) WithTx(_ *gorm.DB) PolicyRepository                      { return m }
-func (m *mockPolicyRepo) FindByUUIDAndTenantID(uuid.UUID, int64) (*Policy, error) { return nil, nil }
-func (m *mockPolicyRepo) FindByName(string, int64) (*Policy, error)               { return nil, nil }
-func (m *mockPolicyRepo) FindByNameAndVersion(name string, version string, tenantID int64) (*Policy, error) {
+func (m *mockPolicyRepo) WithTx(_ *gorm.DB) PolicyRepository { return m }
+func (m *mockPolicyRepo) FindByUUIDAndTenantID(context.Context, uuid.UUID, int64) (*Policy, error) {
+	return nil, nil
+}
+func (m *mockPolicyRepo) FindByName(context.Context, string, int64) (*Policy, error) { return nil, nil }
+func (m *mockPolicyRepo) FindByNameAndVersion(_ context.Context, name string, version string, tenantID int64) (*Policy, error) {
 	if m.findByNameAndVersionFn != nil {
 		return m.findByNameAndVersionFn(name, version, tenantID)
 	}
 	return &Policy{PolicyID: 88, PolicyUUID: uuid.New(), TenantID: tenantID, Name: name, Version: version}, nil
 }
-func (m *mockPolicyRepo) FindPaginated(PolicyRepositoryGetFilter) (*PaginationResult[Policy], error) {
+func (m *mockPolicyRepo) FindPaginated(context.Context, PolicyRepositoryGetFilter) (*PaginationResult[Policy], error) {
 	return &PaginationResult[Policy]{}, nil
 }
-func (m *mockPolicyRepo) SetStatusByUUID(uuid.UUID, int64, string) error     { return nil }
-func (m *mockPolicyRepo) SetSystemStatusByUUID(uuid.UUID, int64, bool) error { return nil }
-func (m *mockPolicyRepo) DeleteByUUIDAndTenantID(uuid.UUID, int64) error     { return nil }
+func (m *mockPolicyRepo) SetStatusByUUID(context.Context, uuid.UUID, int64, string) error { return nil }
+func (m *mockPolicyRepo) SetSystemStatusByUUID(uuid.UUID, int64, bool) error              { return nil }
+func (m *mockPolicyRepo) DeleteByUUIDAndTenantID(context.Context, uuid.UUID, int64) error { return nil }
 
 type mockServicePolicyRepo struct {
 	mockBaseRepo[ServicePolicy]
@@ -180,17 +186,21 @@ type mockServicePolicyRepo struct {
 }
 
 func (m *mockServicePolicyRepo) WithTx(_ *gorm.DB) ServicePolicyRepository { return m }
-func (m *mockServicePolicyRepo) FindPaginated(ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error) {
+func (m *mockServicePolicyRepo) FindPaginated(context.Context, ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error) {
 	return &PaginationResult[ServicePolicy]{}, nil
 }
-func (m *mockServicePolicyRepo) FindByServiceAndPolicy(serviceID int64, policyID int64) (*ServicePolicy, error) {
+func (m *mockServicePolicyRepo) FindByServiceAndPolicy(_ context.Context, serviceID int64, policyID int64) (*ServicePolicy, error) {
 	if m.findByServiceAndPolicyFn != nil {
 		return m.findByServiceAndPolicyFn(serviceID, policyID)
 	}
 	return nil, nil
 }
-func (m *mockServicePolicyRepo) DeleteByServiceAndPolicy(int64, int64) error     { return nil }
-func (m *mockServicePolicyRepo) FindPoliciesByServiceID(int64) ([]Policy, error) { return nil, nil }
+func (m *mockServicePolicyRepo) DeleteByServiceAndPolicy(context.Context, int64, int64) error {
+	return nil
+}
+func (m *mockServicePolicyRepo) FindPoliciesByServiceID(context.Context, int64) ([]Policy, error) {
+	return nil, nil
+}
 func (m *mockServicePolicyRepo) Create(_ context.Context, policy *ServicePolicy) (*ServicePolicy, error) {
 	if m.createFn != nil {
 		return m.createFn(policy)
@@ -608,28 +618,28 @@ type mockRoleRepo struct {
 }
 
 func (m *mockRoleRepo) WithTx(_ *gorm.DB) RoleRepository { return m }
-func (m *mockRoleRepo) FindByNameAndTenantID(name string, tenantID int64) (*Role, error) {
+func (m *mockRoleRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Role, error) {
 	if m.findByNameAndTenantIDFn != nil {
 		return m.findByNameAndTenantIDFn(name, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockRoleRepo) FindByUUIDAndTenantID(roleUUID uuid.UUID, tenantID int64) (*Role, error) {
+func (m *mockRoleRepo) FindByUUIDAndTenantID(_ context.Context, roleUUID uuid.UUID, tenantID int64) (*Role, error) {
 	return m.FindByUUID(context.Background(), roleUUID)
 }
-func (m *mockRoleRepo) FindAllByTenantID(tenantID int64) ([]Role, error) {
+func (m *mockRoleRepo) FindAllByTenantID(_ context.Context, tenantID int64) ([]Role, error) {
 	if m.findAllByTenantIDFn != nil {
 		return m.findAllByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockRoleRepo) FindPaginated(f RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
+func (m *mockRoleRepo) FindPaginated(_ context.Context, f RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}
 	return &PaginationResult[Role]{}, nil
 }
-func (m *mockRoleRepo) GetPermissionsByRoleUUID(iam.RoleRepositoryGetPermissionsFilter) (*PaginationResult[iam.Permission], error) {
+func (m *mockRoleRepo) GetPermissionsByRoleUUID(context.Context, iam.RoleRepositoryGetPermissionsFilter) (*PaginationResult[iam.Permission], error) {
 	return &PaginationResult[iam.Permission]{}, nil
 }
 func (m *mockRoleRepo) SetStatusByUUID(id uuid.UUID, status string) error {
@@ -650,13 +660,13 @@ func (m *mockRoleRepo) SetSystemStatusByUUID(id uuid.UUID, isSystem bool) error 
 	}
 	return nil
 }
-func (m *mockRoleRepo) FindRegisteredRoleForSetup(tenantID int64) (*Role, error) {
+func (m *mockRoleRepo) FindRegisteredRoleForSetup(_ context.Context, tenantID int64) (*Role, error) {
 	if m.findRegisteredRoleForSetupFn != nil {
 		return m.findRegisteredRoleForSetupFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockRoleRepo) FindSuperAdminRoleForSetup(tenantID int64) (*Role, error) {
+func (m *mockRoleRepo) FindSuperAdminRoleForSetup(_ context.Context, tenantID int64) (*Role, error) {
 	if m.findSuperAdminRoleForSetupFn != nil {
 		return m.findSuperAdminRoleForSetupFn(tenantID)
 	}
@@ -883,20 +893,22 @@ func (m *mockSetupService) EnsureConsoleClient(_ context.Context, req EnsureCons
 
 type mockAPIRepo struct{ mockBaseRepo[API] }
 
-func (m *mockAPIRepo) WithTx(*gorm.DB) APIRepository                        { return m }
-func (m *mockAPIRepo) FindByUUIDAndTenantID(uuid.UUID, int64) (*API, error) { return nil, nil }
-func (m *mockAPIRepo) FindByName(string, int64) (*API, error)               { return nil, nil }
-func (m *mockAPIRepo) FindByIdentifier(string) (*API, error)                { return nil, nil }
-func (m *mockAPIRepo) SetStatusByUUID(uuid.UUID, int64, string) error       { return nil }
-func (m *mockAPIRepo) CountByServiceID(int64, int64) (int64, error)         { return 0, nil }
-func (m *mockAPIRepo) CountByServiceIDs([]int64, int64) (map[int64]int64, error) {
+func (m *mockAPIRepo) WithTx(*gorm.DB) APIRepository { return m }
+func (m *mockAPIRepo) FindByUUIDAndTenantID(context.Context, uuid.UUID, int64) (*API, error) {
+	return nil, nil
+}
+func (m *mockAPIRepo) FindByName(context.Context, string, int64) (*API, error)         { return nil, nil }
+func (m *mockAPIRepo) FindByIdentifier(context.Context, string) (*API, error)          { return nil, nil }
+func (m *mockAPIRepo) SetStatusByUUID(context.Context, uuid.UUID, int64, string) error { return nil }
+func (m *mockAPIRepo) CountByServiceID(context.Context, int64, int64) (int64, error)   { return 0, nil }
+func (m *mockAPIRepo) CountByServiceIDs(context.Context, []int64, int64) (map[int64]int64, error) {
 	return map[int64]int64{}, nil
 }
-func (m *mockAPIRepo) DeleteByUUIDAndTenantID(uuid.UUID, int64) error { return nil }
-func (m *mockAPIRepo) CountPermissionNameCollisions(int64, int64) (int64, error) {
+func (m *mockAPIRepo) DeleteByUUIDAndTenantID(context.Context, uuid.UUID, int64) error { return nil }
+func (m *mockAPIRepo) CountPermissionNameCollisions(context.Context, int64, int64) (int64, error) {
 	return 0, nil
 }
-func (m *mockAPIRepo) FindPaginated(APIRepositoryGetFilter) (*PaginationResult[API], error) {
+func (m *mockAPIRepo) FindPaginated(context.Context, APIRepositoryGetFilter) (*PaginationResult[API], error) {
 	return &PaginationResult[API]{}, nil
 }
 
@@ -907,44 +919,52 @@ type mockPermissionRepo struct {
 }
 
 func (m *mockPermissionRepo) WithTx(*gorm.DB) PermissionRepository { return m }
-func (m *mockPermissionRepo) FindByUUIDAndTenantID(uuid.UUID, int64) (*Permission, error) {
+func (m *mockPermissionRepo) FindByUUIDAndTenantID(context.Context, uuid.UUID, int64) (*Permission, error) {
 	return nil, nil
 }
-func (m *mockPermissionRepo) FindByUUIDsAndTenantID([]string, int64) ([]Permission, error) {
+func (m *mockPermissionRepo) FindByUUIDsAndTenantID(context.Context, []string, int64) ([]Permission, error) {
 	return nil, nil
 }
-func (m *mockPermissionRepo) FindByName(name string, tenantID int64) (*Permission, error) {
+func (m *mockPermissionRepo) FindByName(_ context.Context, name string, tenantID int64) (*Permission, error) {
 	if m.findByNameFn != nil {
 		return m.findByNameFn(name, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockPermissionRepo) FindByNameAndServiceID(name string, tenantID, serviceID int64) (*Permission, error) {
+func (m *mockPermissionRepo) FindByNameAndServiceID(_ context.Context, name string, tenantID, serviceID int64) (*Permission, error) {
 	if m.findByNameAndServiceIDFn != nil {
 		return m.findByNameAndServiceIDFn(name, tenantID, serviceID)
 	}
 	return nil, nil
 }
-func (m *mockPermissionRepo) DeleteByUUIDAndTenantID(uuid.UUID, int64) error { return nil }
-func (m *mockPermissionRepo) FindPaginated(PermissionRepositoryGetFilter) (*PaginationResult[Permission], error) {
+func (m *mockPermissionRepo) DeleteByUUIDAndTenantID(context.Context, uuid.UUID, int64) error {
+	return nil
+}
+func (m *mockPermissionRepo) FindPaginated(context.Context, PermissionRepositoryGetFilter) (*PaginationResult[Permission], error) {
 	return &PaginationResult[Permission]{}, nil
 }
 
 type mockRolePermissionRepo struct{ mockBaseRepo[RolePermission] }
 
 func (m *mockRolePermissionRepo) WithTx(*gorm.DB) RolePermissionRepository { return m }
-func (m *mockRolePermissionRepo) Assign(rp *RolePermission) (*RolePermission, error) {
+func (m *mockRolePermissionRepo) Assign(_ context.Context, rp *RolePermission) (*RolePermission, error) {
 	return rp, nil
 }
-func (m *mockRolePermissionRepo) FindByRoleAndPermission(int64, int64) (*RolePermission, error) {
+func (m *mockRolePermissionRepo) FindByRoleAndPermission(context.Context, int64, int64) (*RolePermission, error) {
 	return nil, nil
 }
-func (m *mockRolePermissionRepo) FindAllByRoleID(int64) ([]RolePermission, error) { return nil, nil }
-func (m *mockRolePermissionRepo) FindAllByPermissionID(int64) ([]RolePermission, error) {
+func (m *mockRolePermissionRepo) FindAllByRoleID(context.Context, int64) ([]RolePermission, error) {
 	return nil, nil
 }
-func (m *mockRolePermissionRepo) RemoveByRoleAndPermission(int64, int64) error { return nil }
-func (m *mockRolePermissionRepo) SetDefaultStatusByUUID(uuid.UUID, bool) error { return nil }
+func (m *mockRolePermissionRepo) FindAllByPermissionID(context.Context, int64) ([]RolePermission, error) {
+	return nil, nil
+}
+func (m *mockRolePermissionRepo) RemoveByRoleAndPermission(context.Context, int64, int64) error {
+	return nil
+}
+func (m *mockRolePermissionRepo) SetDefaultStatusByUUID(context.Context, uuid.UUID, bool) error {
+	return nil
+}
 
 type mockClientURIRepo struct{ mockBaseRepo[ClientURI] }
 

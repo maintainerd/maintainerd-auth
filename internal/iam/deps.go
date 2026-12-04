@@ -90,7 +90,7 @@ type UserRepository interface {
 	// EffectivePermissions returns the permission rows a user actually holds in
 	// a tenant, through active, non-deleted roles and permissions. It is the
 	// authority for "may this actor grant this?" — see assertNoPrivilegeEscalation.
-	EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error)
+	EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error)
 }
 
 type ClientRepository interface {

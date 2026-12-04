@@ -1598,7 +1598,17 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 	// UUID makes the retried request fail user lookup (401). client_id/provider_id
 	// must also be carried (the generator rejects empty values).
 	var sub, clientID, providerID, scope, sessionID, tenantUUID string
+	// The elevated token ends when the token it replaces ends: step-up proves a
+	// factor, it does not extend (or cut short) the tenant's session lifetime.
+	// It replaces the browser's access cookie (UIX-114), so a fixed TTL would
+	// outlive a short tenant policy or sign a long one out early.
+	ttl := jwt.AccessTokenTTL
 	if claims := middleware.JWTClaimsFromContext(ctx); claims != nil {
+		if claims.Exp > 0 {
+			if left := time.Until(time.Unix(claims.Exp, 0)); left > 0 {
+				ttl = left.Truncate(time.Second)
+			}
+		}
 		sub = claims.Sub
 		clientID = claims.ClientID
 		providerID = claims.ProviderID
@@ -1626,7 +1636,8 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 			ACR:       jwt.ACRLevel2,
 			SessionID: sessionID,
 			// The factor was proven just now; this is what step-up gates read.
-			AuthTime: time.Now(),
+			AuthTime:       time.Now(),
+			AccessTokenTTL: ttl,
 		},
 	})
 	if err != nil {
@@ -1650,7 +1661,7 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 	span.SetStatus(codes.Ok, "")
 	return &StepUpVerifyResponseDTO{
 		AccessToken: accessToken,
-		ExpiresIn:   int64(jwt.AccessTokenTTL.Seconds()),
+		ExpiresIn:   int64(ttl.Seconds()),
 	}, nil
 }
 

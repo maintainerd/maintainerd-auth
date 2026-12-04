@@ -1761,3 +1761,47 @@ func TestMFAService_VerifyStepUp_MintedClaims(t *testing.T) {
 	// ARC-022: the elevated token keeps the session token's tenant.
 	assert.Equal(t, stepUpTenant.String(), claims["tenant_id"])
 }
+
+// The elevated token replaces the browser's access cookie (UIX-114), so it must
+// end when the token it replaces ends: never outlive a short tenant policy, never
+// sign a long one out early. Without an exp it falls back to the default TTL.
+func TestMFAService_VerifyStepUp_KeepsSessionExpiry(t *testing.T) {
+	initMFATestKeys(t, "https://auth.example.com")
+	secret := "JBSWY3DPEHPK3PXP"
+	originalValidate := validateStepUpChallengeToken
+	t.Cleanup(func() { validateStepUpChallengeToken = originalValidate })
+	validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
+		return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
+	}
+
+	for name, tc := range map[string]struct {
+		exp  int64
+		want time.Duration
+	}{
+		"short tenant policy": {exp: time.Now().Add(5 * time.Minute).Unix(), want: 5 * time.Minute},
+		"long tenant policy":  {exp: time.Now().Add(60 * time.Minute).Unix(), want: 60 * time.Minute},
+		"no exp claim":        {exp: 0, want: authjwt.AccessTokenTTL},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code, err := totp.GenerateCode(secret, time.Now())
+			require.NoError(t, err)
+			svc := &mfaService{
+				minter:           authjwt.Minter{},
+				userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+				mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
+				authEventService: &mockAuthEventService{},
+			}
+			ctx := middleware.ContextWithJWTClaims(t.Context(), &middleware.JWTClaims{
+				Sub: "identity-sub-001", ClientID: "client-123", ProviderID: "acme", SessionID: "session-789", TenantUUID: uuid.New(), Exp: tc.exp,
+			})
+
+			got, err := svc.VerifyStepUp(ctx, StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "totp", Code: code}, mfaTestUserID)
+			require.NoError(t, err)
+			assert.InDelta(t, tc.want.Seconds(), float64(got.ExpiresIn), 2)
+			claims, err := authjwt.ValidateAccessTokenWithContext(context.Background(), got.AccessToken)
+			require.NoError(t, err)
+			exp, _ := claims["exp"].(float64)
+			assert.InDelta(t, float64(time.Now().Add(tc.want).Unix()), exp, 2)
+		})
+	}
+}

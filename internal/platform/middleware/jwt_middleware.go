@@ -37,6 +37,8 @@ type JWTClaims struct {
 	AMR         []string
 	ACR         string
 	Iat         int64
+	// Exp is the token's exp claim (Unix seconds); 0 when absent.
+	Exp int64
 	// AuthTime is the auth_time claim: when the user last proved a factor.
 	// Step-up freshness is measured from it (see StepUpIsFresh); 0 when absent.
 	AuthTime int64
@@ -177,6 +179,7 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 	amr := stringSliceClaim(rawClaims["amr"])
 	iat := numericDateClaim(rawClaims["iat"])
 	authTime := numericDateClaim(rawClaims["auth_time"])
+	exp := numericDateClaim(rawClaims["exp"])
 	oauthIssued, _ := rawClaims[OAuthIssuedClaim].(bool)
 	act, _ := rawClaims["act"].(map[string]any)
 	actor, _ := act["sub"].(string)
@@ -202,6 +205,7 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 		AMR:         amr,
 		ACR:         acr,
 		Iat:         iat,
+		Exp:         exp,
 		AuthTime:    authTime,
 		OAuthIssued: oauthIssued,
 		Actor:       actor,

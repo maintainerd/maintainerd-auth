@@ -313,7 +313,7 @@ func newRetryDeliveryFn(
 			_ = historyRepo.MoveToDeadLetter(ctx, rec.DeliveryHistoryID, "invalid event id")
 			return nil
 		}
-		outbox, err := outboxRepo.FindByEventID(eventID)
+		outbox, err := outboxRepo.FindByEventID(ctx, eventID)
 		if err != nil {
 			return err // transient; retrier will pick it up again
 		}
@@ -355,7 +355,7 @@ func newReplayFn(
 	publicIDs event.PublicIDResolver,
 ) func(ctx context.Context, ep webhook.WebhookEndpoint, eventID uuid.UUID, isReplay bool) error {
 	return func(ctx context.Context, ep webhook.WebhookEndpoint, eventID uuid.UUID, isReplay bool) error {
-		outbox, err := outboxRepo.FindByEventID(eventID)
+		outbox, err := outboxRepo.FindByEventID(ctx, eventID)
 		if err != nil {
 			return err
 		}
@@ -404,14 +404,14 @@ func newBrokerDeliverFn(
 		if !publisher.IsEnabled() {
 			return nil
 		}
-		et, err := eventTypeRepo.FindByKeyAndTenantID(outbox.EventType, outbox.TenantID)
+		et, err := eventTypeRepo.FindByKeyAndTenantID(ctx, outbox.EventType, outbox.TenantID)
 		if err != nil {
 			return err
 		}
 		if et == nil {
 			return nil
 		}
-		route, err := eventRouteRepo.FindByTenantIDAndEventTypeID(outbox.TenantID, et.EventTypeID)
+		route, err := eventRouteRepo.FindByTenantIDAndEventTypeID(ctx, outbox.TenantID, et.EventTypeID)
 		if err != nil {
 			return err
 		}

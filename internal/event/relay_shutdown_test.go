@@ -12,7 +12,7 @@ type oneRowOutboxRepo struct {
 	once sync.Once
 }
 
-func (m *oneRowOutboxRepo) ClaimUnpublished(int) ([]Outbox, error) {
+func (m *oneRowOutboxRepo) ClaimUnpublished(context.Context, int) ([]Outbox, error) {
 	var rows []Outbox
 	m.once.Do(func() { rows = []Outbox{{OutboxID: 1}} })
 	return rows, nil

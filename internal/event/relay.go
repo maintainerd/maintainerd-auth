@@ -66,7 +66,7 @@ func (r *Relay) loop(ctx context.Context) {
 func (r *Relay) processBatch(ctx context.Context) {
 	// ClaimUnpublished uses FOR UPDATE SKIP LOCKED so concurrent relay replicas
 	// never process the same outbox row.
-	rows, err := r.outboxRepo.ClaimUnpublished(relayBatchSize)
+	rows, err := r.outboxRepo.ClaimUnpublished(ctx, relayBatchSize)
 	if err != nil {
 		slog.Error("relay: claim unpublished failed", "err", err)
 		return
@@ -106,7 +106,7 @@ func (r *Relay) deliverOne(ctx context.Context, row *Outbox) {
 		if err := r.deliverWebhook(ctx, row); err != nil {
 			slog.Error("relay: webhook delivery failed",
 				"event_type", row.EventType, "tenant_id", row.TenantID, "outbox_id", row.OutboxID, "err", err)
-		} else if mErr := r.outboxRepo.MarkWebhookDelivered(row.OutboxID); mErr != nil {
+		} else if mErr := r.outboxRepo.MarkWebhookDelivered(ctx, row.OutboxID); mErr != nil {
 			slog.Error("relay: mark webhook delivered failed", "outbox_id", row.OutboxID, "err", mErr)
 		} else {
 			webhookDone = true
@@ -117,7 +117,7 @@ func (r *Relay) deliverOne(ctx context.Context, row *Outbox) {
 		if err := r.deliverBroker(ctx, row); err != nil {
 			slog.Error("relay: broker delivery failed",
 				"event_type", row.EventType, "tenant_id", row.TenantID, "outbox_id", row.OutboxID, "err", err)
-		} else if mErr := r.outboxRepo.MarkBrokerPublished(row.OutboxID); mErr != nil {
+		} else if mErr := r.outboxRepo.MarkBrokerPublished(ctx, row.OutboxID); mErr != nil {
 			slog.Error("relay: mark broker published failed", "outbox_id", row.OutboxID, "err", mErr)
 		} else {
 			brokerDone = true
@@ -130,7 +130,7 @@ func (r *Relay) deliverOne(ctx context.Context, row *Outbox) {
 	// owned by delivery_history + the BackgroundRetrier, not the outbox row — the
 	// webhook arm reports success once the fan-out is durably recorded.
 	if webhookDone && brokerDone {
-		if err := r.outboxRepo.MarkPublished(row.OutboxID); err != nil {
+		if err := r.outboxRepo.MarkPublished(ctx, row.OutboxID); err != nil {
 			slog.Error("relay: mark published failed", "outbox_id", row.OutboxID, "err", err)
 		}
 	}

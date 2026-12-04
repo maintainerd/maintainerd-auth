@@ -161,7 +161,7 @@ func (wg *WriteGate) ensureTenantState(ctx context.Context, tenantID int64) {
 	}
 
 	if _, ok := wg.tenantDisabledKeys[tenantID]; !ok {
-		disabledKeys, err := wg.tenantEventTypeRepo.FindDisabledKeysByTenantID(tenantID)
+		disabledKeys, err := wg.tenantEventTypeRepo.FindDisabledKeysByTenantID(ctx, tenantID)
 		if err != nil {
 			slog.Error("write gate: load disabled keys failed", "tenant_id", tenantID, "err", err)
 		} else {
@@ -192,7 +192,7 @@ func (wg *WriteGate) refreshActiveTypes(ctx context.Context) {
 		}
 	}()
 
-	active, err := wg.eventTypeRepo.FindAllActive()
+	active, err := wg.eventTypeRepo.FindAllActive(ctx)
 	if err != nil {
 		slog.Error("write gate: load active event types failed", "err", err)
 		return

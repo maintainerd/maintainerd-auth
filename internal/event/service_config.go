@@ -24,10 +24,10 @@ func NewEventTypeServiceImpl(eventTypeRepo EventTypeRepository) EventTypeService
 }
 
 func (s *eventTypeServiceImpl) ListActive(ctx context.Context, tenantID int64) ([]EventTypeServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "eventType.listActive")
+	ctx, span := tracer.Start(ctx, "eventType.listActive")
 	defer span.End()
 
-	types, err := s.eventTypeRepo.FindActiveByTenantID(tenantID)
+	types, err := s.eventTypeRepo.FindActiveByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list event types failed")
@@ -43,11 +43,11 @@ func (s *eventTypeServiceImpl) ListActive(ctx context.Context, tenantID int64) (
 }
 
 func (s *eventTypeServiceImpl) ListByCategory(ctx context.Context, category string) ([]EventTypeServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "eventType.listByCategory")
+	ctx, span := tracer.Start(ctx, "eventType.listByCategory")
 	defer span.End()
 	span.SetAttributes(attribute.String("category", category))
 
-	types, err := s.eventTypeRepo.FindByCategory(category)
+	types, err := s.eventTypeRepo.FindByCategory(ctx, category)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list by category failed")
@@ -102,7 +102,7 @@ func (s *tenantEventTypeConfigService) GetByTenant(ctx context.Context, tenantID
 	ctx, span := tracer.Start(ctx, "tenantEventTypeConfig.list")
 	defer span.End()
 
-	types, err := s.tenantEventTypeRepo.FindByTenantID(tenantID)
+	types, err := s.tenantEventTypeRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get tenant config failed")
@@ -152,7 +152,7 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 	}
 	eventTypeID := et.EventTypeID
 
-	existing, err := s.tenantEventTypeRepo.FindByTenantIDAndEventTypeID(tenantID, eventTypeID)
+	existing, err := s.tenantEventTypeRepo.FindByTenantIDAndEventTypeID(ctx, tenantID, eventTypeID)
 	if err != nil && err != gorm.ErrRecordNotFound {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find tenant config failed")

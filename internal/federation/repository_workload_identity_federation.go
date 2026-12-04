@@ -40,13 +40,13 @@ type WorkloadIdentityFederationRepository interface {
 	WithTx(tx *gorm.DB) WorkloadIdentityFederationRepository
 	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*WorkloadIdentityFederation, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
-	FindByUUIDAndTenantID(federationUUID uuid.UUID, tenantID int64) (*WorkloadIdentityFederation, error)
-	FindPaginated(filter WorkloadIdentityFederationRepositoryGetFilter) (*PaginationResult[WorkloadIdentityFederation], error)
+	FindByUUIDAndTenantID(ctx context.Context, federationUUID uuid.UUID, tenantID int64) (*WorkloadIdentityFederation, error)
+	FindPaginated(ctx context.Context, filter WorkloadIdentityFederationRepositoryGetFilter) (*PaginationResult[WorkloadIdentityFederation], error)
 	// FindActiveByIssuer returns every active (non-deleted) federation that
 	// trusts the given issuer_url, across tenants. The token-exchange flow uses
 	// this to resolve which federation (if any) a presented external token maps
 	// to before verifying its signature.
-	FindActiveByIssuer(issuerURL string) ([]WorkloadIdentityFederation, error)
+	FindActiveByIssuer(ctx context.Context, issuerURL string) ([]WorkloadIdentityFederation, error)
 }
 
 type workloadIdentityFederationRepository struct {
@@ -71,9 +71,9 @@ func (r *workloadIdentityFederationRepository) WithTx(tx *gorm.DB) WorkloadIdent
 
 // FindByUUIDAndTenantID retrieves a single federation by UUID scoped to a
 // tenant. Returns nil, nil when no record exists.
-func (r *workloadIdentityFederationRepository) FindByUUIDAndTenantID(federationUUID uuid.UUID, tenantID int64) (*WorkloadIdentityFederation, error) {
+func (r *workloadIdentityFederationRepository) FindByUUIDAndTenantID(ctx context.Context, federationUUID uuid.UUID, tenantID int64) (*WorkloadIdentityFederation, error) {
 	var federation WorkloadIdentityFederation
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("workload_identity_federation_uuid = ?", federationUUID).Scopes(database.TenantScope(tenantID)).
 		First(&federation).Error
 	if err != nil {
@@ -86,12 +86,12 @@ func (r *workloadIdentityFederationRepository) FindByUUIDAndTenantID(federationU
 }
 
 // FindPaginated retrieves paginated federations with tenant scoping.
-func (r *workloadIdentityFederationRepository) FindPaginated(filter WorkloadIdentityFederationRepositoryGetFilter) (*PaginationResult[WorkloadIdentityFederation], error) {
+func (r *workloadIdentityFederationRepository) FindPaginated(ctx context.Context, filter WorkloadIdentityFederationRepositoryGetFilter) (*PaginationResult[WorkloadIdentityFederation], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&WorkloadIdentityFederation{}).
+	query := r.DB().WithContext(ctx).Model(&WorkloadIdentityFederation{}).
 		Scopes(database.TenantScope(*filter.TenantID))
 
 	query = database.ApplyILike(query, "name", filter.Name)
@@ -106,13 +106,13 @@ func (r *workloadIdentityFederationRepository) FindPaginated(filter WorkloadIden
 
 // FindActiveByIssuer returns all active, non-deleted federations trusting the
 // given issuer_url.
-func (r *workloadIdentityFederationRepository) FindActiveByIssuer(issuerURL string) ([]WorkloadIdentityFederation, error) {
+func (r *workloadIdentityFederationRepository) FindActiveByIssuer(ctx context.Context, issuerURL string) ([]WorkloadIdentityFederation, error) {
 	var federations []WorkloadIdentityFederation
 	// Deterministic order. The exchange path resolves a tenant from these rows, so
 	// leaving the order to Postgres meant the winning federation could change after
 	// a routine UPDATE rewrote a tuple — a silent, config-free change of behaviour
 	// on an unauthenticated endpoint.
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("issuer_url = ? AND is_active = ?", issuerURL, true).
 		Order("workload_identity_federation_id ASC").
 		Find(&federations).Error

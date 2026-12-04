@@ -262,11 +262,11 @@ func (s *workloadIdentityFederationService) resolveClientUUIDs(
 
 // GetAll retrieves a paginated list of federations for a tenant.
 func (s *workloadIdentityFederationService) GetAll(ctx context.Context, tenantID int64, filter WorkloadIdentityFederationListFilter) (*WorkloadIdentityFederationServiceListResult, error) {
-	_, span := tracer.Start(ctx, "workloadIdentityFederation.list")
+	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	result, err := s.repo.FindPaginated(WorkloadIdentityFederationRepositoryGetFilter{
+	result, err := s.repo.FindPaginated(ctx, WorkloadIdentityFederationRepositoryGetFilter{
 		TenantID:  &tenantID,
 		Name:      filter.Name,
 		IsActive:  filter.IsActive,
@@ -309,11 +309,11 @@ func (s *workloadIdentityFederationService) GetAll(ctx context.Context, tenantID
 
 // GetByUUID retrieves a single federation by UUID, verifying tenant ownership.
 func (s *workloadIdentityFederationService) GetByUUID(ctx context.Context, tenantID int64, federationUUID uuid.UUID) (*WorkloadIdentityFederationServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "workloadIdentityFederation.get")
+	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	f, err := s.repo.FindByUUIDAndTenantID(federationUUID, tenantID)
+	f, err := s.repo.FindByUUIDAndTenantID(ctx, federationUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get failed")
@@ -424,7 +424,7 @@ func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	f, err := s.repo.FindByUUIDAndTenantID(federationUUID, tenantID)
+	f, err := s.repo.FindByUUIDAndTenantID(ctx, federationUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find for update failed")
@@ -502,7 +502,7 @@ func (s *workloadIdentityFederationService) Delete(ctx context.Context, tenantID
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	f, err := s.repo.FindByUUIDAndTenantID(federationUUID, tenantID)
+	f, err := s.repo.FindByUUIDAndTenantID(ctx, federationUUID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find for delete failed")

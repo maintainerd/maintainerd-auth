@@ -8,6 +8,7 @@ import { SettingsActionRow } from '@/components/settings'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/useToast'
 import { requestDataExport } from '@/services/api/account'
+import { ConsentsCard } from './ConsentsCard'
 
 export default function AccountDataPage() {
   const { showError } = useToast()
@@ -62,6 +63,8 @@ export default function AccountDataPage() {
             />
           )}
         </SettingsCard>
+
+        <ConsentsCard />
 
         <SettingsCard
           title="Delete account"

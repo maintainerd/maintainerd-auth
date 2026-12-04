@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, Trash2 } from 'lucide-react'
 import { ListSkeleton } from '@/components/ui/skeleton-patterns'
-import LoginLayout from '@/components/layout/LoginLayout'
+import AccountLayout from '@/components/layout/AccountLayout'
 import { Button } from '@/components/ui/button'
 import { listOAuthConsentGrants, revokeOAuthConsentGrant } from '@/services/api/oauth'
 import type { OAuthConsentGrant } from '@/services/api/oauth/types'
-import { useTenant } from '@/hooks/useTenant'
 import { useToast } from '@/hooks/useToast'
 import { describeScope } from '@/lib/scopes'
 
 export default function OAuthGrantsPage() {
-  const { currentTenant } = useTenant()
   const { showError, showSuccess } = useToast()
   const [grants, setGrants] = useState<OAuthConsentGrant[]>([])
   const [loading, setLoading] = useState(true)
@@ -47,12 +45,10 @@ export default function OAuthGrantsPage() {
   }
 
   return (
-    <LoginLayout branding={currentTenant?.branding}>
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">Connected apps</h1>
-          <p className="text-sm text-muted-foreground">Review applications you have authorized.</p>
-        </div>
+    // Part of the account area, with its nav, not a sign-in screen (UIX-115).
+    <AccountLayout title="Connected apps">
+      <div className="flex flex-col gap-6">
+        <p className="text-sm text-muted-foreground">Review applications you have authorized.</p>
 
         {loading && (
           <div role="status">
@@ -102,6 +98,6 @@ export default function OAuthGrantsPage() {
           ))}
         </div>
       </div>
-    </LoginLayout>
+    </AccountLayout>
   )
 }

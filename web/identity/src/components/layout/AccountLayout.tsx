@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import {
   User, Shield, Smartphone, Monitor, Settings, Database,
-  LogOut, Link2,
+  LogOut, Link2, AppWindow,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMutation } from '@tanstack/react-query'
@@ -18,6 +18,7 @@ const navItems = [
   { href: '/account/devices', label: 'Trusted Devices', icon: Smartphone },
   { href: '/account/mfa', label: 'Two-Factor Auth', icon: Shield },
   { href: '/account/identities', label: 'Linked Accounts', icon: Link2 },
+  { href: '/oauth/grants', label: 'Connected Apps', icon: AppWindow },
   { href: '/account/settings', label: 'Preferences', icon: Settings },
   { href: '/account/data', label: 'Data & Privacy', icon: Database },
 ]

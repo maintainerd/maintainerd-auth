@@ -4,16 +4,17 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import AccountSessionsPage from './AccountSessionsPage'
 
-const { fetchSessionsMock, revokeAllSessionsMock, logoutMock, navigateMock } = vi.hoisted(() => ({
+const { fetchSessionsMock, revokeAllSessionsMock, revokeOtherSessionsMock, logoutMock, navigateMock } = vi.hoisted(() => ({
   fetchSessionsMock: vi.fn(),
   revokeAllSessionsMock: vi.fn(),
+  revokeOtherSessionsMock: vi.fn(),
   logoutMock: vi.fn(),
   navigateMock: vi.fn(),
 }))
 
 vi.mock('@/services/api/account', async () => {
   const actual = await vi.importActual<typeof import('@/services/api/account')>('@/services/api/account')
-  return { ...actual, fetchSessions: fetchSessionsMock, revokeAllSessions: revokeAllSessionsMock }
+  return { ...actual, fetchSessions: fetchSessionsMock, revokeAllSessions: revokeAllSessionsMock, revokeOtherSessions: revokeOtherSessionsMock }
 })
 
 vi.mock('@/hooks/useAuth', () => ({
@@ -93,5 +94,23 @@ describe('AccountSessionsPage revoke-all', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Sign out everywhere' }))
 
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/login', { replace: true }))
+  })
+
+  // UIX-115: with more than one session, the others can be ended while this
+  // browser stays signed in (DELETE /account/sessions/others).
+  it('signs out the other devices without leaving this one', async () => {
+    fetchSessionsMock.mockResolvedValue([
+      { session_id: 'session-1', user_agent: 'Chrome', created_at: '2024-05-01T10:00:00Z' },
+      { session_id: 'session-2', user_agent: 'Firefox', created_at: '2024-05-02T10:00:00Z' },
+    ])
+    revokeOtherSessionsMock.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Sign out other devices' }))
+    await waitFor(() => expect(revokeOtherSessionsMock).toHaveBeenCalled())
+    expect(revokeAllSessionsMock).not.toHaveBeenCalled()
+    expect(logoutMock).not.toHaveBeenCalled()
+    expect(navigateMock).not.toHaveBeenCalled()
   })
 })

@@ -22,7 +22,7 @@ func TestRefreshTokenRepository_RevokeByID_AlreadyRevokedIsConflict(t *testing.T
 	mock.ExpectExec("UPDATE").WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
 
-	err := NewOAuthRefreshTokenRepository(db).RevokeByID(1)
+	err := NewOAuthRefreshTokenRepository(db).RevokeByID(context.Background(), 1)
 	var conflict *apperror.ConflictError
 	require.ErrorAs(t, err, &conflict)
 }

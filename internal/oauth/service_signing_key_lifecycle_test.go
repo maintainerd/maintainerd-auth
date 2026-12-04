@@ -33,7 +33,7 @@ type fakeSigningKeyRepo struct {
 
 // FindActiveByTenantID returns only active rows, newest first by position, like
 // the real repository.
-func (r *fakeSigningKeyRepo) FindActiveByTenantID(int64) ([]SigningKey, error) {
+func (r *fakeSigningKeyRepo) FindActiveByTenantID(context.Context, int64) ([]SigningKey, error) {
 	if r.findErr != nil {
 		return nil, r.findErr
 	}
@@ -45,7 +45,7 @@ func (r *fakeSigningKeyRepo) FindActiveByTenantID(int64) ([]SigningKey, error) {
 	}
 	return active, nil
 }
-func (r *fakeSigningKeyRepo) FindByKID(kid string) (*SigningKey, error) {
+func (r *fakeSigningKeyRepo) FindByKID(_ context.Context, kid string) (*SigningKey, error) {
 	for i := range r.keys {
 		if r.keys[i].KID == kid {
 			return &r.keys[i], nil
@@ -72,7 +72,7 @@ func (r *fakeSigningKeyRepo) Create(_ context.Context, k *SigningKey) error {
 	r.keys = append([]SigningKey{*k}, r.keys...)
 	return nil
 }
-func (r *fakeSigningKeyRepo) RetireByKID(kid string) error {
+func (r *fakeSigningKeyRepo) RetireByKID(_ context.Context, kid string) error {
 	if r.retireErr != nil {
 		return r.retireErr
 	}
@@ -80,7 +80,7 @@ func (r *fakeSigningKeyRepo) RetireByKID(kid string) error {
 	r.setStatus(kid, "retired")
 	return nil
 }
-func (r *fakeSigningKeyRepo) MarkCompromised(kid string) error {
+func (r *fakeSigningKeyRepo) MarkCompromised(_ context.Context, kid string) error {
 	r.compromised = append(r.compromised, kid)
 	r.setStatus(kid, "compromised")
 	return nil

@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -43,24 +44,24 @@ func TestOAuthBrokerSessionRepository(t *testing.T) {
 	expectOAuthDelete(mock, "oauth_broker_sessions").WillReturnResult(sqlmock.NewResult(0, 2))
 	mock.ExpectCommit()
 
-	got, err := repo.FindByIdpState("idp-state-123")
+	got, err := repo.FindByIdpState(context.Background(), "idp-state-123")
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, "verifier-xyz", got.IdpPKCEVerifier)
 	assert.False(t, got.IsConsumed())
 	assert.False(t, got.IsExpired())
 
-	got, err = repo.FindByIdpState("missing")
+	got, err = repo.FindByIdpState(context.Background(), "missing")
 	require.NoError(t, err)
 	assert.Nil(t, got)
 
-	got, err = repo.FindByIdpState("err")
+	got, err = repo.FindByIdpState(context.Background(), "err")
 	require.Error(t, err)
 	assert.Nil(t, got)
 
-	require.NoError(t, repo.Consume(1, time.Now()))
+	require.NoError(t, repo.Consume(context.Background(), 1, time.Now()))
 
-	n, err := repo.DeleteExpired(time.Now())
+	n, err := repo.DeleteExpired(context.Background(), time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, int64(2), n)
 

@@ -30,11 +30,11 @@ type refreshRevokerAdapter struct {
 }
 
 func (a refreshRevokerAdapter) RevokeByUserID(userID int64) (int64, error) {
-	return a.tokens.RevokeByUserID(userID)
+	return a.tokens.RevokeByUserID(context.TODO(), userID)
 }
 
 func (a refreshRevokerAdapter) RevokeBySession(sessionUUID uuid.UUID) (int64, error) {
-	return a.tokens.RevokeBySession(sessionUUID)
+	return a.tokens.RevokeBySession(context.TODO(), sessionUUID)
 }
 
 // WithTx lets a password change and its revocation commit or roll back
@@ -56,14 +56,14 @@ type logoutNotifyingRefreshRepo struct {
 	notifier oauth.BackchannelLogoutNotifier
 }
 
-func (r logoutNotifyingRefreshRepo) RevokeBySession(sessionUUID uuid.UUID) (int64, error) {
+func (r logoutNotifyingRefreshRepo) RevokeBySession(ctx context.Context, sessionUUID uuid.UUID) (int64, error) {
 	r.notifier.SessionEnded(context.Background(), sessionUUID)
-	return r.OAuthRefreshTokenRepository.RevokeBySession(sessionUUID)
+	return r.OAuthRefreshTokenRepository.RevokeBySession(ctx, sessionUUID)
 }
 
-func (r logoutNotifyingRefreshRepo) RevokeByUserID(userID int64) (int64, error) {
+func (r logoutNotifyingRefreshRepo) RevokeByUserID(ctx context.Context, userID int64) (int64, error) {
 	r.notifier.UserSessionsEnded(context.Background(), userID)
-	return r.OAuthRefreshTokenRepository.RevokeByUserID(userID)
+	return r.OAuthRefreshTokenRepository.RevokeByUserID(ctx, userID)
 }
 
 func (r logoutNotifyingRefreshRepo) WithTx(tx *gorm.DB) oauth.OAuthRefreshTokenRepository {

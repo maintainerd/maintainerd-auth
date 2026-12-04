@@ -21,7 +21,7 @@ func NewTokenRevocationService(repo OAuthTokenRevocationRepository) TokenRevocat
 }
 
 func (s *tokenRevocationService) Revoke(ctx context.Context, tenantID int64, jti, tokenType, reason string, expiresAt time.Time, revokedByUserID *int64, revokedByClientID *int64) error {
-	_, span := tracer.Start(ctx, "token_revocation.revoke")
+	ctx, span := tracer.Start(ctx, "token_revocation.revoke")
 	defer span.End()
 
 	rec := &OAuthTokenRevocation{
@@ -34,7 +34,7 @@ func (s *tokenRevocationService) Revoke(ctx context.Context, tenantID int64, jti
 		RevokedByClientID: revokedByClientID,
 	}
 
-	if err := s.repo.Revoke(rec); err != nil {
+	if err := s.repo.Revoke(ctx, rec); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "revoke failed")
 		return err
@@ -45,10 +45,10 @@ func (s *tokenRevocationService) Revoke(ctx context.Context, tenantID int64, jti
 }
 
 func (s *tokenRevocationService) IsRevoked(ctx context.Context, tenantID int64, jti string) (bool, error) {
-	_, span := tracer.Start(ctx, "token_revocation.is_revoked")
+	ctx, span := tracer.Start(ctx, "token_revocation.is_revoked")
 	defer span.End()
 
-	revoked, err := s.repo.IsRevoked(tenantID, jti)
+	revoked, err := s.repo.IsRevoked(ctx, tenantID, jti)
 	if err != nil {
 		span.RecordError(err)
 		return false, err

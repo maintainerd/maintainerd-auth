@@ -107,7 +107,7 @@ func (s *oauthTokenService) revokeTokensIssuedFromCode(ctx context.Context, code
 	// The refresh family this code minted, and only it: the user's other
 	// sessions on this client are none of the replay's business (OAU-036).
 	if record.RefreshFamilyID != uuid.Nil && s.refreshTokenRepo != nil {
-		if _, err := s.refreshTokenRepo.RevokeByFamily(record.RefreshFamilyID); err != nil {
+		if _, err := s.refreshTokenRepo.RevokeByFamily(ctx, record.RefreshFamilyID); err != nil {
 			slog.Error("authorization code replay detected but the refresh family it issued could NOT be revoked",
 				"error", err)
 		}

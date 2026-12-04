@@ -1,8 +1,10 @@
 package oauth
 
 import (
-	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"context"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 
 	"gorm.io/gorm"
 )
@@ -16,8 +18,8 @@ func NewOAuthDPoPNonceRepository(db *gorm.DB) OAuthDPoPNonceRepository {
 	return &oauthDPoPNonceRepository{db: db}
 }
 
-func (r *oauthDPoPNonceRepository) SaveNonce(tenantID, clientID int64, nonce string, expiresAt time.Time) error {
-	return r.db.Create(&OAuthDPoPNonce{
+func (r *oauthDPoPNonceRepository) SaveNonce(ctx context.Context, tenantID, clientID int64, nonce string, expiresAt time.Time) error {
+	return r.db.WithContext(ctx).Create(&OAuthDPoPNonce{
 		TenantID:  tenantID,
 		ClientID:  clientID,
 		Nonce:     nonce,
@@ -28,8 +30,8 @@ func (r *oauthDPoPNonceRepository) SaveNonce(tenantID, clientID int64, nonce str
 // ConsumeNonce atomically marks a still-valid nonce as used. The single UPDATE
 // with used_at IS NULL AND expires_at > now() guarantees single-use even under
 // concurrent requests (only one UPDATE affects the row).
-func (r *oauthDPoPNonceRepository) ConsumeNonce(nonce string) (bool, error) {
-	result := r.db.Model(&OAuthDPoPNonce{}).
+func (r *oauthDPoPNonceRepository) ConsumeNonce(ctx context.Context, nonce string) (bool, error) {
+	result := r.db.WithContext(ctx).Model(&OAuthDPoPNonce{}).
 		Where("nonce = ? AND used_at IS NULL AND expires_at > ?", nonce, time.Now()).
 		Update("used_at", time.Now())
 	if result.Error != nil {
@@ -38,9 +40,9 @@ func (r *oauthDPoPNonceRepository) ConsumeNonce(nonce string) (bool, error) {
 	return result.RowsAffected > 0, nil
 }
 
-func (r *oauthDPoPNonceRepository) DeleteExpired() (int64, error) {
+func (r *oauthDPoPNonceRepository) DeleteExpired(ctx context.Context) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.db, &OAuthDPoPNonce{}, "oauth_dpop_nonce_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.db.WithContext(ctx), &OAuthDPoPNonce{}, "oauth_dpop_nonce_id", database.CleanupBatchSize,
 		"expires_at < ?", time.Now())
 }

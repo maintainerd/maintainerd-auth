@@ -189,7 +189,7 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 				return "", apperror.NewOAuthInvalidRequest("client_id does not match the id_token_hint audience")
 			}
 			if sub, ok := claims["sub"].(string); ok && sub != "" {
-				user, _ := s.userRepo.FindBySubAndClientID(sub, req.ClientID)
+				user, _ := s.userRepo.FindBySubAndClientID(ctx, sub, req.ClientID)
 				if user != nil {
 					userID = &user.UserID
 					sid, _ := claims["sid"].(string)
@@ -203,11 +203,11 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 						// refresh token for the user would also sign them out on their
 						// other browsers and devices, which is what "sign out everywhere"
 						// is for and RP-initiated logout is not.
-						_, _ = s.refreshTokenRepo.RevokeBySession(sessionUUID)
+						_, _ = s.refreshTokenRepo.RevokeBySession(ctx, sessionUUID)
 					} else {
 						// No usable sid: fall back to the whole user rather than leaving
 						// refresh tokens alive after an explicit logout.
-						_, _ = s.refreshTokenRepo.RevokeByUserID(user.UserID)
+						_, _ = s.refreshTokenRepo.RevokeByUserID(ctx, user.UserID)
 					}
 				}
 			}
@@ -276,7 +276,7 @@ func (s *oauthSessionService) BackchannelLogout(ctx context.Context, req OAuthBa
 	}
 
 	// Locate the user and revoke their refresh tokens.
-	user, err := s.userRepo.FindBySubAndClientID(sub, clientID)
+	user, err := s.userRepo.FindBySubAndClientID(ctx, sub, clientID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "user lookup failed")
@@ -286,9 +286,9 @@ func (s *oauthSessionService) BackchannelLogout(ctx context.Context, req OAuthBa
 	if user != nil {
 		s.terminateSessions(ctx, user.UserID, sid)
 		if sessionUUID, parseErr := uuid.Parse(sid); parseErr == nil {
-			_, _ = s.refreshTokenRepo.RevokeBySession(sessionUUID)
+			_, _ = s.refreshTokenRepo.RevokeBySession(ctx, sessionUUID)
 		} else {
-			_, _ = s.refreshTokenRepo.RevokeByUserID(user.UserID)
+			_, _ = s.refreshTokenRepo.RevokeByUserID(ctx, user.UserID)
 		}
 
 		s.authEventService.Log(ctx, authevent.AuthEventInput{

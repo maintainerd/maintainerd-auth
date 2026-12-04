@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -19,34 +20,34 @@ func TestOAuthCleanup_HardDeletesInBatches(t *testing.T) {
 		run       func(db *gorm.DB) (int64, error)
 	}{
 		{"oauth_authorization_codes", "oauth_authorization_code_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthAuthorizationCodeRepository(db).DeleteExpired(time.Now())
+			return NewOAuthAuthorizationCodeRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_refresh_tokens", "oauth_refresh_token_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthRefreshTokenRepository(db).DeleteExpired(time.Now())
+			return NewOAuthRefreshTokenRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_consent_challenges", "oauth_consent_challenge_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthConsentChallengeRepository(db).DeleteExpired(time.Now())
+			return NewOAuthConsentChallengeRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_par_requests", "oauth_par_request_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthPARRequestRepository(db).DeleteExpired(time.Now())
+			return NewOAuthPARRequestRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_device_codes", "oauth_device_code_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthDeviceCodeRepository(db).DeleteExpired(time.Now())
+			return NewOAuthDeviceCodeRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_ciba_requests", "oauth_ciba_request_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthCIBARequestRepository(db).DeleteExpired(time.Now())
+			return NewOAuthCIBARequestRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_authorize_requests", "oauth_authorize_request_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthAuthorizeRequestRepository(db).DeleteExpired(time.Now())
+			return NewOAuthAuthorizeRequestRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_broker_sessions", "oauth_broker_session_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthBrokerSessionRepository(db).DeleteExpired(time.Now())
+			return NewOAuthBrokerSessionRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_token_revocations", "oauth_token_revocation_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthTokenRevocationRepository(db).DeleteExpired()
+			return NewOAuthTokenRevocationRepository(db).DeleteExpired(context.Background())
 		}},
 		{"oauth_dpop_nonces", "oauth_dpop_nonce_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthDPoPNonceRepository(db).DeleteExpired()
+			return NewOAuthDPoPNonceRepository(db).DeleteExpired(context.Background())
 		}},
 	}
 	for _, c := range cases {

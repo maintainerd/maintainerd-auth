@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"time"
@@ -16,13 +17,13 @@ import (
 type OAuthDeviceCodeRepository interface {
 	BaseRepositoryMethods[OAuthDeviceCode]
 	WithTx(tx *gorm.DB) OAuthDeviceCodeRepository
-	FindByDeviceCodeHash(hash string) (*OAuthDeviceCode, error)
-	FindByUserCode(userCode string) (*OAuthDeviceCode, error)
-	UpdateStatus(id int64, status string, userID *int64) error
-	ConsumeApproved(id int64) error
-	UpdateApproval(id int64, userID int64, acr string, amr []string) error
-	UpdateLastPollAt(id int64) error
-	DeleteExpired(before time.Time) (int64, error)
+	FindByDeviceCodeHash(ctx context.Context, hash string) (*OAuthDeviceCode, error)
+	FindByUserCode(ctx context.Context, userCode string) (*OAuthDeviceCode, error)
+	UpdateStatus(ctx context.Context, id int64, status string, userID *int64) error
+	ConsumeApproved(ctx context.Context, id int64) error
+	UpdateApproval(ctx context.Context, id int64, userID int64, acr string, amr []string) error
+	UpdateLastPollAt(ctx context.Context, id int64) error
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
 
 type oauthDeviceCodeRepository struct {
@@ -44,9 +45,9 @@ func (r *oauthDeviceCodeRepository) WithTx(tx *gorm.DB) OAuthDeviceCodeRepositor
 
 // FindByDeviceCodeHash looks up a device code record by the SHA-256 hash of the
 // raw device_code. Returns nil, nil when not found.
-func (r *oauthDeviceCodeRepository) FindByDeviceCodeHash(hash string) (*OAuthDeviceCode, error) {
+func (r *oauthDeviceCodeRepository) FindByDeviceCodeHash(ctx context.Context, hash string) (*OAuthDeviceCode, error) {
 	var code OAuthDeviceCode
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Preload("Client").
 		Preload("Client.Tenant").
 		Where("device_code_hash = ?", hash).
@@ -62,9 +63,9 @@ func (r *oauthDeviceCodeRepository) FindByDeviceCodeHash(hash string) (*OAuthDev
 
 // FindByUserCode looks up a pending device code by the human-readable user_code.
 // Returns nil, nil when not found.
-func (r *oauthDeviceCodeRepository) FindByUserCode(userCode string) (*OAuthDeviceCode, error) {
+func (r *oauthDeviceCodeRepository) FindByUserCode(ctx context.Context, userCode string) (*OAuthDeviceCode, error) {
 	var code OAuthDeviceCode
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Preload("Client").
 		Where("user_code = ? AND status = 'pending'", userCode).
 		First(&code).Error
@@ -79,8 +80,8 @@ func (r *oauthDeviceCodeRepository) FindByUserCode(userCode string) (*OAuthDevic
 
 // ConsumeApproved atomically transitions a device code from approved → consumed.
 // Returns apperror.Conflict if the code was already consumed by a concurrent request.
-func (r *oauthDeviceCodeRepository) ConsumeApproved(id int64) error {
-	result := r.DB().Model(&OAuthDeviceCode{}).
+func (r *oauthDeviceCodeRepository) ConsumeApproved(ctx context.Context, id int64) error {
+	result := r.DB().WithContext(ctx).Model(&OAuthDeviceCode{}).
 		Where("oauth_device_code_id = ? AND status = ?", id, DeviceCodeStatusApproved).
 		Update("status", DeviceCodeStatusConsumed)
 	if result.Error != nil {
@@ -95,12 +96,12 @@ func (r *oauthDeviceCodeRepository) ConsumeApproved(id int64) error {
 // UpdateStatus moves a still-pending device code to status (denied, expired),
 // optionally recording the user. Returns apperror.Conflict when the code is no
 // longer pending, so a late deny cannot rewrite a consumed code (DAT-005).
-func (r *oauthDeviceCodeRepository) UpdateStatus(id int64, status string, userID *int64) error {
+func (r *oauthDeviceCodeRepository) UpdateStatus(ctx context.Context, id int64, status string, userID *int64) error {
 	updates := map[string]any{"status": status}
 	if userID != nil {
 		updates["user_id"] = *userID
 	}
-	result := r.DB().Model(&OAuthDeviceCode{}).
+	result := r.DB().WithContext(ctx).Model(&OAuthDeviceCode{}).
 		Where("oauth_device_code_id = ? AND status = ?", id, DeviceCodeStatusPending).
 		Updates(updates)
 	if result.Error != nil {
@@ -115,9 +116,9 @@ func (r *oauthDeviceCodeRepository) UpdateStatus(id int64, status string, userID
 // UpdateApproval approves a device code that is still pending and unexpired.
 // Without the guard, a second approval after the code was consumed set it back
 // to approved and the device could redeem it again (DAT-005).
-func (r *oauthDeviceCodeRepository) UpdateApproval(id int64, userID int64, acr string, amr []string) error {
+func (r *oauthDeviceCodeRepository) UpdateApproval(ctx context.Context, id int64, userID int64, acr string, amr []string) error {
 	amrJSON, _ := json.Marshal(amr)
-	result := r.DB().Model(&OAuthDeviceCode{}).
+	result := r.DB().WithContext(ctx).Model(&OAuthDeviceCode{}).
 		Where("oauth_device_code_id = ? AND status = ? AND expires_at > ?", id, DeviceCodeStatusPending, time.Now()).
 		Updates(map[string]any{
 			"status":   DeviceCodeStatusApproved,
@@ -136,17 +137,17 @@ func (r *oauthDeviceCodeRepository) UpdateApproval(id int64, userID int64, acr s
 
 // UpdateLastPollAt records when the device last polled to enforce the minimum
 // polling interval.
-func (r *oauthDeviceCodeRepository) UpdateLastPollAt(id int64) error {
+func (r *oauthDeviceCodeRepository) UpdateLastPollAt(ctx context.Context, id int64) error {
 	now := time.Now()
-	return r.DB().Model(&OAuthDeviceCode{}).
+	return r.DB().WithContext(ctx).Model(&OAuthDeviceCode{}).
 		Where("oauth_device_code_id = ?", id).
 		Update("last_poll_at", now).Error
 }
 
 // DeleteExpired removes device codes that expired before the given cutoff.
-func (r *oauthDeviceCodeRepository) DeleteExpired(before time.Time) (int64, error) {
+func (r *oauthDeviceCodeRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB(), &OAuthDeviceCode{}, "oauth_device_code_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthDeviceCode{}, "oauth_device_code_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

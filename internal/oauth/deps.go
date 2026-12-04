@@ -270,10 +270,10 @@ type ClientRepository interface {
 	BaseRepositoryMethods[Client]
 	WithTx(tx *gorm.DB) ClientRepository
 	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
-	FindSystem() (*Client, error)
-	FindByIdentifier(identifier string) (*Client, error)
-	FindSystemByTenantIdentifierAndName(tenantIdentifier, name string) (*Client, error)
-	FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error)
+	FindSystem(ctx context.Context) (*Client, error)
+	FindByIdentifier(ctx context.Context, identifier string) (*Client, error)
+	FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error)
+	FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*Client, error)
 }
 
 type ClientURIRepository interface {
@@ -284,23 +284,23 @@ type ClientURIRepository interface {
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
 	WithTx(tx *gorm.DB) TenantRepository
-	FindSystem() (*Tenant, error)
+	FindSystem(ctx context.Context) (*Tenant, error)
 }
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
-	FindByID(id any, preloads ...string) (*User, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
 	WithTx(tx *gorm.DB) UserRepository
 	// FindByEmailAndTenantID scopes the lookup to a tenant; users are isolated
 	// per tenant and no unscoped email lookup is exposed.
-	FindByEmailAndTenantID(email string, tenantID int64) (*User, error)
-	FindBySubAndClientID(sub, clientID string) (*User, error)
+	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
+	FindBySubAndClientID(ctx context.Context, sub, clientID string) (*User, error)
 }
 
 type UserIdentityRepository interface {
 	BaseRepositoryMethods[UserIdentity]
 	WithTx(tx *gorm.DB) UserIdentityRepository
-	FindByUserIDAndClientReachable(userID, clientID int64) (*UserIdentity, error)
+	FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*UserIdentity, error)
 }
 
 // ClientPermissionResolver resolves the set of permissions for a system client
@@ -322,37 +322,37 @@ type ClientPermissionResolver interface {
 
 // SigningKeyRepository manages asymmetric key pairs used for token signing.
 type SigningKeyRepository interface {
-	FindActiveByTenantID(tenantID int64) ([]SigningKey, error)
-	FindByKID(kid string) (*SigningKey, error)
+	FindActiveByTenantID(ctx context.Context, tenantID int64) ([]SigningKey, error)
+	FindByKID(ctx context.Context, kid string) (*SigningKey, error)
 	Create(ctx context.Context, key *SigningKey) error
-	RetireByKID(kid string) error
-	MarkCompromised(kid string) error
+	RetireByKID(ctx context.Context, kid string) error
+	MarkCompromised(ctx context.Context, kid string) error
 }
 
 // OAuthTokenRevocationRepository stores revoked token JTIs for introspection checks.
 type OAuthTokenRevocationRepository interface {
-	Revoke(revocation *OAuthTokenRevocation) error
-	IsRevoked(tenantID int64, jti string) (bool, error)
+	Revoke(ctx context.Context, revocation *OAuthTokenRevocation) error
+	IsRevoked(ctx context.Context, tenantID int64, jti string) (bool, error)
 	// IsRevokedByJTI checks revocation by JTI alone, without a tenant filter.
 	// Used by the JWT bearer middleware where tenant context is not yet available.
-	IsRevokedByJTI(jti string) (bool, error)
-	DeleteExpired() (int64, error)
+	IsRevokedByJTI(ctx context.Context, jti string) (bool, error)
+	DeleteExpired(ctx context.Context) (int64, error)
 }
 
 // OAuthTokenExchangeRepository records RFC 8693 token exchange events for audit.
 type OAuthTokenExchangeRepository interface {
-	Record(exchange *OAuthTokenExchange) error
+	Record(ctx context.Context, exchange *OAuthTokenExchange) error
 }
 
 // OAuthDPoPNonceRepository persists server-issued DPoP nonces (RFC 9449 §8).
 type OAuthDPoPNonceRepository interface {
 	// SaveNonce persists a freshly issued nonce for a client with a TTL.
-	SaveNonce(tenantID, clientID int64, nonce string, expiresAt time.Time) error
+	SaveNonce(ctx context.Context, tenantID, clientID int64, nonce string, expiresAt time.Time) error
 	// ConsumeNonce atomically validates and marks a nonce used. Returns ok=false
 	// when the nonce is unknown, already used, or expired.
-	ConsumeNonce(nonce string) (ok bool, err error)
+	ConsumeNonce(ctx context.Context, nonce string) (ok bool, err error)
 	// DeleteExpired removes expired nonces (cleanup worker). Returns rows deleted.
-	DeleteExpired() (int64, error)
+	DeleteExpired(ctx context.Context) (int64, error)
 }
 
 // DPoPRequirement is the resolved DPoP configuration for a token-endpoint client.

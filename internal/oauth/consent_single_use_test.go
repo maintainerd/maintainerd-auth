@@ -26,7 +26,7 @@ func TestConsentChallengeRepository_DeleteIsAClaim(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectExec("DELETE").WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
-	err := NewOAuthConsentChallengeRepository(db).DeleteChallengeByUUID(uuid.New())
+	err := NewOAuthConsentChallengeRepository(db).DeleteChallengeByUUID(context.Background(), uuid.New())
 	require.ErrorIs(t, err, ErrAlreadyConsumed)
 }
 

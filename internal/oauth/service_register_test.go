@@ -34,7 +34,7 @@ type mockTenantRepo struct {
 }
 
 func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
-func (m *mockTenantRepo) FindSystem() (*Tenant, error) {
+func (m *mockTenantRepo) FindSystem(_ context.Context) (*Tenant, error) {
 	if m.findSystemFn != nil {
 		return m.findSystemFn()
 	}

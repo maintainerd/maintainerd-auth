@@ -104,43 +104,45 @@ type mockOAuthDeviceCodeRepo struct {
 }
 
 func (m *mockOAuthDeviceCodeRepo) WithTx(_ *gorm.DB) OAuthDeviceCodeRepository { return m }
-func (m *mockOAuthDeviceCodeRepo) FindByDeviceCodeHash(hash string) (*OAuthDeviceCode, error) {
+func (m *mockOAuthDeviceCodeRepo) FindByDeviceCodeHash(_ context.Context, hash string) (*OAuthDeviceCode, error) {
 	if m.findByDeviceCodeHashFn != nil {
 		return m.findByDeviceCodeHashFn(hash)
 	}
 	return nil, nil
 }
-func (m *mockOAuthDeviceCodeRepo) FindByUserCode(userCode string) (*OAuthDeviceCode, error) {
+func (m *mockOAuthDeviceCodeRepo) FindByUserCode(_ context.Context, userCode string) (*OAuthDeviceCode, error) {
 	if m.findByUserCodeFn != nil {
 		return m.findByUserCodeFn(userCode)
 	}
 	return nil, nil
 }
-func (m *mockOAuthDeviceCodeRepo) UpdateStatus(id int64, status string, userID *int64) error {
+func (m *mockOAuthDeviceCodeRepo) UpdateStatus(_ context.Context, id int64, status string, userID *int64) error {
 	if m.updateStatusFn != nil {
 		return m.updateStatusFn(id, status, userID)
 	}
 	return nil
 }
-func (m *mockOAuthDeviceCodeRepo) ConsumeApproved(id int64) error {
+func (m *mockOAuthDeviceCodeRepo) ConsumeApproved(_ context.Context, id int64) error {
 	if m.consumeApprovedFn != nil {
 		return m.consumeApprovedFn(id)
 	}
 	return nil
 }
-func (m *mockOAuthDeviceCodeRepo) UpdateApproval(id int64, userID int64, acr string, amr []string) error {
+func (m *mockOAuthDeviceCodeRepo) UpdateApproval(ctx context.Context, id int64, userID int64, acr string, amr []string) error {
 	if m.updateApprovalFn != nil {
 		return m.updateApprovalFn(id, userID, acr, amr)
 	}
-	return m.UpdateStatus(id, DeviceCodeStatusApproved, &userID)
+	return m.UpdateStatus(ctx, id, DeviceCodeStatusApproved, &userID)
 }
-func (m *mockOAuthDeviceCodeRepo) UpdateLastPollAt(id int64) error {
+func (m *mockOAuthDeviceCodeRepo) UpdateLastPollAt(_ context.Context, id int64) error {
 	if m.updateLastPollAtFn != nil {
 		return m.updateLastPollAtFn(id)
 	}
 	return nil
 }
-func (m *mockOAuthDeviceCodeRepo) DeleteExpired(_ time.Time) (int64, error) { return 0, nil }
+func (m *mockOAuthDeviceCodeRepo) DeleteExpired(_ context.Context, _ time.Time) (int64, error) {
+	return 0, nil
+}
 func (m *mockOAuthDeviceCodeRepo) Create(_ context.Context, e *OAuthDeviceCode) (*OAuthDeviceCode, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

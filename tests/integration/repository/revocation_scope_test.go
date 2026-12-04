@@ -57,7 +57,7 @@ func TestRefreshRevocation_ScopesToItsRows(t *testing.T) {
 	otherUserRow := insertRefresh(t, a, otherUser, a.client, uuid.New(), uuid.New(), later)
 	otherTenant := insertRefresh(t, b, b.user, b.client, uuid.New(), sess, later) // same session id, other tenant row
 
-	n, err := repo.RevokeBySession(sess)
+	n, err := repo.RevokeBySession(context.Background(), sess)
 	require.NoError(t, err)
 	assert.True(t, revoked(t, target.id))
 	assert.False(t, revoked(t, sameFamily.id), "RevokeBySession leaves other sessions of the family")
@@ -66,19 +66,19 @@ func TestRefreshRevocation_ScopesToItsRows(t *testing.T) {
 	assert.Equal(t, int64(2), n, "the session's rows only (the other tenant's row shares the uuid by construction)")
 	_ = otherTenant
 
-	n, err = repo.RevokeByFamily(fam)
+	n, err = repo.RevokeByFamily(context.Background(), fam)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n, "only the family's remaining live row")
 	assert.True(t, revoked(t, sameFamily.id))
 	assert.False(t, revoked(t, otherSession.id))
 
-	_, err = repo.RevokeByUserAndClient(a.user, a.client)
+	_, err = repo.RevokeByUserAndClient(context.Background(), a.user, a.client)
 	require.NoError(t, err)
 	assert.True(t, revoked(t, otherSession.id))
 	assert.False(t, revoked(t, otherUserRow.id), "another user of the same client is untouched")
 
 	fresh := insertRefresh(t, b, b.user, b.client, uuid.New(), uuid.New(), later)
-	_, err = repo.RevokeByUserID(a.user)
+	_, err = repo.RevokeByUserID(context.Background(), a.user)
 	require.NoError(t, err)
 	assert.False(t, revoked(t, fresh.id), "another tenant's user is untouched")
 }
@@ -96,7 +96,7 @@ func TestSweepers_DeleteOnlyExpired(t *testing.T) {
 		return n == 1
 	}
 	for i := 0; i < 2; i++ { // the second pass finds nothing more to do
-		_, err := refresh.DeleteExpired(time.Now())
+		_, err := refresh.DeleteExpired(context.Background(), time.Now())
 		require.NoError(t, err)
 		assert.True(t, exists("oauth_refresh_tokens", "oauth_refresh_token_id", live.id))
 		assert.False(t, exists("oauth_refresh_tokens", "oauth_refresh_token_id", dead.id))

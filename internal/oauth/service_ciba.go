@@ -126,7 +126,7 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		return nil, apperror.NewOAuthInvalidRequest("login_hint is required")
 	}
 
-	user, err := s.userRepo.FindByEmailAndTenantID(req.LoginHint, client.TenantID)
+	user, err := s.userRepo.FindByEmailAndTenantID(ctx, req.LoginHint, client.TenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -212,8 +212,8 @@ func authorizeCIBAActor(record *OAuthCIBARequest, userID, tenantID int64) *apper
 }
 
 // DescribeRequest implements OAuthCIBAService.
-func (s *oauthCIBAService) DescribeRequest(_ context.Context, authReqID string, userID int64, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError) {
-	record, err := s.cibaRepo.FindByAuthReqIDHash(crypto.HashAuthorizationCode(authReqID))
+func (s *oauthCIBAService) DescribeRequest(ctx context.Context, authReqID string, userID int64, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError) {
+	record, err := s.cibaRepo.FindByAuthReqIDHash(ctx, crypto.HashAuthorizationCode(authReqID))
 	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
@@ -233,7 +233,7 @@ func (s *oauthCIBAService) ApproveRequest(ctx context.Context, authReqID string,
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
 	hash := crypto.HashAuthorizationCode(authReqID)
-	record, err := s.cibaRepo.FindByAuthReqIDHash(hash)
+	record, err := s.cibaRepo.FindByAuthReqIDHash(ctx, hash)
 	if err != nil {
 		span.RecordError(err)
 		return apperror.NewOAuthServerError("an unexpected error occurred")
@@ -242,7 +242,7 @@ func (s *oauthCIBAService) ApproveRequest(ctx context.Context, authReqID string,
 		return apperror.NewOAuthInvalidGrant("auth_req_id not found")
 	}
 	if record.IsExpired() {
-		_ = s.cibaRepo.UpdateStatus(record.OAuthCIBARRequestID, CIBAStatusExpired)
+		_ = s.cibaRepo.UpdateStatus(ctx, record.OAuthCIBARRequestID, CIBAStatusExpired)
 		return apperror.NewOAuthInvalidGrant("auth_req_id has expired")
 	}
 	if oerr := authorizeCIBAActor(record, userID, tenantID); oerr != nil {
@@ -251,7 +251,7 @@ func (s *oauthCIBAService) ApproveRequest(ctx context.Context, authReqID string,
 	}
 
 	acr, amr := authContextFromContext(ctx)
-	if err := s.cibaRepo.UpdateApprovalContext(record.OAuthCIBARRequestID, userID, acr, amr); err != nil {
+	if err := s.cibaRepo.UpdateApprovalContext(ctx, record.OAuthCIBARRequestID, userID, acr, amr); err != nil {
 		span.RecordError(err)
 		var conflict *apperror.ConflictError
 		if errors.As(err, &conflict) {
@@ -282,7 +282,7 @@ func (s *oauthCIBAService) DenyRequest(ctx context.Context, authReqID string, us
 	defer span.End()
 
 	hash := crypto.HashAuthorizationCode(authReqID)
-	record, err := s.cibaRepo.FindByAuthReqIDHash(hash)
+	record, err := s.cibaRepo.FindByAuthReqIDHash(ctx, hash)
 	if err != nil {
 		span.RecordError(err)
 		return apperror.NewOAuthServerError("an unexpected error occurred")
@@ -297,7 +297,7 @@ func (s *oauthCIBAService) DenyRequest(ctx context.Context, authReqID string, us
 		return oerr
 	}
 
-	if err := s.cibaRepo.UpdateStatus(record.OAuthCIBARRequestID, CIBAStatusDenied); err != nil {
+	if err := s.cibaRepo.UpdateStatus(ctx, record.OAuthCIBARRequestID, CIBAStatusDenied); err != nil {
 		span.RecordError(err)
 		var conflict *apperror.ConflictError
 		if errors.As(err, &conflict) {
@@ -335,7 +335,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 	}
 
 	hash := crypto.HashAuthorizationCode(req.AuthReqID)
-	record, err := s.cibaRepo.FindByAuthReqIDHash(hash)
+	record, err := s.cibaRepo.FindByAuthReqIDHash(ctx, hash)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -358,14 +358,14 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 
 	// Enforce slow-down on polling interval.
 	if record.LastPollAt != nil && time.Since(*record.LastPollAt) < time.Duration(record.Interval)*time.Second {
-		_ = s.cibaRepo.UpdateLastPollAt(record.OAuthCIBARRequestID)
+		_ = s.cibaRepo.UpdateLastPollAt(ctx, record.OAuthCIBARRequestID)
 		return nil, &apperror.OAuthError{
 			Code:        "slow_down",
 			Description: "polling too frequently; increase interval by 5 seconds",
 			StatusCode:  400,
 		}
 	}
-	_ = s.cibaRepo.UpdateLastPollAt(record.OAuthCIBARRequestID)
+	_ = s.cibaRepo.UpdateLastPollAt(ctx, record.OAuthCIBARRequestID)
 
 	switch record.Status {
 	case CIBAStatusPending:
@@ -383,7 +383,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 		// record survived — the device flow already closes this with
 		// ConsumeApproved. The transition is atomic, so a concurrent poll that lost
 		// the race gets an error instead of a second token.
-		if err := s.cibaRepo.ConsumeApproved(record.OAuthCIBARRequestID); err != nil {
+		if err := s.cibaRepo.ConsumeApproved(ctx, record.OAuthCIBARRequestID); err != nil {
 			span.RecordError(err)
 			return nil, apperror.NewOAuthInvalidGrant("auth_req_id has already been redeemed")
 		}
@@ -395,7 +395,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 		return nil, apperror.NewOAuthServerError("approved CIBA request has no associated user")
 	}
 
-	user, err := s.userRepo.FindByID(*record.UserID)
+	user, err := s.userRepo.FindByID(ctx, *record.UserID)
 	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}

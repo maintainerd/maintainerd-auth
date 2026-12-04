@@ -18,8 +18,12 @@ type fakeDPoPNonceStore struct {
 	consumeOK bool
 }
 
-func (f *fakeDPoPNonceStore) SaveNonce(_, _ int64, _ string, _ time.Time) error { return nil }
-func (f *fakeDPoPNonceStore) ConsumeNonce(_ string) (bool, error)               { return f.consumeOK, nil }
+func (f *fakeDPoPNonceStore) SaveNonce(_ context.Context, _, _ int64, _ string, _ time.Time) error {
+	return nil
+}
+func (f *fakeDPoPNonceStore) ConsumeNonce(_ context.Context, _ string) (bool, error) {
+	return f.consumeOK, nil
+}
 
 // mockDPoPResolver satisfies oauth.DPoPRequirementResolver.
 type mockDPoPResolver struct {

@@ -291,8 +291,8 @@ func (s *oauthAuthorizeService) ResolveBrokerErrorRedirect(ctx context.Context, 
 
 	if st := strings.TrimSpace(state); st != "" {
 		sessionRepo := NewOAuthBrokerSessionRepository(s.db)
-		if session, err := sessionRepo.FindByIdpState(st); err == nil && session != nil {
-			_ = sessionRepo.Consume(session.OAuthBrokerSessionID, time.Now())
+		if session, err := sessionRepo.FindByIdpState(ctx, st); err == nil && session != nil {
+			_ = sessionRepo.Consume(ctx, session.OAuthBrokerSessionID, time.Now())
 			var t Tenant
 			if e := s.db.Select("name", "is_system").Where("tenant_id = ?", session.TenantID).First(&t).Error; e == nil {
 				tenantName = t.Name
@@ -369,7 +369,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 
 	// Look up the broker session by the idp_state we sent in the authorize URL.
 	sessionRepo := NewOAuthBrokerSessionRepository(s.db)
-	session, err := sessionRepo.FindByIdpState(state)
+	session, err := sessionRepo.FindByIdpState(ctx, state)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "broker session lookup failed")
@@ -489,7 +489,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	redirectURL := ""
 	var issueOErr *apperror.OAuthError
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := sessionRepo.WithTx(tx).Consume(session.OAuthBrokerSessionID, time.Now()); err != nil {
+		if err := sessionRepo.WithTx(tx).Consume(ctx, session.OAuthBrokerSessionID, time.Now()); err != nil {
 			return err
 		}
 		txSvc := *s
@@ -570,7 +570,7 @@ func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRe
 	if brokerMFAChallenger == nil {
 		return "", apperror.NewOAuthServerError("federated MFA is not configured")
 	}
-	if err := sessionRepo.Consume(session.OAuthBrokerSessionID, time.Now()); err != nil {
+	if err := sessionRepo.Consume(ctx, session.OAuthBrokerSessionID, time.Now()); err != nil {
 		if errors.Is(err, ErrAlreadyConsumed) {
 			return "", apperror.NewOAuthInvalidRequest("broker session has already been used")
 		}
@@ -710,7 +710,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 	if needConsent {
-		if err := sessionRepo.Consume(session.OAuthBrokerSessionID, time.Now()); err != nil {
+		if err := sessionRepo.Consume(ctx, session.OAuthBrokerSessionID, time.Now()); err != nil {
 			if errors.Is(err, ErrAlreadyConsumed) {
 				return nil, apperror.NewOAuthInvalidRequest("broker session has already been used")
 			}
@@ -731,7 +731,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	var redirectURL string
 	var issueOErr *apperror.OAuthError
 	if txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := sessionRepo.WithTx(tx).Consume(session.OAuthBrokerSessionID, time.Now()); err != nil {
+		if err := sessionRepo.WithTx(tx).Consume(ctx, session.OAuthBrokerSessionID, time.Now()); err != nil {
 			return err
 		}
 		txSvc := *s

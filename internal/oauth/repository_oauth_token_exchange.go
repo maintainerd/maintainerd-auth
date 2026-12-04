@@ -1,6 +1,8 @@
 package oauth
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -15,6 +17,6 @@ func NewOAuthTokenExchangeRepository(db *gorm.DB) OAuthTokenExchangeRepository {
 	}
 }
 
-func (r *oauthTokenExchangeRepository) Record(exchange *OAuthTokenExchange) error {
-	return r.DB().Create(exchange).Error
+func (r *oauthTokenExchangeRepository) Record(ctx context.Context, exchange *OAuthTokenExchange) error {
+	return r.DB().WithContext(ctx).Create(exchange).Error
 }

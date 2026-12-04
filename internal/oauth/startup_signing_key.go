@@ -105,7 +105,7 @@ func registerEnvSigningKey(repo SigningKeyRepository) error {
 	}
 	kid := jwtplatform.EnvKeyID()
 	registered := func() (bool, error) {
-		row, err := repo.FindByKID(kid)
+		row, err := repo.FindByKID(context.TODO(), kid)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return false, nil
 		}
@@ -147,7 +147,7 @@ func registerEnvSigningKey(repo SigningKeyRepository) error {
 
 // syncSigningKeys makes this process's key set equal the active global rows.
 func syncSigningKeys(ctx context.Context, repo SigningKeyRepository) error {
-	rows, err := repo.FindActiveByTenantID(0)
+	rows, err := repo.FindActiveByTenantID(ctx, 0)
 	if err != nil {
 		return fmt.Errorf("signing key: query DB: %w", err)
 	}
@@ -225,7 +225,7 @@ func rowPrivateKey(row *SigningKey) (*rsa.PrivateKey, error) {
 var signingKeyRetentionWindow = jwtplatform.RefreshTokenTTL
 
 func rotateGlobalSigningKey(ctx context.Context, repo SigningKeyRepository) error {
-	previous, err := repo.FindActiveByTenantID(0)
+	previous, err := repo.FindActiveByTenantID(ctx, 0)
 	if err != nil {
 		return fmt.Errorf("signing key: query DB: %w", err)
 	}
@@ -262,7 +262,7 @@ func rotateGlobalSigningKey(ctx context.Context, repo SigningKeyRepository) erro
 	supersededAt := now
 	for _, old := range previous { // newest first
 		if supersededAt.Before(cutoff) {
-			if err := repo.RetireByKID(old.KID); err != nil {
+			if err := repo.RetireByKID(ctx, old.KID); err != nil {
 				slog.WarnContext(ctx, "superseded signing key could not be retired; JWKS keeps publishing it",
 					"kid", old.KID, "error", err)
 			}

@@ -173,7 +173,7 @@ func Boot(ctx context.Context) (env *Env, err error) {
 		if denied, err := a.Cache.IsJTIDenied(ctx, jti); denied || err != nil {
 			return denied, err
 		}
-		return a.TokenRevocationRepo.IsRevokedByJTI(jti)
+		return a.TokenRevocationRepo.IsRevokedByJTI(ctx, jti)
 	})
 
 	internalRouter, publicRouter := server.NewTestRouters(env.App.ServerApplication())

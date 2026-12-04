@@ -621,7 +621,7 @@ func (s *oauthAuthorizeService) validateRegistrationFlowForAuthorize(clientID, t
 
 func (s *oauthAuthorizeService) resolveAuthorizeClient(req OAuthAuthorizeRequestDTO) (*Client, error) {
 	if req.ClientID != "" {
-		client, err := s.clientRepo.FindByClientIDAndIdentityProvider(req.ClientID, "")
+		client, err := s.clientRepo.FindByClientIDAndIdentityProvider(context.TODO(), req.ClientID, "")
 		if err != nil || client != nil {
 			if client != nil && client.IsSystem && !isPublicOAuthSystemClientAllowed(client) {
 				return nil, nil
@@ -629,7 +629,7 @@ func (s *oauthAuthorizeService) resolveAuthorizeClient(req OAuthAuthorizeRequest
 			return client, err
 		}
 
-		client, err = s.clientRepo.FindByIdentifier(req.ClientID)
+		client, err = s.clientRepo.FindByIdentifier(context.TODO(), req.ClientID)
 		if err != nil || client == nil {
 			return client, err
 		}
@@ -653,11 +653,11 @@ func isPublicOAuthSystemClientAllowed(client *Client) bool {
 
 // GetConsentChallenge implements OAuthAuthorizeService.
 func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challengeUUID uuid.UUID, userID int64) (*OAuthConsentChallengeResponseDTO, error) {
-	_, span := tracer.Start(ctx, "oauth_authorize.get_consent_challenge")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.get_consent_challenge")
 	defer span.End()
 	span.SetAttributes(attribute.String("consent.challenge_uuid", challengeUUID.String()))
 
-	challenge, err := s.consentChallRepo.FindChallengeByUUID(challengeUUID)
+	challenge, err := s.consentChallRepo.FindChallengeByUUID(ctx, challengeUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "consent challenge lookup failed")
@@ -720,7 +720,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 
 	challengeUUID, _ := uuid.Parse(decision.ChallengeID) // validated by DTO
 
-	challenge, err := s.consentChallRepo.FindChallengeByUUID(challengeUUID)
+	challenge, err := s.consentChallRepo.FindChallengeByUUID(ctx, challengeUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "challenge lookup failed")
@@ -745,7 +745,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 	// User denied consent.
 	if !decision.Approved {
 		// Delete the challenge.
-		if err := s.consentChallRepo.DeleteChallengeByUUID(challengeUUID); err != nil {
+		if err := s.consentChallRepo.DeleteChallengeByUUID(ctx, challengeUUID); err != nil {
 			span.RecordError(err)
 		}
 
@@ -785,12 +785,12 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 
 		// Claim the challenge first: a parallel approval that lost the claim
 		// mints nothing (OAU-035).
-		if err := txConsentChallRepo.DeleteChallengeByUUID(challengeUUID); err != nil {
+		if err := txConsentChallRepo.DeleteChallengeByUUID(ctx, challengeUUID); err != nil {
 			return err
 		}
 
 		// Persist the consent grant (upsert to handle scope expansion).
-		if _, err := txConsentGrantRepo.Upsert(&OAuthConsentGrant{
+		if _, err := txConsentGrantRepo.Upsert(ctx, &OAuthConsentGrant{
 			UserID:   userID,
 			ClientID: challenge.ClientID,
 			TenantID: challenge.TenantID,
@@ -906,7 +906,7 @@ func (s *oauthAuthorizeService) needsConsent(client *Client, userID int64, reque
 		return false, nil
 	}
 
-	grant, err := s.consentGrantRepo.FindByUserAndClient(userID, client.ClientID)
+	grant, err := s.consentGrantRepo.FindByUserAndClient(context.TODO(), userID, client.ClientID)
 	if err != nil {
 		return false, err
 	}
@@ -1289,7 +1289,7 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 	var authOErr *apperror.OAuthError
 	if txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txConsumeRepo := s.authReqRepo.WithTx(tx)
-		if err := txConsumeRepo.Consume(savedReq.OAuthAuthorizeRequestID, tenantID, time.Now()); err != nil {
+		if err := txConsumeRepo.Consume(ctx, savedReq.OAuthAuthorizeRequestID, tenantID, time.Now()); err != nil {
 			return err
 		}
 		txSvc := *s

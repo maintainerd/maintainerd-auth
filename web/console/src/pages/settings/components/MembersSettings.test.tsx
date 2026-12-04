@@ -6,8 +6,9 @@ import { renderWithProviders } from "@/test/utils"
 import { MembersSettings } from "./MembersSettings"
 import type { TenantMember } from "@/services/api/tenants/members"
 
-const { useTenantMembersMock, deleteMutateAsync, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
+const { useTenantMembersMock, memberPermsMock, deleteMutateAsync, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
   useTenantMembersMock: vi.fn(),
+  memberPermsMock: vi.fn(),
   deleteMutateAsync: vi.fn(),
   showSuccessMock: vi.fn(),
   showErrorMock: vi.fn(),
@@ -18,6 +19,9 @@ vi.mock("@/hooks/useTenantMembers", () => ({
   useDeleteTenantMember: () => ({ mutateAsync: deleteMutateAsync, isPending: false }),
   useAddTenantMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTransferTenantOwnership: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateTenantMemberRole: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useInviteTenantMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useMemberPermissions: () => memberPermsMock(),
 }))
 
 vi.mock("@/hooks/useUsers", () => ({
@@ -74,9 +78,13 @@ function pageOfTwentyFive() {
   }
 }
 
+const OWNER_PERMS = { rootIT: false, isOwner: true, canManageMembers: true, canChangeRoles: true, canAssignOwner: false, reassignNeedsReason: false }
+const MEMBER_PERMS = { rootIT: false, isOwner: false, canManageMembers: false, canChangeRoles: false, canAssignOwner: false, reassignNeedsReason: false }
+
 beforeEach(() => {
   vi.clearAllMocks()
   useTenantMembersMock.mockReturnValue(pageOfTwentyFive())
+  memberPermsMock.mockReturnValue(OWNER_PERMS)
 })
 
 describe("MembersSettings pagination", () => {
@@ -117,5 +125,52 @@ describe("MembersSettings pagination", () => {
 
     expect(screen.getByText(/1-1 of 1 results/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Go to next page" })).toBeDisabled()
+  })
+})
+
+// UIX-008: the console mirrors the backend's owner/member rules.
+describe("MembersSettings owner and member rules", () => {
+  function withOwner() {
+    const owner = { ...makeMember(1), role: "owner" as const }
+    useTenantMembersMock.mockReturnValue({
+      data: { data: { rows: [owner, makeMember(2)], total: 2, page: 1, limit: 10, total_pages: 1 } },
+      isLoading: false,
+      error: null,
+    })
+  }
+  async function openMenus() {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const items: string[] = []
+    for (const trigger of screen.queryAllByRole("button", { name: "Open menu" })) {
+      await user.click(trigger)
+      items.push(...screen.getAllByRole("menuitem").map((m) => m.textContent ?? ""))
+      await user.keyboard("{Escape}")
+    }
+    return items
+  }
+
+  it("a plain member sees no add, invite, role, transfer or remove actions", async () => {
+    memberPermsMock.mockReturnValue(MEMBER_PERMS)
+    withOwner()
+    renderWithProviders(<MembersSettings tenantId="t-1" />)
+    expect(screen.queryByRole("button", { name: /add member/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /invite/i })).not.toBeInTheDocument()
+    expect(await openMenus()).toEqual([])
+  })
+
+  it("the owner can change roles, transfer ownership and remove members", async () => {
+    withOwner()
+    renderWithProviders(<MembersSettings tenantId="t-1" />)
+    expect(screen.getByRole("button", { name: /add member/i })).toBeInTheDocument()
+    const items = await openMenus()
+    expect(items.some((t) => /transfer ownership/i.test(t))).toBe(true)
+    expect(items.some((t) => /update role/i.test(t))).toBe(true)
+    expect(items.some((t) => /remove member/i.test(t))).toBe(true)
+  })
+
+  it("the root tenant's owner cannot be transferred", async () => {
+    withOwner()
+    renderWithProviders(<MembersSettings tenantId="t-1" isSystemTenant />)
+    expect((await openMenus()).some((t) => /transfer ownership/i.test(t))).toBe(false)
   })
 })

@@ -16,13 +16,18 @@ import { ACCESS_PERMISSIONS } from "@/lib/access"
 export function createTestStore({
   permissions = ACCESS_PERMISSIONS,
   isRootTenant = true,
-}: { permissions?: readonly string[]; isRootTenant?: boolean } = {}) {
+  userId,
+}: { permissions?: readonly string[]; isRootTenant?: boolean; userId?: string } = {}) {
   const store = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } })
   const state = store.getState()
   return configureStore({
     reducer: { auth: authReducer, tenant: tenantReducer },
     preloadedState: {
-      auth: { ...state.auth, permissions: [...permissions] },
+      auth: {
+        ...state.auth,
+        permissions: [...permissions],
+        account: userId ? ({ ...state.auth.account, user_id: userId } as typeof state.auth.account) : state.auth.account,
+      },
       tenant: {
         ...state.tenant,
         currentTenant: {

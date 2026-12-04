@@ -119,7 +119,8 @@ export function TenantActions({ tenant }: TenantActionsProps) {
     },
     // `?? []` keeps an unmapped status (a value a newer backend emits that this
     // build has never heard of) to a degraded menu instead of a render crash.
-    ...(controlled ? [] : STATUS_ACTIONS[tenant.status] ?? []).map(
+    // The root tenant's status never changes and it cannot be deleted (MTN-011).
+    ...(controlled || tenant.is_system ? [] : STATUS_ACTIONS[tenant.status] ?? []).map(
       (action): RowActionItem => ({
         key: `status-${action.status}`,
         label: action.label,
@@ -143,7 +144,7 @@ export function TenantActions({ tenant }: TenantActionsProps) {
       separatorBefore: true,
       onSelect: async () => {
         try {
-          await deleteTenantMutation.mutateAsync(tenant.tenant_id)
+          await deleteTenantMutation.mutateAsync({ tenantId: tenant.tenant_id, confirmName: tenant.name })
           showSuccess("Tenant deleted successfully")
         } catch (error) {
           showError(error)
@@ -153,10 +154,11 @@ export function TenantActions({ tenant }: TenantActionsProps) {
         title: "Delete Tenant",
         description: "This will permanently delete this tenant, including all users, roles, and configuration.",
         destructive: true,
-        itemName: tenant.display_name,
+        // The backend checks this against the tenant's name (confirm_name).
+        itemName: tenant.name,
       },
     },
   ]
 
-  return <RowActions items={controlled ? items.filter((item) => item.key !== "delete") : items} />
+  return <RowActions items={controlled || tenant.is_system ? items.filter((item) => item.key !== "delete") : items} />
 }

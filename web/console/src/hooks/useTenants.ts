@@ -109,7 +109,7 @@ export function useDeleteTenant() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (tenantId: string) => deleteTenant(tenantId),
+    mutationFn: ({ tenantId, confirmName }: { tenantId: string; confirmName: string }) => deleteTenant(tenantId, confirmName),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: tenantKeys.lists() })
     },

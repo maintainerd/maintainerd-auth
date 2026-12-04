@@ -96,8 +96,12 @@ export async function updateTenantStatus(
   await put(`${API_ENDPOINTS.TENANT}s/${tenantId}/status`, { status })
 }
 
-export async function deleteTenant(tenantId: string): Promise<void> {
-  await deleteRequest(`${API_ENDPOINTS.TENANT}s/${tenantId}`)
+/**
+ * Deletes a tenant. The backend requires `confirm_name` to repeat the tenant's
+ * name (its slug), so a mistyped id cannot delete the wrong tenant.
+ */
+export async function deleteTenant(tenantId: string, confirmName: string): Promise<void> {
+  await deleteRequest(`${API_ENDPOINTS.TENANT}s/${tenantId}`, { data: { confirm_name: confirmName } })
 }
 
 /**

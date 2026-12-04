@@ -22,9 +22,11 @@ interface AddMemberDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   tenantId?: string
+  /** Only root IT may make someone the owner directly (TEN-003). */
+  canAssignOwner?: boolean
 }
 
-export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId }: AddMemberDialogProps) {
+export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, canAssignOwner = false }: AddMemberDialogProps) {
   const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
   const tenantId = propTenantId || currentTenant?.tenant_id || ''
   const { showSuccess, showError } = useToast()
@@ -126,14 +128,14 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId }: 
                 options={[
                   { value: "member", label: "Member" },
                   { value: "admin", label: "Admin" },
-                  { value: "owner", label: "Owner" },
+                  ...(canAssignOwner ? [{ value: "owner", label: "Owner" }] : []),
                 ]}
                 value={role}
                 onValueChange={(value) => setRole(value as 'owner' | 'admin' | 'member')}
                 required
               />
               <p className="text-xs text-muted-foreground">
-                Owners have full administrative access to the tenant. Only one owner is allowed.
+                Admins can add and remove members. Owners also rename the tenant, change roles and transfer ownership; a tenant has one owner.
               </p>
             </div>
           )}

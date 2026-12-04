@@ -23,12 +23,15 @@ interface TransferOwnershipDialogProps {
   onOpenChange: (open: boolean) => void
   tenantId: string
   currentOwner: TenantMember
+  /** Root IT reassigning another owner's tenant must say why (MTN-007). */
+  requireReason?: boolean
 }
 
-export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentOwner }: TransferOwnershipDialogProps) {
+export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentOwner, requireReason = false }: TransferOwnershipDialogProps) {
   const { showSuccess, showError } = useToast()
   const [selectedMemberId, setSelectedMemberId] = useState<string>("")
   const [searchQuery, setSearchQuery] = useState("")
+  const [reason, setReason] = useState("")
 
   const transferMutation = useTransferTenantOwnership(tenantId)
 
@@ -41,6 +44,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
     if (!open) {
       setSelectedMemberId("")
       setSearchQuery("")
+      setReason("")
     }
   }, [open])
 
@@ -51,7 +55,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
     }
 
     try {
-      await transferMutation.mutateAsync(selectedMemberId)
+      await transferMutation.mutateAsync({ memberId: selectedMemberId, reason: requireReason ? reason.trim() : undefined })
       showSuccess("Ownership transferred successfully")
       onOpenChange(false)
     } catch (error) {
@@ -63,7 +67,8 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
 
   const eligibleMembers = useMemo(() => {
     const rows = membersData?.data?.rows ?? []
-    return rows.filter((m: TenantMember) => m.role !== 'owner')
+    // The backend transfers only to an active member (MTN-009).
+    return rows.filter((m: TenantMember) => m.role !== 'owner' && m.user.status === 'active')
   }, [membersData?.data?.rows])
 
   const filteredMembers = useMemo(() => {
@@ -115,7 +120,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             <div data-md-checkbox-sub-container className="border rounded-lg max-h-[300px] overflow-y-auto">
               {eligibleMembers.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  No other members available. Add members to the tenant before transferring ownership.
+                  No other active members. Add an active member to the tenant before transferring ownership.
                 </div>
               )}
 
@@ -167,6 +172,20 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
               )}
             </div>
 
+            {requireReason && (
+              <div className="space-y-2">
+                <Label htmlFor="transfer-reason">
+                  Reason <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="transfer-reason"
+                  placeholder="Why root IT is reassigning this tenant's owner"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </div>
+            )}
+
             {selectedMember && (
               <p className="text-sm text-muted-foreground">
                 Ownership will be transferred to <strong>{selectedMember.user.fullname}</strong>
@@ -188,7 +207,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             type="button"
             variant="destructive"
             onClick={handleSubmit}
-            disabled={!selectedMemberId || isLoading}
+            disabled={!selectedMemberId || isLoading || (requireReason && !reason.trim())}
             className="gap-2"
           >
             {isLoading ? (

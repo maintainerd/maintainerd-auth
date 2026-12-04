@@ -330,9 +330,3 @@ func TestBeginMFALoginWebAuthn_Guards(t *testing.T) {
 		assert.Contains(t, err.Error(), "MFA method not allowed: webauthn")
 	})
 }
-
-func TestSetMFAFactorAuthenticator(t *testing.T) {
-	svc := &loginService{}
-	svc.SetMFAFactorAuthenticator(&mockMFAAuthenticator{})
-	assert.NotNil(t, svc.mfaAuthenticator)
-}

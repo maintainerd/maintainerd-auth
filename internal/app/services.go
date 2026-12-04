@@ -313,6 +313,29 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	tenantMemberSvc := tenant.NewTenantMemberService(r.tenantMemberRepo, newTenantUserReader(r.userRepo), r.tenantRepo, tenantUOW, eventSvc, newTenantUserProvisioner(userSvc))
 
+	tokenRevocationSvc := oauth.NewTokenRevocationService(r.tokenRevocationRepo)
+	loginSvc, err := authn.NewLoginService(authn.LoginServiceDeps{
+		DB:                   db,
+		ClientRepo:           newAuthnClientRepoAdapter(r.clientRepo),
+		Tenants:              tenantResolver,
+		UserRepo:             newAuthnUserRepoAdapter(r.userRepo),
+		UserTokenRepo:        newAuthnUserTokenRepoAdapter(r.userTokenRepo),
+		UserIdentityRepo:     newAuthnUserIdentityRepoAdapter(r.userIdentityRepo),
+		IdentityProviderRepo: newAuthnIDPRepoAdapter(r.idpRepo),
+		AuthEventService:     authEventSvc,
+		SessionService:       sessionSvc,
+		SecuritySettingRepo:  r.securitySettingRepo,
+		// Verifies the login MFA second step (acr=2).
+		MFAAuthenticator: mfaSvc,
+		JTIDenylist:      appCache,
+		LockoutRepo:      r.userLockoutRepo,
+		TokenRevoker:     tokenRevocationSvc,
+		Minter:           tokenMinter,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+
 	s := &svcs{
 		serviceService:      iam.NewServiceService(db, r.serviceRepo, r.apiRepo, r.servicePolicyRepo, r.policyRepo, authEventSvc),
 		apiService:          iam.NewAPIService(db, r.apiRepo, r.serviceRepo, eventSvc),
@@ -338,7 +361,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			// user_sessions row and sits outside the whole session layer.
 			authn.WithRegisterSessionService(sessionSvc),
 		),
-		loginService:             authn.NewLoginService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, sessionSvc, r.securitySettingRepo, tokenMinter, appCache),
+		loginService:             loginSvc,
 		sessionService:           sessionSvc,
 		profileService:           user.NewProfileService(db, r.profileRepo, r.userRepo, user.WithProfilePictureRepository(r.profilePictureRepo)),
 		profileRepo:              r.profileRepo,
@@ -412,15 +435,12 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		// db is what makes Rotate work: without it the service is JWKS-serving only
 		// and the operator-triggered rotation endpoint returns "no database handle".
 		keyRotationService:     oauth.NewKeyRotationService(r.signingKeyRepo, db),
-		tokenRevocationService: oauth.NewTokenRevocationService(r.tokenRevocationRepo),
+		tokenRevocationService: tokenRevocationSvc,
 		tokenRevocationRepo:    r.tokenRevocationRepo,
 		wifService:             federation.NewWorkloadIdentityFederationService(db, r.wifRepo, newFederationExchangeAuditor(r.tokenExchangeRepo), federationAudienceVerifier{db: db}, newClientPermissionResolver(db), tokenMinter),
-		dataErasureService:     user.NewDataErasureService(r.dataErasureRequestRepo, userSvc),
-		accountLinkService:     authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db)),
-	}
-	// The erasure service emails the subject of an admin-requested erasure (IDP-019).
-	if m, ok := s.dataErasureService.(interface{ SetMailer(*gorm.DB) }); ok {
-		m.SetMailer(db)
+		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
+		dataErasureService: user.NewDataErasureService(r.dataErasureRequestRepo, userSvc, db),
+		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db)),
 	}
 	// Wire the broker provider resolver so the oauth broker flow (idp_hint →
 	// upstream provider) can resolve provider authorize endpoints + client_ids
@@ -472,10 +492,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Role→policy attachment (IAM-008): attach/detach and the containment check.
 	iam.SetPolicyRoleAttachments(s.policyService, r.rolePolicyRepo)
 	iam.SetRolePolicyRepositories(s.roleService, r.policyRepo, r.rolePolicyRepo)
-	// Inject the MFA factor verifier so login can run the MFA second step (acr=2).
-	s.loginService.SetMFAFactorAuthenticator(mfaSvc)
-	s.loginService.SetUserLockoutRepository(r.userLockoutRepo)
-	s.loginService.SetTokenRevoker(s.tokenRevocationService)
 	// A password reset withdraws trusted-device MFA skips (AUN-018).
 	authn.SetResetTrustedDeviceRevoker(s.resetPasswordService, mfaSvc)
 	// A completed password reset unlocks the account (AUN-013).

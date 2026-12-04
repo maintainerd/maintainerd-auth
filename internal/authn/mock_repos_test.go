@@ -277,12 +277,6 @@ func (m *mockLoginService) BeginMFALoginWebAuthn(_ context.Context, challengeTok
 	return json.RawMessage(`{}`), nil
 }
 
-func (m *mockLoginService) SetMFAFactorAuthenticator(MFAFactorAuthenticator) {}
-
-func (m *mockLoginService) SetUserLockoutRepository(UserLockoutRepository) {}
-
-func (m *mockLoginService) SetTokenRevoker(AccessTokenRevoker) {}
-
 func (m *mockLoginService) MagicLinkMFAChallenge(context.Context, *User, *Client) (*LoginResponseDTO, error) {
 	return nil, nil
 }
@@ -433,3 +427,10 @@ func (m *mockAuthEventService) DeleteOlderThan(_ context.Context, _ time.Time) (
 	return 0, nil
 }
 func (m *mockAuthEventService) Shutdown() {}
+
+// mockAccessTokenRevoker records nothing; it satisfies AccessTokenRevoker.
+type mockAccessTokenRevoker struct{}
+
+func (mockAccessTokenRevoker) Revoke(context.Context, int64, string, string, string, time.Time, *int64, *int64) error {
+	return nil
+}

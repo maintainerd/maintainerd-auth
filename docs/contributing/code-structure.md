@@ -271,6 +271,12 @@ for existing code, not a mandate to rewrite working symbols all at once.
   every service and repository constructor returns its owner-side interface
   (`func NewTenantService(...) TenantService`), which is what the composition root
   and the test mocks are built around. Keep new constructors consistent with that.
+- **Inject through the constructor.** A constructor with more than five
+  dependencies takes a `<Thing>Deps` struct with named fields and returns an
+  error when a required one is nil (`authn.NewLoginService` is the reference).
+  A security control is never optional: tests pass a mock, not nil. No
+  post-construction `Set*` injection and no variadic "optional" dependencies;
+  `tests/arch/injection_test.go` ratchets the remaining ones.
 - **Use package-qualified names.** Since the package name already supplies domain
   context, `tenant.Service` is the stylistically preferred form for new code.
   However, many existing symbols use the stuttered form (`tenant.TenantService`)

@@ -37,7 +37,7 @@ func TestLoginPublic_ForcePasswordChange_IssuesResetTicket(t *testing.T) {
 	var created *UserToken
 	tokenRepo := &mockUserTokenRepo{createFn: func(tok *UserToken) (*UserToken, error) { created = tok; return tok, nil }}
 
-	svc := NewLoginService(gormDB, clientRepo, nil, userRepo, tokenRepo, identityRepo, idpRepo, &mockAuthEventService{}, nil, nil, platformjwt.Minter{})
+	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: tokenRepo, userIdentityRepo: identityRepo, identityProviderRepo: idpRepo, authEventService: &mockAuthEventService{}, minter: platformjwt.Minter{}}
 	resp, err := svc.LoginPublic(context.Background(), "force-change-ticket", password, strPtr("client-1"), nil)
 	require.NoError(t, err)
 
@@ -80,14 +80,17 @@ func TestLoginPublic_ForcePasswordChange_MFAUserGetsChallengeNotTicket(t *testin
 		t.Fatal("no reset ticket may be minted before MFA")
 		return nil, nil
 	}}
-	svc := NewLoginService(gormDB,
-		&mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
-		nil, &mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
-		tokenRepo,
-		&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
-		&mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
-		&mockAuthEventService{}, nil, nil, platformjwt.Minter{})
-	svc.(*loginService).SetMFAFactorAuthenticator(&mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }})
+	svc := &loginService{
+		db:                   gormDB,
+		clientRepo:           &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
+		userRepo:             &mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
+		userTokenRepo:        tokenRepo,
+		userIdentityRepo:     &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
+		identityProviderRepo: &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
+		authEventService:     &mockAuthEventService{},
+		minter:               platformjwt.Minter{},
+		mfaAuthenticator:     &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
+	}
 
 	resp, err := svc.LoginPublic(context.Background(), "force-change-mfa", password, strPtr("client-1"), nil)
 	require.NoError(t, err)
@@ -160,13 +163,15 @@ func TestIssuePasswordChangeSession(t *testing.T) {
 	initTestJWTKeysService(t)
 	userUUID := uuid.New()
 	newSvc := func(user *User) LoginService {
-		return NewLoginService(nil,
-			&mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return buildActiveClient(), nil }},
-			nil,
-			&mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
-			&mockUserTokenRepo{},
-			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-42"}, nil }},
-			&mockIdentityProviderRepo{}, &mockAuthEventService{}, nil, nil, platformjwt.Minter{})
+		return &loginService{
+			clientRepo:           &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return buildActiveClient(), nil }},
+			userRepo:             &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
+			userTokenRepo:        &mockUserTokenRepo{},
+			userIdentityRepo:     &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-42"}, nil }},
+			identityProviderRepo: &mockIdentityProviderRepo{},
+			authEventService:     &mockAuthEventService{},
+			minter:               platformjwt.Minter{},
+		}
 	}
 	active := func() *User {
 		return &User{UserID: 42, UserUUID: userUUID, TenantID: 1, Status: shared.StatusActive}

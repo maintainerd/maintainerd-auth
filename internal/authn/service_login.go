@@ -42,9 +42,6 @@ type LoginService interface {
 	GetUserByEmail(ctx context.Context, email string, tenantID int64) (*User, error)
 	Logout(ctx context.Context, accessToken string) error
 	ForgetTrustedDevice(ctx context.Context, token string)
-	SetMFAFactorAuthenticator(a MFAFactorAuthenticator)
-	SetUserLockoutRepository(r UserLockoutRepository)
-	SetTokenRevoker(r AccessTokenRevoker)
 	MagicLinkMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 	FederatedMFAChallenge(ctx context.Context, userID int64, clientUUID uuid.UUID, tenantID int64, identityProviderID int64, upstreamSID string) (*LoginResponseDTO, error)
 	IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error)
@@ -88,61 +85,81 @@ type loginService struct {
 	identityProviderRepo IdentityProviderRepository
 	authEventService     authevent.AuthEventService
 	sessionService       SessionService
-	securitySettingRepo  secpolicy.SecuritySettingRepository // nil → skip expiry check
-	mfaAuthenticator     MFAFactorAuthenticator              // nil → login MFA disabled
+	securitySettingRepo  secpolicy.SecuritySettingRepository
+	mfaAuthenticator     MFAFactorAuthenticator
 	jtiDenylist          cache.JTIDenylister
-	lockoutRepo          UserLockoutRepository // nil → lockout tracking disabled
-	tokenRevoker         AccessTokenRevoker    // nil → persistent revocation skipped
+	lockoutRepo          UserLockoutRepository
+	tokenRevoker         AccessTokenRevoker
 	minter               AccessTokenMinter
 }
 
-func NewLoginService(
-	db *gorm.DB,
-	clientRepo ClientRepository,
-	tenants TenantResolver,
-	userRepo UserRepository,
-	userTokenRepo UserTokenRepository,
-	userIdentityRepo UserIdentityRepository,
-	identityProviderRepo IdentityProviderRepository,
-	authEventService authevent.AuthEventService,
-	sessionService SessionService,
-	securitySettingRepo secpolicy.SecuritySettingRepository,
-	minter AccessTokenMinter,
-	jtiDenylist ...cache.JTIDenylister,
-) LoginService {
-	var denylist cache.JTIDenylister
-	if len(jtiDenylist) > 0 {
-		denylist = jtiDenylist[0]
+// LoginServiceDeps is everything the login service needs. Every collaborator
+// is required: lockout, login MFA, persistent revocation and the password
+// policy are security controls, so a missing one fails at boot instead of
+// switching the control off (ARC-012). DB is the one exception: the wiring
+// test builds the graph without a database.
+type LoginServiceDeps struct {
+	DB                   *gorm.DB
+	ClientRepo           ClientRepository
+	Tenants              TenantResolver
+	UserRepo             UserRepository
+	UserTokenRepo        UserTokenRepository
+	UserIdentityRepo     UserIdentityRepository
+	IdentityProviderRepo IdentityProviderRepository
+	AuthEventService     authevent.AuthEventService
+	SessionService       SessionService
+	SecuritySettingRepo  secpolicy.SecuritySettingRepository
+	MFAAuthenticator     MFAFactorAuthenticator
+	JTIDenylist          cache.JTIDenylister
+	LockoutRepo          UserLockoutRepository
+	TokenRevoker         AccessTokenRevoker
+	Minter               AccessTokenMinter
+}
+
+// NewLoginService builds the login service, or reports the first missing
+// dependency.
+func NewLoginService(d LoginServiceDeps) (LoginService, error) {
+	required := []struct {
+		name    string
+		missing bool
+	}{
+		{"ClientRepo", d.ClientRepo == nil},
+		{"Tenants", d.Tenants == nil},
+		{"UserRepo", d.UserRepo == nil},
+		{"UserTokenRepo", d.UserTokenRepo == nil},
+		{"UserIdentityRepo", d.UserIdentityRepo == nil},
+		{"IdentityProviderRepo", d.IdentityProviderRepo == nil},
+		{"AuthEventService", d.AuthEventService == nil},
+		{"SessionService", d.SessionService == nil},
+		{"SecuritySettingRepo", d.SecuritySettingRepo == nil},
+		{"MFAAuthenticator", d.MFAAuthenticator == nil},
+		{"JTIDenylist", d.JTIDenylist == nil},
+		{"LockoutRepo", d.LockoutRepo == nil},
+		{"TokenRevoker", d.TokenRevoker == nil},
+		{"Minter", d.Minter == nil},
+	}
+	for _, r := range required {
+		if r.missing {
+			return nil, fmt.Errorf("authn: NewLoginService: %s is required", r.name)
+		}
 	}
 	return &loginService{
-		db:                   db,
-		clientRepo:           clientRepo,
-		tenants:              tenants,
-		userRepo:             userRepo,
-		userTokenRepo:        userTokenRepo,
-		userIdentityRepo:     userIdentityRepo,
-		identityProviderRepo: identityProviderRepo,
-		authEventService:     authEventService,
-		sessionService:       sessionService,
-		securitySettingRepo:  securitySettingRepo,
-		jtiDenylist:          denylist,
-		minter:               minter,
-	}
-}
-
-// SetMFAFactorAuthenticator injects the MFA factor verifier used by the login
-// MFA second step. Optional dependency (separate setter so the constructor
-// signature and its many call sites stay unchanged); nil → login MFA disabled.
-func (s *loginService) SetMFAFactorAuthenticator(a MFAFactorAuthenticator) {
-	s.mfaAuthenticator = a
-}
-
-func (s *loginService) SetUserLockoutRepository(r UserLockoutRepository) {
-	s.lockoutRepo = r
-}
-
-func (s *loginService) SetTokenRevoker(r AccessTokenRevoker) {
-	s.tokenRevoker = r
+		db:                   d.DB,
+		clientRepo:           d.ClientRepo,
+		tenants:              d.Tenants,
+		userRepo:             d.UserRepo,
+		userTokenRepo:        d.UserTokenRepo,
+		userIdentityRepo:     d.UserIdentityRepo,
+		identityProviderRepo: d.IdentityProviderRepo,
+		authEventService:     d.AuthEventService,
+		sessionService:       d.SessionService,
+		securitySettingRepo:  d.SecuritySettingRepo,
+		mfaAuthenticator:     d.MFAAuthenticator,
+		jtiDenylist:          d.JTIDenylist,
+		lockoutRepo:          d.LockoutRepo,
+		tokenRevoker:         d.TokenRevoker,
+		minter:               d.Minter,
+	}, nil
 }
 
 // findLoginUser resolves the login subject within a single tenant. Lookups are

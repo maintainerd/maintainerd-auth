@@ -2122,8 +2122,9 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 	}
 
 	if !userHasTenantAccess(user, tenantID) {
+		// Answer like a missing user so another tenant's id is not confirmed (TST-013).
 		span.SetStatus(codes.Error, "tenant access denied")
-		return apperror.NewForbidden("access denied: user does not belong to your tenant")
+		return apperror.NewNotFound("user not found")
 	}
 	actor, err := s.userRepo.FindByUUID(actorUUID, "UserIdentities.Tenant")
 	if err != nil || actor == nil {

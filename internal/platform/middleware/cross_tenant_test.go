@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
@@ -107,6 +108,16 @@ func TestAuthorizeCrossTenant(t *testing.T) {
 			assert.Equal(t, tc.target != s.ActorTenant, s.CrossTenant)
 		})
 	}
+
+	// TST-013: a regular tenant naming another tenant gets the 404 a missing
+	// tenant gets, not a 403 that confirms it exists.
+	t.Run("a regular tenant naming another tenant gets not found", func(t *testing.T) {
+		_, err := AuthorizeCrossTenant(caller(ctA, nil, svc, allow, false), "tenant:update", ctB)
+		var notFound *apperror.NotFoundError
+		require.ErrorAs(t, err, &notFound)
+		// The same error tenantService.GetByUUID returns for a missing tenant.
+		assert.Equal(t, apperror.NewNotFound("tenant not found"), err)
+	})
 
 	t.Run("the PDP is asked as the service, else the user", func(t *testing.T) {
 		var asked []CrossTenantPrincipal

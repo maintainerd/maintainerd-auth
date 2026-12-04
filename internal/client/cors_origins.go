@@ -28,54 +28,13 @@ const corsOriginCacheTTL = 30 * time.Second
 const corsOriginMissRefreshInterval = time.Second
 
 // CORSOriginResolver answers whether an Origin is allowed for an active OAuth
-// client of an active tenant, anywhere in this deployment. An origin is allowed
-// when it is registered as a `cors_origin_uri`, or when it is the origin of one
-// of the client's `redirect_uri`s (any client type except m2m).
-//
-// Redirect URI origins count because a redirect URI is where this service sends
-// the authorization code, so its origin is by definition the origin the app runs
-// on and exchanges the code from (the Auth0 / Keycloak "+" model; setup's
-// EnsureConsoleClient derives the same way). Before, an operator who registered
-// only redirect URIs got a working authorize leg and a silently blocked token
-// exchange (TEN-012). `cors_origin_uri` stays as the list of EXTRA origins.
-// Legacy `origin_uri` ("Allowed Origins") rows are honoured as extra origins too:
-// the API no longer accepts that type (TEN-022), and existing rows must not stop
-// working or become silently inert.
-//
-// It exists because the client registry has always accepted a `cors_origin_uri`
-// URI type — it is in the table's CHECK constraint, write validation accepts it,
-// and the admin console lets an operator add one — but nothing ever read those
-// rows at request time. CORS was decided solely by the CORS_ALLOWED_ORIGINS env
-// var plus maintainerd's own console/identity hostnames, so a third-party SPA on
-// its own domain could complete the redirect leg of authorization-code + PKCE (a
-// top-level navigation, which CORS does not police) and then have its fetch() to
-// /oauth/token blocked by the browser. The authorization code was valid and the
-// exchange would have succeeded; the failure was entirely client-side and
-// invisible in server logs.
-//
-// THE LOOKUP IS DEPLOYMENT-WIDE, AND THAT IS SAFE ONLY BECAUSE THE CALLER DOES
-// NOT EMIT CREDENTIALS FOR IT. An earlier design scoped this per tenant, because
-// a match used to make the middleware send Access-Control-Allow-Credentials:
-// true — and a credentialed flat allow-list is a cross-tenant read primitive
-// (any tenant registering an origin could read another tenant's users' cookie
-// responses). That scoping keyed on the REQUEST HOST's tenant, which works on the
-// per-tenant frontend hosts but is impossible on the shared API host that serves
-// /oauth/token: a CORS preflight there carries neither a tenant host nor a
-// client_id, so there is nothing to scope by, and the lookup failed closed —
-// leaving the whole feature dead on the one host where the token exchange
-// happens.
-//
-// The resolution is not to scope harder but to drop credentials for registered
-// origins (see middleware.CORSMiddleware): the origin is reflected so a PKCE SPA
-// can read its own BEARER-authenticated responses, but no cookie is ever exposed,
-// so there is no cross-tenant primitive to prevent and no need to know the tenant
-// at request time. There is no credentialed tier for anyone. This is the
-// Google/Auth0 model: per-app authorized origins, honored on the shared token
-// host, bearer-only.
-//
-// The active-client / active-tenant filters in refresh() remain — a suspended
-// client or tenant must not keep a live origin — because that is a real control
-// independent of credentials.
+// client of an active tenant, anywhere in this deployment: a registered
+// `cors_origin_uri` (or legacy `origin_uri`), or the origin of one of the
+// client's redirect URIs (any type except m2m). The lookup is deployment-wide
+// because the shared token host has no tenant to scope by; that is safe only
+// because the middleware never sends credentials for these origins, so no
+// cookie is exposed across tenants. Suspended clients and tenants drop out.
+// See docs/adr/0002-cors-origins-from-client-registrations-bearer-only.md.
 type CORSOriginResolver struct {
 	db *gorm.DB
 

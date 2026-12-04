@@ -9,34 +9,12 @@ import (
 )
 
 // SameRegistrableDomain reports whether two hosts belong to the same
-// registrable domain (eTLD+1) — the unit a browser uses to decide whether a
-// cookie may be shared.
-//
-// It answers "would the browser treat these as the same site?", which is why
-// comparison is on eTLD+1 and not on an exact host match: console.example.com
-// and api.example.com genuinely are the same site and genuinely do share
-// cookies, while example.com.evil.net does not, despite the prefix.
-//
-// Both arguments may be bare hosts or full URLs; scheme, port, path, userinfo,
-// case and a trailing dot are all normalized away before comparison, because
-// none of them affect which site a cookie belongs to and every one of them has
-// been a source of comparison bugs.
-//
-// It is deliberately strict about what it will call "the same":
-//
-//   - An empty or unparseable host on either side is never a match. This
-//     function gates a privilege boundary, so "I could not tell" must mean no.
-//   - An IP address is compared literally. Public-suffix logic is meaningless
-//     for an IP, and treating 10.0.0.1 and 10.0.0.2 as one site because they
-//     share "10.0.0" would be badly wrong.
-//   - A host that IS a public suffix (a bare "com", or "local") has no
-//     registrable domain and matches nothing, so a misconfiguration cannot
-//     accidentally make every .com client first-party.
-//
-// publicsuffix.EffectiveTLDPlusOne handles the multi-label suffixes an
-// eyeballed "last two labels" rule gets wrong — co.uk, com.au, github.io —
-// where that shortcut would make two unrelated tenants on foo.co.uk and
-// bar.co.uk look like one site.
+// registrable domain (eTLD+1): would the browser share a cookie between them?
+// Hosts or full URLs are accepted; scheme, port, path, userinfo, case and a
+// trailing dot are ignored. It gates a privilege boundary, so it fails closed:
+// an empty or unparseable host, a bare public suffix, or a differing IP literal
+// never matches, and multi-label suffixes (co.uk, github.io) come from the
+// public suffix list. See docs/adr/0001-first-party-clients-by-registrable-domain.md.
 func SameRegistrableDomain(a string, b string) bool {
 	hostA := registrableDomain(a)
 	if hostA == "" {

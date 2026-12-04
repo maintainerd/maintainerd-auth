@@ -63,25 +63,14 @@ func NewMFAHandler(mfaSvc MFAService, webAuthnSvc WebAuthnService) *MFAHandler {
 	return &MFAHandler{mfaSvc: mfaSvc, webAuthnSvc: webAuthnSvc}
 }
 
-// RequireFreshStepUp gates a user's *own* destructive MFA self-service actions
-// (download/delete a passkey, regenerate backup codes, disable TOTP/SMS/email
-// OTP, self-reset every factor). It demands that THIS CALLER has completed a
-// step-up: acr=2 within the tenant's step-up freshness window.
-//
-// It replaces a guard that also passed the request when the ACCOUNT merely had
-// some factor enrolled. That conflated "this account owns a second factor" with
-// "the caller in front of us just proved possession of one", so a single stolen
-// acr=1 session cookie was enough to POST /mfa/reset (wiping TOTP, passkeys,
-// SMS, email OTP and backup codes) or to mint ten fresh backup codes from
-// /mfa/backup-codes/regenerate — MFA permanently defeated from a single-factor
-// foothold. Enrollment routes take RequireStepUpForNewFactor instead — the same
-// demand, but skipped while the account holds no factor, so a user with nothing
-// enrolled can still bootstrap their first one. A user whose sole factor has
-// since been disallowed by tenant policy (and so cannot step up) is recovered by
-// an admin via /mfa/admin/users/{user_uuid}/reset.
-//
-// It must run after JWTAuthMiddleware and UserContextMiddleware so both the
-// claims and the user context are present.
+// RequireFreshStepUp gates a user's own destructive MFA self-service actions
+// (download/delete a passkey, regenerate backup codes, disable a factor,
+// self-reset): THIS caller must have stepped up (acr=2 within the tenant's
+// freshness window). Owning a factor is not enough; otherwise one stolen acr=1
+// session could wipe every factor. Enrollment uses RequireStepUpForNewFactor,
+// which lets a factor-less account bootstrap its first one; a user whose only
+// factor tenant policy disallowed is recovered by an admin reset.
+// Runs after JWTAuthMiddleware and UserContextMiddleware.
 func (h *MFAHandler) RequireFreshStepUp(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user := middleware.AuthFromRequest(r).User
@@ -97,30 +86,14 @@ func (h *MFAHandler) RequireFreshStepUp(next http.Handler) http.Handler {
 	})
 }
 
-// RequireStepUpForNewFactor gates ENROLLING an MFA factor (TOTP, passkey, SMS,
-// email OTP) on the caller having already stepped up — but only once the
-// account holds at least one factor.
-//
-// Adding a factor is a credential-granting write, not a read: enrollment used to
-// need nothing but "account:mfa:enroll:self", which every registered user holds.
-// A hijacked acr=1 session could therefore enrol the ATTACKER's own authenticator
-// on the victim's account, POST /mfa/step-up/verify with it to reach acr=2, and
-// from there walk straight through every step-up gate on the account —
-// /mfa/reset, backup-code regeneration, email/password change. The destructive
-// siblings were already guarded; leaving the additive side open handed an
-// attacker the key to the same doors.
-//
-// The gate is conditional on purpose. An account with NO factor cannot step up,
-// so its FIRST enrollment must be reachable from an acr=1 session or nobody
-// could ever turn MFA on. A user who has lost their only factor is recovered by
-// an admin via /mfa/admin/users/{user_uuid}/reset, exactly as for the
-// destructive routes.
-//
-// A failure to determine the account's MFA state fails CLOSED with 503: an
-// unreadable enrollment state is not proof the account is unprotected.
-//
-// It must run after JWTAuthMiddleware and UserContextMiddleware so both the
-// claims and the user context are present.
+// RequireStepUpForNewFactor gates ENROLLING a factor (TOTP, passkey, SMS, email
+// OTP) on a step-up once the account holds at least one factor. Enrolling is a
+// credential-granting write: without the gate a hijacked acr=1 session could
+// enrol the attacker's authenticator, step up with it, and pass every other
+// step-up gate. An account with no factor cannot step up, so its first
+// enrollment stays open; lost-factor recovery is the admin reset. An unreadable
+// MFA state fails closed with 503. Runs after JWTAuthMiddleware and
+// UserContextMiddleware.
 func (h *MFAHandler) RequireStepUpForNewFactor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user := middleware.AuthFromRequest(r).User

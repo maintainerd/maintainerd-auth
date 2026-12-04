@@ -182,15 +182,14 @@ func initHandlers(application *Application) *handlers {
 	h.account.SetAuditLogger(al)
 	h.invite.SetAuditLogger(al)
 	h.dataErasure.SetAuditLogger(al)
-	// Granting a keyless-auth trust rule is at least as audit-worthy as using one;
-	// this handler was the only write-path handler missing from this block.
+	// Granting a keyless-auth trust rule is at least as audit-worthy as using one.
 	h.wif.SetAuditLogger(al)
 	// Admin MFA resets of another user (PLT-013).
 	h.mfa.SetAuditLogger(al)
 
-	// Wire resource-side DPoP enforcement (RFC 9449 §7.1). Tokens were already
-	// issued with a cnf.jkt binding, but nothing verified it: a bound token was
-	// accepted as a plain Bearer token, so the binding protected nothing.
+	// Resource-side DPoP enforcement (RFC 9449 §7.1): a token issued with a
+	// cnf.jkt binding is refused without a matching proof, or the binding would
+	// protect nothing.
 	middleware.ConfigureDPoPBinding(
 		func(ctx context.Context, proof, method, requestURL, accessToken, cnfJKT string) error {
 			_, err := dpop.ValidateResourceRequest(ctx, proof, method, requestURL, accessToken, cnfJKT, application.Cache)

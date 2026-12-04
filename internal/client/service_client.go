@@ -221,14 +221,9 @@ const (
 )
 
 // generateUniqueClientIdentifier mints an OAuth client_id that no client — active,
-// inactive or soft-deleted — already holds.
-//
-// Generation was unchecked, and `identifier` is what every token and authorize
-// request resolves a client by, with a global UNIQUE index behind it
-// (uq_clients_identifier). An unchecked collision therefore surfaced as a raw
-// constraint violation (a 500 on client creation) instead of a retry. Soft-deleted
-// rows are included because the index counts only live rows but a resurrected row
-// would collide, and because reusing a retired client_id would silently re-point
+// inactive or soft-deleted — already holds, retrying on a collision instead of
+// failing on uq_clients_identifier. Soft-deleted rows count because a
+// resurrected row would collide and a reused client_id would silently re-point
 // anything still holding it.
 func generateUniqueClientIdentifier(ctx context.Context, repo ClientRepository) (string, error) {
 	for attempt := 0; attempt < clientIdentifierAttempts; attempt++ {

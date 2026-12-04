@@ -27,6 +27,10 @@ const (
 	clientJWKSTimeout  = 5 * time.Second
 )
 
+// clientJWKSLookupIPAddr is the DNS lookup of every jwks_uri dial; a var so
+// tests can play a rebinding or multi-answer resolver (TST-006).
+var clientJWKSLookupIPAddr = net.DefaultResolver.LookupIPAddr
+
 type cachedClientJWKS struct {
 	raw       []byte
 	expiresAt time.Time
@@ -47,7 +51,7 @@ func clientJWKSResolveAndValidate(ctx context.Context, network, addr string) (ne
 	if err != nil {
 		return nil, fmt.Errorf("jwks_uri transport: invalid dial address")
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	ips, err := clientJWKSLookupIPAddr(ctx, host)
 	if err != nil {
 		return nil, fmt.Errorf("jwks_uri transport: host resolution failed")
 	}

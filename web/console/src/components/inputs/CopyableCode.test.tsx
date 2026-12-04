@@ -53,7 +53,7 @@ describe("CopyableCode", () => {
     const onRowClick = vi.fn()
 
     const { unmount } = renderWithProviders(
-      <div onClick={onRowClick}>
+      <div role="presentation" onClick={onRowClick}>
         <CopyableCode value="v" label="Value" stopPropagation />
       </div>,
     )
@@ -62,7 +62,7 @@ describe("CopyableCode", () => {
     unmount()
 
     renderWithProviders(
-      <div onClick={onRowClick}>
+      <div role="presentation" onClick={onRowClick}>
         <CopyableCode value="v" label="Value" />
       </div>,
     )

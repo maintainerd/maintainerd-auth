@@ -100,7 +100,7 @@ vi.mock("@/components/dialog", () => ({
     <div data-testid="delete-dialog" style={{ display: open ? "block" : "none" }}>
       {open && (
         <div role="dialog">
-          <input role="textbox" disabled={isDeleting} />
+          <input disabled={isDeleting} />
           <button onClick={() => onOpenChange(false)} disabled={isDeleting}>
             Cancel
           </button>

@@ -3,7 +3,7 @@ import type { FieldErrors, FieldValues } from "react-hook-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 /** How many fields carry an error in a react-hook-form error tree (nested and array fields too). */
-export function countFieldErrors(errors: object): number {
+function countFieldErrors(errors: object): number {
   let count = 0
   for (const [key, node] of Object.entries(errors)) {
     if (key === "ref" || !node || typeof node !== "object") continue

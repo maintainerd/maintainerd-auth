@@ -93,7 +93,9 @@ export function DataTable<TData>({
                   "relative block p-4 pr-14 md:static md:table-row md:p-0 md:pr-0",
                   onRowClick && "cursor-pointer",
                 )}
-                role={onRowClick ? "button" : undefined}
+                // Stays a table row (no role="button"): a button may not hold the
+                // row's own menu trigger, and cells must keep their table
+                // semantics (UIX-017). Focus + Enter/Space still open it.
                 tabIndex={onRowClick ? 0 : undefined}
                 onClick={
                   onRowClick

@@ -1,7 +1,6 @@
 package seeder
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"time"
@@ -33,363 +32,6 @@ type Branding struct {
 }
 
 func (Branding) TableName() string { return "branding" }
-
-// Three system themes are seeded. They are is_system (undeletable); default is
-// the active tenant baseline, while light and dark are switchable presets. The
-// metadata includes both core palette tokens and component-level design tokens;
-// the hardcoded app design remains the fallback when no custom theme metadata is
-// applied.
-var (
-	//lint:ignore U1000 pre-existing; unused seeder var
-	defaultBrandingMetadata = mustBrandingMetadata(themePalette{
-		Primary:             "#2563eb",
-		PrimaryHover:        "#1d4ed8",
-		Secondary:           "#eef1f5",
-		Accent:              "#e9edf3",
-		AppBackground:       "#f6f7f9",
-		TopPanelBackground:  "#0f172a",
-		TopPanelBorder:      "#1e293b",
-		TopPanelText:        "#ffffff",
-		AuthPageBackground:  "#f6f7f9",
-		AuthFormBg:          "#ffffff",
-		AuthFormBorder:      "#dce1e8",
-		AuthFormText:        "#1f252e",
-		AuthFormShadow:      "0 1px 2px rgba(15,23,42,0.04), 0 16px 40px -20px rgba(15,23,42,0.25)",
-		AuthVisualBg:        "#2563eb",
-		AuthVisualText:      "#ffffff",
-		AuthVisualOverlay:   "#0f172a",
-		AuthDecorativeLight: "#ffffff",
-		AuthDecorativeDark:  "#000000",
-		AuthProgressBg:      "#ffffff",
-		AuthSecurityBg:      "#ffffff",
-		SidePanelBackground: "#f6f7f9",
-		SidePanelBorder:     "#cfd6e0",
-		SideSectionText:     "#667085",
-		SideItemIcon:        "#647084",
-		SideItemIconHover:   "#2d3748",
-		SideItemActiveIcon:  "#2563eb",
-		SideItemHoverText:   "#111827",
-		SideChevron:         "#7b8797",
-		CardBackground:      "#ffffff",
-		TextPrimary:         "#1f252e",
-		TextMuted:           "#647084",
-		Border:              "#dce1e8",
-		InputBorder:         "#d1d8e2",
-		TopControlBg:        "rgba(255,255,255,0.05)",
-		TopControlHover:     "rgba(255,255,255,0.10)",
-		TopControlBorder:    "transparent",
-		TopControlText:      "#cbd5e1",
-		TopDropdownBg:       "rgba(255,255,255,0.05)",
-		TopDropdownHover:    "rgba(255,255,255,0.10)",
-		TopDropdownBorder:   "#334155",
-		TopDropdownText:     "#cbd5e1",
-		TopProfileBg:        "rgba(255,255,255,0.05)",
-		TopProfileHover:     "rgba(255,255,255,0.10)",
-		TopProfileText:      "#ffffff",
-		SwitchThumbColor:    "#f6f7f9",
-		SideItemText:        "#475569",
-		SideItemHover:       "#edf1f6",
-		SideItemActiveBg:    "#e4eaf2",
-		SideItemActiveText:  "#111827",
-		SideSubItemText:     "#5b677a",
-	})
-	lightBrandingMetadata = mustBrandingMetadata(themePalette{
-		Primary:             "#2563eb",
-		PrimaryHover:        "#1d4ed8",
-		Secondary:           "#eef1f5",
-		Accent:              "#e9edf3",
-		AppBackground:       "#f8fafc",
-		TopPanelBackground:  "#ffffff",
-		TopPanelBorder:      "#e2e8f0",
-		TopPanelText:        "#0f172a",
-		AuthPageBackground:  "#f8fafc",
-		AuthFormBg:          "#ffffff",
-		AuthFormBorder:      "#e2e8f0",
-		AuthFormText:        "#0f172a",
-		AuthFormShadow:      "0 1px 2px rgba(15,23,42,0.04), 0 16px 40px -20px rgba(15,23,42,0.22)",
-		AuthVisualBg:        "#2563eb",
-		AuthVisualText:      "#ffffff",
-		AuthVisualOverlay:   "#0f172a",
-		AuthDecorativeLight: "#ffffff",
-		AuthDecorativeDark:  "#000000",
-		AuthProgressBg:      "#ffffff",
-		AuthSecurityBg:      "#ffffff",
-		SidePanelBackground: "#f6f7f9",
-		SidePanelBorder:     "#e2e8f0",
-		SideSectionText:     "#667085",
-		SideItemIcon:        "#647084",
-		SideItemIconHover:   "#2d3748",
-		SideItemActiveIcon:  "#2563eb",
-		SideItemHoverText:   "#111827",
-		SideChevron:         "#7b8797",
-		CardBackground:      "#ffffff",
-		TextPrimary:         "#0f172a",
-		TextMuted:           "#64748b",
-		Border:              "#e2e8f0",
-		InputBorder:         "#cbd5e1",
-		TopControlBg:        "rgba(15,23,42,0.04)",
-		TopControlHover:     "rgba(15,23,42,0.08)",
-		TopControlBorder:    "transparent",
-		TopControlText:      "#334155",
-		TopDropdownBg:       "rgba(15,23,42,0.04)",
-		TopDropdownHover:    "rgba(15,23,42,0.08)",
-		TopDropdownBorder:   "#e2e8f0",
-		TopDropdownText:     "#334155",
-		TopProfileBg:        "rgba(15,23,42,0.04)",
-		TopProfileHover:     "rgba(15,23,42,0.08)",
-		TopProfileText:      "#0f172a",
-		SwitchThumbColor:    "#f8fafc",
-		SideItemText:        "#475569",
-		SideItemHover:       "#edf1f6",
-		SideItemActiveBg:    "#e4eaf2",
-		SideItemActiveText:  "#111827",
-		SideSubItemText:     "#5b677a",
-	})
-	darkBrandingMetadata = mustBrandingMetadata(themePalette{
-		Primary:             "#3b82f6",
-		PrimaryHover:        "#2563eb",
-		Secondary:           "#1f2937",
-		Accent:              "#1f2a3a",
-		AppBackground:       "#0d1117",
-		TopPanelBackground:  "#111827",
-		TopPanelBorder:      "#1f2937",
-		TopPanelText:        "#ffffff",
-		AuthPageBackground:  "#0d1117",
-		AuthFormBg:          "#171e2c",
-		AuthFormBorder:      "#1f2937",
-		AuthFormText:        "#f1f5f9",
-		AuthFormShadow:      "0 1px 2px rgba(0,0,0,0.18), 0 18px 48px -24px rgba(0,0,0,0.72)",
-		AuthVisualBg:        "#111827",
-		AuthVisualText:      "#f1f5f9",
-		AuthVisualOverlay:   "#020617",
-		AuthDecorativeLight: "#233149",
-		AuthDecorativeDark:  "#050914",
-		AuthProgressBg:      "#171e2c",
-		AuthSecurityBg:      "#171e2c",
-		SidePanelBackground: "#111827",
-		SidePanelBorder:     "#1f2937",
-		SideSectionText:     "#94a3b8",
-		SideItemIcon:        "#94a3b8",
-		SideItemIconHover:   "#e2e8f0",
-		SideItemActiveIcon:  "#3b82f6",
-		SideItemHoverText:   "#f8fafc",
-		SideChevron:         "#94a3b8",
-		CardBackground:      "#171e2c",
-		TextPrimary:         "#f1f5f9",
-		TextMuted:           "#94a3b8",
-		Border:              "#1f2937",
-		InputBorder:         "#334155",
-		TopControlBg:        "rgba(255,255,255,0.05)",
-		TopControlHover:     "rgba(255,255,255,0.10)",
-		TopControlBorder:    "transparent",
-		TopControlText:      "#cbd5e1",
-		TopDropdownBg:       "rgba(255,255,255,0.05)",
-		TopDropdownHover:    "rgba(255,255,255,0.10)",
-		TopDropdownBorder:   "#334155",
-		TopDropdownText:     "#cbd5e1",
-		TopProfileBg:        "rgba(255,255,255,0.05)",
-		TopProfileHover:     "rgba(255,255,255,0.10)",
-		TopProfileText:      "#ffffff",
-		SwitchThumbColor:    "#cbd5e1",
-		SideItemText:        "#cbd5e1",
-		SideItemHover:       "#172033",
-		SideItemActiveBg:    "#1f2a3a",
-		SideItemActiveText:  "#f8fafc",
-		SideSubItemText:     "#cbd5e1",
-	})
-)
-
-type themePalette struct {
-	Primary             string
-	PrimaryHover        string
-	Secondary           string
-	Accent              string
-	AppBackground       string
-	TopPanelBackground  string
-	TopPanelBorder      string
-	TopPanelText        string
-	AuthPageBackground  string
-	AuthFormBg          string
-	AuthFormBorder      string
-	AuthFormText        string
-	AuthFormShadow      string
-	AuthVisualBg        string
-	AuthVisualText      string
-	AuthVisualOverlay   string
-	AuthDecorativeLight string
-	AuthDecorativeDark  string
-	AuthProgressBg      string
-	AuthSecurityBg      string
-	SidePanelBackground string
-	SidePanelBorder     string
-	SideSectionText     string
-	SideItemIcon        string
-	SideItemIconHover   string
-	SideItemActiveIcon  string
-	SideItemHoverText   string
-	SideChevron         string
-	CardBackground      string
-	TextPrimary         string
-	TextMuted           string
-	Border              string
-	InputBorder         string
-	TopControlBg        string
-	TopControlHover     string
-	TopControlBorder    string
-	TopControlText      string
-	TopDropdownBg       string
-	TopDropdownHover    string
-	TopDropdownBorder   string
-	TopDropdownText     string
-	TopProfileBg        string
-	TopProfileHover     string
-	TopProfileText      string
-	SwitchThumbColor    string
-	SideItemText        string
-	SideItemHover       string
-	SideItemActiveBg    string
-	SideItemActiveText  string
-	SideSubItemText     string
-}
-
-func mustBrandingMetadata(p themePalette) string {
-	payload := map[string]any{
-		// Branding preferences (no dedicated columns — metadata owns them).
-		"layout":                   "centered",
-		"logo_label":               "Maintainerd-Auth",
-		"logo_detail":              "Identity and Access Management",
-		"show_logo_label":          true,
-		"identity_logo_label":      "Maintainerd",
-		"identity_show_logo_label": true,
-		"login_form_logo_detail":   "Open-source Cloud Platform",
-		// Brand sits above the card by default, so the logo reads as the page's
-		// identity rather than as a row inside the form.
-		"login_form_logo_placement": "above-form",
-		"colors": map[string]string{
-			"primary":                     p.Primary,
-			"secondary":                   p.Secondary,
-			"accent":                      p.Accent,
-			"appBackground":               p.AppBackground,
-			"topPanelBackground":          p.TopPanelBackground,
-			"topPanelBorder":              p.TopPanelBorder,
-			"topPanelText":                p.TopPanelText,
-			"authPageBackground":          p.AuthPageBackground,
-			"authFormPanelBackground":     p.AuthFormBg,
-			"authFormPanelBorder":         p.AuthFormBorder,
-			"authFormPanelText":           p.AuthFormText,
-			"authVisualPanelBackground":   p.AuthVisualBg,
-			"authVisualPanelText":         p.AuthVisualText,
-			"authVisualPanelOverlay":      p.AuthVisualOverlay,
-			"authDecorativeLight":         p.AuthDecorativeLight,
-			"authDecorativeDark":          p.AuthDecorativeDark,
-			"authProgressPanelBackground": p.AuthProgressBg,
-			"authSecurityPanelBackground": p.AuthSecurityBg,
-			"sidePanelBackground":         p.SidePanelBackground,
-			"sidePanelBorder":             p.SidePanelBorder,
-			"sidePanelSectionText":        p.SideSectionText,
-			"sidePanelItemIcon":           p.SideItemIcon,
-			"sidePanelItemIconHover":      p.SideItemIconHover,
-			"sidePanelItemActiveIcon":     p.SideItemActiveIcon,
-			"sidePanelItemHoverText":      p.SideItemHoverText,
-			"sidePanelChevron":            p.SideChevron,
-			"cardBackground":              p.CardBackground,
-			"textPrimary":                 p.TextPrimary,
-			"textMuted":                   p.TextMuted,
-			"border":                      p.Border,
-		},
-		"font": map[string]string{
-			"family": "Inter, system-ui, sans-serif",
-		},
-		"effects": map[string]string{
-			"authFormPanelShadow": p.AuthFormShadow,
-		},
-		"components": map[string]any{
-			"topPanelControl":         componentTheme(p.TopControlBg, p.TopControlHover, p.TopControlBorder, "0px", "3px", p.TopControlText, "md"),
-			"topPanelDropdownTrigger": componentTheme(p.TopDropdownBg, p.TopDropdownHover, p.TopDropdownBorder, "1px", "3px", p.TopDropdownText, "md"),
-			"topPanelProfileTrigger":  componentTheme(p.TopProfileBg, p.TopProfileHover, "transparent", "0px", "3px", p.TopProfileText, "md"),
-			"topPanelCreateButton":    componentTheme(p.Primary, p.PrimaryHover, "transparent", "0px", "3px", "#ffffff", "md"),
-			"sidePanelSectionLabel":   componentTheme("transparent", "transparent", "transparent", "0px", "3px", p.SideSectionText, "sm"),
-			"sidePanelItem":           componentTheme("transparent", p.SideItemHover, "transparent", "0px", "3px", p.SideItemText, "md"),
-			"sidePanelItemActive":     componentTheme(p.SideItemActiveBg, p.SideItemActiveBg, "transparent", "0px", "3px", p.SideItemActiveText, "md"),
-			"sidePanelSubItem":        componentTheme("transparent", p.SideItemHover, "transparent", "0px", "3px", p.SideSubItemText, "md"),
-			"sidePanelSubItemActive":  componentTheme(p.SideItemActiveBg, p.SideItemActiveBg, "transparent", "0px", "3px", p.SideItemActiveText, "md"),
-			"primaryButton":           componentTheme(p.Primary, p.PrimaryHover, "transparent", "0px", "3px", "#ffffff", "md"),
-			"secondaryButton":         componentTheme(p.Secondary, p.Accent, "transparent", "0px", "3px", p.TextPrimary, "md"),
-			"outlineButton":           componentTheme(p.CardBackground, p.Accent, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
-			"destructiveButton": componentTheme(
-				"#dc2626",
-				"#b91c1c",
-				"transparent",
-				"0px",
-				"3px",
-				"#ffffff",
-				"md",
-			),
-			"ghostButton":          componentTheme("transparent", p.Accent, "transparent", "0px", "3px", p.TextPrimary, "md"),
-			"tableContainer":       componentTheme(p.CardBackground, p.CardBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"tableHeader":          componentTheme(p.AppBackground, p.AppBackground, p.Border, "1px", "0px", p.TextPrimary, "md"),
-			"tableRow":             componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "0px", p.TextPrimary, "md"),
-			"tableCell":            componentTheme("transparent", "transparent", "transparent", "0px", "0px", p.TextPrimary, "md"),
-			"iconContainer":        componentTheme(p.Secondary, p.Accent, "transparent", "0px", "3px", p.TextMuted, "md"),
-			"listingItem":          componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"listingItemIcon":      componentTheme(p.Secondary, p.Accent, "transparent", "0px", "3px", p.TextMuted, "md"),
-			"listingItemMeta":      componentTheme("transparent", "transparent", "transparent", "0px", "0px", p.TextMuted, "sm"),
-			"listingSubContainer":  componentTheme(p.AppBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"optionCard":           componentTheme(p.CardBackground, p.Accent, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"card":                 componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"alert":                componentTheme(p.CardBackground, p.CardBackground, p.Border, "1px", "0.5rem", p.TextPrimary, "md"),
-			"input":                componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
-			"textarea":             componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
-			"datePicker":           componentTheme(p.CardBackground, p.AppBackground, p.InputBorder, "1px", "3px", p.TextPrimary, "md"),
-			"switch":               switchTheme(p.Primary, p.PrimaryHover, p.InputBorder, p.SwitchThumbColor, "transparent", "0px", "999px", "#ffffff", "md"),
-			"switchSubContainer":   componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"checkboxSubContainer": componentTheme(p.CardBackground, p.AppBackground, p.Border, "1px", "3px", p.TextPrimary, "md"),
-			"badges":               badgeThemes(p.AppBackground, p.AppBackground, p.Border, p.TextPrimary),
-		},
-	}
-
-	data, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
-		panic(err)
-	}
-	return string(data)
-}
-
-func componentTheme(background, hoverColor, borderColor, borderThickness, borderRadius, textColor, size string) map[string]string {
-	return map[string]string{
-		"background":      background,
-		"hoverColor":      hoverColor,
-		"borderColor":     borderColor,
-		"borderThickness": borderThickness,
-		"borderRadius":    borderRadius,
-		"textColor":       textColor,
-		"size":            size,
-	}
-}
-
-func switchTheme(background, hoverColor, uncheckedBackground, thumbColor, borderColor, borderThickness, borderRadius, textColor, size string) map[string]string {
-	theme := componentTheme(background, hoverColor, borderColor, borderThickness, borderRadius, textColor, size)
-	theme["uncheckedBackground"] = uncheckedBackground
-	theme["thumbColor"] = thumbColor
-	return theme
-}
-
-func badgeThemes(background, hoverColor, borderColor, textColor string) map[string]any {
-	dots := map[string]string{
-		"positive":    "#00bc7d",
-		"in-progress": "#f0b100",
-		"neutral":     "#647084",
-		"negative":    "#fb2c36",
-	}
-
-	out := make(map[string]any, len(dots))
-	for group, dot := range dots {
-		theme := componentTheme(background, hoverColor, borderColor, "1px", "3px", textColor, "sm")
-		theme["dotColor"] = dot
-		out[group] = theme
-	}
-	return out
-}
 
 type systemBrandingTheme struct {
 	name     string
@@ -439,9 +81,56 @@ func SystemBrandingThemeDefaults() []SystemBrandingThemeDefault {
 
 func legacySystemBrandingThemes() []legacySystemBrandingTheme {
 	return []legacySystemBrandingTheme{
-		{name: "maintainerd-light", replacementName: "light", metadata: lightBrandingMetadata},
-		{name: "maintainerd-dark", replacementName: "dark", metadata: darkBrandingMetadata},
+		{name: "maintainerd-light", replacementName: "light", metadata: systemBrandingMetadata("light")},
+		{name: "maintainerd-dark", replacementName: "dark", metadata: systemBrandingMetadata("dark")},
 	}
+}
+
+// systemBrandingMetadata is the current shared default for a system theme name;
+// shared.SystemBrandingThemeDefaults is the only palette definition (UIX-211).
+func systemBrandingMetadata(name string) string {
+	for _, theme := range shared.SystemBrandingThemeDefaults() {
+		if theme.Name == name {
+			return theme.Metadata
+		}
+	}
+	return ""
+}
+
+// RefreshSystemBranding moves every tenant's unedited system themes to the
+// current defaults. A system theme an admin edited, and every tenant-created
+// theme, is left byte-identical (see shared.OutdatedSystemBrandingDefault).
+// It is idempotent and runs at startup, so a palette change reaches existing
+// tenants, not only new ones.
+func RefreshSystemBranding(db *gorm.DB) error {
+	var rows []Branding
+	if err := db.Where("is_system = ? AND name IN ?", true, []string{"default", "light", "dark"}).Find(&rows).Error; err != nil {
+		return err
+	}
+	refreshed := 0
+	for i := range rows {
+		ok, err := refreshSystemBrandingRow(db, &rows[i])
+		if err != nil {
+			return err
+		}
+		if ok {
+			refreshed++
+		}
+	}
+	slog.Info("System branding refresh", "refreshed", refreshed, "kept", len(rows)-refreshed)
+	return nil
+}
+
+func refreshSystemBrandingRow(db *gorm.DB, row *Branding) (bool, error) {
+	current, ok := shared.OutdatedSystemBrandingDefault(row.Name, row.Metadata)
+	if !row.IsSystem || !ok {
+		return false, nil
+	}
+	if err := db.Model(row).Update("metadata", datatypes.JSON([]byte(current))).Error; err != nil {
+		return false, err
+	}
+	slog.Info("Refreshed unedited system branding to the current default", "tenant_id", row.TenantID, "name", row.Name)
+	return true, nil
 }
 
 func SeedBranding(db *gorm.DB, tenantID int64) error {
@@ -461,6 +150,9 @@ func SeedBranding(db *gorm.DB, tenantID int64) error {
 		var existing Branding
 		err := db.Where("tenant_id = ? AND name = ?", tenantID, t.name).First(&existing).Error
 		if err == nil {
+			if _, err := refreshSystemBrandingRow(db, &existing); err != nil {
+				return err
+			}
 			if t.active && !hasActive && !existing.IsActive {
 				if err := db.Model(&existing).Update("is_active", true).Error; err != nil {
 					return err

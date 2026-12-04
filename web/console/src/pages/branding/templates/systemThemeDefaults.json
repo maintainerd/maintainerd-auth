@@ -1,0 +1,1178 @@
+{
+  "dark": {
+    "colors": {
+      "accent": "#262c34",
+      "appBackground": "#0d1117",
+      "authDecorativeDark": "#050914",
+      "authDecorativeLight": "#233149",
+      "authFormPanelBackground": "#151a21",
+      "authFormPanelBorder": "#2e333b",
+      "authFormPanelText": "#edf0f4",
+      "authPageBackground": "#0d1117",
+      "authProgressPanelBackground": "#151a21",
+      "authSecurityPanelBackground": "#151a21",
+      "authVisualPanelBackground": "#111827",
+      "authVisualPanelOverlay": "#020617",
+      "authVisualPanelText": "#f1f5f9",
+      "border": "#2e333b",
+      "cardBackground": "#151a21",
+      "primary": "#77a4f6",
+      "secondary": "#22272e",
+      "sidePanelBackground": "#0d1117",
+      "sidePanelBorder": "#3b4048",
+      "sidePanelChevron": "#8b939f",
+      "sidePanelItemActiveIcon": "#77a4f6",
+      "sidePanelItemHoverText": "#edf0f4",
+      "sidePanelItemIcon": "#9ca5b3",
+      "sidePanelItemIconHover": "#e2e8f0",
+      "sidePanelSectionText": "#9ca5b3",
+      "textMuted": "#9ca5b3",
+      "textPrimary": "#edf0f4",
+      "topPanelBackground": "#111827",
+      "topPanelBorder": "#1f2937",
+      "topPanelText": "#ffffff"
+    },
+    "components": {
+      "alert": {
+        "background": "#151a21",
+        "borderColor": "#2e333b",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#151a21",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "badges": {
+        "in-progress": {
+          "background": "#0d1117",
+          "borderColor": "#2e333b",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#e9b452",
+          "hoverColor": "#0d1117",
+          "size": "sm",
+          "textColor": "#edf0f4"
+        },
+        "negative": {
+          "background": "#0d1117",
+          "borderColor": "#2e333b",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#ed756e",
+          "hoverColor": "#0d1117",
+          "size": "sm",
+          "textColor": "#edf0f4"
+        },
+        "neutral": {
+          "background": "#0d1117",
+          "borderColor": "#2e333b",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#8b939f",
+          "hoverColor": "#0d1117",
+          "size": "sm",
+          "textColor": "#edf0f4"
+        },
+        "positive": {
+          "background": "#0d1117",
+          "borderColor": "#2e333b",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#50b584",
+          "hoverColor": "#0d1117",
+          "size": "sm",
+          "textColor": "#edf0f4"
+        }
+      },
+      "card": {
+        "background": "#151a21",
+        "borderColor": "#2e333b",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "checkboxSubContainer": {
+        "background": "#151a21",
+        "borderColor": "#2e333b",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "datePicker": {
+        "background": "#151a21",
+        "borderColor": "#656c78",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "destructiveButton": {
+        "background": "#ed756e",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#f58b84",
+        "size": "md",
+        "textColor": "#1d0c0b"
+      },
+      "ghostButton": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#262c34",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "iconContainer": {
+        "background": "#22272e",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#262c34",
+        "size": "md",
+        "textColor": "#9ca5b3"
+      },
+      "input": {
+        "background": "#151a21",
+        "borderColor": "#656c78",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "listingItem": {
+        "background": "#151a21",
+        "borderColor": "#2e333b",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "listingItemIcon": {
+        "background": "#22272e",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#262c34",
+        "size": "md",
+        "textColor": "#9ca5b3"
+      },
+      "listingItemMeta": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "0px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "sm",
+        "textColor": "#9ca5b3"
+      },
+      "listingSubContainer": {
+        "background": "#0d1117",
+        "borderColor": "#2e333b",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "optionCard": {
+        "background": "#151a21",
+        "borderColor": "#2e333b",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#262c34",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "outlineButton": {
+        "background": "#151a21",
+        "borderColor": "#656c78",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#262c34",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "primaryButton": {
+        "background": "#77a4f6",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#8eb4fb",
+        "size": "md",
+        "textColor": "#091121"
+      },
+      "secondaryButton": {
+        "background": "#22272e",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#262c34",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "sidePanelItem": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#262c34",
+        "size": "md",
+        "textColor": "#cbd5e1"
+      },
+      "sidePanelItemActive": {
+        "background": "#283040",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#283040",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "sidePanelSectionLabel": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "sm",
+        "textColor": "#9ca5b3"
+      },
+      "sidePanelSubItem": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#262c34",
+        "size": "md",
+        "textColor": "#9ca5b3"
+      },
+      "sidePanelSubItemActive": {
+        "background": "#283040",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#283040",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "switch": {
+        "background": "#77a4f6",
+        "borderColor": "transparent",
+        "borderRadius": "999px",
+        "borderThickness": "0px",
+        "hoverColor": "#8eb4fb",
+        "size": "md",
+        "textColor": "#ffffff",
+        "thumbColor": "#edf0f4",
+        "uncheckedBackground": "#656c78"
+      },
+      "switchSubContainer": {
+        "background": "#151a21",
+        "borderColor": "#2e333b",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "tableCell": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "0px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "tableContainer": {
+        "background": "#151a21",
+        "borderColor": "#2e333b",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#151a21",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "tableHeader": {
+        "background": "#0d1117",
+        "borderColor": "#2e333b",
+        "borderRadius": "0px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#9ca5b3"
+      },
+      "tableRow": {
+        "background": "#151a21",
+        "borderColor": "#2e333b",
+        "borderRadius": "0px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "textarea": {
+        "background": "#151a21",
+        "borderColor": "#656c78",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#0d1117",
+        "size": "md",
+        "textColor": "#edf0f4"
+      },
+      "topPanelControl": {
+        "background": "rgba(255,255,255,0.05)",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "rgba(255,255,255,0.10)",
+        "size": "md",
+        "textColor": "#cbd5e1"
+      },
+      "topPanelCreateButton": {
+        "background": "#77a4f6",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#8eb4fb",
+        "size": "md",
+        "textColor": "#091121"
+      },
+      "topPanelDropdownTrigger": {
+        "background": "rgba(255,255,255,0.05)",
+        "borderColor": "#334155",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "rgba(255,255,255,0.10)",
+        "size": "md",
+        "textColor": "#cbd5e1"
+      },
+      "topPanelProfileTrigger": {
+        "background": "rgba(255,255,255,0.05)",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "rgba(255,255,255,0.10)",
+        "size": "md",
+        "textColor": "#ffffff"
+      },
+      "topPanelSearchTrigger": {
+        "background": "rgba(255,255,255,0.05)",
+        "borderColor": "#374151",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "rgba(255,255,255,0.10)",
+        "size": "md",
+        "textColor": "#cbd5e1"
+      }
+    },
+    "effects": {
+      "authFormPanelShadow": "0 1px 2px rgba(0,0,0,0.18), 0 18px 48px -24px rgba(0,0,0,0.72)"
+    },
+    "font": {
+      "family": "Inter, system-ui, sans-serif"
+    },
+    "identity_logo_label": "Maintainerd",
+    "identity_show_logo_label": true,
+    "layout": "centered",
+    "login_form_logo_detail": "Open-source Cloud Platform",
+    "login_form_logo_placement": "above-form",
+    "logo_detail": "Identity and Access Management",
+    "logo_label": "Maintainerd-Auth",
+    "mode": "dark",
+    "show_logo_label": true
+  },
+  "default": {
+    "colors": {
+      "accent": "#e9edf3",
+      "appBackground": "#f6f7f9",
+      "authDecorativeDark": "#000000",
+      "authDecorativeLight": "#ffffff",
+      "authFormPanelBackground": "#ffffff",
+      "authFormPanelBorder": "#dce1e8",
+      "authFormPanelText": "#1f252e",
+      "authPageBackground": "#f6f7f9",
+      "authProgressPanelBackground": "#ffffff",
+      "authSecurityPanelBackground": "#ffffff",
+      "authVisualPanelBackground": "#2563eb",
+      "authVisualPanelOverlay": "#0f172a",
+      "authVisualPanelText": "#ffffff",
+      "border": "#dce1e8",
+      "cardBackground": "#ffffff",
+      "primary": "#2563eb",
+      "secondary": "#f0f2f5",
+      "sidePanelBackground": "#f6f7f9",
+      "sidePanelBorder": "#cfd6e0",
+      "sidePanelChevron": "#7b8797",
+      "sidePanelItemActiveIcon": "#2563eb",
+      "sidePanelItemHoverText": "#1f252e",
+      "sidePanelItemIcon": "#5a6576",
+      "sidePanelItemIconHover": "#2d3748",
+      "sidePanelSectionText": "#5a6576",
+      "textMuted": "#5a6576",
+      "textPrimary": "#1f252e",
+      "topPanelBackground": "#0f172a",
+      "topPanelBorder": "#1e293b",
+      "topPanelText": "#ffffff"
+    },
+    "components": {
+      "alert": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#ffffff",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "badges": {
+        "in-progress": {
+          "background": "#f6f7f9",
+          "borderColor": "#dce1e8",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#c97a26",
+          "hoverColor": "#f6f7f9",
+          "size": "sm",
+          "textColor": "#1f252e"
+        },
+        "negative": {
+          "background": "#f6f7f9",
+          "borderColor": "#dce1e8",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#c72e2b",
+          "hoverColor": "#f6f7f9",
+          "size": "sm",
+          "textColor": "#1f252e"
+        },
+        "neutral": {
+          "background": "#f6f7f9",
+          "borderColor": "#dce1e8",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#7b8797",
+          "hoverColor": "#f6f7f9",
+          "size": "sm",
+          "textColor": "#1f252e"
+        },
+        "positive": {
+          "background": "#f6f7f9",
+          "borderColor": "#dce1e8",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#2b9667",
+          "hoverColor": "#f6f7f9",
+          "size": "sm",
+          "textColor": "#1f252e"
+        }
+      },
+      "card": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "checkboxSubContainer": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "datePicker": {
+        "background": "#ffffff",
+        "borderColor": "#838b98",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "destructiveButton": {
+        "background": "#c72e2b",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#a92321",
+        "size": "md",
+        "textColor": "#ffffff"
+      },
+      "ghostButton": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "iconContainer": {
+        "background": "#f0f2f5",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#5a6576"
+      },
+      "input": {
+        "background": "#ffffff",
+        "borderColor": "#838b98",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "listingItem": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "listingItemIcon": {
+        "background": "#f0f2f5",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#5a6576"
+      },
+      "listingItemMeta": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "0px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "sm",
+        "textColor": "#5a6576"
+      },
+      "listingSubContainer": {
+        "background": "#f6f7f9",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "optionCard": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "outlineButton": {
+        "background": "#ffffff",
+        "borderColor": "#838b98",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "primaryButton": {
+        "background": "#2563eb",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#1d4ed8",
+        "size": "md",
+        "textColor": "#ffffff"
+      },
+      "secondaryButton": {
+        "background": "#f0f2f5",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "sidePanelItem": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#475569"
+      },
+      "sidePanelItemActive": {
+        "background": "#e4eaf2",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e4eaf2",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "sidePanelSectionLabel": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "sm",
+        "textColor": "#5a6576"
+      },
+      "sidePanelSubItem": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#5a6576"
+      },
+      "sidePanelSubItemActive": {
+        "background": "#e4eaf2",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e4eaf2",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "switch": {
+        "background": "#2563eb",
+        "borderColor": "transparent",
+        "borderRadius": "999px",
+        "borderThickness": "0px",
+        "hoverColor": "#1d4ed8",
+        "size": "md",
+        "textColor": "#ffffff",
+        "thumbColor": "#ffffff",
+        "uncheckedBackground": "#838b98"
+      },
+      "switchSubContainer": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "tableCell": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "0px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "tableContainer": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#ffffff",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "tableHeader": {
+        "background": "#f6f7f9",
+        "borderColor": "#dce1e8",
+        "borderRadius": "0px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#5a6576"
+      },
+      "tableRow": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "0px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "textarea": {
+        "background": "#ffffff",
+        "borderColor": "#838b98",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "topPanelControl": {
+        "background": "rgba(255,255,255,0.05)",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "rgba(255,255,255,0.10)",
+        "size": "md",
+        "textColor": "#cbd5e1"
+      },
+      "topPanelCreateButton": {
+        "background": "#2563eb",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#1d4ed8",
+        "size": "md",
+        "textColor": "#ffffff"
+      },
+      "topPanelDropdownTrigger": {
+        "background": "rgba(255,255,255,0.05)",
+        "borderColor": "#334155",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "rgba(255,255,255,0.10)",
+        "size": "md",
+        "textColor": "#cbd5e1"
+      },
+      "topPanelProfileTrigger": {
+        "background": "rgba(255,255,255,0.05)",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "rgba(255,255,255,0.10)",
+        "size": "md",
+        "textColor": "#ffffff"
+      },
+      "topPanelSearchTrigger": {
+        "background": "rgba(255,255,255,0.05)",
+        "borderColor": "#334155",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "rgba(255,255,255,0.10)",
+        "size": "md",
+        "textColor": "#cbd5e1"
+      }
+    },
+    "effects": {
+      "authFormPanelShadow": "0 1px 2px rgba(15,23,42,0.04), 0 16px 40px -20px rgba(15,23,42,0.25)"
+    },
+    "font": {
+      "family": "Inter, system-ui, sans-serif"
+    },
+    "identity_logo_label": "Maintainerd",
+    "identity_show_logo_label": true,
+    "layout": "centered",
+    "login_form_logo_detail": "Open-source Cloud Platform",
+    "login_form_logo_placement": "above-form",
+    "logo_detail": "Identity and Access Management",
+    "logo_label": "Maintainerd-Auth",
+    "mode": "light",
+    "show_logo_label": true
+  },
+  "light": {
+    "colors": {
+      "accent": "#e9edf3",
+      "appBackground": "#f6f7f9",
+      "authDecorativeDark": "#000000",
+      "authDecorativeLight": "#ffffff",
+      "authFormPanelBackground": "#ffffff",
+      "authFormPanelBorder": "#dce1e8",
+      "authFormPanelText": "#1f252e",
+      "authPageBackground": "#f6f7f9",
+      "authProgressPanelBackground": "#ffffff",
+      "authSecurityPanelBackground": "#ffffff",
+      "authVisualPanelBackground": "#2563eb",
+      "authVisualPanelOverlay": "#0f172a",
+      "authVisualPanelText": "#ffffff",
+      "border": "#dce1e8",
+      "cardBackground": "#ffffff",
+      "primary": "#2563eb",
+      "secondary": "#f0f2f5",
+      "sidePanelBackground": "#f6f7f9",
+      "sidePanelBorder": "#cfd6e0",
+      "sidePanelChevron": "#7b8797",
+      "sidePanelItemActiveIcon": "#2563eb",
+      "sidePanelItemHoverText": "#1f252e",
+      "sidePanelItemIcon": "#5a6576",
+      "sidePanelItemIconHover": "#2d3748",
+      "sidePanelSectionText": "#5a6576",
+      "textMuted": "#5a6576",
+      "textPrimary": "#1f252e",
+      "topPanelBackground": "#ffffff",
+      "topPanelBorder": "#e2e8f0",
+      "topPanelText": "#0f172a"
+    },
+    "components": {
+      "alert": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#ffffff",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "badges": {
+        "in-progress": {
+          "background": "#f6f7f9",
+          "borderColor": "#dce1e8",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#c97a26",
+          "hoverColor": "#f6f7f9",
+          "size": "sm",
+          "textColor": "#1f252e"
+        },
+        "negative": {
+          "background": "#f6f7f9",
+          "borderColor": "#dce1e8",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#c72e2b",
+          "hoverColor": "#f6f7f9",
+          "size": "sm",
+          "textColor": "#1f252e"
+        },
+        "neutral": {
+          "background": "#f6f7f9",
+          "borderColor": "#dce1e8",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#7b8797",
+          "hoverColor": "#f6f7f9",
+          "size": "sm",
+          "textColor": "#1f252e"
+        },
+        "positive": {
+          "background": "#f6f7f9",
+          "borderColor": "#dce1e8",
+          "borderRadius": "3px",
+          "borderThickness": "1px",
+          "dotColor": "#2b9667",
+          "hoverColor": "#f6f7f9",
+          "size": "sm",
+          "textColor": "#1f252e"
+        }
+      },
+      "card": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "checkboxSubContainer": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "datePicker": {
+        "background": "#ffffff",
+        "borderColor": "#838b98",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "destructiveButton": {
+        "background": "#c72e2b",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#a92321",
+        "size": "md",
+        "textColor": "#ffffff"
+      },
+      "ghostButton": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "iconContainer": {
+        "background": "#f0f2f5",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#5a6576"
+      },
+      "input": {
+        "background": "#ffffff",
+        "borderColor": "#838b98",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "listingItem": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "listingItemIcon": {
+        "background": "#f0f2f5",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#5a6576"
+      },
+      "listingItemMeta": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "0px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "sm",
+        "textColor": "#5a6576"
+      },
+      "listingSubContainer": {
+        "background": "#f6f7f9",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "optionCard": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "outlineButton": {
+        "background": "#ffffff",
+        "borderColor": "#838b98",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "primaryButton": {
+        "background": "#2563eb",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#1d4ed8",
+        "size": "md",
+        "textColor": "#ffffff"
+      },
+      "secondaryButton": {
+        "background": "#f0f2f5",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "sidePanelItem": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#475569"
+      },
+      "sidePanelItemActive": {
+        "background": "#e4eaf2",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e4eaf2",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "sidePanelSectionLabel": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "sm",
+        "textColor": "#5a6576"
+      },
+      "sidePanelSubItem": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e9edf3",
+        "size": "md",
+        "textColor": "#5a6576"
+      },
+      "sidePanelSubItemActive": {
+        "background": "#e4eaf2",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#e4eaf2",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "switch": {
+        "background": "#2563eb",
+        "borderColor": "transparent",
+        "borderRadius": "999px",
+        "borderThickness": "0px",
+        "hoverColor": "#1d4ed8",
+        "size": "md",
+        "textColor": "#ffffff",
+        "thumbColor": "#ffffff",
+        "uncheckedBackground": "#838b98"
+      },
+      "switchSubContainer": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "tableCell": {
+        "background": "transparent",
+        "borderColor": "transparent",
+        "borderRadius": "0px",
+        "borderThickness": "0px",
+        "hoverColor": "transparent",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "tableContainer": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#ffffff",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "tableHeader": {
+        "background": "#f6f7f9",
+        "borderColor": "#dce1e8",
+        "borderRadius": "0px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#5a6576"
+      },
+      "tableRow": {
+        "background": "#ffffff",
+        "borderColor": "#dce1e8",
+        "borderRadius": "0px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "textarea": {
+        "background": "#ffffff",
+        "borderColor": "#838b98",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "#f6f7f9",
+        "size": "md",
+        "textColor": "#1f252e"
+      },
+      "topPanelControl": {
+        "background": "rgba(15,23,42,0.04)",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "rgba(15,23,42,0.08)",
+        "size": "md",
+        "textColor": "#334155"
+      },
+      "topPanelCreateButton": {
+        "background": "#2563eb",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "#1d4ed8",
+        "size": "md",
+        "textColor": "#ffffff"
+      },
+      "topPanelDropdownTrigger": {
+        "background": "rgba(15,23,42,0.04)",
+        "borderColor": "#e2e8f0",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "rgba(15,23,42,0.08)",
+        "size": "md",
+        "textColor": "#334155"
+      },
+      "topPanelProfileTrigger": {
+        "background": "rgba(15,23,42,0.04)",
+        "borderColor": "transparent",
+        "borderRadius": "3px",
+        "borderThickness": "0px",
+        "hoverColor": "rgba(15,23,42,0.08)",
+        "size": "md",
+        "textColor": "#0f172a"
+      },
+      "topPanelSearchTrigger": {
+        "background": "rgba(15,23,42,0.04)",
+        "borderColor": "#e2e8f0",
+        "borderRadius": "3px",
+        "borderThickness": "1px",
+        "hoverColor": "rgba(15,23,42,0.08)",
+        "size": "md",
+        "textColor": "#334155"
+      }
+    },
+    "effects": {
+      "authFormPanelShadow": "0 1px 2px rgba(15,23,42,0.04), 0 16px 40px -20px rgba(15,23,42,0.22)"
+    },
+    "font": {
+      "family": "Inter, system-ui, sans-serif"
+    },
+    "identity_logo_label": "Maintainerd",
+    "identity_show_logo_label": true,
+    "layout": "centered",
+    "login_form_logo_detail": "Open-source Cloud Platform",
+    "login_form_logo_placement": "above-form",
+    "logo_detail": "Identity and Access Management",
+    "logo_label": "Maintainerd-Auth",
+    "mode": "light",
+    "show_logo_label": true
+  }
+}

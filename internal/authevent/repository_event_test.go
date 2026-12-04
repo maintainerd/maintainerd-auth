@@ -58,8 +58,8 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
-	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 ORDER BY auth_event_id DESC LIMIT \$10`).
-		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID, 11).
+	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$10`).
+		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID, 10).
 		WillReturnRows(authEventRows().AddRow(1, eventUUID, tenantID, "10.0.0.1", category, eventType, severity, resultValue, []byte(`{}`), to))
 
 	repo := NewAuthEventRepository(db)
@@ -83,6 +83,44 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 	require.Len(t, page.Data, 1)
 	assert.Equal(t, eventUUID, page.Data[0].AuthEventUUID)
 	assert.Equal(t, int64(1), page.Total, "total must reflect the tenant-scoped count")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// TestAuthEventRepository_FindPaginated_HonoursPage: the console and gRPC page
+// by number and send no cursor. Page 2 used to come back as page 1 with no
+// page count (keyset ignored Page); it is OFFSET (page-1)*limit, newest first,
+// ordered so idx_auth_events_tenant_created serves it (DAT-011).
+func TestAuthEventRepository_FindPaginated_HonoursPage(t *testing.T) {
+	db, mock := newAuthEventMockGormDB(t)
+	tenantID := int64(1)
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE tenant_id = \$1`).
+		WithArgs(tenantID).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(25))
+	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$2 OFFSET \$3`).
+		WithArgs(tenantID, 10, 10).
+		WillReturnRows(authEventRows())
+
+	page, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID, Page: 2, Limit: 10})
+	require.NoError(t, err)
+	assert.Equal(t, 2, page.Page)
+	assert.Equal(t, 3, page.TotalPages)
+	assert.Equal(t, int64(25), page.Total)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// A caller that sends a cursor still gets keyset pages on auth_event_id.
+func TestAuthEventRepository_FindPaginated_Cursor(t *testing.T) {
+	db, mock := newAuthEventMockGormDB(t)
+	tenantID, cursor := int64(1), int64(500)
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE tenant_id = \$1`).
+		WithArgs(tenantID).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
+	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 AND auth_event_id < \$2 ORDER BY auth_event_id DESC LIMIT \$3`).
+		WithArgs(tenantID, cursor, 11).
+		WillReturnRows(authEventRows())
+
+	_, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID, Limit: 10, Cursor: &cursor})
+	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

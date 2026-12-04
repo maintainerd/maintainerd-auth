@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -19,15 +20,15 @@ type GetUserIdentitiesFilter struct {
 
 type UserIdentityRepository interface {
 	BaseRepositoryMethods[UserIdentity]
-	FindAll(preloads ...string) ([]UserIdentity, error)
-	FindByUUID(uuid any, preloads ...string) (*UserIdentity, error)
-	FindByUUIDs(uuids []string, preloads ...string) ([]UserIdentity, error)
-	FindByID(id any, preloads ...string) (*UserIdentity, error)
-	UpdateByUUID(uuid any, updatedData any) (*UserIdentity, error)
-	UpdateByID(id any, updatedData any) (*UserIdentity, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
-	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserIdentity], error)
+	FindAll(ctx context.Context, preloads ...string) ([]UserIdentity, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserIdentity, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]UserIdentity, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*UserIdentity, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*UserIdentity, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*UserIdentity, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
+	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserIdentity], error)
 	WithTx(tx *gorm.DB) UserIdentityRepository
 	FindByUserID(userID int64) ([]UserIdentity, error)
 	FindUserIdentitiesPaginated(filter GetUserIdentitiesFilter) (*PaginationResult[UserIdentity], error)

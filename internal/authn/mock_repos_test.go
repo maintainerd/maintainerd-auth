@@ -149,10 +149,10 @@ type mockEmailTemplateRepo struct {
 	findByNameAndTenantIDFn func(string, int64) (*branding.EmailTemplate, error)
 }
 
-func (m *mockEmailTemplateRepo) Create(e *branding.EmailTemplate) (*branding.EmailTemplate, error) {
+func (m *mockEmailTemplateRepo) Create(_ context.Context, e *branding.EmailTemplate) (*branding.EmailTemplate, error) {
 	return e, nil
 }
-func (m *mockEmailTemplateRepo) CreateOrUpdate(e *branding.EmailTemplate) (*branding.EmailTemplate, error) {
+func (m *mockEmailTemplateRepo) CreateOrUpdate(_ context.Context, e *branding.EmailTemplate) (*branding.EmailTemplate, error) {
 	return e, nil
 }
 func (m *mockEmailTemplateRepo) FindAll(p ...string) ([]branding.EmailTemplate, error) {
@@ -167,14 +167,14 @@ func (m *mockEmailTemplateRepo) FindByUUIDs(ids []string, p ...string) ([]brandi
 func (m *mockEmailTemplateRepo) FindByID(id any, p ...string) (*branding.EmailTemplate, error) {
 	return nil, nil
 }
-func (m *mockEmailTemplateRepo) UpdateByUUID(id, data any) (*branding.EmailTemplate, error) {
+func (m *mockEmailTemplateRepo) UpdateByUUID(_ context.Context, id, data any) (*branding.EmailTemplate, error) {
 	return nil, nil
 }
 func (m *mockEmailTemplateRepo) UpdateByID(id, data any) (*branding.EmailTemplate, error) {
 	return nil, nil
 }
-func (m *mockEmailTemplateRepo) DeleteByUUID(id any) error { return nil }
-func (m *mockEmailTemplateRepo) DeleteByID(id any) error   { return nil }
+func (m *mockEmailTemplateRepo) DeleteByUUID(_ context.Context, id any) error { return nil }
+func (m *mockEmailTemplateRepo) DeleteByID(id any) error                      { return nil }
 func (m *mockEmailTemplateRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*branding.PaginationResult[branding.EmailTemplate], error) {
 	return nil, nil
 }

@@ -269,7 +269,7 @@ type AccessTokenMinter interface {
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
 	WithTx(tx *gorm.DB) ClientRepository
-	FindByID(id any, preloads ...string) (*Client, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
 	FindSystem() (*Client, error)
 	FindByIdentifier(identifier string) (*Client, error)
 	FindSystemByTenantIdentifierAndName(tenantIdentifier, name string) (*Client, error)
@@ -324,7 +324,7 @@ type ClientPermissionResolver interface {
 type SigningKeyRepository interface {
 	FindActiveByTenantID(tenantID int64) ([]SigningKey, error)
 	FindByKID(kid string) (*SigningKey, error)
-	Create(key *SigningKey) error
+	Create(ctx context.Context, key *SigningKey) error
 	RetireByKID(kid string) error
 	MarkCompromised(kid string) error
 }

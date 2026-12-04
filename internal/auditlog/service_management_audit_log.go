@@ -125,14 +125,17 @@ func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
 		record.Changes = datatypes.JSON(entry.Changes)
 	}
 
-	err := l.repo.Create(record)
+	// The action already succeeded; its audit row must not be lost to a
+	// cancelled request, so only the trace parent is kept (DAT-012).
+	ctx = context.WithoutCancel(ctx)
+	err := l.repo.Create(ctx, record)
 	if err == nil && crossTenant {
 		// The twin in the actor's tenant: root IT keeps a complete trail of its
 		// operators, which the target tenant's retention cannot shorten.
 		twin := *record
 		twin.ManagementAuditLogID, twin.ManagementAuditLogUUID = 0, uuid.Nil
 		twin.TenantID = &actorTenant
-		err = l.repo.Create(&twin)
+		err = l.repo.Create(ctx, &twin)
 	}
 	if err != nil {
 		span.RecordError(err)

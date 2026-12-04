@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -35,15 +36,15 @@ type RoleRepositoryGetPermissionsFilter struct {
 
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
-	FindByUUID(uuid any, preloads ...string) (*Role, error)
-	FindByUUIDs(uuids []string, preloads ...string) ([]Role, error)
-	FindAll(preloads ...string) ([]Role, error)
-	FindByID(id any, preloads ...string) (*Role, error)
-	UpdateByUUID(uuid any, updatedData any) (*Role, error)
-	UpdateByID(id any, updatedData any) (*Role, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
-	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Role], error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Role, error)
+	FindAll(ctx context.Context, preloads ...string) ([]Role, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*Role, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*Role, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*Role, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
+	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Role], error)
 	WithTx(tx *gorm.DB) RoleRepository
 	FindByNameAndTenantID(name string, tenantID int64) (*Role, error)
 	FindByUUIDAndTenantID(roleUUID uuid.UUID, tenantID int64) (*Role, error)

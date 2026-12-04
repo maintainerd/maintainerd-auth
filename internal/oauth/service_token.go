@@ -598,7 +598,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 				UserSessionUUID: storedToken.UserSessionUUID,
 				Audience:        ptr.PtrOrNil(apiAudience),
 			}
-			if _, err := txRefreshRepo.Create(newToken); err != nil {
+			if _, err := txRefreshRepo.Create(ctx, newToken); err != nil {
 				return err
 			}
 
@@ -1267,7 +1267,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 			newRT.ACR = authCtx.ACR
 			newRT.AMR = authCtx.AMR
 		}
-		if _, err := s.refreshTokenRepo.Create(newRT); err != nil {
+		if _, err := s.refreshTokenRepo.Create(ctx, newRT); err != nil {
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 		}
 	}

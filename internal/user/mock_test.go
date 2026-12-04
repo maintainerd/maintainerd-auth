@@ -5,12 +5,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-chi/chi/v5"
@@ -114,17 +115,25 @@ func newMockGormDB(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
 
 type mockBaseRepo[T any] struct{}
 
-func (m *mockBaseRepo[T]) Create(e *T) (*T, error)                            { return e, nil }
-func (m *mockBaseRepo[T]) CreateOrUpdate(e *T) (*T, error)                    { return e, nil }
-func (m *mockBaseRepo[T]) FindAll(preloads ...string) ([]T, error)            { return nil, nil }
-func (m *mockBaseRepo[T]) FindByUUID(id any, p ...string) (*T, error)         { return nil, nil }
-func (m *mockBaseRepo[T]) FindByUUIDs(ids []string, p ...string) ([]T, error) { return nil, nil }
-func (m *mockBaseRepo[T]) FindByID(id any, p ...string) (*T, error)           { return nil, nil }
-func (m *mockBaseRepo[T]) UpdateByUUID(id, data any) (*T, error)              { return nil, nil }
-func (m *mockBaseRepo[T]) UpdateByID(id, data any) (*T, error)                { return nil, nil }
-func (m *mockBaseRepo[T]) DeleteByUUID(id any) error                          { return nil }
-func (m *mockBaseRepo[T]) DeleteByID(id any) error                            { return nil }
-func (m *mockBaseRepo[T]) Paginate(c map[string]any, page, limit int, p ...string) (*PaginationResult[T], error) {
+func (m *mockBaseRepo[T]) Create(_ context.Context, e *T) (*T, error)         { return e, nil }
+func (m *mockBaseRepo[T]) CreateOrUpdate(_ context.Context, e *T) (*T, error) { return e, nil }
+func (m *mockBaseRepo[T]) FindAll(_ context.Context, preloads ...string) ([]T, error) {
+	return nil, nil
+}
+func (m *mockBaseRepo[T]) FindByUUID(_ context.Context, id any, p ...string) (*T, error) {
+	return nil, nil
+}
+func (m *mockBaseRepo[T]) FindByUUIDs(_ context.Context, ids []string, p ...string) ([]T, error) {
+	return nil, nil
+}
+func (m *mockBaseRepo[T]) FindByID(_ context.Context, id any, p ...string) (*T, error) {
+	return nil, nil
+}
+func (m *mockBaseRepo[T]) UpdateByUUID(_ context.Context, id, data any) (*T, error) { return nil, nil }
+func (m *mockBaseRepo[T]) UpdateByID(_ context.Context, id, data any) (*T, error)   { return nil, nil }
+func (m *mockBaseRepo[T]) DeleteByUUID(_ context.Context, id any) error             { return nil }
+func (m *mockBaseRepo[T]) DeleteByID(_ context.Context, id any) error               { return nil }
+func (m *mockBaseRepo[T]) Paginate(_ context.Context, c map[string]any, page, limit int, p ...string) (*PaginationResult[T], error) {
 	return nil, nil
 }
 
@@ -139,13 +148,13 @@ type mockUserOTPRepo struct {
 }
 
 func (m *mockUserOTPRepo) WithTx(*gorm.DB) notifier.UserOTPRepository { return m }
-func (m *mockUserOTPRepo) Create(e *notifier.UserOTP) (*notifier.UserOTP, error) {
+func (m *mockUserOTPRepo) Create(_ context.Context, e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockUserOTPRepo) CreateOrUpdate(e *notifier.UserOTP) (*notifier.UserOTP, error) {
+func (m *mockUserOTPRepo) CreateOrUpdate(_ context.Context, e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	return e, nil
 }
 func (m *mockUserOTPRepo) FindValid(userID int64, channel, recipient string) (*notifier.UserOTP, error) {
@@ -203,13 +212,13 @@ type mockUserRepo struct {
 }
 
 func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
-func (m *mockUserRepo) Create(e *User) (*User, error) {
+func (m *mockUserRepo) Create(_ context.Context, e *User) (*User, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockUserRepo) FindByUUID(id any, p ...string) (*User, error) {
+func (m *mockUserRepo) FindByUUID(_ context.Context, id any, p ...string) (*User, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
 	}
@@ -220,27 +229,27 @@ func (m *mockUserRepo) FindByUUIDIncludingDeleted(id uuid.UUID) (*User, error) {
 		return m.findByUUIDIncludingDeletedFn(id)
 	}
 	// Default: behave like FindByUUID, so handler tests stubbing that keep working.
-	return m.FindByUUID(id)
+	return m.FindByUUID(context.Background(), id)
 }
-func (m *mockUserRepo) FindByID(id any, p ...string) (*User, error) {
+func (m *mockUserRepo) FindByID(_ context.Context, id any, p ...string) (*User, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id, p...)
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) UpdateByUUID(id, data any) (*User, error) {
+func (m *mockUserRepo) UpdateByUUID(_ context.Context, id, data any) (*User, error) {
 	if m.updateByUUIDFn != nil {
 		return m.updateByUUIDFn(id, data)
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) UpdateByID(id, data any) (*User, error) {
+func (m *mockUserRepo) UpdateByID(_ context.Context, id, data any) (*User, error) {
 	if m.updateByIDFn != nil {
 		return m.updateByIDFn(id, data)
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) DeleteByUUID(id any) error {
+func (m *mockUserRepo) DeleteByUUID(_ context.Context, id any) error {
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(id)
 	}
@@ -363,19 +372,19 @@ type mockProfileRepo struct {
 }
 
 func (m *mockProfileRepo) WithTx(_ *gorm.DB) ProfileRepository { return m }
-func (m *mockProfileRepo) Create(e *Profile) (*Profile, error) {
+func (m *mockProfileRepo) Create(_ context.Context, e *Profile) (*Profile, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockProfileRepo) CreateOrUpdate(e *Profile) (*Profile, error) {
+func (m *mockProfileRepo) CreateOrUpdate(_ context.Context, e *Profile) (*Profile, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
 	}
 	return e, nil
 }
-func (m *mockProfileRepo) FindByUUID(id any, p ...string) (*Profile, error) {
+func (m *mockProfileRepo) FindByUUID(_ context.Context, id any, p ...string) (*Profile, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
 	}
@@ -387,7 +396,7 @@ func (m *mockProfileRepo) UpdateByUUID(id, data any) (*Profile, error) {
 	}
 	return nil, nil
 }
-func (m *mockProfileRepo) DeleteByUUID(id any) error {
+func (m *mockProfileRepo) DeleteByUUID(_ context.Context, id any) error {
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(id)
 	}
@@ -445,13 +454,13 @@ type mockUserSettingRepo struct {
 }
 
 func (m *mockUserSettingRepo) WithTx(_ *gorm.DB) UserSettingRepository { return m }
-func (m *mockUserSettingRepo) Create(e *UserSetting) (*UserSetting, error) {
+func (m *mockUserSettingRepo) Create(_ context.Context, e *UserSetting) (*UserSetting, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockUserSettingRepo) FindByUUID(id any, p ...string) (*UserSetting, error) {
+func (m *mockUserSettingRepo) FindByUUID(_ context.Context, id any, p ...string) (*UserSetting, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
 	}
@@ -463,7 +472,7 @@ func (m *mockUserSettingRepo) UpdateByUUID(id, data any) (*UserSetting, error) {
 	}
 	return nil, nil
 }
-func (m *mockUserSettingRepo) DeleteByUUID(id any) error {
+func (m *mockUserSettingRepo) DeleteByUUID(_ context.Context, id any) error {
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(id)
 	}
@@ -503,7 +512,7 @@ func (m *mockTenantRepo) FindSystem() (*Tenant, error) {
 }
 
 func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
-func (m *mockTenantRepo) FindByUUID(id any, p ...string) (*Tenant, error) {
+func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
 	}
@@ -518,16 +527,16 @@ type mockRoleRepo struct {
 }
 
 func (m *mockRoleRepo) WithTx(_ *gorm.DB) RoleRepository { return m }
-func (m *mockRoleRepo) FindByUUID(id any, p ...string) (*Role, error) {
+func (m *mockRoleRepo) FindByUUID(_ context.Context, id any, p ...string) (*Role, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
 	}
 	return nil, nil
 }
-func (m *mockRoleRepo) FindByUUIDs(uuids []string, p ...string) ([]Role, error) {
+func (m *mockRoleRepo) FindByUUIDs(_ context.Context, uuids []string, p ...string) ([]Role, error) {
 	results := make([]Role, 0, len(uuids))
 	for _, id := range uuids {
-		r, err := m.FindByUUID(id, p...)
+		r, err := m.FindByUUID(context.Background(), id, p...)
 		if err != nil {
 			return nil, err
 		}
@@ -566,7 +575,7 @@ func (m *mockClientRepo) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64) (*C
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindByID(id any, p ...string) (*Client, error) {
+func (m *mockClientRepo) FindByID(_ context.Context, id any, p ...string) (*Client, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id, p...)
 	}
@@ -600,7 +609,7 @@ func (m *mockClientRepo) FindSystemByTenantIdentifierAndName(tenantIdentifier, n
 func (m *mockClientRepo) FindByIDs(ids []int64) ([]Client, error) {
 	results := make([]Client, 0, len(ids))
 	for _, id := range ids {
-		c, err := m.FindByID(id)
+		c, err := m.FindByID(context.Background(), id)
 		if err != nil {
 			return nil, err
 		}
@@ -619,7 +628,7 @@ type mockIdentityProviderRepo struct {
 }
 
 func (m *mockIdentityProviderRepo) WithTx(_ *gorm.DB) IdentityProviderRepository { return m }
-func (m *mockIdentityProviderRepo) FindByID(id any, preloads ...string) (*IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindByID(_ context.Context, id any, preloads ...string) (*IdentityProvider, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id, preloads...)
 	}
@@ -653,7 +662,7 @@ type mockUserIdentityRepo struct {
 }
 
 func (m *mockUserIdentityRepo) WithTx(_ *gorm.DB) UserIdentityRepository { return m }
-func (m *mockUserIdentityRepo) Create(e *UserIdentity) (*UserIdentity, error) {
+func (m *mockUserIdentityRepo) Create(_ context.Context, e *UserIdentity) (*UserIdentity, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
@@ -720,7 +729,7 @@ type mockUserRoleRepo struct {
 }
 
 func (m *mockUserRoleRepo) WithTx(_ *gorm.DB) UserRoleRepository { return m }
-func (m *mockUserRoleRepo) Create(e *UserRole) (*UserRole, error) {
+func (m *mockUserRoleRepo) Create(_ context.Context, e *UserRole) (*UserRole, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
@@ -1077,7 +1086,7 @@ type mockUserTokenRepo struct {
 }
 
 func (m *mockUserTokenRepo) WithTx(_ *gorm.DB) UserTokenRepository { return m }
-func (m *mockUserTokenRepo) Create(e *UserToken) (*UserToken, error) {
+func (m *mockUserTokenRepo) Create(_ context.Context, e *UserToken) (*UserToken, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}

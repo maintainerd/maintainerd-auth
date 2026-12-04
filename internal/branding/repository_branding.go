@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -10,7 +11,7 @@ import (
 // BrandingRepository defines persistence operations for the branding entity.
 type BrandingRepository interface {
 	BaseRepositoryMethods[Branding]
-	FindByID(id any, preloads ...string) (*Branding, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*Branding, error)
 	// FindPublicByID returns branding WITHOUT the logo bytes.
 	//
 	// The theming payload a login page fetches carries logo_url, and the browser
@@ -20,10 +21,10 @@ type BrandingRepository interface {
 	// 256 KB out of Postgres and discarded it. Naming the columns is what keeps
 	// that off the hottest unauthenticated path.
 	FindPublicByID(id int64) (*Branding, error)
-	FindByUUID(uuid any, preloads ...string) (*Branding, error)
-	DeleteByUUID(uuid any) error
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Branding, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	// UpdateByID writes only the given columns (DAT-013).
-	UpdateByID(id any, updatedData any) (*Branding, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*Branding, error)
 	WithTx(tx *gorm.DB) BrandingRepository
 	FindByTenantID(tenantID int64) (*Branding, error)
 	FindAllByTenantID(tenantID int64) ([]Branding, error)

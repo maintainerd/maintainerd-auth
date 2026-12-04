@@ -195,11 +195,11 @@ func (s *roleService) Get(ctx context.Context, filter RoleServiceGetFilter) (*Ro
 }
 
 func (s *roleService) GetByUUID(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (*RoleServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "role.get")
+	ctx, span := tracer.Start(ctx, "role.get")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", roleUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	role, err := s.roleRepo.FindByUUID(roleUUID)
+	role, err := s.roleRepo.FindByUUID(ctx, roleUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get role failed")
@@ -221,12 +221,12 @@ func (s *roleService) GetByUUID(ctx context.Context, roleUUID uuid.UUID, tenantI
 }
 
 func (s *roleService) GetRolePermissions(ctx context.Context, filter RoleServiceGetPermissionsFilter) (*RoleServiceGetPermissionsResult, error) {
-	_, span := tracer.Start(ctx, "role.listPermissions")
+	ctx, span := tracer.Start(ctx, "role.listPermissions")
 	defer span.End()
 	span.SetAttributes(attribute.String("role.uuid", filter.RoleUUID.String()), attribute.Int64("tenant.id", filter.TenantID))
 
 	// Verify role exists and belongs to tenant
-	role, err := s.roleRepo.FindByUUID(filter.RoleUUID)
+	role, err := s.roleRepo.FindByUUID(ctx, filter.RoleUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list role permissions failed")
@@ -300,7 +300,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		}
 
 		// Validate tenant exists
-		targetTenant, err := txTenantRepo.FindByUUID(tenantUUIDParsed)
+		targetTenant, err := txTenantRepo.FindByUUID(ctx, tenantUUIDParsed)
 		if err != nil || targetTenant == nil {
 			return apperror.NewNotFound("tenant not found")
 		}
@@ -312,7 +312,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		// machine token has.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(*actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -348,7 +348,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 			TenantID:    targetTenant.TenantID,
 		}
 
-		_, err = txRoleRepo.CreateOrUpdate(newRole)
+		_, err = txRoleRepo.CreateOrUpdate(ctx, newRole)
 		if err != nil {
 			return err
 		}
@@ -413,7 +413,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Find existing role
-		role, err := txRoleRepo.FindByUUID(roleUUID, "Tenant")
+		role, err := txRoleRepo.FindByUUID(ctx, roleUUID, "Tenant")
 		if err != nil {
 			return err
 		}
@@ -431,7 +431,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		// (iamRoleMutationActor); there is no user membership to validate here.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(*actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -486,7 +486,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 
 		// Write only the edited columns: a full-row save would put back a stale
 		// copy of every other column a concurrent writer changed (DAT-013).
-		_, err = txRoleRepo.UpdateByID(role.RoleID, map[string]any{
+		_, err = txRoleRepo.UpdateByID(ctx, role.RoleID, map[string]any{
 			"name": name, "description": description, "status": status,
 		})
 		if err != nil {
@@ -550,7 +550,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Find existing role
-		role, err := txRoleRepo.FindByUUID(roleUUID, "Tenant")
+		role, err := txRoleRepo.FindByUUID(ctx, roleUUID, "Tenant")
 		if err != nil {
 			return err
 		}
@@ -564,7 +564,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		}
 
 		// Get actor user with user identities for tenant validation
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -588,7 +588,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		// Update role
 		role.Status = status
 
-		_, err = txRoleRepo.UpdateByID(role.RoleID, map[string]any{"status": status})
+		_, err = txRoleRepo.UpdateByID(ctx, role.RoleID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}
@@ -631,7 +631,7 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 	span.SetAttributes(attribute.String("role.uuid", roleUUID.String()), attribute.Int64("tenant.id", tenantID))
 
 	// Check role existence
-	role, err := s.roleRepo.FindByUUID(roleUUID, "Tenant")
+	role, err := s.roleRepo.FindByUUID(ctx, roleUUID, "Tenant")
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete role failed")
@@ -649,7 +649,7 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 	}
 
 	// Get actor user with user identities for tenant validation
-	actorUser, err := s.userRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+	actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actorUser == nil {
 		span.SetStatus(codes.Error, "delete role failed")
 		return nil, apperror.NewNotFoundWithReason("actor user not found")
@@ -677,7 +677,7 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 	// Delete role + emit role.deleted atomically; cache invalidation and the
 	// audit log run after the commit.
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.roleRepo.WithTx(tx).DeleteByUUID(roleUUID); err != nil {
+		if err := s.roleRepo.WithTx(tx).DeleteByUUID(ctx, roleUUID); err != nil {
 			return err
 		}
 		if s.eventService != nil {
@@ -788,7 +788,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Find existing role
-		role, err := txRoleRepo.FindByUUID(roleUUID, "Tenant")
+		role, err := txRoleRepo.FindByUUID(ctx, roleUUID, "Tenant")
 		if err != nil {
 			return err
 		}
@@ -812,7 +812,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		var actorUser *User
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err = txUserRepo.FindByUUID(*actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err = txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -876,14 +876,14 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 				PermissionID: permission.PermissionID,
 			}
 
-			_, err = txRolePermissionRepo.Create(rolePermission)
+			_, err = txRolePermissionRepo.Create(ctx, rolePermission)
 			if err != nil {
 				return err
 			}
 		}
 
 		// Fetch the role with permissions for the response
-		roleWithPermissions, err = txRoleRepo.FindByUUID(roleUUID, "Permissions")
+		roleWithPermissions, err = txRoleRepo.FindByUUID(ctx, roleUUID, "Permissions")
 		if err != nil {
 			return err
 		}
@@ -943,7 +943,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Find existing role
-		role, err := txRoleRepo.FindByUUID(roleUUID, "Tenant")
+		role, err := txRoleRepo.FindByUUID(ctx, roleUUID, "Tenant")
 		if err != nil {
 			return err
 		}
@@ -962,7 +962,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		// tenant (the handler pinned the token there).
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(*actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -982,7 +982,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		}
 
 		// Find permission by UUID
-		permission, err := txPermissionRepo.FindByUUID(permissionUUID.String())
+		permission, err := txPermissionRepo.FindByUUID(ctx, permissionUUID.String())
 		if err != nil {
 			return err
 		}
@@ -1002,7 +1002,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		// Skip if association doesn't exist
 		if existing == nil {
 			// Association doesn't exist, but we'll still return success for idempotency
-			roleWithPermissions, err = txRoleRepo.FindByUUID(roleUUID, "Permissions")
+			roleWithPermissions, err = txRoleRepo.FindByUUID(ctx, roleUUID, "Permissions")
 			if err != nil {
 				return err
 			}
@@ -1016,7 +1016,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		}
 
 		// Fetch the role with permissions for the response
-		roleWithPermissions, err = txRoleRepo.FindByUUID(roleUUID, "Permissions")
+		roleWithPermissions, err = txRoleRepo.FindByUUID(ctx, roleUUID, "Permissions")
 		if err != nil {
 			return err
 		}

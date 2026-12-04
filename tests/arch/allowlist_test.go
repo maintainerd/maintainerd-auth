@@ -123,7 +123,6 @@ var tableAllowList = []string{
 // methods take no ctx yet (repository signatures, DAT-012 items 1-2).
 var txWithoutContextAllowList = []string{
 	"internal/authevent/repository_event.go",
-	"internal/platform/database/base_repository.go",
 }
 
 // MTN-004: functions that compare a value with the root tenant's id for a

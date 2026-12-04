@@ -141,13 +141,13 @@ func (m *mockOAuthDeviceCodeRepo) UpdateLastPollAt(id int64) error {
 	return nil
 }
 func (m *mockOAuthDeviceCodeRepo) DeleteExpired(_ time.Time) (int64, error) { return 0, nil }
-func (m *mockOAuthDeviceCodeRepo) Create(e *OAuthDeviceCode) (*OAuthDeviceCode, error) {
+func (m *mockOAuthDeviceCodeRepo) Create(_ context.Context, e *OAuthDeviceCode) (*OAuthDeviceCode, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockOAuthDeviceCodeRepo) CreateOrUpdate(e *OAuthDeviceCode) (*OAuthDeviceCode, error) {
+func (m *mockOAuthDeviceCodeRepo) CreateOrUpdate(_ context.Context, e *OAuthDeviceCode) (*OAuthDeviceCode, error) {
 	return e, nil
 }
 func (m *mockOAuthDeviceCodeRepo) FindAll(_ ...string) ([]OAuthDeviceCode, error) { return nil, nil }

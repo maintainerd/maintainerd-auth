@@ -23,9 +23,9 @@ type identityLinkStoreAdapter struct {
 	sessions oauth.OAuthBrokerSessionRepository
 }
 
-func (a identityLinkStoreAdapter) Create(_ context.Context, req *idp.IdentityLinkRequest) error {
+func (a identityLinkStoreAdapter) Create(ctx context.Context, req *idp.IdentityLinkRequest) error {
 	userID := req.UserID
-	created, err := a.sessions.Create(&oauth.OAuthBrokerSession{
+	created, err := a.sessions.Create(ctx, &oauth.OAuthBrokerSession{
 		TenantID:                   req.TenantID,
 		ClientID:                   req.ClientID,
 		IdentityProviderID:         req.IdentityProviderID,

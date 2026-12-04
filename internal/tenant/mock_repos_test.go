@@ -43,13 +43,13 @@ func (m *mockTenantRepo) PolicyReferencesSlug(slug string) (bool, error) {
 	}
 	return false, nil
 }
-func (m *mockTenantRepo) Create(e *Tenant) (*Tenant, error) {
+func (m *mockTenantRepo) Create(_ context.Context, e *Tenant) (*Tenant, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockTenantRepo) FindAll(p ...string) ([]Tenant, error) {
+func (m *mockTenantRepo) FindAll(_ context.Context, p ...string) ([]Tenant, error) {
 	if m.findAllFn != nil {
 		return m.findAllFn(p...)
 	}
@@ -58,7 +58,7 @@ func (m *mockTenantRepo) FindAll(p ...string) ([]Tenant, error) {
 func (m *mockTenantRepo) FindByUUIDs(ids []string, p ...string) ([]Tenant, error) {
 	return nil, nil
 }
-func (m *mockTenantRepo) FindByID(id any, p ...string) (*Tenant, error) {
+func (m *mockTenantRepo) FindByID(_ context.Context, id any, p ...string) (*Tenant, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id, p...)
 	}
@@ -66,7 +66,7 @@ func (m *mockTenantRepo) FindByID(id any, p ...string) (*Tenant, error) {
 	return &Tenant{TenantID: tenantID}, nil
 }
 func (m *mockTenantRepo) UpdateByUUID(id, data any) (*Tenant, error) { return nil, nil }
-func (m *mockTenantRepo) UpdateByID(id, data any) (*Tenant, error) {
+func (m *mockTenantRepo) UpdateByID(_ context.Context, id, data any) (*Tenant, error) {
 	if m.updateByIDFn != nil {
 		return m.updateByIDFn(id, data)
 	}
@@ -78,13 +78,13 @@ func (m *mockTenantRepo) Paginate(_ map[string]any, _, _ int, _ ...string) (*Pag
 	return nil, nil
 }
 
-func (m *mockTenantRepo) FindByUUID(id any, p ...string) (*Tenant, error) {
+func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
 	}
 	return nil, nil
 }
-func (m *mockTenantRepo) CreateOrUpdate(e *Tenant) (*Tenant, error) {
+func (m *mockTenantRepo) CreateOrUpdate(_ context.Context, e *Tenant) (*Tenant, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
 	}
@@ -114,7 +114,7 @@ func (m *mockTenantRepo) SetStatusByUUID(id uuid.UUID, s string) error {
 	}
 	return nil
 }
-func (m *mockTenantRepo) DeleteByUUID(id any) error {
+func (m *mockTenantRepo) DeleteByUUID(_ context.Context, id any) error {
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(id)
 	}
@@ -142,7 +142,7 @@ type mockTenantMemberRepo struct {
 }
 
 func (m *mockTenantMemberRepo) WithTx(_ *gorm.DB) TenantMemberRepository { return m }
-func (m *mockTenantMemberRepo) CreateOrUpdate(e *TenantMember) (*TenantMember, error) {
+func (m *mockTenantMemberRepo) CreateOrUpdate(_ context.Context, e *TenantMember) (*TenantMember, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
 	}
@@ -192,13 +192,13 @@ func (m *mockTenantMemberRepo) FindByTenant(filter TenantMemberRepositoryListFil
 	}
 	return &PaginationResult[TenantMember]{}, nil
 }
-func (m *mockTenantMemberRepo) Create(e *TenantMember) (*TenantMember, error) {
+func (m *mockTenantMemberRepo) Create(_ context.Context, e *TenantMember) (*TenantMember, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockTenantMemberRepo) DeleteByUUID(id any) error {
+func (m *mockTenantMemberRepo) DeleteByUUID(_ context.Context, id any) error {
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(id)
 	}
@@ -248,13 +248,13 @@ func (m *mockTenantSettingRepo) FindByTenantID(tid int64) (*TenantSetting, error
 	}
 	return nil, nil
 }
-func (m *mockTenantSettingRepo) Create(e *TenantSetting) (*TenantSetting, error) {
+func (m *mockTenantSettingRepo) Create(_ context.Context, e *TenantSetting) (*TenantSetting, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockTenantSettingRepo) CreateOrUpdate(e *TenantSetting) (*TenantSetting, error) {
+func (m *mockTenantSettingRepo) CreateOrUpdate(_ context.Context, e *TenantSetting) (*TenantSetting, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
 	}

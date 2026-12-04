@@ -53,14 +53,14 @@ func (m *mockOAuthPARRepo) MarkUsed(id int64) error {
 	}
 	return nil
 }
-func (m *mockOAuthPARRepo) Create(e *OAuthPARRequest) (*OAuthPARRequest, error) {
+func (m *mockOAuthPARRepo) Create(_ context.Context, e *OAuthPARRequest) (*OAuthPARRequest, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
 func (m *mockOAuthPARRepo) DeleteExpired(_ time.Time) (int64, error) { return 0, nil }
-func (m *mockOAuthPARRepo) CreateOrUpdate(e *OAuthPARRequest) (*OAuthPARRequest, error) {
+func (m *mockOAuthPARRepo) CreateOrUpdate(_ context.Context, e *OAuthPARRequest) (*OAuthPARRequest, error) {
 	return e, nil
 }
 func (m *mockOAuthPARRepo) FindAll(_ ...string) ([]OAuthPARRequest, error)          { return nil, nil }

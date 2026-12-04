@@ -64,7 +64,7 @@ func (s *eventService) Emit(ctx context.Context, tx *gorm.DB, event *Integration
 		repo = repo.WithTx(tx)
 	}
 
-	created, err := repo.Create(outbox)
+	created, err := repo.Create(ctx, outbox)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "outbox write failed")

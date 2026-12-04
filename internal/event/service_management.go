@@ -50,7 +50,7 @@ func NewEventRouteService(db *gorm.DB, eventRouteRepo EventRouteRepository, even
 }
 
 func (s *eventRouteServiceImpl) ListByTenant(ctx context.Context, tenantID int64) ([]EventRouteServiceResult, error) {
-	_, span := tracer.Start(ctx, "eventRoute.list")
+	ctx, span := tracer.Start(ctx, "eventRoute.list")
 	defer span.End()
 
 	routes, err := s.eventRouteRepo.FindByTenantID(tenantID)
@@ -62,7 +62,7 @@ func (s *eventRouteServiceImpl) ListByTenant(ctx context.Context, tenantID int64
 	for i, r := range routes {
 		key := ""
 		eventTypeUUID := ""
-		if et, _ := s.eventTypeRepo.FindByID(r.EventTypeID); et != nil {
+		if et, _ := s.eventTypeRepo.FindByID(ctx, r.EventTypeID); et != nil {
 			key = et.Key
 			eventTypeUUID = et.EventTypeUUID.String()
 		}
@@ -80,7 +80,7 @@ func (s *eventRouteServiceImpl) ListByTenant(ctx context.Context, tenantID int64
 }
 
 func (s *eventRouteServiceImpl) GetByUUID(ctx context.Context, tenantID int64, eventRouteUUID uuid.UUID) (*EventRouteServiceResult, error) {
-	route, err := s.eventRouteRepo.FindByUUID(eventRouteUUID)
+	route, err := s.eventRouteRepo.FindByUUID(ctx, eventRouteUUID)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (s *eventRouteServiceImpl) GetByUUID(ctx context.Context, tenantID int64, e
 	}
 	key := ""
 	eventTypeUUIDStr := ""
-	if et, _ := s.eventTypeRepo.FindByID(route.EventTypeID); et != nil {
+	if et, _ := s.eventTypeRepo.FindByID(ctx, route.EventTypeID); et != nil {
 		key = et.Key
 		eventTypeUUIDStr = et.EventTypeUUID.String()
 	}
@@ -111,7 +111,7 @@ func (s *eventRouteServiceImpl) Create(ctx context.Context, tenantID int64, even
 	ctx, span := tracer.Start(ctx, "eventRoute.create")
 	defer span.End()
 
-	et, err := s.eventTypeRepo.FindByUUID(eventTypeUUID)
+	et, err := s.eventTypeRepo.FindByUUID(ctx, eventTypeUUID)
 	if err != nil || et == nil {
 		span.SetStatus(codes.Error, "event type not found")
 		return nil, apperror.NewNotFound("event type")
@@ -135,7 +135,7 @@ func (s *eventRouteServiceImpl) Create(ctx context.Context, tenantID int64, even
 		Enabled:     true,
 	}
 
-	created, err := s.eventRouteRepo.Create(route)
+	created, err := s.eventRouteRepo.Create(ctx, route)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create event route failed")
@@ -159,7 +159,7 @@ func (s *eventRouteServiceImpl) Update(ctx context.Context, tenantID int64, even
 	ctx, span := tracer.Start(ctx, "eventRoute.update")
 	defer span.End()
 
-	route, err := s.eventRouteRepo.FindByUUID(eventRouteUUID)
+	route, err := s.eventRouteRepo.FindByUUID(ctx, eventRouteUUID)
 	if err != nil || route == nil {
 		span.SetStatus(codes.Error, "event route not found")
 		return nil, apperror.NewNotFound("event route")
@@ -168,7 +168,7 @@ func (s *eventRouteServiceImpl) Update(ctx context.Context, tenantID int64, even
 		return nil, apperror.NewNotFound("event route")
 	}
 
-	updated, err := s.eventRouteRepo.UpdateByUUID(eventRouteUUID, map[string]any{
+	updated, err := s.eventRouteRepo.UpdateByUUID(ctx, eventRouteUUID, map[string]any{
 		"enabled": enabled,
 	})
 	if err != nil {
@@ -182,7 +182,7 @@ func (s *eventRouteServiceImpl) Update(ctx context.Context, tenantID int64, even
 
 	key := ""
 	eventTypeUUID := ""
-	if et, _ := s.eventTypeRepo.FindByID(updated.EventTypeID); et != nil {
+	if et, _ := s.eventTypeRepo.FindByID(ctx, updated.EventTypeID); et != nil {
 		key = et.Key
 		eventTypeUUID = et.EventTypeUUID.String()
 	}
@@ -201,7 +201,7 @@ func (s *eventRouteServiceImpl) Delete(ctx context.Context, tenantID int64, even
 	ctx, span := tracer.Start(ctx, "eventRoute.delete")
 	defer span.End()
 
-	route, err := s.eventRouteRepo.FindByUUID(eventRouteUUID)
+	route, err := s.eventRouteRepo.FindByUUID(ctx, eventRouteUUID)
 	if err != nil || route == nil {
 		span.SetStatus(codes.Error, "event route not found")
 		return apperror.NewNotFound("event route")
@@ -210,7 +210,7 @@ func (s *eventRouteServiceImpl) Delete(ctx context.Context, tenantID int64, even
 		return apperror.NewNotFound("event route")
 	}
 
-	if err := s.eventRouteRepo.DeleteByUUID(eventRouteUUID); err != nil {
+	if err := s.eventRouteRepo.DeleteByUUID(ctx, eventRouteUUID); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete event route failed")
 		return err

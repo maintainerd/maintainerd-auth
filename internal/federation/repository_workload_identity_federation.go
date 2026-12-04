@@ -1,6 +1,7 @@
 package federation
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -37,8 +38,8 @@ type WorkloadIdentityFederationRepositoryGetFilter struct {
 type WorkloadIdentityFederationRepository interface {
 	BaseRepositoryMethods[WorkloadIdentityFederation]
 	WithTx(tx *gorm.DB) WorkloadIdentityFederationRepository
-	UpdateByUUID(uuid any, updatedData any) (*WorkloadIdentityFederation, error)
-	DeleteByUUID(uuid any) error
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*WorkloadIdentityFederation, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	FindByUUIDAndTenantID(federationUUID uuid.UUID, tenantID int64) (*WorkloadIdentityFederation, error)
 	FindPaginated(filter WorkloadIdentityFederationRepositoryGetFilter) (*PaginationResult[WorkloadIdentityFederation], error)
 	// FindActiveByIssuer returns every active (non-deleted) federation that

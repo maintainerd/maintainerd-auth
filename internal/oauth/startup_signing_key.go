@@ -8,10 +8,11 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 
@@ -124,7 +125,7 @@ func registerEnvSigningKey(repo SigningKeyRepository) error {
 	if err != nil {
 		return err
 	}
-	if err := repo.Create(&SigningKey{
+	if err := repo.Create(context.TODO(), &SigningKey{
 		KID:                 kid,
 		Algorithm:           "RS256",
 		Use:                 "sig",
@@ -240,7 +241,7 @@ func rotateGlobalSigningKey(ctx context.Context, repo SigningKeyRepository) erro
 	}
 
 	kid := jwtplatform.GenerateSecureID()
-	if err := repo.Create(&SigningKey{
+	if err := repo.Create(ctx, &SigningKey{
 		KID:                 kid,
 		Algorithm:           "RS256",
 		Use:                 "sig",

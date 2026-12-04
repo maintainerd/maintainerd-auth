@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/idp"
 	"gorm.io/gorm"
@@ -19,45 +21,45 @@ func (a *authnIDPRepoAdapter) WithTx(tx *gorm.DB) authn.IdentityProviderReposito
 }
 
 func (a *authnIDPRepoAdapter) FindAll(p ...string) ([]authn.IdentityProvider, error) {
-	r, err := a.repo.FindAll(p...)
+	r, err := a.repo.FindAll(context.TODO(), p...)
 	return mapAuthnIDPs(r), err
 }
 
 func (a *authnIDPRepoAdapter) FindByUUID(id any, p ...string) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindByUUID(id, p...)
+	r, err := a.repo.FindByUUID(context.TODO(), id, p...)
 	return toAuthnIDPFromIdp(r), err
 }
 
 func (a *authnIDPRepoAdapter) FindByUUIDs(ids []string, p ...string) ([]authn.IdentityProvider, error) {
-	r, err := a.repo.FindByUUIDs(ids, p...)
+	r, err := a.repo.FindByUUIDs(context.TODO(), ids, p...)
 	return mapAuthnIDPs(r), err
 }
 
 func (a *authnIDPRepoAdapter) FindByID(id any, p ...string) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindByID(id, p...)
+	r, err := a.repo.FindByID(context.TODO(), id, p...)
 	return toAuthnIDPFromIdp(r), err
 }
 
 func (a *authnIDPRepoAdapter) UpdateByUUID(id, data any) (*authn.IdentityProvider, error) {
-	r, err := a.repo.UpdateByUUID(id, data)
+	r, err := a.repo.UpdateByUUID(context.TODO(), id, data)
 	return toAuthnIDPFromIdp(r), err
 }
 
 func (a *authnIDPRepoAdapter) UpdateByID(id, data any) (*authn.IdentityProvider, error) {
-	r, err := a.repo.UpdateByID(id, data)
+	r, err := a.repo.UpdateByID(context.TODO(), id, data)
 	return toAuthnIDPFromIdp(r), err
 }
 
 func (a *authnIDPRepoAdapter) DeleteByUUID(id any) error {
-	return a.repo.DeleteByUUID(id)
+	return a.repo.DeleteByUUID(context.TODO(), id)
 }
 
 func (a *authnIDPRepoAdapter) DeleteByID(id any) error {
-	return a.repo.DeleteByID(id)
+	return a.repo.DeleteByID(context.TODO(), id)
 }
 
 func (a *authnIDPRepoAdapter) Paginate(c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.IdentityProvider], error) {
-	r, err := a.repo.Paginate(c, page, limit, p...)
+	r, err := a.repo.Paginate(context.TODO(), c, page, limit, p...)
 	if err != nil || r == nil {
 		return nil, err
 	}

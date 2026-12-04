@@ -390,7 +390,7 @@ func grpcCallAuthorizer(application *Application, claims *middleware.JWTClaims, 
 // taking the repository interface so the resolution is testable without a
 // database.
 type grpcActorResolver interface {
-	FindByUUID(uuid any, preloads ...string) (*user.User, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*user.User, error)
 }
 
 // grpcAuthContext builds the AuthContext downstream handlers read through
@@ -433,7 +433,7 @@ func grpcAuthContext(resolver grpcActorResolver, caller *grpcCaller) (*authctx.A
 		return nil, status.Error(codes.Internal,
 			"cannot resolve the delegating user on this instance")
 	}
-	actor, err := resolver.FindByUUID(actorUUID, grpcActorPreloads...)
+	actor, err := resolver.FindByUUID(context.TODO(), actorUUID, grpcActorPreloads...)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "failed to resolve the delegating user")
 	}

@@ -500,7 +500,7 @@ func NewClientService(
 }
 
 func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) (*ClientServiceGetResult, error) {
-	_, span := tracer.Start(ctx, "client.list")
+	ctx, span := tracer.Start(ctx, "client.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", filter.TenantID))
 
@@ -508,7 +508,7 @@ func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) 
 
 	// Get identity provider
 	if filter.IdentityProviderUUID != nil {
-		idp, err := s.idpRepo.FindByUUID(*filter.IdentityProviderUUID)
+		idp, err := s.idpRepo.FindByUUID(ctx, *filter.IdentityProviderUUID)
 		if err != nil || idp == nil {
 			// Return empty result instead of error when identity provider not found
 			return &ClientServiceGetResult{
@@ -656,7 +656,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		// (defense in depth), so a future transport cannot forget the rule.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(*actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -796,7 +796,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			return err
 		}
 
-		_, err = txClientRepo.CreateOrUpdate(newClient)
+		_, err = txClientRepo.CreateOrUpdate(ctx, newClient)
 		if err != nil {
 			return err
 		}
@@ -804,7 +804,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			return err
 		}
 
-		createdClient, err = txClientRepo.FindByUUID(newClient.ClientUUID, "Tenant", "Branding", "ConnectedProviders.IdentityProvider", "ClientURIs")
+		createdClient, err = txClientRepo.FindByUUID(ctx, newClient.ClientUUID, "Tenant", "Branding", "ConnectedProviders.IdentityProvider", "ClientURIs")
 		if err != nil {
 			return err
 		}
@@ -865,7 +865,7 @@ func (s *clientService) resolveInitialIdentityProvider(tx *gorm.DB, repo Identit
 		if err != nil {
 			return nil, apperror.NewValidation("invalid identity provider UUID")
 		}
-		identityProvider, err := repo.FindByUUID(idpUUIDParsed, "Tenant")
+		identityProvider, err := repo.FindByUUID(context.TODO(), idpUUIDParsed, "Tenant")
 		if err != nil || identityProvider == nil {
 			return nil, apperror.NewNotFoundWithReason("identity provider not found")
 		}
@@ -968,7 +968,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 
 		// Rotating a credential is the most sensitive mutation in this domain, so
 		// the actor is resolved and checked against the tenant like every other one.
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -1027,7 +1027,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		client.SecretHash = &newHash
 		client.SecretEncrypted = newEncrypted
 
-		_, err = txClientRepo.CreateOrUpdate(client)
+		_, err = txClientRepo.CreateOrUpdate(ctx, client)
 		if err != nil {
 			return err
 		}
@@ -1145,7 +1145,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		// (defense in depth), so a future transport cannot forget the rule.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(*actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -1274,7 +1274,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		}
 
 		// Update
-		_, err = txClientRepo.CreateOrUpdate(Client)
+		_, err = txClientRepo.CreateOrUpdate(ctx, Client)
 		if err != nil {
 			return err
 		}
@@ -1336,7 +1336,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -1359,7 +1359,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		Client.Status = status
 
 		// Update
-		_, err = txClientRepo.CreateOrUpdate(Client)
+		_, err = txClientRepo.CreateOrUpdate(ctx, Client)
 		if err != nil {
 			return err
 		}
@@ -1421,7 +1421,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -1472,7 +1472,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		}
 
 		// Delete
-		if err := txClientRepo.DeleteByUUID(ClientUUID); err != nil {
+		if err := txClientRepo.DeleteByUUID(ctx, ClientUUID); err != nil {
 			return err
 		}
 
@@ -1533,7 +1533,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -1562,7 +1562,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 			Type:     uriType,
 		}
 
-		_, err = txURIRepo.CreateOrUpdate(newURI)
+		_, err = txURIRepo.CreateOrUpdate(ctx, newURI)
 		if err != nil {
 			return err
 		}
@@ -1656,7 +1656,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -1693,7 +1693,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		existingURI.Type = uriType
 
 		// Update
-		_, err = txURIRepo.CreateOrUpdate(existingURI)
+		_, err = txURIRepo.CreateOrUpdate(ctx, existingURI)
 		if err != nil {
 			return err
 		}
@@ -1753,7 +1753,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -1846,7 +1846,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 		if err != nil || client == nil || client.TenantID != tenantID {
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -1902,7 +1902,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 					continue
 				}
 				delete(keep, uri) // a duplicate in the request is written once
-				if _, err := txURIRepo.CreateOrUpdate(&ClientURI{TenantID: tenantID, ClientID: client.ClientID, URI: uri, Type: uriType}); err != nil {
+				if _, err := txURIRepo.CreateOrUpdate(ctx, &ClientURI{TenantID: tenantID, ClientID: client.ClientID, URI: uri, Type: uriType}); err != nil {
 					return err
 				}
 			}
@@ -1989,7 +1989,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
 
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -2005,7 +2005,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
 
-		identityProvider, err := txIDPRepo.FindByUUID(identityProviderUUID, "Tenant")
+		identityProvider, err := txIDPRepo.FindByUUID(ctx, identityProviderUUID, "Tenant")
 		if err != nil || identityProvider == nil {
 			return apperror.NewNotFoundWithReason("identity provider not found")
 		}
@@ -2041,7 +2041,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			CreatedBy:          &capturedActorID,
 			UpdatedBy:          &capturedActorID,
 		}
-		if _, err := txConnectionRepo.Create(connection); err != nil {
+		if _, err := txConnectionRepo.Create(ctx, connection); err != nil {
 			return err
 		}
 
@@ -2097,7 +2097,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
 
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -2159,7 +2159,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			connection.AllowTokenExchange = *allowTokenExchange
 		}
 		connection.UpdatedBy = &capturedActorID
-		if _, err := txConnectionRepo.CreateOrUpdate(connection); err != nil {
+		if _, err := txConnectionRepo.CreateOrUpdate(ctx, connection); err != nil {
 			return err
 		}
 
@@ -2217,7 +2217,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 			return apperror.NewNotFoundWithReason("auth client not found or access denied")
 		}
 
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -2470,7 +2470,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 		// Process each API UUID
 		for _, apiUUID := range apiUUIDs {
 			// Get API
-			api, err := apiRepo.FindByUUID(apiUUID)
+			api, err := apiRepo.FindByUUID(ctx, apiUUID)
 			if err != nil {
 				return err
 			}
@@ -2497,7 +2497,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 				APIID:         api.APIID,
 			}
 
-			_, err = txClientAPIRepo.Create(ClientAPI)
+			_, err = txClientAPIRepo.Create(ctx, ClientAPI)
 			if err != nil {
 				// Check if it's a unique constraint violation
 				if strings.Contains(err.Error(), "uq_client_apis_client_api") {
@@ -2659,7 +2659,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		granting := make([]shared.PermissionRef, 0, len(permissionUUIDs))
 		for _, permissionUUID := range permissionUUIDs {
 			// Get permission
-			permission, err := permissionRepo.FindByUUID(permissionUUID)
+			permission, err := permissionRepo.FindByUUID(ctx, permissionUUID)
 			if err != nil {
 				return err
 			}
@@ -2699,7 +2699,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 				PermissionID:         permission.PermissionID,
 			}
 
-			if _, err := txClientPermissionRepo.Create(ClientPermission); err != nil {
+			if _, err := txClientPermissionRepo.Create(ctx, ClientPermission); err != nil {
 				// Check if it's a unique constraint violation
 				if strings.Contains(err.Error(), "uq_client_permissions_client_permission") {
 					return apperror.NewConflict("permission already assigned to auth client API: " + permissionUUIDs[i].String())
@@ -2758,7 +2758,7 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		}
 
 		// Get permission
-		permission, err := permissionRepo.FindByUUID(permissionUUID)
+		permission, err := permissionRepo.FindByUUID(ctx, permissionUUID)
 		if err != nil {
 			return err
 		}
@@ -2840,7 +2840,7 @@ func (s *clientService) requireActorTenantAccess(ctx context.Context, tx *gorm.D
 		userRepo = userRepo.WithTx(tx)
 	}
 
-	actorUser, err := userRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+	actorUser, err := userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actorUser == nil {
 		return 0, apperror.NewNotFoundWithReason("actor user not found")
 	}
@@ -2986,7 +2986,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		return nil, apperror.NewNotFoundWithReason("client not found or access denied")
 	}
 
-	role, err := s.roleRepo.FindByUUID(roleUUID)
+	role, err := s.roleRepo.FindByUUID(ctx, roleUUID)
 	if err != nil || role == nil || role.TenantID != tenantID {
 		return nil, apperror.NewNotFoundWithReason("role not found or access denied")
 	}
@@ -3020,7 +3020,7 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 
 	// The tenant check was missing entirely here: a role UUID from another tenant
 	// reached RemoveRole, and the differing response revealed that it exists.
-	role, err := s.roleRepo.FindByUUID(roleUUID)
+	role, err := s.roleRepo.FindByUUID(ctx, roleUUID)
 	if err != nil || role == nil || role.TenantID != tenantID {
 		return apperror.NewNotFoundWithReason("role not found or access denied")
 	}
@@ -3029,7 +3029,7 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 }
 
 func (s *clientService) ListClientRoles(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientRole, error) {
-	client, err := s.clientRepo.FindByUUID(ClientUUID)
+	client, err := s.clientRepo.FindByUUID(ctx, ClientUUID)
 	// Another tenant's client answers like a missing one (TST-013).
 	if err != nil || client == nil || client.TenantID != tenantID {
 		return nil, apperror.NewNotFound("client not found")

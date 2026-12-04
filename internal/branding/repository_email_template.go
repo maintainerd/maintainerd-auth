@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -24,8 +25,8 @@ type EmailTemplateRepositoryGetFilter struct {
 
 type EmailTemplateRepository interface {
 	BaseRepositoryMethods[EmailTemplate]
-	UpdateByUUID(uuid any, updatedData any) (*EmailTemplate, error)
-	DeleteByUUID(uuid any) error
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*EmailTemplate, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	FindByUUIDAndTenantID(emailTemplateUUID uuid.UUID, tenantID int64, preloads ...string) (*EmailTemplate, error)
 	FindByName(name string) (*EmailTemplate, error)
 	FindByNameAndTenantID(name string, tenantID int64) (*EmailTemplate, error)

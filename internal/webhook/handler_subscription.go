@@ -71,7 +71,7 @@ func (h *SubscriptionHandler) ListSubscriptions(w http.ResponseWriter, r *http.R
 
 	result := make([]subscriptionDTO, 0, len(subs))
 	for _, s := range subs {
-		et, _ := h.eventTypeRepo.FindByID(s.EventTypeID)
+		et, _ := h.eventTypeRepo.FindByID(r.Context(), s.EventTypeID)
 		if et == nil {
 			continue
 		}
@@ -117,7 +117,7 @@ func (h *SubscriptionHandler) AddSubscription(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	et, err := h.eventTypeRepo.FindByUUID(req.EventTypeUUID)
+	et, err := h.eventTypeRepo.FindByUUID(r.Context(), req.EventTypeUUID)
 	if err != nil || et == nil {
 		resp.Error(w, http.StatusNotFound, "Event type not found")
 		return
@@ -134,7 +134,7 @@ func (h *SubscriptionHandler) AddSubscription(w http.ResponseWriter, r *http.Req
 		EventTypeID:       et.EventTypeID,
 	}
 
-	_, err = h.endpointEventRepo.Create(&entry)
+	_, err = h.endpointEventRepo.Create(r.Context(), &entry)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to add subscription", err)
 		return
@@ -179,7 +179,7 @@ func (h *SubscriptionHandler) RemoveSubscription(w http.ResponseWriter, r *http.
 		return
 	}
 
-	et, err := h.eventTypeRepo.FindByUUID(req.EventTypeUUID)
+	et, err := h.eventTypeRepo.FindByUUID(r.Context(), req.EventTypeUUID)
 	if err != nil || et == nil {
 		resp.Error(w, http.StatusNotFound, "Event type not found")
 		return

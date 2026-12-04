@@ -91,7 +91,7 @@ type auditRows struct {
 	rows []auditlog.ManagementAuditLog
 }
 
-func (a *auditRows) Create(r *auditlog.ManagementAuditLog) error {
+func (a *auditRows) Create(_ context.Context, r *auditlog.ManagementAuditLog) error {
 	a.rows = append(a.rows, *r)
 	return nil
 }

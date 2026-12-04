@@ -386,7 +386,7 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 			IsSystem:    isSystem,
 		}
 
-		createdPolicy, err = txPolicyRepo.Create(policy)
+		createdPolicy, err = txPolicyRepo.Create(ctx, policy)
 		if err != nil {
 			return err
 		}
@@ -512,7 +512,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 			if len(beforeDoc) == 0 {
 				beforeDoc = datatypes.JSON([]byte("{}"))
 			}
-			if _, herr := txHistoryRepo.Create(&PolicyVersionHistory{
+			if _, herr := txHistoryRepo.Create(ctx, &PolicyVersionHistory{
 				TenantID:          policy.TenantID,
 				PolicyID:          policy.PolicyID,
 				VersionNumber:     nextVersion,
@@ -535,7 +535,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		policy.Version = version
 		policy.Status = status
 
-		updatedPolicy, err = txPolicyRepo.UpdateByUUID(policy.PolicyUUID, policy)
+		updatedPolicy, err = txPolicyRepo.UpdateByUUID(ctx, policy.PolicyUUID, policy)
 		if err != nil {
 			return err
 		}

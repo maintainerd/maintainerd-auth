@@ -19,14 +19,16 @@ type mockEventTypeRepo struct {
 	findByUUIDFn func(uuid string) (*event.EventType, error)
 }
 
-func (m *mockEventTypeRepo) Create(entity *event.EventType) (*event.EventType, error) {
+func (m *mockEventTypeRepo) Create(_ context.Context, entity *event.EventType) (*event.EventType, error) {
 	return entity, nil
 }
-func (m *mockEventTypeRepo) CreateOrUpdate(entity *event.EventType) (*event.EventType, error) {
+func (m *mockEventTypeRepo) CreateOrUpdate(_ context.Context, entity *event.EventType) (*event.EventType, error) {
 	return entity, nil
 }
-func (m *mockEventTypeRepo) FindAll(preloads ...string) ([]event.EventType, error) { return nil, nil }
-func (m *mockEventTypeRepo) FindByUUID(uuid any, preloads ...string) (*event.EventType, error) {
+func (m *mockEventTypeRepo) FindAll(_ context.Context, preloads ...string) ([]event.EventType, error) {
+	return nil, nil
+}
+func (m *mockEventTypeRepo) FindByUUID(_ context.Context, uuid any, preloads ...string) (*event.EventType, error) {
 	if m.findByUUIDFn != nil {
 		s, _ := uuid.(string)
 		return m.findByUUIDFn(s)
@@ -36,7 +38,7 @@ func (m *mockEventTypeRepo) FindByUUID(uuid any, preloads ...string) (*event.Eve
 func (m *mockEventTypeRepo) FindByUUIDs(uuids []string, preloads ...string) ([]event.EventType, error) {
 	return nil, nil
 }
-func (m *mockEventTypeRepo) FindByID(id any, preloads ...string) (*event.EventType, error) {
+func (m *mockEventTypeRepo) FindByID(_ context.Context, id any, preloads ...string) (*event.EventType, error) {
 	return nil, nil
 }
 func (m *mockEventTypeRepo) UpdateByUUID(uuid any, updatedData any) (*event.EventType, error) {

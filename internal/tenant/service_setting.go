@@ -206,7 +206,7 @@ func (s *tenantSettingService) getOrCreate(tenantID int64) (*TenantSetting, erro
 		AuditConfig:       DefaultTenantSettingJSON("audit"),
 		MaintenanceConfig: DefaultTenantSettingJSON("maintenance"),
 	}
-	created, err := s.tenantSettingRepo.Create(setting)
+	created, err := s.tenantSettingRepo.Create(context.TODO(), setting)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to create default tenant settings", err)
 	}

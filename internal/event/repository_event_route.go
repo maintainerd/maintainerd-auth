@@ -1,6 +1,8 @@
 package event
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -8,9 +10,9 @@ import (
 // EventRouteRepository defines persistence operations for event_routes.
 type EventRouteRepository interface {
 	BaseRepositoryMethods[EventRoute]
-	FindByUUID(uuid any, preloads ...string) (*EventRoute, error)
-	UpdateByUUID(uuid any, updatedData any) (*EventRoute, error)
-	DeleteByUUID(uuid any) error
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*EventRoute, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*EventRoute, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	FindByTenantID(tenantID int64) ([]EventRoute, error)
 	FindEnabledByTenantID(tenantID int64) ([]EventRoute, error)
 	FindByTenantIDAndEventTypeID(tenantID, eventTypeID int64) (*EventRoute, error)

@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -9,15 +10,15 @@ import (
 
 type UserRoleRepository interface {
 	BaseRepositoryMethods[UserRole]
-	FindAll(preloads ...string) ([]UserRole, error)
-	FindByUUID(uuid any, preloads ...string) (*UserRole, error)
-	FindByUUIDs(uuids []string, preloads ...string) ([]UserRole, error)
-	FindByID(id any, preloads ...string) (*UserRole, error)
-	UpdateByUUID(uuid any, updatedData any) (*UserRole, error)
-	UpdateByID(id any, updatedData any) (*UserRole, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
-	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserRole], error)
+	FindAll(ctx context.Context, preloads ...string) ([]UserRole, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserRole, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]UserRole, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*UserRole, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*UserRole, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*UserRole, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
+	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserRole], error)
 	WithTx(tx *gorm.DB) UserRoleRepository
 	FindByUserID(userID int64) ([]UserRole, error)
 	FindByUserIDAndRoleID(userID int64, roleID int64) (*UserRole, error)

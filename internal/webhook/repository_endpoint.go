@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -28,9 +29,9 @@ type WebhookEndpointRepositoryGetFilter struct {
 // webhook_endpoints entity.
 type WebhookEndpointRepository interface {
 	BaseRepositoryMethods[WebhookEndpoint]
-	UpdateByUUID(uuid any, updatedData any) (*WebhookEndpoint, error)
-	DeleteByUUID(uuid any) error
-	FindByID(id any, preloads ...string) (*WebhookEndpoint, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*WebhookEndpoint, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	FindByID(ctx context.Context, id any, preloads ...string) (*WebhookEndpoint, error)
 	WithTx(tx *gorm.DB) WebhookEndpointRepository
 	FindByTenantID(tenantID int64) ([]WebhookEndpoint, error)
 	FindActiveByTenantID(tenantID int64) ([]WebhookEndpoint, error)

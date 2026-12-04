@@ -103,17 +103,25 @@ func validPagination() PaginationRequestDTO {
 
 type mockBaseRepo[T any] struct{}
 
-func (m *mockBaseRepo[T]) Create(e *T) (*T, error)                            { return e, nil }
-func (m *mockBaseRepo[T]) CreateOrUpdate(e *T) (*T, error)                    { return e, nil }
-func (m *mockBaseRepo[T]) FindAll(preloads ...string) ([]T, error)            { return nil, nil }
-func (m *mockBaseRepo[T]) FindByUUID(id any, p ...string) (*T, error)         { return nil, nil }
-func (m *mockBaseRepo[T]) FindByUUIDs(ids []string, p ...string) ([]T, error) { return nil, nil }
-func (m *mockBaseRepo[T]) FindByID(id any, p ...string) (*T, error)           { return nil, nil }
-func (m *mockBaseRepo[T]) UpdateByUUID(id, data any) (*T, error)              { return nil, nil }
-func (m *mockBaseRepo[T]) UpdateByID(id, data any) (*T, error)                { return nil, nil }
-func (m *mockBaseRepo[T]) DeleteByUUID(id any) error                          { return nil }
-func (m *mockBaseRepo[T]) DeleteByID(id any) error                            { return nil }
-func (m *mockBaseRepo[T]) Paginate(c map[string]any, page, limit int, p ...string) (*PaginationResult[T], error) {
+func (m *mockBaseRepo[T]) Create(_ context.Context, e *T) (*T, error)         { return e, nil }
+func (m *mockBaseRepo[T]) CreateOrUpdate(_ context.Context, e *T) (*T, error) { return e, nil }
+func (m *mockBaseRepo[T]) FindAll(_ context.Context, preloads ...string) ([]T, error) {
+	return nil, nil
+}
+func (m *mockBaseRepo[T]) FindByUUID(_ context.Context, id any, p ...string) (*T, error) {
+	return nil, nil
+}
+func (m *mockBaseRepo[T]) FindByUUIDs(_ context.Context, ids []string, p ...string) ([]T, error) {
+	return nil, nil
+}
+func (m *mockBaseRepo[T]) FindByID(_ context.Context, id any, p ...string) (*T, error) {
+	return nil, nil
+}
+func (m *mockBaseRepo[T]) UpdateByUUID(_ context.Context, id, data any) (*T, error) { return nil, nil }
+func (m *mockBaseRepo[T]) UpdateByID(_ context.Context, id, data any) (*T, error)   { return nil, nil }
+func (m *mockBaseRepo[T]) DeleteByUUID(_ context.Context, id any) error             { return nil }
+func (m *mockBaseRepo[T]) DeleteByID(_ context.Context, id any) error               { return nil }
+func (m *mockBaseRepo[T]) Paginate(_ context.Context, c map[string]any, page, limit int, p ...string) (*PaginationResult[T], error) {
 	return nil, nil
 }
 
@@ -130,7 +138,7 @@ type mockIPRestrictionRuleRepo struct {
 }
 
 func (m *mockIPRestrictionRuleRepo) WithTx(_ *gorm.DB) IPRestrictionRuleRepository { return m }
-func (m *mockIPRestrictionRuleRepo) FindByUUID(id any, p ...string) (*IPRestrictionRule, error) {
+func (m *mockIPRestrictionRuleRepo) FindByUUID(_ context.Context, id any, p ...string) (*IPRestrictionRule, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
 	}
@@ -160,13 +168,13 @@ func (m *mockIPRestrictionRuleRepo) FindPaginated(filter IPRestrictionRuleReposi
 	}
 	return &PaginationResult[IPRestrictionRule]{}, nil
 }
-func (m *mockIPRestrictionRuleRepo) Create(e *IPRestrictionRule) (*IPRestrictionRule, error) {
+func (m *mockIPRestrictionRuleRepo) Create(_ context.Context, e *IPRestrictionRule) (*IPRestrictionRule, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockIPRestrictionRuleRepo) UpdateByUUID(id, data any) (*IPRestrictionRule, error) {
+func (m *mockIPRestrictionRuleRepo) UpdateByUUID(_ context.Context, id, data any) (*IPRestrictionRule, error) {
 	if m.updateByUUIDFn != nil {
 		return m.updateByUUIDFn(id, data)
 	}
@@ -175,7 +183,7 @@ func (m *mockIPRestrictionRuleRepo) UpdateByUUID(id, data any) (*IPRestrictionRu
 	}
 	return nil, nil
 }
-func (m *mockIPRestrictionRuleRepo) DeleteByUUID(id any) error {
+func (m *mockIPRestrictionRuleRepo) DeleteByUUID(_ context.Context, id any) error {
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(id)
 	}
@@ -195,7 +203,7 @@ type mockSecuritySettingRepo struct {
 }
 
 func (m *mockSecuritySettingRepo) WithTx(_ *gorm.DB) SecuritySettingRepository { return m }
-func (m *mockSecuritySettingRepo) FindByUUID(id any, p ...string) (*SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) FindByUUID(_ context.Context, id any, p ...string) (*SecuritySetting, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
 	}
@@ -214,13 +222,13 @@ func (m *mockSecuritySettingRepo) FindPaginated(filter SecuritySettingRepository
 	}
 	return &PaginationResult[SecuritySetting]{}, nil
 }
-func (m *mockSecuritySettingRepo) Create(e *SecuritySetting) (*SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) Create(_ context.Context, e *SecuritySetting) (*SecuritySetting, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockSecuritySettingRepo) CreateOrUpdate(e *SecuritySetting) (*SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) CreateOrUpdate(_ context.Context, e *SecuritySetting) (*SecuritySetting, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
 	}
@@ -257,7 +265,7 @@ type mockSecuritySettingsAuditRepo struct {
 func (m *mockSecuritySettingsAuditRepo) WithTx(_ *gorm.DB) SecuritySettingsAuditRepository {
 	return m
 }
-func (m *mockSecuritySettingsAuditRepo) Create(e *SecuritySettingsAudit) (*SecuritySettingsAudit, error) {
+func (m *mockSecuritySettingsAuditRepo) Create(_ context.Context, e *SecuritySettingsAudit) (*SecuritySettingsAudit, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}

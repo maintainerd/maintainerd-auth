@@ -177,7 +177,7 @@ func (s *sessionService) CreateSession(ctx context.Context, userID, tenantID int
 }
 
 func (s *sessionService) CreateSessionWithPolicy(ctx context.Context, userID, tenantID int64, ipAddress, userAgent string, policy secpolicy.EffectiveSessionPolicy, attrs SessionAttributes) (*UserSession, error) {
-	_, span := tracer.Start(ctx, "session.create")
+	ctx, span := tracer.Start(ctx, "session.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
@@ -219,7 +219,7 @@ func (s *sessionService) CreateSessionWithPolicy(ctx context.Context, userID, te
 		ExpiresAt:          now.Add(time.Duration(policy.AbsoluteTimeoutSeconds) * time.Second),
 	}
 
-	if err := s.sessionRepo.Create(session); err != nil {
+	if err := s.sessionRepo.Create(ctx, session); err != nil {
 		span.RecordError(err)
 		return nil, err
 	}

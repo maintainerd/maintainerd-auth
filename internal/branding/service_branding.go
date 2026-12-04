@@ -183,7 +183,7 @@ func (s *brandingService) Get(ctx context.Context, tenantID int64) (*BrandingSer
 // record exists, one is created. The system branding record cannot be modified
 // through this method.
 func (s *brandingService) Update(ctx context.Context, tenantID int64, name, companyName, logoURL, faviconURL string, metadata datatypes.JSON, supportURL, privacyPolicyURL, termsOfServiceURL string) (*BrandingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "branding.update")
+	ctx, span := tracer.Start(ctx, "branding.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -214,9 +214,9 @@ func (s *brandingService) Update(ctx context.Context, tenantID int64, name, comp
 
 	updated := branding
 	if isNew {
-		updated, err = s.brandingRepo.Create(branding)
+		updated, err = s.brandingRepo.Create(ctx, branding)
 	} else {
-		_, err = s.brandingRepo.UpdateByID(branding.BrandingID, brandingEditColumns(branding, true, metadata != nil))
+		_, err = s.brandingRepo.UpdateByID(ctx, branding.BrandingID, brandingEditColumns(branding, true, metadata != nil))
 	}
 	if err != nil {
 		span.RecordError(err)
@@ -233,10 +233,10 @@ func (s *brandingService) Update(ctx context.Context, tenantID int64, name, comp
 // the requested one. The system branding record cannot be activated/deactivated
 // through this method (it auto-activates as fallback).
 func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (*BrandingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "branding.activate")
+	ctx, span := tracer.Start(ctx, "branding.activate")
 	defer span.End()
 
-	b, err := s.brandingRepo.FindByUUID(brandingUUID)
+	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil || b.TenantID != tenantID {
 		return nil, apperror.NewNotFoundWithReason("branding not found")
 	}
@@ -248,7 +248,7 @@ func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, 
 	}
 
 	b.IsActive = true
-	_, err = s.brandingRepo.UpdateByID(b.BrandingID, map[string]any{"is_active": true})
+	_, err = s.brandingRepo.UpdateByID(ctx, b.BrandingID, map[string]any{"is_active": true})
 	updated := b
 	if err != nil {
 		span.RecordError(err)
@@ -263,11 +263,11 @@ func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, 
 // RestoreSystem resets a seeded system theme to its canonical defaults while
 // preserving tenant ownership, system status, active state, and UUID.
 func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (*BrandingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "branding.restore_system")
+	ctx, span := tracer.Start(ctx, "branding.restore_system")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	b, err := s.brandingRepo.FindByUUID(brandingUUID)
+	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil || b.TenantID != tenantID {
 		return nil, apperror.NewNotFoundWithReason("branding not found")
 	}
@@ -293,7 +293,7 @@ func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.U
 	cols := brandingEditColumns(b, false, true)
 	cols["logo_data"] = nil
 	cols["logo_content_type"] = ""
-	_, err = s.brandingRepo.UpdateByID(b.BrandingID, cols)
+	_, err = s.brandingRepo.UpdateByID(ctx, b.BrandingID, cols)
 	updated := b
 	if err != nil {
 		span.RecordError(err)
@@ -318,10 +318,10 @@ func systemBrandingThemeDefaultByName(name string) (shared.SystemBrandingThemeDe
 // Delete removes a non-system branding record. The system branding cannot be
 // deleted.
 func (s *brandingService) Delete(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) error {
-	_, span := tracer.Start(ctx, "branding.delete")
+	ctx, span := tracer.Start(ctx, "branding.delete")
 	defer span.End()
 
-	b, err := s.brandingRepo.FindByUUID(brandingUUID)
+	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	// The tenant scope comes before the is_system check, or another tenant's
 	// system branding answers differently from a missing one (TST-013).
 	if err != nil || b == nil || b.TenantID != tenantID {
@@ -331,7 +331,7 @@ func (s *brandingService) Delete(ctx context.Context, brandingUUID uuid.UUID, te
 		return apperror.NewValidation("system branding cannot be deleted")
 	}
 
-	return s.brandingRepo.DeleteByUUID(brandingUUID)
+	return s.brandingRepo.DeleteByUUID(ctx, brandingUUID)
 }
 
 // GetPublic returns the active branding for public (unauthenticated) consumption.
@@ -364,7 +364,7 @@ func (s *brandingService) GetPublicByID(ctx context.Context, tenantID, brandingI
 }
 
 func (s *brandingService) GetLogoData(ctx context.Context, brandingUUID uuid.UUID) ([]byte, string, error) {
-	b, err := s.brandingRepo.FindByUUID(brandingUUID)
+	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil {
 		return nil, "", apperror.NewNotFound("branding not found")
 	}
@@ -372,7 +372,7 @@ func (s *brandingService) GetLogoData(ctx context.Context, brandingUUID uuid.UUI
 }
 
 func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUID, data []byte, contentType string) error {
-	b, err := s.brandingRepo.FindByUUID(brandingUUID)
+	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil {
 		return apperror.NewNotFound("branding not found")
 	}
@@ -391,7 +391,7 @@ func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUI
 	b.LogoContentType = contentType
 	b.LogoURL = fmt.Sprintf("/public/branding/%s/logo", brandingUUID.String())
 
-	_, err = s.brandingRepo.UpdateByID(b.BrandingID, map[string]any{
+	_, err = s.brandingRepo.UpdateByID(ctx, b.BrandingID, map[string]any{
 		"logo_data": b.LogoData, "logo_content_type": b.LogoContentType, "logo_url": b.LogoURL,
 	})
 	return err
@@ -419,7 +419,7 @@ func (s *brandingService) List(ctx context.Context, tenantID int64) ([]*Branding
 // on creation — activate it explicitly). The hosted-login layout is read from
 // metadata and defaults to centered when absent.
 func (s *brandingService) Create(ctx context.Context, tenantID int64, name, companyName, logoURL, faviconURL string, metadata datatypes.JSON, supportURL, privacyPolicyURL, termsOfServiceURL string) (*BrandingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "branding.create")
+	ctx, span := tracer.Start(ctx, "branding.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -446,7 +446,7 @@ func (s *brandingService) Create(ctx context.Context, tenantID int64, name, comp
 		b.Metadata = metadata
 	}
 
-	created, err := s.brandingRepo.Create(b)
+	created, err := s.brandingRepo.Create(ctx, b)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create branding failed")
@@ -459,10 +459,10 @@ func (s *brandingService) Create(ctx context.Context, tenantID int64, name, comp
 // (e.g. tweak colors) but never deleted. is_active/is_system are not changed
 // here — activation is a separate action.
 func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UUID, tenantID int64, name, companyName, logoURL, faviconURL string, metadata datatypes.JSON, supportURL, privacyPolicyURL, termsOfServiceURL string) (*BrandingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "branding.update_by_uuid")
+	ctx, span := tracer.Start(ctx, "branding.update_by_uuid")
 	defer span.End()
 
-	b, err := s.brandingRepo.FindByUUID(brandingUUID)
+	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil || b.TenantID != tenantID {
 		return nil, apperror.NewNotFoundWithReason("branding not found")
 	}
@@ -486,7 +486,7 @@ func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UU
 	b.PrivacyPolicyURL = privacyPolicyURL
 	b.TermsOfServiceURL = termsOfServiceURL
 
-	if _, err := s.brandingRepo.UpdateByID(b.BrandingID, brandingEditColumns(b, !b.IsSystem, metadata != nil)); err != nil {
+	if _, err := s.brandingRepo.UpdateByID(ctx, b.BrandingID, brandingEditColumns(b, !b.IsSystem, metadata != nil)); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update branding failed")
 		return nil, err

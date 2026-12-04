@@ -176,7 +176,9 @@ func (s *authEventService) Log(ctx context.Context, input AuthEventInput) {
 		Metadata:     metadata,
 	}
 
-	if _, err := s.authEventRepo.Create(event); err != nil {
+	// The event records something that already happened: write it even if the
+	// request was cancelled meanwhile, keeping the trace parent (DAT-012).
+	if _, err := s.authEventRepo.Create(context.WithoutCancel(ctx), event); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to persist auth event")
 		return

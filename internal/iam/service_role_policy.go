@@ -44,7 +44,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 
 	var roleName string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		role, err := s.roleRepo.WithTx(tx).FindByUUID(roleUUID)
+		role, err := s.roleRepo.WithTx(tx).FindByUUID(ctx, roleUUID)
 		if err != nil {
 			return err
 		}
@@ -79,7 +79,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		if err := assertPolicyWithinActorAuthority(s.userRepo, actorUserID, tenantID, policy.Document); err != nil {
 			return err
 		}
-		_, err = repo.Create(&RolePolicy{RoleID: role.RoleID, PolicyID: policy.PolicyID})
+		_, err = repo.Create(ctx, &RolePolicy{RoleID: role.RoleID, PolicyID: policy.PolicyID})
 		return err
 	})
 	if err != nil {
@@ -110,12 +110,12 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 // ListPolicies lists the policies attached to a role. The role must belong to
 // tenantID; another tenant's role reads as not found (MTN-020).
 func (s *roleService) ListPolicies(ctx context.Context, roleUUID uuid.UUID, tenantID int64) ([]PolicyServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "role.listPolicies")
+	ctx, span := tracer.Start(ctx, "role.listPolicies")
 	defer span.End()
 	if s.rolePolicyRepo == nil {
 		return nil, apperror.NewInternal("role policies are not wired", nil)
 	}
-	role, err := s.roleRepo.FindByUUID(roleUUID)
+	role, err := s.roleRepo.FindByUUID(ctx, roleUUID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err

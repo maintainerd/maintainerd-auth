@@ -132,7 +132,7 @@ func (s *emailConfigService) GetStatus(ctx context.Context, tenantID int64) (*Co
 // Update upserts the email config for a tenant. The password field is only
 // written when a non-empty value is provided (preserves existing on blank).
 func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provider, host string, port int, username, password, fromAddress, fromName, replyTo, encryption, logoURL string, testMode *bool) (*EmailConfigServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "emailConfig.update")
+	ctx, span := tracer.Start(ctx, "emailConfig.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -181,7 +181,7 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 		config.TestMode = *testMode
 	}
 
-	updated, err := s.emailConfigRepo.CreateOrUpdate(config)
+	updated, err := s.emailConfigRepo.CreateOrUpdate(ctx, config)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update email config failed")

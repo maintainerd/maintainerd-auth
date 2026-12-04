@@ -90,7 +90,7 @@ func (s *federationService) resolveFederatedPrincipal(
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
 		if existing != nil {
-			user, txErr = txUserRepo.FindByID(existing.UserID)
+			user, txErr = txUserRepo.FindByID(ctx, existing.UserID)
 			if txErr != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", txErr)
 			}

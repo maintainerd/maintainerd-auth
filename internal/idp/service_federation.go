@@ -465,7 +465,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 		}
 
 		if existing != nil {
-			user, err = txUserRepo.FindByID(existing.UserID)
+			user, err = txUserRepo.FindByID(ctx, existing.UserID)
 			if err != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", err)
 			}
@@ -677,7 +677,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 
 	var created *UserIdentity
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		c, e := s.userIdentityRepo.WithTx(tx).Create(identity)
+		c, e := s.userIdentityRepo.WithTx(tx).Create(ctx, identity)
 		if e != nil {
 			return e
 		}
@@ -707,7 +707,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 	})
 	// Tell the account holder a new way into the account exists (IDP-003/IDP-005).
 	if s.userRepo != nil {
-		if user, uerr := s.userRepo.FindByID(userID); uerr == nil && user != nil {
+		if user, uerr := s.userRepo.FindByID(ctx, userID); uerr == nil && user != nil {
 			email.SendSecurityNotice(ctx, s.db, idp.TenantID, user.Email, email.NoticeIdentityLinked)
 		}
 	}
@@ -782,7 +782,7 @@ func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, id
 	}
 
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(target.UserIdentityID); e != nil {
+		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(ctx, target.UserIdentityID); e != nil {
 			return e
 		}
 		if s.eventService != nil {
@@ -835,7 +835,7 @@ func (s *federationService) refuseLastSignInMethod(userID int64, identities []Us
 			return nil
 		}
 	}
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(context.TODO(), userID)
 	if err != nil || user == nil {
 		return apperror.NewInternal("user lookup failed", err)
 	}
@@ -858,7 +858,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 	// Resolve the target user, strictly scoped to the admin's tenant. A missing
 	// or cross-tenant target is reported as NotFound so we never leak whether a
 	// user exists in another tenant.
-	target, err := s.userRepo.FindByUUID(userUUID)
+	target, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil {
 		return apperror.NewInternal("user lookup failed", err)
 	}
@@ -894,7 +894,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 	}
 
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(targetIdentity.UserIdentityID); e != nil {
+		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(ctx, targetIdentity.UserIdentityID); e != nil {
 			return e
 		}
 		if s.eventService != nil {
@@ -943,7 +943,7 @@ func (s *federationService) GetUserIdentities(ctx context.Context, userID int64)
 // usable (connected to the calling client); otherwise the tenant default is
 // returned, so login is never routed into a provider that will refuse (IDP-032).
 func (s *federationService) homeRealmDiscovery(ctx context.Context, tenantID int64, email string, usable func(*IdentityProvider) bool) (*HRDResponseDTO, error) {
-	_, span := tracer.Start(ctx, "federation.hrd")
+	ctx, span := tracer.Start(ctx, "federation.hrd")
 	defer span.End()
 
 	domain := emailDomain(email)
@@ -958,7 +958,7 @@ func (s *federationService) homeRealmDiscovery(ctx context.Context, tenantID int
 		return nil, apperror.NewInternal("provider lookup failed", err)
 	}
 	if match != nil {
-		idp, lookupErr := s.idpRepo.FindByID(match.IdentityProviderID)
+		idp, lookupErr := s.idpRepo.FindByID(ctx, match.IdentityProviderID)
 		if lookupErr == nil && idp != nil && idp.Status == shared.StatusActive && usable(idp) {
 			span.SetStatus(codes.Ok, "")
 			return hrdResponseFrom(idp), nil
@@ -1263,7 +1263,7 @@ func (s *federationService) brokerUpstreamIdentity(ctx context.Context, idp *Ide
 }
 
 func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error) {
-	idp, err := s.idpRepo.FindByID(idpID)
+	idp, err := s.idpRepo.FindByID(ctx, idpID)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
@@ -1295,7 +1295,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 		}
 		if existing != nil {
 			var lookupErr error
-			user, lookupErr = txUserRepo.FindByID(existing.UserID)
+			user, lookupErr = txUserRepo.FindByID(ctx, existing.UserID)
 			if lookupErr != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", lookupErr)
 			}
@@ -1672,7 +1672,7 @@ func (s *federationService) provisionUser(
 			Status:          shared.StatusActive,
 			Metadata:        datatypes.JSON([]byte("{}")),
 		}
-		created, err := txUserRepo.Create(newUser)
+		created, err := txUserRepo.Create(ctx, newUser)
 		if err != nil || created == nil {
 			// Defense in depth: the collision check above already routes an existing
 			// email to the account-link flow, so reaching a uniqueness violation here
@@ -1740,7 +1740,7 @@ func (s *federationService) provisionUser(
 			Sub:                uuid.New().String(),
 			Metadata:           datatypes.JSON([]byte(`{}`)),
 		}
-		if _, err := txUserIdentityRepo.Create(defIdentity); err != nil {
+		if _, err := txUserIdentityRepo.Create(ctx, defIdentity); err != nil {
 			return nil, false, apperror.NewInternal("failed to create default identity", err)
 		}
 	}
@@ -1805,7 +1805,7 @@ func (s *federationService) resolveExistingUserIdentity(idp *IdentityProvider, e
 	if existing == nil {
 		return nil, "", apperror.NewUnauthorized("unable to resolve provider identity")
 	}
-	user, err := s.userRepo.FindByID(existing.UserID)
+	user, err := s.userRepo.FindByID(context.TODO(), existing.UserID)
 	if err != nil || user == nil {
 		return nil, "", apperror.NewInternal("user lookup failed", err)
 	}
@@ -1884,7 +1884,7 @@ func (s *federationService) createBrokerSession(ctx context.Context, user *User,
 	}
 	var client *Client
 	if clientID > 0 && s.clientRepo != nil {
-		client, _ = s.clientRepo.FindByID(clientID)
+		client, _ = s.clientRepo.FindByID(ctx, clientID)
 	}
 	var clientTenantID int64
 	if client != nil {

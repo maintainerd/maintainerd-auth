@@ -191,7 +191,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 		IdpNonce:                   ptr.Ptr(idpNonce),
 		ExpiresAt:                  time.Now().Add(brokerSessionTTL),
 	}
-	if _, err := NewOAuthBrokerSessionRepository(s.db).Create(session); err != nil {
+	if _, err := NewOAuthBrokerSessionRepository(s.db).Create(ctx, session); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "broker session create failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -391,7 +391,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	}
 	// Load the downstream app client from the broker session: its policy decides
 	// whether the MFA step follows the upstream sign-in.
-	appClient, cerr := s.clientRepo.FindByID(session.ClientID)
+	appClient, cerr := s.clientRepo.FindByID(ctx, session.ClientID)
 	if cerr != nil || appClient == nil {
 		span.RecordError(cerr)
 		span.SetStatus(codes.Error, "app client lookup failed")
@@ -659,7 +659,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	if uuidErr != nil {
 		return nil, apperror.NewOAuthInvalidRequest("invalid broker session uuid")
 	}
-	session, err := sessionRepo.FindByUUID(sessionUUID)
+	session, err := sessionRepo.FindByUUID(ctx, sessionUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "broker session lookup failed")
@@ -679,7 +679,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	}
 
 	// Load the downstream app client.
-	appClient, cerr := s.clientRepo.FindByID(session.ClientID)
+	appClient, cerr := s.clientRepo.FindByID(ctx, session.ClientID)
 	if cerr != nil || appClient == nil {
 		return nil, apperror.NewOAuthInvalidRequest("unknown client context")
 	}

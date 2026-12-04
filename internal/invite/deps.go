@@ -1,6 +1,7 @@
 package invite
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
@@ -118,7 +119,7 @@ func (RegistrationFlow) TableName() string { return "registration_flows" }
 
 type RegistrationFlowRepository interface {
 	BaseRepositoryMethods[RegistrationFlow]
-	FindByID(id any, preloads ...string) (*RegistrationFlow, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*RegistrationFlow, error)
 	WithTx(tx *gorm.DB) RegistrationFlowRepository
 	FindByUUIDAndTenantID(id uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
 }

@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
@@ -79,13 +80,13 @@ func (UserToken) TableName() string { return "user_tokens" }
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
 	WithTx(tx *gorm.DB) TenantRepository
-	FindByUUID(uuid any, preloads ...string) (*Tenant, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
 }
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
 	WithTx(tx *gorm.DB) UserRepository
-	FindByUUID(uuid any, preloads ...string) (*User, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
 	// EffectivePermissions returns the permission rows a user actually holds in
 	// a tenant, through active, non-deleted roles and permissions. It is the
 	// authority for "may this actor grant this?" — see assertNoPrivilegeEscalation.
@@ -95,5 +96,5 @@ type UserRepository interface {
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
 	WithTx(tx *gorm.DB) ClientRepository
-	FindByUUID(uuid any, preloads ...string) (*Client, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Client, error)
 }

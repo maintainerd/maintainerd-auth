@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -59,15 +60,15 @@ type IdentityProviderRepositoryGetFilter struct {
 
 type IdentityProviderRepository interface {
 	BaseRepositoryMethods[IdentityProvider]
-	FindByUUID(uuid any, preloads ...string) (*IdentityProvider, error)
-	FindByUUIDs(uuids []string, preloads ...string) ([]IdentityProvider, error)
-	FindAll(preloads ...string) ([]IdentityProvider, error)
-	FindByID(id any, preloads ...string) (*IdentityProvider, error)
-	UpdateByUUID(uuid any, updatedData any) (*IdentityProvider, error)
-	UpdateByID(id any, updatedData any) (*IdentityProvider, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
-	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[IdentityProvider], error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*IdentityProvider, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]IdentityProvider, error)
+	FindAll(ctx context.Context, preloads ...string) ([]IdentityProvider, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*IdentityProvider, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*IdentityProvider, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*IdentityProvider, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
+	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[IdentityProvider], error)
 	WithTx(tx *gorm.DB) IdentityProviderRepository
 	FindByName(name string, tenantID int64) (*IdentityProvider, error)
 	FindByIdentifier(identifier string) (*IdentityProvider, error)

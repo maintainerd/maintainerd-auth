@@ -113,7 +113,7 @@ func (s *smsTemplateService) GetByUUID(ctx context.Context, smsTemplateUUID uuid
 }
 
 func (s *smsTemplateService) Create(ctx context.Context, tenantID int64, name string, description *string, message string, status string) (*SMSTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "smsTemplate.create")
+	ctx, span := tracer.Start(ctx, "smsTemplate.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -127,7 +127,7 @@ func (s *smsTemplateService) Create(ctx context.Context, tenantID int64, name st
 		IsSystem:    false,
 	}
 
-	createdTemplate, err := s.smsTemplateRepo.Create(template)
+	createdTemplate, err := s.smsTemplateRepo.Create(ctx, template)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create sms template failed")
@@ -140,7 +140,7 @@ func (s *smsTemplateService) Create(ctx context.Context, tenantID int64, name st
 }
 
 func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UUID, tenantID int64, description *string, message string, status string) (*SMSTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "smsTemplate.update")
+	ctx, span := tracer.Start(ctx, "smsTemplate.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -165,7 +165,7 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 	template.Message = message
 	template.Status = status
 
-	updatedTemplate, err := s.smsTemplateRepo.UpdateByUUID(smsTemplateUUID, template)
+	updatedTemplate, err := s.smsTemplateRepo.UpdateByUUID(ctx, smsTemplateUUID, template)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms template failed")
@@ -180,7 +180,7 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 }
 
 func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID uuid.UUID, tenantID int64, status string) (*SMSTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "smsTemplate.updateStatus")
+	ctx, span := tracer.Start(ctx, "smsTemplate.updateStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -204,7 +204,7 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 
 	template.Status = status
 
-	updatedTemplate, err := s.smsTemplateRepo.UpdateByUUID(smsTemplateUUID, template)
+	updatedTemplate, err := s.smsTemplateRepo.UpdateByUUID(ctx, smsTemplateUUID, template)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms template status failed")
@@ -219,7 +219,7 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 }
 
 func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UUID, tenantID int64) (*SMSTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "smsTemplate.delete")
+	ctx, span := tracer.Start(ctx, "smsTemplate.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("smsTemplate.uuid", smsTemplateUUID.String()), attribute.Int64("tenant.id", tenantID))
 
@@ -241,7 +241,7 @@ func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UU
 		return nil, apperror.NewValidation("cannot delete system SMS template")
 	}
 
-	err = s.smsTemplateRepo.DeleteByUUID(smsTemplateUUID)
+	err = s.smsTemplateRepo.DeleteByUUID(ctx, smsTemplateUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete sms template failed")

@@ -43,13 +43,13 @@ func (m *mockSMSOtpRepo) WithTx(_ *gorm.DB) notifier.UserOTPRepository {
 	}
 	return m
 }
-func (m *mockSMSOtpRepo) Create(e *notifier.UserOTP) (*notifier.UserOTP, error) {
+func (m *mockSMSOtpRepo) Create(_ context.Context, e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockSMSOtpRepo) CreateOrUpdate(e *notifier.UserOTP) (*notifier.UserOTP, error) {
+func (m *mockSMSOtpRepo) CreateOrUpdate(_ context.Context, e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	return nil, nil
 }
 func (m *mockSMSOtpRepo) FindAll(p ...string) ([]notifier.UserOTP, error) { return nil, nil }

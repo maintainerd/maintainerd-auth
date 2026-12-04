@@ -1,6 +1,7 @@
 package invite
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
@@ -54,15 +55,15 @@ var resendableStatuses = []string{shared.StatusPending, statusExpired}
 
 type InviteRepository interface {
 	BaseRepositoryMethods[Invite]
-	FindAll(preloads ...string) ([]Invite, error)
-	FindByUUID(uuid any, preloads ...string) (*Invite, error)
-	FindByUUIDs(uuids []string, preloads ...string) ([]Invite, error)
-	FindByID(id any, preloads ...string) (*Invite, error)
-	UpdateByUUID(uuid any, updatedData any) (*Invite, error)
-	UpdateByID(id any, updatedData any) (*Invite, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
-	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Invite], error)
+	FindAll(ctx context.Context, preloads ...string) ([]Invite, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Invite, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Invite, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*Invite, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*Invite, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*Invite, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
+	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Invite], error)
 	WithTx(tx *gorm.DB) InviteRepository
 	FindByUUIDAndTenantID(inviteUUID uuid.UUID, tenantID int64, preloads ...string) (*Invite, error)
 	// FindByToken and FindByTokenForUpdate take the RAW token from the invite

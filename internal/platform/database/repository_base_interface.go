@@ -1,8 +1,10 @@
 package database
 
+import "context"
+
 type BaseRepositoryMethods[T any] interface {
-	Create(entity *T) (*T, error)
-	CreateOrUpdate(entity *T) (*T, error)
+	Create(ctx context.Context, entity *T) (*T, error)
+	CreateOrUpdate(ctx context.Context, entity *T) (*T, error)
 }
 
 // PaginationResult holds paginated data and meta

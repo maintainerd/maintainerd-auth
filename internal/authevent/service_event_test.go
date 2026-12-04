@@ -33,13 +33,13 @@ type mockAuditConfigReader struct {
 }
 
 func (m *mockAuthEventRepo) WithTx(_ *gorm.DB) AuthEventRepository { return m }
-func (m *mockAuthEventRepo) Create(e *AuthEvent) (*AuthEvent, error) {
+func (m *mockAuthEventRepo) Create(_ context.Context, e *AuthEvent) (*AuthEvent, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockAuthEventRepo) CreateOrUpdate(e *AuthEvent) (*AuthEvent, error) {
+func (m *mockAuthEventRepo) CreateOrUpdate(_ context.Context, e *AuthEvent) (*AuthEvent, error) {
 	return e, nil
 }
 func (m *mockAuthEventRepo) FindAll(_ ...string) ([]AuthEvent, error) { return nil, nil }
@@ -52,10 +52,14 @@ func (m *mockAuthEventRepo) FindByUUIDs(_ []string, _ ...string) ([]AuthEvent, e
 func (m *mockAuthEventRepo) FindByID(_ any, _ ...string) (*AuthEvent, error) {
 	return nil, nil
 }
-func (m *mockAuthEventRepo) UpdateByUUID(_ any, _ any) (*AuthEvent, error) { return nil, nil }
-func (m *mockAuthEventRepo) UpdateByID(_ any, _ any) (*AuthEvent, error)   { return nil, nil }
-func (m *mockAuthEventRepo) DeleteByUUID(_ any) error                      { return nil }
-func (m *mockAuthEventRepo) DeleteByID(_ any) error                        { return nil }
+func (m *mockAuthEventRepo) UpdateByUUID(_ context.Context, _ any, _ any) (*AuthEvent, error) {
+	return nil, nil
+}
+func (m *mockAuthEventRepo) UpdateByID(_ context.Context, _ any, _ any) (*AuthEvent, error) {
+	return nil, nil
+}
+func (m *mockAuthEventRepo) DeleteByUUID(_ context.Context, _ any) error { return nil }
+func (m *mockAuthEventRepo) DeleteByID(_ context.Context, _ any) error   { return nil }
 func (m *mockAuthEventRepo) Paginate(_ map[string]any, _ int, _ int, _ ...string) (*PaginationResult[AuthEvent], error) {
 	return nil, nil
 }

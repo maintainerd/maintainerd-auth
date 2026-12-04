@@ -258,7 +258,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	// must not leave a client nobody can redirect to (OAU-034).
 	var createdClient *Client
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		created, err := s.clientRepo.WithTx(tx).Create(client)
+		created, err := s.clientRepo.WithTx(tx).Create(ctx, client)
 		if err != nil {
 			return err
 		}
@@ -281,7 +281,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		}
 		uriRepo := s.clientURIRepo.WithTx(tx)
 		for _, safeURI := range redirectURIs {
-			if _, err := uriRepo.Create(&ClientURI{
+			if _, err := uriRepo.Create(ctx, &ClientURI{
 				TenantID: tenantID,
 				ClientID: created.ClientID,
 				URI:      safeURI,

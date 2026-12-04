@@ -164,7 +164,7 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 		parReq.Nonce = &req.Nonce
 	}
 
-	if _, err := s.parRepo.Create(parReq); err != nil {
+	if _, err := s.parRepo.Create(ctx, parReq); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "par request creation failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")

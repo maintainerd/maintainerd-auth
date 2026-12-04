@@ -230,7 +230,7 @@ func (s *inviteService) send(
 			invite.CallbackURL = callbackURL
 		}
 
-		if _, err := inviteRepo.Create(invite); err != nil {
+		if _, err := inviteRepo.Create(ctx, invite); err != nil {
 			return err
 		}
 

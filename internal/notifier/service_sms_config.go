@@ -114,7 +114,7 @@ func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*Conf
 // Update upserts the SMS config for a tenant. The auth token is only written
 // when a non-empty value is provided (preserves existing on blank).
 func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider, accountSID, authToken, fromNumber, senderID string, dailySendLimit *int, testMode *bool) (*SMSConfigServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "smsConfig.update")
+	ctx, span := tracer.Start(ctx, "smsConfig.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -155,7 +155,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 		config.TestMode = *testMode
 	}
 
-	updated, err := s.smsConfigRepo.CreateOrUpdate(config)
+	updated, err := s.smsConfigRepo.CreateOrUpdate(ctx, config)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms config failed")

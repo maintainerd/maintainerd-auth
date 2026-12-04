@@ -202,7 +202,7 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 			IsSystem:    true,      // This is a system tenant that cannot be deleted
 		}
 
-		createdTenant, err = txTenantRepo.Create(newTenant)
+		createdTenant, err = txTenantRepo.Create(ctx, newTenant)
 		if err != nil {
 			return err
 		}
@@ -355,7 +355,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			PasswordChangedAt: &now,
 		}
 
-		createdUser, err = txUserRepo.Create(newUser)
+		createdUser, err = txUserRepo.Create(ctx, newUser)
 		if err != nil {
 			return err
 		}
@@ -379,7 +379,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			Sub:                uuid.New().String(),
 			Metadata:           datatypes.JSON([]byte("{}")),
 		}
-		_, err = txUserIdentityRepo.Create(userIdentity)
+		_, err = txUserIdentityRepo.Create(ctx, userIdentity)
 		if err != nil {
 			return err
 		}
@@ -398,7 +398,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			UserID: createdUser.UserID,
 			RoleID: registeredRole.RoleID,
 		}
-		_, err = txUserRoleRepo.Create(registeredUserRole)
+		_, err = txUserRoleRepo.Create(ctx, registeredUserRole)
 		if err != nil {
 			return err
 		}
@@ -417,7 +417,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			UserID: createdUser.UserID,
 			RoleID: superAdminRole.RoleID,
 		}
-		_, err = txUserRoleRepo.Create(superAdminUserRole)
+		_, err = txUserRoleRepo.Create(ctx, superAdminUserRole)
 		if err != nil {
 			return err
 		}
@@ -448,7 +448,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 				continue
 			}
 			seen[role.RoleID] = true
-			if _, err = txUserRoleRepo.Create(&UserRole{UserID: createdUser.UserID, RoleID: role.RoleID}); err != nil {
+			if _, err = txUserRoleRepo.Create(ctx, &UserRole{UserID: createdUser.UserID, RoleID: role.RoleID}); err != nil {
 				return err
 			}
 		}
@@ -459,14 +459,14 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			UserID:   createdUser.UserID,
 			Role:     "owner",
 		}
-		_, err = txTenantMemberRepo.Create(tenantMember)
+		_, err = txTenantMemberRepo.Create(ctx, tenantMember)
 		if err != nil {
 			return err
 		}
 
 		// Mark the system tenant as active — admin + owner now exist.
 		defaultTenant.Status = shared.StatusActive
-		if _, err := txTenantRepo.CreateOrUpdate(defaultTenant); err != nil {
+		if _, err := txTenantRepo.CreateOrUpdate(ctx, defaultTenant); err != nil {
 			return err
 		}
 
@@ -574,7 +574,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 				// deleted, re-policied or bound to a new client outside setup (IAM-002).
 				IsSystem: true,
 			}
-			if _, err := txServiceRepo.CreateOrUpdate(service); err != nil {
+			if _, err := txServiceRepo.CreateOrUpdate(ctx, service); err != nil {
 				return err
 			}
 			registeredService = service
@@ -585,7 +585,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 			return err
 		}
 		if existingAttachment == nil {
-			_, err = txServicePolicyRepo.Create(&ServicePolicy{
+			_, err = txServicePolicyRepo.Create(ctx, &ServicePolicy{
 				ServicePolicyUUID: uuid.New(),
 				ServiceID:         registeredService.ServiceID,
 				PolicyID:          policy.PolicyID,
@@ -653,7 +653,7 @@ func (s *setupService) CompleteSetup(ctx context.Context) (*CompleteSetupRespons
 		return nil, apperror.NewValidation("system tenant not found")
 	}
 	systemTenant.Status = shared.StatusActive
-	if _, err := s.tenantRepo.CreateOrUpdate(systemTenant); err != nil {
+	if _, err := s.tenantRepo.CreateOrUpdate(ctx, systemTenant); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "complete setup failed")
 		return nil, err

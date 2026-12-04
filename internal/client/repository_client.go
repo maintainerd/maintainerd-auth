@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 
 	"github.com/google/uuid"
@@ -39,15 +40,15 @@ type ClientRepositoryGetFilter struct {
 
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
-	FindByUUID(uuid any, preloads ...string) (*Client, error)
-	FindByUUIDs(uuids []string, preloads ...string) ([]Client, error)
-	FindAll(preloads ...string) ([]Client, error)
-	FindByID(id any, preloads ...string) (*Client, error)
-	UpdateByUUID(uuid any, updatedData any) (*Client, error)
-	UpdateByID(id any, updatedData any) (*Client, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
-	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Client], error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Client, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Client, error)
+	FindAll(ctx context.Context, preloads ...string) ([]Client, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*Client, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*Client, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
+	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Client], error)
 	WithTx(tx *gorm.DB) ClientRepository
 	FindByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) (*Client, error)
 	// FindByUUIDAndTenantIDForUpdate is FindByUUIDAndTenantID holding the row

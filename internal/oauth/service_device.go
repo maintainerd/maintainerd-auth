@@ -151,7 +151,7 @@ func (s *oauthDeviceService) Authorize(ctx context.Context, req OAuthDeviceAutho
 		ExpiresAt:      time.Now().Add(deviceCodeTTL),
 	}
 
-	if _, err := s.deviceCodeRepo.Create(deviceCode); err != nil {
+	if _, err := s.deviceCodeRepo.Create(ctx, deviceCode); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "device code creation failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")

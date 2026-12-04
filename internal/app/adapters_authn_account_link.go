@@ -40,7 +40,7 @@ func (a *accountLinkIdentityLinker) LinkIdentity(tenantID, userID, identityProvi
 	if len(claims) == 0 {
 		claims = []byte("{}")
 	}
-	if _, err := a.repo.Create(&user.UserIdentity{
+	if _, err := a.repo.Create(context.TODO(), &user.UserIdentity{
 		TenantID:           tenantID,
 		UserID:             userID,
 		IdentityProviderID: identityProviderID,

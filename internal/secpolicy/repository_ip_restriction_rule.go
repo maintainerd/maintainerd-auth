@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -27,9 +28,9 @@ type IPRestrictionRuleRepositoryGetFilter struct {
 // rules.
 type IPRestrictionRuleRepository interface {
 	BaseRepositoryMethods[IPRestrictionRule]
-	FindByUUID(uuid any, preloads ...string) (*IPRestrictionRule, error)
-	UpdateByUUID(uuid any, updatedData any) (*IPRestrictionRule, error)
-	DeleteByUUID(uuid any) error
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*IPRestrictionRule, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*IPRestrictionRule, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) IPRestrictionRuleRepository
 	FindByTenantID(tenantID int64) ([]IPRestrictionRule, error)
 	FindByTenantIDAndStatus(tenantID int64, status string) ([]IPRestrictionRule, error)

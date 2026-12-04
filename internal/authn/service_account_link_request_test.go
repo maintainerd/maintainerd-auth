@@ -25,13 +25,13 @@ type mockAccountLinkRepo struct {
 	revertConfirmedFn func(int64) error
 }
 
-func (m *mockAccountLinkRepo) Create(e *AccountLinkRequest) (*AccountLinkRequest, error) {
+func (m *mockAccountLinkRepo) Create(_ context.Context, e *AccountLinkRequest) (*AccountLinkRequest, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockAccountLinkRepo) CreateOrUpdate(e *AccountLinkRequest) (*AccountLinkRequest, error) {
+func (m *mockAccountLinkRepo) CreateOrUpdate(_ context.Context, e *AccountLinkRequest) (*AccountLinkRequest, error) {
 	return e, nil
 }
 func (m *mockAccountLinkRepo) WithTx(*gorm.DB) AccountLinkRequestRepository { return m }

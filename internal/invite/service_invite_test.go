@@ -173,7 +173,7 @@ type capturingInviteRepo struct {
 
 func (c *capturingInviteRepo) WithTx(*gorm.DB) InviteRepository { return c }
 
-func (c *capturingInviteRepo) Create(i *Invite) (*Invite, error) {
+func (c *capturingInviteRepo) Create(_ context.Context, i *Invite) (*Invite, error) {
 	c.created = i
 	return i, nil
 }

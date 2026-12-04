@@ -1,10 +1,14 @@
 package mfa
 
-import "gorm.io/gorm"
+import (
+	"context"
+
+	"gorm.io/gorm"
+)
 
 type UserMFAEmailRepository interface {
 	FindByUserID(userID int64) (*UserMFAEmail, error)
-	Create(record *UserMFAEmail) (*UserMFAEmail, error)
+	Create(ctx context.Context, record *UserMFAEmail) (*UserMFAEmail, error)
 	Save(record *UserMFAEmail) error
 	DeleteByUserID(userID int64) error
 }
@@ -29,8 +33,8 @@ func (r *userMFAEmailRepository) FindByUserID(userID int64) (*UserMFAEmail, erro
 	return &record, nil
 }
 
-func (r *userMFAEmailRepository) Create(record *UserMFAEmail) (*UserMFAEmail, error) {
-	if err := r.db.Create(record).Error; err != nil {
+func (r *userMFAEmailRepository) Create(ctx context.Context, record *UserMFAEmail) (*UserMFAEmail, error) {
+	if err := r.db.WithContext(ctx).Create(record).Error; err != nil {
 		return nil, err
 	}
 	return record, nil

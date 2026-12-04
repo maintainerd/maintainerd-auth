@@ -67,8 +67,10 @@ func (m *mockEmailConfigRepo) FindByTenantID(tenantID int64) (*EmailConfig, erro
 	}
 	return nil, nil
 }
-func (m *mockEmailConfigRepo) Create(e *EmailConfig) (*EmailConfig, error) { return e, nil }
-func (m *mockEmailConfigRepo) CreateOrUpdate(e *EmailConfig) (*EmailConfig, error) {
+func (m *mockEmailConfigRepo) Create(_ context.Context, e *EmailConfig) (*EmailConfig, error) {
+	return e, nil
+}
+func (m *mockEmailConfigRepo) CreateOrUpdate(_ context.Context, e *EmailConfig) (*EmailConfig, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
 	}
@@ -104,8 +106,10 @@ func (m *mockSMSConfigRepo) FindByTenantID(tenantID int64) (*SMSConfig, error) {
 	}
 	return nil, nil
 }
-func (m *mockSMSConfigRepo) Create(e *SMSConfig) (*SMSConfig, error) { return e, nil }
-func (m *mockSMSConfigRepo) CreateOrUpdate(e *SMSConfig) (*SMSConfig, error) {
+func (m *mockSMSConfigRepo) Create(_ context.Context, e *SMSConfig) (*SMSConfig, error) {
+	return e, nil
+}
+func (m *mockSMSConfigRepo) CreateOrUpdate(_ context.Context, e *SMSConfig) (*SMSConfig, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
 	}

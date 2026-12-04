@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -12,15 +13,15 @@ import (
 
 type UserTokenRepository interface {
 	BaseRepositoryMethods[UserToken]
-	FindAll(preloads ...string) ([]UserToken, error)
-	FindByUUID(uuid any, preloads ...string) (*UserToken, error)
-	FindByUUIDs(uuids []string, preloads ...string) ([]UserToken, error)
-	FindByID(id any, preloads ...string) (*UserToken, error)
-	UpdateByUUID(uuid any, updatedData any) (*UserToken, error)
-	UpdateByID(id any, updatedData any) (*UserToken, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
-	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserToken], error)
+	FindAll(ctx context.Context, preloads ...string) ([]UserToken, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserToken, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]UserToken, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*UserToken, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*UserToken, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*UserToken, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
+	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserToken], error)
 	WithTx(tx *gorm.DB) UserTokenRepository
 	FindByUserID(userID int64) ([]UserToken, error)
 	FindActiveTokensByUserID(userID int64) ([]UserToken, error)

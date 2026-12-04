@@ -1,6 +1,7 @@
 package authevent
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -192,23 +193,23 @@ func TestAuthEventRepository_ImmutableGenericMutations(t *testing.T) {
 	db, _ := newAuthEventMockGormDB(t)
 	repo := NewAuthEventRepository(db)
 
-	_, err := repo.CreateOrUpdate(&AuthEvent{})
+	_, err := repo.CreateOrUpdate(context.Background(), &AuthEvent{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "append-only")
 
-	_, err = repo.UpdateByUUID(uuid.New(), map[string]any{"result": AuthEventResultFailure})
+	_, err = repo.UpdateByUUID(context.Background(), uuid.New(), map[string]any{"result": AuthEventResultFailure})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "immutable")
 
-	_, err = repo.UpdateByID(1, map[string]any{"result": AuthEventResultFailure})
+	_, err = repo.UpdateByID(context.Background(), 1, map[string]any{"result": AuthEventResultFailure})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "immutable")
 
-	err = repo.DeleteByUUID(uuid.New())
+	err = repo.DeleteByUUID(context.Background(), uuid.New())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "retention or tenant deletion")
 
-	err = repo.DeleteByID(1)
+	err = repo.DeleteByID(context.Background(), 1)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "retention or tenant deletion")
 }

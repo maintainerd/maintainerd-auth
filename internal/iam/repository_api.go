@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"errors"
 
 	"github.com/google/uuid"
@@ -24,9 +25,9 @@ type APIRepositoryGetFilter struct {
 
 type APIRepository interface {
 	BaseRepositoryMethods[API]
-	FindByUUID(uuid any, preloads ...string) (*API, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*API, error)
 	WithTx(tx *gorm.DB) APIRepository
-	UpdateByID(id any, updatedData any) (*API, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*API, error)
 	FindByUUIDAndTenantID(apiUUID uuid.UUID, tenantID int64) (*API, error)
 	FindByName(apiName string, tenantID int64) (*API, error)
 	// FindByIdentifier is global: identifiers are unique across tenants (MTN-002).

@@ -1,6 +1,8 @@
 package event
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -8,9 +10,9 @@ import (
 // EventTypeRepository defines persistence operations for event_types.
 type EventTypeRepository interface {
 	BaseRepositoryMethods[EventType]
-	FindAll(preloads ...string) ([]EventType, error)
-	FindByID(id any, preloads ...string) (*EventType, error)
-	FindByUUID(uuid any, preloads ...string) (*EventType, error)
+	FindAll(ctx context.Context, preloads ...string) ([]EventType, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*EventType, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*EventType, error)
 	FindAllActive() ([]EventType, error)
 	// FindActiveByTenantID scopes the active list to a tenant. Event types are
 	// tenant-scoped, so listing all active ones would leak other tenants' keys.

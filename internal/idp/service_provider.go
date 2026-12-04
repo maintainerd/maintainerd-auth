@@ -287,7 +287,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 		}
 
 		// Check if tenant exist
-		tenant, err := txTenantRepo.FindByUUID(tenantUUIDParsed)
+		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUIDParsed)
 		if err != nil || tenant == nil {
 			return apperror.NewNotFound("tenant not found")
 		}
@@ -298,7 +298,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(in.ActorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, in.ActorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -359,7 +359,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 			}
 		}
 
-		if _, err := txIdpRepo.CreateOrUpdate(newIdp); err != nil {
+		if _, err := txIdpRepo.CreateOrUpdate(ctx, newIdp); err != nil {
 			return err
 		}
 
@@ -430,7 +430,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 		}
 		// Full read — needs the existing encrypted secret to honor the write-only
 		// preserve contract, and re-saving the full row avoids nulling it.
-		idp, err := txIdpRepo.FindByUUID(in.IdpUUID, "Tenant")
+		idp, err := txIdpRepo.FindByUUID(ctx, in.IdpUUID, "Tenant")
 		if err != nil || idp == nil {
 			return apperror.NewNotFoundWithReason("identity provider not found or access denied")
 		}
@@ -441,7 +441,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(in.ActorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, in.ActorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -501,7 +501,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 			}
 		}
 
-		if _, err := txIdpRepo.CreateOrUpdate(idp); err != nil {
+		if _, err := txIdpRepo.CreateOrUpdate(ctx, idp); err != nil {
 			return err
 		}
 
@@ -550,7 +550,7 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Full read so re-saving the row does not null the encrypted secret.
-		idp, err := txIdpRepo.FindByUUID(idpUUID, "Tenant")
+		idp, err := txIdpRepo.FindByUUID(ctx, idpUUID, "Tenant")
 		if err != nil || idp == nil {
 			return apperror.NewNotFoundWithReason("identity provider not found or access denied")
 		}
@@ -561,7 +561,7 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -594,7 +594,7 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 		idp.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
-		if _, err := txIdpRepo.UpdateByID(idp.IdentityProviderID, map[string]any{"status": status}); err != nil {
+		if _, err := txIdpRepo.UpdateByID(ctx, idp.IdentityProviderID, map[string]any{"status": status}); err != nil {
 			return err
 		}
 
@@ -639,7 +639,7 @@ func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid
 	}
 
 	// Get actor user with tenant info
-	actorUser, err := s.userRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
+	actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actorUser == nil {
 		span.SetStatus(codes.Error, "actor user not found")
 		return nil, apperror.NewNotFoundWithReason("actor user not found")
@@ -687,7 +687,7 @@ func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid
 			idp.IdentityProviderID).Error; err != nil {
 			return err
 		}
-		return s.idpRepo.WithTx(tx).DeleteByUUID(idpUUID)
+		return s.idpRepo.WithTx(tx).DeleteByUUID(ctx, idpUUID)
 	})
 	if err != nil {
 		span.RecordError(err)

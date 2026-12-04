@@ -23,14 +23,14 @@ func newTenantRefResolver(repo tenant.TenantRepository) *tenantRefResolverAdapte
 	return &tenantRefResolverAdapter{repo: repo}
 }
 
-func (r *tenantRefResolverAdapter) TenantUUIDByID(_ context.Context, id int64) (uuid.UUID, bool) {
+func (r *tenantRefResolverAdapter) TenantUUIDByID(ctx context.Context, id int64) (uuid.UUID, bool) {
 	if id <= 0 {
 		return uuid.Nil, false
 	}
 	if v, ok := r.idToUUID.Load(id); ok {
 		return v.(uuid.UUID), true
 	}
-	t, err := r.repo.FindByID(id)
+	t, err := r.repo.FindByID(ctx, id)
 	if err != nil || t == nil {
 		return uuid.Nil, false
 	}
@@ -38,14 +38,14 @@ func (r *tenantRefResolverAdapter) TenantUUIDByID(_ context.Context, id int64) (
 	return t.TenantUUID, true
 }
 
-func (r *tenantRefResolverAdapter) TenantIDByUUID(_ context.Context, u uuid.UUID) (int64, bool) {
+func (r *tenantRefResolverAdapter) TenantIDByUUID(ctx context.Context, u uuid.UUID) (int64, bool) {
 	if u == uuid.Nil {
 		return 0, false
 	}
 	if v, ok := r.uuidToID.Load(u); ok {
 		return v.(int64), true
 	}
-	t, err := r.repo.FindByUUID(u)
+	t, err := r.repo.FindByUUID(ctx, u)
 	if err != nil || t == nil {
 		return 0, false
 	}

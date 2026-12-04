@@ -182,11 +182,11 @@ func (s *serviceService) Get(ctx context.Context, filter ServiceServiceGetFilter
 }
 
 func (s *serviceService) GetByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*ServiceServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "getByUUID")
+	ctx, span := tracer.Start(ctx, "getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	service, err := s.serviceRepo.FindByUUID(serviceUUID)
+	service, err := s.serviceRepo.FindByUUID(ctx, serviceUUID)
 	if err != nil || service == nil {
 		span.SetStatus(codes.Error, "service not found")
 		return nil, apperror.NewNotFound("service not found")
@@ -231,7 +231,7 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 			Status:      status,
 		}
 
-		_, err = txServiceRepo.CreateOrUpdate(newService)
+		_, err = txServiceRepo.CreateOrUpdate(ctx, newService)
 		if err != nil {
 			return err
 		}
@@ -270,7 +270,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
-		service, err := txServiceRepo.FindByUUID(serviceUUID)
+		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service not found")
 		}
@@ -304,7 +304,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 		service.IsSystem = isSystem
 		service.Status = status
 
-		_, err = txServiceRepo.CreateOrUpdate(service)
+		_, err = txServiceRepo.CreateOrUpdate(ctx, service)
 		if err != nil {
 			return err
 		}
@@ -343,7 +343,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txServiceRepo := s.serviceRepo.WithTx(tx)
 
-		service, err := txServiceRepo.FindByUUID(serviceUUID)
+		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service not found")
 		}
@@ -360,7 +360,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 		service.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
-		_, err = txServiceRepo.UpdateByID(service.ServiceID, map[string]any{"status": status})
+		_, err = txServiceRepo.UpdateByID(ctx, service.ServiceID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}
@@ -392,7 +392,7 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	service, err := s.serviceRepo.FindByUUID(serviceUUID)
+	service, err := s.serviceRepo.FindByUUID(ctx, serviceUUID)
 	if err != nil || service == nil {
 		span.SetStatus(codes.Error, "service not found")
 		return nil, apperror.NewNotFound("service not found")
@@ -434,7 +434,7 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 				return err
 			}
 		}
-		if err := s.serviceRepo.WithTx(tx).DeleteByUUID(serviceUUID); err != nil {
+		if err := s.serviceRepo.WithTx(tx).DeleteByUUID(ctx, serviceUUID); err != nil {
 			return err
 		}
 		if s.eventService != nil {
@@ -541,7 +541,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		txServicePolicyRepo := s.servicePolicyRepo.WithTx(tx)
 
 		// Check if service exists
-		service, err := txServiceRepo.FindByUUID(serviceUUID)
+		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
 		if err != nil {
 			return err
 		}
@@ -588,7 +588,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 			PolicyID:          policy.PolicyID,
 		}
 
-		if _, err = txServicePolicyRepo.Create(servicePolicy); err != nil {
+		if _, err = txServicePolicyRepo.Create(ctx, servicePolicy); err != nil {
 			return err
 		}
 
@@ -633,7 +633,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 		txServicePolicyRepo := s.servicePolicyRepo.WithTx(tx)
 
 		// Check if service exists
-		service, err := txServiceRepo.FindByUUID(serviceUUID)
+		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
 		if err != nil {
 			return err
 		}

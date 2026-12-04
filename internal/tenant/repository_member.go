@@ -1,6 +1,7 @@
 package tenant
 
 import (
+	"context"
 	"errors"
 
 	"github.com/google/uuid"
@@ -10,7 +11,7 @@ import (
 
 type TenantMemberRepository interface {
 	BaseRepositoryMethods[TenantMember]
-	DeleteByUUID(uuid any) error
+	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) TenantMemberRepository
 	FindByTenantMemberUUID(uuid uuid.UUID) (*TenantMember, error)
 	FindByTenantAndUser(tenantID int64, userID int64) (*TenantMember, error)

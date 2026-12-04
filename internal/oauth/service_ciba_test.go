@@ -88,13 +88,13 @@ func (m *mockOAuthCIBARepo) UpdateLastPollAt(id int64) error {
 }
 func (m *mockOAuthCIBARepo) MarkNotificationSent(_ int64) error       { return nil }
 func (m *mockOAuthCIBARepo) DeleteExpired(_ time.Time) (int64, error) { return 0, nil }
-func (m *mockOAuthCIBARepo) Create(e *OAuthCIBARequest) (*OAuthCIBARequest, error) {
+func (m *mockOAuthCIBARepo) Create(_ context.Context, e *OAuthCIBARequest) (*OAuthCIBARequest, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockOAuthCIBARepo) CreateOrUpdate(e *OAuthCIBARequest) (*OAuthCIBARequest, error) {
+func (m *mockOAuthCIBARepo) CreateOrUpdate(_ context.Context, e *OAuthCIBARequest) (*OAuthCIBARequest, error) {
 	return e, nil
 }
 func (m *mockOAuthCIBARepo) FindAll(_ ...string) ([]OAuthCIBARequest, error) { return nil, nil }

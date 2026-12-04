@@ -30,14 +30,14 @@ func (r *eventPublicIDResolver) TenantUUIDByID(ctx context.Context, id int64) (u
 	return r.tenantRefs.TenantUUIDByID(ctx, id)
 }
 
-func (r *eventPublicIDResolver) UserUUIDByID(_ context.Context, id int64) (uuid.UUID, bool) {
+func (r *eventPublicIDResolver) UserUUIDByID(ctx context.Context, id int64) (uuid.UUID, bool) {
 	if r == nil || r.userRepo == nil || id <= 0 {
 		return uuid.Nil, false
 	}
 	if v, ok := r.userCache.Load(id); ok {
 		return v.(uuid.UUID), true
 	}
-	u, err := r.userRepo.FindByID(id)
+	u, err := r.userRepo.FindByID(ctx, id)
 	if err != nil || u == nil || u.UserUUID == uuid.Nil {
 		return uuid.Nil, false
 	}

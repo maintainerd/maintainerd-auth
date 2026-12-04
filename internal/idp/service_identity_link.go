@@ -186,7 +186,7 @@ func (s *federationService) CompleteIdentityLink(
 		return nil, err
 	}
 
-	idp, err := s.idpRepo.FindByID(req.IdentityProviderID)
+	idp, err := s.idpRepo.FindByID(ctx, req.IdentityProviderID)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}

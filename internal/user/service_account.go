@@ -226,7 +226,7 @@ func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, 
 	ctx, span := tracer.Start(ctx, "account.initiateEmailChange")
 	defer span.End()
 
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return apperror.NewNotFound("user not found")
 	}
@@ -272,7 +272,7 @@ func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, 
 		Metadata:  datatypes.JSON(metadata),
 		ExpiresAt: time.Now().Add(emailChangeOTPTTL),
 	}
-	if _, err := s.smsOtpRepo.Create(record); err != nil {
+	if _, err := s.smsOtpRepo.Create(ctx, record); err != nil {
 		return apperror.NewInternal("failed to store pending email", err)
 	}
 
@@ -325,7 +325,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	ctx, span := tracer.Start(ctx, "account.verifyEmailChange")
 	defer span.End()
 
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return apperror.NewNotFound("user not found")
 	}
@@ -448,7 +448,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 	ctx, span := tracer.Start(ctx, "account.changeUsername")
 	defer span.End()
 
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return apperror.NewNotFound("user not found")
 	}
@@ -508,7 +508,7 @@ func (s *accountService) ChangePassword(
 	ctx, span := tracer.Start(ctx, "account.changePassword")
 	defer span.End()
 
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user not found")
 	}
@@ -581,7 +581,7 @@ func (s *accountService) ChangePassword(
 
 	now := time.Now()
 	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if _, err := s.userRepo.WithTx(tx).UpdateByID(user.UserID, map[string]any{
+		if _, err := s.userRepo.WithTx(tx).UpdateByID(ctx, user.UserID, map[string]any{
 			"password":              string(hashed),
 			"force_password_change": false,
 			"password_changed_at":   now,
@@ -781,7 +781,7 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 	ctx, span := tracer.Start(ctx, "account.deleteAccount")
 	defer span.End()
 
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return apperror.NewNotFound("user not found")
 	}
@@ -845,7 +845,7 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 	ctx, span := tracer.Start(ctx, "account.exportData")
 	defer span.End()
 
-	user, err := s.userRepo.FindByID(userID, "Roles", "Profile", "UserSetting")
+	user, err := s.userRepo.FindByID(ctx, userID, "Roles", "Profile", "UserSetting")
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user not found")
 	}
@@ -1101,7 +1101,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 		return apperror.NewValidation("phone is required")
 	}
 
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return apperror.NewNotFound("user not found")
 	}
@@ -1133,7 +1133,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 		OTPHash:   otpHash,
 		ExpiresAt: time.Now().Add(phoneVerifyOTPTTL),
 	}
-	if _, err := s.smsOtpRepo.Create(record); err != nil {
+	if _, err := s.smsOtpRepo.Create(ctx, record); err != nil {
 		return apperror.NewInternal("failed to store SMS OTP", err)
 	}
 
@@ -1183,7 +1183,7 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 		return apperror.NewInternal("failed to mark verification code used", err)
 	}
 
-	if _, err := s.userRepo.UpdateByID(userID, map[string]any{
+	if _, err := s.userRepo.UpdateByID(ctx, userID, map[string]any{
 		"phone":             phone,
 		"is_phone_verified": true,
 		"phone_verified_at": time.Now(),
@@ -1196,7 +1196,7 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 		return apperror.NewInternal("failed to update phone", err)
 	}
 	s.invalidateUserContext(ctx, userID)
-	if user, ferr := s.userRepo.FindByID(userID); ferr == nil && user != nil {
+	if user, ferr := s.userRepo.FindByID(ctx, userID); ferr == nil && user != nil {
 		s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
 		// The email is the out-of-band channel an attacker who moved the phone
 		// does not hold.

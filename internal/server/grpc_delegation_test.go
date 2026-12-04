@@ -30,7 +30,7 @@ type fakeActorRepo struct {
 	calls    int
 }
 
-func (f *fakeActorRepo) FindByUUID(id any, _ ...string) (*user.User, error) {
+func (f *fakeActorRepo) FindByUUID(_ context.Context, id any, _ ...string) (*user.User, error) {
 	f.calls++
 	f.lookedUp = id
 	return f.actor, f.err
@@ -366,7 +366,9 @@ type fakeUserRepository struct {
 	actor *user.User
 }
 
-func (f fakeUserRepository) FindByUUID(any, ...string) (*user.User, error) { return f.actor, nil }
+func (f fakeUserRepository) FindByUUID(context.Context, any, ...string) (*user.User, error) {
+	return f.actor, nil
+}
 
 // A nil AuthorizationService used to SKIP the policy decision entirely and let
 // the RPC run, so a mis-wired instance served its whole permission-gated gRPC

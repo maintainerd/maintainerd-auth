@@ -19,8 +19,10 @@ type relayMockOutboxRepo struct {
 	markPublished int
 }
 
-func (m *relayMockOutboxRepo) Create(o *Outbox) (*Outbox, error)            { return o, nil }
-func (m *relayMockOutboxRepo) CreateOrUpdate(o *Outbox) (*Outbox, error)    { return o, nil }
+func (m *relayMockOutboxRepo) Create(_ context.Context, o *Outbox) (*Outbox, error) { return o, nil }
+func (m *relayMockOutboxRepo) CreateOrUpdate(_ context.Context, o *Outbox) (*Outbox, error) {
+	return o, nil
+}
 func (m *relayMockOutboxRepo) FindUnpublished(int) ([]Outbox, error)        { return nil, nil }
 func (m *relayMockOutboxRepo) ClaimUnpublished(int) ([]Outbox, error)       { return nil, nil }
 func (m *relayMockOutboxRepo) FindByTenantID(int64) ([]Outbox, error)       { return nil, nil }

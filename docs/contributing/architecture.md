@@ -143,8 +143,8 @@ boundaries, not every function call.
 │    ├─ platform/security     → Redis-backed rate limiter      │
 │    ├─ platform/runner       → database migrations + seeders  │
 │    ├─ internal/app          → dependency graph               │
-│    ├─ workers.go            → retention + key-rotation +      │
-│    │                          opt-in gRPC background workers  │
+│    ├─ workers.go            → every background worker + gRPC, │
+│    │                          one ctx, joined on shutdown     │
 │    └─ internal/server       → foreground REST lifecycle       │
 └───────────────────────────────┬──────────────────────────────┘
                                 │
@@ -365,8 +365,11 @@ If any step from 1–7 fails, the process exits immediately with a non-zero code
 **Files:** `internal/app/app.go`, `internal/app/repositories.go`, `internal/app/services.go`,
 `internal/app/adapters_*.go`, `internal/app/application.go`
 
-DI is **manual and constructor-based** — no frameworks, no reflection, no globals. The wiring
-happens in phases:
+DI is **manual and constructor-based** — no frameworks and no reflection. The target is no
+package-level state either, but some collaborators are still process-wide globals or are set
+after construction (ARC-003, ARC-012). `tests/arch` freezes them: `TestPackageSettersOnlyShrink`
+fails on a new package-level `Set*` function. Pass a new collaborator through the constructor.
+The wiring happens in phases:
 
 ```
 Phase 1: initRepos(db)            → construct domain repositories bound to the DB
@@ -376,13 +379,20 @@ Phase 3: adapters_*.go            → satisfy each domain's consumer interfaces 
 Phase 4: NewApp(db, redis)        → return an App struct exposing services + DB + Redis + cache
 ```
 
-The `App` struct exposes **service interfaces** (never concrete types), which makes every
-component swappable for testing. It is adapted into a `server.Application` (`application.go`) and
-passed to both the REST and gRPC hosts, which build their handlers from those interfaces.
+The `App` struct mostly exposes **service interfaces**, which makes those components swappable
+for testing. It also exposes `*gorm.DB`, Redis, the cache, some repositories, two webhook
+management handlers and the background workers (`BackgroundWorkers`, `ExpiredRowPurges`) that
+`server.Application` and `cmd/server` consume; new fields should be service interfaces. It is
+adapted into a `server.Application` (`application.go`) and passed to both the REST and gRPC
+hosts, which build their handlers from it.
 
 The `adapters_*.go` files are the glue that lets `authn` read a `user`, `oauth` read a `client`,
-and so on, without any domain importing another domain's package — the consumer declares the
-narrow interface it needs in its own `deps.go`, and the adapter binds it to the upstream service.
+and so on: the consumer declares the narrow interface it needs in its own `deps.go`, and the
+adapter binds it to the upstream service. Some domains still import a sibling directly;
+`tests/arch` `TestDomainsDoNotImportSiblings` lists those edges (the kernel packages `auditlog`,
+`authevent`, `event`, `secpolicy`, `shared` and `authctx` are always allowed) and fails on a new
+one. Several adapters are still second repositories over shadow projections rather than calls
+to the owning service (ARC-004).
 
 ---
 
@@ -413,13 +423,16 @@ General rules:
 |---|---|
 | Lowercase only, `_` separates words | `email_verification.go` |
 | One dominant concept per file, named after it | `service_login.go` defines the login service |
-| Avoid stuttering the package name | `user.Service`, not `user.UserService` |
+| New exported types avoid stuttering | `user.Service`; existing stuttered names such as `user.UserService` stay (see code-structure.md) |
 | No grab-bag files | name helpers after what they do (`redirect_match.go`), never `utils.go` |
 | Cross-aggregate references are IDs, not embedded structs | `TenantID uuid.UUID`, not `*tenant.Tenant` |
 
-Each domain owns its own GORM models — there is **no** central `internal/model/` package.
-Navigation across aggregates goes through service calls, not GORM `Preload`, which is what keeps
-domain-owned models free of import cycles.
+Each domain owns its own GORM models — there is **no** central model package. The target is that
+navigation across aggregates goes through service calls rather than GORM `Preload`, which keeps
+domain-owned models free of import cycles. Today several repositories still `Preload` foreign
+relations and nine domains declare projection structs mapped to tables they do not own (ARC-004);
+`TestOneStructPerTable` and `TestRawTableAccessOnlyShrinks` in `tests/arch` freeze both, so new
+code must not add any.
 
 ---
 
@@ -479,8 +492,8 @@ One concise entry per domain — responsibility plus representative files.
 token exchange, dynamic client registration, userinfo, and discovery/JWKS. Owns the OAuth
 aggregates (`OAuthAuthorizationCode`, `OAuthRefreshToken`, `OAuthConsentGrant`,
 `OAuthConsentChallenge`, and the PAR/device/CIBA records). Representative:
-`service_oauth_authorize.go`, `service_oauth_token.go`, `handler_discovery.go`,
-`handler_oauth_introspection_grpc.go`. See [OAuth 2.0 / OIDC](../features/oauth2-oidc.md).
+`service_authorize.go`, `service_token.go`, `handler_discovery.go`,
+`handler_introspect_grpc.go`. See [OAuth 2.0 / OIDC](../features/oauth2-oidc.md).
 
 **`user/`** — User accounts, identities, profiles, settings, and self-service account actions.
 Owns `User`, `UserIdentity`, `UserRole`, `UserToken`, `Profile`, `UserSetting`. Representative:
@@ -504,7 +517,7 @@ See [multi-tenancy](../features/multi-tenancy.md).
 **`iam/`** — The "what can be accessed" half of authorization: services (resources), APIs,
 permissions, roles, policies, and the authorization decision engine. Owns `Service`, `API`,
 `Permission`, `Role`, `Policy` and their pivots. Representative: `service_permission.go`,
-`service_role.go`, `service_authorization.go`, `handler_role_grpc.go`.
+`service_role.go`, `policy_evaluator.go`, `handler_authorization.go`, `handler_role_grpc.go`.
 See [IAM authorization](../features/iam-authorization.md).
 
 **`client/`** — OAuth clients: redirect URIs, permissions, API bindings, CORS origins, and secret
@@ -512,8 +525,8 @@ encryption. Owns `Client` and its association models. Representative: `service_c
 `redirect_match.go`, `handler_client_grpc.go`. See [clients](../features/clients.md).
 
 **`idp/`** — Identity providers and registration flows. Owns `IdentityProvider`,
-`RegistrationFlow`, `RegistrationFlowRole`. Representative: `service_identity_provider.go`,
-`handler_identity_provider.go`.
+`RegistrationFlow`, `RegistrationFlowRole`. Representative: `service_provider.go`,
+`handler_provider.go`.
 
 **`federation/`** — Workload identity federation (exchange an external workload token for a
 maintainerd token). Owns the federation config model and exposes both REST and gRPC surfaces.
@@ -526,8 +539,8 @@ See [registration and invites](../features/registration-and-invites.md).
 
 **`secpolicy/`** — Security settings and IP-restriction rules (named `secpolicy`, not `security`,
 to avoid colliding with the platform `security/` package). Owns `SecuritySetting`,
-`SecuritySettingsAudit`, `IPRestrictionRule`. Representative: `service_security_setting.go`,
-`service_ip_restriction_rule.go`. See [security settings](../features/security-settings.md).
+`SecuritySettingsAudit`, `IPRestrictionRule`. Representative: `service_setting.go`,
+`service_ip_restriction.go`. See [security settings](../features/security-settings.md).
 
 **`branding/`** — Branding plus email, SMS, and login templates. Owns `Branding`, `EmailTemplate`,
 `SMSTemplate`, `LoginTemplate`. Representative: `service_branding.go`, `service_email_template.go`.
@@ -551,9 +564,11 @@ See [audit logging](../features/audit-logging.md).
 (dotted names like `user.created`) to RabbitMQ for downstream consumers. Representative:
 `service_event.go`, `relay.go`, `rabbitmq_publisher.go`, `model_outbox.go`.
 
-**`webhook/`** — Outbound webhook endpoints plus the delivery mechanism (dispatch, sign, deliver,
-retry). Owns `WebhookEndpoint`. Representative: `service_webhook_endpoint.go`, `dispatcher.go`,
-`deliver.go`, `signer.go`. See [webhooks](../features/webhooks.md).
+**`webhook/`** — Outbound webhook endpoints, subscriptions, delivery history and replay. Owns
+`WebhookEndpoint`. Representative: `service_endpoint.go`, `deliver_client.go`, `security_url.go`.
+The delivery pipeline itself (fan-out, signing, attempt, backoff, retry) still lives in the
+composition root, `internal/app/webhook_delivery.go`, driven by the `event` relay and retrier
+(ARC-011). See [webhooks](../features/webhooks.md).
 
 **`setup/`** — First-run bootstrap: creates the system tenant, admin, and default IDP/client, and
 runs seeders. Replay-guarded and idempotent. Exposes both a REST `/setup` surface and a gRPC
@@ -598,7 +613,7 @@ All cross-cutting infrastructure lives under `internal/platform/`. Domains impor
 | `platform/ptr` | Pointer helpers |
 | `platform/response` | Shared HTTP response helpers (JSON encoding, error mapping) |
 | `platform/retry` | Retry/backoff helpers |
-| `platform/runner` | Background workers: migrations, seeders, retention, key rotation, secret refresh |
+| `platform/runner` | Migrations, seeders and the secret-refresh worker |
 | `platform/security` | Rate limiter, password hashing, security primitives |
 | `platform/signedurl` | Signed URL generation/verification |
 | `platform/sms` | SMS provider adapters (SNS, Twilio, Vonage) |
@@ -760,8 +775,9 @@ Forbidden dependency:
 ```
 
 If a platform helper ever needs a domain type, it belongs in that domain, not in
-`internal/platform`. Cross-domain reads never `import` the other domain directly — the consumer
-declares a narrow interface in its `deps.go`, and `internal/app` supplies the adapter.
+`internal/platform`. Cross-domain reads should not `import` the other domain — the consumer
+declares a narrow interface in its `deps.go`, and `internal/app` supplies the adapter. The
+existing exceptions are frozen in `tests/arch` (see Dependency Injection above).
 
 ---
 

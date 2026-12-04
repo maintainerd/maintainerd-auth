@@ -81,10 +81,12 @@ Composition and infrastructure packages use their own honest names:
   describe the utility or component (`jwt`, `middleware`, `database`,
   `telemetry`) rather than domain-layer prefixes.
 - Feature packages may also contain cohesive support components that are not
-  CRUD layers. For example `internal/webhook` keeps delivery-specific files such
-  as `dispatcher.go`, `deliver.go`, `payload.go`, and `signer.go` because those
-  are parts of the webhook delivery pipeline, not endpoint CRUD handlers,
-  repositories, or DTO validation.
+  CRUD layers, named after what they do. For example `internal/webhook` keeps
+  `deliver_client.go` (the hardened HTTP client deliveries use) and
+  `security_url.go` (endpoint URL checks), and `internal/event` keeps `relay.go`,
+  `retrier.go` and `write_gate.go`. (The webhook fan-out and signing still live
+  in `internal/app/webhook_delivery.go`; moving them into `internal/webhook` is
+  ARC-011.)
 
 ## Test File Naming
 
@@ -264,9 +266,11 @@ for existing code, not a mandate to rewrite working symbols all at once.
   upstream domain, and the composition root injects an adapter that satisfies it.
   Keep these interfaces small — the larger the interface, the weaker the
   abstraction.
-- **Accept interfaces, return concrete types.** Constructors and functions should
-  take the minimal interface they need and return concrete structs/results where
-  practical, so callers are not forced to depend on an interface they do not own.
+- **Accept interfaces.** Constructors and functions take the minimal interface
+  they need. This codebase deliberately departs from "return concrete types":
+  every service and repository constructor returns its owner-side interface
+  (`func NewTenantService(...) TenantService`), which is what the composition root
+  and the test mocks are built around. Keep new constructors consistent with that.
 - **Use package-qualified names.** Since the package name already supplies domain
   context, `tenant.Service` is the stylistically preferred form for new code.
   However, many existing symbols use the stuttered form (`tenant.TenantService`)

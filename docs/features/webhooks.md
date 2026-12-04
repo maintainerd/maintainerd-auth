@@ -6,7 +6,7 @@
 | **Status** | Implemented. (Broker/RabbitMQ arm is structurally wired but inert unless an AMQP publisher is injected — see [Related](#related). This doc covers the webhook arm.) |
 | **Code** | `internal/webhook` (endpoints, subscriptions, delivery history, signing, SSRF guard); `internal/app/webhook_delivery.go` (dispatcher/attempt logic); `internal/event` (outbox relay, background retrier, retention) |
 | **Endpoints** | `internal/webhook/routes.go` — `/api/v1/webhook-endpoints*` and `/api/v1/webhook-replay` on the internal/control API (port 8080) |
-| **Storage** | `webhook_endpoints`, `webhook_endpoint_events`, `webhook_delivery_history`, `integration_event_outbox`, `event_types` (GORM `AutoMigrate` — no SQL migration files) |
+| **Storage** | `webhook_endpoints`, `webhook_endpoint_events`, `webhook_delivery_history`, `integration_event_outbox`, `event_types` (create migrations 074–077 and 080 in `internal/platform/database/migration/`) |
 | **Config** | Per-endpoint: `url`, `subscribe_all`, `max_retries`, `timeout_seconds`, `status`, `description`. No env vars govern webhook delivery. |
 
 ## Overview

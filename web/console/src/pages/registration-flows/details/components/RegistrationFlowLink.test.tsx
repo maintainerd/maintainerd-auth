@@ -19,9 +19,10 @@ vi.mock("@/store/hooks", () => ({
     selector({ tenant: { identityUrl: identityUrlRef.current } } as never),
 }))
 
-vi.mock("@/services/api/config", () => ({
-  API_CONFIG: { IDENTITY_BASE_URL: "https://fallback.example.com" },
-}))
+vi.mock("@/services/api/config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/api/config")>()
+  return { ...actual, API_CONFIG: { ...actual.API_CONFIG, IDENTITY_BASE_URL: "https://fallback.example.com" } }
+})
 
 function makeFlow(overrides: Partial<RegistrationFlowDetail> = {}): RegistrationFlowDetail {
   return {

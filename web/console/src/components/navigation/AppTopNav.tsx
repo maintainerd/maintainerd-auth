@@ -80,7 +80,7 @@ export function AppTopNav() {
             <span
               data-console-tenant-label
               title="Current tenant"
-              className="flex h-10 min-w-0 max-w-56 items-center gap-2 rounded-md border border-slate-700 bg-white/5 px-2 text-sm text-slate-300"
+              className="flex h-10 min-w-0 max-w-56 items-center gap-2 rounded-md border border-[var(--md-top-dropdown-border,#334155)] bg-white/5 px-2 text-sm text-[var(--md-top-control-text,#cbd5e1)]"
             >
               <span className="truncate font-medium">{currentTenant.display_name || currentTenant.name}</span>
               {currentTenant.is_system && (

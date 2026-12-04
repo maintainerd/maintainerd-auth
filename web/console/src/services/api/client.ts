@@ -7,7 +7,7 @@ import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequ
 import { API_CONFIG, API_ENDPOINTS } from './config'
 import { clearOAuthSession } from './oauth-session'
 import { clearElevatedToken, getElevatedToken, requestStepUp, StepUpCancelledError } from './stepUp'
-import { errorKind, REQUEST_BODY_LIMIT, reportTenantUnavailable } from './errors'
+import { errorKind, isSilentError, REQUEST_BODY_LIMIT, reportTenantUnavailable, STEP_UP_CANCELLED } from './errors'
 
 // Debug helpers are development-only — never ship them in a production bundle.
 if (import.meta.env.DEV) {
@@ -34,17 +34,8 @@ export class ApiError extends Error {
   }
 }
 
-// Error code for a step-up the user cancelled. Nothing was changed and the
-// user knows why, so no toast is shown for it.
-export const STEP_UP_CANCELLED = 'step_up_cancelled'
-
-/**
- * True for errors that need no toast: a step-up the user cancelled, and an
- * unavailable tenant, which the boot layer shows as one screen instead.
- */
-export function isSilentError(error: unknown): boolean {
-  return (error as { code?: string } | null | undefined)?.code === STEP_UP_CANCELLED || errorKind(error) === 'tenant-unavailable'
-}
+// Re-exported for callers that already import them from the client.
+export { STEP_UP_CANCELLED, isSilentError }
 
 // Maps an HTTP status to a distinct, user-facing message. Never surface the raw
 // `HTTP <status>` string to users — it leaks nothing useful and reads like a bug.

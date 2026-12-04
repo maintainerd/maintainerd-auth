@@ -41,10 +41,10 @@ func TestTenantScope_TenantACannotSeeTenantB(t *testing.T) {
 
 	t.Run("scoped finders answer not found for the other tenant's uuid", func(t *testing.T) {
 		clients := client.NewClientRepository(env.DB)
-		got, err := clients.FindByUUIDAndTenantID(b.clientUUID, a.tenant)
+		got, err := clients.FindByUUIDAndTenantID(context.Background(), b.clientUUID, a.tenant)
 		require.NoError(t, err)
 		assert.Nil(t, got, "client")
-		got, err = clients.FindByUUIDAndTenantID(b.clientUUID, b.tenant)
+		got, err = clients.FindByUUIDAndTenantID(context.Background(), b.clientUUID, b.tenant)
 		require.NoError(t, err)
 		require.NotNil(t, got, "client control")
 

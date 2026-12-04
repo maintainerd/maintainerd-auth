@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -10,11 +11,11 @@ import (
 type ClientIdentityProviderRepository interface {
 	BaseRepositoryMethods[ClientIdentityProvider]
 	WithTx(tx *gorm.DB) ClientIdentityProviderRepository
-	FindByUUIDAndTenantID(uuid string, tenantID int64) (*ClientIdentityProvider, error)
-	FindByClientAndProvider(clientID int64, identityProviderID int64) (*ClientIdentityProvider, error)
-	FindByClientID(clientID int64) ([]ClientIdentityProvider, error)
-	UnsetDefaultForClient(clientID int64, exceptID int64) error
-	DeleteByUUIDAndTenantID(uuid string, tenantID int64) error
+	FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*ClientIdentityProvider, error)
+	FindByClientAndProvider(ctx context.Context, clientID int64, identityProviderID int64) (*ClientIdentityProvider, error)
+	FindByClientID(ctx context.Context, clientID int64) ([]ClientIdentityProvider, error)
+	UnsetDefaultForClient(ctx context.Context, clientID int64, exceptID int64) error
+	DeleteByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) error
 }
 
 type clientIdentityProviderRepository struct {
@@ -33,9 +34,9 @@ func (r *clientIdentityProviderRepository) WithTx(tx *gorm.DB) ClientIdentityPro
 	}
 }
 
-func (r *clientIdentityProviderRepository) FindByUUIDAndTenantID(uuid string, tenantID int64) (*ClientIdentityProvider, error) {
+func (r *clientIdentityProviderRepository) FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*ClientIdentityProvider, error) {
 	var connection ClientIdentityProvider
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Preload("IdentityProvider").
 		Where("client_identity_provider_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).
 		First(&connection).Error
@@ -50,9 +51,9 @@ func (r *clientIdentityProviderRepository) FindByUUIDAndTenantID(uuid string, te
 	return &connection, nil
 }
 
-func (r *clientIdentityProviderRepository) FindByClientAndProvider(clientID int64, identityProviderID int64) (*ClientIdentityProvider, error) {
+func (r *clientIdentityProviderRepository) FindByClientAndProvider(ctx context.Context, clientID int64, identityProviderID int64) (*ClientIdentityProvider, error) {
 	var connection ClientIdentityProvider
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("client_id = ? AND identity_provider_id = ?", clientID, identityProviderID).
 		First(&connection).Error
 
@@ -66,9 +67,9 @@ func (r *clientIdentityProviderRepository) FindByClientAndProvider(clientID int6
 	return &connection, nil
 }
 
-func (r *clientIdentityProviderRepository) FindByClientID(clientID int64) ([]ClientIdentityProvider, error) {
+func (r *clientIdentityProviderRepository) FindByClientID(ctx context.Context, clientID int64) ([]ClientIdentityProvider, error) {
 	var connections []ClientIdentityProvider
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Preload("IdentityProvider").
 		Where("client_id = ?", clientID).
 		Order("display_order ASC").
@@ -85,15 +86,15 @@ func (r *clientIdentityProviderRepository) FindByClientID(clientID int64) ([]Cli
 // except the one identified by exceptID. The partial unique index on
 // client_identity_providers enforces at most one default per client, so callers
 // must run this inside the same transaction before promoting a new default.
-func (r *clientIdentityProviderRepository) UnsetDefaultForClient(clientID int64, exceptID int64) error {
-	return r.DB().
+func (r *clientIdentityProviderRepository) UnsetDefaultForClient(ctx context.Context, clientID int64, exceptID int64) error {
+	return r.DB().WithContext(ctx).
 		Model(&ClientIdentityProvider{}).
 		Where("client_id = ? AND client_identity_provider_id <> ? AND is_default = ?", clientID, exceptID, true).
 		Update("is_default", false).Error
 }
 
-func (r *clientIdentityProviderRepository) DeleteByUUIDAndTenantID(uuid string, tenantID int64) error {
-	result := r.DB().Where("client_identity_provider_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).Delete(&ClientIdentityProvider{})
+func (r *clientIdentityProviderRepository) DeleteByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) error {
+	result := r.DB().WithContext(ctx).Where("client_identity_provider_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).Delete(&ClientIdentityProvider{})
 	if result.Error != nil {
 		return result.Error
 	}

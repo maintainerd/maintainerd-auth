@@ -27,7 +27,7 @@ func (r *tenantClientBrandingReader) GetPublicClientBranding(ctx context.Context
 		return nil, nil
 	}
 
-	c, err := r.clientRepo.FindByIdentifier(clientIdentifier)
+	c, err := r.clientRepo.FindByIdentifier(ctx, clientIdentifier)
 	if err != nil || c == nil {
 		return nil, err
 	}

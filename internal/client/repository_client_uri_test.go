@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func TestClientURIRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(id.String(), int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_uri_id", "client_uri_uuid", "tenant_id", "client_id", "uri", "type", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 1, "https://example.com/callback", "redirect_uri", now, now))
-		result, err := NewClientURIRepository(gdb).FindByUUIDAndTenantID(id.String(), 1)
+		result, err := NewClientURIRepository(gdb).FindByUUIDAndTenantID(context.Background(), id.String(), 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "https://example.com/callback", result.URI)
@@ -32,7 +33,7 @@ func TestClientURIRepository_FindByUUIDAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_uri_uuid = \$1.*tenant_id = \$2`).
 			WithArgs(id.String(), int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_uri_id", "client_uri_uuid", "tenant_id"}))
-		result, err := NewClientURIRepository(gdb).FindByUUIDAndTenantID(id.String(), 1)
+		result, err := NewClientURIRepository(gdb).FindByUUIDAndTenantID(context.Background(), id.String(), 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -43,7 +44,7 @@ func TestClientURIRepository_FindByUUIDAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_uri_uuid = \$1.*tenant_id = \$2`).
 			WithArgs(id.String(), int64(1), 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientURIRepository(gdb).FindByUUIDAndTenantID(id.String(), 1)
+		result, err := NewClientURIRepository(gdb).FindByUUIDAndTenantID(context.Background(), id.String(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -73,7 +74,7 @@ func TestClientURIRepository_FindByURIAndType(t *testing.T) {
 			WithArgs("https://example.com/callback", "redirect_uri", int64(1), int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_uri_id", "client_uri_uuid", "tenant_id", "client_id", "uri", "type", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 1, "https://example.com/callback", "redirect_uri", now, now))
-		result, err := NewClientURIRepository(gdb).FindByURIAndType("https://example.com/callback", "redirect_uri", 1, 1)
+		result, err := NewClientURIRepository(gdb).FindByURIAndType(context.Background(), "https://example.com/callback", "redirect_uri", 1, 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, "https://example.com/callback", result.URI)
@@ -85,7 +86,7 @@ func TestClientURIRepository_FindByURIAndType(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*uri = \$1.*type = \$2.*client_id = \$3.*tenant_id = \$4`).
 			WithArgs("https://nonexistent.com", "redirect_uri", int64(1), int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_uri_id", "client_uri_uuid", "tenant_id"}))
-		result, err := NewClientURIRepository(gdb).FindByURIAndType("https://nonexistent.com", "redirect_uri", 1, 1)
+		result, err := NewClientURIRepository(gdb).FindByURIAndType(context.Background(), "https://nonexistent.com", "redirect_uri", 1, 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -96,7 +97,7 @@ func TestClientURIRepository_FindByURIAndType(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*uri = \$1.*type = \$2.*client_id = \$3.*tenant_id = \$4`).
 			WithArgs("https://example.com/callback", "redirect_uri", int64(1), int64(1), 1).
 			WillReturnError(assert.AnError)
-		result, err := NewClientURIRepository(gdb).FindByURIAndType("https://example.com/callback", "redirect_uri", 1, 1)
+		result, err := NewClientURIRepository(gdb).FindByURIAndType(context.Background(), "https://example.com/callback", "redirect_uri", 1, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -113,7 +114,7 @@ func TestClientURIRepository_FindByClientIDAndType(t *testing.T) {
 			WithArgs(int64(1), "redirect_uri", int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"client_uri_id", "client_uri_uuid", "tenant_id", "client_id", "uri", "type", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 1, "https://example.com/callback", "redirect_uri", now, now))
-		result, err := NewClientURIRepository(gdb).FindByClientIDAndType(1, "redirect_uri", 1)
+		result, err := NewClientURIRepository(gdb).FindByClientIDAndType(context.Background(), 1, "redirect_uri", 1)
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -124,7 +125,7 @@ func TestClientURIRepository_FindByClientIDAndType(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_id = \$1.*type = \$2.*tenant_id = \$3`).
 			WithArgs(int64(1), "redirect_uri", int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"client_uri_id", "client_uri_uuid", "tenant_id"}))
-		result, err := NewClientURIRepository(gdb).FindByClientIDAndType(1, "redirect_uri", 1)
+		result, err := NewClientURIRepository(gdb).FindByClientIDAndType(context.Background(), 1, "redirect_uri", 1)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Empty(t, result)
@@ -136,7 +137,7 @@ func TestClientURIRepository_FindByClientIDAndType(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_id = \$1.*type = \$2.*tenant_id = \$3`).
 			WithArgs(int64(1), "redirect_uri", int64(1)).
 			WillReturnError(assert.AnError)
-		result, err := NewClientURIRepository(gdb).FindByClientIDAndType(1, "redirect_uri", 1)
+		result, err := NewClientURIRepository(gdb).FindByClientIDAndType(context.Background(), 1, "redirect_uri", 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -153,7 +154,7 @@ func TestClientURIRepository_DeleteByUUIDAndTenantID(t *testing.T) {
 			WithArgs(sqlmock.AnyArg(), id.String(), int64(1)).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		err := NewClientURIRepository(gdb).DeleteByUUIDAndTenantID(id.String(), 1)
+		err := NewClientURIRepository(gdb).DeleteByUUIDAndTenantID(context.Background(), id.String(), 1)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -165,7 +166,7 @@ func TestClientURIRepository_DeleteByUUIDAndTenantID(t *testing.T) {
 			WithArgs(sqlmock.AnyArg(), id.String(), int64(1)).
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
-		err := NewClientURIRepository(gdb).DeleteByUUIDAndTenantID(id.String(), 1)
+		err := NewClientURIRepository(gdb).DeleteByUUIDAndTenantID(context.Background(), id.String(), 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -177,7 +178,7 @@ func TestClientURIRepository_DeleteByUUIDAndTenantID(t *testing.T) {
 			WithArgs(sqlmock.AnyArg(), id.String(), int64(1)).
 			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
-		err := NewClientURIRepository(gdb).DeleteByUUIDAndTenantID(id.String(), 1)
+		err := NewClientURIRepository(gdb).DeleteByUUIDAndTenantID(context.Background(), id.String(), 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

@@ -207,7 +207,7 @@ func TestClientRepository_ExistsByIdentifier_IgnoresStatusAndSoftDelete(t *testi
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 	repo := NewClientRepository(gormDB)
-	exists, err := repo.ExistsByIdentifier("abc123")
+	exists, err := repo.ExistsByIdentifier(context.Background(), "abc123")
 	require.NoError(t, err)
 	assert.True(t, exists)
 

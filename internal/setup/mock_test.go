@@ -516,7 +516,7 @@ func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
 
 // ExistsByIdentifier backs the client-identifier collision retry; setup never
 // exercises it, so the default reports "free".
-func (m *mockClientRepo) ExistsByIdentifier(identifier string) (bool, error) {
+func (m *mockClientRepo) ExistsByIdentifier(_ context.Context, identifier string) (bool, error) {
 	if m.existsByIdentifierFn != nil {
 		return m.existsByIdentifierFn(identifier)
 	}
@@ -528,77 +528,79 @@ func (m *mockClientRepo) FindByUUID(_ context.Context, id any, p ...string) (*Cl
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindByUUIDAndTenantIDForUpdate(id uuid.UUID, tenantID int64) (*Client, error) {
-	return m.FindByUUIDAndTenantID(id, tenantID)
+func (m *mockClientRepo) FindByUUIDAndTenantIDForUpdate(ctx context.Context, id uuid.UUID, tenantID int64) (*Client, error) {
+	return m.FindByUUIDAndTenantID(ctx, id, tenantID)
 }
-func (m *mockClientRepo) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64) (*Client, error) {
+func (m *mockClientRepo) FindByUUIDAndTenantID(_ context.Context, id uuid.UUID, tenantID int64) (*Client, error) {
 	if m.findByUUIDAndTenantIDFn != nil {
 		return m.findByUUIDAndTenantIDFn(id, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindByNameAndIdentityProvider(name string, identityProviderID int64, tenantID int64) (*Client, error) {
+func (m *mockClientRepo) FindByNameAndIdentityProvider(_ context.Context, name string, identityProviderID int64, tenantID int64) (*Client, error) {
 	if m.findByNameAndIdentityProviderFn != nil {
 		return m.findByNameAndIdentityProviderFn(name, identityProviderID, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindByNameAndTenantID(name string, tenantID int64) (*Client, error) {
+func (m *mockClientRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Client, error) {
 	if m.findByNameAndTenantIDFn != nil {
 		return m.findByNameAndTenantIDFn(name, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindByClientID(clientID string, tenantID int64) (*Client, error) {
+func (m *mockClientRepo) FindByClientID(_ context.Context, clientID string, tenantID int64) (*Client, error) {
 	if m.findByClientIDFn != nil {
 		return m.findByClientIDFn(clientID, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindAllByTenantID(tenantID int64) ([]Client, error) {
+func (m *mockClientRepo) FindAllByTenantID(_ context.Context, tenantID int64) ([]Client, error) {
 	if m.findAllByTenantIDFn != nil {
 		return m.findAllByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindSystem() (*Client, error) {
+func (m *mockClientRepo) FindSystem(_ context.Context) (*Client, error) {
 	if m.findSystemFn != nil {
 		return m.findSystemFn()
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindDefaultByTenantID(tenantID int64) (*Client, error) {
+func (m *mockClientRepo) FindDefaultByTenantID(_ context.Context, tenantID int64) (*Client, error) {
 	if m.findDefaultByTenantIDFn != nil {
 		return m.findDefaultByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindPaginated(f client.ClientRepositoryGetFilter) (*PaginationResult[Client], error) {
+func (m *mockClientRepo) FindPaginated(_ context.Context, f client.ClientRepositoryGetFilter) (*PaginationResult[Client], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}
 	return &PaginationResult[Client]{}, nil
 }
-func (m *mockClientRepo) SetStatusByUUID(id uuid.UUID, tenantID int64, status string) error {
+func (m *mockClientRepo) SetStatusByUUID(_ context.Context, id uuid.UUID, tenantID int64, status string) error {
 	if m.setStatusByUUIDFn != nil {
 		return m.setStatusByUUIDFn(id, tenantID, status)
 	}
 	return nil
 }
-func (m *mockClientRepo) FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error) {
+func (m *mockClientRepo) FindByClientIDAndIdentityProvider(_ context.Context, clientID, identityProviderIdentifier string) (*Client, error) {
 	if m.findByClientIDAndIdentityProviderFn != nil {
 		return m.findByClientIDAndIdentityProviderFn(clientID, identityProviderIdentifier)
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindByIdentifier(identifier string) (*Client, error) { return nil, nil }
-func (m *mockClientRepo) FindSystemByTenantIdentifier(tenantIdentifier string) (*Client, error) {
+func (m *mockClientRepo) FindByIdentifier(_ context.Context, identifier string) (*Client, error) {
 	return nil, nil
 }
-func (m *mockClientRepo) FindSystemByTenantIdentifierAndName(tenantIdentifier, name string) (*Client, error) {
-	return m.FindSystemByTenantIdentifier(tenantIdentifier)
+func (m *mockClientRepo) FindSystemByTenantIdentifier(_ context.Context, tenantIdentifier string) (*Client, error) {
+	return nil, nil
 }
-func (m *mockClientRepo) DeleteByUUIDAndTenantID(id uuid.UUID, tenantID int64) error {
+func (m *mockClientRepo) FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error) {
+	return m.FindSystemByTenantIdentifier(ctx, tenantIdentifier)
+}
+func (m *mockClientRepo) DeleteByUUIDAndTenantID(_ context.Context, id uuid.UUID, tenantID int64) error {
 	if m.deleteByUUIDAndTenantIDFn != nil {
 		return m.deleteByUUIDAndTenantIDFn(id, tenantID)
 	}
@@ -969,16 +971,16 @@ func (m *mockRolePermissionRepo) SetDefaultStatusByUUID(context.Context, uuid.UU
 type mockClientURIRepo struct{ mockBaseRepo[ClientURI] }
 
 func (m *mockClientURIRepo) WithTx(*gorm.DB) ClientURIRepository { return m }
-func (m *mockClientURIRepo) FindByUUIDAndTenantID(string, int64) (*ClientURI, error) {
+func (m *mockClientURIRepo) FindByUUIDAndTenantID(context.Context, string, int64) (*ClientURI, error) {
 	return nil, nil
 }
-func (m *mockClientURIRepo) FindByURIAndType(string, string, int64, int64) (*ClientURI, error) {
+func (m *mockClientURIRepo) FindByURIAndType(context.Context, string, string, int64, int64) (*ClientURI, error) {
 	return nil, nil
 }
-func (m *mockClientURIRepo) FindByClientIDAndType(int64, string, int64) ([]ClientURI, error) {
+func (m *mockClientURIRepo) FindByClientIDAndType(context.Context, int64, string, int64) ([]ClientURI, error) {
 	return nil, nil
 }
-func (m *mockClientURIRepo) DeleteByUUIDAndTenantID(string, int64) error { return nil }
+func (m *mockClientURIRepo) DeleteByUUIDAndTenantID(context.Context, string, int64) error { return nil }
 
 // namedRefs turns the names a test says the actor holds into rows with ID 0.
 func namedRefs(names []string) []shared.PermissionRef {

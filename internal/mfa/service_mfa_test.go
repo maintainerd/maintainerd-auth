@@ -1646,17 +1646,17 @@ type mockSecuritySettingRepo struct {
 }
 
 func (m *mockSecuritySettingRepo) WithTx(*gorm.DB) secpolicy.SecuritySettingRepository { return m }
-func (m *mockSecuritySettingRepo) FindByTenantID(int64) (*secpolicy.SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) FindByTenantID(context.Context, int64) (*secpolicy.SecuritySetting, error) {
 	return m.findByTenantID, m.findByTenantIDErr
 }
 func (m *mockSecuritySettingRepo) FindDefaultByTenantID(int64) (*secpolicy.SecuritySetting, error) {
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) FindPaginated(secpolicy.SecuritySettingRepositoryGetFilter) (*PaginationResult[secpolicy.SecuritySetting], error) {
+func (m *mockSecuritySettingRepo) FindPaginated(context.Context, secpolicy.SecuritySettingRepositoryGetFilter) (*PaginationResult[secpolicy.SecuritySetting], error) {
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) IncrementVersion(int64) error { return nil }
-func (m *mockSecuritySettingRepo) LockByTenantID(int64) error   { return nil }
+func (m *mockSecuritySettingRepo) IncrementVersion(context.Context, int64) error { return nil }
+func (m *mockSecuritySettingRepo) LockByTenantID(context.Context, int64) error   { return nil }
 
 type mockMFATOTPSecretRepo struct {
 	mockBaseRepositoryMethods[UserMFATOTPSecret]
@@ -1701,7 +1701,7 @@ func (m *mockSMSOtpRepo) FindValid(_ context.Context, userID int64, channel, rec
 func (m *mockSMSOtpRepo) FindValidByUserAndChannel(context.Context, int64, string) (*notifier.UserOTP, error) {
 	return m.findValid, m.findValidErr
 }
-func (m *mockSMSOtpRepo) RecordFailure(context.Context, int64, int) error                          { return m.recordFailErr }
+func (m *mockSMSOtpRepo) RecordFailure(context.Context, int64, int) error         { return m.recordFailErr }
 func (m *mockSMSOtpRepo) MarkUsed(context.Context, int64) error                   { return m.markUsedErr }
 func (m *mockSMSOtpRepo) DeleteExpired(context.Context, time.Time) (int64, error) { return 0, nil }
 

@@ -51,17 +51,17 @@ func (m *mockSecuritySettingRepo) FindDefaultByTenantID(tenantID int64) (*secpol
 	}
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) FindByTenantID(tenantID int64) (*secpolicy.SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) FindByTenantID(_ context.Context, tenantID int64) (*secpolicy.SecuritySetting, error) {
 	if m.findDefaultByTenantIDFn != nil {
 		return m.findDefaultByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) FindPaginated(f secpolicy.SecuritySettingRepositoryGetFilter) (*PaginationResult[secpolicy.SecuritySetting], error) {
+func (m *mockSecuritySettingRepo) FindPaginated(_ context.Context, f secpolicy.SecuritySettingRepositoryGetFilter) (*PaginationResult[secpolicy.SecuritySetting], error) {
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) IncrementVersion(id int64) error { return nil }
-func (m *mockSecuritySettingRepo) LockByTenantID(int64) error      { return nil }
+func (m *mockSecuritySettingRepo) IncrementVersion(_ context.Context, id int64) error { return nil }
+func (m *mockSecuritySettingRepo) LockByTenantID(context.Context, int64) error        { return nil }
 func (m *mockSecuritySettingRepo) Create(_ context.Context, e *secpolicy.SecuritySetting) (*secpolicy.SecuritySetting, error) {
 	return e, nil
 }

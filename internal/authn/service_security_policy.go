@@ -16,7 +16,7 @@ func resolveEffectiveSessionPolicy(repo secpolicy.SecuritySettingRepository, cli
 
 	tenantID := clientTenantID(client)
 	if repo != nil && tenantID > 0 {
-		if setting, err := repo.FindByTenantID(tenantID); err == nil && setting != nil {
+		if setting, err := repo.FindByTenantID(context.TODO(), tenantID); err == nil && setting != nil {
 			sessionConfig = jsonutil.JSONToMap(setting.SessionConfig)
 			mfaConfig = jsonutil.JSONToMap(setting.MFAConfig)
 		}
@@ -34,7 +34,7 @@ func resolveEffectiveTokenPolicy(repo secpolicy.SecuritySettingRepository, clien
 
 	tenantID := clientTenantID(client)
 	if repo != nil && tenantID > 0 {
-		if setting, err := repo.FindByTenantID(tenantID); err == nil && setting != nil {
+		if setting, err := repo.FindByTenantID(context.TODO(), tenantID); err == nil && setting != nil {
 			tokenConfig = jsonutil.JSONToMap(setting.TokenConfig)
 		}
 	}

@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -30,7 +31,7 @@ func TestSecuritySettingRepository_FindByTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"security_setting_id", "security_setting_uuid", "tenant_id"}).
 				AddRow(1, testResourceUUID, 1))
 
-		result, err := NewSecuritySettingRepository(db).FindByTenantID(1)
+		result, err := NewSecuritySettingRepository(db).FindByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, int64(1), result.TenantID)
@@ -43,7 +44,7 @@ func TestSecuritySettingRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"security_setting_id", "security_setting_uuid", "tenant_id"}))
 
-		result, err := NewSecuritySettingRepository(db).FindByTenantID(1)
+		result, err := NewSecuritySettingRepository(db).FindByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -55,7 +56,7 @@ func TestSecuritySettingRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(1), 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewSecuritySettingRepository(db).FindByTenantID(1)
+		result, err := NewSecuritySettingRepository(db).FindByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -74,7 +75,7 @@ func TestSecuritySettingRepository_FindPaginated(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"security_setting_id", "security_setting_uuid", "tenant_id"}).
 				AddRow(1, testResourceUUID, tenantID))
 
-		result, err := NewSecuritySettingRepository(db).FindPaginated(SecuritySettingRepositoryGetFilter{
+		result, err := NewSecuritySettingRepository(db).FindPaginated(context.Background(), SecuritySettingRepositoryGetFilter{
 			TenantID: &tenantID,
 			Page:     1,
 			Limit:    10,
@@ -100,7 +101,7 @@ func TestSecuritySettingRepository_FindPaginated(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"security_setting_id", "security_setting_uuid", "tenant_id"}).
 				AddRow(1, testResourceUUID, tenantID))
 
-		result, err := NewSecuritySettingRepository(db).FindPaginated(SecuritySettingRepositoryGetFilter{
+		result, err := NewSecuritySettingRepository(db).FindPaginated(context.Background(), SecuritySettingRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Version:   &version,
 			CreatedBy: &createdBy,
@@ -142,7 +143,7 @@ func TestSecuritySettingRepository_Mutations(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewSecuritySettingRepository(db).IncrementVersion(1)
+		err := NewSecuritySettingRepository(db).IncrementVersion(context.Background(), 1)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -155,7 +156,7 @@ func TestSecuritySettingRepository_Mutations(t *testing.T) {
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
 
-		err := NewSecuritySettingRepository(db).IncrementVersion(1)
+		err := NewSecuritySettingRepository(db).IncrementVersion(context.Background(), 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

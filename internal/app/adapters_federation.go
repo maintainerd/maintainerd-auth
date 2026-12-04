@@ -66,7 +66,7 @@ type federationAccessTokenLifetime struct {
 
 func (l federationAccessTokenLifetime) AccessTokenTTLSeconds(tenantID int64, clientTTL *int) int {
 	var session, mfa map[string]any
-	if setting, err := l.repo.FindByTenantID(tenantID); err == nil && setting != nil {
+	if setting, err := l.repo.FindByTenantID(context.TODO(), tenantID); err == nil && setting != nil {
 		session = jsonutil.JSONToMap(setting.SessionConfig)
 		mfa = jsonutil.JSONToMap(setting.MFAConfig)
 	}

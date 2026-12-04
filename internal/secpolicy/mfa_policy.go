@@ -1,6 +1,9 @@
 package secpolicy
 
-import "log/slog"
+import (
+	"context"
+	"log/slog"
+)
 
 // MFAPolicy is the effective MFA configuration for a tenant, resolved from
 // security_settings.mfa_config with seeded defaults applied. It serves gaps
@@ -43,7 +46,7 @@ func LoadMFAPolicy(repo SecuritySettingRepository, tenantID int64) *MFAPolicy {
 		return nil
 	}
 	cfg, _ := DefaultSecuritySettingConfig("mfa")
-	ss, err := repo.FindByTenantID(tenantID)
+	ss, err := repo.FindByTenantID(context.TODO(), tenantID)
 	switch {
 	case err != nil:
 		mfaPolicyDegraded(tenantID, "security settings lookup failed", err)

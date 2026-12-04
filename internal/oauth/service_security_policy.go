@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
@@ -16,7 +17,7 @@ func oauthEffectiveSessionPolicy(repo secpolicy.SecuritySettingRepository, clien
 	var mfaConfig map[string]any
 
 	if repo != nil && client != nil && client.TenantID > 0 {
-		if setting, err := repo.FindByTenantID(client.TenantID); err == nil && setting != nil {
+		if setting, err := repo.FindByTenantID(context.TODO(), client.TenantID); err == nil && setting != nil {
 			sessionConfig = jsonutil.JSONToMap(setting.SessionConfig)
 			mfaConfig = jsonutil.JSONToMap(setting.MFAConfig)
 		}
@@ -34,7 +35,7 @@ func oauthEffectiveTokenPolicy(repo secpolicy.SecuritySettingRepository, client 
 	var tokenConfig map[string]any
 
 	if repo != nil && client != nil && client.TenantID > 0 {
-		if setting, err := repo.FindByTenantID(client.TenantID); err == nil && setting != nil {
+		if setting, err := repo.FindByTenantID(context.TODO(), client.TenantID); err == nil && setting != nil {
 			tokenConfig = jsonutil.JSONToMap(setting.TokenConfig)
 		}
 	}

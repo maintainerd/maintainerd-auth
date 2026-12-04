@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -29,7 +30,7 @@ func LoadPasswordPolicy(repo SecuritySettingRepository, tenantID int64) security
 		// repository and are documented to use defaults.
 		return defaultPasswordPolicy()
 	}
-	ss, err := repo.FindByTenantID(tenantID)
+	ss, err := repo.FindByTenantID(context.TODO(), tenantID)
 	if err != nil {
 		return passwordPolicyFallback(tenantID, "security settings lookup failed", err)
 	}

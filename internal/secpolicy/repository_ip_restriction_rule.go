@@ -32,10 +32,10 @@ type IPRestrictionRuleRepository interface {
 	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*IPRestrictionRule, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) IPRestrictionRuleRepository
-	FindByTenantID(tenantID int64) ([]IPRestrictionRule, error)
-	FindByTenantIDAndStatus(tenantID int64, status string) ([]IPRestrictionRule, error)
-	FindByTenantIDAndType(tenantID int64, ruleType string) ([]IPRestrictionRule, error)
-	FindPaginated(filter IPRestrictionRuleRepositoryGetFilter) (*PaginationResult[IPRestrictionRule], error)
+	FindByTenantID(ctx context.Context, tenantID int64) ([]IPRestrictionRule, error)
+	FindByTenantIDAndStatus(ctx context.Context, tenantID int64, status string) ([]IPRestrictionRule, error)
+	FindByTenantIDAndType(ctx context.Context, tenantID int64, ruleType string) ([]IPRestrictionRule, error)
+	FindPaginated(ctx context.Context, filter IPRestrictionRuleRepositoryGetFilter) (*PaginationResult[IPRestrictionRule], error)
 }
 
 type ipRestrictionRuleRepository struct {
@@ -58,9 +58,9 @@ func (r *ipRestrictionRuleRepository) WithTx(tx *gorm.DB) IPRestrictionRuleRepos
 }
 
 // FindByTenantID returns all IP restriction rules belonging to the given tenant.
-func (r *ipRestrictionRuleRepository) FindByTenantID(tenantID int64) ([]IPRestrictionRule, error) {
+func (r *ipRestrictionRuleRepository) FindByTenantID(ctx context.Context, tenantID int64) ([]IPRestrictionRule, error) {
 	var rules []IPRestrictionRule
-	err := r.DB().Scopes(database.TenantScope(tenantID)).Find(&rules).Error
+	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).Find(&rules).Error
 	if err != nil {
 		return nil, err
 	}
@@ -69,9 +69,9 @@ func (r *ipRestrictionRuleRepository) FindByTenantID(tenantID int64) ([]IPRestri
 
 // FindByTenantIDAndStatus returns all IP restriction rules for a tenant
 // filtered by status.
-func (r *ipRestrictionRuleRepository) FindByTenantIDAndStatus(tenantID int64, status string) ([]IPRestrictionRule, error) {
+func (r *ipRestrictionRuleRepository) FindByTenantIDAndStatus(ctx context.Context, tenantID int64, status string) ([]IPRestrictionRule, error) {
 	var rules []IPRestrictionRule
-	err := r.DB().Where("status = ?", status).Scopes(database.TenantScope(tenantID)).Find(&rules).Error
+	err := r.DB().WithContext(ctx).Where("status = ?", status).Scopes(database.TenantScope(tenantID)).Find(&rules).Error
 	if err != nil {
 		return nil, err
 	}
@@ -80,9 +80,9 @@ func (r *ipRestrictionRuleRepository) FindByTenantIDAndStatus(tenantID int64, st
 
 // FindByTenantIDAndType returns all IP restriction rules for a tenant
 // filtered by rule type.
-func (r *ipRestrictionRuleRepository) FindByTenantIDAndType(tenantID int64, ruleType string) ([]IPRestrictionRule, error) {
+func (r *ipRestrictionRuleRepository) FindByTenantIDAndType(ctx context.Context, tenantID int64, ruleType string) ([]IPRestrictionRule, error) {
 	var rules []IPRestrictionRule
-	err := r.DB().Where("type = ?", ruleType).Scopes(database.TenantScope(tenantID)).Find(&rules).Error
+	err := r.DB().WithContext(ctx).Where("type = ?", ruleType).Scopes(database.TenantScope(tenantID)).Find(&rules).Error
 	if err != nil {
 		return nil, err
 	}
@@ -91,12 +91,12 @@ func (r *ipRestrictionRuleRepository) FindByTenantIDAndType(tenantID int64, rule
 
 // FindPaginated returns a paginated, filtered, and sorted list of IP
 // restriction rules.
-func (r *ipRestrictionRuleRepository) FindPaginated(filter IPRestrictionRuleRepositoryGetFilter) (*PaginationResult[IPRestrictionRule], error) {
+func (r *ipRestrictionRuleRepository) FindPaginated(ctx context.Context, filter IPRestrictionRuleRepositoryGetFilter) (*PaginationResult[IPRestrictionRule], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&IPRestrictionRule{})
+	query := r.DB().WithContext(ctx).Model(&IPRestrictionRule{})
 
 	// Apply filters
 	if filter.TenantID != nil {

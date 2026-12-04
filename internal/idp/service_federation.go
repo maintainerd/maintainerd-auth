@@ -2114,7 +2114,7 @@ func (s *federationService) resolveFederationSessionPolicy(client *Client) secpo
 		policy, _ := secpolicy.ResolveEffectiveSessionPolicy(nil, nil, secpolicy.SecuritySettingClientOverrides{})
 		return policy
 	}
-	ss, err := s.securitySettingRepo.FindByTenantID(client.TenantID)
+	ss, err := s.securitySettingRepo.FindByTenantID(context.TODO(), client.TenantID)
 	if err != nil || ss == nil {
 		policy, _ := secpolicy.ResolveEffectiveSessionPolicy(nil, nil, secpolicy.SecuritySettingClientOverrides{})
 		return policy

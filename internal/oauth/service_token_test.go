@@ -3014,7 +3014,7 @@ type tokenPolicyRepo struct {
 	config datatypes.JSON
 }
 
-func (r tokenPolicyRepo) FindByTenantID(int64) (*secpolicy.SecuritySetting, error) {
+func (r tokenPolicyRepo) FindByTenantID(context.Context, int64) (*secpolicy.SecuritySetting, error) {
 	return &secpolicy.SecuritySetting{TokenConfig: r.config}, nil
 }
 

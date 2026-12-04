@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ func TestIPRestrictionRuleRepository_FindByTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"ip_restriction_rule_id", "ip_restriction_rule_uuid", "tenant_id", "type", "ip_address", "status"}).
 				AddRow(1, uuid.New(), 1, "allow", "1.2.3.4", "active"))
 
-		result, err := NewIPRestrictionRuleRepository(db).FindByTenantID(1)
+		result, err := NewIPRestrictionRuleRepository(db).FindByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		require.Len(t, result, 1)
 		assert.Equal(t, "allow", result[0].Type)
@@ -31,7 +32,7 @@ func TestIPRestrictionRuleRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnError(assert.AnError)
 
-		result, err := NewIPRestrictionRuleRepository(db).FindByTenantID(1)
+		result, err := NewIPRestrictionRuleRepository(db).FindByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -46,7 +47,7 @@ func TestIPRestrictionRuleRepository_FindByTenantIDAndStatus(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"ip_restriction_rule_id", "ip_restriction_rule_uuid", "tenant_id", "type", "ip_address", "status"}).
 				AddRow(1, uuid.New(), 1, "allow", "1.2.3.4", "active"))
 
-		result, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndStatus(1, "active")
+		result, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndStatus(context.Background(), 1, "active")
 		require.NoError(t, err)
 		require.Len(t, result, 1)
 		assert.Equal(t, "active", result[0].Status)
@@ -59,7 +60,7 @@ func TestIPRestrictionRuleRepository_FindByTenantIDAndStatus(t *testing.T) {
 			WithArgs("active", int64(1)).
 			WillReturnError(assert.AnError)
 
-		_, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndStatus(1, "active")
+		_, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndStatus(context.Background(), 1, "active")
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -73,7 +74,7 @@ func TestIPRestrictionRuleRepository_FindByTenantIDAndType(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"ip_restriction_rule_id", "ip_restriction_rule_uuid", "tenant_id", "type", "ip_address", "status"}).
 				AddRow(1, uuid.New(), 1, "allow", "1.2.3.4", "active"))
 
-		result, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndType(1, "allow")
+		result, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndType(context.Background(), 1, "allow")
 		require.NoError(t, err)
 		require.Len(t, result, 1)
 		assert.Equal(t, "allow", result[0].Type)
@@ -86,7 +87,7 @@ func TestIPRestrictionRuleRepository_FindByTenantIDAndType(t *testing.T) {
 			WithArgs("allow", int64(1)).
 			WillReturnError(assert.AnError)
 
-		_, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndType(1, "allow")
+		_, err := NewIPRestrictionRuleRepository(db).FindByTenantIDAndType(context.Background(), 1, "allow")
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -105,7 +106,7 @@ func TestIPRestrictionRuleRepository_FindPaginated(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"ip_restriction_rule_id", "ip_restriction_rule_uuid", "tenant_id", "type", "ip_address", "status"}).
 				AddRow(1, uuid.New(), tenantID, "allow", "1.2.3.4", "active"))
 
-		result, err := NewIPRestrictionRuleRepository(db).FindPaginated(IPRestrictionRuleRepositoryGetFilter{
+		result, err := NewIPRestrictionRuleRepository(db).FindPaginated(context.Background(), IPRestrictionRuleRepositoryGetFilter{
 			TenantID: &tenantID,
 			Page:     1,
 			Limit:    10,
@@ -133,7 +134,7 @@ func TestIPRestrictionRuleRepository_FindPaginated(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"ip_restriction_rule_id", "ip_restriction_rule_uuid", "tenant_id", "type", "ip_address", "status"}).
 				AddRow(1, uuid.New(), tenantID, ruleType, ipAddr, "active"))
 
-		result, err := NewIPRestrictionRuleRepository(db).FindPaginated(IPRestrictionRuleRepositoryGetFilter{
+		result, err := NewIPRestrictionRuleRepository(db).FindPaginated(context.Background(), IPRestrictionRuleRepositoryGetFilter{
 			TenantID:    &tenantID,
 			Type:        &ruleType,
 			Status:      []string{"active"},

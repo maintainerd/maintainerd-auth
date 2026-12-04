@@ -10,7 +10,7 @@ import (
 )
 
 // PasswordPolicy defines the complexity and lifecycle rules applied to a user's password.
-// All fields are optional overrides — unset fields fall back to DefaultPasswordPolicy().
+// All fields are optional overrides — unset fields fall back to basePasswordPolicy().
 type PasswordPolicy struct {
 	MinLength        int  `json:"min_length"`
 	MaxLength        int  `json:"max_length"`
@@ -37,10 +37,10 @@ type PasswordPolicy struct {
 	TempPasswordValidityHours int `json:"temporary_password_validity_hours"`
 }
 
-// DefaultPasswordPolicy returns the system-wide baseline that applies when no
-// tenant-specific policy is configured. MinStrengthScore and CheckHIBP default
-// to 0/false here; they are enabled by tenant-level security_settings.
-func DefaultPasswordPolicy() PasswordPolicy {
+// basePasswordPolicy only fills fields MergePasswordPolicy's JSON leaves out.
+// It is not a policy anyone enforces: the one shipped baseline is
+// secpolicy.DefaultPasswordPolicy (ARC-005), which always passes a full config.
+func basePasswordPolicy() PasswordPolicy {
 	return PasswordPolicy{
 		MinLength:        8,
 		MaxLength:        128,
@@ -56,7 +56,7 @@ func DefaultPasswordPolicy() PasswordPolicy {
 // MergePasswordPolicy parses raw JSON (e.g. SecuritySetting.PasswordConfig) and
 // merges it over the defaults. Fields absent in the JSON keep their default values.
 func MergePasswordPolicy(raw []byte) PasswordPolicy {
-	policy := DefaultPasswordPolicy()
+	policy := basePasswordPolicy()
 	if len(raw) == 0 {
 		return policy
 	}

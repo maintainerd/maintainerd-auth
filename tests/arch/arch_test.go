@@ -353,3 +353,59 @@ func TestThrottleChecksAlsoRecord(t *testing.T) {
 	}
 	ratchet(t, "throttle checks also record", got, nil)
 }
+
+// R18 (ARC-005): one definition per security rule. The password baseline and
+// the claim-array parser are defined once, and every ValidateTenantAccess adapter delegates
+// to tenancy.ActorAccess instead of carrying its own copy of the loop.
+func TestSecurityRulesHaveOneDefinition(t *testing.T) {
+	defined := map[string][]string{}
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		for _, d := range f.ast.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || fn.Body == nil {
+				continue
+			}
+			name := fn.Name.Name
+			for _, rule := range []string{"DefaultPasswordPolicy", "StringSliceClaim"} {
+				if strings.EqualFold(name, rule) {
+					defined[rule] = append(defined[rule], f.pkg)
+				}
+			}
+			if strings.HasPrefix(strings.ToLower(name), "validatetenantaccess") && !delegatesTenantAccess(fn) {
+				got[f.path+": "+name+" does not delegate to tenancy.ActorAccess"] = true
+			}
+		}
+	}
+	for name, pkgs := range defined {
+		sort.Strings(pkgs)
+		if pkgs[0] != pkgs[len(pkgs)-1] {
+			got[name+" defined in "+strings.Join(pkgs, ", ")] = true
+		}
+	}
+	ratchet(t, "R18 one definition per security rule", got, nil)
+}
+
+// delegatesTenantAccess reports whether fn calls tenancy.ActorAccess or another
+// validateTenantAccess* function (which the same rule then checks).
+func delegatesTenantAccess(fn *ast.FuncDecl) bool {
+	found := false
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return !found
+		}
+		var name string
+		switch f := call.Fun.(type) {
+		case *ast.SelectorExpr:
+			name = f.Sel.Name
+		case *ast.Ident:
+			name = f.Name
+		}
+		if name == "ActorAccess" || (name != fn.Name.Name && strings.HasPrefix(strings.ToLower(name), "validatetenantaccess")) {
+			found = true
+		}
+		return !found
+	})
+	return found
+}

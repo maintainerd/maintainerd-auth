@@ -647,7 +647,7 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 		SessionID:   stringClaim(rawClaims, "sid"),
 		ACR:         stringClaim(rawClaims, "acr"),
 		AuthTime:    int64(authTime),
-		AMR:         stringSliceClaim(rawClaims["amr"]),
+		AMR:         middleware.StringSliceClaim(rawClaims["amr"]),
 		// This path builds JWTClaims by hand rather than through
 		// middleware.buildJWTClaims, so every claim it needs must be mapped here.
 		// The tenant_id claim VALUE is the tenant's opaque UUID; keep it and resolve
@@ -675,20 +675,6 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 func stringClaim(claims map[string]any, key string) string {
 	value, _ := claims[key].(string)
 	return value
-}
-
-func stringSliceClaim(raw any) []string {
-	values, ok := raw.([]any)
-	if !ok {
-		return nil
-	}
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		if s, ok := value.(string); ok && s != "" {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 func grpcPrincipalKey(claims *middleware.JWTClaims) string {

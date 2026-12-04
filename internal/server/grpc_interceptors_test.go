@@ -424,8 +424,8 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 	})
 
 	t.Run("helpers", func(t *testing.T) {
-		assert.Equal(t, []string{"a"}, stringSliceClaim([]any{"a", 1}))
-		assert.Nil(t, stringSliceClaim("a"))
+		assert.Equal(t, []string{"a"}, middleware.StringSliceClaim([]any{"a", 1}))
+		assert.Nil(t, middleware.StringSliceClaim("a"))
 		assert.Equal(t, "sub:subj", grpcPrincipalKey(nilClaims("subj", "", "")))
 		assert.Equal(t, "client:client", grpcPrincipalKey(nilClaims("subj", "", "client")))
 		assert.Equal(t, "svc:svc", grpcPrincipalKey(nilClaims("subj", "svc", "client")))

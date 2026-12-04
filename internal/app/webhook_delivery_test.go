@@ -17,12 +17,12 @@ type recordingHistoryRepo struct {
 	attempted    bool
 }
 
-func (r *recordingHistoryRepo) MoveToDeadLetter(int64, string) error {
+func (r *recordingHistoryRepo) MoveToDeadLetter(context.Context, int64, string) error {
 	r.deadLettered = true
 	return nil
 }
 
-func (r *recordingHistoryRepo) UpdateAttempt(int64, int, *int, string, string, *time.Time, string) error {
+func (r *recordingHistoryRepo) UpdateAttempt(context.Context, int64, int, *int, string, string, *time.Time, string) error {
 	r.attempted = true
 	return nil
 }
@@ -32,7 +32,7 @@ type recordingEndpointRepo struct {
 	failures int
 }
 
-func (r *recordingEndpointRepo) IncrementConsecutiveFailures(int64) (int, error) {
+func (r *recordingEndpointRepo) IncrementConsecutiveFailures(context.Context, int64) (int, error) {
 	r.failures++
 	return r.failures, nil
 }

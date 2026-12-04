@@ -54,7 +54,7 @@ func deliverToWebhooks(
 	endpointEventRepo webhook.WebhookEndpointEventRepository,
 	publicIDs event.PublicIDResolver,
 ) error {
-	endpoints, err := endpointRepo.FindActiveByTenantID(outbox.TenantID)
+	endpoints, err := endpointRepo.FindActiveByTenantID(ctx, outbox.TenantID)
 	if err != nil {
 		return fmt.Errorf("find active endpoints: %w", err)
 	}
@@ -108,7 +108,7 @@ func deliverToWebhooks(
 			defer wg.Done()
 			defer func() { <-sem }()
 			attemptOnce(ctx, &j.ep, outbox.EventID, outbox.EventType, body, j.history, historyRepo, endpointRepo)
-			_ = endpointRepo.UpdateLastTriggeredAt(j.ep.WebhookEndpointID, time.Now())
+			_ = endpointRepo.UpdateLastTriggeredAt(ctx, j.ep.WebhookEndpointID, time.Now())
 		}()
 	}
 	wg.Wait()
@@ -124,7 +124,7 @@ func endpointMatchesEvent(ep webhook.WebhookEndpoint, repo webhook.WebhookEndpoi
 	if repo == nil {
 		return false
 	}
-	matched, err := repo.ExistsByEndpointAndEventKey(ep.WebhookEndpointID, eventType)
+	matched, err := repo.ExistsByEndpointAndEventKey(context.TODO(), ep.WebhookEndpointID, eventType)
 	if err != nil {
 		slog.Warn("webhook: subscription lookup failed", "endpoint_id", ep.WebhookEndpointID, "err", err)
 		return false
@@ -159,7 +159,7 @@ func attemptOnce(
 		// dead-letter without counting it against the endpoint (PLT-018).
 		slog.Error("webhook: signing secret could not be decrypted; delivery not sent",
 			"endpoint_id", ep.WebhookEndpointID, "delivery_id", history.DeliveryHistoryUUID)
-		_ = historyRepo.MoveToDeadLetter(history.DeliveryHistoryID, "webhook signing secret could not be decrypted")
+		_ = historyRepo.MoveToDeadLetter(ctx, history.DeliveryHistoryID, "webhook signing secret could not be decrypted")
 		return
 	}
 	sig := computeWebhookSignature(secret, timestamp, body)
@@ -176,31 +176,31 @@ func attemptOnce(
 		// Aborted by our own shutdown, not by the receiver: reschedule now without
 		// spending an attempt, so another replica picks it up (PLT-021).
 		now := time.Now().UTC()
-		_ = historyRepo.UpdateAttempt(history.DeliveryHistoryID, history.AttemptCount, nil, summary, "interrupted by shutdown", &now, "pending")
+		_ = historyRepo.UpdateAttempt(ctx, history.DeliveryHistoryID, history.AttemptCount, nil, summary, "interrupted by shutdown", &now, "pending")
 		return
 	}
 
 	if deliveryErr == nil {
-		_ = historyRepo.UpdateAttempt(history.DeliveryHistoryID, attempt, &statusCode, summary, "", nil, "success")
-		_ = endpointRepo.ResetConsecutiveFailures(ep.WebhookEndpointID)
+		_ = historyRepo.UpdateAttempt(ctx, history.DeliveryHistoryID, attempt, &statusCode, summary, "", nil, "success")
+		_ = endpointRepo.ResetConsecutiveFailures(ctx, ep.WebhookEndpointID)
 		return
 	}
 
 	if attempt < maxAttempts {
 		next := time.Now().UTC().Add(jitteredBackoff(attempt))
-		_ = historyRepo.UpdateAttempt(history.DeliveryHistoryID, attempt, nil, summary, deliveryErr.Error(), &next, "pending")
+		_ = historyRepo.UpdateAttempt(ctx, history.DeliveryHistoryID, attempt, nil, summary, deliveryErr.Error(), &next, "pending")
 		return
 	}
 
 	// Attempts exhausted: dead-letter and account the failure against the endpoint.
-	_ = historyRepo.MoveToDeadLetter(history.DeliveryHistoryID, deliveryErr.Error())
-	failures, err := endpointRepo.IncrementConsecutiveFailures(ep.WebhookEndpointID)
+	_ = historyRepo.MoveToDeadLetter(ctx, history.DeliveryHistoryID, deliveryErr.Error())
+	failures, err := endpointRepo.IncrementConsecutiveFailures(ctx, ep.WebhookEndpointID)
 	if err != nil {
 		slog.Warn("webhook: increment failure counter failed", "endpoint_id", ep.WebhookEndpointID, "err", err)
 		return
 	}
 	if failures >= quarantineThreshold {
-		if qErr := endpointRepo.Quarantine(ep.WebhookEndpointID); qErr != nil {
+		if qErr := endpointRepo.Quarantine(ctx, ep.WebhookEndpointID); qErr != nil {
 			slog.Error("webhook: quarantine failed", "endpoint_id", ep.WebhookEndpointID, "err", qErr)
 			return
 		}
@@ -208,7 +208,7 @@ func attemptOnce(
 		// endpoints — so any still-pending deliveries for it would be orphaned
 		// (never retried, never dead-lettered) until purge. Dead-letter them now so
 		// their terminal state is explicit and observable.
-		if n, dErr := historyRepo.DeadLetterPendingByEndpoint(ep.WebhookEndpointID, "endpoint quarantined after sustained delivery failures"); dErr != nil {
+		if n, dErr := historyRepo.DeadLetterPendingByEndpoint(ctx, ep.WebhookEndpointID, "endpoint quarantined after sustained delivery failures"); dErr != nil {
 			slog.Error("webhook: dead-letter pending on quarantine failed", "endpoint_id", ep.WebhookEndpointID, "err", dErr)
 		} else if n > 0 {
 			slog.Warn("webhook: dead-lettered orphaned pending deliveries for quarantined endpoint",
@@ -310,7 +310,7 @@ func newRetryDeliveryFn(
 	return func(ctx context.Context, rec event.DeliveryRetryRecord) error {
 		eventID, err := uuid.Parse(rec.EventID)
 		if err != nil {
-			_ = historyRepo.MoveToDeadLetter(rec.DeliveryHistoryID, "invalid event id")
+			_ = historyRepo.MoveToDeadLetter(ctx, rec.DeliveryHistoryID, "invalid event id")
 			return nil
 		}
 		outbox, err := outboxRepo.FindByEventID(eventID)
@@ -318,12 +318,12 @@ func newRetryDeliveryFn(
 			return err // transient; retrier will pick it up again
 		}
 		if outbox == nil {
-			_ = historyRepo.MoveToDeadLetter(rec.DeliveryHistoryID, "outbox event no longer available")
+			_ = historyRepo.MoveToDeadLetter(ctx, rec.DeliveryHistoryID, "outbox event no longer available")
 			return nil
 		}
 		body, err := buildDeliveryBody(ctx, outbox, publicIDs)
 		if err != nil {
-			_ = historyRepo.MoveToDeadLetter(rec.DeliveryHistoryID, "payload marshal failed")
+			_ = historyRepo.MoveToDeadLetter(ctx, rec.DeliveryHistoryID, "payload marshal failed")
 			return nil
 		}
 
@@ -434,7 +434,7 @@ type deliveryRetrierAdapter struct {
 }
 
 func (a *deliveryRetrierAdapter) FindPendingRetries() ([]event.DeliveryRetryRecord, error) {
-	histories, err := a.historyRepo.FindPendingRetries()
+	histories, err := a.historyRepo.FindPendingRetries(context.TODO())
 	if err != nil {
 		return nil, err
 	}

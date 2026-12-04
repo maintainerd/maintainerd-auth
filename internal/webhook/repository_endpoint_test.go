@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -85,7 +86,7 @@ func TestWebhookEndpointRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnRows(addWebhookEndpointRow(webhookEndpointRows(), 1, endpointUUID, 1, shared.StatusActive, now))
 
-		endpoints, err := NewWebhookEndpointRepository(db).FindByTenantID(1)
+		endpoints, err := NewWebhookEndpointRepository(db).FindByTenantID(context.Background(), 1)
 
 		require.NoError(t, err)
 		require.Len(t, endpoints, 1)
@@ -99,7 +100,7 @@ func TestWebhookEndpointRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnError(assert.AnError)
 
-		endpoints, err := NewWebhookEndpointRepository(db).FindByTenantID(1)
+		endpoints, err := NewWebhookEndpointRepository(db).FindByTenantID(context.Background(), 1)
 
 		require.Error(t, err)
 		assert.Nil(t, endpoints)
@@ -117,7 +118,7 @@ func TestWebhookEndpointRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(endpointUUID.String(), int64(1), 1).
 			WillReturnRows(addWebhookEndpointRow(webhookEndpointRows(), 1, endpointUUID, 1, shared.StatusActive, now))
 
-		endpoint, err := NewWebhookEndpointRepository(db).FindByUUIDAndTenantID(endpointUUID, 1)
+		endpoint, err := NewWebhookEndpointRepository(db).FindByUUIDAndTenantID(context.Background(), endpointUUID, 1)
 
 		require.NoError(t, err)
 		require.NotNil(t, endpoint)
@@ -131,7 +132,7 @@ func TestWebhookEndpointRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(endpointUUID.String(), int64(1), 1).
 			WillReturnRows(webhookEndpointRows())
 
-		endpoint, err := NewWebhookEndpointRepository(db).FindByUUIDAndTenantID(endpointUUID, 1)
+		endpoint, err := NewWebhookEndpointRepository(db).FindByUUIDAndTenantID(context.Background(), endpointUUID, 1)
 
 		require.NoError(t, err)
 		assert.Nil(t, endpoint)
@@ -144,7 +145,7 @@ func TestWebhookEndpointRepository_FindByUUIDAndTenantID(t *testing.T) {
 			WithArgs(endpointUUID.String(), int64(1), 1).
 			WillReturnError(assert.AnError)
 
-		endpoint, err := NewWebhookEndpointRepository(db).FindByUUIDAndTenantID(endpointUUID, 1)
+		endpoint, err := NewWebhookEndpointRepository(db).FindByUUIDAndTenantID(context.Background(), endpointUUID, 1)
 
 		require.Error(t, err)
 		assert.Nil(t, endpoint)
@@ -165,7 +166,7 @@ func TestWebhookEndpointRepository_FindPaginated(t *testing.T) {
 			WithArgs(shared.StatusActive, tenantID, 10).
 			WillReturnRows(addWebhookEndpointRow(webhookEndpointRows(), 1, endpointUUID, tenantID, shared.StatusActive, now))
 
-		page, err := NewWebhookEndpointRepository(db).FindPaginated(WebhookEndpointRepositoryGetFilter{
+		page, err := NewWebhookEndpointRepository(db).FindPaginated(context.Background(), WebhookEndpointRepositoryGetFilter{
 			TenantID:  &tenantID,
 			Status:    []string{shared.StatusActive},
 			Page:      1,
@@ -187,7 +188,7 @@ func TestWebhookEndpointRepository_FindPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT count\(\*\) FROM "webhook_endpoints" WHERE .*"webhook_endpoints"\."deleted_at" IS NULL`).
 			WillReturnError(assert.AnError)
 
-		page, err := NewWebhookEndpointRepository(db).FindPaginated(WebhookEndpointRepositoryGetFilter{TenantID: &tenantID})
+		page, err := NewWebhookEndpointRepository(db).FindPaginated(context.Background(), WebhookEndpointRepositoryGetFilter{TenantID: &tenantID})
 
 		require.Error(t, err)
 		assert.Nil(t, page)
@@ -204,7 +205,7 @@ func TestWebhookEndpointRepository_FindActiveByTenantID(t *testing.T) {
 			WithArgs(shared.StatusActive, int64(1)).
 			WillReturnRows(addWebhookEndpointRow(webhookEndpointRows(), 1, endpointUUID, 1, shared.StatusActive, now))
 
-		endpoints, err := NewWebhookEndpointRepository(db).FindActiveByTenantID(1)
+		endpoints, err := NewWebhookEndpointRepository(db).FindActiveByTenantID(context.Background(), 1)
 
 		require.NoError(t, err)
 		require.Len(t, endpoints, 1)
@@ -218,7 +219,7 @@ func TestWebhookEndpointRepository_FindActiveByTenantID(t *testing.T) {
 			WithArgs(shared.StatusActive, int64(1)).
 			WillReturnError(assert.AnError)
 
-		endpoints, err := NewWebhookEndpointRepository(db).FindActiveByTenantID(1)
+		endpoints, err := NewWebhookEndpointRepository(db).FindActiveByTenantID(context.Background(), 1)
 
 		require.Error(t, err)
 		assert.Nil(t, endpoints)
@@ -236,7 +237,7 @@ func TestWebhookEndpointRepository_UpdateLastTriggeredAt(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := NewWebhookEndpointRepository(db).UpdateLastTriggeredAt(1, now)
+		err := NewWebhookEndpointRepository(db).UpdateLastTriggeredAt(context.Background(), 1, now)
 
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -251,7 +252,7 @@ func TestWebhookEndpointRepository_UpdateLastTriggeredAt(t *testing.T) {
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
 
-		err := NewWebhookEndpointRepository(db).UpdateLastTriggeredAt(1, now)
+		err := NewWebhookEndpointRepository(db).UpdateLastTriggeredAt(context.Background(), 1, now)
 
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())

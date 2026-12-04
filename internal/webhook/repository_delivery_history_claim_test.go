@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"context"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -24,7 +25,7 @@ func TestFindPendingRetries_ClaimsRows(t *testing.T) {
 	mock.ExpectQuery(`(?s)UPDATE webhook_delivery_history SET next_retry_time = .*FOR UPDATE SKIP LOCKED.*RETURNING \*`).
 		WillReturnRows(sqlmock.NewRows([]string{"delivery_history_id", "final_status"}).AddRow(3, "pending"))
 
-	rows, err := NewDeliveryHistoryRepository(db).FindPendingRetries()
+	rows, err := NewDeliveryHistoryRepository(db).FindPendingRetries(context.Background())
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	assert.Equal(t, int64(3), rows[0].DeliveryHistoryID)

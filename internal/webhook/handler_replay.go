@@ -34,7 +34,7 @@ func RateLimitAndCapMiddleware(repo WebhookEndpointRepository) func(http.Handler
 				return
 			}
 
-			count, err := repo.CountByTenantID(tenant.TenantID)
+			count, err := repo.CountByTenantID(r.Context(), tenant.TenantID)
 			if err != nil {
 				slog.Error("webhook rate limit: failed to count endpoints",
 					"tenant_id", tenant.TenantID, "err", err)
@@ -122,7 +122,7 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !uuidIsNil(endpointUUID) {
-		ep, err := h.endpointRepo.FindByUUIDAndTenantID(endpointUUID, tenant.TenantID)
+		ep, err := h.endpointRepo.FindByUUIDAndTenantID(r.Context(), endpointUUID, tenant.TenantID)
 		if err != nil || ep == nil {
 			resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 			return
@@ -134,7 +134,7 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		// Replay to all active endpoints for the tenant
-		endpoints, err := h.endpointRepo.FindActiveByTenantID(tenant.TenantID)
+		endpoints, err := h.endpointRepo.FindActiveByTenantID(r.Context(), tenant.TenantID)
 		if err != nil {
 			resp.HandleServiceError(w, r, "Failed to find endpoints", err)
 			return

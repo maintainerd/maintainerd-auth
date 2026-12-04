@@ -24,6 +24,7 @@ export function useEventRoutes() {
   })
 }
 
+/** @public Kept until the owner decides on event-route create/edit in the console (HYG-006). */
 export function useEventRoute(routeId: string | undefined) {
   return useQuery({
     queryKey: ['event-routes', routeId],
@@ -32,6 +33,7 @@ export function useEventRoute(routeId: string | undefined) {
   })
 }
 
+/** @public Kept until the owner decides on event-route create/edit in the console (HYG-006). */
 export function useCreateEventRoute() {
   const queryClient = useQueryClient()
 
@@ -43,6 +45,7 @@ export function useCreateEventRoute() {
   })
 }
 
+/** @public Kept until the owner decides on event-route create/edit in the console (HYG-006). */
 export function useUpdateEventRoute() {
   const queryClient = useQueryClient()
 
@@ -55,6 +58,7 @@ export function useUpdateEventRoute() {
   })
 }
 
+/** @public Kept until the owner decides on event-route create/edit in the console (HYG-006). */
 export function useDeleteEventRoute() {
   const queryClient = useQueryClient()
 

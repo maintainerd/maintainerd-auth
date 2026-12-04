@@ -30,6 +30,7 @@ export function useAuthEvent(eventId: string) {
   })
 }
 
+/** @public Kept until the owner decides on it (HYG-006). */
 export function useAuthEventCount(eventType: string) {
   return useQuery({
     queryKey: ['auth-events', 'count', eventType],

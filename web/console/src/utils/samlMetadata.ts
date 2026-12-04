@@ -12,9 +12,6 @@
  * of the SP metadata document the backend itself serves.
  */
 
-/** The SAML 2.0 metadata namespace, kept for documentation of what we parse. */
-export const SAML_METADATA_NAMESPACE = 'urn:oasis:names:tc:SAML:2.0:metadata'
-
 /**
  * Maintainerd's ACS route accepts POST only, so the HTTP-POST binding is the
  * only endpoint an IdP may be pointed at. The SP metadata also advertises an

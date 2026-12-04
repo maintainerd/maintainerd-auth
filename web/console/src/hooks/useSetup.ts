@@ -131,6 +131,7 @@ export function useSetupAdmin() {
   return { isLoading, createAdminAccount }
 }
 
+/** @public Kept until the owner decides on it (HYG-006). */
 export function useCompleteSetup() {
   const { showError, showSuccess } = useToast()
   const [isLoading, setIsLoading] = useState(false)

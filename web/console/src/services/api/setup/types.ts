@@ -61,52 +61,6 @@ export interface AdminData {
 
 export type CreateAdminResponse = ApiResponse<AdminData>
 
-export interface SetupCreateProfileRequest {
-  first_name: string
-  middle_name?: string
-  last_name?: string
-  suffix?: string
-  display_name?: string
-  birthdate?: string
-  gender?: string
-  bio?: string
-  phone?: string
-  email?: string
-  address?: string
-  city?: string
-  country?: string
-  timezone?: string
-  language?: string
-  profile_url?: string
-  metadata?: Record<string, unknown>
-}
-
-export interface ProfileData {
-  profile_id: string
-  first_name: string
-  middle_name?: string | null
-  last_name?: string | null
-  suffix?: string | null
-  display_name?: string | null
-  bio?: string | null
-  birthdate?: string | null
-  gender?: string | null
-  phone?: string | null
-  email?: string | null
-  address?: string | null
-  city?: string | null
-  country?: string | null
-  timezone?: string | null
-  language?: string | null
-  profile_url?: string | null
-  is_default: boolean
-  metadata: Record<string, unknown>
-  created_at: string
-  updated_at: string
-}
-
-export type CreateProfileResponse = ApiResponse<ProfileData>
-
 export interface SetupStatusData {
   is_tenant_setup: boolean
   is_admin_setup: boolean

@@ -107,11 +107,6 @@ export type LoginPageCopy = {
   subtitle: string
 }
 
-export type LoginTemplateFormsConfig = {
-  pages: LoginPagePreview[]
-  imageUrl: string
-}
-
 export type LoginPagePreview = LoginPageCopy & {
   id: LoginPagePreviewId
   label: string

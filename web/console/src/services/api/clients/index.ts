@@ -19,9 +19,6 @@ import type {
   RotateClientSecretResponse,
   ClientConfig,
   ClientUrisResponse,
-  ClientUri,
-  CreateClientUriRequest,
-  UpdateClientUriRequest,
   ReplaceClientUrisRequest,
   ClientApisResponse,
   AddClientApisRequest,
@@ -177,42 +174,12 @@ export async function fetchClientUris(clientId: string): Promise<ClientUrisRespo
 }
 
 /**
- * Create a new client URI
- */
-export async function createClientUri(clientId: string, data: CreateClientUriRequest): Promise<ClientUri> {
-  const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/uris`
-  const response = await post<ApiResponse<ClientUri>>(endpoint, data)
-
-  return unwrap(response, 'create client URI')
-}
-
-/**
- * Update an existing client URI
- */
-export async function updateClientUri(clientId: string, clientUriId: string, data: UpdateClientUriRequest): Promise<ClientUri> {
-  const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/uris/${clientUriId}`
-  const response = await put<ApiResponse<ClientUri>>(endpoint, data)
-
-  return unwrap(response, 'update client URI')
-}
-
-/**
  * Replace the client's URIs in one transactional write (one step-up).
  */
 export async function replaceClientUris(clientId: string, data: ReplaceClientUrisRequest): Promise<ClientUrisResponse> {
   const response = await put<ApiResponse<ClientUrisResponse>>(`${API_ENDPOINTS.CLIENT}/${clientId}/uris`, data)
 
   return unwrap(response, 'save client URIs')
-}
-
-/**
- * Delete a client URI
- */
-export async function deleteClientUri(clientId: string, clientUriId: string): Promise<void> {
-  const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/uris/${clientUriId}`
-  const response = await deleteRequest<ApiResponse<void>>(endpoint)
-
-  assertSuccess(response, 'delete client URI')
 }
 
 /**

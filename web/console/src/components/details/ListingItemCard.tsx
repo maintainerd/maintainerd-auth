@@ -110,13 +110,3 @@ export function ListingItemMeta({ className, ...props }: ComponentProps<"div">) 
     />
   )
 }
-
-export function ListingItemNested({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      data-md-listing-nested
-      className={cn("space-y-2 rounded-md border bg-muted/30 p-3", className)}
-      {...props}
-    />
-  )
-}

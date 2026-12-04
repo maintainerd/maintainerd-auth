@@ -365,14 +365,6 @@ export interface UserConsent {
   created_at: string
 }
 
-export interface UserConsentsResponse {
-  rows: UserConsent[]
-  total: number
-  page: number
-  limit: number
-  total_pages: number
-}
-
 export interface TrustedDevice {
   uuid: string
   device_fingerprint?: string
@@ -383,12 +375,4 @@ export interface TrustedDevice {
   last_seen_at?: string | null
   trusted_until: string | null
   created_at: string
-}
-
-export interface TrustedDevicesResponse {
-  rows: TrustedDevice[]
-  total: number
-  page: number
-  limit: number
-  total_pages: number
 }

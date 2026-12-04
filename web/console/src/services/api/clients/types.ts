@@ -336,14 +336,6 @@ export interface ClientUrisResponse {
 }
 
 /**
- * Create client URI request interface
- */
-export interface CreateClientUriRequest {
-  uri: string
-  type: ClientUriType
-}
-
-/**
  * Replace-set of a client's URIs (PUT /clients/{id}/uris). A type left out is
  * unchanged; an empty list clears it.
  */
@@ -351,14 +343,6 @@ export interface ReplaceClientUrisRequest {
   redirect_uri?: string[]
   logout_uri?: string[]
   cors_origin_uri?: string[]
-}
-
-/**
- * Update client URI request interface
- */
-export interface UpdateClientUriRequest {
-  uri: string
-  type: ClientUriType
 }
 
 /**

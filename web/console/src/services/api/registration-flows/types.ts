@@ -24,13 +24,6 @@ import type { Status } from '@/types/status'
 export type RegistrationFlowStatus = Extract<Status, 'active' | 'inactive'>
 
 /**
- * The additional registration fields a flow may demand on top of the always-
- * required username + password. Mirrors the backend allow-list in
- * validateRequiredFieldsJSON.
- */
-export type RegistrationFlowRequiredField = 'fullname' | 'email' | 'phone'
-
-/**
  * Role attached to a registration flow (backend RoleResponseDTO).
  */
 export interface RegistrationFlowRole {

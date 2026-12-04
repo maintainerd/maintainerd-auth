@@ -58,13 +58,6 @@ export interface PermissionListResponse {
 }
 
 /**
- * Permission response (single permission)
- */
-export interface PermissionResponse {
-  permission: PermissionEntity
-}
-
-/**
  * Create permission request
  */
 export interface CreatePermissionRequest {
@@ -81,11 +74,4 @@ export interface UpdatePermissionRequest {
   name?: string
   description?: string
   status?: PermissionStatus
-}
-
-/**
- * Update permission status request
- */
-export interface UpdatePermissionStatusRequest {
-  status: PermissionStatus
 }

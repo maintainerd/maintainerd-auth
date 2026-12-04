@@ -55,12 +55,3 @@ export async function createTenantWithDefaults(
     metadata: defaultMetadata,
   })
 }
-
-export async function isSetupCompleted(): Promise<boolean> {
-  try {
-    const response = await getSetupStatus()
-    return response.success && response.data?.is_setup_complete === true
-  } catch {
-    return false
-  }
-}

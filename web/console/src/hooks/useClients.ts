@@ -17,9 +17,6 @@ import {
   rotateClientSecret,
   fetchClientConfig,
   fetchClientUris,
-  createClientUri,
-  updateClientUri,
-  deleteClientUri,
   replaceClientUris,
   fetchClientApis,
   addClientApis,
@@ -36,12 +33,10 @@ import type {
   UpdateClientRequest,
   UpdateClientStatusRequest,
   RotateClientSecretRequest,
-  CreateClientUriRequest,
-  UpdateClientUriRequest,
   ReplaceClientUrisRequest,
   AddClientApisRequest,
   AddClientApiPermissionsRequest,
-  AddClientIdentityProviderRequest
+  AddClientIdentityProviderRequest,
 } from '@/services/api/clients/types'
 
 /**
@@ -255,38 +250,6 @@ export function useClientUris(clientId: string) {
 }
 
 /**
- * Hook to create a new client URI
- */
-export function useCreateClientUri() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({ clientId, data }: { clientId: string; data: CreateClientUriRequest }) =>
-      createClientUri(clientId, data),
-    onSuccess: (_, variables) => {
-      // Invalidate client URIs to refetch
-      queryClient.invalidateQueries({ queryKey: clientKeys.uris(variables.clientId) })
-    },
-  })
-}
-
-/**
- * Hook to update an existing client URI
- */
-export function useUpdateClientUri() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({ clientId, clientUriId, data }: { clientId: string; clientUriId: string; data: UpdateClientUriRequest }) =>
-      updateClientUri(clientId, clientUriId, data),
-    onSuccess: (_, variables) => {
-      // Invalidate client URIs to refetch
-      queryClient.invalidateQueries({ queryKey: clientKeys.uris(variables.clientId) })
-    },
-  })
-}
-
-/**
  * Hook to replace a client's URIs in one write
  */
 export function useReplaceClientUris() {
@@ -298,22 +261,6 @@ export function useReplaceClientUris() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: clientKeys.uris(variables.clientId) })
       queryClient.invalidateQueries({ queryKey: clientKeys.detail(variables.clientId) })
-    },
-  })
-}
-
-/**
- * Hook to delete a client URI
- */
-export function useDeleteClientUri() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({ clientId, clientUriId }: { clientId: string; clientUriId: string }) =>
-      deleteClientUri(clientId, clientUriId),
-    onSuccess: (_, variables) => {
-      // Invalidate client URIs to refetch
-      queryClient.invalidateQueries({ queryKey: clientKeys.uris(variables.clientId) })
     },
   })
 }

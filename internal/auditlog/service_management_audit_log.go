@@ -156,3 +156,28 @@ func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
 	span.SetStatus(codes.Ok, "")
 	return nil
 }
+
+// ManagementAuditLogReader serves the management audit log read endpoints,
+// always scoped to one tenant.
+type ManagementAuditLogReader interface {
+	List(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error)
+	// Get returns nil and no error when the entry does not exist in the tenant.
+	Get(ctx context.Context, tenantID int64, auditLogUUID uuid.UUID) (*ManagementAuditLog, error)
+}
+
+type managementAuditLogReader struct {
+	repo ManagementAuditLogRepository
+}
+
+// NewManagementAuditLogReader creates a ManagementAuditLogReader backed by repo.
+func NewManagementAuditLogReader(repo ManagementAuditLogRepository) ManagementAuditLogReader {
+	return &managementAuditLogReader{repo: repo}
+}
+
+func (s *managementAuditLogReader) List(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
+	return s.repo.FindPaginated(ctx, tenantID, filter)
+}
+
+func (s *managementAuditLogReader) Get(ctx context.Context, tenantID int64, auditLogUUID uuid.UUID) (*ManagementAuditLog, error) {
+	return s.repo.FindByUUIDAndTenantID(ctx, auditLogUUID, tenantID)
+}

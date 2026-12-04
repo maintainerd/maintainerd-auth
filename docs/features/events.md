@@ -78,7 +78,7 @@ Key files in `internal/event`:
 | `retention_runner.go` | `RetentionRunner` — periodic outbox + delivery-history purge |
 | `constants.go` | Event-type catalog (`AllEventTypes`) + category constants |
 | `handler_config.go` / `service_config.go` | `/event-types`, `/tenant-event-types` REST |
-| `service_management.go` / `routes.go` | `/event-routes` REST + route registration |
+| `service_event_route.go` / `handler_event_route.go` / `routes.go` | `/event-routes` service, REST handler and route registration |
 | `model_event_route.go` | `EventRoute` model → table `event_routes` |
 
 **Exchange topology:** exchange `maintainerd-auth.events`, type `topic`, durable, non-auto-delete, declared on connect (`amqp.go:78-90`). Messages are `DeliveryMode: Persistent`, `ContentType: application/json` (`amqp.go:117-130`).
@@ -114,7 +114,7 @@ All under control port `:8080`, prefix `/api/v1` (`internal/server/router.go:105
 | `PUT /tenant-event-types` | `webhook-endpoint:update` | Enable/disable a type for the tenant. Body: `{ "event_type_uuid": "...", "enabled": bool }` |
 | `GET /event-routes` | `webhook-endpoint:read` | List the tenant's broker routes |
 | `GET /event-routes/{event_route_uuid}` | `webhook-endpoint:read` | Get one route |
-| `POST /event-routes` | `webhook-endpoint:create` | Enable a broker route. Body: `{ "event_type_uuid": "..." }`; `channel` is always `rabbitmq` (`service_management.go:133`) |
+| `POST /event-routes` | `webhook-endpoint:create` | Enable a broker route. Body: `{ "event_type_uuid": "..." }`; `channel` is always `rabbitmq` (`service_event_route.go`) |
 | `PUT /event-routes/{event_route_uuid}` | `webhook-endpoint:update` | Toggle `enabled` |
 | `DELETE /event-routes/{event_route_uuid}` | `webhook-endpoint:delete` | Remove a route |
 

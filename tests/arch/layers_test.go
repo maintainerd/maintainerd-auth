@@ -1,0 +1,96 @@
+package arch
+
+import (
+	"go/ast"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// R6 / ARC-009: a service speaks Go, not HTTP. No service_*.go in a domain
+// imports the router or the response writer.
+func TestServicesDoNotWriteHTTP(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if domainOf(f.pkg) == "" || !strings.HasPrefix(filepath.Base(f.path), "service_") {
+			continue
+		}
+		for _, imp := range f.ast.Imports {
+			p, _ := strconv.Unquote(imp.Path.Value)
+			if p == "github.com/go-chi/chi/v5" || p == module+"internal/platform/response" {
+				got[f.path+" -> "+p] = true
+			}
+		}
+	}
+	ratchet(t, "R6 services do not write HTTP", got, nil)
+}
+
+// R6 / ARC-009: a handler holds services, not repositories. A repository on a
+// handler means a query, and usually a tenant check, that no service and no
+// other transport shares.
+func TestHandlersHoldNoRepositories(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if domainOf(f.pkg) == "" || !strings.HasPrefix(filepath.Base(f.path), "handler_") {
+			continue
+		}
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			ts, ok := n.(*ast.TypeSpec)
+			if !ok {
+				return true
+			}
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok {
+				return false
+			}
+			for _, fld := range st.Fields.List {
+				if name := typeName(fld.Type); strings.HasSuffix(name, "Repository") {
+					got[f.pkg+"."+ts.Name.Name+" holds "+name] = true
+				}
+			}
+			return false
+		})
+	}
+	ratchet(t, "R6 handlers hold no repositories", got, handlerRepositoryAllowList)
+}
+
+// R7 / ARC-009: the transport builds handlers from the services internal/app
+// hands it; it never constructs a service or a repository itself.
+func TestTransportBuildsNoServices(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if f.pkg != "internal/server" {
+			continue
+		}
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			name := sel.Sel.Name
+			if strings.HasPrefix(name, "New") && (strings.HasSuffix(name, "Service") || strings.HasSuffix(name, "Repository")) {
+				got[f.path+": "+name] = true
+			}
+			return true
+		})
+	}
+	ratchet(t, "R7 transport builds no services", got, nil)
+}
+
+// typeName is the bare name of a field type: *pkg.FooRepository -> FooRepository.
+func typeName(e ast.Expr) string {
+	switch x := e.(type) {
+	case *ast.StarExpr:
+		return typeName(x.X)
+	case *ast.SelectorExpr:
+		return x.Sel.Name
+	case *ast.Ident:
+		return x.Name
+	}
+	return ""
+}

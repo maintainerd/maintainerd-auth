@@ -211,3 +211,14 @@ func (m *mockWebhookEndpointEventRepo) Create(_ context.Context, e *WebhookEndpo
 	}
 	return e, nil
 }
+
+// mockDeliveryHistoryRepo implements FindByEndpointID; any other method panics
+// through the nil embedded interface.
+type mockDeliveryHistoryRepo struct {
+	DeliveryHistoryRepository
+	findByEndpointIDFn func(endpointID int64, limit int) ([]DeliveryHistory, error)
+}
+
+func (m *mockDeliveryHistoryRepo) FindByEndpointID(_ context.Context, endpointID int64, limit int) ([]DeliveryHistory, error) {
+	return m.findByEndpointIDFn(endpointID, limit)
+}

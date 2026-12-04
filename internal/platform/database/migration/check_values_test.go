@@ -141,7 +141,7 @@ func enumChecks() map[string][]string {
 			event.CategorySession, event.CategoryService, event.CategoryAPI},
 		"chk_webhook_endpoints_status":              {"active", "inactive", "quarantined"},
 		"chk_webhook_delivery_history_final_status": {"pending", "success", "failed", "dead_letter"},
-		"chk_event_routes_channel":                  {"rabbitmq"}, // event/service_management.go
+		"chk_event_routes_channel":                  {"rabbitmq"}, // event/service_event_route.go
 	}
 }
 

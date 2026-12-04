@@ -1,27 +1,42 @@
 package security
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+)
 
 // TestDevOTPEcho_OnlyInDevelopment (TST-025 case 9): the dev OTP echo flag is
 // ignored unless APP_ENV is explicitly development; production and an unset
 // APP_ENV (which config.Init treats as production) keep redaction on.
 func TestDevOTPEcho_OnlyInDevelopment(t *testing.T) {
 	for _, tc := range []struct {
-		flag, env string
-		want      bool
+		flag bool
+		env  string
+		want bool
 	}{
-		{"true", "development", true},
-		{"true", " Development ", true},
-		{"true", "production", false},
-		{"true", "", false},
-		{"true", "prod", false},
-		{"TRUE", "development", false},
-		{"1", "development", false},
-		{"", "development", false},
+		{true, "development", true},
+		{true, " Development ", true},
+		{true, "production", false},
+		{true, "", false},
+		{true, "prod", false},
+		{false, "development", false},
 	} {
 		if got := devOTPEchoEnabled(tc.flag, tc.env); got != tc.want {
-			t.Errorf("flag=%q APP_ENV=%q: echo=%v, want %v", tc.flag, tc.env, got, tc.want)
+			t.Errorf("flag=%v APP_ENV=%q: echo=%v, want %v", tc.flag, tc.env, got, tc.want)
 		}
+	}
+
+	// End to end through RedactedOTP: the flag alone, in production, redacts.
+	origFlag, origEnv := devLogOTP, config.AppEnv
+	t.Cleanup(func() { devLogOTP, config.AppEnv = origFlag, origEnv })
+	devLogOTP, config.AppEnv = true, "production"
+	if got := RedactedOTP("123456"); got != "[redacted]" {
+		t.Fatalf("production with MAINTAINERD_DEV_LOG_OTP=true leaked the code: %q", got)
+	}
+	config.AppEnv = "development"
+	if got := RedactedOTP("123456"); got != "123456" {
+		t.Fatalf("development with the flag must echo for local debugging, got %q", got)
 	}
 }
 

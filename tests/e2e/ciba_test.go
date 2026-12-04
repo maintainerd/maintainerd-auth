@@ -5,6 +5,7 @@ package e2e_test
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -68,6 +69,32 @@ func TestCIBA_SingleIssuance(t *testing.T) {
 		res = poll(rp, id)
 		assert.Equal(t, http.StatusBadRequest, res.status, "redeemed once: %s", res.body)
 		assert.NotContains(t, string(res.body), "access_token")
+	})
+
+	// TST-012 case 5: many polls of one approved request at once (real router
+	// and database) issue tokens exactly once.
+	t.Run("approved: concurrent polls are redeemed once", func(t *testing.T) {
+		id := start()
+		res := b.do(http.MethodPost, pub("/api/v1/oauth/ciba/approve"), "", url.Values{"auth_req_id": {id}})
+		require.Equal(t, http.StatusOK, res.status, string(res.body))
+		require.NoError(t, env.DB.Exec(`UPDATE oauth_ciba_requests SET last_poll_at = now() - interval '1 hour'`).Error)
+
+		rs := raceN(10, func() response {
+			return newAgent(t).do(http.MethodPost, pub("/api/v1/oauth/token"), "", url.Values{
+				"grant_type": {"urn:openid:params:grant-type:ciba"}, "auth_req_id": {id},
+				"client_id": {rp.ClientID}, "client_secret": {rp.Secret},
+			})
+		})
+		assert.Equal(t, 1, successes(rs), "an approved CIBA request is issued once")
+		issued := 0
+		for _, r := range rs {
+			if strings.Contains(string(r.body), "access_token") {
+				issued++
+			} else {
+				assert.Less(t, r.status, http.StatusInternalServerError, "a losing poll is a client error, not a crash: %s", r.body)
+			}
+		}
+		assert.Equal(t, 1, issued, "exactly one response carries tokens")
 	})
 
 	t.Run("denied: never issued, and cannot be approved afterwards", func(t *testing.T) {

@@ -50,7 +50,7 @@ func TestOAuthPublicRoute_ClientTokenIsNotAnInteractiveSession(t *testing.T) {
 		return tok
 	}
 	// Minted through the same options every OAuth token endpoint uses.
-	thirdPartyOpts := oauthAccessTokenOptions(nil, &Client{}, nil)
+	thirdPartyOpts := oauthAccessTokenOptions(context.Background(), nil, &Client{}, nil)
 	thirdPartyOpts.SessionID = uuid.NewString()
 	thirdPartyToken := mint("third-party-app", thirdPartyOpts)
 	// The hosted login flows mint for the client the user signs in to, unmarked,

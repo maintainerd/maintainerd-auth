@@ -155,7 +155,7 @@ type RefreshTokenRevoker interface {
 	// WithTx joins the caller's transaction so the password update and the
 	// revocation commit or roll back together.
 	WithTx(tx *gorm.DB) RefreshTokenRevoker
-	RevokeByUserID(userID int64) (int64, error)
+	RevokeByUserID(ctx context.Context, userID int64) (int64, error)
 }
 
 // RecoveryLoginIssuer issues the session and tokens for a password + backup-code
@@ -174,8 +174,8 @@ type SessionRevoker interface {
 	// WithTx lets a revoke join the caller's transaction, so a password change
 	// and its session revocation commit or roll back together.
 	WithTx(tx *gorm.DB) SessionRevoker
-	RevokeAllByUserID(userID int64, reason string) error
-	RevokeAllExceptUUID(userID int64, keepSessionUUID uuid.UUID, reason string) error
+	RevokeAllByUserID(ctx context.Context, userID int64, reason string) error
+	RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error
 }
 
 func NewAccountService(
@@ -529,7 +529,7 @@ func (s *accountService) ChangePassword(
 	}
 
 	tenantID := user.TenantID
-	policy := secpolicy.LoadPasswordPolicy(s.securitySettingRepo, tenantID)
+	policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantID)
 
 	// Identity-aware validation: this is the one password flow that always knows
 	// exactly whose password it is, so it can reject a password that merely
@@ -549,7 +549,7 @@ func (s *accountService) ChangePassword(
 		return nil, apperror.NewInternal("password history is required by policy but is not configured", nil)
 	}
 	if s.passwordHistoryRepo != nil {
-		if err := s.checkPasswordReuse(userID, policy.HistoryCount, newPassword); err != nil {
+		if err := s.checkPasswordReuse(ctx, userID, policy.HistoryCount, newPassword); err != nil {
 			s.logPasswordChangeEvent(ctx, user, false, "new password was recently used")
 			return nil, err
 		}
@@ -571,7 +571,7 @@ func (s *accountService) ChangePassword(
 	// rotating, which is exactly the behaviour that stops people rotating. The
 	// tenant knob (session config: revoke_sessions_on_password_change) still
 	// decides WHETHER to revoke; it just applies to the others.
-	revokeSessions := secpolicy.ShouldRevokeSessionsOnPasswordChange(s.securitySettingRepo, tenantID)
+	revokeSessions := secpolicy.ShouldRevokeSessionsOnPasswordChange(ctx, s.securitySettingRepo, tenantID)
 	if revokeSessions && s.sessionRepo == nil {
 		return nil, apperror.NewInternal("cannot revoke sessions on password change: no session store configured", nil)
 	}
@@ -593,7 +593,7 @@ func (s *accountService) ChangePassword(
 		}
 
 		if s.passwordHistoryRepo != nil {
-			if err := secpolicy.RecordPasswordHistory(
+			if err := secpolicy.RecordPasswordHistory(ctx,
 				s.passwordHistoryRepo.WithTx(tx), user.UserID, policy.HistoryCount, string(hashed),
 			); err != nil {
 				return apperror.NewInternal("failed to record password history", err)
@@ -611,7 +611,7 @@ func (s *accountService) ChangePassword(
 		// every browser is challenged for MFA again.
 		revokeRefreshTokens := func(tx *gorm.DB) error {
 			if s.refreshRevoker != nil {
-				if _, err := s.refreshRevoker.WithTx(tx).RevokeByUserID(user.UserID); err != nil {
+				if _, err := s.refreshRevoker.WithTx(tx).RevokeByUserID(ctx, user.UserID); err != nil {
 					return apperror.NewInternal("failed to revoke refresh tokens on password change", err)
 				}
 			}
@@ -630,12 +630,12 @@ func (s *accountService) ChangePassword(
 		// it the revoke ran on its own connection, so a rolled-back password
 		// change could still have signed the user out everywhere.
 		if callerSessionUUID == nil {
-			if err := s.sessionRepo.WithTx(tx).RevokeAllByUserID(user.UserID, shared.SessionRevokePasswordChange); err != nil {
+			if err := s.sessionRepo.WithTx(tx).RevokeAllByUserID(ctx, user.UserID, shared.SessionRevokePasswordChange); err != nil {
 				return apperror.NewInternal("failed to revoke sessions on password change", err)
 			}
 			return revokeRefreshTokens(tx)
 		}
-		if err := s.sessionRepo.WithTx(tx).RevokeAllExceptUUID(user.UserID, *callerSessionUUID, shared.SessionRevokePasswordChange); err != nil {
+		if err := s.sessionRepo.WithTx(tx).RevokeAllExceptUUID(ctx, user.UserID, *callerSessionUUID, shared.SessionRevokePasswordChange); err != nil {
 			return apperror.NewInternal("failed to revoke other sessions on password change", err)
 		}
 		return revokeRefreshTokens(tx)
@@ -676,7 +676,7 @@ func (s *accountService) ChangePassword(
 // which DO need the user-wide token revoke, keep going through ChangePassword /
 // RevokeAllSessions.
 func (s *accountService) RevokeOtherSessions(ctx context.Context, userID int64, keepSessionUUID uuid.UUID) error {
-	_, span := tracer.Start(ctx, "account.revokeOtherSessions")
+	ctx, span := tracer.Start(ctx, "account.revokeOtherSessions")
 	defer span.End()
 
 	// Fail closed on a missing caller session. uuid.Nil matches no row, so
@@ -689,7 +689,7 @@ func (s *accountService) RevokeOtherSessions(ctx context.Context, userID int64, 
 		return apperror.NewValidation("this request is not bound to a session; use sign out everywhere instead")
 	}
 
-	if err := s.sessionRepo.RevokeAllExceptUUID(userID, keepSessionUUID, shared.SessionRevokeUserRevoke); err != nil {
+	if err := s.sessionRepo.RevokeAllExceptUUID(ctx, userID, keepSessionUUID, shared.SessionRevokeUserRevoke); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "revoke other sessions failed")
 		return apperror.NewInternal("failed to revoke other sessions", err)
@@ -706,7 +706,7 @@ func (s *accountService) RevokeOtherSessions(ctx context.Context, userID int64, 
 // the user is never signed out of the browser they changed it from. Best
 // effort: the change has already committed.
 func (s *accountService) revokeOtherSessionsAfterIdentifierChange(ctx context.Context, userID, tenantID int64) {
-	if s.sessionRepo == nil || !secpolicy.ShouldRevokeSessionsOnPasswordChange(s.securitySettingRepo, tenantID) {
+	if s.sessionRepo == nil || !secpolicy.ShouldRevokeSessionsOnPasswordChange(ctx, s.securitySettingRepo, tenantID) {
 		return
 	}
 	claims := middleware.JWTClaimsFromContext(ctx)
@@ -717,17 +717,17 @@ func (s *accountService) revokeOtherSessionsAfterIdentifierChange(ctx context.Co
 	if err != nil || keep == uuid.Nil {
 		return
 	}
-	if err := s.sessionRepo.RevokeAllExceptUUID(userID, keep, shared.SessionRevokeIdentifierChange); err != nil {
+	if err := s.sessionRepo.RevokeAllExceptUUID(ctx, userID, keep, shared.SessionRevokeIdentifierChange); err != nil {
 		slog.Warn("could not revoke other sessions after an identifier change", "user_id", userID, "err", err)
 	}
 }
 
 // checkPasswordReuse compares the candidate against the user's recent hashes.
-func (s *accountService) checkPasswordReuse(userID int64, historyCount int, newPassword string) error {
+func (s *accountService) checkPasswordReuse(ctx context.Context, userID int64, historyCount int, newPassword string) error {
 	if historyCount <= 0 {
 		return nil
 	}
-	hashes, err := s.passwordHistoryRepo.FindRecentHashes(context.TODO(), userID, historyCount)
+	hashes, err := s.passwordHistoryRepo.FindRecentHashes(ctx, userID, historyCount)
 	if err != nil {
 		// Fail closed: an unreadable history is not an empty history.
 		return apperror.NewInternal("failed to read password history", err)
@@ -967,7 +967,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		// Check tenant MFA policy: backup-code recovery is an MFA factor;
 		// when MFA is disabled for the tenant, recovery via backup codes is
 		// also disabled.
-		if policy := secpolicy.LoadMFAPolicy(s.securitySettingRepo, accountClientTenantID(client)); policy != nil && policy.Mode == "disabled" {
+		if policy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, accountClientTenantID(client)); policy != nil && policy.Mode == "disabled" {
 			return apperror.NewUnauthorized("backup code recovery is unavailable")
 		}
 

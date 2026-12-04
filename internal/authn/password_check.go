@@ -47,7 +47,7 @@ func (s *loginService) CheckPassword(ctx context.Context, clientID string, req P
 	if err != nil || client == nil {
 		return nil, apperror.NewUnauthorized("invalid client")
 	}
-	policy := secpolicy.LoadPasswordPolicy(s.securitySettingRepo, clientTenantID(client))
+	policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, clientTenantID(client))
 	policy.CheckHIBP = false
 	result := &PasswordCheckResultDTO{
 		Valid:            true,

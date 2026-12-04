@@ -14,7 +14,7 @@ type flakyListenerChecker struct {
 	has   bool
 }
 
-func (f *flakyListenerChecker) HasAnyActiveListener(int64) (bool, error) {
+func (f *flakyListenerChecker) HasAnyActiveListener(context.Context, int64) (bool, error) {
 	f.calls++
 	if f.calls <= f.errs {
 		return false, errors.New("db down")

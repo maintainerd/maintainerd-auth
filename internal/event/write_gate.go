@@ -36,7 +36,7 @@ type WriteGate struct {
 
 // ListenerChecker checks whether a tenant has any active listener (webhook or broker).
 type ListenerChecker interface {
-	HasAnyActiveListener(tenantID int64) (bool, error)
+	HasAnyActiveListener(ctx context.Context, tenantID int64) (bool, error)
 }
 
 // NewWriteGate creates a WriteGate whose cache Run keeps fresh. Pass nil rdb
@@ -150,7 +150,7 @@ func (wg *WriteGate) ensureTenantState(ctx context.Context, tenantID int64) {
 	defer wg.mu.Unlock()
 
 	if _, ok := wg.tenantHasListener[tenantID]; !ok {
-		has, err := wg.listenerChecker.HasAnyActiveListener(tenantID)
+		has, err := wg.listenerChecker.HasAnyActiveListener(ctx, tenantID)
 		if err != nil {
 			// Not cached: ShouldEmit already emits when the state is unknown, and
 			// a cached guess outlived the DB error (DAT-009).

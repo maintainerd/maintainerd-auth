@@ -336,7 +336,7 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 		}
 	}
 
-	auth, err := grpcAuthContext(application.UserRepo, caller)
+	auth, err := grpcAuthContext(ctx, application.UserRepo, caller)
 	if err != nil {
 		return ctx, err
 	}
@@ -404,7 +404,7 @@ type grpcActorResolver interface {
 // the subject of the handlers' membership/escalation guards, so a service token
 // for tenant B naming a user in tenant A would otherwise borrow that user's
 // standing — the cross-tenant takeover the request-body actor field allowed.
-func grpcAuthContext(resolver grpcActorResolver, caller *grpcCaller) (*authctx.AuthContext, error) {
+func grpcAuthContext(ctx context.Context, resolver grpcActorResolver, caller *grpcCaller) (*authctx.AuthContext, error) {
 	auth := &authctx.AuthContext{}
 	if caller.claims.TenantID != 0 {
 		auth.Tenant = &authctx.AuthTenant{
@@ -433,7 +433,7 @@ func grpcAuthContext(resolver grpcActorResolver, caller *grpcCaller) (*authctx.A
 		return nil, status.Error(codes.Internal,
 			"cannot resolve the delegating user on this instance")
 	}
-	actor, err := resolver.FindByUUID(context.TODO(), actorUUID, grpcActorPreloads...)
+	actor, err := resolver.FindByUUID(ctx, actorUUID, grpcActorPreloads...)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "failed to resolve the delegating user")
 	}

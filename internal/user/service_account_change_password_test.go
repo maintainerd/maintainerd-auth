@@ -59,11 +59,11 @@ type stubSessionRevoker struct {
 // transaction, and the stub records the call either way.
 func (s *stubSessionRevoker) WithTx(*gorm.DB) SessionRevoker { return s }
 
-func (s *stubSessionRevoker) RevokeAllByUserID(int64, string) error {
+func (s *stubSessionRevoker) RevokeAllByUserID(context.Context, int64, string) error {
 	s.revokeAllCalled = true
 	return s.revokeAllErr
 }
-func (s *stubSessionRevoker) RevokeAllExceptUUID(_ int64, keep uuid.UUID, _ string) error {
+func (s *stubSessionRevoker) RevokeAllExceptUUID(_ context.Context, _ int64, keep uuid.UUID, _ string) error {
 	s.revokeExceptCalled = true
 	s.revokedExceptUUID = &keep
 	return s.revokeExceptErr

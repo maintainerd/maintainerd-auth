@@ -18,7 +18,7 @@ const (
 // retry. State transitions (success / reschedule / dead-letter) are owned by the
 // delivery function, so this interface is read-only.
 type DeliveryHistoryRetrier interface {
-	FindPendingRetries() ([]DeliveryRetryRecord, error)
+	FindPendingRetries(ctx context.Context) ([]DeliveryRetryRecord, error)
 }
 
 // DeliveryRetryRecord carries everything the delivery function needs to
@@ -78,7 +78,7 @@ func (r *BackgroundRetrier) processRetries(ctx context.Context) {
 	ctx, span := tracer.Start(ctx, "retrier.process")
 	defer span.End()
 
-	records, err := r.retryRepo.FindPendingRetries()
+	records, err := r.retryRepo.FindPendingRetries(ctx)
 	if err != nil {
 		slog.Error("retrier: find pending failed", "err", err)
 		span.RecordError(err)

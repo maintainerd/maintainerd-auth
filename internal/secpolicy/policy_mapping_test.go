@@ -30,7 +30,7 @@ func (s stubSettingRepo) FindByTenantID(context.Context, int64) (*secpolicy.Secu
 func load(t *testing.T, passwordConfig string) (minLen, maxLen, strength, history, expiry int, upper, lower, digit, special, hibp, blocklist bool) {
 	t.Helper()
 	repo := stubSettingRepo{setting: &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON(passwordConfig)}}
-	p := secpolicy.LoadPasswordPolicy(repo, 1)
+	p := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
 	return p.MinLength, p.MaxLength, p.MinStrengthScore, p.HistoryCount, p.ExpiryDays,
 		p.RequireUpper, p.RequireLower, p.RequireDigit, p.RequireSpecial, p.CheckHIBP, p.BlocklistEnabled
 }

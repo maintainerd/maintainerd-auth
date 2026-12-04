@@ -729,7 +729,7 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 //
 // Only elevated (management-plane) permissions are gated: account:…:self and
 // public:… confer nothing beyond the holder's own account.
-func (s *roleService) assertNoPrivilegeEscalation(actorUserID, tenantID int64, granting []Permission) error {
+func (s *roleService) assertNoPrivilegeEscalation(ctx context.Context, actorUserID, tenantID int64, granting []Permission) error {
 	refs := make([]shared.PermissionRef, 0, len(granting))
 	for _, p := range granting {
 		refs = append(refs, shared.PermissionRef{ID: p.PermissionID, Name: p.Name})
@@ -738,7 +738,7 @@ func (s *roleService) assertNoPrivilegeEscalation(actorUserID, tenantID int64, g
 		return nil
 	}
 
-	held, err := s.userRepo.EffectivePermissions(context.TODO(), actorUserID, tenantID)
+	held, err := s.userRepo.EffectivePermissions(ctx, actorUserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable actor permission set must not be read as
 		// "holds everything".
@@ -849,7 +849,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		}
 
 		if actorUser != nil {
-			if err := s.assertNoPrivilegeEscalation(actorUser.UserID, role.TenantID, permissions); err != nil {
+			if err := s.assertNoPrivilegeEscalation(ctx, actorUser.UserID, role.TenantID, permissions); err != nil {
 				return err
 			}
 		} else if err := assertServiceMayWirePermissions(ctx, role, permissions); err != nil {

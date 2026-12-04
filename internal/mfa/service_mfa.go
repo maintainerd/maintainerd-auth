@@ -261,7 +261,7 @@ func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TO
 		return nil, apperror.NewNotFound("user not found")
 	}
 
-	mfaPolicy := secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
 	if !methodAllowed(mfaPolicy, "totp") {
 		return nil, apperror.NewForbidden("TOTP MFA is not permitted by tenant policy")
 	}
@@ -349,7 +349,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 		return nil, apperror.NewValidation("no pending TOTP enrollment found")
 	}
 
-	mfaPolicy := secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
 	if !methodAllowed(mfaPolicy, "totp") {
 		return nil, apperror.NewForbidden("TOTP MFA is not permitted by tenant policy")
 	}
@@ -395,7 +395,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 	} else if mfaPolicy != nil && mfaPolicy.RecoveryCodesCount > 0 {
 		codeCount = mfaPolicy.RecoveryCodesCount
 	}
-	plainCodes, err := s.generateAndStoreBackupCodes(userID, codeCount)
+	plainCodes, err := s.generateAndStoreBackupCodes(ctx, userID, codeCount)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -579,7 +579,7 @@ func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	mfaPolicy := secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
 	if !methodAllowed(mfaPolicy, "backup_code") {
 		return nil, apperror.NewForbidden("Backup-code MFA is not permitted by tenant policy")
 	}
@@ -587,7 +587,7 @@ func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([
 	if mfaPolicy != nil && mfaPolicy.RecoveryCodesCount > 0 {
 		codeCount = mfaPolicy.RecoveryCodesCount
 	}
-	plainCodes, err := s.generateAndStoreBackupCodes(userID, codeCount)
+	plainCodes, err := s.generateAndStoreBackupCodes(ctx, userID, codeCount)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "regenerate failed")
@@ -601,8 +601,8 @@ func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([
 // generateAndStoreBackupCodes generates count new backup codes,
 // replaces all existing codes for the user, and returns the plaintexts.
 // When count <= 0, deletes all existing codes and returns nil.
-func (s *mfaService) generateAndStoreBackupCodes(userID int64, count int) ([]string, error) {
-	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(context.TODO(), userID); err != nil {
+func (s *mfaService) generateAndStoreBackupCodes(ctx context.Context, userID int64, count int) ([]string, error) {
+	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(ctx, userID); err != nil {
 		return nil, apperror.NewInternal("failed to delete existing backup codes", err)
 	}
 	if count <= 0 {
@@ -626,7 +626,7 @@ func (s *mfaService) generateAndStoreBackupCodes(userID int64, count int) ([]str
 			CodeHash: string(hash),
 		}
 	}
-	if err := s.mfaBackupCodeRepo.CreateBulk(context.TODO(), models); err != nil {
+	if err := s.mfaBackupCodeRepo.CreateBulk(ctx, models); err != nil {
 		return nil, apperror.NewInternal("backup code storage failed", err)
 	}
 	return plainCodes, nil
@@ -681,7 +681,7 @@ func (s *mfaService) GetMFAStatus(ctx context.Context, userID int64) (*MFAStatus
 	// login second step has to size its input from this; it never sees the
 	// enrolment response.
 	totpDigits := totpDigitsDefault
-	if p := secpolicy.LoadMFAPolicy(s.secSettingRepo, user.TenantID); p != nil && p.TOTPDigits > 0 {
+	if p := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, user.TenantID); p != nil && p.TOTPDigits > 0 {
 		totpDigits = p.TOTPDigits
 	}
 	if allowedMethods == nil {
@@ -741,7 +741,7 @@ func (s *mfaService) GetMFAPolicy(ctx context.Context, tenantID int64) (*MFAPoli
 	if raw.AllowedMethods != nil {
 		policy.AllowedMethods = normalizeMFAPolicyMethods(raw.AllowedMethods)
 	}
-	if effective := secpolicy.LoadMFAPolicy(s.secSettingRepo, tenantID); effective != nil {
+	if effective := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID); effective != nil {
 		switch effective.Mode {
 		case "disabled":
 			policy.Required = false
@@ -763,7 +763,7 @@ func (s *mfaService) IsMFARequired(ctx context.Context, tenantID int64) (bool, e
 }
 
 func (s *mfaService) IsMethodAllowed(ctx context.Context, userID int64, method string) (bool, error) {
-	policy := secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
 	return methodAllowed(policy, method), nil
 }
 
@@ -827,7 +827,7 @@ func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error)
 // enrolled MFA factor (TOTP, WebAuthn, or SMS). Password-only users are never
 // gated, keeping the change non-breaking for accounts without MFA.
 func (s *mfaService) SensitiveActionStepUpRequired(ctx context.Context, userID int64) (bool, error) {
-	policy := secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
 	if policy == nil || !policy.RequireMFAForSensitiveActions {
 		return false, nil
 	}
@@ -847,7 +847,7 @@ func (s *mfaService) SensitiveActionStepUpRequired(ctx context.Context, userID i
 }
 
 func (s *mfaService) StepUpTTLSeconds(ctx context.Context, userID int64) int64 {
-	policy := secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
 	return policy.StepUpTTLSeconds()
 }
 
@@ -1108,7 +1108,7 @@ func (s *mfaService) IssueStepUpChallenge(ctx context.Context, userUUID string, 
 	if err != nil || user == nil {
 		return nil, apperror.NewUnauthorized("step-up challenge subject not found")
 	}
-	policy := secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, user.UserID))
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, user.UserID))
 	allowedMethods = filterMethodsByPolicy(allowedMethods, policy)
 	if policy != nil {
 		allowedMethods = preferMethodFirst(allowedMethods, policy.PreferredMethod)
@@ -1134,7 +1134,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 	ctx, span := tracer.Start(ctx, "mfa.send_step_up_sms")
 	defer span.End()
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
 		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
 	}
 
@@ -1197,7 +1197,7 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 		return apperror.NewValidation("phone is required")
 	}
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
 		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
 	}
 
@@ -1328,7 +1328,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 	ctx, span := tracer.Start(ctx, "mfa.send_step_up_email_otp")
 	defer span.End()
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
 		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
 	}
 
@@ -1401,7 +1401,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		return apperror.NewValidation("email is required")
 	}
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
 		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
 	}
 
@@ -1691,7 +1691,7 @@ func (s *mfaService) elevateSession(ctx context.Context, userID int64, sessionID
 // login MFA second step. `code` carries the typed proof; `assertion` carries
 // the raw WebAuthn assertion JSON.
 func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, code string, assertion []byte) ([]string, error) {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), method) {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), method) {
 		return nil, apperror.NewForbidden(fmt.Sprintf("%s MFA is not permitted by tenant policy", method))
 	}
 
@@ -1824,14 +1824,14 @@ func (s *mfaService) VerifyFactor(ctx context.Context, userID int64, method, cod
 // MFA step. It reuses the same OTP store/rate limiting as step-up SMS.
 // Returns forbidden when the tenant policy disallows SMS as an MFA method.
 func (s *mfaService) SendSMSChallenge(ctx context.Context, userID int64) error {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
 		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
 	}
 	return s.SendStepUpSMS(ctx, userID)
 }
 
 func (s *mfaService) SendEmailOTPChallenge(ctx context.Context, userID int64) error {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
 		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
 	}
 	return s.SendStepUpEmailOTP(ctx, userID)
@@ -1840,7 +1840,7 @@ func (s *mfaService) SendEmailOTPChallenge(ctx context.Context, userID int64) er
 // BeginWebAuthnLogin starts a passkey assertion ceremony for userID and returns
 // the assertion options as JSON for the browser. Used by the login MFA step.
 func (s *mfaService) BeginWebAuthnLogin(ctx context.Context, userID int64) (json.RawMessage, error) {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "webauthn") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "webauthn") {
 		return nil, apperror.NewForbidden("WebAuthn MFA is not permitted by tenant policy")
 	}
 	if s.webAuthnSvc == nil {
@@ -2084,7 +2084,7 @@ func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]st
 		return nil, apperror.NewNotFound("user not found")
 	}
 	tenantID := mfaUserTenantID(ctx, s.db, userID)
-	policy := secpolicy.LoadMFAPolicy(s.secSettingRepo, tenantID)
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID)
 	methods := make([]string, 0, 4)
 	if user.IsTOTPEnabled && methodAllowed(policy, "totp") {
 		methods = append(methods, "totp")

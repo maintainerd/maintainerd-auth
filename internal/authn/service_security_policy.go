@@ -10,13 +10,13 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 )
 
-func resolveEffectiveSessionPolicy(repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveSessionPolicy {
+func resolveEffectiveSessionPolicy(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveSessionPolicy {
 	var sessionConfig map[string]any
 	var mfaConfig map[string]any
 
 	tenantID := clientTenantID(client)
 	if repo != nil && tenantID > 0 {
-		if setting, err := repo.FindByTenantID(context.TODO(), tenantID); err == nil && setting != nil {
+		if setting, err := repo.FindByTenantID(ctx, tenantID); err == nil && setting != nil {
 			sessionConfig = jsonutil.JSONToMap(setting.SessionConfig)
 			mfaConfig = jsonutil.JSONToMap(setting.MFAConfig)
 		}
@@ -29,12 +29,12 @@ func resolveEffectiveSessionPolicy(repo secpolicy.SecuritySettingRepository, cli
 	return policy
 }
 
-func resolveEffectiveTokenPolicy(repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveTokenPolicy {
+func resolveEffectiveTokenPolicy(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveTokenPolicy {
 	var tokenConfig map[string]any
 
 	tenantID := clientTenantID(client)
 	if repo != nil && tenantID > 0 {
-		if setting, err := repo.FindByTenantID(context.TODO(), tenantID); err == nil && setting != nil {
+		if setting, err := repo.FindByTenantID(ctx, tenantID); err == nil && setting != nil {
 			tokenConfig = jsonutil.JSONToMap(setting.TokenConfig)
 		}
 	}

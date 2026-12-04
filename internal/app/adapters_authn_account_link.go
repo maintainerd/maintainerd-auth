@@ -25,8 +25,8 @@ func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, db *gorm.DB)
 	return &accountLinkIdentityLinker{repo: repo, db: db}
 }
 
-func (a *accountLinkIdentityLinker) FindLinkedUserID(tenantID int64, provider, sub string) (int64, bool, error) {
-	identity, err := a.repo.FindByTenantProviderAndSub(context.TODO(), tenantID, provider, sub)
+func (a *accountLinkIdentityLinker) FindLinkedUserID(ctx context.Context, tenantID int64, provider, sub string) (int64, bool, error) {
+	identity, err := a.repo.FindByTenantProviderAndSub(ctx, tenantID, provider, sub)
 	if err != nil {
 		return 0, false, err
 	}
@@ -36,11 +36,11 @@ func (a *accountLinkIdentityLinker) FindLinkedUserID(tenantID int64, provider, s
 	return identity.UserID, true, nil
 }
 
-func (a *accountLinkIdentityLinker) LinkIdentity(tenantID, userID, identityProviderID int64, provider, sub string, claims []byte) error {
+func (a *accountLinkIdentityLinker) LinkIdentity(ctx context.Context, tenantID, userID, identityProviderID int64, provider, sub string, claims []byte) error {
 	if len(claims) == 0 {
 		claims = []byte("{}")
 	}
-	if _, err := a.repo.Create(context.TODO(), &user.UserIdentity{
+	if _, err := a.repo.Create(ctx, &user.UserIdentity{
 		TenantID:           tenantID,
 		UserID:             userID,
 		IdentityProviderID: identityProviderID,

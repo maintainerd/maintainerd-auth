@@ -97,7 +97,7 @@ WHERE c.backchannel_logout_uri IS NOT NULL AND c.backchannel_logout_uri <> ''
   AND c.status = 'active' AND c.deleted_at IS NULL`
 
 func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, arg any) {
-	_, span := tracer.Start(ctx, "oauth.backchannel_logout.notify")
+	ctx, span := tracer.Start(ctx, "oauth.backchannel_logout.notify")
 	defer span.End()
 
 	if n == nil || n.db == nil {
@@ -117,7 +117,9 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, a
 
 	// Detached from the request context on purpose: the user's logout response
 	// should not wait on third-party endpoints, and cancelling it when the
-	// response is written would abort deliveries mid-flight.
+	// response is written would abort deliveries mid-flight. The subject lookup
+	// below keeps the trace parent but not the request's cancellation.
+	ctx = context.WithoutCancel(ctx)
 	go func() {
 		var wg sync.WaitGroup
 		for _, target := range targets {
@@ -131,7 +133,7 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, a
 			go func(t backchannelTarget) {
 				defer wg.Done()
 
-				token, err := n.logoutToken(issuer, t)
+				token, err := n.logoutToken(ctx, issuer, t)
 				if err != nil {
 					slog.Error("backchannel logout: token minting failed",
 						"client_id", t.Identifier, "error", err)
@@ -147,11 +149,11 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, a
 // logoutToken mints one token per RP: `aud` is that client and `sub` is the
 // per-client subject it knows the user by, so tokens are not interchangeable
 // between relying parties and match the sub in their ID tokens.
-func (n *backchannelLogoutNotifier) logoutToken(issuer string, t backchannelTarget) (string, error) {
+func (n *backchannelLogoutNotifier) logoutToken(ctx context.Context, issuer string, t backchannelTarget) (string, error) {
 	if n.identities == nil {
 		return "", errors.New("no identity repository to resolve the subject")
 	}
-	sub, err := resolveUserSub(n.identities, t.UserID, t.ClientID)
+	sub, err := resolveUserSub(ctx, n.identities, t.UserID, t.ClientID)
 	if err != nil {
 		return "", err
 	}

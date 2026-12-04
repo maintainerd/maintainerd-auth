@@ -58,11 +58,11 @@ func toTenantSettingServiceDataResult(ts *TenantSetting) *TenantSettingServiceDa
 
 // Get retrieves the full tenant setting record, auto-creating if missing.
 func (s *tenantSettingService) Get(ctx context.Context, tenantID int64) (*TenantSettingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "tenantSetting.get")
+	ctx, span := tracer.Start(ctx, "tenantSetting.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	setting, err := s.getOrCreate(tenantID)
+	setting, err := s.getOrCreate(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get tenant setting failed")
@@ -75,11 +75,11 @@ func (s *tenantSettingService) Get(ctx context.Context, tenantID int64) (*Tenant
 
 // GetRateLimitConfig retrieves the rate_limit_config JSONB section.
 func (s *tenantSettingService) GetRateLimitConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	_, span := tracer.Start(ctx, "tenantSetting.getRateLimit")
+	ctx, span := tracer.Start(ctx, "tenantSetting.getRateLimit")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	setting, err := s.getOrCreate(tenantID)
+	setting, err := s.getOrCreate(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get rate limit config failed")
@@ -91,11 +91,11 @@ func (s *tenantSettingService) GetRateLimitConfig(ctx context.Context, tenantID 
 
 // GetAuditConfig retrieves the audit_config JSONB section.
 func (s *tenantSettingService) GetAuditConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	_, span := tracer.Start(ctx, "tenantSetting.getAudit")
+	ctx, span := tracer.Start(ctx, "tenantSetting.getAudit")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	setting, err := s.getOrCreate(tenantID)
+	setting, err := s.getOrCreate(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get audit config failed")
@@ -107,11 +107,11 @@ func (s *tenantSettingService) GetAuditConfig(ctx context.Context, tenantID int6
 
 // GetMaintenanceConfig retrieves the maintenance_config JSONB section.
 func (s *tenantSettingService) GetMaintenanceConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	_, span := tracer.Start(ctx, "tenantSetting.getMaintenance")
+	ctx, span := tracer.Start(ctx, "tenantSetting.getMaintenance")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	setting, err := s.getOrCreate(tenantID)
+	setting, err := s.getOrCreate(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get maintenance config failed")
@@ -141,7 +141,7 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	if _, err := s.getOrCreate(tenantID); err != nil {
+	if _, err := s.getOrCreate(ctx, tenantID); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get tenant setting for update failed")
 		return nil, err
@@ -191,8 +191,8 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 
 // getOrCreate retrieves the tenant setting record for the given tenant,
 // automatically creating a default empty-config record if none exists.
-func (s *tenantSettingService) getOrCreate(tenantID int64) (*TenantSetting, error) {
-	setting, err := s.tenantSettingRepo.FindByTenantID(context.TODO(), tenantID)
+func (s *tenantSettingService) getOrCreate(ctx context.Context, tenantID int64) (*TenantSetting, error) {
+	setting, err := s.tenantSettingRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,7 @@ func (s *tenantSettingService) getOrCreate(tenantID int64) (*TenantSetting, erro
 		AuditConfig:       DefaultTenantSettingJSON("audit"),
 		MaintenanceConfig: DefaultTenantSettingJSON("maintenance"),
 	}
-	created, err := s.tenantSettingRepo.Create(context.TODO(), setting)
+	created, err := s.tenantSettingRepo.Create(ctx, setting)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to create default tenant settings", err)
 	}

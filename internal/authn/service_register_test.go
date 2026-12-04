@@ -126,7 +126,7 @@ func TestRegisterService_FindDefaultRole(t *testing.T) {
 				return &Role{RoleID: 99}, nil
 			},
 		}
-		role, err := svc.findDefaultRole(roleRepo, 1)
+		role, err := svc.findDefaultRole(context.Background(), roleRepo, 1)
 		require.NoError(t, err)
 		assert.Equal(t, int64(99), role.RoleID)
 	})
@@ -138,7 +138,7 @@ func TestRegisterService_FindDefaultRole(t *testing.T) {
 				return nil, errors.New("registered lookup error")
 			},
 		}
-		role, err := svc.findDefaultRole(roleRepo, 1)
+		role, err := svc.findDefaultRole(context.Background(), roleRepo, 1)
 		require.Error(t, err)
 		assert.Nil(t, role)
 	})
@@ -153,7 +153,7 @@ func TestRegisterService_FindDefaultRole(t *testing.T) {
 				return &PaginationResult[Role]{Data: []Role{{RoleID: 42}}}, nil
 			},
 		}
-		role, err := svc.findDefaultRole(roleRepo, 1)
+		role, err := svc.findDefaultRole(context.Background(), roleRepo, 1)
 		require.NoError(t, err)
 		assert.Equal(t, int64(42), role.RoleID)
 	})
@@ -168,7 +168,7 @@ func TestRegisterService_FindDefaultRole(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		role, err := svc.findDefaultRole(roleRepo, 1)
+		role, err := svc.findDefaultRole(context.Background(), roleRepo, 1)
 		require.Error(t, err)
 		assert.Nil(t, role)
 	})
@@ -183,7 +183,7 @@ func TestRegisterService_FindDefaultRole(t *testing.T) {
 				return &PaginationResult[Role]{Data: []Role{}}, nil
 			},
 		}
-		role, err := svc.findDefaultRole(roleRepo, 1)
+		role, err := svc.findDefaultRole(context.Background(), roleRepo, 1)
 		require.Error(t, err)
 		assert.Nil(t, role)
 		assert.Contains(t, err.Error(), "registered role not found for tenant")
@@ -235,7 +235,7 @@ func TestAssignRegistrationFlowRoles(t *testing.T) {
 		},
 	}
 	svc := &registerService{registrationFlowRoleRepo: repo}
-	require.NoError(t, svc.assignRegistrationFlowRoles(nil, userRoles, 7, 10, &RegistrationFlow{RegistrationFlowID: 3}))
+	require.NoError(t, svc.assignRegistrationFlowRoles(context.Background(), nil, userRoles, 7, 10, &RegistrationFlow{RegistrationFlowID: 3}))
 	assert.Equal(t, []int64{20}, created)
 }
 
@@ -1156,7 +1156,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 	t.Run("empty identifier resolves to no flow", func(t *testing.T) {
 		repo := &registrationFlowRepoStub{flow: activeFlow()}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "")
 		require.NoError(t, err)
 		assert.Nil(t, flow)
 		assert.Zero(t, repo.findByNameCalls, "no lookup for an absent selector")
@@ -1165,7 +1165,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 	t.Run("whitespace-only identifier resolves to no flow", func(t *testing.T) {
 		repo := &registrationFlowRepoStub{flow: activeFlow()}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "   ")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "   ")
 		require.NoError(t, err)
 		assert.Nil(t, flow)
 		assert.Zero(t, repo.findByNameCalls)
@@ -1173,7 +1173,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 
 	t.Run("missing repository is an internal error", func(t *testing.T) {
 		svc := &registerService{}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "partner-signup-abcd")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "partner-signup-abcd")
 		require.Error(t, err)
 		assert.Nil(t, flow)
 		assert.Contains(t, err.Error(), "registration flow repository is unavailable")
@@ -1182,7 +1182,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 	t.Run("lookup is scoped by identifier, client and tenant", func(t *testing.T) {
 		repo := &registrationFlowRepoStub{flow: activeFlow()}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "  partner-signup-abcd  ")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "  partner-signup-abcd  ")
 		require.NoError(t, err)
 		require.NotNil(t, flow)
 		assert.Equal(t, "partner-signup-abcd", repo.gotName, "the selector is trimmed")
@@ -1193,7 +1193,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 	t.Run("repository error is an internal error", func(t *testing.T) {
 		repo := &registrationFlowRepoStub{flowErr: errors.New("db error")}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "partner-signup-abcd")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "partner-signup-abcd")
 		require.Error(t, err)
 		assert.Nil(t, flow)
 		assert.Contains(t, err.Error(), "failed to load registration flow")
@@ -1202,7 +1202,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 	t.Run("unknown identifier is not found", func(t *testing.T) {
 		repo := &registrationFlowRepoStub{flow: nil}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "nope")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "nope")
 		require.Error(t, err)
 		assert.Nil(t, flow)
 		assert.Contains(t, err.Error(), "registration flow not found for this client")
@@ -1215,7 +1215,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 		f.TenantID = 999
 		repo := &registrationFlowRepoStub{flow: f}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "partner-signup-abcd")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "partner-signup-abcd")
 		require.Error(t, err)
 		assert.Nil(t, flow)
 		assert.Contains(t, err.Error(), "registration flow not found for this client")
@@ -1230,7 +1230,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 		f.IsSystem = true
 		repo := &registrationFlowRepoStub{flow: f}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "owner-onboarding-abcd")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "owner-onboarding-abcd")
 		require.Error(t, err)
 		assert.Nil(t, flow)
 		assert.Contains(t, err.Error(), "registration flow not found for this client")
@@ -1245,7 +1245,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 		f.Status = shared.StatusInactive
 		repo := &registrationFlowRepoStub{flow: f}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "owner-onboarding-abcd")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "owner-onboarding-abcd")
 		require.Error(t, err)
 		assert.Nil(t, flow)
 		assert.Contains(t, err.Error(), "registration flow not found for this client")
@@ -1260,7 +1260,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 		f.Status = shared.StatusInactive
 		repo := &registrationFlowRepoStub{flow: f}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "partner-signup-abcd")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "partner-signup-abcd")
 		require.Error(t, err)
 		assert.Nil(t, flow)
 		assert.Contains(t, err.Error(), "registration flow not found for this client")
@@ -1273,7 +1273,7 @@ func TestRegisterService_RegistrationFlowByIdentifier(t *testing.T) {
 		f.RequiredFields = datatypes.JSON([]byte(`["email"]`))
 		repo := &registrationFlowRepoStub{flow: f}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		flow, err := svc.registrationFlowByName(nil, clientID, tenantID, "partner-signup-abcd")
+		flow, err := svc.registrationFlowByName(context.Background(), nil, clientID, tenantID, "partner-signup-abcd")
 		require.NoError(t, err)
 		require.NotNil(t, flow)
 		assert.Equal(t, int64(3), flow.RegistrationFlowID)
@@ -1293,35 +1293,35 @@ func TestRegisterService_ValidateInviteRegistrationFlow(t *testing.T) {
 
 	t.Run("invite without a flow resolves to none", func(t *testing.T) {
 		svc := &registerService{registrationFlowRoleRepo: &registrationFlowRepoStub{}}
-		flow, err := svc.validateInviteRegistrationFlow(nil, &Invite{TenantID: 7})
+		flow, err := svc.validateInviteRegistrationFlow(context.Background(), nil, &Invite{TenantID: 7})
 		require.NoError(t, err)
 		assert.Nil(t, flow)
 	})
 
 	t.Run("nil invite resolves to none", func(t *testing.T) {
 		svc := &registerService{registrationFlowRoleRepo: &registrationFlowRepoStub{}}
-		flow, err := svc.validateInviteRegistrationFlow(nil, nil)
+		flow, err := svc.validateInviteRegistrationFlow(context.Background(), nil, nil)
 		require.NoError(t, err)
 		assert.Nil(t, flow)
 	})
 
 	t.Run("missing repository is an internal error", func(t *testing.T) {
 		svc := &registerService{}
-		_, err := svc.validateInviteRegistrationFlow(nil, invite())
+		_, err := svc.validateInviteRegistrationFlow(context.Background(), nil, invite())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "registration flow repository is unavailable")
 	})
 
 	t.Run("repository error is an internal error", func(t *testing.T) {
 		svc := &registerService{registrationFlowRoleRepo: &registrationFlowRepoStub{flowErr: errors.New("db")}}
-		_, err := svc.validateInviteRegistrationFlow(nil, invite())
+		_, err := svc.validateInviteRegistrationFlow(context.Background(), nil, invite())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to load invite registration flow")
 	})
 
 	t.Run("unknown flow is unauthorized", func(t *testing.T) {
 		svc := &registerService{registrationFlowRoleRepo: &registrationFlowRepoStub{flow: nil}}
-		_, err := svc.validateInviteRegistrationFlow(nil, invite())
+		_, err := svc.validateInviteRegistrationFlow(context.Background(), nil, invite())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invite registration flow is invalid")
 	})
@@ -1330,7 +1330,7 @@ func TestRegisterService_ValidateInviteRegistrationFlow(t *testing.T) {
 		svc := &registerService{registrationFlowRoleRepo: &registrationFlowRepoStub{
 			flow: &RegistrationFlow{RegistrationFlowID: 3, TenantID: 999, Status: shared.StatusActive},
 		}}
-		_, err := svc.validateInviteRegistrationFlow(nil, invite())
+		_, err := svc.validateInviteRegistrationFlow(context.Background(), nil, invite())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invite registration flow is invalid")
 	})
@@ -1339,7 +1339,7 @@ func TestRegisterService_ValidateInviteRegistrationFlow(t *testing.T) {
 		svc := &registerService{registrationFlowRoleRepo: &registrationFlowRepoStub{
 			flow: &RegistrationFlow{RegistrationFlowID: 3, TenantID: 7, Status: shared.StatusInactive},
 		}}
-		_, err := svc.validateInviteRegistrationFlow(nil, invite())
+		_, err := svc.validateInviteRegistrationFlow(context.Background(), nil, invite())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invite registration flow is inactive")
 	})
@@ -1348,7 +1348,7 @@ func TestRegisterService_ValidateInviteRegistrationFlow(t *testing.T) {
 		svc := &registerService{registrationFlowRoleRepo: &registrationFlowRepoStub{
 			flow: &RegistrationFlow{RegistrationFlowID: 3, TenantID: 7, Status: shared.StatusActive, IsSystem: true},
 		}}
-		flow, err := svc.validateInviteRegistrationFlow(nil, invite())
+		flow, err := svc.validateInviteRegistrationFlow(context.Background(), nil, invite())
 		require.NoError(t, err)
 		require.NotNil(t, flow)
 		assert.True(t, flow.IsSystem)
@@ -1368,7 +1368,7 @@ func TestAssignRegistrationFlowRoles_Branches(t *testing.T) {
 		userRoles := &mockUserRoleRepo{
 			createFn: func(r *UserRole) (*UserRole, error) { created++; return r, nil },
 		}
-		require.NoError(t, svc.assignRegistrationFlowRoles(nil, userRoles, 7, 10, nil))
+		require.NoError(t, svc.assignRegistrationFlowRoles(context.Background(), nil, userRoles, 7, 10, nil))
 		assert.Zero(t, created)
 	})
 
@@ -1378,14 +1378,14 @@ func TestAssignRegistrationFlowRoles_Branches(t *testing.T) {
 		userRoles := &mockUserRoleRepo{
 			createFn: func(r *UserRole) (*UserRole, error) { created++; return r, nil },
 		}
-		require.NoError(t, svc.assignRegistrationFlowRoles(nil, userRoles, 7, 10, flow))
+		require.NoError(t, svc.assignRegistrationFlowRoles(context.Background(), nil, userRoles, 7, 10, flow))
 		assert.Zero(t, created)
 	})
 
 	t.Run("role id lookup error aborts", func(t *testing.T) {
 		repo := &registrationFlowRepoStub{roleErr: errors.New("role ids err")}
 		svc := &registerService{registrationFlowRoleRepo: repo}
-		err := svc.assignRegistrationFlowRoles(nil, &mockUserRoleRepo{}, 7, 10, flow)
+		err := svc.assignRegistrationFlowRoles(context.Background(), nil, &mockUserRoleRepo{}, 7, 10, flow)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role ids err")
 	})
@@ -1398,7 +1398,7 @@ func TestAssignRegistrationFlowRoles_Branches(t *testing.T) {
 			findByUserIDAndRoleIDFn: func(int64, int64) (*UserRole, error) { return nil, errors.New("lookup err") },
 			createFn:                func(r *UserRole) (*UserRole, error) { created++; return r, nil },
 		}
-		err := svc.assignRegistrationFlowRoles(nil, userRoles, 7, 10, flow)
+		err := svc.assignRegistrationFlowRoles(context.Background(), nil, userRoles, 7, 10, flow)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "lookup err")
 		assert.Zero(t, created)
@@ -1414,7 +1414,7 @@ func TestAssignRegistrationFlowRoles_Branches(t *testing.T) {
 			},
 			createFn: func(r *UserRole) (*UserRole, error) { created++; return r, nil },
 		}
-		require.NoError(t, svc.assignRegistrationFlowRoles(nil, userRoles, 7, 10, flow))
+		require.NoError(t, svc.assignRegistrationFlowRoles(context.Background(), nil, userRoles, 7, 10, flow))
 		assert.Zero(t, created)
 	})
 
@@ -1425,7 +1425,7 @@ func TestAssignRegistrationFlowRoles_Branches(t *testing.T) {
 			findByUserIDAndRoleIDFn: func(int64, int64) (*UserRole, error) { return nil, nil },
 			createFn:                func(*UserRole) (*UserRole, error) { return nil, errors.New("grant err") },
 		}
-		err := svc.assignRegistrationFlowRoles(nil, userRoles, 7, 10, flow)
+		err := svc.assignRegistrationFlowRoles(context.Background(), nil, userRoles, 7, 10, flow)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "grant err")
 	})
@@ -1438,7 +1438,7 @@ func TestAssignRegistrationFlowRoles_Branches(t *testing.T) {
 			findByUserIDAndRoleIDFn: func(int64, int64) (*UserRole, error) { lookups++; return nil, nil },
 			createFn:                func(r *UserRole) (*UserRole, error) { created++; return r, nil },
 		}
-		require.NoError(t, svc.assignRegistrationFlowRoles(nil, userRoles, 7, 10, flow))
+		require.NoError(t, svc.assignRegistrationFlowRoles(context.Background(), nil, userRoles, 7, 10, flow))
 		assert.Zero(t, lookups, "the default role is never re-examined")
 		assert.Zero(t, created)
 	})

@@ -24,13 +24,13 @@ type PasswordHistoryRecorder interface {
 // raised min_length to 16 and enabled the breach check would quietly drop to the
 // defaults, and the only symptom would be passwords being accepted that the
 // tenant's own policy forbids. Each fallback now says so.
-func LoadPasswordPolicy(repo SecuritySettingRepository, tenantID int64) security.PasswordPolicy {
+func LoadPasswordPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) security.PasswordPolicy {
 	if repo == nil {
 		// Not an anomaly: several call sites are constructed without a settings
 		// repository and are documented to use defaults.
 		return defaultPasswordPolicy()
 	}
-	ss, err := repo.FindByTenantID(context.TODO(), tenantID)
+	ss, err := repo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		return passwordPolicyFallback(tenantID, "security settings lookup failed", err)
 	}
@@ -67,14 +67,14 @@ func passwordPolicyFallback(tenantID int64, reason string, err error) security.P
 // straight back to this password simply is not there, and nothing will ever
 // notice. Callers decide whether that is fatal for their flow — see
 // RecordPasswordHistoryBestEffort for the ones that have already committed.
-func RecordPasswordHistory(repo PasswordHistoryRecorder, userID int64, historyCount int, newHash string) error {
+func RecordPasswordHistory(ctx context.Context, repo PasswordHistoryRecorder, userID int64, historyCount int, newHash string) error {
 	if repo == nil || historyCount <= 0 {
 		return nil
 	}
-	if err := repo.AddEntry(context.TODO(), userID, newHash); err != nil {
+	if err := repo.AddEntry(ctx, userID, newHash); err != nil {
 		return fmt.Errorf("failed to record password history: %w", err)
 	}
-	if err := repo.PruneExcess(context.TODO(), userID, historyCount); err != nil {
+	if err := repo.PruneExcess(ctx, userID, historyCount); err != nil {
 		return fmt.Errorf("failed to prune password history: %w", err)
 	}
 	return nil

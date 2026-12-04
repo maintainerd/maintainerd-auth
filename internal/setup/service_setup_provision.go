@@ -68,7 +68,7 @@ type EnsureControlClientResponseDTO struct {
 // returned-exactly-once secret, replaying the request returns the same client
 // instead of stranding a live credential the caller never received.
 func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureControlClientRequestDTO) (*EnsureControlClientResponseDTO, error) {
-	if err := s.ensureSetupOpen(); err != nil {
+	if err := s.ensureSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.requireProvisioningDeps(); err != nil {
@@ -229,7 +229,7 @@ type EnsureResourceAPIResponseDTO struct {
 // permissions have to exist before a role can carry them — which is why this
 // runs inside the setup window rather than after it.
 func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResourceAPIRequestDTO) (*EnsureResourceAPIResponseDTO, error) {
-	if err := s.ensureSetupOpen(); err != nil {
+	if err := s.ensureSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.requireProvisioningDeps(); err != nil {
@@ -378,7 +378,7 @@ type EnsureRoleResponseDTO struct {
 // the grant and the thing being granted, so a typo would produce a role whose
 // permission no guard ever checks — access that looks configured and is not.
 func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO) (*EnsureRoleResponseDTO, error) {
-	if err := s.ensureSetupOpen(); err != nil {
+	if err := s.ensureSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.requireProvisioningDeps(); err != nil {
@@ -535,7 +535,7 @@ type EnsureConsoleClientResponseDTO struct {
 // bundle to every visitor and produce a client that is confidential in the
 // database and public in reality.
 func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsoleClientRequestDTO) (*EnsureConsoleClientResponseDTO, error) {
-	if err := s.ensureSetupOpen(); err != nil {
+	if err := s.ensureSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.requireProvisioningDeps(); err != nil {
@@ -950,12 +950,12 @@ func boolPtr(v bool) *bool { return &v }
 // later call rewrite the policy would make "re-run registration" a way to
 // escalate an already-registered principal without going through the reviewed
 // policy-management path.
-func (s *setupService) ensureControlPolicy(repo PolicyRepository, tenantID int64, policyName string, allowedActions []string) (*Policy, error) {
+func (s *setupService) ensureControlPolicy(ctx context.Context, repo PolicyRepository, tenantID int64, policyName string, allowedActions []string) (*Policy, error) {
 	name := strings.TrimSpace(policyName)
 	if name == "" {
 		name = DefaultControlPolicyName
 	}
-	existing, err := repo.FindByNameAndVersion(context.TODO(), name, "v1", tenantID)
+	existing, err := repo.FindByNameAndVersion(ctx, name, "v1", tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -975,7 +975,7 @@ func (s *setupService) ensureControlPolicy(repo PolicyRepository, tenantID int64
 		return nil, apperror.NewInternal("encode control policy document", err)
 	}
 
-	return repo.Create(context.TODO(), &Policy{
+	return repo.Create(ctx, &Policy{
 		PolicyUUID:  uuid.New(),
 		TenantID:    tenantID,
 		Name:        name,

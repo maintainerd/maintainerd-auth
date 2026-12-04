@@ -32,7 +32,7 @@ func TestSecuritySettingService_UpdateConfig_LocksBeforeRead(t *testing.T) {
 	assert.Equal(t, []string{"lock", "find"}, repo.calls[:2])
 }
 
-// DAT-017: ” is not a valid inet, so an update without a client IP failed its
+// DAT-017: '' is not a valid inet, so an update without a client IP failed its
 // audit insert and rolled the settings change back. Absent values are NULL.
 func TestSecuritySettingService_UpdateConfig_AuditStoresNullForMissingClientInfo(t *testing.T) {
 	db, mock := newMockGormDB(t)

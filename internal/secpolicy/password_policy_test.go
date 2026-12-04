@@ -30,7 +30,7 @@ func (m *mockPasswordHistoryRecorder) PruneExcess(_ context.Context, userID int6
 
 func TestLoadPasswordPolicy(t *testing.T) {
 	t.Run("nil repo returns default", func(t *testing.T) {
-		policy := LoadPasswordPolicy(nil, 1)
+		policy := LoadPasswordPolicy(context.Background(), nil, 1)
 		assert.Equal(t, 12, policy.MinLength)
 		assert.False(t, policy.RequireUpper)
 		assert.Equal(t, 5, policy.HistoryCount)
@@ -42,7 +42,7 @@ func TestLoadPasswordPolicy(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		policy := LoadPasswordPolicy(repo, 1)
+		policy := LoadPasswordPolicy(context.Background(), repo, 1)
 		assert.Equal(t, 12, policy.MinLength)
 	})
 
@@ -52,7 +52,7 @@ func TestLoadPasswordPolicy(t *testing.T) {
 				return nil, nil
 			},
 		}
-		policy := LoadPasswordPolicy(repo, 1)
+		policy := LoadPasswordPolicy(context.Background(), repo, 1)
 		assert.Equal(t, 12, policy.MinLength)
 	})
 
@@ -64,7 +64,7 @@ func TestLoadPasswordPolicy(t *testing.T) {
 				}, nil
 			},
 		}
-		policy := LoadPasswordPolicy(repo, 1)
+		policy := LoadPasswordPolicy(context.Background(), repo, 1)
 		assert.Equal(t, 16, policy.MinLength)
 	})
 
@@ -76,14 +76,14 @@ func TestLoadPasswordPolicy(t *testing.T) {
 				}, nil
 			},
 		}
-		policy := LoadPasswordPolicy(repo, 1)
+		policy := LoadPasswordPolicy(context.Background(), repo, 1)
 		assert.Equal(t, 12, policy.MinLength)
 	})
 }
 
 func TestRecordPasswordHistory(t *testing.T) {
 	t.Run("nil repo is no-op", func(t *testing.T) {
-		_ = RecordPasswordHistory(nil, 1, 5, "hash")
+		_ = RecordPasswordHistory(context.Background(), nil, 1, 5, "hash")
 	})
 
 	t.Run("historyCount <= 0 is no-op", func(t *testing.T) {
@@ -93,7 +93,7 @@ func TestRecordPasswordHistory(t *testing.T) {
 				return nil
 			},
 		}
-		_ = RecordPasswordHistory(recorder, 1, 0, "hash")
+		_ = RecordPasswordHistory(context.Background(), recorder, 1, 0, "hash")
 	})
 
 	t.Run("negative historyCount is no-op", func(t *testing.T) {
@@ -103,7 +103,7 @@ func TestRecordPasswordHistory(t *testing.T) {
 				return nil
 			},
 		}
-		_ = RecordPasswordHistory(recorder, 1, -1, "hash")
+		_ = RecordPasswordHistory(context.Background(), recorder, 1, -1, "hash")
 	})
 
 	t.Run("success calls add and prune", func(t *testing.T) {
@@ -123,7 +123,7 @@ func TestRecordPasswordHistory(t *testing.T) {
 				return nil
 			},
 		}
-		_ = RecordPasswordHistory(recorder, 1, 5, "hash")
+		_ = RecordPasswordHistory(context.Background(), recorder, 1, 5, "hash")
 		assert.True(t, addCalled)
 		assert.True(t, pruneCalled)
 	})
@@ -143,7 +143,7 @@ func TestRecordPasswordHistory(t *testing.T) {
 				return nil
 			},
 		}
-		err := RecordPasswordHistory(recorder, 1, 5, "hash")
+		err := RecordPasswordHistory(context.Background(), recorder, 1, 5, "hash")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to record password history")
 		assert.False(t, pruneCalled)
@@ -158,7 +158,7 @@ func TestRecordPasswordHistory(t *testing.T) {
 				return errors.New("prune error")
 			},
 		}
-		err := RecordPasswordHistory(recorder, 1, 5, "hash")
+		err := RecordPasswordHistory(context.Background(), recorder, 1, 5, "hash")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to prune password history")
 	})

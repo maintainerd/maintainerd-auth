@@ -24,12 +24,12 @@ func (a sessionRevokerAdapter) WithTx(tx *gorm.DB) user.SessionRevoker {
 	return sessionRevokerAdapter{sessions: a.sessions.WithTx(tx)}
 }
 
-func (a sessionRevokerAdapter) RevokeAllByUserID(userID int64, reason string) error {
-	return a.sessions.RevokeAllByUserID(context.TODO(), userID, reason)
+func (a sessionRevokerAdapter) RevokeAllByUserID(ctx context.Context, userID int64, reason string) error {
+	return a.sessions.RevokeAllByUserID(ctx, userID, reason)
 }
 
-func (a sessionRevokerAdapter) RevokeAllExceptUUID(userID int64, keepSessionUUID uuid.UUID, reason string) error {
-	return a.sessions.RevokeAllExceptUUID(context.TODO(), userID, keepSessionUUID, reason)
+func (a sessionRevokerAdapter) RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error {
+	return a.sessions.RevokeAllExceptUUID(ctx, userID, keepSessionUUID, reason)
 }
 
 // recoveryLoginAdapter satisfies user.RecoveryLoginIssuer over authn's login

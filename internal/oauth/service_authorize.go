@@ -261,7 +261,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 		attribute.Int64("user.id", userID),
 	)
 
-	client, err := s.resolveAuthorizeClient(req)
+	client, err := s.resolveAuthorizeClient(ctx, req)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "client lookup failed")
@@ -301,7 +301,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	}
 	redirectValid = true
 
-	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(s.securitySettingRepo, client).RequirePKCE); oerr != nil {
+	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(ctx, s.securitySettingRepo, client).RequirePKCE); oerr != nil {
 		span.SetStatus(codes.Error, "pkce invalid")
 		return nil, oerr
 	}
@@ -309,7 +309,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	// Enforce MFA / step-up requirement. When the tenant enforces MFA
 	// (RequiredACR = "2") or the client overrides require step-up, the
 	// user must present a fresh acr=2 token to proceed.
-	sessionPolicy := oauthEffectiveSessionPolicy(s.securitySettingRepo, client)
+	sessionPolicy := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client)
 	if sessionPolicy.RequiredACR == "2" {
 		claims := middleware.JWTClaimsFromContext(ctx)
 		if claims == nil || claims.ACR != "2" {
@@ -320,7 +320,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 				StatusCode:  http.StatusForbidden,
 			}
 		}
-		mfaPolicy := secpolicy.LoadMFAPolicy(s.securitySettingRepo, client.TenantID)
+		mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, client.TenantID)
 		// Freshness is when the factor was proven (auth_time), never iat: a
 		// refreshed token has a new iat and would make an old MFA look fresh
 		// (AUN-021). No auth_time fails closed. The hosted login answers this
@@ -373,7 +373,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	}
 
 	// Check if user has already consented to the requested scopes for this client.
-	needsConsent, err := s.needsConsent(client, userID, req.Scope)
+	needsConsent, err := s.needsConsent(ctx, client, userID, req.Scope)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "consent check failed")
@@ -553,7 +553,7 @@ func (s *oauthAuthorizeService) PrepareAuthorize(ctx context.Context, req OAuthA
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", req.ClientID))
 
-	client, err := s.resolveAuthorizeClient(req)
+	client, err := s.resolveAuthorizeClient(ctx, req)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "client lookup failed")
@@ -619,9 +619,9 @@ func (s *oauthAuthorizeService) validateRegistrationFlowForAuthorize(clientID, t
 	return flow.RegistrationFlowID, nil
 }
 
-func (s *oauthAuthorizeService) resolveAuthorizeClient(req OAuthAuthorizeRequestDTO) (*Client, error) {
+func (s *oauthAuthorizeService) resolveAuthorizeClient(ctx context.Context, req OAuthAuthorizeRequestDTO) (*Client, error) {
 	if req.ClientID != "" {
-		client, err := s.clientRepo.FindByClientIDAndIdentityProvider(context.TODO(), req.ClientID, "")
+		client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, req.ClientID, "")
 		if err != nil || client != nil {
 			if client != nil && client.IsSystem && !isPublicOAuthSystemClientAllowed(client) {
 				return nil, nil
@@ -629,7 +629,7 @@ func (s *oauthAuthorizeService) resolveAuthorizeClient(req OAuthAuthorizeRequest
 			return client, err
 		}
 
-		client, err = s.clientRepo.FindByIdentifier(context.TODO(), req.ClientID)
+		client, err = s.clientRepo.FindByIdentifier(ctx, req.ClientID)
 		if err != nil || client == nil {
 			return client, err
 		}
@@ -901,12 +901,12 @@ func (s *oauthAuthorizeService) validateRedirectURI(client *Client, redirectURI 
 // needsConsent determines whether the user needs to provide consent for the
 // requested scopes. Consent is not required if the client has require_consent
 // set to false or if the user has already consented to all requested scopes.
-func (s *oauthAuthorizeService) needsConsent(client *Client, userID int64, requestedScope string) (bool, error) {
+func (s *oauthAuthorizeService) needsConsent(ctx context.Context, client *Client, userID int64, requestedScope string) (bool, error) {
 	if !client.RequireConsent {
 		return false, nil
 	}
 
-	grant, err := s.consentGrantRepo.FindByUserAndClient(context.TODO(), userID, client.ClientID)
+	grant, err := s.consentGrantRepo.FindByUserAndClient(ctx, userID, client.ClientID)
 	if err != nil {
 		return false, err
 	}
@@ -1126,7 +1126,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 	ctx, span := tracer.Start(ctx, "oauth_authorize.prepare_authorize_signup")
 	defer span.End()
 
-	client, err := s.resolveAuthorizeClient(req)
+	client, err := s.resolveAuthorizeClient(ctx, req)
 	if err != nil {
 		span.RecordError(err)
 		return "", "", apperror.NewOAuthServerError("an unexpected error occurred")

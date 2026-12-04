@@ -256,7 +256,7 @@ func TestSigningKeySet_SharedAcrossReplicasAndRestarts(t *testing.T) {
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{rotated, env}}
 		envToken := mintTestAccessToken(t) // signed by the env key before the "restart"
 
-		require.NoError(t, registerEnvSigningKey(repo))
+		require.NoError(t, registerEnvSigningKey(ctx, repo))
 		require.NoError(t, syncSigningKeys(ctx, repo))
 
 		assert.Empty(t, repo.created, "an already registered env key is not registered twice")
@@ -298,13 +298,13 @@ func TestSigningKeySet_SharedAcrossReplicasAndRestarts(t *testing.T) {
 	t.Run("JWT_KEY_ID naming a different key fails startup", func(t *testing.T) {
 		envKeyRow(t, nowForTest())
 		other, _ := signingKeyRow(t, "maintainerd-auth-key-1", nowForTest())
-		require.Error(t, registerEnvSigningKey(&fakeSigningKeyRepo{keys: []SigningKey{other}}))
+		require.Error(t, registerEnvSigningKey(ctx, &fakeSigningKeyRepo{keys: []SigningKey{other}}))
 	})
 
 	t.Run("the env key is registered with its public key only", func(t *testing.T) {
 		envKeyRow(t, nowForTest())
 		repo := &fakeSigningKeyRepo{}
-		require.NoError(t, registerEnvSigningKey(repo))
+		require.NoError(t, registerEnvSigningKey(ctx, repo))
 		require.Len(t, repo.created, 1)
 		assert.Equal(t, jwt.EnvKeyID(), repo.created[0].KID)
 		assert.Empty(t, repo.created[0].PrivateKeyEncrypted)

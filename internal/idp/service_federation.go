@@ -493,7 +493,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 		return nil
 	})
 	if errors.Is(err, errIdentityCreatedConcurrently) {
-		user, _, err = s.resolveExistingUserIdentity(idp, externalSub, false)
+		user, _, err = s.resolveExistingUserIdentity(ctx, idp, externalSub, false)
 	}
 	if collisionErr := s.handleEmailCollision(ctx, err); collisionErr != nil {
 		return nil, collisionErr
@@ -770,14 +770,14 @@ func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, id
 	if target == nil {
 		return apperror.NewNotFound("identity not found")
 	}
-	isBuiltin, err := s.isSystemBuiltinIdentity(target)
+	isBuiltin, err := s.isSystemBuiltinIdentity(ctx, target)
 	if err != nil {
 		return err
 	}
 	if isBuiltin {
 		return apperror.NewValidation("the built-in identity cannot be unlinked")
 	}
-	if err := s.refuseLastSignInMethod(userID, identities, target); err != nil {
+	if err := s.refuseLastSignInMethod(ctx, userID, identities, target); err != nil {
 		return err
 	}
 
@@ -821,13 +821,13 @@ const errLastSignInMethod = "this is your only way to sign in: set a password (u
 // credential for them, so unlinking their only external identity left an
 // account nobody could sign in to. Another external identity or a password is
 // enough to proceed. Passkeys are MFA-only here, so they do not count.
-func (s *federationService) refuseLastSignInMethod(userID int64, identities []UserIdentity, target *UserIdentity) error {
+func (s *federationService) refuseLastSignInMethod(ctx context.Context, userID int64, identities []UserIdentity, target *UserIdentity) error {
 	for i := range identities {
 		other := &identities[i]
 		if other.UserIdentityID == target.UserIdentityID {
 			continue
 		}
-		builtin, err := s.isSystemBuiltinIdentity(other)
+		builtin, err := s.isSystemBuiltinIdentity(ctx, other)
 		if err != nil {
 			return err
 		}
@@ -835,7 +835,7 @@ func (s *federationService) refuseLastSignInMethod(userID int64, identities []Us
 			return nil
 		}
 	}
-	user, err := s.userRepo.FindByID(context.TODO(), userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return apperror.NewInternal("user lookup failed", err)
 	}
@@ -885,7 +885,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 	if targetIdentity.TenantID != tenantID {
 		return apperror.NewNotFound("identity not found")
 	}
-	isBuiltin, err := s.isSystemBuiltinIdentity(targetIdentity)
+	isBuiltin, err := s.isSystemBuiltinIdentity(ctx, targetIdentity)
 	if err != nil {
 		return err
 	}
@@ -1273,7 +1273,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 	// Without the MFA step, refuse before the upstream exchange, so no account
 	// is provisioned for a sign-in that cannot complete.
 	if !mfaPending {
-		if err := s.refuseWhenMFAEnforced(idp.TenantID); err != nil {
+		if err := s.refuseWhenMFAEnforced(ctx, idp.TenantID); err != nil {
 			return nil, err
 		}
 	}
@@ -1318,7 +1318,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 		return nil
 	})
 	if errors.Is(err, errIdentityCreatedConcurrently) {
-		user, identitySub, err = s.resolveExistingUserIdentity(idp, externalSub, false)
+		user, identitySub, err = s.resolveExistingUserIdentity(ctx, idp, externalSub, false)
 	}
 	var collision *errEmailCollision
 	if errors.As(err, &collision) {
@@ -1636,7 +1636,7 @@ func (s *federationService) provisionUser(
 		// self-signup — otherwise these controls are trivially bypassed by
 		// logging in through any enabled social IdP. Existing-user federated
 		// LOGIN (handled above) is unaffected; only the CREATE is gated.
-		regPolicy := secpolicy.LoadRegistrationPolicy(s.securitySettingRepo, idp.TenantID)
+		regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, idp.TenantID)
 		if regPolicy != nil {
 			// blocked_email_domains is a hard org policy ("this org will never
 			// hold an identity at these domains") and must hold regardless of the
@@ -1659,7 +1659,7 @@ func (s *federationService) provisionUser(
 		// explicitly — otherwise the insert writes a zero UUID / empty status /
 		// NULL metadata and fails the metadata NOT NULL constraint. A user vouched
 		// for by a configured, admin-enabled IdP is provisioned active.
-		username, err := availableUsername(txUserRepo, deriveUsername(meta, email), idp.TenantID)
+		username, err := availableUsername(ctx, txUserRepo, deriveUsername(meta, email), idp.TenantID)
 		if err != nil {
 			return nil, false, err
 		}
@@ -1706,7 +1706,7 @@ func (s *federationService) provisionUser(
 		isNew = true
 
 		// Assign default role if available.
-		if defaultRole, _ := s.findDefaultRole(s.roleRepo.WithTx(tx), idp.TenantID); defaultRole != nil {
+		if defaultRole, _ := s.findDefaultRole(ctx, s.roleRepo.WithTx(tx), idp.TenantID); defaultRole != nil {
 			if err := tx.Create(&UserRole{UserRoleUUID: uuid.New(), UserID: user.UserID, RoleID: defaultRole.RoleID}).Error; err != nil {
 				return nil, false, apperror.NewInternal("failed to assign default role", err)
 			}
@@ -1797,15 +1797,15 @@ func (s *federationService) provisionUser(
 // useSystemIdentity is true the returned sub is that of the user's built-in
 // system identity (resolved via the tenant's system IdP id); otherwise it is the
 // external identity's own sub.
-func (s *federationService) resolveExistingUserIdentity(idp *IdentityProvider, externalSub string, useSystemIdentity bool) (*User, string, error) {
-	existing, err := s.userIdentityRepo.FindByIdentityProviderAndSub(context.TODO(), idp.TenantID, idp.IdentityProviderID, externalSub)
+func (s *federationService) resolveExistingUserIdentity(ctx context.Context, idp *IdentityProvider, externalSub string, useSystemIdentity bool) (*User, string, error) {
+	existing, err := s.userIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 	if err != nil {
 		return nil, "", apperror.NewInternal("identity lookup failed", err)
 	}
 	if existing == nil {
 		return nil, "", apperror.NewUnauthorized("unable to resolve provider identity")
 	}
-	user, err := s.userRepo.FindByID(context.TODO(), existing.UserID)
+	user, err := s.userRepo.FindByID(ctx, existing.UserID)
 	if err != nil || user == nil {
 		return nil, "", apperror.NewInternal("user lookup failed", err)
 	}
@@ -1815,11 +1815,11 @@ func (s *federationService) resolveExistingUserIdentity(idp *IdentityProvider, e
 	if !useSystemIdentity {
 		return user, existing.Sub, nil
 	}
-	systemIDPID, err := s.systemIdentityProviderID(idp.TenantID)
+	systemIDPID, err := s.systemIdentityProviderID(ctx, idp.TenantID)
 	if err != nil {
 		return nil, "", err
 	}
-	identity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(context.TODO(), user.UserID, systemIDPID)
+	identity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, systemIDPID)
 	if err != nil || identity == nil {
 		return nil, "", apperror.NewInternal("identity resolution failed", err)
 	}
@@ -1841,8 +1841,8 @@ func assertUserCanAuthenticate(user *User) error {
 // built-in system IdP. Built-in identity lookups key off this id rather than the
 // "maintainerd" provider string so they never collide with an external
 // (enterprise) maintainerd IdP federated into the same tenant.
-func (s *federationService) systemIdentityProviderID(tenantID int64) (int64, error) {
-	systemIDP, err := s.idpRepo.FindSystemByTenantID(context.TODO(), tenantID)
+func (s *federationService) systemIdentityProviderID(ctx context.Context, tenantID int64) (int64, error) {
+	systemIDP, err := s.idpRepo.FindSystemByTenantID(ctx, tenantID)
 	if err != nil {
 		return 0, apperror.NewInternal("system identity provider lookup failed", err)
 	}
@@ -1858,7 +1858,7 @@ func (s *federationService) systemIdentityProviderID(tenantID int64) (int64, err
 // an external federated "maintainerd" identity is correctly treated as
 // unlinkable. IdentityProviderID is NOT NULL (migration 030), so the provider
 // is always known and the comparison is exact — no provider-name guessing.
-func (s *federationService) isSystemBuiltinIdentity(identity *UserIdentity) (bool, error) {
+func (s *federationService) isSystemBuiltinIdentity(ctx context.Context, identity *UserIdentity) (bool, error) {
 	if identity == nil {
 		return false, nil
 	}
@@ -1868,7 +1868,7 @@ func (s *federationService) isSystemBuiltinIdentity(identity *UserIdentity) (boo
 		// unlink their only means of signing in.
 		return identity.Provider == shared.ProviderMaintainerd, nil
 	}
-	systemIDP, err := s.idpRepo.FindSystemByTenantID(context.TODO(), identity.TenantID)
+	systemIDP, err := s.idpRepo.FindSystemByTenantID(ctx, identity.TenantID)
 	if err != nil {
 		return false, apperror.NewInternal("system identity provider lookup failed", err)
 	}
@@ -1890,7 +1890,7 @@ func (s *federationService) createBrokerSession(ctx context.Context, user *User,
 	if client != nil {
 		clientTenantID = client.TenantID
 	}
-	policy := s.resolveFederationSessionPolicy(client)
+	policy := s.resolveFederationSessionPolicy(ctx, client)
 	if svc, ok := s.sessionService.(policyAwareSessionService); ok {
 		if err := svc.EnforceConcurrentLimitWithPolicy(ctx, user.UserUUID, user.UserID, policy); err != nil {
 			return "", apperror.NewInternal("session limit enforcement failed", err)
@@ -1927,8 +1927,8 @@ func (s *federationService) refreshMetadata(tx *gorm.DB, identity *UserIdentity,
 // acr=1 session with no second factor, so letting it through bypassed the
 // tenant's MFA requirement that password, magic-link and SMS login all honour
 // (OAU-006). Tenants without enforced MFA are unaffected.
-func (s *federationService) refuseWhenMFAEnforced(tenantID int64) error {
-	if s.resolveFederationSessionPolicy(&Client{TenantID: tenantID}).RequiredACR == "2" {
+func (s *federationService) refuseWhenMFAEnforced(ctx context.Context, tenantID int64) error {
+	if s.resolveFederationSessionPolicy(ctx, &Client{TenantID: tenantID}).RequiredACR == "2" {
 		return apperror.NewUnauthorized("this organization requires multi-factor authentication, which external sign-in cannot provide")
 	}
 	return nil
@@ -1944,8 +1944,8 @@ var federatedAMR = []string{"federated"}
 // first identity whose provider is enabled on the client. Each entry point used
 // to pick its own identity row, so SAML and oauth2-callback minted the upstream
 // NameID / provider user id as `sub` (IDP-014).
-func (s *federationService) federationSub(userID, clientID int64) (string, error) {
-	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(context.TODO(), userID, clientID)
+func (s *federationService) federationSub(ctx context.Context, userID, clientID int64) (string, error) {
+	identity, err := s.userIdentityRepo.FindByUserIDAndClientReachable(ctx, userID, clientID)
 	if err != nil {
 		return "", apperror.NewInternal("identity resolution failed", err)
 	}
@@ -1977,10 +1977,10 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 	if client != nil {
 		genClientTenantID = client.TenantID
 	}
-	if err := s.refuseWhenMFAEnforced(genClientTenantID); err != nil {
+	if err := s.refuseWhenMFAEnforced(ctx, genClientTenantID); err != nil {
 		return nil, err
 	}
-	sub, err := s.federationSub(user.UserID, client.ClientID)
+	sub, err := s.federationSub(ctx, user.UserID, client.ClientID)
 	if err != nil {
 		return nil, err
 	}
@@ -1988,7 +1988,7 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 	if err != nil {
 		return nil, err
 	}
-	policy := s.resolveFederationSessionPolicy(client)
+	policy := s.resolveFederationSessionPolicy(ctx, client)
 	if s.sessionService != nil {
 		if svc, ok := s.sessionService.(policyAwareSessionService); ok {
 			if err := svc.EnforceConcurrentLimitWithPolicy(ctx, user.UserUUID, user.UserID, policy); err != nil {
@@ -2109,12 +2109,12 @@ func federationTokenRealm(client *Client) string {
 	return jwtlib.TokenRealm(name, client.TenantID)
 }
 
-func (s *federationService) resolveFederationSessionPolicy(client *Client) secpolicy.EffectiveSessionPolicy {
+func (s *federationService) resolveFederationSessionPolicy(ctx context.Context, client *Client) secpolicy.EffectiveSessionPolicy {
 	if s.securitySettingRepo == nil || client == nil || client.TenantID <= 0 {
 		policy, _ := secpolicy.ResolveEffectiveSessionPolicy(nil, nil, secpolicy.SecuritySettingClientOverrides{})
 		return policy
 	}
-	ss, err := s.securitySettingRepo.FindByTenantID(context.TODO(), client.TenantID)
+	ss, err := s.securitySettingRepo.FindByTenantID(ctx, client.TenantID)
 	if err != nil || ss == nil {
 		policy, _ := secpolicy.ResolveEffectiveSessionPolicy(nil, nil, secpolicy.SecuritySettingClientOverrides{})
 		return policy
@@ -2146,9 +2146,9 @@ type policyAwareSessionService interface {
 
 // findDefaultRole mirrors the logic in registerService to locate the tenant's
 // default role without requiring a separate repository method.
-func (s *federationService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (*Role, error) {
+func (s *federationService) findDefaultRole(ctx context.Context, roleRepo RoleRepository, tenantID int64) (*Role, error) {
 	isDefault := true
-	result, err := roleRepo.FindPaginated(context.TODO(), RoleRepositoryGetFilter{
+	result, err := roleRepo.FindPaginated(ctx, RoleRepositoryGetFilter{
 		IsDefault: &isDefault,
 		TenantID:  tenantID,
 		Page:      1,
@@ -2157,7 +2157,7 @@ func (s *federationService) findDefaultRole(roleRepo RoleRepository, tenantID in
 	if err == nil && len(result.Data) > 0 {
 		return &result.Data[0], nil
 	}
-	return roleRepo.FindByNameAndTenantID(context.TODO(), shared.RoleRegistered, tenantID)
+	return roleRepo.FindByNameAndTenantID(ctx, shared.RoleRegistered, tenantID)
 }
 
 // Pure helpers
@@ -2295,10 +2295,10 @@ func randomUsername() string { return "user_" + uuid.New().String()[:8] }
 // availableUsername returns base, or base with a short random suffix when it is
 // taken, so two "John Smith"s can both be provisioned. Checked before the insert
 // because a failed insert aborts the surrounding transaction.
-func availableUsername(repo UserRepository, base string, tenantID int64) (string, error) {
+func availableUsername(ctx context.Context, repo UserRepository, base string, tenantID int64) (string, error) {
 	candidate := base
 	for range 5 {
-		taken, err := repo.FindByUsernameAndTenantID(context.TODO(), candidate, tenantID)
+		taken, err := repo.FindByUsernameAndTenantID(ctx, candidate, tenantID)
 		if err != nil {
 			return "", apperror.NewInternal("username lookup failed", err)
 		}

@@ -157,7 +157,7 @@ func (h *UserConsentHandler) GetUserConsents(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Tenant isolation: another tenant's user reads as not found.
-	u, ok := findTenantUser(h.userRepo, userUUID, tenant.TenantID)
+	u, ok := findTenantUser(r.Context(), h.userRepo, userUUID, tenant.TenantID)
 	if !ok {
 		resp.Error(w, http.StatusNotFound, "User not found")
 		return
@@ -209,7 +209,7 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 	}
 
 	// Tenant isolation: another tenant's user reads as not found.
-	u, ok := findTenantUser(h.userRepo, userUUID, tenant.TenantID)
+	u, ok := findTenantUser(r.Context(), h.userRepo, userUUID, tenant.TenantID)
 	if !ok {
 		resp.Error(w, http.StatusNotFound, "User not found")
 		return

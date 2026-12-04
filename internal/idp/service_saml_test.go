@@ -96,23 +96,23 @@ func TestValidateSAMLRedirectURI(t *testing.T) {
 	}
 
 	t.Run("matching registered redirect uri is allowed", func(t *testing.T) {
-		err := newSvc().validateSAMLRedirectURI(5, "https://app.example.com/callback")
+		err := newSvc().validateSAMLRedirectURI(context.Background(), 5, "https://app.example.com/callback")
 		require.NoError(t, err)
 	})
 
 	t.Run("unregistered redirect uri is rejected", func(t *testing.T) {
-		err := newSvc().validateSAMLRedirectURI(5, "https://evil.example.com/steal")
+		err := newSvc().validateSAMLRedirectURI(context.Background(), 5, "https://evil.example.com/steal")
 		require.Error(t, err)
 	})
 
 	t.Run("non-redirect-type uri does not count as a match", func(t *testing.T) {
 		// The logout_uri is registered but not as a redirect_uri, so it must not match.
-		err := newSvc().validateSAMLRedirectURI(5, "https://app.example.com/other")
+		err := newSvc().validateSAMLRedirectURI(context.Background(), 5, "https://app.example.com/other")
 		require.Error(t, err)
 	})
 
 	t.Run("dangerous scheme is rejected", func(t *testing.T) {
-		err := newSvc().validateSAMLRedirectURI(5, "javascript:alert(1)")
+		err := newSvc().validateSAMLRedirectURI(context.Background(), 5, "javascript:alert(1)")
 		require.Error(t, err)
 	})
 
@@ -122,7 +122,7 @@ func TestValidateSAMLRedirectURI(t *testing.T) {
 				findRedirectURIsFn: func(int64) ([]ClientURI, error) { return nil, nil },
 			},
 		}
-		err := svc.validateSAMLRedirectURI(5, "https://app.example.com/callback")
+		err := svc.validateSAMLRedirectURI(context.Background(), 5, "https://app.example.com/callback")
 		require.Error(t, err)
 	})
 }

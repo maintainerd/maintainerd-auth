@@ -297,7 +297,7 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 		return nil, err
 	}
 
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		if err != nil {
 			span.RecordError(err)
@@ -411,7 +411,7 @@ func (s *tenantMemberService) ListByTenant(ctx context.Context, filter TenantMem
 		dr := toTenantMemberServiceDataResult(&tu)
 
 		// Fetch user information
-		user, err := s.userRepo.FindByID(tu.UserID)
+		user, err := s.userRepo.FindByID(ctx, tu.UserID)
 		if err == nil && user != nil {
 			dr.User = user
 		}
@@ -514,7 +514,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			if err := refuseSystemTenantChange(tenantRecord, "transfer ownership of"); err != nil {
 				return err
 			}
-			ownerUser, uErr := s.userRepo.FindByID(tu.UserID)
+			ownerUser, uErr := s.userRepo.FindByID(ctx, tu.UserID)
 			if uErr != nil || ownerUser == nil {
 				return apperror.NewInternal("failed to resolve user for ownership transfer", uErr)
 			}
@@ -578,7 +578,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 		err = s.invalidateAccess(ctx, affected...)
 	}
 	if err == nil && previousOwner != 0 && s.notify != nil {
-		if prev, uErr := s.userRepo.FindByID(previousOwner); uErr == nil && prev != nil {
+		if prev, uErr := s.userRepo.FindByID(ctx, previousOwner); uErr == nil && prev != nil {
 			s.notify(ctx, tenantID, prev.Email, NoticeOwnershipReassigned)
 		}
 	}
@@ -591,7 +591,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 	result := toTenantMemberServiceDataResult(updated)
 
 	// Fetch and populate user information
-	user, err := s.userRepo.FindByID(updated.UserID)
+	user, err := s.userRepo.FindByID(ctx, updated.UserID)
 	if err == nil && user != nil {
 		result.User = user
 	}
@@ -666,8 +666,8 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 	return nil
 }
 
-func (s *tenantMemberService) ResolveUserID(_ context.Context, userUUID uuid.UUID) (int64, error) {
-	user, err := s.userRepo.FindByUUID(userUUID)
+func (s *tenantMemberService) ResolveUserID(ctx context.Context, userUUID uuid.UUID) (int64, error) {
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil {
 		return 0, err
 	}

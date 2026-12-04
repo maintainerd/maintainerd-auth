@@ -12,12 +12,12 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 )
 
-func oauthEffectiveSessionPolicy(repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveSessionPolicy {
+func oauthEffectiveSessionPolicy(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveSessionPolicy {
 	var sessionConfig map[string]any
 	var mfaConfig map[string]any
 
 	if repo != nil && client != nil && client.TenantID > 0 {
-		if setting, err := repo.FindByTenantID(context.TODO(), client.TenantID); err == nil && setting != nil {
+		if setting, err := repo.FindByTenantID(ctx, client.TenantID); err == nil && setting != nil {
 			sessionConfig = jsonutil.JSONToMap(setting.SessionConfig)
 			mfaConfig = jsonutil.JSONToMap(setting.MFAConfig)
 		}
@@ -31,11 +31,11 @@ func oauthEffectiveSessionPolicy(repo secpolicy.SecuritySettingRepository, clien
 	return policy
 }
 
-func oauthEffectiveTokenPolicy(repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveTokenPolicy {
+func oauthEffectiveTokenPolicy(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client) secpolicy.EffectiveTokenPolicy {
 	var tokenConfig map[string]any
 
 	if repo != nil && client != nil && client.TenantID > 0 {
-		if setting, err := repo.FindByTenantID(context.TODO(), client.TenantID); err == nil && setting != nil {
+		if setting, err := repo.FindByTenantID(ctx, client.TenantID); err == nil && setting != nil {
 			tokenConfig = jsonutil.JSONToMap(setting.TokenConfig)
 		}
 	}
@@ -88,10 +88,10 @@ func isPublicOAuthClient(client *Client) bool {
 // never act as the user's hosted login session (OAU-001).
 // userRoles are the user's role names for the `roles` claim; nil when there is
 // no user (client_credentials) or none is loaded.
-func oauthAccessTokenOptions(repo secpolicy.SecuritySettingRepository, client *Client, userRoles []string) *jwt.AccessTokenOptions {
+func oauthAccessTokenOptions(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client, userRoles []string) *jwt.AccessTokenOptions {
 	opts := &jwt.AccessTokenOptions{ExtraClaims: map[string]any{middleware.OAuthIssuedClaim: true}}
-	sessionPolicy := oauthEffectiveSessionPolicy(repo, client)
-	tokenPolicy := oauthEffectiveTokenPolicy(repo, client)
+	sessionPolicy := oauthEffectiveSessionPolicy(ctx, repo, client)
+	tokenPolicy := oauthEffectiveTokenPolicy(ctx, repo, client)
 	if sessionPolicy.AccessTokenTTLSeconds > 0 {
 		opts.AccessTokenTTL = time.Duration(sessionPolicy.AccessTokenTTLSeconds) * time.Second
 	}
@@ -113,8 +113,8 @@ func oauthAccessTokenOptions(repo secpolicy.SecuritySettingRepository, client *C
 	return opts
 }
 
-func oauthAccessTokenExpiresIn(repo secpolicy.SecuritySettingRepository, client *Client) int64 {
-	policy := oauthEffectiveSessionPolicy(repo, client)
+func oauthAccessTokenExpiresIn(ctx context.Context, repo secpolicy.SecuritySettingRepository, client *Client) int64 {
+	policy := oauthEffectiveSessionPolicy(ctx, repo, client)
 	if policy.AccessTokenTTLSeconds > 0 {
 		return int64(policy.AccessTokenTTLSeconds)
 	}

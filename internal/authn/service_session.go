@@ -44,8 +44,8 @@ type SessionService interface {
 // internal/oauth already imports internal/authn; importing back would be a
 // cycle. internal/app owns the adapter that binds this to the real repository.
 type RefreshTokenRevoker interface {
-	RevokeByUserID(userID int64) (int64, error)
-	RevokeBySession(sessionUUID uuid.UUID) (int64, error)
+	RevokeByUserID(ctx context.Context, userID int64) (int64, error)
+	RevokeBySession(ctx context.Context, sessionUUID uuid.UUID) (int64, error)
 }
 
 type sessionService struct {
@@ -108,7 +108,7 @@ func (s *sessionService) RevokeSession(ctx context.Context, userID int64, sessio
 	// Without this the session row went away but its refresh token stayed
 	// spendable, so the "logged out" browser could mint a fresh access token.
 	if s.refreshRevoker != nil {
-		if _, err := s.refreshRevoker.RevokeBySession(sessionUUID); err != nil {
+		if _, err := s.refreshRevoker.RevokeBySession(ctx, sessionUUID); err != nil {
 			// Best-effort: the session is already revoked, which is what ends
 			// the login. Do not fail an otherwise successful logout.
 			span.RecordError(err)
@@ -138,7 +138,7 @@ func (s *sessionService) RevokeAllSessions(ctx context.Context, userID int64, re
 	// user-initiated "everywhere" act or a credential change. An ordinary logout
 	// is per-session and must never reach here.
 	if s.refreshRevoker != nil {
-		if _, err := s.refreshRevoker.RevokeByUserID(userID); err != nil {
+		if _, err := s.refreshRevoker.RevokeByUserID(ctx, userID); err != nil {
 			// Best-effort: the session rows are already gone, which is the
 			// primary control. Surfacing this would fail a logout that mostly
 			// succeeded.

@@ -243,7 +243,7 @@ func TestFindTenantUser(t *testing.T) {
 		{"store error", func(any, ...string) (*User, error) { return nil, errors.New("db") }, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			u, ok := findTenantUser(&mockUserRepo{findByUUIDFn: tc.find}, uuid.NewString(), 1)
+			u, ok := findTenantUser(context.Background(), &mockUserRepo{findByUUIDFn: tc.find}, uuid.NewString(), 1)
 			assert.Equal(t, tc.want, ok)
 			assert.Equal(t, tc.want, u != nil)
 		})

@@ -32,7 +32,7 @@ func TestResolveClient_InternalTenantUsesAuthConsole(t *testing.T) {
 		},
 	}
 
-	client, err := resolveClient(repo, nil, &tenantIdentifier)
+	client, err := resolveClient(context.Background(), repo, nil, &tenantIdentifier)
 
 	require.NoError(t, err)
 	require.NotNil(t, client)

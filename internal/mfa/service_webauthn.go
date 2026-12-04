@@ -139,7 +139,7 @@ func (s *webAuthnService) BeginRegistration(ctx context.Context, userID int64) (
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	wu, err := s.loadWebAuthnUser(userID)
+	wu, err := s.loadWebAuthnUser(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -178,7 +178,7 @@ func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, 
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	wu, err := s.loadWebAuthnUser(userID)
+	wu, err := s.loadWebAuthnUser(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +273,7 @@ func (s *webAuthnService) BeginAuthentication(ctx context.Context, userID int64)
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	wu, err := s.loadWebAuthnUser(userID)
+	wu, err := s.loadWebAuthnUser(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +311,7 @@ func (s *webAuthnService) FinishAuthentication(ctx context.Context, userID int64
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	wu, err := s.loadWebAuthnUser(userID)
+	wu, err := s.loadWebAuthnUser(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -430,13 +430,13 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 // Internal helpers
 // ──────────────────────────────────────────────────────────────────────────────
 
-func (s *webAuthnService) loadWebAuthnUser(userID int64) (*webAuthnUser, error) {
-	user, err := s.userRepo.FindByID(context.TODO(), userID)
+func (s *webAuthnService) loadWebAuthnUser(ctx context.Context, userID int64) (*webAuthnUser, error) {
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user not found")
 	}
 
-	storedCreds, err := s.mfaWebAuthnCredRepo.FindByUserID(context.TODO(), userID)
+	storedCreds, err := s.mfaWebAuthnCredRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, apperror.NewInternal("credential lookup failed", err)
 	}

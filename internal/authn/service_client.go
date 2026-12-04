@@ -26,18 +26,18 @@ var ErrClientTenantMismatch = errors.New("client does not belong to tenant")
 //
 // HTTP handlers enforce the surface contract. This resolver retains the
 // default for trusted/internal callers that do not originate at those routes.
-func resolveClient(
+func resolveClient(ctx context.Context,
 	clientRepo ClientRepository,
 	clientID *string,
 	tenantID *string,
 ) (*Client, error) {
 	if clientID != nil && *clientID != "" {
-		return clientRepo.FindByIdentifier(context.TODO(), *clientID)
+		return clientRepo.FindByIdentifier(ctx, *clientID)
 	}
 	if tenantID != nil && *tenantID != "" {
-		return clientRepo.FindSystemByTenantIdentifierAndName(context.TODO(), *tenantID, shared.SystemClientNameAuthConsole)
+		return clientRepo.FindSystemByTenantIdentifierAndName(ctx, *tenantID, shared.SystemClientNameAuthConsole)
 	}
-	return clientRepo.FindSystem(context.TODO())
+	return clientRepo.FindSystem(ctx)
 }
 
 // resolvePublicClient resolves client context for the public identity surface.
@@ -146,7 +146,7 @@ func resolveClientForContext(
 	if publicAuthSurfaceFromContext(ctx) {
 		return resolvePublicClient(ctx, tenants, clientRepo, clientID, tenantID)
 	}
-	return resolveClient(clientRepo, clientID, tenantID)
+	return resolveClient(ctx, clientRepo, clientID, tenantID)
 }
 
 func stringPtrOrNil(s string) *string {

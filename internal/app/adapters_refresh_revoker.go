@@ -29,12 +29,12 @@ type refreshRevokerAdapter struct {
 	tokens oauth.OAuthRefreshTokenRepository
 }
 
-func (a refreshRevokerAdapter) RevokeByUserID(userID int64) (int64, error) {
-	return a.tokens.RevokeByUserID(context.TODO(), userID)
+func (a refreshRevokerAdapter) RevokeByUserID(ctx context.Context, userID int64) (int64, error) {
+	return a.tokens.RevokeByUserID(ctx, userID)
 }
 
-func (a refreshRevokerAdapter) RevokeBySession(sessionUUID uuid.UUID) (int64, error) {
-	return a.tokens.RevokeBySession(context.TODO(), sessionUUID)
+func (a refreshRevokerAdapter) RevokeBySession(ctx context.Context, sessionUUID uuid.UUID) (int64, error) {
+	return a.tokens.RevokeBySession(ctx, sessionUUID)
 }
 
 // WithTx lets a password change and its revocation commit or roll back

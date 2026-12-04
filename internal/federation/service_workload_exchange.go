@@ -253,7 +253,7 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 	}
 	scopeStr := strings.Join(grantedScopes, " ")
 
-	ttlSeconds := s.workloadTokenTTL(fed.TenantID, client, idToken.Expiry, time.Now())
+	ttlSeconds := s.workloadTokenTTL(ctx, fed.TenantID, client, idToken.Expiry, time.Now())
 	if ttlSeconds <= 0 {
 		return nil, apperror.NewOAuthInvalidGrant("subject_token has expired")
 	}
@@ -361,13 +361,13 @@ func (s *workloadIdentityFederationService) federationsForClient(feds []Workload
 // tenant's access-token policy (which the client's TTL may only shorten), never
 // beyond the subject token's remaining lifetime or the hard cap. A short-lived
 // CI token must not buy a long-lived platform token.
-func (s *workloadIdentityFederationService) workloadTokenTTL(tenantID int64, client *Client, subjectExpiry, now time.Time) int {
+func (s *workloadIdentityFederationService) workloadTokenTTL(ctx context.Context, tenantID int64, client *Client, subjectExpiry, now time.Time) int {
 	ttl := defaultWorkloadTokenTTLSeconds
 	if client.AccessTokenTTL != nil && *client.AccessTokenTTL > 0 {
 		ttl = *client.AccessTokenTTL
 	}
 	if s.lifetime != nil {
-		ttl = s.lifetime.AccessTokenTTLSeconds(tenantID, client.AccessTokenTTL)
+		ttl = s.lifetime.AccessTokenTTLSeconds(ctx, tenantID, client.AccessTokenTTL)
 	}
 	ttl = min(ttl, maxWorkloadTokenTTLSeconds)
 	if !subjectExpiry.IsZero() {

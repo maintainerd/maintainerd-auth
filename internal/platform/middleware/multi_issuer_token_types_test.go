@@ -21,11 +21,11 @@ import (
 // whether the federation path was reached and resolve to a principal if it is.
 func multiIssuerSpy(federated *bool) func(http.Handler) http.Handler {
 	return MultiIssuerAuthMiddleware(
-		func(string, []string) ([]FederatedIDPRecord, error) {
+		func(context.Context, string, []string) ([]FederatedIDPRecord, error) {
 			*federated = true
 			return []FederatedIDPRecord{{IdentityProviderID: 1, TenantID: 1, Status: "active", AllowTokenFederation: true}}, nil
 		},
-		func(int64) ([]FederatedAudienceRecord, error) {
+		func(context.Context, int64) ([]FederatedAudienceRecord, error) {
 			return []FederatedAudienceRecord{{Audience: "https://api"}}, nil
 		},
 		func(context.Context, string, int64, func(string) bool) (*FederatedPrincipal, error) {

@@ -156,8 +156,8 @@ func NewRegistrationFlowService(
 // in the target tenant. This is the defence-in-depth layer behind the
 // middleware-supplied tenant: the tenant in context proves the request was
 // routed for a tenant, not that this user belongs to it.
-func (s *registrationFlowService) loadActorForTenant(tx *gorm.DB, actorUserUUID uuid.UUID, tenantID int64) (*User, error) {
-	actorUser, err := s.userRepo.WithTx(tx).FindByUUID(context.TODO(), actorUserUUID, "UserIdentities.Tenant")
+func (s *registrationFlowService) loadActorForTenant(ctx context.Context, tx *gorm.DB, actorUserUUID uuid.UUID, tenantID int64) (*User, error) {
+	actorUser, err := s.userRepo.WithTx(tx).FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actorUser == nil {
 		return nil, apperror.NewNotFoundWithReason("actor user not found")
 	}
@@ -205,7 +205,7 @@ func assertFlowMutable(flow *RegistrationFlow, action string) error {
 //  4. the acting admin may only grant roles they themselves possess — without
 //     it, `registration-flow:update` would confer strictly more power than
 //     `user:invite`, which is the real escalation path.
-func (s *registrationFlowService) assertRolesGrantable(tx *gorm.DB, actorUser *User, roles []*Role) error {
+func (s *registrationFlowService) assertRolesGrantable(ctx context.Context, tx *gorm.DB, actorUser *User, roles []*Role) error {
 	txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 	txPermReader := s.rolePermissionReader.WithTx(tx)
 
@@ -228,7 +228,7 @@ func (s *registrationFlowService) assertRolesGrantable(tx *gorm.DB, actorUser *U
 			)
 		}
 
-		held, err := txUserRoleRepo.FindByUserIDAndRoleID(context.TODO(), actorUser.UserID, role.RoleID)
+		held, err := txUserRoleRepo.FindByUserIDAndRoleID(ctx, actorUser.UserID, role.RoleID)
 		if err != nil {
 			return err
 		}
@@ -241,11 +241,11 @@ func (s *registrationFlowService) assertRolesGrantable(tx *gorm.DB, actorUser *U
 
 // resolveGrantableRoles loads each role, asserts same-tenant ownership, and
 // applies the grantable cap.
-func (s *registrationFlowService) resolveGrantableRoles(tx *gorm.DB, actorUser *User, tenantID int64, roleUUIDs []uuid.UUID) ([]*Role, error) {
+func (s *registrationFlowService) resolveGrantableRoles(ctx context.Context, tx *gorm.DB, actorUser *User, tenantID int64, roleUUIDs []uuid.UUID) ([]*Role, error) {
 	txRoleRepo := s.roleRepo.WithTx(tx)
 	roles := make([]*Role, 0, len(roleUUIDs))
 	for _, ru := range roleUUIDs {
-		role, err := txRoleRepo.FindByUUID(context.TODO(), ru)
+		role, err := txRoleRepo.FindByUUID(ctx, ru)
 		if err != nil || role == nil {
 			return nil, apperror.NewNotFoundWithReason("role not found: " + ru.String())
 		}
@@ -254,7 +254,7 @@ func (s *registrationFlowService) resolveGrantableRoles(tx *gorm.DB, actorUser *
 		}
 		roles = append(roles, role)
 	}
-	if err := s.assertRolesGrantable(tx, actorUser, roles); err != nil {
+	if err := s.assertRolesGrantable(ctx, tx, actorUser, roles); err != nil {
 		return nil, err
 	}
 	return roles, nil
@@ -262,10 +262,10 @@ func (s *registrationFlowService) resolveGrantableRoles(tx *gorm.DB, actorUser *
 
 // syncRoles replaces the flow's role membership to exactly roleUUIDs (adds
 // missing, removes extra). Runs inside the supplied transaction.
-func (s *registrationFlowService) syncRoles(tx *gorm.DB, actorUser *User, registrationFlow *RegistrationFlow, roleUUIDs []uuid.UUID) error {
+func (s *registrationFlowService) syncRoles(ctx context.Context, tx *gorm.DB, actorUser *User, registrationFlow *RegistrationFlow, roleUUIDs []uuid.UUID) error {
 	txAFRRepo := s.registrationFlowRoleRepo.WithTx(tx)
 
-	roles, err := s.resolveGrantableRoles(tx, actorUser, registrationFlow.TenantID, roleUUIDs)
+	roles, err := s.resolveGrantableRoles(ctx, tx, actorUser, registrationFlow.TenantID, roleUUIDs)
 	if err != nil {
 		return err
 	}
@@ -275,7 +275,7 @@ func (s *registrationFlowService) syncRoles(tx *gorm.DB, actorUser *User, regist
 		desired[role.RoleID] = true
 	}
 
-	existing, err := txAFRRepo.FindByRegistrationFlowID(context.TODO(), registrationFlow.RegistrationFlowID)
+	existing, err := txAFRRepo.FindByRegistrationFlowID(ctx, registrationFlow.RegistrationFlowID)
 	if err != nil {
 		return err
 	}
@@ -283,14 +283,14 @@ func (s *registrationFlowService) syncRoles(tx *gorm.DB, actorUser *User, regist
 	for _, e := range existing {
 		existingSet[e.RoleID] = true
 		if !desired[e.RoleID] {
-			if err := txAFRRepo.DeleteByRegistrationFlowIDAndRoleID(context.TODO(), registrationFlow.RegistrationFlowID, e.RoleID); err != nil {
+			if err := txAFRRepo.DeleteByRegistrationFlowIDAndRoleID(ctx, registrationFlow.RegistrationFlowID, e.RoleID); err != nil {
 				return err
 			}
 		}
 	}
 	for _, role := range roles {
 		if !existingSet[role.RoleID] {
-			if _, err := txAFRRepo.Create(context.TODO(), &RegistrationFlowRole{RegistrationFlowID: registrationFlow.RegistrationFlowID, RoleID: role.RoleID}); err != nil {
+			if _, err := txAFRRepo.Create(ctx, &RegistrationFlowRole{RegistrationFlowID: registrationFlow.RegistrationFlowID, RoleID: role.RoleID}); err != nil {
 				return err
 			}
 		}
@@ -376,7 +376,7 @@ func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlo
 		txRegistrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
 
-		actorUser, err := s.loadActorForTenant(tx, in.ActorUserUUID, in.TenantID)
+		actorUser, err := s.loadActorForTenant(ctx, tx, in.ActorUserUUID, in.TenantID)
 		if err != nil {
 			return err
 		}
@@ -422,7 +422,7 @@ func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlo
 		}
 
 		if len(in.RoleUUIDs) > 0 {
-			if err := s.syncRoles(tx, actorUser, created, in.RoleUUIDs); err != nil {
+			if err := s.syncRoles(ctx, tx, actorUser, created, in.RoleUUIDs); err != nil {
 				return err
 			}
 		}
@@ -457,7 +457,7 @@ func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlo
 			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
 		}
 
-		actorUser, err := s.loadActorForTenant(tx, in.ActorUserUUID, in.TenantID)
+		actorUser, err := s.loadActorForTenant(ctx, tx, in.ActorUserUUID, in.TenantID)
 		if err != nil {
 			return err
 		}
@@ -503,7 +503,7 @@ func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlo
 
 		// nil = leave membership untouched; non-nil (incl. empty) = replace it.
 		if in.RoleUUIDs != nil {
-			if err := s.syncRoles(tx, actorUser, updated, in.RoleUUIDs); err != nil {
+			if err := s.syncRoles(ctx, tx, actorUser, updated, in.RoleUUIDs); err != nil {
 				return err
 			}
 		}
@@ -537,7 +537,7 @@ func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlo
 			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
 		}
 
-		actorUser, err := s.loadActorForTenant(tx, actorUserUUID, tenantID)
+		actorUser, err := s.loadActorForTenant(ctx, tx, actorUserUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -588,7 +588,7 @@ func (s *registrationFlowService) Delete(ctx context.Context, registrationFlowUU
 			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
 		}
 
-		if _, err := s.loadActorForTenant(tx, actorUserUUID, tenantID); err != nil {
+		if _, err := s.loadActorForTenant(ctx, tx, actorUserUUID, tenantID); err != nil {
 			return err
 		}
 
@@ -696,7 +696,7 @@ func (s *registrationFlowService) AssignRoles(ctx context.Context, registrationF
 			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
 		}
 
-		actorUser, err := s.loadActorForTenant(tx, actorUserUUID, tenantID)
+		actorUser, err := s.loadActorForTenant(ctx, tx, actorUserUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -705,7 +705,7 @@ func (s *registrationFlowService) AssignRoles(ctx context.Context, registrationF
 			return err
 		}
 
-		roles, err := s.resolveGrantableRoles(tx, actorUser, registrationFlow.TenantID, roleUUIDs)
+		roles, err := s.resolveGrantableRoles(ctx, tx, actorUser, registrationFlow.TenantID, roleUUIDs)
 		if err != nil {
 			return err
 		}
@@ -824,7 +824,7 @@ func (s *registrationFlowService) RemoveRole(ctx context.Context, registrationFl
 			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
 		}
 
-		if _, err := s.loadActorForTenant(tx, actorUserUUID, tenantID); err != nil {
+		if _, err := s.loadActorForTenant(ctx, tx, actorUserUUID, tenantID); err != nil {
 			return err
 		}
 

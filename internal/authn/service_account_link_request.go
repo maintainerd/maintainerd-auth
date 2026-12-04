@@ -26,12 +26,12 @@ const accountLinkTTL = 15 * time.Minute
 type AccountIdentityLinker interface {
 	// FindLinkedUserID returns the user_id an external (provider, sub) identity
 	// is already linked to within a tenant, or found=false when unlinked.
-	FindLinkedUserID(tenantID int64, provider, sub string) (userID int64, found bool, err error)
+	FindLinkedUserID(ctx context.Context, tenantID int64, provider, sub string) (userID int64, found bool, err error)
 	// LinkIdentity creates a user_identities row attaching the external identity
 	// to userID under identityProviderID. Identities are scoped to the provider
 	// that authenticated them, never to a client — which clients may use the
 	// identity is resolved through client_identity_providers.
-	LinkIdentity(tenantID, userID, identityProviderID int64, provider, sub string, claims []byte) error
+	LinkIdentity(ctx context.Context, tenantID, userID, identityProviderID int64, provider, sub string, claims []byte) error
 }
 
 // InitiateAccountLinkInput carries the parameters for creating a pending link
@@ -220,7 +220,7 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 	}
 
 	// Reject if the provider identity is already linked to a different user.
-	linkedUserID, found, err := s.linker.FindLinkedUserID(req.TenantID, req.ProviderName, req.ProviderSubject)
+	linkedUserID, found, err := s.linker.FindLinkedUserID(ctx, req.TenantID, req.ProviderName, req.ProviderSubject)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "identity lookup failed")
@@ -248,7 +248,7 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 
 	// Attach the external identity (idempotent when it already points at this user).
 	if !found {
-		if err := s.linker.LinkIdentity(req.TenantID, req.ExistingUserID, req.IdentityProviderID, req.ProviderName, req.ProviderSubject, []byte(req.ProviderClaims)); err != nil {
+		if err := s.linker.LinkIdentity(ctx, req.TenantID, req.ExistingUserID, req.IdentityProviderID, req.ProviderName, req.ProviderSubject, []byte(req.ProviderClaims)); err != nil {
 			// All or nothing: a confirmed request without its identity would
 			// still let BrokerResume sign the user in (IDP-003).
 			_ = s.repo.RevertConfirmed(ctx, req.AccountLinkRequestID)

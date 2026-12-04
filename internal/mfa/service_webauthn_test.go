@@ -149,7 +149,7 @@ func TestWebAuthnService_LoadWebAuthnUser(t *testing.T) {
 				mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{findByUserID: tt.creds, findByUserIDErr: tt.credErr},
 			}
 
-			got, err := svc.loadWebAuthnUser(mfaTestUserID)
+			got, err := svc.loadWebAuthnUser(context.Background(), mfaTestUserID)
 
 			if tt.wantErr != "" {
 				require.Error(t, err)

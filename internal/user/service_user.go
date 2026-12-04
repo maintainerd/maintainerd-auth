@@ -256,7 +256,7 @@ func (s *userService) invalidateUserCache(ctx context.Context, identities []User
 }
 
 // Helper function to find the default role for a tenant
-func (s *userService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (*Role, error) {
+func (s *userService) findDefaultRole(ctx context.Context, roleRepo RoleRepository, tenantID int64) (*Role, error) {
 	// First try to find a role marked as default
 	filter := RoleRepositoryGetFilter{
 		IsDefault: &[]bool{true}[0],
@@ -265,7 +265,7 @@ func (s *userService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (
 		Limit:     1,
 	}
 
-	result, err := roleRepo.FindPaginated(context.TODO(), filter)
+	result, err := roleRepo.FindPaginated(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +275,7 @@ func (s *userService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (
 	}
 
 	// Fallback: if no default role found, try to find "registered" role
-	role, err := roleRepo.FindByNameAndTenantID(context.TODO(), shared.RoleRegistered, tenantID)
+	role, err := roleRepo.FindByNameAndTenantID(ctx, shared.RoleRegistered, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -453,7 +453,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		}
 
 		// Validate password against tenant policy
-		policy := secpolicy.LoadPasswordPolicy(s.securitySettingRepo, targetTenant.TenantID)
+		policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, targetTenant.TenantID)
 		if err = security.ValidatePasswordPolicyWithContext(ctx, password, policy); err != nil {
 			return apperror.NewValidation(err.Error())
 		}
@@ -501,7 +501,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		// (non-tx) repo here inserts before the user row is committed, so the
 		// user_password_history.user_id FK fails and history is silently dropped.
 		if s.passwordHistoryRepo != nil {
-			if err := secpolicy.RecordPasswordHistory(s.passwordHistoryRepo.WithTx(tx), newUser.UserID, policy.HistoryCount, hashedPasswordStr); err != nil {
+			if err := secpolicy.RecordPasswordHistory(ctx, s.passwordHistoryRepo.WithTx(tx), newUser.UserID, policy.HistoryCount, hashedPasswordStr); err != nil {
 				return apperror.NewInternal("failed to record password history", err)
 			}
 		}
@@ -538,7 +538,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		}
 
 		// Assign default registered role to the user
-		defaultRole, err := s.findDefaultRole(txRoleRepo, targetTenant.TenantID)
+		defaultRole, err := s.findDefaultRole(ctx, txRoleRepo, targetTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -633,7 +633,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		if err := validateActorTenant(ctx, updaterUser, user.UserIdentities[0].Tenant); err != nil {
 			return err
 		}
-		if err := assertCanManageUser(txUserRepo, updaterUser, user, tenantID); err != nil {
+		if err := assertCanManageUser(ctx, txUserRepo, updaterUser, user, tenantID); err != nil {
 			return err
 		}
 		capturedActorID = updaterUser.UserID
@@ -896,7 +896,7 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 	if err := validateActorTenant(ctx, updaterUser, user.UserIdentities[0].Tenant); err != nil {
 		return nil, err
 	}
-	if err := assertCanManageUser(s.userRepo, updaterUser, user, tenantID); err != nil {
+	if err := assertCanManageUser(ctx, s.userRepo, updaterUser, user, tenantID); err != nil {
 		return nil, err
 	}
 
@@ -1426,7 +1426,7 @@ func pseudonymiseAuditTrail(tx *gorm.DB, u *User) error {
 // with every administrative permission, so the rule does not restrict them and
 // needs no special case. Only elevated permissions are gated — account:…:self
 // and public:… confer nothing beyond the holder's own account.
-func (s *userService) assertCanGrantRoles(repo UserRepository, actorUserUUID uuid.UUID, tenantID int64, roles []Role) error {
+func (s *userService) assertCanGrantRoles(ctx context.Context, repo UserRepository, actorUserUUID uuid.UUID, tenantID int64, roles []Role) error {
 	var granting []shared.PermissionRef
 	for _, role := range roles {
 		for _, rp := range role.RolePermissions {
@@ -1437,11 +1437,11 @@ func (s *userService) assertCanGrantRoles(repo UserRepository, actorUserUUID uui
 		return nil
 	}
 
-	actor, err := repo.FindByUUID(context.TODO(), actorUserUUID)
+	actor, err := repo.FindByUUID(ctx, actorUserUUID)
 	if err != nil || actor == nil {
 		return apperror.NewForbidden("the acting user could not be resolved")
 	}
-	held, err := repo.EffectivePermissions(context.TODO(), actor.UserID, tenantID)
+	held, err := repo.EffectivePermissions(ctx, actor.UserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable actor permission set is not "holds everything".
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)
@@ -1481,28 +1481,28 @@ func (s *userService) assertActorCanManageUser(ctx context.Context, actorUserUUI
 	if err := validateActorTenant(ctx, actor, target.UserIdentities[0].Tenant); err != nil {
 		return err
 	}
-	return assertCanManageUser(s.userRepo, actor, target, tenantID)
+	return assertCanManageUser(ctx, s.userRepo, actor, target, tenantID)
 }
 
-func assertCanManageUser(repo UserRepository, actor *User, target *User, tenantID int64) error {
+func assertCanManageUser(ctx context.Context, repo UserRepository, actor *User, target *User, tenantID int64) error {
 	if actor.UserID == target.UserID {
 		return nil
 	}
-	isOwner, err := repo.IsTenantOwner(context.TODO(), target.UserID, tenantID)
+	isOwner, err := repo.IsTenantOwner(ctx, target.UserID, tenantID)
 	if err != nil {
 		return apperror.NewInternal("could not resolve tenant ownership", err)
 	}
 	if isOwner {
 		return apperror.NewForbidden("only the tenant owner can manage the tenant owner's account")
 	}
-	targetHeld, err := repo.EffectivePermissions(context.TODO(), target.UserID, tenantID)
+	targetHeld, err := repo.EffectivePermissions(ctx, target.UserID, tenantID)
 	if err != nil {
 		return apperror.NewInternal("could not resolve the target user's permissions", err)
 	}
 	if shared.FirstElevatedPermission(shared.PermissionNames(targetHeld)) == "" {
 		return nil
 	}
-	actorHeld, err := repo.EffectivePermissions(context.TODO(), actor.UserID, tenantID)
+	actorHeld, err := repo.EffectivePermissions(ctx, actor.UserID, tenantID)
 	if err != nil {
 		// Fail CLOSED, as assertCanGrantRoles does.
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)
@@ -1555,7 +1555,7 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 			}
 		}
 
-		if err := s.assertCanGrantRoles(txUserRepo, actorUserUUID, tenantID, roles); err != nil {
+		if err := s.assertCanGrantRoles(ctx, txUserRepo, actorUserUUID, tenantID, roles); err != nil {
 			return err
 		}
 
@@ -1653,7 +1653,7 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		if err != nil || actor == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
-		if err := assertCanManageUser(txUserRepo, actor, user, tenantID); err != nil {
+		if err := assertCanManageUser(ctx, txUserRepo, actor, user, tenantID); err != nil {
 			return err
 		}
 
@@ -2136,7 +2136,7 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 	if err != nil || actor == nil {
 		return apperror.NewNotFoundWithReason("actor user not found")
 	}
-	if err := assertCanManageUser(s.userRepo, actor, user, tenantID); err != nil {
+	if err := assertCanManageUser(ctx, s.userRepo, actor, user, tenantID); err != nil {
 		return err
 	}
 
@@ -2188,11 +2188,11 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 	if err := validateActorTenant(ctx, actor, user.UserIdentities[0].Tenant); err != nil {
 		return err
 	}
-	if err := assertCanManageUser(s.userRepo, actor, user, tenantID); err != nil {
+	if err := assertCanManageUser(ctx, s.userRepo, actor, user, tenantID); err != nil {
 		return err
 	}
 
-	policy := secpolicy.LoadPasswordPolicy(s.securitySettingRepo, user.TenantID)
+	policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, user.TenantID)
 
 	// Identity-aware: the one thing an admin set knows for certain is whose
 	// account it is, so a "password" that merely restates the username or email
@@ -2249,7 +2249,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 			return apperror.NewInternal("failed to update password", e)
 		}
 		if s.passwordHistoryRepo != nil {
-			if e := secpolicy.RecordPasswordHistory(
+			if e := secpolicy.RecordPasswordHistory(ctx,
 				s.passwordHistoryRepo.WithTx(tx), user.UserID, policy.HistoryCount, string(hashed),
 			); e != nil {
 				return apperror.NewInternal("failed to record password history", e)
@@ -2339,7 +2339,7 @@ func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 	if err := validateActorTenant(ctx, actor, user.UserIdentities[0].Tenant); err != nil {
 		return nil, err
 	}
-	if err := assertCanManageUser(s.userRepo, actor, user, tenantID); err != nil {
+	if err := assertCanManageUser(ctx, s.userRepo, actor, user, tenantID); err != nil {
 		return nil, err
 	}
 
@@ -2577,8 +2577,8 @@ func (s *userService) GetUserMFA(ctx context.Context, userUUID uuid.UUID, tenant
 // findTenantUser is the one admin-route tenant-isolation lookup (ARC-001): it
 // returns the user only when it has an identity in tenantID, so a guessed UUID
 // from another tenant reads as "not found".
-func findTenantUser(repo UserRepository, userUUID string, tenantID int64) (*User, bool) {
-	u, err := repo.FindByUUID(context.TODO(), userUUID, "UserIdentities")
+func findTenantUser(ctx context.Context, repo UserRepository, userUUID string, tenantID int64) (*User, bool) {
+	u, err := repo.FindByUUID(ctx, userUUID, "UserIdentities")
 	if err != nil || u == nil || !userHasTenantAccess(u, tenantID) {
 		return nil, false
 	}

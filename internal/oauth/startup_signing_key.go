@@ -52,7 +52,7 @@ const envKeyEncryptionKeyID = "env"
 // kid this process does not hold. Call it after migrations and jwt.InitJWTKeys.
 func InitSigningKeys(ctx context.Context, db *gorm.DB) error {
 	repo := NewSigningKeyRepository(db)
-	if err := registerEnvSigningKey(repo); err != nil {
+	if err := registerEnvSigningKey(ctx, repo); err != nil {
 		return err
 	}
 	if err := syncSigningKeys(ctx, repo); err != nil {
@@ -98,14 +98,14 @@ func newMissRefresher(repo SigningKeyRepository) func(context.Context) bool {
 }
 
 // registerEnvSigningKey gives the JWT_PRIVATE_KEY key its row (public key only).
-func registerEnvSigningKey(repo SigningKeyRepository) error {
+func registerEnvSigningKey(ctx context.Context, repo SigningKeyRepository) error {
 	priv, err := jwtplatform.ParseSigningKeyPEM(config.JWTPrivateKey)
 	if err != nil {
 		return fmt.Errorf("signing key: JWT_PRIVATE_KEY: %w", err)
 	}
 	kid := jwtplatform.EnvKeyID()
 	registered := func() (bool, error) {
-		row, err := repo.FindByKID(context.TODO(), kid)
+		row, err := repo.FindByKID(ctx, kid)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return false, nil
 		}
@@ -125,7 +125,7 @@ func registerEnvSigningKey(repo SigningKeyRepository) error {
 	if err != nil {
 		return err
 	}
-	if err := repo.Create(context.TODO(), &SigningKey{
+	if err := repo.Create(ctx, &SigningKey{
 		KID:                 kid,
 		Algorithm:           "RS256",
 		Use:                 "sig",

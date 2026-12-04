@@ -64,7 +64,7 @@ func TestTokenExchange_AuditRecordsSubject(t *testing.T) {
 		}},
 	}
 	record := &OAuthTokenExchange{TenantID: 1}
-	svc.fillExchangeSubject(record, map[string]any{"client_id": "web-app"}, "user-sub")
+	svc.fillExchangeSubject(context.Background(), record, map[string]any{"client_id": "web-app"}, "user-sub")
 	require.NotNil(t, record.SubjectClientID)
 	require.NotNil(t, record.SubjectUserID)
 	assert.Equal(t, int64(7), *record.SubjectClientID)

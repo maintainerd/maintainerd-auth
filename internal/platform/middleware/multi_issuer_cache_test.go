@@ -41,7 +41,7 @@ func TestMultiIssuerAuthMiddleware_NegativeCacheAndNilPrincipal(t *testing.T) {
 	t.Run("unknown issuer is cached", func(t *testing.T) {
 		lookups := 0
 		mw := MultiIssuerAuthMiddleware(
-			func(string, []string) ([]FederatedIDPRecord, error) { lookups++; return nil, nil },
+			func(context.Context, string, []string) ([]FederatedIDPRecord, error) { lookups++; return nil, nil },
 			nil, nil, nil,
 		)
 		tok := foreignToken(t, "https://unknown.example.com")
@@ -61,10 +61,10 @@ func TestMultiIssuerAuthMiddleware_NegativeCacheAndNilPrincipal(t *testing.T) {
 
 	t.Run("nil principal is refused", func(t *testing.T) {
 		mw := MultiIssuerAuthMiddleware(
-			func(string, []string) ([]FederatedIDPRecord, error) {
+			func(context.Context, string, []string) ([]FederatedIDPRecord, error) {
 				return []FederatedIDPRecord{{IdentityProviderID: 1, Status: "active", AllowTokenFederation: true}}, nil
 			},
-			func(int64) ([]FederatedAudienceRecord, error) { return nil, nil },
+			func(context.Context, int64) ([]FederatedAudienceRecord, error) { return nil, nil },
 			func(context.Context, string, int64, func(string) bool) (*FederatedPrincipal, error) { return nil, nil },
 			func(context.Context, int64, int64) (*authctx.AuthContext, error) { return &authctx.AuthContext{}, nil },
 		)
@@ -85,12 +85,12 @@ func TestMultiIssuerAuthMiddleware_SharedIssuerResolvesByAudience(t *testing.T) 
 	}
 	var gotTenant int64
 	mw := MultiIssuerAuthMiddleware(
-		func(issuer string, auds []string) ([]FederatedIDPRecord, error) {
+		func(_ context.Context, issuer string, auds []string) ([]FederatedIDPRecord, error) {
 			require.Equal(t, iss, issuer)
 			require.Len(t, auds, 1)
 			return idps[auds[0]], nil
 		},
-		func(int64) ([]FederatedAudienceRecord, error) { return nil, nil },
+		func(context.Context, int64) ([]FederatedAudienceRecord, error) { return nil, nil },
 		func(_ context.Context, _ string, idpID int64, _ func(string) bool) (*FederatedPrincipal, error) {
 			return &FederatedPrincipal{UserID: idpID, TenantID: idpID * 10}, nil
 		},

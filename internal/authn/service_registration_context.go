@@ -95,7 +95,7 @@ func (s *registrationContextService) Get(ctx context.Context, clientID, tenantID
 		return nil, registrationContextNotFound()
 	}
 
-	basePolicy := secpolicy.LoadRegistrationPolicy(s.securitySettingRepo, tenantIDValue)
+	basePolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantIDValue)
 
 	// Resolve the flow through the same guards the register path uses, so this
 	// endpoint can never describe a flow that /register would refuse. Any failure
@@ -103,7 +103,7 @@ func (s *registrationContextService) Get(ctx context.Context, clientID, tenantID
 	var flow *RegistrationFlow
 	name := strings.ToLower(strings.TrimSpace(registrationFlowName))
 	if name != "" {
-		resolved, flowErr := s.resolveFlow(client.ClientID, tenantIDValue, name)
+		resolved, flowErr := s.resolveFlow(ctx, client.ClientID, tenantIDValue, name)
 		if flowErr != nil {
 			span.SetStatus(codes.Error, "flow not resolved")
 			return nil, flowErr
@@ -124,11 +124,11 @@ func (s *registrationContextService) Get(ctx context.Context, clientID, tenantID
 // resolveFlow mirrors registrationFlowByName's guard set — client AND tenant in
 // the predicate, system flows refused (invite-only), inactive refused — but
 // reports every failure identically.
-func (s *registrationContextService) resolveFlow(clientID, tenantID int64, name string) (*RegistrationFlow, error) {
+func (s *registrationContextService) resolveFlow(ctx context.Context, clientID, tenantID int64, name string) (*RegistrationFlow, error) {
 	if s.registrationFlowRoleRepo == nil {
 		return nil, apperror.NewInternal("registration flow repository is unavailable", nil)
 	}
-	flow, err := s.registrationFlowRoleRepo.FindByNameAndClientTenant(context.TODO(), name, clientID, tenantID)
+	flow, err := s.registrationFlowRoleRepo.FindByNameAndClientTenant(ctx, name, clientID, tenantID)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to load registration flow", err)
 	}

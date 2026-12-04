@@ -96,8 +96,8 @@ func TestFederationService_MFAEnforcedTenantRefusesFederatedLogin(t *testing.T) 
 	t.Run("tenants without enforced MFA keep social login", func(t *testing.T) {
 		for _, mode := range []string{"optional", "disabled"} {
 			svc := &federationService{securitySettingRepo: mfaModeSettings{mode: mode}}
-			assert.NoError(t, svc.refuseWhenMFAEnforced(1), mode)
+			assert.NoError(t, svc.refuseWhenMFAEnforced(context.Background(), 1), mode)
 		}
-		assert.NoError(t, (&federationService{}).refuseWhenMFAEnforced(1), "no settings repo")
+		assert.NoError(t, (&federationService{}).refuseWhenMFAEnforced(context.Background(), 1), "no settings repo")
 	})
 }

@@ -18,12 +18,12 @@ type recordingRefreshRevoker struct {
 	err       error
 }
 
-func (r *recordingRefreshRevoker) RevokeByUserID(userID int64) (int64, error) {
+func (r *recordingRefreshRevoker) RevokeByUserID(_ context.Context, userID int64) (int64, error) {
 	r.byUser = append(r.byUser, userID)
 	return 1, r.err
 }
 
-func (r *recordingRefreshRevoker) RevokeBySession(sessionUUID uuid.UUID) (int64, error) {
+func (r *recordingRefreshRevoker) RevokeBySession(_ context.Context, sessionUUID uuid.UUID) (int64, error) {
 	r.bySession = append(r.bySession, sessionUUID)
 	return 1, r.err
 }

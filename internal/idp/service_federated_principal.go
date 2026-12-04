@@ -111,7 +111,7 @@ func (s *federationService) resolveFederatedPrincipal(
 			}
 		}
 
-		systemIDPID, sysErr := s.systemIdentityProviderID(idp.TenantID)
+		systemIDPID, sysErr := s.systemIdentityProviderID(ctx, idp.TenantID)
 		if sysErr != nil {
 			return sysErr
 		}

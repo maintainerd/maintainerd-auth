@@ -312,7 +312,7 @@ func (s *policyService) GetServicesByPolicyUUID(ctx context.Context, policyUUID 
 
 	// Counts for the whole page in two queries, scoped to the caller's tenant; a
 	// failed count fails the request rather than reading as 0 (DAT-021).
-	apiCounts, policyCounts, err := serviceCounts(s.apiRepo, s.serviceRepo, result.Data, tenantID)
+	apiCounts, policyCounts, err := serviceCounts(ctx, s.apiRepo, s.serviceRepo, result.Data, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "counting service children failed")
@@ -461,7 +461,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		// Reactivating one through Update re-grants it too.
 		reactivated := policy.Status != shared.StatusActive && status == shared.StatusActive
 		if change.ActorUserID != nil && (string(policy.Document) != string(document) || reactivated) {
-			if err := s.assertAttachedPolicyWithinActorAuthority(policyUUID, tenantID, *change.ActorUserID, document); err != nil {
+			if err := s.assertAttachedPolicyWithinActorAuthority(ctx, policyUUID, tenantID, *change.ActorUserID, document); err != nil {
 				return err
 			}
 		}
@@ -584,21 +584,21 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 // assertAttachedPolicyWithinActorAuthority applies the AssignPolicy
 // containment rule to document when the policy is attached to any service.
 // Unattached drafts are checked when they are attached.
-func (s *policyService) assertAttachedPolicyWithinActorAuthority(policyUUID uuid.UUID, tenantID, actorUserID int64, document datatypes.JSON) error {
-	attached, err := s.serviceRepo.FindServicesByPolicyUUID(context.TODO(), policyUUID, ServiceRepositoryGetFilter{TenantID: &tenantID, Page: 1, Limit: 1})
+func (s *policyService) assertAttachedPolicyWithinActorAuthority(ctx context.Context, policyUUID uuid.UUID, tenantID, actorUserID int64, document datatypes.JSON) error {
+	attached, err := s.serviceRepo.FindServicesByPolicyUUID(ctx, policyUUID, ServiceRepositoryGetFilter{TenantID: &tenantID, Page: 1, Limit: 1})
 	if err != nil {
 		return err
 	}
 	if attached == nil || attached.Total == 0 {
 		// Attached to a role is attached too (IAM-008).
-		policy, err := s.policyRepo.FindByUUIDAndTenantID(context.TODO(), policyUUID, tenantID)
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
 		if policy == nil || s.rolePolicyRepo == nil {
 			return nil
 		}
-		n, err := s.rolePolicyRepo.CountByPolicyID(context.TODO(), policy.PolicyID)
+		n, err := s.rolePolicyRepo.CountByPolicyID(ctx, policy.PolicyID)
 		if err != nil {
 			return err
 		}
@@ -606,7 +606,7 @@ func (s *policyService) assertAttachedPolicyWithinActorAuthority(policyUUID uuid
 			return nil
 		}
 	}
-	return assertPolicyWithinActorAuthority(s.userRepo, actorUserID, tenantID, document)
+	return assertPolicyWithinActorAuthority(ctx, s.userRepo, actorUserID, tenantID, document)
 }
 
 // SetPolicyRoleAttachments lets the containment check above see role
@@ -644,7 +644,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 
 		// Reactivating an attached policy re-grants it like an attachment does.
 		if actorUserID != nil && policy.Status != shared.StatusActive && status == shared.StatusActive {
-			if err := s.assertAttachedPolicyWithinActorAuthority(policyUUID, tenantID, *actorUserID, policy.Document); err != nil {
+			if err := s.assertAttachedPolicyWithinActorAuthority(ctx, policyUUID, tenantID, *actorUserID, policy.Document); err != nil {
 				return err
 			}
 		}

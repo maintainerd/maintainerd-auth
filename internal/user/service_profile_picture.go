@@ -131,7 +131,7 @@ func ValidateProfileURL(raw string) (string, error) {
 // this method writes there and sets the returned URL instead; the profile
 // model, the API response and every client are untouched.
 func (s *profileService) SetProfilePicture(ctx context.Context, profileUUID uuid.UUID, userID int64, picture *ProfilePicture) (string, error) {
-	profile, err := s.requireOwnedProfile(profileUUID, userID)
+	profile, err := s.requireOwnedProfile(ctx, profileUUID, userID)
 	if err != nil {
 		return "", err
 	}
@@ -163,7 +163,7 @@ func (s *profileService) SetProfilePicture(ctx context.Context, profileUUID uuid
 
 // ClearProfilePicture removes an uploaded avatar and the URL pointing at it.
 func (s *profileService) ClearProfilePicture(ctx context.Context, profileUUID uuid.UUID, userID int64) error {
-	profile, err := s.requireOwnedProfile(profileUUID, userID)
+	profile, err := s.requireOwnedProfile(ctx, profileUUID, userID)
 	if err != nil {
 		return err
 	}
@@ -192,7 +192,7 @@ func (s *profileService) ClearProfilePicture(ctx context.Context, profileUUID uu
 // Separate from requireOwnedProfile so the read path can ask the question
 // without loading a picture it may not be allowed to see.
 func (s *profileService) EnsureProfileOwnedBy(ctx context.Context, profileUUID uuid.UUID, userID int64) error {
-	_, err := s.requireOwnedProfile(profileUUID, userID)
+	_, err := s.requireOwnedProfile(ctx, profileUUID, userID)
 	return err
 }
 
@@ -219,7 +219,7 @@ func (s *profileService) EnsureProfileInTenant(ctx context.Context, profileUUID 
 
 // GetProfilePicture returns the stored avatar for serving.
 func (s *profileService) GetProfilePicture(ctx context.Context, profileUUID uuid.UUID) (*ProfilePicture, error) {
-	record, err := s.loadPictureRecord(profileUUID, false)
+	record, err := s.loadPictureRecord(ctx, profileUUID, false)
 	if err != nil {
 		return nil, err
 	}
@@ -229,18 +229,18 @@ func (s *profileService) GetProfilePicture(ctx context.Context, profileUUID uuid
 // GetProfilePictureETag returns the validator WITHOUT reading the image, so a
 // conditional request costs a small row read instead of up to 2 MiB.
 func (s *profileService) GetProfilePictureETag(ctx context.Context, profileUUID uuid.UUID) (string, error) {
-	record, err := s.loadPictureRecord(profileUUID, true)
+	record, err := s.loadPictureRecord(ctx, profileUUID, true)
 	if err != nil {
 		return "", err
 	}
 	return record.ETag, nil
 }
 
-func (s *profileService) loadPictureRecord(profileUUID uuid.UUID, metaOnly bool) (*ProfilePictureRecord, error) {
+func (s *profileService) loadPictureRecord(ctx context.Context, profileUUID uuid.UUID, metaOnly bool) (*ProfilePictureRecord, error) {
 	if s.profilePictureRepo == nil {
 		return nil, apperror.NewNotFound("profile picture")
 	}
-	profile, err := s.profileRepo.FindByUUID(context.TODO(), profileUUID)
+	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil {
 		return nil, apperror.NewInternal("could not load the profile", err)
 	}
@@ -250,9 +250,9 @@ func (s *profileService) loadPictureRecord(profileUUID uuid.UUID, metaOnly bool)
 
 	var record *ProfilePictureRecord
 	if metaOnly {
-		record, err = s.profilePictureRepo.FindMetaByProfileID(context.TODO(), profile.ProfileID)
+		record, err = s.profilePictureRepo.FindMetaByProfileID(ctx, profile.ProfileID)
 	} else {
-		record, err = s.profilePictureRepo.FindByProfileID(context.TODO(), profile.ProfileID)
+		record, err = s.profilePictureRepo.FindByProfileID(ctx, profile.ProfileID)
 	}
 	if err != nil {
 		return nil, apperror.NewInternal("could not load the profile picture", err)
@@ -265,8 +265,8 @@ func (s *profileService) loadPictureRecord(profileUUID uuid.UUID, metaOnly bool)
 
 // requireOwnedProfile loads a profile and refuses one belonging to somebody
 // else, so a UUID alone is not authority to change another user's picture.
-func (s *profileService) requireOwnedProfile(profileUUID uuid.UUID, userID int64) (*Profile, error) {
-	profile, err := s.profileRepo.FindByUUID(context.TODO(), profileUUID)
+func (s *profileService) requireOwnedProfile(ctx context.Context, profileUUID uuid.UUID, userID int64) (*Profile, error) {
+	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil {
 		return nil, apperror.NewInternal("could not load the profile", err)
 	}

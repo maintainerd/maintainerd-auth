@@ -212,7 +212,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	// addressed to the actor, so the pairwise value would resolve to nobody there.
 	issuedSub := subjectSub
 	if actorClaims != nil {
-		subjectUser, oerr := s.delegatingUser(claims, subjectSub)
+		subjectUser, oerr := s.delegatingUser(ctx, claims, subjectSub)
 		if oerr != nil {
 			span.SetStatus(codes.Error, "subject is not an active user")
 			return nil, oerr
@@ -221,10 +221,10 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	}
 
 	// The exchanged token carries no roles: the subject's are not loaded here.
-	accessTokenOpts := oauthAccessTokenOptions(s.securitySettingRepo, client, nil)
+	accessTokenOpts := oauthAccessTokenOptions(ctx, s.securitySettingRepo, client, nil)
 	// Never outlive the subject token, or chained exchanges launder a
 	// short-lived token into an endless one (OAU-019).
-	expiresIn := oauthAccessTokenExpiresIn(s.securitySettingRepo, client)
+	expiresIn := oauthAccessTokenExpiresIn(ctx, s.securitySettingRepo, client)
 	if exp, ok := claims["exp"].(float64); ok {
 		if left := int64(exp) - time.Now().Unix(); left < expiresIn {
 			expiresIn = left
@@ -323,7 +323,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 			IPAddress:          ptr.PtrOrNil(middleware.ClientIPFromContext(ctx)),
 			IssuedJTI:          ptr.PtrOrNil(tokenJTI(newToken)),
 		}
-		s.fillExchangeSubject(record, claims, subjectSub)
+		s.fillExchangeSubject(ctx, record, claims, subjectSub)
 		if err := s.exchangeRepo.Record(ctx, record); err != nil {
 			span.RecordError(err)
 			// Intentionally not returning — audit failure must not block the exchange.
@@ -381,18 +381,18 @@ type exchangeActor struct {
 // fillExchangeSubject records who the subject token belonged to (OAU-019):
 // the client it was issued to and, for a user token, the user. Best-effort —
 // a lookup miss leaves the column empty, it never fails the exchange.
-func (s *oauthTokenExchangeService) fillExchangeSubject(record *OAuthTokenExchange, claims jwtlib.MapClaims, subjectSub string) {
+func (s *oauthTokenExchangeService) fillExchangeSubject(ctx context.Context, record *OAuthTokenExchange, claims jwtlib.MapClaims, subjectSub string) {
 	subjectClient, _ := claims["client_id"].(string)
 	if subjectClient == "" || s.clientRepo == nil {
 		return
 	}
-	if c, err := s.clientRepo.FindByIdentifier(context.TODO(), subjectClient); err == nil && c != nil && c.TenantID == record.TenantID {
+	if c, err := s.clientRepo.FindByIdentifier(ctx, subjectClient); err == nil && c != nil && c.TenantID == record.TenantID {
 		record.SubjectClientID = &c.ClientID
 	}
 	if s.userRepo == nil {
 		return
 	}
-	if u, err := s.userRepo.FindBySubAndClientID(context.TODO(), subjectSub, subjectClient); err == nil && u != nil {
+	if u, err := s.userRepo.FindBySubAndClientID(ctx, subjectSub, subjectClient); err == nil && u != nil {
 		record.SubjectUserID = &u.UserID
 	}
 }
@@ -407,12 +407,12 @@ func tokenJTI(token string) string {
 	return jti
 }
 
-func (s *oauthTokenExchangeService) delegatingUser(claims jwtlib.MapClaims, subjectSub string) (*User, *apperror.OAuthError) {
+func (s *oauthTokenExchangeService) delegatingUser(ctx context.Context, claims jwtlib.MapClaims, subjectSub string) (*User, *apperror.OAuthError) {
 	subjectClientID, _ := claims["client_id"].(string)
 	if s.userRepo == nil || subjectClientID == "" {
 		return nil, apperror.NewOAuthInvalidGrant("delegation requires a user's subject_token")
 	}
-	u, err := s.userRepo.FindBySubAndClientID(context.TODO(), subjectSub, subjectClientID)
+	u, err := s.userRepo.FindBySubAndClientID(ctx, subjectSub, subjectClientID)
 	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}

@@ -2,9 +2,10 @@ package oauth
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -33,7 +34,7 @@ func TestRefreshFamily_AbsoluteLifetime(t *testing.T) {
 		require.Nil(t, oerr)
 		require.NotNil(t, created)
 		require.NotNil(t, created.AbsoluteExpiresAt)
-		abs := time.Duration(oauthEffectiveSessionPolicy(nil, client).AbsoluteTimeoutSeconds) * time.Second
+		abs := time.Duration(oauthEffectiveSessionPolicy(ctx, nil, client).AbsoluteTimeoutSeconds) * time.Second
 		assert.WithinDuration(t, time.Now().Add(abs), *created.AbsoluteExpiresAt, 5*time.Second)
 		assert.False(t, created.ExpiresAt.After(*created.AbsoluteExpiresAt))
 	})

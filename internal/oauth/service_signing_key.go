@@ -132,7 +132,7 @@ func (s *keyRotationService) Retire(ctx context.Context, kid string) error {
 	ctx, span := tracer.Start(ctx, "signing_keys.retire")
 	defer span.End()
 
-	if err := s.guardNotLastActiveKey(kid); err != nil {
+	if err := s.guardNotLastActiveKey(ctx, kid); err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
@@ -193,8 +193,8 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 // guardNotLastActiveKey refuses to retire the only remaining active key.
 // Retiring it would empty the published key set while tokens are still being
 // issued, so every verification — internal and external — would start failing.
-func (s *keyRotationService) guardNotLastActiveKey(kid string) error {
-	keys, err := s.repo.FindActiveByTenantID(context.TODO(), 0)
+func (s *keyRotationService) guardNotLastActiveKey(ctx context.Context, kid string) error {
+	keys, err := s.repo.FindActiveByTenantID(ctx, 0)
 	if err != nil {
 		return apperror.NewInternal("list active signing keys", err)
 	}

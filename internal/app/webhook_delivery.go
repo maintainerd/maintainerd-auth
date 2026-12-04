@@ -75,7 +75,7 @@ func deliverToWebhooks(
 	jobs := make([]deliveryJob, 0, len(endpoints))
 	for i := range endpoints {
 		ep := endpoints[i]
-		if !endpointMatchesEvent(ep, endpointEventRepo, outbox.EventType) {
+		if !endpointMatchesEvent(ctx, ep, endpointEventRepo, outbox.EventType) {
 			continue
 		}
 		created, err := historyRepo.Create(ctx, &webhook.DeliveryHistory{
@@ -117,14 +117,14 @@ func deliverToWebhooks(
 }
 
 // endpointMatchesEvent reports whether an endpoint should receive this event type.
-func endpointMatchesEvent(ep webhook.WebhookEndpoint, repo webhook.WebhookEndpointEventRepository, eventType string) bool {
+func endpointMatchesEvent(ctx context.Context, ep webhook.WebhookEndpoint, repo webhook.WebhookEndpointEventRepository, eventType string) bool {
 	if ep.SubscribeAll {
 		return true
 	}
 	if repo == nil {
 		return false
 	}
-	matched, err := repo.ExistsByEndpointAndEventKey(context.TODO(), ep.WebhookEndpointID, eventType)
+	matched, err := repo.ExistsByEndpointAndEventKey(ctx, ep.WebhookEndpointID, eventType)
 	if err != nil {
 		slog.Warn("webhook: subscription lookup failed", "endpoint_id", ep.WebhookEndpointID, "err", err)
 		return false
@@ -433,14 +433,14 @@ type deliveryRetrierAdapter struct {
 	endpointRepo webhook.WebhookEndpointRepository
 }
 
-func (a *deliveryRetrierAdapter) FindPendingRetries() ([]event.DeliveryRetryRecord, error) {
-	histories, err := a.historyRepo.FindPendingRetries(context.TODO())
+func (a *deliveryRetrierAdapter) FindPendingRetries(ctx context.Context) ([]event.DeliveryRetryRecord, error) {
+	histories, err := a.historyRepo.FindPendingRetries(ctx)
 	if err != nil {
 		return nil, err
 	}
 	records := make([]event.DeliveryRetryRecord, 0, len(histories))
 	for _, h := range histories {
-		ep, err := a.endpointRepo.FindByID(context.TODO(), h.WebhookEndpointID)
+		ep, err := a.endpointRepo.FindByID(ctx, h.WebhookEndpointID)
 		if err != nil || ep == nil {
 			continue
 		}

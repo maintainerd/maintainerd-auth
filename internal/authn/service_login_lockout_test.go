@@ -128,7 +128,7 @@ func TestEnforceLoginPhoneVerification(t *testing.T) {
 
 	t.Run("blocks an unverified phone when the tenant requires it", func(t *testing.T) {
 		svc := &loginService{securitySettingRepo: repo(`{"require_phone_verification":true}`)}
-		err := svc.enforceLoginPhoneVerification(&User{IsPhoneVerified: false}, 1)
+		err := svc.enforceLoginPhoneVerification(context.Background(), &User{IsPhoneVerified: false}, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "phone is not verified")
 		// UIX-104: the SPA routes on the code, not the sentence.
@@ -139,12 +139,12 @@ func TestEnforceLoginPhoneVerification(t *testing.T) {
 
 	t.Run("allows a verified phone", func(t *testing.T) {
 		svc := &loginService{securitySettingRepo: repo(`{"require_phone_verification":true}`)}
-		assert.NoError(t, svc.enforceLoginPhoneVerification(&User{IsPhoneVerified: true}, 1))
+		assert.NoError(t, svc.enforceLoginPhoneVerification(context.Background(), &User{IsPhoneVerified: true}, 1))
 	})
 
 	t.Run("does not block when the tenant does not require phone verification", func(t *testing.T) {
 		svc := &loginService{securitySettingRepo: repo(`{"require_phone_verification":false}`)}
-		assert.NoError(t, svc.enforceLoginPhoneVerification(&User{IsPhoneVerified: false}, 1))
+		assert.NoError(t, svc.enforceLoginPhoneVerification(context.Background(), &User{IsPhoneVerified: false}, 1))
 	})
 }
 
@@ -177,7 +177,7 @@ func TestLoginPublic_LockoutBudgetSharedAcrossUsernameAndEmail(t *testing.T) {
 	const password = "S3cur3P@ss!"
 	const username, email = "lock-alias-user", "lock-alias-user@example.com"
 	initTestJWTKeysService(t)
-	max := secpolicy.LoadLockoutPolicy(nil, 0).MaxFailedAttempts
+	max := secpolicy.LoadLockoutPolicy(context.Background(), nil, 0).MaxFailedAttempts
 	require.Greater(t, max, 1)
 
 	gormDB, mock := newMockGormDB(t)

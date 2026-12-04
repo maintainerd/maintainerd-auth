@@ -94,7 +94,7 @@ func (m *mockSecuritySettingRepo) Paginate(map[string]any, int, int, ...string) 
 
 func TestLoadPolicy(t *testing.T) {
 	t.Run("nil repo returns default", func(t *testing.T) {
-		policy := secpolicy.LoadPasswordPolicy(nil, 1)
+		policy := secpolicy.LoadPasswordPolicy(context.Background(), nil, 1)
 		assert.Equal(t, expectedBusinessPasswordPolicy(), policy)
 	})
 
@@ -104,7 +104,7 @@ func TestLoadPolicy(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		policy := secpolicy.LoadPasswordPolicy(repo, 1)
+		policy := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
 		assert.Equal(t, expectedBusinessPasswordPolicy(), policy)
 	})
 
@@ -114,7 +114,7 @@ func TestLoadPolicy(t *testing.T) {
 				return nil, nil
 			},
 		}
-		policy := secpolicy.LoadPasswordPolicy(repo, 1)
+		policy := secpolicy.LoadPasswordPolicy(context.Background(), repo, 1)
 		assert.Equal(t, expectedBusinessPasswordPolicy(), policy)
 	})
 }
@@ -139,12 +139,12 @@ func expectedBusinessPasswordPolicy() security.PasswordPolicy {
 
 func TestCheckPasswordHistory(t *testing.T) {
 	t.Run("nil repo returns nil", func(t *testing.T) {
-		err := checkPasswordHistory(nil, 1, 5, "password")
+		err := checkPasswordHistory(context.Background(), nil, 1, 5, "password")
 		require.NoError(t, err)
 	})
 
 	t.Run("history count 0 returns nil", func(t *testing.T) {
-		err := checkPasswordHistory(&mockPasswordHistoryRepo{}, 1, 0, "password")
+		err := checkPasswordHistory(context.Background(), &mockPasswordHistoryRepo{}, 1, 0, "password")
 		require.NoError(t, err)
 	})
 
@@ -155,7 +155,7 @@ func TestCheckPasswordHistory(t *testing.T) {
 				return []string{string(hash)}, nil
 			},
 		}
-		err := checkPasswordHistory(repo, 1, 5, "newpassword")
+		err := checkPasswordHistory(context.Background(), repo, 1, 5, "newpassword")
 		require.NoError(t, err)
 	})
 
@@ -166,7 +166,7 @@ func TestCheckPasswordHistory(t *testing.T) {
 				return []string{string(hash)}, nil
 			},
 		}
-		err := checkPasswordHistory(repo, 1, 5, "reuseme")
+		err := checkPasswordHistory(context.Background(), repo, 1, 5, "reuseme")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "recently")
 	})
@@ -177,18 +177,18 @@ func TestCheckPasswordHistory(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		err := checkPasswordHistory(repo, 1, 5, "password")
+		err := checkPasswordHistory(context.Background(), repo, 1, 5, "password")
 		require.Error(t, err)
 	})
 }
 
 func TestRecordPasswordHistory(t *testing.T) {
 	t.Run("nil repo is no-op", func(t *testing.T) {
-		_ = secpolicy.RecordPasswordHistory(nil, 1, 5, "hash")
+		_ = secpolicy.RecordPasswordHistory(context.Background(), nil, 1, 5, "hash")
 	})
 
 	t.Run("history count 0 is no-op", func(t *testing.T) {
-		_ = secpolicy.RecordPasswordHistory(&mockPasswordHistoryRepo{}, 1, 0, "hash")
+		_ = secpolicy.RecordPasswordHistory(context.Background(), &mockPasswordHistoryRepo{}, 1, 0, "hash")
 	})
 }
 

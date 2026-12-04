@@ -17,9 +17,13 @@ type recordingLinkVerifier struct {
 	token, hash string
 }
 
-func (v *recordingLinkVerifier) FindConfirmedLink(string) (int64, bool, error) { return 0, false, nil }
-func (v *recordingLinkVerifier) ConsumeConfirmedLink(string) (bool, error)     { return false, nil }
-func (v *recordingLinkVerifier) BindLinkToBrowser(token, hash string) error {
+func (v *recordingLinkVerifier) FindConfirmedLink(context.Context, string) (int64, bool, error) {
+	return 0, false, nil
+}
+func (v *recordingLinkVerifier) ConsumeConfirmedLink(context.Context, string) (bool, error) {
+	return false, nil
+}
+func (v *recordingLinkVerifier) BindLinkToBrowser(_ context.Context, token, hash string) error {
 	v.token, v.hash = token, hash
 	return nil
 }

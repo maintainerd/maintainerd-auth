@@ -76,7 +76,7 @@ type ClientPermissionResolver interface {
 // seconds for a client: the session policy's 1-60 minute bound, which a
 // client's own access_token_ttl may only shorten (secpolicy).
 type AccessTokenLifetime interface {
-	AccessTokenTTLSeconds(tenantID int64, clientTTL *int) int
+	AccessTokenTTLSeconds(ctx context.Context, tenantID int64, clientTTL *int) int
 }
 
 // AccessTokenMinter issues the workload access token. It owns `iss` and `aud`;

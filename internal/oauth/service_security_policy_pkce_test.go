@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -50,7 +51,7 @@ func TestOAuthEffectiveTokenPolicy_PKCEForcedForPublicClients(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			policy := oauthEffectiveTokenPolicy(nil, tc.client)
+			policy := oauthEffectiveTokenPolicy(context.Background(), nil, tc.client)
 			assert.Equal(t, tc.want, policy.RequirePKCE)
 		})
 	}

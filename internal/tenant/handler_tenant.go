@@ -613,6 +613,10 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 
 	target, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
 	if err == nil && target == nil {

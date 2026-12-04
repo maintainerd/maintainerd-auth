@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
+	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
@@ -251,6 +252,10 @@ func (m *mockTenantRepo) SetStatusByUUID(id uuid.UUID, status string) error {
 	return nil
 }
 func (m *mockTenantRepo) PolicyReferencesSlug(string) (bool, error) { return false, nil }
+func (m *mockTenantRepo) ReleaseSlug(string, int64) error           { return nil }
+func (m *mockTenantRepo) SlugReservedForOther(string, int64, time.Time) (bool, error) {
+	return false, nil
+}
 func (m *mockTenantRepo) Create(e *Tenant) (*Tenant, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

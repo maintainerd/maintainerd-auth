@@ -101,6 +101,7 @@ func enumChecks() map[string][]string {
 		"chk_account_link_requests_status":  {"pending", "confirmed", "rejected", "expired", "used"},
 		"chk_data_erasure_requests_status":  {"pending", "in_progress", "completed", "rejected", "on_hold"},
 		"chk_tenant_members_role":           {shared.TenantRoleOwner, shared.TenantRoleAdmin, shared.TenantRoleMember},
+		"chk_invites_member_role":           {shared.TenantRoleOwner, shared.TenantRoleAdmin, shared.TenantRoleMember},
 		"chk_invites_status":                {shared.StatusPending, shared.StatusAccepted, "expired", shared.StatusRevoked},
 		"chk_ip_restriction_rules_type":     {shared.IPRuleTypeAllow, shared.IPRuleTypeDeny},
 		"chk_ip_restriction_rules_status":   activeInactive,

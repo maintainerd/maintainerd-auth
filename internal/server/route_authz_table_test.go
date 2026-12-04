@@ -259,6 +259,11 @@ func TestRouteAuthz_PrivilegeMutationsNeedStepUp(t *testing.T) {
 		"POST /api/v1/roles/":       true,
 		"POST /api/v1/permissions/": true,
 		"POST /api/v1/policies/":    true,
+		// The same creates cross-tenant: AuthorizeCrossTenant (CrossTenantRoute)
+		// demands a fresh step-up of a human on every change (MTN-004).
+		"POST /api/v1/admin/tenants/{tenant_uuid}/roles/":       true,
+		"POST /api/v1/admin/tenants/{tenant_uuid}/permissions/": true,
+		"POST /api/v1/admin/tenants/{tenant_uuid}/policies/":    true,
 	}
 	for _, e := range walkRoutes(t) {
 		if e.router != "internal" || e.method == http.MethodGet || !privileged.MatchString(e.path) {

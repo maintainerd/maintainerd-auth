@@ -31,7 +31,7 @@ export function AuthEventListing({ tableInCard }: { tableInCard?: boolean } = {}
 
   const handleExport = useCallback((format: "csv" | "json") => {
     const url = buildExportUrl(format, searchParams)
-    window.open(url, "_blank")
+    window.open(url, "_blank", "noopener,noreferrer")
   }, [searchParams])
 
   return (

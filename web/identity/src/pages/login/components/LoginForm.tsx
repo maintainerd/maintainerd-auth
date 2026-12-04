@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle, CheckCircle2, KeyRound, Mail } from "lucide-react"
@@ -30,6 +30,7 @@ import ProviderIcon from '@/components/icon/ProviderIcon'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useCooldown } from '@/hooks/useCooldown'
 import { errorCopy } from '@/services/api/errors'
+import { focusPageHeading } from '@/utils/focusPageHeading'
 
 type OAuthAuthorizeTarget = {
   pathname: string
@@ -195,6 +196,18 @@ const LoginForm = () => {
     mode: 'onSubmit',
     reValidateMode: 'onSubmit'
   })
+
+  // A step change (password → MFA → new password → link sent) replaces the
+  // whole form: move focus to the new heading so it is announced (UIX-112).
+  const step = passwordChange ? 'password-change' : mfaChallenge ? 'mfa' : magicLinkSent ? 'link-sent' : 'sign-in'
+  const firstStep = useRef(true)
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false
+      return
+    }
+    focusPageHeading(currentTenant?.display_name || currentTenant?.name)
+  }, [step, currentTenant?.display_name, currentTenant?.name])
 
   const finishLogin = (account: AccountEntity | null | undefined) => {
     // Single shared continuation rule: fully registered → continue the pending

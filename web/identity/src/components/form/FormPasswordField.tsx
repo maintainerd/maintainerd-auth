@@ -84,16 +84,16 @@ export const FormPasswordField = forwardRef<HTMLInputElement, FormPasswordFieldP
               size="sm"
               className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
               onClick={() => setShowPassword(!showPassword)}
-              tabIndex={-1}
+              aria-pressed={showPassword}
+              aria-controls={fieldId}
             >
               {showPassword ? (
-                <EyeOff className="h-4 w-4 text-muted-foreground" />
+                <EyeOff className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               ) : (
-                <Eye className="h-4 w-4 text-muted-foreground" />
+                <Eye className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               )}
-              <span className="sr-only">
-                {showPassword ? "Hide password" : "Show password"}
-              </span>
+              {/* One stable name; aria-pressed carries the state (UIX-112). */}
+              <span className="sr-only">Show password</span>
             </Button>
           )}
         </div>

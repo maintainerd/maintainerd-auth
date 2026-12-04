@@ -135,8 +135,8 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
       )}
       {methods.length > 1 && (
         <div className="space-y-2">
-          <Label>Verification method</Label>
-          <div className="grid gap-2">
+          <Label id="mfa-method-label">Verification method</Label>
+          <div className="grid gap-2" role="radiogroup" aria-labelledby="mfa-method-label">
             {methods.map((m) => {
               const Icon = METHOD_META[m].icon
               const selected = m === method
@@ -146,7 +146,8 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
                   type="button"
                   data-md-option-card
                   data-state={selected ? "open" : undefined}
-                  aria-pressed={selected}
+                  role="radio"
+                  aria-checked={selected}
                   onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false) }}
                   className={cn(
                     "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors",

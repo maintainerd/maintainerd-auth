@@ -1,0 +1,14 @@
+/**
+ * Focus the page's main heading and title the document after it (UIX-112).
+ * Used on route changes and on in-page step changes (password → MFA →
+ * new password). Returns false when no heading is rendered yet.
+ */
+export function focusPageHeading(siteName?: string): boolean {
+  const heading = document.querySelector<HTMLElement>('main h1, h1')
+  if (!heading) return false
+  if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
+  heading.focus()
+  const text = heading.textContent?.trim()
+  if (text) document.title = siteName ? `${text} – ${siteName}` : text
+  return true
+}

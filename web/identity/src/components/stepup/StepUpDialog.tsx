@@ -134,11 +134,16 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
             No second factor is available on your account. Set up MFA first to perform this action.
           </p>
         ) : (
-          <div className="space-y-4">
+          <form
+            id="stepup-form"
+            className="space-y-4"
+            noValidate
+            onSubmit={(e) => { e.preventDefault(); if (canSubmit) verifyMutation.mutate() }}
+          >
             {methods.length > 1 && (
               <div className="space-y-2">
-                <Label>Verification method</Label>
-                <div className="grid gap-2">
+                <Label id="mfa-method-label">Verification method</Label>
+                <div className="grid gap-2" role="radiogroup" aria-labelledby="mfa-method-label">
                   {methods.map((m) => {
                     const Icon = METHOD_META[m].icon
                     const selected = m === method
@@ -148,6 +153,8 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                         type="button"
                         data-md-option-card
                         data-state={selected ? "open" : undefined}
+                        role="radio"
+                        aria-checked={selected}
                         onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false) }}
                         className={cn(
                           "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors",
@@ -170,12 +177,12 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
             ) : (
               <>
                 {method === "sms" && (
-                  <Button variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending}>
                     {smsMutation.isPending ? "Sending…" : smsSent ? "Resend code" : "Send code to my phone"}
                   </Button>
                 )}
                 {method === "email_otp" && (
-                  <Button variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending}>
                     {emailOtpMutation.isPending ? "Sending…" : emailOtpSent ? "Resend code" : "Send code to my email"}
                   </Button>
                 )}
@@ -191,12 +198,12 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                 />
               </>
             )}
-          </div>
+          </form>
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => handleOpenChange(false)}>Cancel</Button>
-          <Button onClick={() => verifyMutation.mutate()} disabled={!canSubmit}>
+          <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>Cancel</Button>
+          <Button type="submit" form="stepup-form" disabled={!canSubmit}>
             {verifyMutation.isPending
               ? (isWebAuthn ? "Waiting for device…" : "Verifying…")
               : (isWebAuthn ? "Use passkey" : "Verify")}

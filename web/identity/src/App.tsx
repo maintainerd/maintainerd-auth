@@ -10,6 +10,7 @@ import { queryClient } from '@/lib/queryClient'
 import { AppBootstrap } from './components/auth/AppBootstrap'
 import ErrorBoundary from './components/ErrorBoundary'
 import AppLoadingScreen from './components/layout/AppLoadingScreen'
+import { RouteAnnouncer } from './components/auth/RouteAnnouncer'
 
 // Route pages are code-split with React.lazy so the initial bundle only carries
 // the app shell; each route's chunk is fetched on demand. <Suspense> shows the
@@ -67,6 +68,7 @@ function App() {
       <AppBootstrap>
       <ErrorBoundary>
       <Suspense fallback={<AppLoadingScreen />}>
+      <RouteAnnouncer />
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/no-access" element={<NoAccessPage />} />

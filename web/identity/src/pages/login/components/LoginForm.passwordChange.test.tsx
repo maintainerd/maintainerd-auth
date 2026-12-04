@@ -99,6 +99,8 @@ describe('LoginForm forced password change (UIX-101)', () => {
     await signIn()
 
     expect(await screen.findByRole('heading', { name: 'Set a new password' })).toBeInTheDocument()
+    // UIX-112: the step change moves focus to the new heading.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Set a new password' })).toHaveFocus())
     expect(screen.queryByTestId('where')).not.toBeInTheDocument()
     expect(store.getState().auth.status).toBe('anonymous')
     expect(fetchAccountMock).not.toHaveBeenCalled()

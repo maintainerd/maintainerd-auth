@@ -715,6 +715,8 @@ func toTenantResponseDTO(r TenantServiceDataResult) TenantResponseDTO {
 		Status:      r.Status,
 		IsSystem:    r.IsSystem,
 		Metadata:    r.Metadata,
+		ConsoleURL:  shared.FrontendURL(shared.FrontendSurfaceConsole, r.Name, r.IsSystem, ""),
+		IdentityURL: shared.FrontendURL(shared.FrontendSurfaceIdentity, r.Name, r.IsSystem, ""),
 		CreatedAt:   r.CreatedAt,
 		UpdatedAt:   r.UpdatedAt,
 	}

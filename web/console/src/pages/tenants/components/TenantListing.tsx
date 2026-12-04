@@ -4,6 +4,7 @@ import { tenantColumns } from "./TenantColumns"
 import { useTenants } from "@/hooks/useTenants"
 import { useNavigate } from "react-router-dom"
 import { useControlledMode } from "@/hooks/useSetup"
+import { useCanAccess } from "@/hooks/useAccess"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
 const SEARCH_FIELDS = ["name", "display_name"]
@@ -14,6 +15,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 export function TenantListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
   const controlled = useControlledMode()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -25,7 +27,7 @@ export function TenantListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       useData={useTenants}
       filterGroups={FILTER_GROUPS}
       onRowClick={(tenant) => navigate(`/tenants/${tenant.tenant_id}`)}
-      onCreate={controlled ? undefined : () => navigate(`/tenants/create`)}
+      onCreate={controlled || !canAccess("/tenants/create") ? undefined : () => navigate(`/tenants/create`)}
       createLabel="New Tenant"
       emptyTitle="No tenants yet"
       emptyDescription="Add your first tenant to start managing organizations, users, and authentication."

@@ -2,6 +2,43 @@ import type { ReactElement } from "react"
 import { render } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Routes, Route } from "react-router-dom"
+import { Provider } from "react-redux"
+import { configureStore } from "@reduxjs/toolkit"
+import { authReducer } from "@/store/auth/reducers"
+import { tenantReducer } from "@/store/tenant/reducers"
+import { ACCESS_PERMISSIONS } from "@/lib/access"
+
+/**
+ * A Redux store for tests. By default the caller is a full admin on the root
+ * tenant, so pages render every action; pass `permissions` / `isRootTenant` to
+ * test the gating (UIX-009).
+ */
+export function createTestStore({
+  permissions = ACCESS_PERMISSIONS,
+  isRootTenant = true,
+}: { permissions?: readonly string[]; isRootTenant?: boolean } = {}) {
+  const store = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } })
+  const state = store.getState()
+  return configureStore({
+    reducer: { auth: authReducer, tenant: tenantReducer },
+    preloadedState: {
+      auth: { ...state.auth, permissions: [...permissions] },
+      tenant: {
+        ...state.tenant,
+        currentTenant: {
+          tenant_id: "t-test",
+          name: isRootTenant ? "system" : "acme",
+          display_name: isRootTenant ? "System" : "Acme",
+          description: "",
+          status: "active" as const,
+          is_system: isRootTenant,
+          created_at: "",
+          updated_at: "",
+        },
+      },
+    },
+  })
+}
 
 /** A QueryClient with retries/logging disabled for deterministic tests. */
 export function createTestQueryClient() {
@@ -19,6 +56,7 @@ interface RenderOptions {
   /** Route pattern that `ui` is mounted under. */
   path?: string
   queryClient?: QueryClient
+  store?: ReturnType<typeof createTestStore>
 }
 
 /**
@@ -27,18 +65,20 @@ interface RenderOptions {
  */
 export function renderWithProviders(
   ui: ReactElement,
-  { route = "/", path = "/*", queryClient = createTestQueryClient() }: RenderOptions = {},
+  { route = "/", path = "/*", queryClient = createTestQueryClient(), store = createTestStore() }: RenderOptions = {},
 ) {
   return {
     queryClient,
     ...render(
+      <Provider store={store}>
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[route]}>
           <Routes>
             <Route path={path} element={ui} />
           </Routes>
         </MemoryRouter>
-      </QueryClientProvider>,
+      </QueryClientProvider>
+      </Provider>,
     ),
   }
 }

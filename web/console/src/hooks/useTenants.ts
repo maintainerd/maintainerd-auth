@@ -2,7 +2,6 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tansta
 import { get } from "@/services/api/client"
 import { API_ENDPOINTS } from "@/services/api/config"
 import {
-  fetchTenantList,
   fetchTenantById,
   createTenant,
   updateTenant,
@@ -58,15 +57,6 @@ export function useTenants(params?: TenantListParams) {
   return useQuery({
     queryKey: tenantKeys.list(params),
     queryFn: () => fetchTenantsForListing(params),
-    placeholderData: keepPreviousData,
-  })
-}
-
-/** Raw paginated list (full ApiResponse) — for the tenant switcher's `data.data.rows`. */
-export function useTenantsList(params?: TenantListParams) {
-  return useQuery({
-    queryKey: [...tenantKeys.list(params), "raw"] as const,
-    queryFn: () => fetchTenantList(params),
     placeholderData: keepPreviousData,
   })
 }

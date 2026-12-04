@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { identityProviderColumns } from "./IdentityProviderColumns"
@@ -14,6 +15,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function IdentityProviderListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -25,7 +27,7 @@ export function IdentityProviderListing({ tableInCard }: { tableInCard?: boolean
       useData={useIdentityProvidersList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(provider) => navigate(`/providers/identity/${provider.identity_provider_id}`)}
-      onCreate={() => navigate(`/providers/identity/create`)}
+      onCreate={canAccess("/providers/identity/create") ? () => navigate(`/providers/identity/create`) : undefined}
       createLabel="New Provider"
       emptyTitle="No identity providers yet"
       emptyDescription="Add an identity provider to let users authenticate through the built-in system or an external service like Cognito, Auth0, or Google."

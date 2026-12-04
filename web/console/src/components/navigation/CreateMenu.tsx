@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { LucideIcon } from "lucide-react"
 import {
   AppWindow,
@@ -67,6 +68,12 @@ const CREATE_GROUPS: CreateGroup[] = [
 
 export function CreateMenu() {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
+  // Only the forms the caller may submit (UIX-009).
+  const groups = CREATE_GROUPS
+    .map((group) => ({ ...group, items: group.items.filter((item) => canAccess(item.route)) }))
+    .filter((group) => group.items.length > 0)
+  if (groups.length === 0) return null
 
   return (
     <DropdownMenu>
@@ -78,7 +85,7 @@ export function CreateMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[75vh] w-56 overflow-y-auto">
-        {CREATE_GROUPS.map((group, i) => (
+        {groups.map((group, i) => (
           <div key={group.label}>
             {i > 0 && <DropdownMenuSeparator />}
             <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">

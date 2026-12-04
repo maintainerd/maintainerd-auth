@@ -18,8 +18,13 @@ type TenantResponseDTO struct {
 	Status      string         `json:"status"`
 	IsSystem    bool           `json:"is_system"`
 	Metadata    datatypes.JSON `json:"metadata"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
+	// ConsoleURL and IdentityURL are this tenant's console and hosted-login
+	// origins, so root IT reaches another tenant through its details page
+	// instead of a console-wide switcher (UIX-099).
+	ConsoleURL  string    `json:"console_url"`
+	IdentityURL string    `json:"identity_url"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // TenantPublicResponseDTO is the public-facing tenant response (no auth required).

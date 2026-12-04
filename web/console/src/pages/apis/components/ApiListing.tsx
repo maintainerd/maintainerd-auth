@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { apiColumns } from "./ApiColumns"
@@ -14,6 +15,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function ApiListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -25,7 +27,7 @@ export function ApiListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       useData={useApisList}
       filterGroups={FILTER_GROUPS}
       onRowClick={(api) => navigate(`/apis/${api.api_id}`)}
-      onCreate={() => navigate(`/apis/create`)}
+      onCreate={canAccess("/apis/create") ? () => navigate(`/apis/create`) : undefined}
       createLabel="New API"
       emptyTitle="No APIs yet"
       emptyDescription="Register your first API to start grouping endpoints and managing their permissions."

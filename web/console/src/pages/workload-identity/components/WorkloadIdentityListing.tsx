@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { workloadIdentityColumns } from "./WorkloadIdentityColumns"
@@ -17,6 +18,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function WorkloadIdentityListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -30,7 +32,7 @@ export function WorkloadIdentityListing({ tableInCard }: { tableInCard?: boolean
       onRowClick={(federation) =>
         navigate(`/workload-identity/${federation.workload_identity_federation_id}`)
       }
-      onCreate={() => navigate(`/workload-identity/create`)}
+      onCreate={canAccess("/workload-identity/create") ? () => navigate(`/workload-identity/create`) : undefined}
       createLabel="New Federation"
       emptyTitle="No workload identity federations yet"
       emptyDescription="Let a CI job, Kubernetes pod or other workload exchange its own OIDC token for an access token — no stored secret to leak or rotate."

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { userColumns } from "./UserColumns"
@@ -12,6 +13,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
 
 export function UserListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
+  const canAccess = useCanAccess()
 
   return (
     <ResourceListing
@@ -23,7 +25,7 @@ export function UserListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       useData={useUsers}
       filterGroups={FILTER_GROUPS}
       onRowClick={(user) => navigate(`/users/${user.user_id}`)}
-      onCreate={() => navigate(`/users/create`)}
+      onCreate={canAccess("/users/create") ? () => navigate(`/users/create`) : undefined}
       createLabel="New User"
       emptyTitle="No users yet"
       emptyDescription="Add your first user to start managing accounts, authentication, and security settings."

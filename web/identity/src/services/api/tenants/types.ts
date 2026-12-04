@@ -3,8 +3,6 @@
  * Type definitions for tenant API operations
  */
 
-import type { ApiResponse, PaginatedResponse } from '../types'
-
 /**
  * Tenant status type
  */
@@ -188,43 +186,3 @@ export interface TenantBootstrapConnection {
   display_order: number
 }
 
-/**
- * Tenant list query parameters
- */
-export interface TenantListParams {
-  name?: string
-  display_name?: string
-  description?: string
-  status?: TenantStatus
-  is_default?: boolean
-  is_system?: boolean
-  page?: number
-  limit?: number
-  sort_by?: string
-  sort_order?: 'asc' | 'desc'
-}
-
-/**
- * Create tenant request
- */
-export interface CreateTenantRequest {
-  name: string
-  display_name: string
-  description: string
-  status: TenantStatus
-}
-
-/**
- * Update tenant request
- */
-export interface UpdateTenantRequest {
-  name: string
-  display_name: string
-  description: string
-  status: TenantStatus
-}
-
-/**
- * Tenant list API response
- */
-export type TenantListResponse = ApiResponse<PaginatedResponse<TenantEntity>>

@@ -8,7 +8,7 @@ import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from '../config'
 import type { ApiResponse } from '../types'
 import { unwrap } from '../_lib/unwrap'
 import type { WebAuthnAssertionOptions } from '@/lib/webauthn'
-import type { ProfileEntity, AccountEntity, LoginRequest, LoginResponse, MFALoginVerifyRequest, LogoutResponse, RegisterRequest, RegisterResponse, RegisterInviteRequest, RegisterInviteQueryParams, CreateProfileRequest, CreateProfileResponse, ForgotPasswordRequest, ForgotPasswordResponse, ResetPasswordRequest, ResetPasswordResponse, ResetPasswordQueryParams, ProfileResponse, RegistrationContext } from './types'
+import type { AccountEntity, LoginRequest, LoginResponse, MFALoginVerifyRequest, LogoutResponse, RegisterRequest, RegisterResponse, RegisterInviteRequest, RegisterInviteQueryParams, CreateProfileRequest, CreateProfileResponse, ForgotPasswordRequest, ForgotPasswordResponse, ResetPasswordRequest, ResetPasswordResponse, ResetPasswordQueryParams, RegistrationContext } from './types'
 import { appendPublicAuthContext, publicAuthQuery, type PublicAuthContext } from '@/utils/clientContext'
 
 type AccountResponse = ApiResponse<AccountEntity>
@@ -207,24 +207,6 @@ export async function registerInvite(
 export async function logout(): Promise<LogoutResponse> {
   const response = await post<LogoutResponse>(API_ENDPOINTS.AUTH.LOGOUT, {})
   return response
-}
-
-/**
- * Fetch user profile from API
- * @returns Promise<ProfileEntity | null> - Returns null if profile doesn't exist (e.g., newly registered user)
- */
-export async function fetchProfile(): Promise<ProfileEntity | null> {
-  try {
-    const response = await get<ProfileResponse>(API_ENDPOINTS.AUTH.PROFILE)
-
-    if (response.success && response.data) {
-      return response.data
-    }
-
-    return null
-  } catch {
-    return null
-  }
 }
 
 /**

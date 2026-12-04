@@ -9,7 +9,7 @@ import { useTenant } from '@/hooks/useTenant'
 import { useAuth } from '@/hooks/useAuth'
 import { requestStepUp } from '@/services/api/stepUp'
 import type { OAuthAuthorizeResult } from '@/services/api/oauth/types'
-import { brokerHintFromParams, normalizeOAuthAuthorizeSearch, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
+import { BROKER_HINT_PARAMS, brokerHintFromParams, normalizeOAuthAuthorizeSearch, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
 import { buildFirstPartyBrokerAuthorizeUrl } from '@/utils/oauthFlow'
 import { ApiError } from '@/services/api/client'
 import { errorCode as codeOf, errorCopy as copyFor } from '@/services/api/errors'
@@ -25,10 +25,6 @@ function withForcedLogin(loginRoute: string): string {
   params.set('prompt', 'login')
   return `${pathname}?${params.toString()}`
 }
-
-// Query keys carrying an external-provider hint; stripped when we continue the
-// downstream authorize after the identity session exists (so it is not re-brokered).
-const BROKER_HINT_PARAMS = ['idp_hint', 'provider_hint', 'identity_provider', 'connection']
 
 export default function OAuthAuthorizePage() {
   const [searchParams] = useSearchParams()

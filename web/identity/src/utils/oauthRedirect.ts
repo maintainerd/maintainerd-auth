@@ -1,7 +1,7 @@
 const OAUTH_RETURN_KEY = 'maintainerd_auth_oauth_return_to'
 const INVITE_CALLBACK_KEY = 'maintainerd_auth_invite_callback'
 const AUTHORIZE_ROUTES = ['/authorize', '/oauth/authorize']
-const BROKER_HINT_PARAMS = ['idp_hint', 'provider_hint', 'identity_provider', 'connection']
+export const BROKER_HINT_PARAMS = ['idp_hint', 'provider_hint', 'identity_provider', 'connection']
 
 /**
  * The opaque, single-use, short-lived server handle for a pending authorize

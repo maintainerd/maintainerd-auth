@@ -14,9 +14,6 @@ export type * from './api/oauth/types'
 export type {
   TenantStatus,
   TenantEntity,
-  TenantListParams,
-  UpdateTenantRequest,
-  TenantListResponse,
 } from './api/tenants/types'
 
 // Authentication service functions
@@ -28,7 +25,6 @@ export {
   register,
   registerInvite,
   logout,
-  fetchProfile,
   fetchAccount,
   createRegisterProfile,
   validateAuthentication,

@@ -372,6 +372,12 @@ html[data-console-theme="active"] [data-md-details-menu-button][data-state="open
   background-color: var(--md-outline-button-hover) !important;
 }
 
+/* Pressed state (UIX-206): one rule for every branded button variant, so a
+   tenant colour darkens on press without a per-variant --md-* token. */
+html[data-console-theme="active"] [data-slot="button"]:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+
 /* Tables */
 html[data-console-theme="active"] [data-slot="table-container"],
 html[data-console-theme="active"] [data-md-table-shell] {
@@ -428,6 +434,20 @@ html[data-console-theme="active"] [data-slot="table-cell"] {
   border-color: var(--md-table-cell-border) !important;
   color: var(--md-table-cell-text) !important;
   font-size: var(--md-table-cell-font-size) !important;
+}
+
+/* Selected rows and numeric columns (UIX-206). */
+html[data-console-theme="active"] [data-slot="table-row"][data-state="selected"] {
+  background-color: var(--selected) !important;
+}
+
+html[data-console-theme="active"] :is([data-slot="table-cell"], [data-slot="table-head"])[data-numeric] {
+  font-variant-numeric: tabular-nums;
+  text-align: right !important;
+}
+
+html[data-console-theme="active"] [data-slot="table-header"] [data-slot="table-row"] {
+  border-bottom-color: var(--border-strong) !important;
 }
 
 /* Cards and notices */

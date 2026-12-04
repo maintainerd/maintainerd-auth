@@ -565,6 +565,13 @@ export const PROVIDER_CONFIG_SCHEMAS: Record<ProviderOption, ProviderConfigSchem
             placeholder: "email",
             description: "SAML attribute name that carries the user's email. Defaults to NameID.",
           },
+          {
+            // IDP-018: signs AuthnRequests and LogoutRequests with the SP key.
+            key: "sign_authn_requests",
+            label: "Sign authentication requests",
+            type: "switch",
+            description: "Sign requests sent to the IdP with the service provider key. The IdP must import the current SP metadata first; a key rotation changes it.",
+          },
         ],
       },
     ],

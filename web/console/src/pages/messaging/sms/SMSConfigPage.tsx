@@ -13,7 +13,6 @@ import {
   FormSelectField,
   FormPasswordField,
   FormSubmitButton,
-  type SelectOption,
 } from "@/components/form"
 import { FormPhoneFieldWithCountry, FormSwitchSubContainer } from "@/components/inputs"
 import { isValidPhone } from "@/lib/validations/regex"
@@ -22,25 +21,8 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import { fetchSMSConfig, updateSMSConfig, type SMSConfigUpdate } from "@/services/api/notifier"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { SMS_PROVIDERS, smsProviderOptions } from "./smsProviders"
 
-type SMSProviderMeta = {
-  value: string
-  label: string
-  accountSidLabel?: string
-  authTokenLabel?: string
-  showFromNumber: boolean
-  showSenderId: boolean
-  noCredentials?: boolean
-}
-
-const SMS_PROVIDERS: SMSProviderMeta[] = [
-  { value: "twilio", label: "Twilio", accountSidLabel: "Account SID", authTokenLabel: "Auth Token", showFromNumber: true, showSenderId: false },
-  { value: "sns", label: "AWS SNS", accountSidLabel: "Access Key ID", authTokenLabel: "Secret Access Key", showFromNumber: false, showSenderId: true },
-  { value: "vonage", label: "Vonage", accountSidLabel: "API Key", authTokenLabel: "API Secret", showFromNumber: true, showSenderId: true },
-  { value: "log", label: "Log (testing)", showFromNumber: false, showSenderId: false, noCredentials: true },
-]
-
-const PROVIDER_OPTIONS: SelectOption[] = SMS_PROVIDERS.map((p) => ({ value: p.value, label: p.label }))
 
 const schema = yup.object({
   provider: yup.string().required("Provider is required"),
@@ -209,7 +191,7 @@ export default function SMSConfigPage() {
                   render={({ field }) => (
                     <FormSelectField
                       label="SMS Provider"
-                      options={PROVIDER_OPTIONS}
+                      options={smsProviderOptions(data?.allowed_providers, data?.provider)}
                       value={field.value}
                       onValueChange={field.onChange}
                       error={errors.provider?.message}

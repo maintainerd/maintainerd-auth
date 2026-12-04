@@ -17,6 +17,15 @@ func smsProviders() []any {
 	return providers
 }
 
+// allowedSMSProviders lists smsProviders as strings for the config response.
+func allowedSMSProviders() []string {
+	out := []string{}
+	for _, p := range smsProviders() {
+		out = append(out, p.(string))
+	}
+	return out
+}
+
 // Validate validates the SMS config update request.
 func (r SMSConfigUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,

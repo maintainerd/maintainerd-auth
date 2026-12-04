@@ -39,6 +39,7 @@ const BACKEND_FIELD_MAP: Record<string, keyof ApiFormData> = {
   description: "description",
   status: "status",
   service_id: "serviceId",
+  identifier: "identifier",
 }
 
 export default function ApiAddOrUpdateForm() {
@@ -116,6 +117,7 @@ export default function ApiAddOrUpdateForm() {
       description: "",
       status: "active",
       serviceId: "",
+      identifier: "",
     },
     mode: 'onTouched',
     reValidateMode: 'onChange',
@@ -134,6 +136,7 @@ export default function ApiAddOrUpdateForm() {
       description: apiData.description,
       status: apiData.status,
       serviceId: apiData.service?.service_id || "",
+      identifier: apiData.identifier ?? "",
     })
     setIncludePermissions(apiData.include_permissions_in_token ?? true)
   }, [isEditing, apiData, reset])
@@ -155,7 +158,7 @@ export default function ApiAddOrUpdateForm() {
       }
 
       if (isCreating) {
-        await createApiMutation.mutateAsync(requestData)
+        await createApiMutation.mutateAsync({ ...requestData, ...(data.identifier ? { identifier: data.identifier } : {}) })
         showSuccess("API created successfully")
       } else {
         await updateApiMutation.mutateAsync({
@@ -314,6 +317,19 @@ export default function ApiAddOrUpdateForm() {
                   {...register("displayName")}
                 />
               </div>
+
+              <FormInputField
+                label="Identifier (audience)"
+                placeholder="e.g., https://api.example.com/billing or urn:example:billing"
+                description={
+                  isCreating
+                    ? "The audience clients request tokens for. Leave empty to generate one. It cannot change later."
+                    : "The audience clients request tokens for. It cannot change after creation."
+                }
+                disabled={!isCreating || isLoading}
+                error={errors.identifier?.message}
+                {...register("identifier")}
+              />
 
               {/* Optional: the server's APICreateRequestDTO has no Required rule
                   on description, so the asterisk was blocking a submission the

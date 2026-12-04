@@ -89,6 +89,7 @@ function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyS
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold">Statement {String(index + 1).padStart(2, "0")}</span>
               <StatusBadge status={statement.effect} />
+              {statement.sid && <span className="font-mono text-xs text-muted-foreground">{statement.sid}</span>}
               {!isAllow && (
                 <StatusBadge status="deny" label="Overrides allows" />
               )}

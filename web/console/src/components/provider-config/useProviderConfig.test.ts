@@ -221,3 +221,15 @@ describe('useProviderConfig — switching providers', () => {
     expect(result.current.values.scopes).toBe('openid, profile, email')
   })
 })
+
+// UIX-010 / IDP-018: the SAML request-signing switch round-trips.
+describe('useProviderConfig — SAML sign_authn_requests', () => {
+  it('loads and saves the flag as a boolean', () => {
+    const { result } = renderHook(() => useProviderConfig('saml'))
+    act(() => result.current.load({ sso_url: 'https://idp.example.com/sso', sign_authn_requests: true }, 'saml'))
+    expect(result.current.values.sign_authn_requests).toBe('true')
+    expect(result.current.buildConfig().sign_authn_requests).toBe(true)
+    act(() => result.current.setFieldValue('sign_authn_requests', 'false'))
+    expect(result.current.buildConfig().sign_authn_requests).toBe(false)
+  })
+})

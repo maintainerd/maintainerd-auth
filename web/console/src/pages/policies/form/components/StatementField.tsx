@@ -50,6 +50,29 @@ export function StatementField({
       </div>
 
       <div className="space-y-2">
+        <Label htmlFor={`statement-${statementIndex}-sid`}>Statement ID</Label>
+        <Controller
+          name={`document.statement.${statementIndex}.sid` as const}
+          control={control}
+          render={({ field }) => (
+            <Input
+              id={`statement-${statementIndex}-sid`}
+              placeholder="e.g., AllowBillingRead (optional)"
+              value={field.value ?? ""}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              disabled={isLoading}
+            />
+          )}
+        />
+        {statementErrors?.sid ? (
+          <p className="text-sm text-destructive">{statementErrors.sid.message}</p>
+        ) : (
+          <p className="text-xs text-muted-foreground">Names this statement in access decisions and the audit log.</p>
+        )}
+      </div>
+
+      <div className="space-y-2">
         <Label>Effect *</Label>
         <Controller
           name={`document.statement.${statementIndex}.effect` as const}

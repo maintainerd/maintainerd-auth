@@ -69,6 +69,8 @@ export interface SMSConfig {
   daily_send_limit: number
   test_mode: boolean
   status: string
+  /** Providers this deployment accepts ("log" only in development, PLT-006). */
+  allowed_providers?: string[]
   created_at: string
   updated_at: string
 }

@@ -16,6 +16,14 @@ type mockOAuthDeviceService struct {
 	verifyUserCodeFn func(context.Context, OAuthDeviceVerifyRequestDTO, int64, int64) *apperror.OAuthError
 	exchangeTokenFn  func(context.Context, OAuthDeviceTokenRequestDTO, OAuthClientCredentials) (*OAuthTokenResponseDTO, *apperror.OAuthError)
 	denyUserCodeFn   func(context.Context, OAuthDeviceVerifyRequestDTO, int64, int64) *apperror.OAuthError
+	describeFn       func(context.Context, OAuthDeviceVerifyRequestDTO, int64) (*OAuthPendingRequestDTO, *apperror.OAuthError)
+}
+
+func (m *mockOAuthDeviceService) DescribeUserCode(ctx context.Context, req OAuthDeviceVerifyRequestDTO, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError) {
+	if m.describeFn != nil {
+		return m.describeFn(ctx, req, tenantID)
+	}
+	return &OAuthPendingRequestDTO{}, nil
 }
 
 func (m *mockOAuthDeviceService) Authorize(ctx context.Context, req OAuthDeviceAuthorizationRequestDTO, creds OAuthClientCredentials) (*OAuthDeviceAuthorizationResponseDTO, *apperror.OAuthError) {

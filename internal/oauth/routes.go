@@ -107,10 +107,12 @@ func OAuthPublicRoute(
 				r.Delete("/consent/grants/{grant_uuid}", consentHandler.RevokeGrant)
 
 				// Device authorization: user approves/denies at verification URI
+				r.Get("/device/lookup", deviceHandler.DescribeUserCode)
 				r.Post("/device", deviceHandler.VerifyUserCode)
 				r.Post("/device/deny", deviceHandler.DenyUserCode)
 
 				// CIBA: user approves/denies out-of-band
+				r.Get("/ciba/lookup", cibaHandler.DescribeRequest)
 				r.Post("/ciba/approve", cibaHandler.ApproveRequest)
 				r.Post("/ciba/deny", cibaHandler.DenyRequest)
 			})

@@ -48,6 +48,11 @@ type OAuthDeviceService interface {
 	// to the caller's tenant exactly as VerifyUserCode is.
 	DenyUserCode(ctx context.Context, req OAuthDeviceVerifyRequestDTO, userID int64, tenantID int64) *apperror.OAuthError
 
+	// DescribeUserCode shows the signed-in user what a pending user_code would
+	// authorize before they approve it (UIX-108). Scoped to the caller's tenant
+	// and answered like VerifyUserCode for any other code, so it is no oracle.
+	DescribeUserCode(ctx context.Context, req OAuthDeviceVerifyRequestDTO, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError)
+
 	// ExchangeToken polls for an access token using a device_code. Returns
 	// authorization_pending, slow_down, or a full token set.
 	ExchangeToken(ctx context.Context, req OAuthDeviceTokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResponseDTO, *apperror.OAuthError)
@@ -246,6 +251,21 @@ func (s *oauthDeviceService) VerifyUserCode(ctx context.Context, req OAuthDevice
 
 	span.SetStatus(codes.Ok, "")
 	return nil
+}
+
+// DescribeUserCode implements OAuthDeviceService.
+func (s *oauthDeviceService) DescribeUserCode(_ context.Context, req OAuthDeviceVerifyRequestDTO, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError) {
+	record, err := s.deviceCodeRepo.FindByUserCode(req.UserCode)
+	if err != nil {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if record == nil || record.IsExpired() {
+		return nil, apperror.NewOAuthInvalidGrant("invalid or expired user_code")
+	}
+	if oerr := authorizeDeviceActor(record, tenantID); oerr != nil {
+		return nil, oerr
+	}
+	return pendingRequestDTO(record.Client, []string(record.Scope), nil, record.ExpiresAt), nil
 }
 
 // DenyUserCode implements OAuthDeviceService.

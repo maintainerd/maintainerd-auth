@@ -42,6 +42,15 @@ export interface OAuthConsentChallenge {
   expires_at: number
 }
 
+/** A pending device or CIBA request, as the server recorded it (UIX-108). */
+export interface OAuthPendingRequest {
+  client_name: string
+  client_id: string
+  scopes: string[]
+  binding_message?: string
+  expires_at: number
+}
+
 export interface OAuthConsentDecisionResult {
   redirect_uri: string
 }

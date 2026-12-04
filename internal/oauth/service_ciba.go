@@ -44,6 +44,11 @@ type OAuthCIBAService interface {
 	// exactly as ApproveRequest is.
 	DenyRequest(ctx context.Context, authReqID string, userID int64, tenantID int64) *apperror.OAuthError
 
+	// DescribeRequest shows the user the pending request they are asked to
+	// approve, with the binding message from the server's record, never from
+	// the URL (UIX-108). Bound to the caller exactly as ApproveRequest is.
+	DescribeRequest(ctx context.Context, authReqID string, userID int64, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError)
+
 	// ExchangeToken polls for a token using an auth_req_id.
 	ExchangeToken(ctx context.Context, req OAuthCIBATokenRequestDTO, creds OAuthClientCredentials) (*OAuthTokenResponseDTO, *apperror.OAuthError)
 }
@@ -205,6 +210,21 @@ func authorizeCIBAActor(record *OAuthCIBARequest, userID, tenantID int64) *apper
 		return apperror.NewOAuthInvalidGrant("auth_req_id is no longer pending")
 	}
 	return nil
+}
+
+// DescribeRequest implements OAuthCIBAService.
+func (s *oauthCIBAService) DescribeRequest(_ context.Context, authReqID string, userID int64, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError) {
+	record, err := s.cibaRepo.FindByAuthReqIDHash(crypto.HashAuthorizationCode(authReqID))
+	if err != nil {
+		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
+	}
+	if record == nil || time.Now().After(record.ExpiresAt) {
+		return nil, apperror.NewOAuthInvalidGrant("auth_req_id not found")
+	}
+	if oerr := authorizeCIBAActor(record, userID, tenantID); oerr != nil {
+		return nil, oerr
+	}
+	return pendingRequestDTO(record.Client, []string(record.Scope), record.BindingMessage, record.ExpiresAt), nil
 }
 
 // ApproveRequest implements OAuthCIBAService.

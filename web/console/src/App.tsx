@@ -19,10 +19,11 @@ import { ConsoleBrandingProvider } from './components/theme/ConsoleBrandingProvi
 // the initial bundle only carries the shell + the current route's chunk.
 import LoginPage from './pages/login/LoginPage'
 import OAuthCallbackPage from './pages/auth/OAuthCallbackPage'
+// The boot gate renders it too, so it is part of the shell.
+import ServiceUnavailablePage from './pages/service-unavailable/ServiceUnavailablePage'
 
 const LogoutPage = lazy(() => import('./pages/logout/LogoutPage'))
 const NoAccessPage = lazy(() => import('./pages/no-access/NoAccessPage'))
-const ServiceUnavailablePage = lazy(() => import('./pages/service-unavailable/ServiceUnavailablePage'))
 const SetupTenantPage = lazy(() => import('./pages/setup/tenant'))
 const SetupAdminPage = lazy(() => import('./pages/setup/admin'))
 const DashboardPage = lazy(() => import('./pages/dashboard'))

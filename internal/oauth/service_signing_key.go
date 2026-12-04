@@ -46,10 +46,13 @@ type KeyRotationService interface {
 // deliberately has no field for PrivateKeyEncrypted: the management surface must
 // not be able to read key material back out, encrypted or not.
 type SigningKeyResponseDTO struct {
-	KID          string  `json:"kid"`
-	Algorithm    string  `json:"algorithm"`
-	Use          string  `json:"use"`
-	Status       string  `json:"status"`
+	KID       string `json:"kid"`
+	Algorithm string `json:"algorithm"`
+	Use       string `json:"use"`
+	Status    string `json:"status"`
+	// Signing marks the key this replica signs new tokens with; the others only
+	// verify. The console offers no "retire" for it (UIX-006).
+	Signing      bool    `json:"signing"`
 	PublicKeyPEM string  `json:"public_key_pem"`
 	RotatedAt    *string `json:"rotated_at,omitempty"`
 	ExpiresAt    *string `json:"expires_at,omitempty"`
@@ -90,6 +93,7 @@ func (s *keyRotationService) ListKeys(ctx context.Context, tenantID int64) ([]Si
 			Algorithm:    k.Algorithm,
 			Use:          k.Use,
 			Status:       k.Status,
+			Signing:      k.KID == jwtplatform.ActiveKID(),
 			PublicKeyPEM: k.PublicKeyPEM,
 			CreatedAt:    k.CreatedAt.UTC().Format(time.RFC3339),
 		}

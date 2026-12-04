@@ -25,6 +25,12 @@ describe("access table (UIX-009)", () => {
     expect(canAccess("/tenants/t1", regular(["tenant:read"]))).toBe(false)
   })
 
+  it("signing keys: root tenant and security:rotate-keys only (UIX-006)", () => {
+    expect(canAccess("/security/keys", root(["security:rotate-keys"]))).toBe(true)
+    expect(canAccess("/security/keys", root(["security-setting:read"]))).toBe(false)
+    expect(canAccess("/security/keys", regular(["security:rotate-keys"]))).toBe(false)
+  })
+
   it("hubs open with any of their tabs' permissions", () => {
     expect(canAccess("/applications", root(["workload-identity-federation:read"]))).toBe(true)
     expect(canAccess("/applications", root(["user:read"]))).toBe(false)

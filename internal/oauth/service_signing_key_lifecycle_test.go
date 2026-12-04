@@ -345,6 +345,21 @@ func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
 		assert.False(t, jwksKIDs(t, repo)[env.KID])
 	})
 
+	t.Run("ListKeys marks the signing key", func(t *testing.T) {
+		env := envKeyRow(t, nowForTest())
+		other, _ := signingKeyRow(t, "older", nowForTest().Add(-time.Hour))
+		repo := &fakeSigningKeyRepo{keys: []SigningKey{env, other}}
+		require.NoError(t, syncSigningKeys(ctx, repo))
+
+		keys, err := NewKeyRotationService(repo).ListKeys(ctx, 0)
+		require.NoError(t, err)
+		signing := map[string]bool{}
+		for _, k := range keys {
+			signing[k.KID] = k.Signing
+		}
+		assert.Equal(t, map[string]bool{env.KID: true, other.KID: false}, signing)
+	})
+
 	t.Run("the key that is signing cannot be retired", func(t *testing.T) {
 		env := envKeyRow(t, nowForTest())
 		other, _ := signingKeyRow(t, "older", nowForTest().Add(-time.Hour))

@@ -187,10 +187,10 @@ func (s *authEventService) Log(ctx context.Context, input AuthEventInput) {
 
 // FindPaginated returns a page of auth events filtered by the supplied criteria.
 func (s *authEventService) FindPaginated(ctx context.Context, filter AuthEventRepositoryGetFilter) (*PaginationResult[AuthEventServiceDataResult], error) {
-	_, span := tracer.Start(ctx, "auth_event.find_paginated")
+	ctx, span := tracer.Start(ctx, "auth_event.find_paginated")
 	defer span.End()
 
-	result, err := s.authEventRepo.FindPaginated(filter)
+	result, err := s.authEventRepo.FindPaginated(ctx, filter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find paginated auth events failed")
@@ -214,11 +214,11 @@ func (s *authEventService) FindPaginated(ctx context.Context, filter AuthEventRe
 
 // FindByUUID returns a single auth event by UUID scoped to a tenant.
 func (s *authEventService) FindByUUID(ctx context.Context, tenantID int64, eventUUID uuid.UUID) (*AuthEventServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "auth_event.find_by_uuid")
+	ctx, span := tracer.Start(ctx, "auth_event.find_by_uuid")
 	defer span.End()
 	span.SetAttributes(attribute.String("auth_event.uuid", eventUUID.String()))
 
-	event, err := s.authEventRepo.FindByUUIDAndTenantID(eventUUID.String(), tenantID)
+	event, err := s.authEventRepo.FindByUUIDAndTenantID(ctx, eventUUID.String(), tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find auth event by uuid failed")
@@ -235,14 +235,14 @@ func (s *authEventService) FindByUUID(ctx context.Context, tenantID int64, event
 
 // CountByEventType returns the count of events matching the type within a tenant.
 func (s *authEventService) CountByEventType(ctx context.Context, eventType string, tenantID int64) (int64, error) {
-	_, span := tracer.Start(ctx, "auth_event.count_by_event_type")
+	ctx, span := tracer.Start(ctx, "auth_event.count_by_event_type")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("auth_event.event_type", eventType),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	count, err := s.authEventRepo.CountByEventType(eventType, tenantID)
+	count, err := s.authEventRepo.CountByEventType(ctx, eventType, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "count by event type failed")
@@ -255,11 +255,11 @@ func (s *authEventService) CountByEventType(ctx context.Context, eventType strin
 
 // DeleteOlderThan removes events older than the cutoff and returns the count.
 func (s *authEventService) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	_, span := tracer.Start(ctx, "auth_event.delete_older_than")
+	ctx, span := tracer.Start(ctx, "auth_event.delete_older_than")
 	defer span.End()
 	span.SetAttributes(attribute.String("cutoff", cutoff.Format(time.RFC3339)))
 
-	count, err := s.authEventRepo.DeleteOlderThan(cutoff)
+	count, err := s.authEventRepo.DeleteOlderThan(ctx, cutoff)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete older than failed")
@@ -274,10 +274,10 @@ func (s *authEventService) DeleteOlderThan(ctx context.Context, cutoff time.Time
 // DeleteExpiredByAuditConfig removes events using each tenant's audit_config
 // retention_days value.
 func (s *authEventService) DeleteExpiredByAuditConfig(ctx context.Context, now time.Time) (int64, error) {
-	_, span := tracer.Start(ctx, "auth_event.delete_expired_by_audit_config")
+	ctx, span := tracer.Start(ctx, "auth_event.delete_expired_by_audit_config")
 	defer span.End()
 
-	count, err := s.authEventRepo.DeleteExpiredByAuditConfig(now, defaultAuditRetention)
+	count, err := s.authEventRepo.DeleteExpiredByAuditConfig(ctx, now, defaultAuditRetention)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete expired by audit config failed")

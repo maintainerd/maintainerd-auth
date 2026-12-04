@@ -23,20 +23,6 @@ export function arrayBufferToBase64url(buffer: ArrayBuffer): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }
 
-/** Serializes a registration (attestation) credential for /webauthn/register/finish. */
-export function serializeCredential(cred: PublicKeyCredential) {
-  const response = cred.response as AuthenticatorAttestationResponse
-  return {
-    id: cred.id,
-    rawId: arrayBufferToBase64url(cred.rawId),
-    type: cred.type,
-    response: {
-      clientDataJSON: arrayBufferToBase64url(response.clientDataJSON),
-      attestationObject: arrayBufferToBase64url(response.attestationObject),
-    },
-  }
-}
-
 /** Serializes an authentication (assertion) credential for /step-up/verify. */
 export function serializeAssertion(cred: PublicKeyCredential) {
   const response = cred.response as AuthenticatorAssertionResponse

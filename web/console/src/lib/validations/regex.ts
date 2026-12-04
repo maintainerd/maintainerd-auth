@@ -1,7 +1,5 @@
 export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 
-export const SLUG_REGEX = /^[a-z0-9:-]+$/
-
 export function sanitizeSlug(raw: string): string {
   return raw.replace(/[^a-z0-9:-]/g, '').toLowerCase()
 }
@@ -30,10 +28,6 @@ export function sanitizeFlowName(raw: string): string {
 // (`https://www.googleapis.com/auth/userinfo.email`) — while rejecting spaces,
 // quotes, and other junk. Tokens are separated by commas in the UI.
 export const SCOPE_TOKEN_REGEX = /^[A-Za-z0-9._:/-]+$/
-
-export function isValidScopeToken(token: string): boolean {
-  return SCOPE_TOKEN_REGEX.test(token)
-}
 
 /**
  * True only when `value` is a well-formed URL whose scheme is https, EXCEPT that
@@ -97,12 +91,3 @@ export function formatPhone(value: string): string {
 
   return `+${digits.slice(0, 1)} (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7, PHONE_DIGIT_LIMIT)}`
 }
-
-export const DEFAULT_PASSWORD_CONFIG = {
-  min_length: 8,
-  max_length: 128,
-  require_uppercase: true,
-  require_lowercase: true,
-  require_number: true,
-  require_symbol: true,
-} as const

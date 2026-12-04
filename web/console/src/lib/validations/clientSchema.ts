@@ -55,21 +55,6 @@ export const SECRET_BASED_AUTH_METHODS: readonly ClientAuthMethod[] = [
 export const authMethodRequiresSecret = (m?: string): boolean =>
   SECRET_BASED_AUTH_METHODS.includes(m as ClientAuthMethod)
 
-/** Mirrors chk_clients_grant_types. */
-export const GRANT_TYPES = [
-  'authorization_code',
-  'refresh_token',
-  'client_credentials',
-  'urn:ietf:params:oauth:grant-type:device_code',
-  'urn:openid:params:grant-type:ciba',
-  'urn:ietf:params:oauth:grant-type:token-exchange',
-] as const
-
-/** Mirrors chk_clients_response_types. Only `code` is implemented end to end. */
-export const RESPONSE_TYPES = ['code'] as const
-
-export const REQUIRED_ACR_VALUES = ['1', '2'] as const
-
 // ─── Field-level patterns ───────────────────────────────────────────────────
 
 /** Mirrors clientDomainPattern: a bare hostname or an absolute https URL. */

@@ -94,6 +94,3 @@ export const policySchema = yup.object({
  * TypeScript type inferred from the schema
  */
 export type PolicyFormData = yup.InferType<typeof policySchema>
-export type PolicyStatementFormData = yup.InferType<typeof policyStatementSchema>
-export type PolicyDocumentFormData = yup.InferType<typeof policyDocumentSchema>
-

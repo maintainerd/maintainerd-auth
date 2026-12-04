@@ -3,7 +3,6 @@
  * Type definitions for authentication-related API requests and responses
  */
 
-import type { ApiResponse } from '../types'
 
 /**
  * Profile entity from API
@@ -49,26 +48,3 @@ export interface AccountProfileEntity {
   display_name?: string | null
   default: boolean
 }
-
-export type LogoutResponse = ApiResponse
-
-export type ProfileResponse = ApiResponse<ProfileEntity>
-
-// Profile creation types for authenticated users (using /profiles endpoint)
-export interface CreateProfileRequest {
-  first_name: string
-  last_name: string
-  display_name: string
-  bio?: string
-  birthdate?: string
-  gender?: string
-  phone?: string
-  email: string
-  address?: string
-  city?: string
-  country?: string
-  timezone?: string
-  language?: string
-}
-
-export type CreateProfileResponse = ApiResponse<ProfileEntity>

@@ -14,7 +14,6 @@ import { get, post, put, patch, deleteRequest } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
 import type {
-  RegistrationFlow,
   RegistrationFlowDetail,
   RegistrationFlowListResponse,
   RegistrationFlowQueryParams,
@@ -23,7 +22,7 @@ import type {
   RegistrationFlowRolesResponse,
   CreateRegistrationFlowRequest,
   UpdateRegistrationFlowRequest,
-  UpdateRegistrationFlowStatusRequest
+  UpdateRegistrationFlowStatusRequest,
 } from './types'
 import { unwrap, assertSuccess } from '../_lib/unwrap'
 
@@ -175,4 +174,4 @@ export async function removeRegistrationFlowRole(
   return withRequiredFields(unwrap(response, 'remove role from registration flow'))
 }
 
-export type { RegistrationFlow, RegistrationFlowDetail }
+export type {  RegistrationFlowDetail }

@@ -6,17 +6,14 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import {
   fetchPermissions,
-  fetchPermissionById, 
-  createPermission, 
-  updatePermission, 
-  deletePermission, 
-  updatePermissionStatus 
+  createPermission,
+  updatePermission,
+  deletePermission,
 } from '@/services/api/permissions'
 import type {
   PermissionQueryParams,
   CreatePermissionRequest,
   UpdatePermissionRequest,
-  UpdatePermissionStatusRequest
 } from '@/services/api/permissions/types'
 
 /**
@@ -70,17 +67,6 @@ export function usePermissionsList(params: Record<string, unknown>) {
 }
 
 /**
- * Hook to fetch a single permission by ID
- */
-export function usePermission(permissionId: string) {
-  return useQuery({
-    queryKey: permissionKeys.detail(permissionId),
-    queryFn: () => fetchPermissionById(permissionId),
-    enabled: !!permissionId,
-  })
-}
-
-/**
  * Hook to create a new permission
  */
 export function useCreatePermission() {
@@ -119,22 +105,6 @@ export function useDeletePermission() {
   return useMutation({
     mutationFn: (permissionId: string) => deletePermission(permissionId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: permissionKeys.lists() })
-    },
-  })
-}
-
-/**
- * Hook to update permission status
- */
-export function useUpdatePermissionStatus() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({ permissionId, data }: { permissionId: string; data: UpdatePermissionStatusRequest }) =>
-      updatePermissionStatus(permissionId, data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: permissionKeys.detail(variables.permissionId) })
       queryClient.invalidateQueries({ queryKey: permissionKeys.lists() })
     },
   })

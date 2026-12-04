@@ -12,7 +12,6 @@ import type {
   PermissionEntity,
   CreatePermissionRequest,
   UpdatePermissionRequest,
-  UpdatePermissionStatusRequest,
 } from './types'
 import { unwrap, assertSuccess } from '../_lib/unwrap'
 
@@ -34,16 +33,6 @@ export async function fetchPermissions(params?: PermissionQueryParams): Promise<
   const response = await get<ApiResponse<PermissionListResponse>>(endpoint)
 
   return unwrap(response, 'fetch permissions')
-}
-
-/**
- * Fetch a single permission by ID
- */
-export async function fetchPermissionById(permissionId: string): Promise<PermissionEntity> {
-  const endpoint = `${API_ENDPOINTS.PERMISSION}/${permissionId}`
-  const response = await get<ApiResponse<PermissionEntity>>(endpoint)
-
-  return unwrap(response, 'fetch permission')
 }
 
 /**
@@ -74,14 +63,4 @@ export async function deletePermission(permissionId: string): Promise<void> {
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
   assertSuccess(response, 'delete permission')
-}
-
-/**
- * Update permission status
- */
-export async function updatePermissionStatus(permissionId: string, data: UpdatePermissionStatusRequest): Promise<PermissionEntity> {
-  const endpoint = `${API_ENDPOINTS.PERMISSION}/${permissionId}/status`
-  const response = await put<ApiResponse<PermissionEntity>>(endpoint, data)
-
-  return unwrap(response, 'update permission status')
 }

@@ -70,13 +70,3 @@ export function buildUserSchema(cfg?: PasswordConfigPublic) {
       .required('Status is required'),
   })
 }
-
-export const userSchema = buildUserSchema()
-
-export type UserFormData = {
-  username: string
-  email: string
-  phone: string | undefined
-  password: string | undefined
-  status: 'active' | 'inactive' | 'pending' | 'suspended'
-}

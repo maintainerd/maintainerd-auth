@@ -1,6 +1,6 @@
 export { RoleHeader } from './RoleHeader'
 export { RolePermissionsTab } from './RolePermissionsTab'
-export { AddRolePermissionsDialog } from './AddRolePermissionsDialog'
+
 export { RoleUsers } from './RoleUsers'
 export { RolePoliciesTab } from './RolePoliciesTab'
-export { AssignUsersToRoleDialog } from './AssignUsersToRoleDialog'
+

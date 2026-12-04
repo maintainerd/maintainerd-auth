@@ -3,7 +3,7 @@
  * Type definitions for tenant API operations
  */
 
-import type { ApiResponse, PaginatedResponse } from '../types'
+import type { ApiResponse } from '../types'
 
 /**
  * Tenant status type
@@ -167,8 +167,3 @@ export type TenantBootstrapResponse = ApiResponse<TenantBootstrapData>
  * Tenant API response
  */
 export type TenantResponse = ApiResponse<TenantEntity>
-
-/**
- * Tenant list API response
- */
-export type TenantListResponse = ApiResponse<PaginatedResponse<TenantEntity>>

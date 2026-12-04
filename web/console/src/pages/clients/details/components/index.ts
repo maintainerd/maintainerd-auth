@@ -12,4 +12,4 @@ export { ClientMetadata } from './ClientMetadata'
 export { ClientApis } from './ClientApis'
 export { ClientIdentityProviders } from './ClientIdentityProviders'
 export { ClientRoles } from './ClientRoles'
-export { AssignClientRolesDialog } from './AssignClientRolesDialog'
+

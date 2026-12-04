@@ -134,10 +134,6 @@ export function authUiTemplateOptions() {
   }))
 }
 
-export function authUiTemplateSupportsImage(template: AuthUiTemplate): boolean {
-  return template.layout === "split" || template.previewVariant === "stepper-flow"
-}
-
 export function authUiTemplatePresentationFromMetadata(
   metadata: Record<string, unknown> | null | undefined,
 ): AuthUiTemplatePresentation {

@@ -4,8 +4,8 @@
  */
 
 // API Client and utilities
-export { ApiError, get, post, put, deleteRequest, patch } from './api/client'
-export { API_CONFIG, API_ENDPOINTS } from './api/config'
+export {  get, post, put, deleteRequest, patch } from './api/client'
+
 export type * from './api/types'
 
 // Service-specific API types
@@ -13,29 +13,10 @@ export type * from './api/auth/types'
 // `setup/types` shares `CreateProfileRequest`/`CreateProfileResponse` with
 // `auth/types`; auth's definitions win, so re-export setup's remaining members
 // explicitly to avoid the ambiguous-wildcard conflict.
-export type {
-  CreateTenantRequest,
-  TenantData,
-  CreateTenantResponse,
-  CreateAdminRequest,
-  AdminData,
-  CreateAdminResponse,
-  ProfileData,
-  SetupStatusData,
-  SetupStatusResponse,
-  CompleteSetupData,
-  CompleteSetupResponse,
-} from './api/setup/types'
+
 // `tenants/types` shares `CreateTenantRequest` with `setup/types`; setup's
 // definition wins, so re-export tenants' remaining members explicitly.
-export type {
-  TenantStatus,
-  TenantEntity,
-  TenantListParams,
-  UpdateTenantRequest,
-  TenantResponse,
-  TenantListResponse,
-} from './api/tenants/types'
+
 export type * from './api/services/types'
 export type * from './api/api/types'
 export type * from './api/policies/types'
@@ -43,13 +24,13 @@ export type * from './api/clients/types'
 
 // Setup service functions
 export {
-  createTenant,
+  
   createAdmin,
   getSetupStatus,
   completeSetup,
-  getDefaultTenantMetadata,
+  
   createTenantWithDefaults,
-  isSetupCompleted,
+  
 } from './api/setup'
 
 // Authentication service functions
@@ -60,44 +41,30 @@ export {
 
 // Service service functions
 export {
-  fetchServices,
-  fetchServiceById,
-  createService,
-  updateService,
-  deleteService,
-  updateServiceStatus,
+  
+  
+  
+  
+  
+  
   assignPolicyToService,
   removePolicyFromService
 } from './api/services'
 
 // API service functions
-export {
-  fetchApis,
-  fetchApiById,
-  createApi,
-  updateApi,
-  deleteApi,
-  updateApiStatus
-} from './api/api'
+
 
 // Policy service functions
 export {
-  fetchPolicies,
-  fetchPolicyById,
-  createPolicy,
-  updatePolicy,
-  deletePolicy,
-  updatePolicyStatus,
+  
+  
+  
+  
+  
+  
   fetchServicesByPolicy
 } from './api/policies'
 
 // Client service functions
-export {
-  fetchClients,
-  fetchClientById,
-  createClient,
-  updateClient,
-  deleteClient,
-  updateClientStatus
-} from './api/clients'
+
 

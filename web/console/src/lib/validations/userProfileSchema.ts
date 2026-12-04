@@ -45,5 +45,3 @@ export const userProfileSchema = yup.object({
     })
     .max(1000, 'Profile URL must be at most 1000 characters'),
 })
-
-export type UserProfileFormData = yup.InferType<typeof userProfileSchema>

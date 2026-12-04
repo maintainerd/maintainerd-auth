@@ -21,7 +21,6 @@ describe('auth status', () => {
   it('starts unknown, not anonymous', () => {
     const state = boot()
     expect(state.status).toBe('unknown')
-    expect(state.isInitialized).toBe(false)
     // The convenience flag is false here too — which is exactly why nothing may
     // make a redirect decision from it alone.
     expect(state.isAuthenticated).toBe(false)
@@ -55,7 +54,6 @@ describe('auth status', () => {
     ]) {
       const state = reducer(boot(), action)
       expect(state.status).not.toBe('unknown')
-      expect(state.isInitialized).toBe(true)
     }
   })
 })

@@ -1,11 +1,24 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { authReducer } from '@/store/auth/reducers'
+import { tenantReducer } from '@/store/tenant/reducers'
+import type { AuthStatus } from '@/store/auth/types'
 import type { TenantEntity } from '@/services/api/tenants/types'
 import { AppBootstrap } from './AppBootstrap'
 
-const initializeTenantMock = vi.hoisted(() => vi.fn())
-const authStatus = vi.hoisted(() => ({ value: 'authenticated' as string }))
+// The boot requests themselves are covered in app/boot.test.ts.
+const bootAsyncMock = vi.hoisted(() => vi.fn(() => () => Promise.resolve()))
+vi.mock('@/app/boot', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/boot')>()),
+  bootAsync: bootAsyncMock,
+}))
+
+vi.mock('./RouteGuard', () => ({
+  RouteGuard: ({ children }: { children: React.ReactNode }) => children,
+}))
 
 const tenant = {
   branding: {
@@ -31,47 +44,36 @@ const tenant = {
   },
 } as TenantEntity
 
-vi.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({
-    initializeAuth: vi.fn().mockResolvedValue(undefined),
-    isInitialized: true,
-    status: authStatus.value,
-  }),
-}))
-
-vi.mock('@/hooks/useTenant', () => ({
-  useTenant: () => ({
-    initializeTenant: initializeTenantMock,
-    currentTenant: tenant,
-    error: null,
-  }),
-}))
-
-vi.mock('./RouteGuard', () => ({
-  RouteGuard: ({ children }: { children: React.ReactNode }) => children,
-}))
+function renderAt(route: string, { status = 'authenticated', tenantError = null }: { status?: AuthStatus; tenantError?: string | null } = {}) {
+  const base = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } }).getState()
+  const store = configureStore({
+    reducer: { auth: authReducer, tenant: tenantReducer },
+    preloadedState: {
+      auth: { ...base.auth, status, isAuthenticated: status === 'authenticated' },
+      tenant: { ...base.tenant, currentTenant: tenantError ? null : tenant, error: tenantError },
+    },
+  })
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[route]}>
+        <AppBootstrap>
+          <div data-testid="route-tree">routes</div>
+        </AppBootstrap>
+      </MemoryRouter>
+    </Provider>,
+  )
+}
 
 afterEach(() => {
-  initializeTenantMock.mockReset()
-  initializeTenantMock.mockResolvedValue(tenant)
+  bootAsyncMock.mockClear()
   document.documentElement.removeAttribute('style')
 })
 
 describe('AppBootstrap branding', () => {
-  beforeEach(() => {
-    initializeTenantMock.mockResolvedValue(tenant)
-  })
-
   it('applies tenant branding to every hosted auth route and cleans it up on unmount', async () => {
-    const { unmount } = render(
-      <MemoryRouter initialEntries={['/login']}>
-        <AppBootstrap>
-          <span>Hosted login</span>
-        </AppBootstrap>
-      </MemoryRouter>,
-    )
+    const { unmount } = renderAt('/login')
 
-    expect(await screen.findByText('Hosted login')).toBeInTheDocument()
+    expect(await screen.findByTestId('route-tree')).toBeInTheDocument()
 
     await waitFor(() => {
       const style = document.documentElement.style
@@ -90,17 +92,12 @@ describe('AppBootstrap branding', () => {
     expect(document.documentElement.style.getPropertyValue('--auth-page-background')).toBe('')
   })
 
-  it('passes URL client_id to tenant bootstrap', async () => {
-    render(
-      <MemoryRouter initialEntries={['/oauth/authorize?client_id=client-abc']}>
-        <AppBootstrap>
-          <span>Authorize</span>
-        </AppBootstrap>
-      </MemoryRouter>,
-    )
+  it('boots once, passing the URL client_id', async () => {
+    renderAt('/oauth/authorize?client_id=client-abc')
 
-    expect(await screen.findByText('Authorize')).toBeInTheDocument()
-    expect(initializeTenantMock).toHaveBeenCalledWith('client-abc')
+    expect(await screen.findByTestId('route-tree')).toBeInTheDocument()
+    expect(bootAsyncMock).toHaveBeenCalledTimes(1)
+    expect(bootAsyncMock).toHaveBeenCalledWith('client-abc')
   })
 })
 
@@ -109,39 +106,31 @@ describe('AppBootstrap branding', () => {
  * nothing may redirect — until the session verdict is in. This is what stops a
  * signed-in user glimpsing the login / no-access page on first load.
  */
-describe('AppBootstrap gate', () => {
-  afterEach(() => {
-    authStatus.value = 'authenticated'
-  })
-
-  it('holds the loading screen while the session is still unknown', async () => {
-    authStatus.value = 'unknown'
-
-    render(
-      <MemoryRouter>
-        <AppBootstrap>
-          <div data-testid="route-tree">routes</div>
-        </AppBootstrap>
-      </MemoryRouter>,
-    )
-
-    await waitFor(() => expect(initializeTenantMock).toHaveBeenCalled())
-    // Route tree must NOT have rendered: a guard inside it would redirect on a
-    // session state we have not established yet.
+describe('AppBootstrap gate (UIX-110)', () => {
+  it('holds the one splash while the session is still unknown', () => {
+    renderAt('/login', { status: 'unknown' })
+    expect(screen.getByRole('status')).toBeInTheDocument()
     expect(screen.queryByTestId('route-tree')).not.toBeInTheDocument()
   })
 
-  it('renders the route tree once the verdict is in', async () => {
-    authStatus.value = 'anonymous'
+  it('renders the route tree once the verdict is in', () => {
+    renderAt('/login', { status: 'anonymous' })
+    expect(screen.getByTestId('route-tree')).toBeInTheDocument()
+  })
 
-    render(
-      <MemoryRouter>
-        <AppBootstrap>
-          <div data-testid="route-tree">routes</div>
-        </AppBootstrap>
-      </MemoryRouter>,
-    )
+  it('an account page with an undetermined session offers a retry instead of rendering without an account', () => {
+    renderAt('/account/profile', { status: 'error' })
+    expect(screen.getByRole('heading', { name: /service unavailable/i })).toBeInTheDocument()
+    expect(screen.queryByTestId('route-tree')).not.toBeInTheDocument()
+  })
 
-    await waitFor(() => expect(screen.getByTestId('route-tree')).toBeInTheDocument())
+  it('a sign-in page still renders with an undetermined session', () => {
+    renderAt('/login', { status: 'error' })
+    expect(screen.getByTestId('route-tree')).toBeInTheDocument()
+  })
+
+  it('a failed tenant lookup is an outage, except where an explicit client can carry the flow', () => {
+    renderAt('/account/profile', { tenantError: 'down' })
+    expect(screen.getByRole('heading', { name: /service unavailable/i })).toBeInTheDocument()
   })
 })

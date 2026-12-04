@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes, Navigate } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom'
+import { Provider } from 'react-redux'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { store } from './store'
 import { StepUpProvider } from './components/stepup/StepUpProvider'
 import { ToastContainer } from 'react-toastify'
 import { toasterProps, useColorMode } from "@/lib/toaster"
@@ -60,13 +62,22 @@ const AccountDevicesPage = lazy(() => import('./pages/account/devices/AccountDev
 const AccountSettingsPage = lazy(() => import('./pages/account/settings/AccountSettingsPage'))
 const AccountDataPage = lazy(() => import('./pages/account/data/AccountDataPage'))
 
+/**
+ * The composition root (UIX-110): every provider, in one place and one order,
+ * the same as the console's. The error boundary sits outside the boot gate, so
+ * a crash in boot, the guard or branding shows the error page, not a white
+ * screen. Boot (tenant, then session) and redirect gating live in
+ * AppBootstrap → RouteGuard.
+ */
 function App() {
   const colorMode = useColorMode()
   return (
+    <Provider store={store}>
     <QueryClientProvider client={queryClient}>
+    <BrowserRouter>
+      <ErrorBoundary>
       <StepUpProvider>
       <AppBootstrap>
-      <ErrorBoundary>
       <Suspense fallback={<AppLoadingScreen />}>
       <RouteAnnouncer />
       <Routes>
@@ -130,11 +141,13 @@ function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
-      </ErrorBoundary>
       </AppBootstrap>
-      <ToastContainer {...toasterProps} theme={colorMode} />
       </StepUpProvider>
+      </ErrorBoundary>
+      <ToastContainer {...toasterProps} theme={colorMode} />
+    </BrowserRouter>
     </QueryClientProvider>
+    </Provider>
   )
 }
 

@@ -2,27 +2,17 @@ import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { useToast } from '@/hooks/useToast'
-import type { ProfileEntity } from '@/services/api/auth/types'
 import {
   loginAsync,
   completeMFALoginAsync,
   registerAsync,
   registerInviteAsync,
   logoutAsync,
-  validateAuthAsync,
-  initializeAuthAsync,
-  fetchProfileAsync,
   refreshAccountAsync,
   forgotPasswordAsync,
   resetPasswordAsync,
   type ResetPasswordAsyncRequest
 } from '@/store/auth/actions'
-import {
-  clearError,
-  setProfile
-} from '@/store/auth/reducers'
-import { clearTenant } from '@/store/tenant/reducers'
 import { clearOAuthReturnTo, clearInviteCallback } from '@/utils/oauthRedirect'
 import { clearPendingOAuthFlow } from '@/utils/oauthFlow'
 import { forgetRememberedClientId } from '@/utils/clientContext'
@@ -40,8 +30,7 @@ export function useAuth() {
   const dispatch = useAppDispatch()
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
-  const { showError } = useToast()
-  const { profile, account, isAuthenticated, isLoading, isInitialized, error, status } = useAppSelector((state) => state.auth)
+  const { profile, account, isAuthenticated, isLoading, error, status } = useAppSelector((state) => state.auth)
   // Tenant slug resolved by the domain bootstrap (never parsed from the host).
   const tenantSlug = useAppSelector((state) => state.tenant.currentTenant?.name)
 
@@ -169,57 +158,16 @@ export function useAuth() {
     }
   }
 
+  // The tenant stays: it belongs to the host, not the session. A failure is
+  // the caller's to report (it rethrows); the local state is cleared either way.
   const logout = useCallback(async () => {
     try {
       await dispatch(logoutAsync()).unwrap()
-      dispatch(clearTenant())
+    } finally {
       queryClient.clear()
       clearAuthContinuationState()
-    } catch (error) {
-      showError('Logout failed')
-      dispatch(clearTenant())
-      queryClient.clear()
-      clearAuthContinuationState()
-      throw error
-    }
-  }, [dispatch, queryClient, showError])
-
-  const checkAuth = useCallback(async () => {
-    try {
-      await dispatch(validateAuthAsync()).unwrap()
-      return true
-    } catch {
-      // Silent failure for auth check - don't show error toast
-      return false
-    }
-  }, [dispatch])
-
-  const initializeAuth = useCallback(async () => {
-    try {
-      queryClient.clear()
-      await dispatch(initializeAuthAsync()).unwrap()
-    } catch {
-      // Silent failure for auth initialization
     }
   }, [dispatch, queryClient])
-
-  const clearAuthError = useCallback(() => {
-    dispatch(clearError())
-  }, [dispatch])
-
-  const getProfile = useCallback(() => {
-    return profile
-  }, [profile])
-
-  const fetchProfile = useCallback(async () => {
-    try {
-      const result = await dispatch(fetchProfileAsync()).unwrap()
-      return result
-    } catch {
-      // Silent failure - profile might not exist yet
-      return null
-    }
-  }, [dispatch])
 
   // refreshAccount re-syncs auth state with the live cookie session and returns
   // the fresh account (or null). Use after register / verify email / create
@@ -230,10 +178,6 @@ export function useAuth() {
     } catch {
       return null
     }
-  }, [dispatch])
-
-  const updateProfile = useCallback((profileData: ProfileEntity | null) => {
-    dispatch(setProfile(profileData))
   }, [dispatch])
 
   // requestId: the relying party's pending authorize request, carried in the
@@ -252,7 +196,6 @@ export function useAuth() {
     account,
     isAuthenticated,
     isLoading,
-    isInitialized,
     status,
     error,
     // Actions
@@ -261,13 +204,7 @@ export function useAuth() {
     register,
     registerInvite,
     logout,
-    checkAuth,
-    initializeAuth,
-    clearAuthError,
-    getProfile,
-    fetchProfile,
     refreshAccount,
-    updateProfile,
     forgotPassword,
     resetPassword
   }

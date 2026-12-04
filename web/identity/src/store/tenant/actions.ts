@@ -1,36 +1,10 @@
 import { createAsyncThunk } from '@reduxjs/toolkit'
-import {
-  fetchTenant,
-  fetchDefaultTenant,
-  fetchTenantBySlug,
-  fetchTenantBootstrap
-} from '@/services'
+import { fetchTenantBootstrap } from '@/services'
 import { setTenantBootstrapContext } from '@/utils/clientContext'
 
 type InitializeTenantArgs = {
   clientId?: string
 }
-
-export const fetchTenantAsync = createAsyncThunk(
-  'tenant/fetch',
-  async (identifier?: string) => {
-    return await fetchTenant(identifier)
-  }
-)
-
-export const fetchDefaultTenantAsync = createAsyncThunk(
-  'tenant/fetchDefault',
-  async () => {
-    return await fetchDefaultTenant()
-  }
-)
-
-export const fetchTenantBySlugAsync = createAsyncThunk(
-  'tenant/fetchBySlug',
-  async (slug: string) => {
-    return await fetchTenantBySlug(slug)
-  }
-)
 
 /**
  * Initialize the tenant from the current host via the domain-bootstrap endpoint.

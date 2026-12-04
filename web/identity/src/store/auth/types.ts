@@ -30,6 +30,5 @@ export interface AuthState {
   permissions: string[]
   isAuthenticated: boolean
   isLoading: boolean
-  isInitialized: boolean
   error: string | null
 }

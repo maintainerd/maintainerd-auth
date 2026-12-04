@@ -4,15 +4,15 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import ChangePasswordPage from './ChangePasswordPage'
 
-const { fetchAccountInfoMock, changePasswordMock, forgotPasswordMock } = vi.hoisted(() => ({
-  fetchAccountInfoMock: vi.fn(),
+const { changePasswordMock, forgotPasswordMock, showErrorMock } = vi.hoisted(() => ({
   changePasswordMock: vi.fn(),
   forgotPasswordMock: vi.fn(),
+  showErrorMock: vi.fn(),
 }))
 
 vi.mock('@/services/api/account', async () => {
   const actual = await vi.importActual<typeof import('@/services/api/account')>('@/services/api/account')
-  return { ...actual, fetchAccountInfo: fetchAccountInfoMock, changePassword: changePasswordMock }
+  return { ...actual, changePassword: changePasswordMock }
 })
 
 vi.mock('@/services/api/auth', async () => {
@@ -20,8 +20,9 @@ vi.mock('@/services/api/auth', async () => {
   return { ...actual, forgotPassword: forgotPasswordMock }
 })
 
+// The page reads the signed-in account from the one place that holds it.
 vi.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({ logout: vi.fn().mockResolvedValue(undefined) }),
+  useAuth: () => ({ account: { email: 'ada@example.com' } }),
 }))
 
 vi.mock('@/hooks/useTenant', () => ({
@@ -29,7 +30,7 @@ vi.mock('@/hooks/useTenant', () => ({
 }))
 
 vi.mock('@/hooks/useToast', () => ({
-  useToast: () => ({ showError: vi.fn(), showSuccess: vi.fn() }),
+  useToast: () => ({ showError: showErrorMock, showSuccess: vi.fn() }),
 }))
 
 function renderPage() {
@@ -44,39 +45,28 @@ describe('ChangePasswordPage reset-link fallback', () => {
     vi.clearAllMocks()
   })
 
-  // The button used to be silently disabled whenever the account lookup failed,
-  // because the failure was swallowed into "no account data".
-  it('explains why the reset link is unavailable and offers a retry', async () => {
+  it('sends the reset link to the signed-in account', async () => {
     const user = userEvent.setup()
-    fetchAccountInfoMock.mockRejectedValue(new Error('Too many requests'))
+    forgotPasswordMock.mockResolvedValue(undefined)
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: 'Forgot your current password?' }))
+    await user.click(screen.getByRole('button', { name: 'Forgot your current password?' }))
+    await user.click(screen.getByRole('button', { name: 'Send password reset link' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "We couldn't load your email address",
-    )
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'Send password reset link' })).not.toBeInTheDocument()
+    expect(forgotPasswordMock).toHaveBeenCalledWith({ email: 'ada@example.com' })
+    expect(await screen.findByRole('status')).toHaveTextContent('Check your email for a password reset link.')
   })
 
-  it('offers the reset link once the account resolves', async () => {
+  // A flow error renders next to the action, never as a toast (UIX-111).
+  it('shows a failed send inline', async () => {
     const user = userEvent.setup()
-    fetchAccountInfoMock.mockResolvedValue({
-      user_id: 'user-1',
-      email: 'ada@example.com',
-      phone: '',
-      email_verified: true,
-      phone_verified: false,
-      profiles: [],
-      roles: [],
-      permissions: [],
-      tenant: { tenant_id: 'tenant-1', name: 'acme', display_name: 'Acme' },
-    })
+    forgotPasswordMock.mockRejectedValue(new Error('Too many requests'))
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: 'Forgot your current password?' }))
+    await user.click(screen.getByRole('button', { name: 'Forgot your current password?' }))
+    await user.click(screen.getByRole('button', { name: 'Send password reset link' }))
 
-    expect(await screen.findByRole('button', { name: 'Send password reset link' })).toBeEnabled()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests')
+    expect(showErrorMock).not.toHaveBeenCalled()
   })
 })

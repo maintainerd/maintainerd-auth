@@ -16,7 +16,6 @@ export type {
   TenantEntity,
   TenantListParams,
   UpdateTenantRequest,
-  TenantResponse,
   TenantListResponse,
 } from './api/tenants/types'
 
@@ -31,7 +30,6 @@ export {
   logout,
   fetchProfile,
   fetchAccount,
-  createUserProfile,
   createRegisterProfile,
   validateAuthentication,
   forgotPassword,
@@ -54,9 +52,6 @@ export {
 
 // Tenant service functions
 export {
-  fetchDefaultTenant,
-  fetchTenantBySlug,
-  fetchTenant,
   fetchTenantBootstrap,
   bootstrapToTenantEntity
 } from './api/tenants'

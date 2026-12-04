@@ -7,6 +7,7 @@ import { FieldGroup } from "@/components/ui/field"
 import { FormInputField, FormSelectField, FormSubmitButton } from "@/components/form"
 import { useProfile } from "@/hooks/useProfile"
 import { useAuth } from "@/hooks/useAuth"
+import { useToast } from "@/hooks/useToast"
 import { genderOptions } from "@/lib/constants"
 import type { CreateProfileRequest } from "@/services/api/auth/types"
 import RegisterProfileSuccess from "./RegisterProfileSuccess"
@@ -38,6 +39,7 @@ function prefillFromSignup(): { first_name: string; last_name: string; gender: s
 const RegisterProfileForm = () => {
   const { isLoading, createProfileForRegister } = useProfile()
   const { refreshAccount } = useAuth()
+  const { parseError } = useToast()
   const [isProfileCreated, setIsProfileCreated] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -72,17 +74,17 @@ const RegisterProfileForm = () => {
         email: savedEmail || undefined,
       } as CreateProfileRequest
 
-      const result = await createProfileForRegister(profileData)
-      if (result.success) {
-        sessionStorage.removeItem('register_email')
-        sessionStorage.removeItem('register_fullname')
-        // Sync auth state so the now-complete account (profile present) clears
-        // the RouteGuard check when the success screen routes to login-success.
-        await refreshAccount()
-        setIsProfileCreated(true)
-      }
+      await createProfileForRegister(profileData)
+      sessionStorage.removeItem('register_email')
+      sessionStorage.removeItem('register_fullname')
+      // Sync auth state so the now-complete account (profile present) clears
+      // the RouteGuard check when the success screen routes to login-success.
+      await refreshAccount()
+      setIsProfileCreated(true)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to create profile')
+      // Field errors are sentences; the field keys are not words for a user.
+      const { message, fieldErrors } = parseError(err)
+      setError(fieldErrors ? Object.values(fieldErrors).join(' ') : message || 'Failed to create profile')
     }
   }
 

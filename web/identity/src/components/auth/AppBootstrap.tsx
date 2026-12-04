@@ -1,111 +1,67 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { useAuth } from '@/hooks/useAuth'
-import { useTenant } from '@/hooks/useTenant'
-import { SERVICE_UNAVAILABLE_ROUTE } from '@/utils/postAuthRoute'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { bootAsync, resolveBootState } from '@/app/boot'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { initializeTenantAsync } from '@/store/tenant/actions'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
+import ServiceUnavailablePage from '@/pages/service-unavailable/ServiceUnavailablePage'
 import { RouteGuard } from './RouteGuard'
 import { rememberPublicAuthContext } from '@/utils/clientContext'
-import { isOAuthInteractionRoute } from '@/utils/oauthRedirect'
 import { applyBranding } from '@/utils/branding'
 import { setLimitRedirectHandler } from '@/services/api/client'
 
 /**
- * App initialization gate.
- *
- * Runs once on first load / reload / direct-URL entry: kicks off auth and tenant
- * initialization and shows a single full-screen loading splash until both have
- * settled. Only then does it render the route tree (wrapped in RouteGuard, which
- * decides where the user actually belongs).
- *
- * It is NOT re-shown during in-app navigation — once the app has booted, the
- * splash never returns; runtime gating is handled instantly by RouteGuard.
+ * The boot gate: starts the one boot sequence (app/boot.ts) on first load and
+ * renders by its state. It is the only full-screen splash during boot; once
+ * the app has booted, runtime gating is RouteGuard's, and it is instant.
  */
 export function AppBootstrap({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { initializeAuth, isInitialized, status: authStatus } = useAuth()
-  const { initializeTenant, currentTenant, error: tenantError } = useTenant()
+  const dispatch = useAppDispatch()
+  const tenant = useAppSelector((state) => state.tenant)
+  const auth = useAppSelector((state) => state.auth)
+  const bootKeyRef = useRef<string | null>(null)
 
-  const authStartedRef = useRef(false)
-  const tenantBootstrapKeyRef = useRef<string | null>(null)
-  const [tenantSettled, setTenantSettled] = useState(false)
-
-  // Boot has settled once the session verdict is in AND the tenant lookup has
-  // finished. Everything below keys off this rather than `isInitialized`, which
-  // also flips true on a failed account fetch.
-  const bootSettled = isInitialized && authStatus !== 'unknown' && tenantSettled
+  const boot = resolveBootState({ pathname: location.pathname, tenant, auth })
+  const settled = boot.phase !== 'loading'
 
   // Tenant branding is a document-level concern: every auth route consumes the
   // same semantic CSS tokens, and cleanup prevents one tenant's theme leaking
   // into the next tenant after an in-app context switch.
   useLayoutEffect(() => {
-    return applyBranding(currentTenant?.branding)
-  }, [currentTenant?.branding])
+    return applyBranding(tenant.currentTenant?.branding)
+  }, [tenant.currentTenant?.branding])
 
   // Service-level states only (maintenance, suspended tenant): the module-level
   // axios interceptor cannot navigate, so it calls this. Request throttles and
   // lockouts are shown inline by the form (UIX-107). Registered once boot has
   // settled; a state seen during boot is replayed on registration.
   useEffect(() => {
-    if (!bootSettled) return
+    if (!settled) return
     setLimitRedirectHandler((kind) => {
       navigate(kind === 'tenant_unavailable' ? '/tenant-unavailable' : '/service-unavailable', { replace: true })
     })
     return () => setLimitRedirectHandler(null)
-  }, [navigate, bootSettled])
+  }, [navigate, settled])
 
-  // Initialize auth once on mount (fetches /account if a session cookie exists).
+  // Boot once. An explicit OAuth client_id is passed only so the backend can
+  // pick a client-attached theme; the tenant always comes from the full host.
+  // A later client_id in the URL re-resolves the tenant's branding for it.
   useEffect(() => {
-    if (authStartedRef.current) return
-    authStartedRef.current = true
-    initializeAuth().catch(() => {
-      /* handled inside initializeAuth */
-    })
-  }, [initializeAuth])
+    const clientId = new URLSearchParams(location.search).get('client_id')?.trim() || undefined
+    // Persist the URL client_id (side-effect) for later same-session calls.
+    rememberPublicAuthContext(location.search)
+    const key = clientId ?? ''
+    if (bootKeyRef.current === key) return
+    const first = bootKeyRef.current === null
+    bootKeyRef.current = key
+    if (first) void dispatch(bootAsync(clientId))
+    else void dispatch(initializeTenantAsync({ clientId }))
+  }, [dispatch, location.search])
 
-  // Resolve the tenant from the full host via the backend domain bootstrap and
-  // settle the splash. The tenant is NEVER parsed from the host client-side; an
-  // explicit OAuth client_id is passed only so the backend can select a
-  // client-attached theme with tenant active branding as fallback.
-  useEffect(() => {
-    const run = async () => {
-      const urlClientId = new URLSearchParams(location.search).get('client_id')?.trim() || undefined
-      // Persist the URL client_id (side-effect) for later same-session calls.
-      rememberPublicAuthContext(location.search)
-      try {
-        const bootstrapKey = urlClientId ?? ''
-        if (tenantBootstrapKeyRef.current !== bootstrapKey) {
-          tenantBootstrapKeyRef.current = bootstrapKey
-          await initializeTenant(urlClientId)
-        }
-      } catch {
-        /* handled inside initializeTenant */
-      } finally {
-        setTenantSettled(true)
-      }
-    }
-    run()
-  }, [location.search, initializeTenant])
-
-  // Nothing renders until boot has settled — see bootSettled above.
-  if (!bootSettled) {
-    return <AppLoadingScreen branding={currentTenant?.branding} />
-  }
-
-  const isExemptFromServiceCheck =
-    location.pathname === SERVICE_UNAVAILABLE_ROUTE ||
-    location.pathname === '/login' ||
-    location.pathname === '/magic-link' ||
-    location.pathname === '/reset-password' ||
-    isOAuthInteractionRoute(location.pathname) ||
-    location.pathname.startsWith('/register') ||
-    /^\/[^/]+\/login$/.test(location.pathname)
-
-  if (!currentTenant && tenantError && !isExemptFromServiceCheck) {
-    return <Navigate to={SERVICE_UNAVAILABLE_ROUTE} replace />
-  }
-
+  if (boot.phase === 'loading') return <AppLoadingScreen />
+  if (boot.phase === 'service-unavailable') return <ServiceUnavailablePage />
   return <RouteGuard>{children}</RouteGuard>
 }
 

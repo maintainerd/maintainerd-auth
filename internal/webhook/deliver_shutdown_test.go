@@ -1,4 +1,4 @@
-package app
+package webhook
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"github.com/maintainerd/maintainerd-auth/internal/webhook"
 )
 
 type rescheduleRecorder struct {
@@ -36,7 +35,7 @@ func TestAttemptOnce_ShutdownReschedulesWithoutSpendingAnAttempt(t *testing.T) {
 	secret, err := crypto.EncryptAtRest("s3cret", crypto.AtRestContext(crypto.PurposeWebhookSecret, 3))
 	require.NoError(t, err)
 
-	ep := &webhook.WebhookEndpoint{
+	ep := &WebhookEndpoint{
 		WebhookEndpointID: 1,
 		TenantID:          3,
 		URL:               "https://192.0.2.1/hook",
@@ -44,7 +43,7 @@ func TestAttemptOnce_ShutdownReschedulesWithoutSpendingAnAttempt(t *testing.T) {
 		MaxRetries:        0, // this is the last attempt
 		TimeoutSeconds:    1,
 	}
-	history := &webhook.DeliveryHistory{DeliveryHistoryID: 7, DeliveryHistoryUUID: uuid.New(), AttemptCount: 0}
+	history := &DeliveryHistory{DeliveryHistoryID: 7, DeliveryHistoryUUID: uuid.New(), AttemptCount: 0}
 	hist := &rescheduleRecorder{}
 	eps := &recordingEndpointRepo{}
 

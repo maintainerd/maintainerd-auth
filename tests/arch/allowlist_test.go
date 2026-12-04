@@ -9,7 +9,6 @@ var platformImportAllowList = []string{
 	"internal/platform/email -> internal/shared",
 	"internal/platform/middleware -> internal/authctx",
 	"internal/platform/middleware -> internal/shared",
-	"internal/platform/runner -> internal/setup/seeder",
 	"internal/platform/sms -> internal/shared",
 }
 

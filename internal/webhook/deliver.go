@@ -1,12 +1,8 @@
-package app
+package webhook
 
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math/rand/v2" // nosemgrep
@@ -20,7 +16,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"github.com/maintainerd/maintainerd-auth/internal/webhook"
 )
 
 const (
@@ -36,7 +31,7 @@ const (
 	maxInlineDeliveryConcurrency = 8
 )
 
-// deliverToWebhooks is the relay hand-off for one outbox event. It creates a
+// DeliverToWebhooks is the relay hand-off for one outbox event. It creates a
 // durable delivery_history row for each subscribed endpoint and performs the
 // first delivery attempt. Per-endpoint retries thereafter are owned by the
 // BackgroundRetrier (driven by delivery_history.next_retry_time).
@@ -46,12 +41,12 @@ const (
 // re-claim. A successful return means the event was durably fanned out — the
 // relay may then mark it published even if individual HTTP attempts failed,
 // because recovery now lives in delivery_history, not the outbox row.
-func deliverToWebhooks(
+func DeliverToWebhooks(
 	ctx context.Context,
 	outbox *event.Outbox,
-	endpointRepo webhook.WebhookEndpointRepository,
-	historyRepo webhook.DeliveryHistoryRepository,
-	endpointEventRepo webhook.WebhookEndpointEventRepository,
+	endpointRepo WebhookEndpointRepository,
+	historyRepo DeliveryHistoryRepository,
+	endpointEventRepo WebhookEndpointEventRepository,
 	publicIDs event.PublicIDResolver,
 ) error {
 	endpoints, err := endpointRepo.FindActiveByTenantID(ctx, outbox.TenantID)
@@ -59,7 +54,7 @@ func deliverToWebhooks(
 		return fmt.Errorf("find active endpoints: %w", err)
 	}
 
-	body, err := buildDeliveryBody(ctx, outbox, publicIDs)
+	body, err := event.DeliveryBody(ctx, outbox, publicIDs)
 	if err != nil {
 		slog.Error("webhook: build payload failed",
 			"event_id", outbox.EventID, "event_type", outbox.EventType, "err", err)
@@ -69,8 +64,8 @@ func deliverToWebhooks(
 	// Create the durable delivery_history row for each subscribed endpoint first
 	// (fast, O(n) DB writes), collecting the work items.
 	type deliveryJob struct {
-		ep      webhook.WebhookEndpoint
-		history *webhook.DeliveryHistory
+		ep      WebhookEndpoint
+		history *DeliveryHistory
 	}
 	jobs := make([]deliveryJob, 0, len(endpoints))
 	for i := range endpoints {
@@ -78,7 +73,7 @@ func deliverToWebhooks(
 		if !endpointMatchesEvent(ctx, ep, endpointEventRepo, outbox.EventType) {
 			continue
 		}
-		created, err := historyRepo.Create(ctx, &webhook.DeliveryHistory{
+		created, err := historyRepo.Create(ctx, &DeliveryHistory{
 			WebhookEndpointID: ep.WebhookEndpointID,
 			EventID:           outbox.EventID,
 			EventType:         outbox.EventType,
@@ -117,7 +112,7 @@ func deliverToWebhooks(
 }
 
 // endpointMatchesEvent reports whether an endpoint should receive this event type.
-func endpointMatchesEvent(ctx context.Context, ep webhook.WebhookEndpoint, repo webhook.WebhookEndpointEventRepository, eventType string) bool {
+func endpointMatchesEvent(ctx context.Context, ep WebhookEndpoint, repo WebhookEndpointEventRepository, eventType string) bool {
 	if ep.SubscribeAll {
 		return true
 	}
@@ -140,13 +135,13 @@ func endpointMatchesEvent(ctx context.Context, ep webhook.WebhookEndpoint, repo 
 //   - attempts exhausted -> history=dead_letter, endpoint counter++ (+ quarantine)
 func attemptOnce(
 	ctx context.Context,
-	ep *webhook.WebhookEndpoint,
+	ep *WebhookEndpoint,
 	eventID uuid.UUID,
 	eventType string,
 	body []byte,
-	history *webhook.DeliveryHistory,
-	historyRepo webhook.DeliveryHistoryRepository,
-	endpointRepo webhook.WebhookEndpointRepository,
+	history *DeliveryHistory,
+	historyRepo DeliveryHistoryRepository,
+	endpointRepo WebhookEndpointRepository,
 ) {
 	attempt := history.AttemptCount + 1
 	maxAttempts := ep.MaxRetries + 1
@@ -230,7 +225,7 @@ func doDeliveryRequest(
 ) (int, string, error) {
 	// SSRF defense at delivery time (and on each redirect hop) — closes the
 	// DNS-rebinding window that registration-time validation cannot cover.
-	if err := webhook.ValidateDeliveryURL(ctx, url); err != nil {
+	if err := ValidateDeliveryURL(ctx, url); err != nil {
 		return 0, "", fmt.Errorf("destination rejected: %w", err)
 	}
 
@@ -248,7 +243,7 @@ func doDeliveryRequest(
 
 	// Shared SSRF-hardened client: pins the resolved IP at dial time (closes the
 	// DNS-rebinding TOCTOU) and re-validates https on every redirect hop.
-	resp, err := webhook.SafeDeliveryClient.Do(req)
+	resp, err := SafeDeliveryClient.Do(req)
 	if err != nil {
 		return 0, "", err
 	}
@@ -280,31 +275,15 @@ func jitteredBackoff(attempt int) time.Duration {
 	return time.Duration(half) + time.Duration(rand.Int64N(half+1)) // #nosec G404 -- non-security retry-backoff jitter
 }
 
-func computeWebhookSignature(secret string, timestamp int64, body []byte) string {
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(strconv.FormatInt(timestamp, 10)))
-	mac.Write([]byte("."))
-	mac.Write(body)
-	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
-}
-
-func buildDeliveryBody(ctx context.Context, outbox *event.Outbox, publicIDs event.PublicIDResolver) ([]byte, error) {
-	payload, err := event.OutboxPayload(ctx, outbox, publicIDs)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(payload)
-}
-
-// newRetryDeliveryFn builds the BackgroundRetrier's delivery function. It
+// NewRetryDeliveryFn builds the BackgroundRetrier's delivery function. It
 // reconstructs the event body from the outbox, rebuilds endpoint context from
 // the retry record, and runs the shared attemptOnce (which owns all state
 // transitions). If the outbox event is no longer available (purged), the
 // pending delivery is dead-lettered rather than retried forever.
-func newRetryDeliveryFn(
+func NewRetryDeliveryFn(
 	outboxRepo event.OutboxRepository,
-	endpointRepo webhook.WebhookEndpointRepository,
-	historyRepo webhook.DeliveryHistoryRepository,
+	endpointRepo WebhookEndpointRepository,
+	historyRepo DeliveryHistoryRepository,
 	publicIDs event.PublicIDResolver,
 ) func(ctx context.Context, rec event.DeliveryRetryRecord) error {
 	return func(ctx context.Context, rec event.DeliveryRetryRecord) error {
@@ -321,21 +300,21 @@ func newRetryDeliveryFn(
 			_ = historyRepo.MoveToDeadLetter(ctx, rec.DeliveryHistoryID, "outbox event no longer available")
 			return nil
 		}
-		body, err := buildDeliveryBody(ctx, outbox, publicIDs)
+		body, err := event.DeliveryBody(ctx, outbox, publicIDs)
 		if err != nil {
 			_ = historyRepo.MoveToDeadLetter(ctx, rec.DeliveryHistoryID, "payload marshal failed")
 			return nil
 		}
 
 		deliveryUUID, _ := uuid.Parse(rec.DeliveryHistoryUUID)
-		ep := &webhook.WebhookEndpoint{
+		ep := &WebhookEndpoint{
 			WebhookEndpointID: rec.WebhookEndpointID,
 			URL:               rec.URL,
 			SecretEncrypted:   rec.SecretEncrypted,
 			TimeoutSeconds:    rec.TimeoutSeconds,
 			MaxRetries:        rec.MaxRetries,
 		}
-		history := &webhook.DeliveryHistory{
+		history := &DeliveryHistory{
 			DeliveryHistoryID:   rec.DeliveryHistoryID,
 			DeliveryHistoryUUID: deliveryUUID,
 			AttemptCount:        rec.AttemptCount,
@@ -345,16 +324,16 @@ func newRetryDeliveryFn(
 	}
 }
 
-// newReplayFn builds the function backing the webhook replay API. It loads the
+// NewReplayFn builds the function backing the webhook replay API. It loads the
 // original event from the outbox, records a fresh (is_replay) delivery history
 // row, and runs the shared attemptOnce delivery path.
-func newReplayFn(
+func NewReplayFn(
 	outboxRepo event.OutboxRepository,
-	historyRepo webhook.DeliveryHistoryRepository,
-	endpointRepo webhook.WebhookEndpointRepository,
+	historyRepo DeliveryHistoryRepository,
+	endpointRepo WebhookEndpointRepository,
 	publicIDs event.PublicIDResolver,
-) func(ctx context.Context, ep webhook.WebhookEndpoint, eventID uuid.UUID, isReplay bool) error {
-	return func(ctx context.Context, ep webhook.WebhookEndpoint, eventID uuid.UUID, isReplay bool) error {
+) func(ctx context.Context, ep WebhookEndpoint, eventID uuid.UUID, isReplay bool) error {
+	return func(ctx context.Context, ep WebhookEndpoint, eventID uuid.UUID, isReplay bool) error {
 		outbox, err := outboxRepo.FindByEventID(ctx, eventID)
 		if err != nil {
 			return err
@@ -368,11 +347,11 @@ func newReplayFn(
 		if outbox.TenantID != ep.TenantID {
 			return fmt.Errorf("event %s not found", eventID)
 		}
-		body, err := buildDeliveryBody(ctx, outbox, publicIDs)
+		body, err := event.DeliveryBody(ctx, outbox, publicIDs)
 		if err != nil {
 			return err
 		}
-		history, err := historyRepo.Create(ctx, &webhook.DeliveryHistory{
+		history, err := historyRepo.Create(ctx, &DeliveryHistory{
 			WebhookEndpointID: ep.WebhookEndpointID,
 			EventID:           outbox.EventID,
 			EventType:         outbox.EventType,
@@ -389,48 +368,16 @@ func newReplayFn(
 	}
 }
 
-// newBrokerDeliverFn builds the relay's broker (RabbitMQ) delivery arm. It only
-// publishes an event when the tenant has an enabled event_route for that type,
-// and no-ops when the publisher is disabled (no AMQP config) — so the broker
-// channel is structurally complete and activates once an AMQP publishFunc is
-// injected into the RabbitMQPublisher.
-func newBrokerDeliverFn(
-	publisher *event.RabbitMQPublisher,
-	eventTypeRepo event.EventTypeRepository,
-	eventRouteRepo event.EventRouteRepository,
-	publicIDs event.PublicIDResolver,
-) func(ctx context.Context, outbox *event.Outbox) error {
-	return func(ctx context.Context, outbox *event.Outbox) error {
-		if !publisher.IsEnabled() {
-			return nil
-		}
-		et, err := eventTypeRepo.FindByKeyAndTenantID(ctx, outbox.EventType, outbox.TenantID)
-		if err != nil {
-			return err
-		}
-		if et == nil {
-			return nil
-		}
-		route, err := eventRouteRepo.FindByTenantIDAndEventTypeID(ctx, outbox.TenantID, et.EventTypeID)
-		if err != nil {
-			return err
-		}
-		if route == nil || !route.Enabled {
-			return nil // no enabled broker route for this tenant + event type
-		}
-		payload, err := buildDeliveryBody(ctx, outbox, publicIDs)
-		if err != nil {
-			return err
-		}
-		return publisher.Publish(ctx, outbox, payload)
-	}
+// NewDeliveryRetrier adapts the delivery history to the event retrier.
+func NewDeliveryRetrier(historyRepo DeliveryHistoryRepository, endpointRepo WebhookEndpointRepository) event.DeliveryHistoryRetrier {
+	return &deliveryRetrierAdapter{historyRepo: historyRepo, endpointRepo: endpointRepo}
 }
 
 // deliveryRetrierAdapter implements event.DeliveryHistoryRetrier by joining
 // pending delivery_history rows with their owning endpoint.
 type deliveryRetrierAdapter struct {
-	historyRepo  webhook.DeliveryHistoryRepository
-	endpointRepo webhook.WebhookEndpointRepository
+	historyRepo  DeliveryHistoryRepository
+	endpointRepo WebhookEndpointRepository
 }
 
 func (a *deliveryRetrierAdapter) FindPendingRetries(ctx context.Context) ([]event.DeliveryRetryRecord, error) {

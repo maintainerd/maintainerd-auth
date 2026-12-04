@@ -170,9 +170,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	deliveryAdapter := event.NewDeliveryAdapter(
 		func(ctx context.Context, outbox *event.Outbox) error {
-			return deliverToWebhooks(ctx, outbox, r.webhookEndpointRepo, r.deliveryHistoryRepo, r.webhookEndpointEventRepo, eventPublicIDs)
+			return webhook.DeliverToWebhooks(ctx, outbox, r.webhookEndpointRepo, r.deliveryHistoryRepo, r.webhookEndpointEventRepo, eventPublicIDs)
 		},
-		newBrokerDeliverFn(brokerPublisher, r.eventTypeRepo, r.eventRouteRepo, eventPublicIDs),
+		event.NewBrokerDeliverFn(brokerPublisher, r.eventTypeRepo, r.eventRouteRepo, eventPublicIDs),
 	)
 
 	// Webhook management handlers (subscription + replay) that the REST router
@@ -182,7 +182,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	webhookReplayHandler := webhook.NewReplayHandler(
 		r.deliveryHistoryRepo,
 		r.webhookEndpointRepo,
-		newReplayFn(r.outboxRepo, r.deliveryHistoryRepo, r.webhookEndpointRepo, eventPublicIDs),
+		webhook.NewReplayFn(r.outboxRepo, r.deliveryHistoryRepo, r.webhookEndpointRepo, eventPublicIDs),
 	)
 
 	relay := event.NewRelay(
@@ -195,8 +195,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// next_retry_time, surviving process restarts. Shares the single attemptOnce
 	// delivery path so state transitions and quarantine stay consistent.
 	retrier := event.NewBackgroundRetrier(
-		&deliveryRetrierAdapter{historyRepo: r.deliveryHistoryRepo, endpointRepo: r.webhookEndpointRepo},
-		newRetryDeliveryFn(r.outboxRepo, r.webhookEndpointRepo, r.deliveryHistoryRepo, eventPublicIDs),
+		webhook.NewDeliveryRetrier(r.deliveryHistoryRepo, r.webhookEndpointRepo),
+		webhook.NewRetryDeliveryFn(r.outboxRepo, r.webhookEndpointRepo, r.deliveryHistoryRepo, eventPublicIDs),
 	)
 
 	// Retention: purge published outbox rows (>7d) and delivery history (>90d).

@@ -141,7 +141,7 @@ boundaries, not every function call.
 │    ├─ platform/jwt          → RSA keys + token config        │
 │    ├─ platform/config       → PostgreSQL + Redis             │
 │    ├─ platform/security     → Redis-backed rate limiter      │
-│    ├─ platform/runner       → database migrations + seeders  │
+│    ├─ platform/runner       → database migrations            │
 │    ├─ internal/app          → dependency graph               │
 │    ├─ workers.go            → every background worker + gRPC, │
 │    │                          one ctx, joined on shutdown     │
@@ -565,10 +565,9 @@ See [audit logging](../features/audit-logging.md).
 `service_event.go`, `relay.go`, `rabbitmq_publisher.go`, `model_outbox.go`.
 
 **`webhook/`** — Outbound webhook endpoints, subscriptions, delivery history and replay. Owns
-`WebhookEndpoint`. Representative: `service_endpoint.go`, `deliver_client.go`, `security_url.go`.
-The delivery pipeline itself (fan-out, signing, attempt, backoff, retry) still lives in the
-composition root, `internal/app/webhook_delivery.go`, driven by the `event` relay and retrier
-(ARC-011). See [webhooks](../features/webhooks.md).
+`WebhookEndpoint`. Representative: `service_endpoint.go`, `deliver.go` (fan-out, attempt,
+backoff, retry, replay), `signer.go`, `deliver_client.go`, `security_url.go`. The `event` relay
+and retrier drive the pipeline. See [webhooks](../features/webhooks.md).
 
 **`setup/`** — First-run bootstrap: creates the system tenant, admin, and default IDP/client, and
 runs seeders. Replay-guarded and idempotent. Exposes both a REST `/setup` surface and a gRPC
@@ -613,12 +612,11 @@ All cross-cutting infrastructure lives under `internal/platform/`. Domains impor
 | `platform/ptr` | Pointer helpers |
 | `platform/response` | Shared HTTP response helpers (JSON encoding, error mapping) |
 | `platform/retry` | Retry/backoff helpers |
-| `platform/runner` | Migrations, seeders and the secret-refresh worker |
+| `platform/runner` | Migrations and the secret-refresh worker |
 | `platform/security` | Rate limiter, password hashing, security primitives |
 | `platform/signedurl` | Signed URL generation/verification |
 | `platform/sms` | SMS provider adapters (SNS, Twilio, Vonage) |
 | `platform/telemetry` | OpenTelemetry traces + Prometheus metrics |
-| `platform/templates` | Template rendering |
 | `platform/valid` | Common validators |
 
 > **Email is SMTP-only.** `platform/email` sends through a single SMTP adapter; there are no
@@ -677,7 +675,6 @@ internal/app/
   repositories.go     construct all domain repositories, bound to the DB
   services.go         construct all domain services, injecting repos + platform helpers
   adapters_*.go       satisfy each domain's deps.go consumer interfaces (cross-domain glue)
-  webhook_delivery.go wire the webhook dispatcher into the event path
   app.go              the App struct: service interfaces + DB + Redis + cache
   application.go      adapt App into the server.Application the transport host consumes
 ```
@@ -725,7 +722,7 @@ and permissions. See [multi-tenancy](../features/multi-tenancy.md).
 - A PostgreSQL **session-level advisory lock** (key `7316949`) ensures only one pod runs
   migrations at a time across a multi-pod deployment.
 - **Rule:** never reorder or delete an existing migration — only append new ones.
-- **Seeders** (`internal/platform/runner/seeder.go`) seed the default data the service needs to
+- **Seeders** (`internal/setup/seeder`, run by `setup` and `cmd/server`) seed the default data the service needs to
   function (system tenant, roles, permissions, system clients).
 
 See [database migrations](./database-migrations.md).

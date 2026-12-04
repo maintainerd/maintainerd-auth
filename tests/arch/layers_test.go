@@ -82,6 +82,25 @@ func TestTransportBuildsNoServices(t *testing.T) {
 	ratchet(t, "R7 transport builds no services", got, nil)
 }
 
+// R1 / ARC-011: internal/app wires; it signs, hashes, randomises and speaks
+// HTTP nowhere. Those mechanisms belong to the domain or platform package
+// that owns them (the webhook delivery pipeline lives in internal/webhook).
+func TestCompositionRootHoldsNoMechanism(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		if f.pkg != "internal/app" {
+			continue
+		}
+		for _, imp := range f.ast.Imports {
+			p, _ := strconv.Unquote(imp.Path.Value)
+			if strings.HasPrefix(p, "crypto/") || p == "net/http" || strings.HasPrefix(p, "math/rand") {
+				got[f.path+" -> "+p] = true
+			}
+		}
+	}
+	ratchet(t, "R1 composition root holds no mechanism", got, nil)
+}
+
 // typeName is the bare name of a field type: *pkg.FooRepository -> FooRepository.
 func typeName(e ast.Expr) string {
 	switch x := e.(type) {

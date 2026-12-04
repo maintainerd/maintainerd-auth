@@ -82,11 +82,10 @@ Composition and infrastructure packages use their own honest names:
   `telemetry`) rather than domain-layer prefixes.
 - Feature packages may also contain cohesive support components that are not
   CRUD layers, named after what they do. For example `internal/webhook` keeps
-  `deliver_client.go` (the hardened HTTP client deliveries use) and
+  `deliver.go` (fan-out, attempt, retry, replay), `signer.go` (the delivery
+  signature), `deliver_client.go` (the hardened HTTP client deliveries use) and
   `security_url.go` (endpoint URL checks), and `internal/event` keeps `relay.go`,
-  `retrier.go` and `write_gate.go`. (The webhook fan-out and signing still live
-  in `internal/app/webhook_delivery.go`; moving them into `internal/webhook` is
-  ARC-011.)
+  `retrier.go` and `write_gate.go`.
 
 ## Test File Naming
 

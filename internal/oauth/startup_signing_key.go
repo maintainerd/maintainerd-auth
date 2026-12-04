@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"log/slog"
 	"sync"
 	"time"
@@ -127,7 +128,7 @@ func registerEnvSigningKey(repo SigningKeyRepository) error {
 		KID:                 kid,
 		Algorithm:           "RS256",
 		Use:                 "sig",
-		Status:              "active",
+		Status:              shared.StatusActive,
 		PublicKeyPEM:        pubPEM,
 		PrivateKeyEncrypted: []byte{}, // NOT NULL column; empty = not stored
 		KeyEncryptionKeyID:  envKeyEncryptionKeyID,
@@ -251,7 +252,7 @@ func rotateGlobalSigningKey(ctx context.Context, repo SigningKeyRepository) erro
 		KID:                 kid,
 		Algorithm:           "RS256",
 		Use:                 "sig",
-		Status:              "active",
+		Status:              shared.StatusActive,
 		PublicKeyPEM:        pubPEM,
 		PrivateKeyEncrypted: storedKey,
 		KeyEncryptionKeyID:  kekID,

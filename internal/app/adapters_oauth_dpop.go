@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"gorm.io/gorm"
@@ -30,7 +31,7 @@ func (a *oauthDPoPRequirementResolver) ResolveDPoPRequirement(_ context.Context,
 	}
 	err := a.db.Table("clients").
 		Select("dpop_required, tenant_id, client_id").
-		Where("identifier = ? AND status = ? AND deleted_at IS NULL", clientID, "active").
+		Where("identifier = ? AND status = ? AND deleted_at IS NULL", clientID, shared.StatusActive).
 		Take(&row).Error
 	if err != nil {
 		return oauth.DPoPRequirement{}, false

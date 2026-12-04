@@ -41,7 +41,7 @@ A **registration flow** (`registration_flows`) is a named, tenant+client-scoped 
 2. Resolves the initiating tenant's system identity client; generates a **32-byte CSPRNG token** (`crypto.GenerateIdentifier(32)`). Only the token's **SHA-256 digest** is persisted in `invites.invite_token`; the raw token exists only in memory to build the emailed link (`service_invite.go:122-138`, `repository_invite.go:29`).
 3. If a `registration_flow_uuid` is supplied: the flow is resolved/validated (active, same tenant), bound to the invite by internal id, and the invite's client/branding switch to the flow's client. **Grant-what-you-hold check**: the inviter must already possess every role the flow would grant, else 400 (`service_invite.go:140-197`).
 4. Optional `callback_url` is validated against the client's registered redirect URIs (`:199-208`).
-5. Builds a **signed URL** (`expires` + `sig`) to `AppPrivateHostname + /register/invite` carrying `invite_token`, `email`, `client_id`, and optional `callback_url`, then converts it to the tenant's identity-app frontend URL (per-tenant subdomain derived from the tenant name). Default TTL **72h**, overridable by `INVITE_TTL_HOURS` (`inviteTTL`, `:41`).
+5. Builds a **signed URL** (`expires` + `sig`) to `AppPrivateHostname + /register/invite` carrying `invite_token`, `email`, `client_id`, and optional `callback_url`, then converts it to the tenant's identity-app frontend URL (per-tenant subdomain derived from the tenant name). Default TTL **72h**, overridable by `INVITE_TTL_HOURS` (read once by `config.Init`, passed to `invite.NewInviteService`).
 6. Sends the invite email over **SMTP** (`email.SendEmail`) using the `user:invite` template (tenant-scoped, falling back to the global template) (`sendInviteEmail`, `:361`). A send failure fails the call.
 
 ### Invite redemption — `POST /register/invite` (`handler_register.go:153`, `service_register.go:624`)
@@ -111,7 +111,7 @@ Resend and revoke are **idempotent under races**: the status predicate lives in 
 
 | Var | Default | Effect |
 |-----|---------|--------|
-| `INVITE_TTL_HOURS` | `72` | Invite link/token lifetime (`service_invite.go:41`) |
+| `INVITE_TTL_HOURS` | `72` | Invite link/token lifetime (`config.InviteTTLHours`; a non-positive value means 72) |
 | `CAPTCHA_SECRET` | unset | Presence enables signup CAPTCHA enforcement; unset ⇒ `captcha_on_signup` is warned-but-not-enforced (`service_register.go:162`) |
 | `AppPrivateHostname` | — | Base host for the signed `/register/invite` API URL (`service_invite.go:242`) |
 

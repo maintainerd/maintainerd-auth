@@ -86,6 +86,15 @@ var (
 	AppFrontendIdentityHostname string
 	AppFrontendConsoleHostname  string
 
+	// AppConsolePort / AppIdentityPort (APP_CONSOLE_PORT, APP_IDENTITY_PORT) are
+	// the embedded web UI listeners; empty means the server's default.
+	AppConsolePort  string
+	AppIdentityPort string
+
+	// InviteTTLHours (INVITE_TTL_HOURS) is the invitation link lifetime; a
+	// non-positive value means the invite service's default.
+	InviteTTLHours int
+
 	// JWT Configuration
 	JWTPrivateKey              []byte
 	JWTPublicKey               []byte
@@ -272,6 +281,9 @@ func Init() error {
 	SMSGlobalDailyLimit = parseIntDefault(GetEnvOrDefault("SMS_GLOBAL_DAILY_LIMIT", "10000"), 10000)
 	ManagementTenantRateLimitPerMinute = parseIntDefault(GetEnvOrDefault("MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE", "600"), 600)
 	ShutdownDelaySeconds = parseIntDefault(GetEnvOrDefault("SHUTDOWN_DELAY_SECONDS", "0"), 0)
+	InviteTTLHours = parseIntDefault(GetEnvOrDefault("INVITE_TTL_HOURS", "0"), 0)
+	AppConsolePort = GetEnvOrDefault("APP_CONSOLE_PORT", "")
+	AppIdentityPort = GetEnvOrDefault("APP_IDENTITY_PORT", "")
 
 	// Application encryption key — loaded via the configured secret provider.
 	slog.Info("Loading application encryption key from secret provider")

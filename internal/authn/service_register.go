@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -168,14 +167,11 @@ func (s *registerService) findDefaultRole(roleRepo RoleRepository, tenantID int6
 }
 
 // captchaProviderConfigured reports whether this deployment has a CAPTCHA
-// verifier wired up. It repeats the platform verifier's own environment lookup
-// because internal/platform/security exposes no predicate for it — a
-// security.CaptchaConfigured() helper there is the DRY home for this, and this
-// copy should collapse into it. It is a variable so a test can pin the
-// "no provider" shape regardless of what the ambient environment holds.
-var captchaProviderConfigured = func() bool {
-	return strings.TrimSpace(os.Getenv("CAPTCHA_SECRET")) != ""
-}
+// verifier wired up, from the secret the verifier itself uses (it used to read
+// the environment only, which missed a secret loaded through SECRET_PROVIDER).
+// It is a variable so a test can pin the "no provider" shape regardless of
+// what the ambient configuration holds.
+var captchaProviderConfigured = security.CaptchaConfigured
 
 // warnedCaptchaUnenforceableTenants keeps the "policy asks for CAPTCHA,
 // deployment has no provider" notice to one line per tenant per process. It is a

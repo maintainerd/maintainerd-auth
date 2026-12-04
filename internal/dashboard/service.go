@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"time"
 
 	"gorm.io/gorm"
@@ -57,16 +58,16 @@ func (s *service) countUsers(tenantID int64, out *UserCount) error {
 	if err := base.Session(&gorm.Session{}).Count(&out.Total).Error; err != nil {
 		return err
 	}
-	if err := base.Session(&gorm.Session{}).Where("users.status = ?", "active").Count(&out.Active).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Where("users.status = ?", shared.StatusActive).Count(&out.Active).Error; err != nil {
 		return err
 	}
-	if err := base.Session(&gorm.Session{}).Where("users.status = ?", "inactive").Count(&out.Inactive).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Where("users.status = ?", shared.StatusInactive).Count(&out.Inactive).Error; err != nil {
 		return err
 	}
-	if err := base.Session(&gorm.Session{}).Where("users.status = ?", "suspended").Count(&out.Suspended).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Where("users.status = ?", shared.StatusSuspended).Count(&out.Suspended).Error; err != nil {
 		return err
 	}
-	if err := base.Session(&gorm.Session{}).Where("users.status = ?", "pending").Count(&out.Pending).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Where("users.status = ?", shared.StatusPending).Count(&out.Pending).Error; err != nil {
 		return err
 	}
 	return nil
@@ -80,7 +81,7 @@ func (s *service) countResource(table string, tenantID int64, out *ResourceCount
 	if err := base.Session(&gorm.Session{}).Count(&out.Total).Error; err != nil {
 		return err
 	}
-	if err := base.Session(&gorm.Session{}).Where("status = ?", "active").Count(&out.Active).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Where("status = ?", shared.StatusActive).Count(&out.Active).Error; err != nil {
 		return err
 	}
 	out.Inactive = out.Total - out.Active

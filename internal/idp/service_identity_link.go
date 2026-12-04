@@ -86,7 +86,7 @@ func (s *federationService) StartIdentityLink(
 	if idp.TenantID != tenantID {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 

@@ -359,7 +359,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 	// Off unless an admin enabled it for this provider. Before, every "Sign in
@@ -592,7 +592,7 @@ func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID i
 	if err != nil || idp == nil || idp.TenantID != tenantID {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 
@@ -1023,7 +1023,7 @@ func (s *federationService) ResolveBrokerProvider(ctx context.Context, idpIdenti
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 
@@ -1267,7 +1267,7 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 	// Without the MFA step, refuse before the upstream exchange, so no account

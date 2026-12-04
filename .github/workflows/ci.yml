@@ -332,11 +332,11 @@ jobs:
       - name: Unit tests (coverage)
         run: npm run test:cov
 
-      # The hosted login's sign-in and protocol pages must have no serious or
-      # critical axe violations (UIX-118). Also part of the suite above; named
-      # here so an accessibility regression is its own red check.
+      # The hosted login's sign-in and protocol pages (UIX-118) and the console's
+      # main screens (UIX-017) must have no serious or critical axe violations.
+      # Also part of the suite above; named here so an accessibility regression
+      # is its own red check.
       - name: Accessibility (axe)
-        if: matrix.app == 'identity'
         run: npm run test:a11y
 
       - name: Audit production dependencies

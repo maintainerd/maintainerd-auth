@@ -1,4 +1,3 @@
-import { useRef } from "react"
 import { Upload } from "lucide-react"
 import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
@@ -22,36 +21,39 @@ export function FormFileUploadField({
   onChange,
   containerClassName,
 }: FormFileUploadFieldProps) {
-  const ref = useRef<HTMLInputElement | null>(null)
   const fieldId = label.toLowerCase().replace(/\s+/g, "-")
 
   return (
     <Field className={cn(containerClassName)}>
       <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
-      {description && <FieldDescription>{description}</FieldDescription>}
-      <div
-        className={cn(
-          "flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer",
-          error ? "border-destructive" : "border-input",
-          disabled && "cursor-not-allowed opacity-50",
-        )}
-        onClick={() => !disabled && ref.current?.click()}
-      >
-        <Upload className="size-4 text-muted-foreground shrink-0" />
-        <span className="truncate text-muted-foreground">
-          Click to choose a file
-        </span>
-      </div>
+      {description && <FieldDescription id={`${fieldId}-description`}>{description}</FieldDescription>}
       <input
-        ref={ref}
         id={fieldId}
         type="file"
         accept={accept}
         disabled={disabled}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={[description && `${fieldId}-description`, error && `${fieldId}-error`].filter(Boolean).join(" ") || undefined}
         onChange={(e) => onChange(e.target.files?.[0] ?? null)}
-        className="sr-only"
+        className="peer sr-only"
       />
-      {error && <FieldError>{error}</FieldError>}
+      {/* A second label for the hidden input: a click opens the picker natively
+          and the input's keyboard focus shows here (UIX-017). */}
+      <label
+        htmlFor={fieldId}
+        className={cn(
+          "flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer",
+          "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background",
+          error ? "border-destructive" : "border-input",
+          disabled && "cursor-not-allowed opacity-50",
+        )}
+      >
+        <Upload className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
+        <span className="truncate text-muted-foreground">
+          Click to choose a file
+        </span>
+      </label>
+      {error && <FieldError id={`${fieldId}-error`}>{error}</FieldError>}
     </Field>
   )
 }

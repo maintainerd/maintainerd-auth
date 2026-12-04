@@ -84,6 +84,7 @@ export function DeleteConfirmationDialog({
             onChange={(e) => setInputValue(e.target.value)}
             disabled={isDeleting}
             autoComplete="off"
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens to type the name; focus belongs in it
             autoFocus
           />
         </div>

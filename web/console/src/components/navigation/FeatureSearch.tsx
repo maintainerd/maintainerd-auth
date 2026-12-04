@@ -132,6 +132,7 @@ export function FeatureSearch({ className }: { className?: string }) {
               value={query}
               onValueChange={setQuery}
               placeholder="Search features…"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the search popover opens to type a query
               autoFocus
             />
             <CommandList>

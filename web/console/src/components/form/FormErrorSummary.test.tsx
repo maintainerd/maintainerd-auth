@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { render, screen } from "@testing-library/react"
-import { FormErrorSummary, countFieldErrors } from "./FormErrorSummary"
+import type { FieldErrors } from "react-hook-form"
+import { FormErrorSummary } from "./FormErrorSummary"
 
 describe("FormErrorSummary (UIX-017)", () => {
   it("renders nothing while the form is valid", () => {
@@ -21,6 +22,11 @@ describe("FormErrorSummary (UIX-017)", () => {
   })
 
   it("counts nested and array field errors", () => {
-    expect(countFieldErrors({ uris: [{ uri: { type: "required", message: "URI is required" } }], a: { type: "x", message: "m" } })).toBe(2)
+    render(
+      <FormErrorSummary
+        errors={{ uris: [{ uri: { type: "required", message: "URI is required" } }], a: { type: "x", message: "m" } } as FieldErrors<{ uris: { uri: string }[]; a: string }>}
+      />,
+    )
+    expect(screen.getByRole("alert")).toHaveTextContent("2 fields need attention")
   })
 })

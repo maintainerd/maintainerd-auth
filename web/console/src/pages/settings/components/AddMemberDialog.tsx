@@ -180,8 +180,10 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
               {!isLoadingUsers && filteredUsers.length > 0 && (
                 <div className="divide-y">
                   {filteredUsers.map((user) => (
+                    // The checkbox is the control; the row only widens its click target.
                     <div
                       key={user.user_id}
+                      role="presentation"
                       className={`flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors cursor-pointer ${
                         selectedUserId === user.user_id ? 'bg-accent' : ''
                       }`}

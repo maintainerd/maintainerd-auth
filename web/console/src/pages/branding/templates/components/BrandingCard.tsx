@@ -64,7 +64,7 @@ export function BrandingCard({ branding }: { branding: Branding }) {
           </div>
         </div>
 
-        <div onClick={(e) => e.stopPropagation()}>
+        <div role="presentation" onClick={(e) => e.stopPropagation()}>
           <BrandingActions branding={branding} />
         </div>
       </div>

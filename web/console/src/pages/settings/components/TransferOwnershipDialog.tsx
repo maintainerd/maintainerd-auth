@@ -133,8 +133,10 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
               {filteredMembers.length > 0 && (
                 <div className="divide-y">
                   {filteredMembers.map((member: TenantMember) => (
+                    // The checkbox is the control; the row only widens its click target.
                     <div
                       key={member.tenant_member_id}
+                      role="presentation"
                       className={`flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors cursor-pointer ${
                         selectedMemberId === member.tenant_member_id ? 'bg-accent' : ''
                       }`}

@@ -131,6 +131,7 @@ export const FormDateField = forwardRef<HTMLButtonElement, FormDateFieldProps>(
 
                 return false
               }}
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- focus the selected day when the picker opens (grid keyboard nav)
               autoFocus
             />
           </PopoverContent>

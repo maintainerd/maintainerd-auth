@@ -31,6 +31,9 @@ type mockFederationService struct {
 	initiateSAMLLogoutFn         func(in SAMLLogoutInitiateInput) (*SAMLLogoutInitiateResult, error)
 	oidcBackchannelLogoutFn      func(providerIdentifier, logoutToken string) error
 	handleSAMLSingleLogoutFn     func(providerIdentifier string) (*SAMLSingleLogoutResult, error)
+	initiateSAMLSSOFn            func(in SAMLInitiateInput) (*SAMLInitiateResult, error)
+	handleSAMLResponseFn         func(relayState string) (*SAMLCallbackResult, error)
+	exchangeSAMLCodeFn           func(in SAMLExchangeInput) (*LoginResponseDTO, error)
 }
 
 func (m *mockFederationService) ExchangeExternalToken(_ context.Context, req FederationTokenRequestDTO) (*LoginResponseDTO, error) {
@@ -103,13 +106,22 @@ func (m *mockFederationService) AdminUnlinkIdentity(_ context.Context, tenantID 
 	return nil
 }
 
-func (m *mockFederationService) InitiateSAMLSSO(_ context.Context, _ SAMLInitiateInput) (*SAMLInitiateResult, error) {
+func (m *mockFederationService) InitiateSAMLSSO(_ context.Context, in SAMLInitiateInput) (*SAMLInitiateResult, error) {
+	if m.initiateSAMLSSOFn != nil {
+		return m.initiateSAMLSSOFn(in)
+	}
 	return &SAMLInitiateResult{RedirectURL: "https://idp.example.com/saml/sso"}, nil
 }
-func (m *mockFederationService) HandleSAMLResponse(_ context.Context, _ *http.Request, _ string) (*SAMLCallbackResult, error) {
+func (m *mockFederationService) HandleSAMLResponse(_ context.Context, _ *http.Request, relayState string) (*SAMLCallbackResult, error) {
+	if m.handleSAMLResponseFn != nil {
+		return m.handleSAMLResponseFn(relayState)
+	}
 	return &SAMLCallbackResult{RedirectURI: "https://app.example.com/callback?code=abc", Code: "abc"}, nil
 }
-func (m *mockFederationService) ExchangeSAMLCode(_ context.Context, _ SAMLExchangeInput) (*LoginResponseDTO, error) {
+func (m *mockFederationService) ExchangeSAMLCode(_ context.Context, in SAMLExchangeInput) (*LoginResponseDTO, error) {
+	if m.exchangeSAMLCodeFn != nil {
+		return m.exchangeSAMLCodeFn(in)
+	}
 	return &LoginResponseDTO{AccessToken: "at"}, nil
 }
 func (m *mockFederationService) SAMLMetadata(_ context.Context, _ string) ([]byte, error) {

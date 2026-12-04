@@ -337,6 +337,22 @@ func TestClientGRPCHandler_RPCS(t *testing.T) {
 		}
 	})
 
+	// ARC-006: the REST status rule holds over gRPC too; the service does not
+	// re-check it, so a raw proto string used to reach the row.
+	t.Run("setStatus rejects a status REST rejects", func(t *testing.T) {
+		svc := &testClientService{
+			setStatusByUUIDFn: func(context.Context, uuid.UUID, int64, string, uuid.UUID) (*ClientServiceDataResult, error) {
+				t.Fatal("service reached with an invalid status")
+				return nil, nil
+			},
+		}
+		h := NewClientGRPCHandler(resolver, svc)
+		for _, status := range []string{"", "deleted", "ACTIVE"} {
+			_, err := h.SetClientStatus(ctx, &authv1.SetClientStatusRequest{TenantId: tenantUUID.String(), ClientId: clientUUID.String(), Status: status})
+			assertGRPCErrCode(t, err, codes.InvalidArgument)
+		}
+	})
+
 	t.Run("delete success", func(t *testing.T) {
 		svc := &testClientService{
 			deleteByUUIDFn: func(ctx context.Context, id uuid.UUID, tenantID int64, actor uuid.UUID) (*ClientServiceDataResult, error) {

@@ -2,11 +2,14 @@ package server
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/federation"
+	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -49,10 +52,12 @@ func boundaryCtx(callerTenantID int64) context.Context {
 	})
 }
 
-// IAM-001: every User, UserProfile and WorkloadIdentityFederation RPC must
-// refuse a token from tenant B that names tenant A, before reaching a service.
+// IAM-001, ARC-006: every tenant-taking RPC — user, profile, workload identity
+// federation, client and the IAM services — must refuse a token from tenant B
+// that names tenant A, before reaching a service. One rule decides it
+// (middleware.GRPCAssertCallerMayActOnTenant), whichever resolver applies it.
 // The method list comes from the generated service descriptors, so a new RPC is
-// covered automatically. The services are nil: reaching one panics the test.
+// covered automatically. The services are nil: reaching one fails the test.
 func TestGRPCTenantBoundary_ForeignTenantRefusedOnEveryMethod(t *testing.T) {
 	svc := boundaryTenantService{}
 	cases := []struct {
@@ -62,17 +67,45 @@ func TestGRPCTenantBoundary_ForeignTenantRefusedOnEveryMethod(t *testing.T) {
 		{authv1.UserService_ServiceDesc, user.NewUserGRPCHandler(userTenantResolver{svc}, nil)},
 		{authv1.UserProfileService_ServiceDesc, user.NewUserProfileGRPCHandler(userTenantResolver{svc}, nil, nil)},
 		{authv1.WorkloadIdentityFederationService_ServiceDesc, federation.NewWorkloadIdentityFederationGRPCHandler(federationTenantResolver{svc}, nil)},
+		{authv1.ClientService_ServiceDesc, client.NewClientGRPCHandler(clientTenantResolver{svc}, nil)},
+		{authv1.APIService_ServiceDesc, iam.NewAPIGRPCHandler(svc, nil)},
+		{authv1.ServiceService_ServiceDesc, iam.NewServiceGRPCHandler(svc, nil, nil)},
+		{authv1.PermissionService_ServiceDesc, iam.NewPermissionGRPCHandler(svc, nil)},
+		{authv1.PolicyService_ServiceDesc, iam.NewPolicyGRPCHandler(svc, nil)},
+		{authv1.RoleService_ServiceDesc, iam.NewRoleGRPCHandler(svc, nil)},
+	}
+	// RPCs that name no tenant, each with its reason.
+	exempt := map[string]string{
+		"maintainerd.auth.v1.ClientService/GetClientSecret":    "always Unimplemented: secrets are never returned after creation",
+		"maintainerd.auth.v1.ServiceService/GetMyPolicyBundle": "the tenant is the calling service token's own, never a request field",
 	}
 	for _, tc := range cases {
 		for _, m := range tc.desc.Methods {
 			t.Run(tc.desc.ServiceName+"/"+m.MethodName, func(t *testing.T) {
+				if _, ok := exempt[tc.desc.ServiceName+"/"+m.MethodName]; ok {
+					t.Skip("names no tenant")
+				}
+				defer func() {
+					if r := recover(); r != nil {
+						t.Fatalf("reached the service with another tenant's id: %v", r)
+					}
+				}()
 				dec := func(in any) error {
 					msg := in.(proto.Message).ProtoReflect()
 					field := msg.Descriptor().Fields().ByName("tenant_id")
 					if field == nil {
 						t.Fatalf("%s has no tenant_id field; decide how its tenant is bound before exempting it", m.MethodName)
 					}
-					msg.Set(field, protoreflect.ValueOfString(uuid.NewString()))
+					// Every other id is a valid UUID too, so a refusal can only
+					// come from the tenant, not from a malformed sibling field.
+					fields := msg.Descriptor().Fields()
+					for i := 0; i < fields.Len(); i++ {
+						f := fields.Get(i)
+						name := string(f.Name())
+						if f.Kind() == protoreflect.StringKind && !f.IsList() && (strings.HasSuffix(name, "_id") || strings.HasSuffix(name, "_uuid")) {
+							msg.Set(f, protoreflect.ValueOfString(uuid.NewString()))
+						}
+					}
 					return nil
 				}
 				_, err := m.Handler(tc.impl, boundaryCtx(boundaryTenantB), dec, nil)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import systemThemeDefaults from "./systemThemeDefaults.json"
 import {
   BADGE_GROUP_MEMBERS,
   DEFAULT_TOKENS,
@@ -403,5 +404,15 @@ describe("themeTokens", () => {
     expect(hexToColorInputValue("#abcd")).toBe("#aabbcc")
     expect(hexToRgba("#ffffff00", 0.42)).toBe("rgba(255,255,255,0)")
     expect(hexToRgba("#00000080", 1)).toBe("rgba(0,0,0,0.502)")
+  })
+
+  it("reset to default equals the seeded default system theme (UIX-211)", () => {
+    const seeded = tokensFromMetadata(systemThemeDefaults.default as Record<string, unknown>)
+    for (const token of THEME_TOKENS) {
+      const id = token.path.join(".")
+      expect(DEFAULT_TOKENS[id], id).toBe(seeded[id])
+      expect(DEFAULT_TOKENS[id], id).toBeTruthy()
+    }
+    expect(DEFAULT_TOKENS["colors.textMuted"]).toBe(systemThemeDefaults.default.colors.textMuted)
   })
 })

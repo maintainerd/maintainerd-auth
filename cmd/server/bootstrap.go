@@ -85,6 +85,12 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("run database migrations: %w", err)
 	}
 
+	// Existing tenants receive palette updates to the system themes they never
+	// edited (UIX-211). Not fatal: a failure leaves the stored themes as they were.
+	if err := runner.RefreshSystemBranding(db); err != nil {
+		slog.Warn("Refresh system branding", "error", err)
+	}
+
 	// internal/app owns domain composition; cmd/server only receives the fully
 	// wired app and adapts it to transport runtime dependencies.
 	application, err := app.NewApp(ctx, db, redisClient)

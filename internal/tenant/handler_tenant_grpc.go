@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
@@ -47,6 +48,11 @@ func (h *TenantGRPCHandler) authorizeLifecycleChange(ctx context.Context, tenant
 	if err != nil {
 		return apperror.ToGRPCError(err)
 	}
+	if current != nil && ((name != "" && name != current.Name) || (status != "" && status != current.Status)) {
+		if err := grpcRefuseUserWhenControlled(ctx); err != nil {
+			return err
+		}
+	}
 	isSystem := current != nil && middleware.RootITOn(ctx, current.TenantID)
 	var actorUserID int64
 	if !isSystem {
@@ -56,6 +62,21 @@ func (h *TenantGRPCHandler) authorizeLifecycleChange(ctx context.Context, tenant
 		}
 	}
 	return apperror.ToGRPCError(authorizeTenantLifecycleChange(ctx, h.tenantMemberService, isSystem, actorUserID, current, name, status))
+}
+
+// grpcRefuseUserWhenControlled is refuseWhenControlled for gRPC (TEN-017). On
+// a controlled instance (CONTROL_PLANE_ENABLED) core owns tenant lifecycle, so
+// only a service principal, the controller, may create, rename, re-status or
+// delete; a user principal, direct or delegated, is refused. The service still
+// passes the cross-tenant rule (root tenant, permission, PDP grant).
+func grpcRefuseUserWhenControlled(ctx context.Context) error {
+	if !config.ControlPlaneEnabled {
+		return nil
+	}
+	if auth := middleware.AuthFromContext(ctx); auth != nil && auth.User == nil {
+		return nil
+	}
+	return apperror.ToGRPCError(apperror.NewForbidden("tenant_managed_by_controller: " + controlledLifecycleMessage))
 }
 
 // grpcAuthorizeTenantManagement resolves the target tenant and applies the
@@ -202,6 +223,9 @@ func (h *TenantGRPCHandler) CreateTenant(ctx context.Context, req *authv1.Tenant
 	// create tenants. Without this the gRPC surface let any tenant's principal
 	// (every tenant's super-admin is seeded with tenant:create) create tenants,
 	// bypassing the rule enforced on HTTP.
+	if err := grpcRefuseUserWhenControlled(ctx); err != nil {
+		return nil, err
+	}
 	if err := h.requireSystemTenantActor(ctx); err != nil {
 		return nil, err
 	}
@@ -290,7 +314,14 @@ func (h *TenantGRPCHandler) DeleteTenant(ctx context.Context, req *authv1.Delete
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
-	actorUserID, err := grpcActorUserID(ctx, "tenant deletion")
+	// Standalone, a delete is a person's act. Controlled, it is the
+	// controller's: core deletes the tenants it owns (TEN-017).
+	var actorUserID int64
+	if config.ControlPlaneEnabled {
+		err = grpcRefuseUserWhenControlled(ctx)
+	} else {
+		actorUserID, err = grpcActorUserID(ctx, "tenant deletion")
+	}
 	if err != nil {
 		return nil, err
 	}

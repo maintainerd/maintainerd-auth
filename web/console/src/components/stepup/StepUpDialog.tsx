@@ -72,9 +72,15 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
       }
       return verifyStepUp(challengeToken, method, { code: extractMFACode(method, code) })
     },
+    meta: { inlineError: true },
     onSuccess: (res) => { onVerified(res); onOpenChange(false) },
-    onError: (e) => showError(e),
+    // Shown inline next to the code (UIX-017): a toast is missed by screen
+    // readers and disappears while the user is still typing.
+    onError: () => undefined,
   })
+  const verifyError = verifyMutation.error
+    ? (verifyMutation.error instanceof Error ? verifyMutation.error.message : "Verification failed. Try again.")
+    : null
 
   // Reset and request a fresh challenge each time the dialog opens.
   useEffect(() => {
@@ -142,8 +148,8 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
           <div className="space-y-4">
             {methods.length > 1 && (
               <div className="space-y-2">
-                <Label>Verification method</Label>
-                <div className="grid gap-2">
+                <Label id="stepup-method-label">Verification method</Label>
+                <div className="grid gap-2" role="radiogroup" aria-labelledby="stepup-method-label">
                   {methods.map((m) => {
                     const Icon = METHOD_META[m].icon
                     const selected = m === method
@@ -151,7 +157,9 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                       <button
                         key={m}
                         type="button"
-                        onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false) }}
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => { setMethod(m); setCode(""); setSmsSent(false); setEmailOtpSent(false); verifyMutation.reset() }}
                         className={cn(
                           "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors",
                           selected ? "border-primary bg-accent" : "hover:bg-accent/50",
@@ -192,6 +200,8 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                     placeholder={numeric ? "000000" : "Enter one backup code"}
                     className={numeric ? "font-mono tracking-[0.4em] text-center" : "font-mono"}
                     value={code}
+                    aria-invalid={verifyError ? true : undefined}
+                    aria-describedby={verifyError ? "stepup-error" : undefined}
                     onChange={(e) => setCode(numeric ? e.target.value.replace(/\D/g, "").slice(0, codeLength) : e.target.value)}
                   />
                   {method === "backup_code" && (
@@ -201,6 +211,11 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                   )}
                 </div>
               </>
+            )}
+            {verifyError && (
+              <p id="stepup-error" role="alert" className="text-sm text-destructive">
+                {verifyError}
+              </p>
             )}
           </div>
         )}

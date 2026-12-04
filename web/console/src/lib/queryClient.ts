@@ -43,7 +43,12 @@ export const queryClient = new QueryClient({
     onError: (error) => showError(error),
   }),
   mutationCache: new MutationCache({
-    onError: (error) => showError(error),
+    // A mutation that shows its error inline sets meta.inlineError, so the
+    // same failure is not also toasted.
+    onError: (error, _variables, _context, mutation) => {
+      if (mutation.meta?.inlineError) return
+      showError(error)
+    },
   }),
   defaultOptions: {
     queries: {

@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
@@ -26,7 +27,7 @@ func LoadLockoutPolicy(repo SecuritySettingRepository, tenantID int64) *security
 		// repository and are documented to run on defaults.
 		return defaultLockoutConfig()
 	}
-	ss, err := repo.FindByTenantID(tenantID)
+	ss, err := repo.FindByTenantID(context.TODO(), tenantID)
 	if err != nil {
 		return lockoutPolicyFallback(tenantID, "security settings lookup failed", err)
 	}

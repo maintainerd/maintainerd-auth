@@ -25,12 +25,12 @@ type SecuritySettingRepository interface {
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*SecuritySetting, error)
 	WithTx(tx *gorm.DB) SecuritySettingRepository
 	// FindByTenantID returns the tenant's security setting, or nil when not found.
-	FindByTenantID(tenantID int64) (*SecuritySetting, error)
-	FindPaginated(filter SecuritySettingRepositoryGetFilter) (*PaginationResult[SecuritySetting], error)
-	IncrementVersion(securitySettingID int64) error
+	FindByTenantID(ctx context.Context, tenantID int64) (*SecuritySetting, error)
+	FindPaginated(ctx context.Context, filter SecuritySettingRepositoryGetFilter) (*PaginationResult[SecuritySetting], error)
+	IncrementVersion(ctx context.Context, securitySettingID int64) error
 	// LockByTenantID row-locks the tenant's setting (FOR UPDATE) for the rest of
 	// the caller's transaction; a no-op when the row does not exist yet.
-	LockByTenantID(tenantID int64) error
+	LockByTenantID(ctx context.Context, tenantID int64) error
 }
 
 type securitySettingRepository struct {
@@ -49,9 +49,9 @@ func (r *securitySettingRepository) WithTx(tx *gorm.DB) SecuritySettingRepositor
 	}
 }
 
-func (r *securitySettingRepository) FindByTenantID(tenantID int64) (*SecuritySetting, error) {
+func (r *securitySettingRepository) FindByTenantID(ctx context.Context, tenantID int64) (*SecuritySetting, error) {
 	var securitySetting SecuritySetting
-	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&securitySetting).Error
+	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).First(&securitySetting).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -61,12 +61,12 @@ func (r *securitySettingRepository) FindByTenantID(tenantID int64) (*SecuritySet
 	return &securitySetting, nil
 }
 
-func (r *securitySettingRepository) FindPaginated(filter SecuritySettingRepositoryGetFilter) (*PaginationResult[SecuritySetting], error) {
+func (r *securitySettingRepository) FindPaginated(ctx context.Context, filter SecuritySettingRepositoryGetFilter) (*PaginationResult[SecuritySetting], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&SecuritySetting{})
+	query := r.DB().WithContext(ctx).Model(&SecuritySetting{})
 
 	if filter.TenantID != nil {
 		query = query.Scopes(database.TenantScope(*filter.TenantID))
@@ -86,12 +86,12 @@ func (r *securitySettingRepository) FindPaginated(filter SecuritySettingReposito
 	return database.PaginateQuery[SecuritySetting](query, filter.Page, filter.Limit)
 }
 
-func (r *securitySettingRepository) LockByTenantID(tenantID int64) error {
-	return r.DB().Exec("SELECT 1 FROM security_settings WHERE tenant_id = ? FOR UPDATE", tenantID).Error
+func (r *securitySettingRepository) LockByTenantID(ctx context.Context, tenantID int64) error {
+	return r.DB().WithContext(ctx).Exec("SELECT 1 FROM security_settings WHERE tenant_id = ? FOR UPDATE", tenantID).Error
 }
 
-func (r *securitySettingRepository) IncrementVersion(securitySettingID int64) error {
-	return r.DB().Model(&SecuritySetting{}).
+func (r *securitySettingRepository) IncrementVersion(ctx context.Context, securitySettingID int64) error {
+	return r.DB().WithContext(ctx).Model(&SecuritySetting{}).
 		Where("security_setting_id = ?", securitySettingID).
 		UpdateColumn("version", gorm.Expr("version + ?", 1)).Error
 }

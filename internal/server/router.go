@@ -415,7 +415,7 @@ func (a *ipRestrictionAdapter) GetActiveIPRestrictions(ctx context.Context, tena
 	if a.repo == nil {
 		return nil, nil
 	}
-	rules, err := a.repo.FindByTenantIDAndStatus(tenantID, shared.StatusActive)
+	rules, err := a.repo.FindByTenantIDAndStatus(ctx, tenantID, shared.StatusActive)
 	if err != nil {
 		return nil, err
 	}

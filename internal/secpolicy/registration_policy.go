@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -25,7 +26,7 @@ type RegistrationPolicy struct {
 func LoadRegistrationPolicy(repo SecuritySettingRepository, tenantID int64) *RegistrationPolicy {
 	cfg, _ := DefaultSecuritySettingConfig("registration")
 	if repo != nil {
-		if ss, err := repo.FindByTenantID(tenantID); err == nil && ss != nil {
+		if ss, err := repo.FindByTenantID(context.TODO(), tenantID); err == nil && ss != nil {
 			if merged, err := NormalizeSecuritySettingConfig("registration", mapFromJSON(ss.RegistrationConfig), nil); err == nil {
 				cfg = merged
 			}

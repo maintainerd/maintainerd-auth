@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -21,9 +22,9 @@ type SecuritySettingsAuditRepositoryGetFilter struct {
 type SecuritySettingsAuditRepository interface {
 	BaseRepositoryMethods[SecuritySettingsAudit]
 	WithTx(tx *gorm.DB) SecuritySettingsAuditRepository
-	FindBySecuritySettingID(securitySettingID int64) ([]SecuritySettingsAudit, error)
-	FindByTenantID(tenantID int64) ([]SecuritySettingsAudit, error)
-	FindPaginated(filter SecuritySettingsAuditRepositoryGetFilter) (*PaginationResult[SecuritySettingsAudit], error)
+	FindBySecuritySettingID(ctx context.Context, securitySettingID int64) ([]SecuritySettingsAudit, error)
+	FindByTenantID(ctx context.Context, tenantID int64) ([]SecuritySettingsAudit, error)
+	FindPaginated(ctx context.Context, filter SecuritySettingsAuditRepositoryGetFilter) (*PaginationResult[SecuritySettingsAudit], error)
 }
 
 type securitySettingsAuditRepository struct {
@@ -42,30 +43,30 @@ func (r *securitySettingsAuditRepository) WithTx(tx *gorm.DB) SecuritySettingsAu
 	}
 }
 
-func (r *securitySettingsAuditRepository) FindBySecuritySettingID(securitySettingID int64) ([]SecuritySettingsAudit, error) {
+func (r *securitySettingsAuditRepository) FindBySecuritySettingID(ctx context.Context, securitySettingID int64) ([]SecuritySettingsAudit, error) {
 	var audits []SecuritySettingsAudit
-	err := r.DB().Where("security_setting_id = ?", securitySettingID).Order("created_at DESC").Find(&audits).Error
+	err := r.DB().WithContext(ctx).Where("security_setting_id = ?", securitySettingID).Order("created_at DESC").Find(&audits).Error
 	if err != nil {
 		return nil, err
 	}
 	return audits, nil
 }
 
-func (r *securitySettingsAuditRepository) FindByTenantID(tenantID int64) ([]SecuritySettingsAudit, error) {
+func (r *securitySettingsAuditRepository) FindByTenantID(ctx context.Context, tenantID int64) ([]SecuritySettingsAudit, error) {
 	var audits []SecuritySettingsAudit
-	err := r.DB().Scopes(database.TenantScope(tenantID)).Order("created_at DESC").Find(&audits).Error
+	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).Order("created_at DESC").Find(&audits).Error
 	if err != nil {
 		return nil, err
 	}
 	return audits, nil
 }
 
-func (r *securitySettingsAuditRepository) FindPaginated(filter SecuritySettingsAuditRepositoryGetFilter) (*PaginationResult[SecuritySettingsAudit], error) {
+func (r *securitySettingsAuditRepository) FindPaginated(ctx context.Context, filter SecuritySettingsAuditRepositoryGetFilter) (*PaginationResult[SecuritySettingsAudit], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().Model(&SecuritySettingsAudit{})
+	query := r.DB().WithContext(ctx).Model(&SecuritySettingsAudit{})
 
 	if filter.TenantID != nil {
 		query = query.Scopes(database.TenantScope(*filter.TenantID))

@@ -20,7 +20,7 @@ type mfaModeSettings struct {
 	mode string
 }
 
-func (m mfaModeSettings) FindByTenantID(int64) (*secpolicy.SecuritySetting, error) {
+func (m mfaModeSettings) FindByTenantID(context.Context, int64) (*secpolicy.SecuritySetting, error) {
 	return &secpolicy.SecuritySetting{MFAConfig: datatypes.JSON(`{"mode":"` + m.mode + `"}`)}, nil
 }
 

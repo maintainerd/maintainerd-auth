@@ -32,7 +32,7 @@ func TestSecuritySettingService_UpdateConfig_LocksBeforeRead(t *testing.T) {
 	assert.Equal(t, []string{"lock", "find"}, repo.calls[:2])
 }
 
-// DAT-017: '' is not a valid inet, so an update without a client IP failed its
+// DAT-017: ” is not a valid inet, so an update without a client IP failed its
 // audit insert and rolled the settings change back. Absent values are NULL.
 func TestSecuritySettingService_UpdateConfig_AuditStoresNullForMissingClientInfo(t *testing.T) {
 	db, mock := newMockGormDB(t)
@@ -63,6 +63,6 @@ func TestSecuritySettingRepository_LockByTenantID(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	mock.ExpectExec(`SELECT 1 FROM security_settings WHERE tenant_id = \$1 FOR UPDATE`).
 		WithArgs(int64(7)).WillReturnResult(sqlmock.NewResult(0, 1))
-	require.NoError(t, NewSecuritySettingRepository(db).LockByTenantID(7))
+	require.NoError(t, NewSecuritySettingRepository(db).LockByTenantID(context.Background(), 7))
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

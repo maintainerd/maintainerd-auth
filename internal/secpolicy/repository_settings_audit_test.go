@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -16,7 +17,7 @@ func TestSecuritySettingsAuditRepository_FindBySecuritySettingID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"security_settings_audit_id", "security_settings_audit_uuid", "tenant_id", "security_setting_id", "change_type"}).
 				AddRow(1, testResourceUUID, 1, 1, "update_mfa_config"))
 
-		result, err := NewSecuritySettingsAuditRepository(db).FindBySecuritySettingID(1)
+		result, err := NewSecuritySettingsAuditRepository(db).FindBySecuritySettingID(context.Background(), 1)
 		require.NoError(t, err)
 		require.Len(t, result, 1)
 		assert.Equal(t, "update_mfa_config", result[0].ChangeType)
@@ -29,7 +30,7 @@ func TestSecuritySettingsAuditRepository_FindBySecuritySettingID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnError(assert.AnError)
 
-		result, err := NewSecuritySettingsAuditRepository(db).FindBySecuritySettingID(1)
+		result, err := NewSecuritySettingsAuditRepository(db).FindBySecuritySettingID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -44,7 +45,7 @@ func TestSecuritySettingsAuditRepository_FindByTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"security_settings_audit_id", "security_settings_audit_uuid", "tenant_id", "security_setting_id", "change_type"}).
 				AddRow(1, testResourceUUID, 1, 1, "update_mfa_config"))
 
-		result, err := NewSecuritySettingsAuditRepository(db).FindByTenantID(1)
+		result, err := NewSecuritySettingsAuditRepository(db).FindByTenantID(context.Background(), 1)
 		require.NoError(t, err)
 		require.Len(t, result, 1)
 		assert.Equal(t, "update_mfa_config", result[0].ChangeType)
@@ -57,7 +58,7 @@ func TestSecuritySettingsAuditRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(1)).
 			WillReturnError(assert.AnError)
 
-		result, err := NewSecuritySettingsAuditRepository(db).FindByTenantID(1)
+		result, err := NewSecuritySettingsAuditRepository(db).FindByTenantID(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -77,7 +78,7 @@ func TestSecuritySettingsAuditRepository_FindPaginated(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"security_settings_audit_id", "security_settings_audit_uuid", "tenant_id", "security_setting_id", "change_type"}).
 				AddRow(1, testResourceUUID, tenantID, 1, "update_mfa_config"))
 
-		result, err := NewSecuritySettingsAuditRepository(db).FindPaginated(SecuritySettingsAuditRepositoryGetFilter{
+		result, err := NewSecuritySettingsAuditRepository(db).FindPaginated(context.Background(), SecuritySettingsAuditRepositoryGetFilter{
 			TenantID: &tenantID,
 			Page:     1,
 			Limit:    10,
@@ -103,7 +104,7 @@ func TestSecuritySettingsAuditRepository_FindPaginated(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"security_settings_audit_id", "security_settings_audit_uuid", "tenant_id", "security_setting_id", "change_type"}).
 				AddRow(1, testResourceUUID, tenantID, securitySettingID, changeType))
 
-		result, err := NewSecuritySettingsAuditRepository(db).FindPaginated(SecuritySettingsAuditRepositoryGetFilter{
+		result, err := NewSecuritySettingsAuditRepository(db).FindPaginated(context.Background(), SecuritySettingsAuditRepositoryGetFilter{
 			TenantID:          &tenantID,
 			SecuritySettingID: &securitySettingID,
 			ChangeType:        &changeType,

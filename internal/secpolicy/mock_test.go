@@ -144,25 +144,25 @@ func (m *mockIPRestrictionRuleRepo) FindByUUID(_ context.Context, id any, p ...s
 	}
 	return nil, nil
 }
-func (m *mockIPRestrictionRuleRepo) FindByTenantID(tid int64) ([]IPRestrictionRule, error) {
+func (m *mockIPRestrictionRuleRepo) FindByTenantID(_ context.Context, tid int64) ([]IPRestrictionRule, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tid)
 	}
 	return nil, nil
 }
-func (m *mockIPRestrictionRuleRepo) FindByTenantIDAndStatus(tid int64, status string) ([]IPRestrictionRule, error) {
+func (m *mockIPRestrictionRuleRepo) FindByTenantIDAndStatus(_ context.Context, tid int64, status string) ([]IPRestrictionRule, error) {
 	if m.findByTenantIDAndStatusFn != nil {
 		return m.findByTenantIDAndStatusFn(tid, status)
 	}
 	return nil, nil
 }
-func (m *mockIPRestrictionRuleRepo) FindByTenantIDAndType(tid int64, ruleType string) ([]IPRestrictionRule, error) {
+func (m *mockIPRestrictionRuleRepo) FindByTenantIDAndType(_ context.Context, tid int64, ruleType string) ([]IPRestrictionRule, error) {
 	if m.findByTenantIDAndTypeFn != nil {
 		return m.findByTenantIDAndTypeFn(tid, ruleType)
 	}
 	return nil, nil
 }
-func (m *mockIPRestrictionRuleRepo) FindPaginated(filter IPRestrictionRuleRepositoryGetFilter) (*PaginationResult[IPRestrictionRule], error) {
+func (m *mockIPRestrictionRuleRepo) FindPaginated(_ context.Context, filter IPRestrictionRuleRepositoryGetFilter) (*PaginationResult[IPRestrictionRule], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(filter)
 	}
@@ -209,14 +209,14 @@ func (m *mockSecuritySettingRepo) FindByUUID(_ context.Context, id any, p ...str
 	}
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) FindByTenantID(tenantID int64) (*SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) FindByTenantID(_ context.Context, tenantID int64) (*SecuritySetting, error) {
 	m.calls = append(m.calls, "find")
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) FindPaginated(filter SecuritySettingRepositoryGetFilter) (*PaginationResult[SecuritySetting], error) {
+func (m *mockSecuritySettingRepo) FindPaginated(_ context.Context, filter SecuritySettingRepositoryGetFilter) (*PaginationResult[SecuritySetting], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(filter)
 	}
@@ -243,11 +243,11 @@ func (m *mockSecuritySettingRepo) UpdateByUUID(id, data any) (*SecuritySetting, 
 	}
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) LockByTenantID(tenantID int64) error {
+func (m *mockSecuritySettingRepo) LockByTenantID(_ context.Context, tenantID int64) error {
 	m.calls = append(m.calls, "lock")
 	return nil
 }
-func (m *mockSecuritySettingRepo) IncrementVersion(securitySettingID int64) error {
+func (m *mockSecuritySettingRepo) IncrementVersion(_ context.Context, securitySettingID int64) error {
 	if m.incrementVersionFn != nil {
 		return m.incrementVersionFn(securitySettingID)
 	}
@@ -271,19 +271,19 @@ func (m *mockSecuritySettingsAuditRepo) Create(_ context.Context, e *SecuritySet
 	}
 	return e, nil
 }
-func (m *mockSecuritySettingsAuditRepo) FindBySecuritySettingID(securitySettingID int64) ([]SecuritySettingsAudit, error) {
+func (m *mockSecuritySettingsAuditRepo) FindBySecuritySettingID(_ context.Context, securitySettingID int64) ([]SecuritySettingsAudit, error) {
 	if m.findBySecuritySettingIDFn != nil {
 		return m.findBySecuritySettingIDFn(securitySettingID)
 	}
 	return nil, nil
 }
-func (m *mockSecuritySettingsAuditRepo) FindByTenantID(tenantID int64) ([]SecuritySettingsAudit, error) {
+func (m *mockSecuritySettingsAuditRepo) FindByTenantID(_ context.Context, tenantID int64) ([]SecuritySettingsAudit, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockSecuritySettingsAuditRepo) FindPaginated(filter SecuritySettingsAuditRepositoryGetFilter) (*PaginationResult[SecuritySettingsAudit], error) {
+func (m *mockSecuritySettingsAuditRepo) FindPaginated(_ context.Context, filter SecuritySettingsAuditRepositoryGetFilter) (*PaginationResult[SecuritySettingsAudit], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(filter)
 	}

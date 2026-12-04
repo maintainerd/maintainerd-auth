@@ -784,7 +784,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 
 	var policy loginMFAPolicy
 	if s.securitySettingRepo != nil {
-		if setting, err := s.securitySettingRepo.FindByTenantID(tenantID); err == nil && setting != nil && len(setting.MFAConfig) > 0 {
+		if setting, err := s.securitySettingRepo.FindByTenantID(ctx, tenantID); err == nil && setting != nil && len(setting.MFAConfig) > 0 {
 			if jerr := json.Unmarshal(setting.MFAConfig, &policy); jerr != nil {
 				policy = loginMFAPolicy{}
 			}

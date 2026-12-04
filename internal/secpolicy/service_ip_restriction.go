@@ -61,7 +61,7 @@ func NewIPRestrictionRuleService(
 }
 
 func (s *ipRestrictionRuleService) GetAll(ctx context.Context, tenantID int64, ruleType *string, status []string, ipAddress, description *string, page, limit int, sortBy, sortOrder string) (*IPRestrictionRuleServiceListResult, error) {
-	_, span := tracer.Start(ctx, "ipRestrictionRule.list")
+	ctx, span := tracer.Start(ctx, "ipRestrictionRule.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -77,7 +77,7 @@ func (s *ipRestrictionRuleService) GetAll(ctx context.Context, tenantID int64, r
 		SortOrder:   sortOrder,
 	}
 
-	result, err := s.ipRestrictionRuleRepo.FindPaginated(filter)
+	result, err := s.ipRestrictionRuleRepo.FindPaginated(ctx, filter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to list ip restriction rules")

@@ -8,6 +8,7 @@ package secpolicy_test
 // the public API.
 
 import (
+	"context"
 	"testing"
 
 	"gorm.io/datatypes"
@@ -22,7 +23,7 @@ type stubSettingRepo struct {
 	setting *secpolicy.SecuritySetting
 }
 
-func (s stubSettingRepo) FindByTenantID(int64) (*secpolicy.SecuritySetting, error) {
+func (s stubSettingRepo) FindByTenantID(context.Context, int64) (*secpolicy.SecuritySetting, error) {
 	return s.setting, nil
 }
 

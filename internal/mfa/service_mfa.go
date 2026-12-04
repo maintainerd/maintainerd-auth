@@ -715,7 +715,7 @@ func (s *mfaService) GetMFAPolicy(ctx context.Context, tenantID int64) (*MFAPoli
 	if s.secSettingRepo == nil {
 		return defaultMFAPolicy(), nil
 	}
-	setting, err := s.secSettingRepo.FindByTenantID(tenantID)
+	setting, err := s.secSettingRepo.FindByTenantID(ctx, tenantID)
 	if err != nil || setting == nil {
 		return defaultMFAPolicy(), nil
 	}

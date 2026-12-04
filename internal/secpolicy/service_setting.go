@@ -144,11 +144,11 @@ func toSecuritySettingServiceDataResult(ss *SecuritySetting) *SecuritySettingSer
 }
 
 func (s *securitySettingService) GetByTenantID(ctx context.Context, tenantID int64) (*SecuritySettingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "securitySetting.get")
+	ctx, span := tracer.Start(ctx, "securitySetting.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	setting, err := s.securitySettingRepo.FindByTenantID(tenantID)
+	setting, err := s.securitySettingRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get security setting failed")
@@ -263,7 +263,7 @@ func (s *securitySettingService) updateConfigByDefinition(ctx context.Context, t
 }
 
 func (s *securitySettingService) getOrCreateSecuritySetting(tenantID int64) (*SecuritySetting, error) {
-	setting, err := s.securitySettingRepo.FindByTenantID(tenantID)
+	setting, err := s.securitySettingRepo.FindByTenantID(context.TODO(), tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -292,12 +292,12 @@ func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int6
 		// Lock the row before reading it. Each section save rewrites all seven
 		// config columns, so two concurrent saves of different sections
 		// reverted one another (e.g. MFA switched back off) (DAT-013).
-		if err := txSecuritySettingRepo.LockByTenantID(tenantID); err != nil {
+		if err := txSecuritySettingRepo.LockByTenantID(ctx, tenantID); err != nil {
 			return err
 		}
 
 		// Get or create security setting
-		setting, err := txSecuritySettingRepo.FindByTenantID(tenantID)
+		setting, err := txSecuritySettingRepo.FindByTenantID(ctx, tenantID)
 		if err != nil {
 			return err
 		}
@@ -342,7 +342,7 @@ func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int6
 		}
 
 		// Increment version
-		if err := txSecuritySettingRepo.IncrementVersion(saved.SecuritySettingID); err != nil {
+		if err := txSecuritySettingRepo.IncrementVersion(ctx, saved.SecuritySettingID); err != nil {
 			return err
 		}
 

@@ -1,5 +1,7 @@
 package secpolicy
 
+import "context"
+
 // ShouldRevokeSessionsOnPasswordChange reads the tenant session config and
 // returns whether sessions should be revoked on password change. Returns true
 // (the secure default) when the repo is nil, the settings are missing, or the
@@ -8,7 +10,7 @@ func ShouldRevokeSessionsOnPasswordChange(repo SecuritySettingRepository, tenant
 	if repo == nil {
 		return true
 	}
-	ss, err := repo.FindByTenantID(tenantID)
+	ss, err := repo.FindByTenantID(context.TODO(), tenantID)
 	if err != nil || ss == nil {
 		return true
 	}

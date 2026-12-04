@@ -68,6 +68,13 @@ func TestSetup_ConcurrentBootstrapHasOneWinner(t *testing.T) {
 	db := freshDatabase(t)
 	a, err := app.NewApp(ctx, db, env.Redis)
 	require.NoError(t, err)
+	// NewApp repoints process-wide resolvers (tenant refs, CORS origins; ARC-003)
+	// at this throwaway database. Re-wire them to the shared one before it is
+	// dropped, or every later test in the package fails its tenant checks.
+	t.Cleanup(func() {
+		_, err := app.NewApp(ctx, env.DB, env.Redis)
+		require.NoError(t, err)
+	})
 
 	const n = 6
 	var tenants atomic.Int32

@@ -6,7 +6,7 @@
 import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { API_CONFIG, API_ENDPOINTS } from './config'
 import { clearOAuthSession } from './oauth-session'
-import { clearElevatedToken, getElevatedToken, requestStepUp, StepUpCancelledError } from './stepUp'
+import { requestStepUp, StepUpCancelledError } from './stepUp'
 import { errorKind, isSilentError, REQUEST_BODY_LIMIT, reportTenantUnavailable, STEP_UP_CANCELLED } from './errors'
 
 // Debug helpers are development-only — never ship them in a production bundle.
@@ -105,12 +105,6 @@ axiosInstance.interceptors.request.use((config) => {
   if (CSRF_SAFE_METHODS.has((config.method ?? 'get').toLowerCase())) return config
   const token = readCsrfToken()
   if (token) config.headers.set(CSRF_HEADER_NAME, token)
-  // Reuse a fresh step-up elevation for management writes, so a save inside
-  // the step-up window does not prompt again (UIX-002).
-  const elevated = getElevatedToken()
-  if (elevated && config.baseURL === API_CONFIG.BASE_URL && !config.headers.has('Authorization')) {
-    config.headers.set('Authorization', `Bearer ${elevated}`)
-  }
   return config
 })
 
@@ -130,9 +124,8 @@ export async function ensureCsrfToken(config?: AxiosRequestConfig): Promise<void
 // Authentication now rides entirely on httpOnly cookies (withCredentials above).
 // The access / refresh / id tokens are delivered as cookies via
 // `X-Token-Delivery: cookie` on the token-exchange and refresh requests, so
-// there is no Authorization header to attach from JS on normal requests — the
-// only exception is the step-up retry below, which attaches a short-lived
-// elevated (acr=2) access token returned in the step-up response body.
+// there is no Authorization header to attach from JS — not even after a
+// step-up, whose elevated (acr=2) token replaces the session cookie (UIX-114).
 
 // Endpoints where a 401 is a genuine credential failure rather than an expired
 // session, so it must not trigger re-authentication.
@@ -255,7 +248,6 @@ axiosInstance.interceptors.response.use(
     const requestUrl = original?.url || ''
     const isAuthEndpoint = NO_REAUTH_ENDPOINTS.some((endpoint) => requestUrl.includes(endpoint))
 
-    if (error.response?.status === 401) clearElevatedToken()
     if (error.response?.status === 401 && original && !original._retry && !isAuthEndpoint) {
       original._retry = true
       // Nothing acted on this before: the request 401'd, the (always-doomed)
@@ -270,18 +262,15 @@ axiosInstance.interceptors.response.use(
     // Step-up elevation. Sensitive actions (assign role, delete user, revoke
     // sessions, admin MFA reset, …) require an acr=2 token. When the backend
     // signals `step_up_required`, prompt for a second factor once, then retry
-    // the original request with the elevated Bearer token. The ceremony is
-    // single-flighted in requestStepUp(), so concurrent gated calls share it.
+    // the original request: the elevated token is now the session cookie
+    // (UIX-114), and later writes inside the server's step-up window pass on it
+    // without a prompt (UIX-002). The ceremony is single-flighted in
+    // requestStepUp(), so concurrent gated calls share it.
     const stepUpCode = (error.response?.data as { code?: string } | undefined)?.code
     if (error.response?.status === 403 && stepUpCode === 'step_up_required' && original && !original._stepUpRetry) {
       original._stepUpRetry = true
-      // A reused elevation the server no longer accepts (its window is over):
-      // forget it and prompt once.
-      clearElevatedToken()
       try {
-        const elevatedToken = await requestStepUp()
-        original.headers = original.headers ?? {}
-        original.headers.Authorization = `Bearer ${elevatedToken}`
+        await requestStepUp()
         return axiosInstance(original)
       } catch (err) {
         // The user chose to cancel: fail quietly, the error layer shows nothing.

@@ -206,15 +206,14 @@ axiosInstance.interceptors.response.use(
     // Step-up elevation. Sensitive actions (assign role, delete user, revoke
     // sessions, admin MFA reset, …) require an acr=2 token. When the backend
     // signals `step_up_required`, prompt for a second factor once, then retry
-    // the original request with the elevated Bearer token. The ceremony is
-    // single-flighted in requestStepUp(), so concurrent gated calls share it.
+    // the original request: the elevated token is now the session cookie, so
+    // page script never holds it (UIX-114). The ceremony is single-flighted in
+    // requestStepUp(), so concurrent gated calls share it.
     const stepUpCode = (error.response?.data as { code?: string } | undefined)?.code
     if (error.response?.status === 403 && stepUpCode === 'step_up_required' && original && !original._stepUpRetry) {
       original._stepUpRetry = true
       try {
-        const elevatedToken = await requestStepUp()
-        original.headers = original.headers ?? {}
-        original.headers.Authorization = `Bearer ${elevatedToken}`
+        await requestStepUp()
         return axiosInstance(original)
       } catch {
         // User cancelled or step-up unavailable — fall through to error handling.

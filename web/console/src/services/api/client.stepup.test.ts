@@ -1,64 +1,62 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { AxiosError, type AxiosAdapter } from 'axios'
 import { post, STEP_UP_CANCELLED, isSilentError } from './client'
-import { clearElevatedToken, registerStepUpHandler, StepUpCancelledError, type StepUpCredential } from './stepUp'
+import { registerStepUpHandler, StepUpCancelledError } from './stepUp'
 
-// A management API whose writes need a step-up token the server still accepts.
-function server(accepted: Set<string>) {
+// A management API whose writes need an elevated session. The elevation lives
+// in the httpOnly session cookie the step-up verify sets (UIX-114), so here it
+// is server state the handler flips, never a header the client attaches.
+function server() {
+  const state = { elevated: false }
   // Snapshot the header per call: a retry mutates the same config object.
   const seen: { auth?: string }[] = []
   const adapter: AxiosAdapter = async (config) => {
-    const auth = config.headers.get('Authorization') as string | undefined
-    seen.push({ auth })
-    if (auth && accepted.has(auth.replace('Bearer ', ''))) {
+    seen.push({ auth: config.headers.get('Authorization') as string | undefined })
+    if (state.elevated) {
       return { data: { success: true }, status: 200, statusText: 'OK', headers: {}, config }
     }
     const response = { data: { code: 'step_up_required' }, status: 403, statusText: 'Forbidden', headers: {}, config }
     throw new AxiosError('forbidden', 'ERR_BAD_REQUEST', config, null, response)
   }
-  return { seen, adapter }
+  return { state, seen, adapter }
 }
 
-describe('step-up in the API client (UIX-002)', () => {
-  const handler = vi.fn<() => Promise<StepUpCredential>>()
+describe('step-up in the API client (UIX-002, UIX-114)', () => {
+  const handler = vi.fn<() => Promise<void>>()
   let unregister: () => void
 
   beforeEach(() => {
-    clearElevatedToken()
     handler.mockReset()
     unregister = registerStepUpHandler(handler)
   })
   afterEach(() => unregister())
 
-  it('prompts once, retries, and reuses the elevation for later writes', async () => {
-    handler.mockResolvedValue({ access_token: 't1', expires_in: 900, step_up_expires_in: 300 })
-    const { seen, adapter } = server(new Set(['t1']))
+  it('prompts once, retries on the session cookie, and never attaches a token', async () => {
+    const { state, seen, adapter } = server()
+    handler.mockImplementation(async () => { state.elevated = true })
 
     await post('/clients', {}, { adapter })
     await post('/clients/1/uris', {}, { adapter })
-    await post('/clients/1/uris', {}, { adapter })
 
     expect(handler).toHaveBeenCalledTimes(1)
-    // first try, retry, then two writes that pass first time
-    expect(seen).toHaveLength(4)
-    expect(seen[2].auth).toBe('Bearer t1')
+    // first try, retry, then a write that passes first time
+    expect(seen).toHaveLength(3)
+    expect(seen.every((c) => c.auth === undefined)).toBe(true)
   })
 
-  it('re-prompts once when the server rejects the reused elevation', async () => {
-    handler.mockResolvedValueOnce({ access_token: 'old', expires_in: 900, step_up_expires_in: 300 })
-    await post('/x', {}, { adapter: server(new Set(['old'])).adapter })
-
-    handler.mockResolvedValueOnce({ access_token: 'new', expires_in: 900, step_up_expires_in: 300 })
-    const { seen, adapter } = server(new Set(['new']))
+  it('re-prompts once the server window is over', async () => {
+    const { state, adapter } = server()
+    handler.mockImplementation(async () => { state.elevated = true })
+    await post('/x', {}, { adapter })
+    state.elevated = false
     await post('/x', {}, { adapter })
 
     expect(handler).toHaveBeenCalledTimes(2)
-    expect(seen.map((c) => c.auth)).toEqual(['Bearer old', 'Bearer new'])
   })
 
   it('a cancelled prompt fails with a silent error', async () => {
     handler.mockRejectedValue(new StepUpCancelledError())
-    const err = (await post('/x', {}, { adapter: server(new Set()).adapter }).catch((e) => e)) as { code?: string }
+    const err = (await post('/x', {}, { adapter: server().adapter }).catch((e) => e)) as { code?: string }
     expect(err.code).toBe(STEP_UP_CANCELLED)
     expect(isSilentError(err)).toBe(true)
   })

@@ -9,6 +9,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
@@ -616,6 +617,14 @@ func (h *MFAHandler) VerifyStepUp(w http.ResponseWriter, r *http.Request) {
 	}
 	result.StepUpExpiresIn = min(result.ExpiresIn, middleware.StepUpTTLSeconds(r))
 
+	// A browser session that authenticated with its access cookie gets the
+	// elevated copy of that same token back as the cookie, never in the body,
+	// so page script never holds it (UIX-114). Only when the caller's token
+	// came from the cookie: a bearer caller must not overwrite the session.
+	if r.Header.Get("X-Token-Delivery") == "cookie" && r.Header.Get("Authorization") == "" && cookie.AccessTokenFromRequest(r) != "" {
+		resp.SuccessWithCookies(w, r, result, "Step-up authentication succeeded")
+		return
+	}
 	resp.Success(w, result, "Step-up authentication succeeded")
 }
 

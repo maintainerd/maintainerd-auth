@@ -15,6 +15,7 @@
  */
 
 import { get, post } from "./client"
+import { TOKEN_DELIVERY_HEADER } from "./config"
 import { unwrap, assertSuccess } from "./_lib/unwrap"
 import type { ApiResponse } from "./types"
 import type { WebAuthnAssertionOptions } from "@/lib/webauthn"
@@ -69,8 +70,9 @@ export async function beginWebAuthnAuthentication(): Promise<WebAuthnAssertionOp
 }
 
 // ── Step-up authentication ─────────────────────────────────────────────────────
-// Elevates a session (acr=2) before a sensitive action. The verified token is
-// then passed as a Bearer header on the gated request.
+// Elevates a session (acr=2) before a sensitive action. With cookie delivery
+// the backend puts the elevated token in the httpOnly session cookie, never in
+// the body, so the gated request is simply retried (UIX-114).
 
 export interface StepUpChallenge {
   challenge_token: string
@@ -78,10 +80,9 @@ export interface StepUpChallenge {
 }
 
 export interface StepUpVerifyResult {
-  access_token: string
   expires_in: number
-  /** Seconds the token passes step-up gates; the console reuses it until then. */
-  step_up_expires_in?: number
+  /** Seconds the elevated session passes step-up gates. */
+  step_up_expires_in: number
 }
 
 export async function issueStepUpChallenge(): Promise<StepUpChallenge> {
@@ -116,6 +117,6 @@ export async function verifyStepUp(
     method,
     code: proof.code,
     assertion: proof.assertion,
-  })
+  }, { headers: { ...TOKEN_DELIVERY_HEADER } })
   return unwrap(r, "verify step-up authentication")
 }

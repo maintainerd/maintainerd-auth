@@ -3330,6 +3330,14 @@ paths:
       tags: [MFA]
       summary: Verify Step Up (MFA)
       operationId: mfaMFAVerifyStepUp
+      description: >-
+        Proves a second factor and issues an elevated (acr=2) copy of the
+        caller's access token; `step_up_expires_in` is how long it passes
+        step-up gates. With `X-Token-Delivery: cookie` and a caller signed in
+        by its access cookie (no Authorization header), the elevated token
+        replaces that httpOnly cookie and the body carries no `access_token`;
+        the client simply retries the gated request. A bearer caller gets the
+        token in the body.
       responses:
         '2XX':
           description: Success

@@ -14,8 +14,8 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 interface StepUpDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Called with an elevated (acr=2) access token once verification succeeds. */
-  onVerified: (accessToken: string) => void
+  /** Called once verification succeeds and the session cookie is elevated (acr=2). */
+  onVerified: () => void
   /** Called when the user dismisses the dialog without verifying. */
   onCancel?: () => void
   title?: string
@@ -23,8 +23,8 @@ interface StepUpDialogProps {
 }
 
 /**
- * Prompts the user to re-confirm their identity with a second factor and returns
- * an elevated access token. Gates sensitive actions the backend protects with
+ * Prompts the user to re-confirm their identity with a second factor; the
+ * backend then elevates the session cookie. Gates sensitive actions the backend protects with
  * step-up (acr=2) — both self-service (delete account, revoke sessions) and, via
  * the global step-up interceptor, admin actions (assign role, delete user, …).
  */
@@ -73,7 +73,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
       }
       return verifyStepUp(challengeToken, method, { code: extractMFACode(method, code) })
     },
-    onSuccess: (res) => { onVerified(res.access_token); onOpenChange(false) },
+    onSuccess: () => { onVerified(); onOpenChange(false) },
   })
   const failed = verifyMutation.error ?? smsMutation.error ?? emailOtpMutation.error
   const inlineError = failed ? (failed instanceof Error && failed.message ? failed.message : "Verification failed. Try again.") : null

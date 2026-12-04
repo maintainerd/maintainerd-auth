@@ -1211,3 +1211,57 @@ func TestMFAHandler_RequireFreshStepUp(t *testing.T) {
 		})
 	}
 }
+
+// A cookie session gets the elevated token as its httpOnly access cookie and
+// never in the body, so page script cannot read it (UIX-114). A bearer caller
+// (an Authorization header, or no session cookie) still gets it in the body.
+func TestMFAHandler_VerifyStepUp_CookieDelivery(t *testing.T) {
+	svc := &mockMFAService{verifyStepUpFn: func(context.Context, StepUpVerifyRequestDTO, int64) (*StepUpVerifyResponseDTO, error) {
+		return &StepUpVerifyResponseDTO{AccessToken: "elevated", ExpiresIn: 900}, nil
+	}}
+	body := StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "totp", Code: "123456"}
+	verify := func(mutate func(*http.Request)) *httptest.ResponseRecorder {
+		req := authenticatedMFARequest(t, http.MethodPost, "/mfa/step-up/verify", body)
+		mutate(req)
+		rec := httptest.NewRecorder()
+		NewMFAHandler(svc, &mockWebAuthnService{}).VerifyStepUp(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+		return rec
+	}
+
+	t.Run("cookie session", func(t *testing.T) {
+		rec := verify(func(r *http.Request) {
+			r.Header.Set("X-Token-Delivery", "cookie")
+			r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: "session"})
+		})
+		assert.NotContains(t, rec.Body.String(), "elevated")
+		assert.Contains(t, rec.Body.String(), `"step_up_expires_in":300`)
+		var set *http.Cookie
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == "__Host-access_token" {
+				set = c
+			}
+		}
+		require.NotNil(t, set, "elevated access cookie")
+		assert.Equal(t, "elevated", set.Value)
+		assert.True(t, set.HttpOnly)
+	})
+
+	t.Run("bearer caller keeps the body token", func(t *testing.T) {
+		rec := verify(func(r *http.Request) {
+			r.Header.Set("X-Token-Delivery", "cookie")
+			r.Header.Set("Authorization", "Bearer third-party")
+			r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: "session"})
+		})
+		assert.Contains(t, rec.Body.String(), `"access_token":"elevated"`)
+		assert.Empty(t, rec.Result().Cookies(), "a bearer caller must not overwrite the browser session")
+	})
+
+	t.Run("no header keeps the body token", func(t *testing.T) {
+		rec := verify(func(r *http.Request) {
+			r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: "session"})
+		})
+		assert.Contains(t, rec.Body.String(), `"access_token":"elevated"`)
+		assert.Empty(t, rec.Result().Cookies())
+	})
+}

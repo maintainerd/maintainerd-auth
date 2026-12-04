@@ -3,6 +3,7 @@
  */
 
 import { get, post, deleteRequest } from "./client"
+import { TOKEN_DELIVERY_HEADER } from "./config"
 import { unwrap, assertSuccess } from "./_lib/unwrap"
 import type { ApiResponse } from "./types"
 import type { WebAuthnAssertionOptions } from "@/lib/webauthn"
@@ -186,8 +187,9 @@ export async function resetAllMFA(): Promise<void> {
 
 // ── Step-up authentication ─────────────────────────────────────────────────────
 // Used to elevate a session (acr=2) before a sensitive action such as deleting
-// the account or revoking all sessions. The verified token is then passed as a
-// Bearer header on the gated request.
+// the account or revoking all sessions. With cookie delivery the backend puts
+// the elevated token in the httpOnly session cookie, never in the body, so the
+// gated request is simply retried (UIX-114).
 
 export interface StepUpChallenge {
   challenge_token: string
@@ -195,8 +197,8 @@ export interface StepUpChallenge {
 }
 
 export interface StepUpVerifyResult {
-  access_token: string
   expires_in: number
+  step_up_expires_in: number
 }
 
 export async function issueStepUpChallenge(): Promise<StepUpChallenge> {
@@ -231,6 +233,6 @@ export async function verifyStepUp(
     method,
     code: proof.code,
     assertion: proof.assertion,
-  })
+  }, { headers: { ...TOKEN_DELIVERY_HEADER } })
   return unwrap(r, "verify step-up authentication")
 }

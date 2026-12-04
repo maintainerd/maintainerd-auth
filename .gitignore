@@ -83,3 +83,4 @@ tmp/
 # -tags embedassets). Populated only inside the image build — never committed.
 /internal/webui/console/
 /internal/webui/identity/
+ticket-updates-*.md

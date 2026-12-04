@@ -123,7 +123,7 @@ func (s *roleService) ListPolicies(ctx context.Context, roleUUID uuid.UUID, tena
 	if role == nil || role.TenantID != tenantID {
 		return nil, apperror.NewNotFoundWithReason("role not found or access denied")
 	}
-	policies, err := s.rolePolicyRepo.FindPoliciesByRoleID(role.RoleID)
+	policies, err := s.rolePolicyRepo.FindPoliciesByRoleID(role.RoleID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -154,7 +154,7 @@ func (s *roleService) ListRolesByPolicy(ctx context.Context, policyUUID uuid.UUI
 	if policy == nil {
 		return nil, apperror.NewNotFoundWithReason("policy not found or access denied")
 	}
-	roles, err := s.rolePolicyRepo.FindRolesByPolicyID(policy.PolicyID)
+	roles, err := s.rolePolicyRepo.FindRolesByPolicyID(policy.PolicyID, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err

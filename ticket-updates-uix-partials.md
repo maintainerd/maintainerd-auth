@@ -79,3 +79,10 @@ One shared server-field-error helper per app: `components/form/serverErrors.ts` 
 Left: whether the product offers immediate deletion (`DELETE /account`) besides erasure is a product decision; erasure "Sign in again" still logs out to `/login` instead of an in-place re-auth that returns; the "30 days" copy is not read from the retention setting (no public setting found); `LoginSuccessPage` still repeats the account nav.
 
 **Tests:** `ConsentsCard.test.tsx` (newest decision per type; withdraw only a given consent), `AccountSessionsPage.test.tsx` "signs out the other devices without leaving this one".
+
+## UIX-116 — Status: 🟨 Partial (consuming `@maintainerd/ui` for the duplicated primitives is UIX-210; `knip` in CI is UIX-015, skipped)
+
+## Fix
+Dead code removed from identity: the console-only `API_ENDPOINTS` keys (`SERVICE` … `DASHBOARD`, none called), `fetchProfile` (no caller) and its `ProfileResponse` type, the tenant list/create/update types (`TenantListParams`, `CreateTenantRequest`, `UpdateTenantRequest`, `TenantListResponse`) and their barrel re-exports, and the `redux-persist` `ignoredActions` for a library that is not installed. `BROKER_HINT_PARAMS` has one definition (`utils/oauthRedirect.ts`, exported) instead of two. Already gone before this pass (verified): the `fetchTenant*` thunks, `useAuth().checkAuth/getProfile/fetchProfile`, `validateAuthAsync`, `fetchProfileAsync` and the legacy `/:tenant/login` regex. Left: replacing the byte-identical/forked primitives with `@maintainerd/ui` (a new dependency, UIX-210) and dead-export checks in CI.
+
+**Tests:** no behaviour change; `tsc -b` clean and the services/store/oauth/utils suites pass.

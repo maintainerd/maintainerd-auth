@@ -154,8 +154,6 @@ export interface RegisterInviteQueryParams {
   tenant_id?: string
 }
 
-export type ProfileResponse = ApiResponse<ProfileEntity>
-
 export interface ForgotPasswordRequest {
   email: string
   /** Pending authorize request to resume after the reset (UIX-106). */

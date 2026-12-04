@@ -12,12 +12,6 @@ export const store = configureStore({
     auth: authReducer,
     tenant: tenantReducer,
   },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({
-      serializableCheck: {
-        ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE'],
-      },
-    }),
 })
 
 export type RootState = ReturnType<typeof store.getState>

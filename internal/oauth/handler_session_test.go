@@ -9,6 +9,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type mockOAuthSessionService struct {
@@ -37,11 +38,18 @@ func (m *mockOAuthSessionService) BackchannelLogout(ctx context.Context, req OAu
 }
 
 func TestOAuthSessionHandler_EndSession_GET(t *testing.T) {
-	t.Run("success returns 200", func(t *testing.T) {
-		r := httptest.NewRequest(http.MethodGet, "/oauth/end_session", nil)
+	// UIX-105: with no post_logout_redirect_uri the browser rests on the hosted
+	// login's branded /logout page, not on a JSON document.
+	t.Run("no redirect URI lands on the hosted /logout page", func(t *testing.T) {
+		r := httptest.NewRequest(http.MethodGet, "/oauth/end_session?client_id=app", nil)
 		w := httptest.NewRecorder()
 		NewOAuthSessionHandler(&mockOAuthSessionService{}).EndSession(w, r)
-		assert.Equal(t, http.StatusOK, w.Code)
+		require.Equal(t, http.StatusFound, w.Code)
+		loc, err := url.Parse(w.Header().Get("Location"))
+		require.NoError(t, err)
+		assert.Equal(t, "/logout", loc.Path)
+		assert.Equal(t, "app", loc.Query().Get("client_id"))
+		assert.Empty(t, loc.Query().Get("error"))
 	})
 
 	t.Run("clears the session cookie so logout truly ends the session", func(t *testing.T) {
@@ -70,16 +78,24 @@ func TestOAuthSessionHandler_EndSession_GET(t *testing.T) {
 		assert.Equal(t, http.StatusFound, w.Code)
 	})
 
-	t.Run("service error returns oauth error", func(t *testing.T) {
+	// UIX-105: a refused logout (bad hint, unregistered URI) explains itself on
+	// the branded /logout page; the session is not ended.
+	t.Run("service error lands on /logout with the error code", func(t *testing.T) {
 		svc := &mockOAuthSessionService{
 			endSessionFn: func(context.Context, OAuthEndSessionRequestDTO) (string, *apperror.OAuthError) {
 				return "", apperror.NewOAuthInvalidRequest("bad")
 			},
 		}
-		r := httptest.NewRequest(http.MethodGet, "/oauth/end_session", nil)
+		r := httptest.NewRequest(http.MethodGet, "/oauth/end_session?post_logout_redirect_uri=https%3A%2F%2Fevil.example", nil)
 		w := httptest.NewRecorder()
 		NewOAuthSessionHandler(svc).EndSession(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
+		require.Equal(t, http.StatusFound, w.Code)
+		loc, err := url.Parse(w.Header().Get("Location"))
+		require.NoError(t, err)
+		assert.Equal(t, "/logout", loc.Path)
+		assert.Equal(t, "invalid_request", loc.Query().Get("error"))
+		assert.NotContains(t, w.Header().Get("Location"), "evil.example")
+		assert.Empty(t, w.Result().Cookies(), "a refused logout does not end the session")
 	})
 }
 
@@ -92,11 +108,12 @@ func TestOAuthSessionHandler_EndSession_POST(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
-	t.Run("success returns 200", func(t *testing.T) {
+	t.Run("success lands on /logout", func(t *testing.T) {
 		r := formPost(t, "/oauth/end_session", url.Values{})
 		w := httptest.NewRecorder()
 		NewOAuthSessionHandler(&mockOAuthSessionService{}).EndSession(w, r)
-		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, http.StatusFound, w.Code)
+		assert.Contains(t, w.Header().Get("Location"), "/logout")
 	})
 }
 

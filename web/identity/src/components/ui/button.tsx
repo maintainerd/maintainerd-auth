@@ -1,5 +1,6 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
+import { Loader2 } from "lucide-react"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
@@ -36,26 +37,51 @@ const buttonVariants = cva(
   }
 )
 
+/**
+ * `loading` is loading tier 4, inline busy (DESIGN-SYSTEM.md 5): the label is
+ * kept, the leading icon is swapped for a spinner, and the button is disabled
+ * and aria-busy. The label changes only when `loadingText` is passed. Ignored
+ * with `asChild`, whose single child cannot take the spinner.
+ */
 function Button({
   className,
   variant,
   size,
   asChild = false,
+  loading = false,
+  loadingText,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    loading?: boolean
+    loadingText?: string
   }) {
   const Comp = asChild ? Slot : "button"
+  const busy = loading && !asChild
 
   return (
     <Comp
       data-slot="button"
       data-variant={variant ?? "default"}
       data-size={size ?? "default"}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({ variant, size, className }),
+        busy && "[&>svg:not([data-slot=button-spinner])]:hidden"
+      )}
       {...props}
-    />
+      {...(busy && { disabled: true, "aria-busy": true })}
+    >
+      {busy ? (
+        <>
+          <Loader2 data-slot="button-spinner" className="animate-spin" aria-hidden="true" />
+          {loadingText ?? children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 }
 

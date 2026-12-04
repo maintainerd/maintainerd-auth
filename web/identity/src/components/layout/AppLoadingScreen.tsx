@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { AppSplash } from '@/components/ui/app-splash'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { useTenant } from '@/hooks/useTenant'
 import { authUiTemplatePresentationFromMetadata } from '@/lib/branding/authUiTemplates'
@@ -28,15 +28,9 @@ const AppLoadingScreen = ({ branding, message = 'Loading' }: Props) => {
   const presentation = authUiTemplatePresentationFromMetadata(resolvedBranding?.metadata)
 
   return (
-    <div
-      data-auth-identity-shell
-      className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-4"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="auth-page-background pointer-events-none absolute inset-0" />
-
-      <div className="relative z-10 flex flex-col items-center gap-6 text-center">
+    <AppSplash
+      message={message}
+      lockup={
         <BrandLockup
           companyName={companyName}
           logoLabel={logoLabel}
@@ -45,12 +39,8 @@ const AppLoadingScreen = ({ branding, message = 'Loading' }: Props) => {
           logoDetail={presentation.logoDetail}
           centered
         />
-        <div className="text-muted-foreground flex items-center gap-2">
-          <Loader2 className="size-4 animate-spin" />
-          <span className="text-sm">{message}…</span>
-        </div>
-      </div>
-    </div>
+      }
+    />
   )
 }
 

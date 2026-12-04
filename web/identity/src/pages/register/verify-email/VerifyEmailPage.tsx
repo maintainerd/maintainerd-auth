@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { useForm } from "react-hook-form"
 import * as yup from 'yup'
 import { yupResolver } from "@hookform/resolvers/yup"
-import { AlertCircle, Mail, Loader2, CheckCircle } from "lucide-react"
+import { AlertCircle, Mail, CheckCircle } from "lucide-react"
 import { FieldGroup } from "@/components/ui/field"
 import { Button } from "@/components/ui/button"
 import { FormSubmitButton } from "@/components/form"
@@ -154,8 +154,7 @@ export default function VerifyEmailPage() {
         </form>
 
         <div className="flex flex-col items-center gap-1">
-          <Button variant="link" size="sm" onClick={handleResend} disabled={resending} className="text-muted-foreground">
-            {resending ? <Loader2 className="mr-1 size-3 animate-spin" /> : null}
+          <Button variant="link" size="sm" onClick={handleResend} loading={resending} className="text-muted-foreground">
             Didn't receive a code? Resend
           </Button>
           <Button

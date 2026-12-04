@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { AppSplash } from '@/components/ui/app-splash'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import type { BrandingPublic } from '@/services/api/tenants/types'
 import { resolveBrandingLogoUrl } from '@/utils/branding'
@@ -25,26 +25,20 @@ const AppLoadingScreen = ({ branding, message = 'Loading' }: Props) => {
   const logoUrl = resolveBrandingLogoUrl(branding?.logo_url)
 
   return (
-    <div
-      data-console-auth-shell
-      className="flex min-h-svh flex-col items-center justify-center bg-background px-4 text-foreground"
-    >
-      <div className="flex flex-col items-center gap-6 text-center">
+    <AppSplash
+      message={message}
+      lockup={
         <BrandLockup
           logoLabel={logoLabel}
           companyName={companyName}
           showLogoLabel={showLogoLabel}
           logoUrl={logoUrl}
           logoDetail={logoDetail}
-          iconSize={56}
+          iconSize={48}
           imgClassName="h-12 w-auto"
         />
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" />
-          <span className="text-sm">{message}…</span>
-        </div>
-      </div>
-    </div>
+      }
+    />
   )
 }
 

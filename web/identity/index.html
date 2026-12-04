@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Pre-JS page colour (UIX-208); the active theme takes over once branding loads. -->
+    <style>html:not([data-console-theme]):not([data-identity-theme]){background:#f6f7f9}</style>
     <title>m9d-identity</title>
     <!-- Runtime config (window.__ENV__). Loaded before the app bundle so
          config.ts can read deploy-time API origins. Regenerated per container
@@ -11,7 +13,9 @@
     <script src="/config.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Pre-JS boot splash (UIX-208): the page colour and the centred mark the
+         React AppSplash takes over, so there is no white flash. React replaces it. -->
+    <div id="root"><div style="display:flex;min-height:100svh;align-items:center;justify-content:center" aria-hidden="true"><img src="/logo.svg" alt="" width="48" height="48" /></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

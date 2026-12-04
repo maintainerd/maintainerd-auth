@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { AlertCircle, CheckCircle2, KeyRound, Loader2, Mail } from "lucide-react"
+import { AlertCircle, CheckCircle2, KeyRound, Mail } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { FormInputField, FormPasswordField, FormSubmitButton } from "@/components/form"
 import { buildLoginSchema, type LoginFormData } from "@/lib/validations"
 import { useToast } from "@/hooks/useToast"
@@ -420,9 +421,9 @@ const LoginForm = () => {
         )}
 
         {isLoadingConnections && (
-          <div className="auth-progress-panel flex items-center justify-center gap-2 rounded-md border p-3 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            <span>Loading sign-in methods…</span>
+          <div role="status">
+            <Skeleton className="h-10 w-full" />
+            <span className="sr-only">Loading sign-in methods…</span>
           </div>
         )}
 
@@ -435,14 +436,12 @@ const LoginForm = () => {
                 variant="outline"
                 className="w-full"
                 disabled={isSubmitting || isSendingMagicLink || startingProvider !== null}
+                loading={startingProvider === connection.identifier}
+                loadingText="Redirecting…"
                 onClick={() => void handleBrokerLogin(connection)}
               >
-                {startingProvider === connection.identifier ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : (
-                  <ProviderIcon provider={connection.provider} className="mr-2 size-4" />
-                )}
-                {startingProvider === connection.identifier ? 'Redirecting…' : providerButtonLabel(connection)}
+                <ProviderIcon provider={connection.provider} className="mr-2 size-4" />
+                {providerButtonLabel(connection)}
               </Button>
             ))}
 
@@ -514,15 +513,13 @@ const LoginForm = () => {
                 type="button"
                 variant="outline"
                 className="w-full"
-                disabled={isSubmitting || isSendingMagicLink || isLoadingConnections}
+                disabled={isSubmitting || isLoadingConnections}
+                loading={isSendingMagicLink}
+                loadingText="Sending sign-in link…"
                 onClick={handleMagicLink}
               >
-                {isSendingMagicLink ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : (
-                  <Mail className="mr-2 size-4" />
-                )}
-                {isSendingMagicLink ? 'Sending sign-in link…' : 'Email me a sign-in link'}
+                <Mail className="mr-2 size-4" />
+                Email me a sign-in link
               </Button>
             )}
           </form>

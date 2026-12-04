@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
@@ -60,9 +61,9 @@ export function MfaSetupSkeleton() {
   return (
     <Card>
       <CardContent className="space-y-4 py-6">
-        <div className="h-5 w-56 animate-pulse rounded bg-muted" />
-        <div className="h-4 w-72 animate-pulse rounded bg-muted" />
-        <div className="h-40 w-full animate-pulse rounded-lg bg-muted" />
+        <Skeleton className="h-5 w-56" />
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-40 w-full" />
       </CardContent>
     </Card>
   )

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, Loader2, Trash2 } from 'lucide-react'
+import { AlertCircle, Trash2 } from 'lucide-react'
+import { ListSkeleton } from '@/components/ui/skeleton-patterns'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { Button } from '@/components/ui/button'
 import { listOAuthConsentGrants, revokeOAuthConsentGrant } from '@/services/api/oauth'
@@ -53,9 +54,9 @@ export default function OAuthGrantsPage() {
         </div>
 
         {loading && (
-          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
-            <Loader2 className="size-4 animate-spin" />
-            Loading
+          <div role="status">
+            <ListSkeleton rows={2} />
+            <span className="sr-only">Loading…</span>
           </div>
         )}
 

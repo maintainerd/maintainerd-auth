@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { AppWindow, Link2, Loader2, Search } from "lucide-react"
+import { AppWindow, Link2, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -186,18 +186,9 @@ export function ConnectClientDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={selectedClientIds.length === 0 || isSubmitting}>
-            {isSubmitting ? (
-              <>
-                <Loader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
-                Connecting…
-              </>
-            ) : (
-              <>
-                <Link2 className="mr-2 size-4" />
-                Connect
-              </>
-            )}
+          <Button onClick={handleSubmit} disabled={selectedClientIds.length === 0} loading={isSubmitting} loadingText="Connecting…">
+            <Link2 className="mr-2 size-4" />
+            Connect
           </Button>
         </DialogFooter>
       </DialogContent>

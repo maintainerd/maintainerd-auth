@@ -241,6 +241,11 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 	if serviceName == "" || apiName == "" || identifier == "" {
 		return nil, apperror.NewValidation("service_name, name and identifier are required")
 	}
+	for _, p := range req.Permissions {
+		if name := strings.TrimSpace(p.Name); iammodel.ReservedPermissionName(name) {
+			return nil, apperror.NewValidation(fmt.Sprintf("permission %q uses a namespace reserved for the auth API", name))
+		}
+	}
 
 	sysTenant, err := s.tenantRepo.FindSystem()
 	if err != nil {

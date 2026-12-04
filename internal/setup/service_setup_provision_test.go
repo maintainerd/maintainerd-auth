@@ -252,3 +252,31 @@ func TestEnsureResourceAPI_PermissionNameIsServiceScoped(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 	assert.NotEqual(t, int64(-1), scopedTo, "the lookup must be scoped to the provisioned service")
 }
+
+// IAM-003: route guards match permission names, so a resource API registered
+// through setup may not mint a name in a namespace the seeded auth catalog owns
+// ("tenant:delete" would satisfy auth's own route guard), as the permission API
+// already refuses. Nothing is written: no transaction is expected.
+func TestEnsureResourceAPI_RefusesReservedPermissionNamespace(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	svc := NewSetupService(db, &mockUserRepo{},
+		&mockTenantRepo{findSystemFn: func() (*Tenant, error) {
+			return &Tenant{TenantID: 1, Status: shared.StatusPending}, nil
+		}},
+		&mockTenantMemberRepo{}, &mockClientRepo{}, &mockRoleRepo{}, &mockUserRoleRepo{},
+		&mockUserIdentityRepo{}, &mockProfileRepo{},
+		ControlRegistrationDeps{
+			ServiceRepo: &mockServiceRepo{}, PolicyRepo: &mockPolicyRepo{}, ServicePolicyRepo: &mockServicePolicyRepo{},
+			APIRepo: &mockAPIRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, ClientURIRepo: &mockClientURIRepo{},
+			PermissionRepo: &mockPermissionRepo{},
+		},
+	)
+	_, err := svc.EnsureResourceAPI(context.Background(), EnsureResourceAPIRequestDTO{
+		ServiceName: "storage", Name: "storage-api", Identifier: "https://storage.example.com",
+		Permissions: []EnsureResourceAPIPermissionDTO{{Name: "storage:read"}, {Name: "tenant:delete"}},
+	})
+	var validation *apperror.ValidationError
+	require.ErrorAs(t, err, &validation)
+	assert.Contains(t, err.Error(), "tenant:delete")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

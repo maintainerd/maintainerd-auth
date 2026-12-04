@@ -79,14 +79,9 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			// Setup Routes (no authentication required)
 			setup.SetupRoute(api, h.setup)
 
-			// Interactive authentication is public-only. The console now starts an
-			// OAuth flow through the hosted identity app instead of posting
-			// credentials to the internal API.
-			//
-			// Read-only: the console displays the signed-in admin and other users'
-			// avatars, but it does not manage anyone's own account — that lives
-			// entirely in the identity app. UserSettingRoute is gone from this
-			// surface for the same reason; nothing on the console called it.
+			// Interactive authentication and account self-management are
+			// public-only (the console signs in through the hosted identity app);
+			// this surface only reads profiles, for avatars.
 			user.ProfileSelfReadRoute(api, h.profile, userProvider, application.Cache, tenantRateLimit)
 
 			// Management Routes (internal access only)
@@ -117,11 +112,9 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			webhook.WebhookEndpointRoute(api, h.webhookEndpoint, application.WebhookReplayHandler, application.WebhookSubscriptionHandler, deliveryHistoryHandler, application.WebhookEndpointRepo, userProvider, application.Cache, tenantRateLimit)
 			authevent.AuthEventRoute(api, h.authEvent, userProvider, application.Cache, tenantRateLimit)
 			event.ConfigRoute(api, h.eventConfig, h.eventManagement, userProvider, application.Cache, tenantRateLimit)
-			// The full variant, not OAuthInternalRoute: that one passes nil for both
-			// the signing-key and the registration handler, and since Dynamic Client
-			// Registration is deliberately withheld from the public plane, mounting the
-			// short variant here left RFC 7591/7592 and the whole key lifecycle
-			// reachable on no port at all.
+			// The full variant: Dynamic Client Registration (RFC 7591/7592) and the
+			// signing-key lifecycle are withheld from the public plane, so this is
+			// the only place they are mounted.
 			oauth.OAuthInternalRouteWithRegistration(api, h.oauthToken, h.oauthSigningKey, h.oauthRegister, userProvider, application.Cache, tenantRateLimit)
 			auditlog.ManagementAuditLogRoute(api, h.auditLog, userProvider, application.Cache, tenantRateLimit)
 			federation.WorkloadIdentityFederationRoute(api, h.wif, userProvider, application.Cache, tenantRateLimit)

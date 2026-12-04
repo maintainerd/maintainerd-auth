@@ -102,42 +102,12 @@ func (s *clientService) IsManagementClient(ctx context.Context, clientIdentifier
 }
 
 // IsFirstPartyClient reports whether clientIdentifier resolves to a client this
-// deployment owns — a seeded system client (the admin console or the hosted
-// login app).
-//
-// The end-user self-service API (/account, /profiles, /mfa, trusted devices,
-// data erasure, identity linking) is reachable with any valid access token for
-// the subject. Without this, an access token minted for a THIRD-PARTY OAuth
-// client — one the user consented to for, say, `openid profile` — could read
-// and mutate that user's entire account: change their email, rotate their
-// password, enumerate and revoke their sessions, or strip their MFA. Consenting
-// to sign in with an app must never hand it the keys to the account itself.
-//
-// First-party is decided by DOMAIN, not by a flag on the row: a client is
-// first-party when its registered domain AND every registered redirect URI share
-// a registrable domain (eTLD+1) with this deployment's own public hostname.
-//
-// That is not a naming convention, it is the actual security boundary being
-// defended. This guard exists because a browser will attach the auth session
-// cookie to a same-site app; an app on a different registrable domain cannot
-// receive that cookie and has to come through OAuth consent like any other
-// third party. So "can this client be trusted with the account-management
-// surface" and "will the browser hand this client our cookie" are the same
-// question, and answering it from the domain keeps them from ever diverging.
-//
-// It deliberately does NOT read c.IsSystem. A boolean on the row is a second,
-// hand-maintained answer to a question the domain already answers, and the two
-// drift: mark a client on someone else's domain as system and it silently gains
-// the account surface. The seeded console and hosted-login apps are first-party
-// here because they are DEPLOYED on this domain, which is the reason they are
-// trusted — not because a column says so.
-//
-// This is a WEB boundary. Native mobile apps hold no cookies and authenticate
-// with their own tokens, so they are third-party by this rule and reach the
-// account surface through the same consented OAuth path as anyone else.
-//
-// Never derived from anything the caller supplies: the domain is read from the
-// stored client record, and the deployment's own hostname from verified config.
+// deployment owns. Only those may use the end-user self-service API: a token
+// for a consented third-party app must never manage the account itself.
+// First-party means the client's domain and every redirect URI share a
+// registrable domain (eTLD+1) with this deployment's public hostname, the same
+// boundary the browser applies to the session cookie. It never reads IsSystem
+// and never uses caller input. See docs/adr/0001-first-party-clients-by-registrable-domain.md.
 func (s *clientService) IsFirstPartyClient(ctx context.Context, clientIdentifier string) bool {
 	id := strings.TrimSpace(clientIdentifier)
 	if id == "" {

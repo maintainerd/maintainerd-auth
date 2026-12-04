@@ -6,42 +6,11 @@ import (
 	"unicode"
 )
 
-// Password strength scoring.
-//
-// WHAT CHANGED AND WHY
-//
-// The previous implementation of PasswordStrengthScore claimed to be "a
-// simplified zxcvbn-like model" but was a character-class counter: it awarded a
-// point for each of upper/lower/digit/symbol present, plus points for crossing
-// length thresholds. That is composition scoring wearing a zxcvbn label, and it
-// is actively harmful here:
-//
-//   - It contradicts the tenant policy. A tenant that deliberately turns
-//     RequireUpper/Digit/Special off — the NIST SP 800-63B posture this service
-//     ships as its default — still had composition enforced through the back
-//     door the moment MinStrengthScore was set above 0.
-//   - It scored the wrong thing. "Passw0rd!" hits all four classes and scored
-//     near the top; "correct horse battery staple" hits one class and scored
-//     near the bottom. The first is cracked in milliseconds, the second is not.
-//
-// The model below estimates GUESSABILITY instead, which is what a strength score
-// is supposed to mean and what NIST 800-63B §5.1.1.2 and OWASP ASVS V2.1 care
-// about. Character classes are not rewarded anywhere.
-//
-// The estimator follows zxcvbn's shape — decompose the password into
-// recognizable patterns, cost each one by how many guesses an attacker who knows
-// the pattern would need, and charge the leftover characters at a flat
-// bruteforce rate. Like zxcvbn, that rate is 10 guesses per character
-// (BRUTEFORCE_CARDINALITY) regardless of alphabet: a cracker's search order is
-// driven by likelihood, not by which glyphs happen to appear. That is precisely
-// the property that stops symbols from buying free score.
-//
-// This is deliberately NOT a full zxcvbn port — there is no frequency-ranked
-// English/name/surname corpus and no exhaustive leet-substitution search, so it
-// will under-detect dictionary content inside long passphrases. It errs toward
-// reporting a password as WEAKER than real zxcvbn would, never stronger, so it
-// cannot wave through something zxcvbn would reject. To swap in a full port,
-// replace EstimatePasswordGuessesLog10 and leave the thresholds below alone.
+// Password strength scores guessability (zxcvbn-shaped: patterns costed by the
+// guesses an attacker needs, leftovers at 10 guesses per character), never
+// character classes, so the NIST 800-63B default policy is not overridden
+// through the score. It errs weaker than full zxcvbn, never stronger. See
+// docs/adr/0003-password-strength-scores-guessability.md.
 
 // Guess-count thresholds, in log10, matching zxcvbn's published score bands:
 //

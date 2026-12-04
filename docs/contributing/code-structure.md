@@ -276,6 +276,12 @@ for existing code, not a mandate to rewrite working symbols all at once.
   A security control is never optional: tests pass a mock, not nil. No
   post-construction `Set*` injection and no variadic "optional" dependencies;
   `tests/arch/injection_test.go` ratchets the remaining ones.
+- **Comments state the rule, ADRs keep the decision.** A comment says what the
+  code does now and why, in about eight lines at most. A choice between real
+  alternatives goes in `docs/adr/NNNN-<title>.md` (start from
+  `docs/adr/0000-template.md`) and the comment links it. Incident history
+  ("used to", "was missed") belongs in the commit message or the ticket.
+  `tests/arch/comments_test.go` fails on a new comment block over 15 lines.
 - **Use package-qualified names.** Since the package name already supplies domain
   context, `tenant.Service` is the stylistically preferred form for new code.
   However, many existing symbols use the stuttered form (`tenant.TenantService`)

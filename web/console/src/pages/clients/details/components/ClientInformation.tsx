@@ -66,6 +66,14 @@ export function ClientInformation({ client }: ClientInformationProps) {
                 mono
               />
             )}
+            {https(client.logo_uri) && (
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-medium text-muted-foreground">Logo</p>
+                <img src={client.logo_uri} alt={`${client.display_name} logo`} className="size-10 rounded-md object-contain" referrerPolicy="no-referrer" />
+              </div>
+            )}
+            <LinkField label="Privacy policy" href={client.policy_uri} />
+            <LinkField label="Terms of service" href={client.tos_uri} />
           </div>
         </InformationCard>
       )}
@@ -86,6 +94,21 @@ function DetailField({
     <div className="min-w-0 space-y-1">
       <p className="text-sm font-medium text-muted-foreground">{label}</p>
       <p className={mono ? "break-all font-mono text-sm" : "break-words text-sm"}>{value}</p>
+    </div>
+  )
+}
+
+// A registered display link is rendered only as https, whatever was stored (UIX-109).
+const https = (url?: string) => Boolean(url?.startsWith("https://"))
+
+function LinkField({ label, href }: { label: string; href?: string }) {
+  if (!https(href)) return null
+  return (
+    <div className="min-w-0 space-y-1">
+      <p className="text-sm font-medium text-muted-foreground">{label}</p>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="break-all text-sm underline underline-offset-4">
+        {href}
+      </a>
     </div>
   )
 }

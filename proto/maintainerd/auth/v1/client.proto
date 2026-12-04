@@ -52,6 +52,11 @@ message Client {
   optional string service_id = 15;
   // "console" (an operator) or "dcr" (RFC 7591 dynamic registration).
   string registered_via = 16;
+  // RFC 7591 §2 display links a DCR client registered about itself (absent
+  // when it registered none).
+  optional string logo_uri = 17;
+  optional string policy_uri = 18;
+  optional string tos_uri = 19;
 }
 
 message ClientIdentityProvider {

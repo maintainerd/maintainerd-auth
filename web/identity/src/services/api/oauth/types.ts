@@ -45,6 +45,9 @@ export interface OAuthConsentChallenge {
   client_uri?: string
   policy_uri?: string
   tos_uri?: string
+  /** The API the grant is for (RFC 8707): identifier and display name. */
+  audience?: string
+  audience_name?: string
 }
 
 /** A pending device or CIBA request, as the server recorded it (UIX-108). */

@@ -55,8 +55,18 @@ describe('OAuthConsentPage', () => {
     expect(await screen.findByRole('img', { name: 'Photo Printer logo' })).toHaveAttribute('src', 'https://print.example.com/logo.png')
     expect(screen.getByRole('link', { name: 'Website' })).toHaveAttribute('href', 'https://print.example.com')
     expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', 'https://print.example.com/privacy')
+    expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('rel', 'noopener noreferrer')
     // A non-https link is never rendered.
     expect(screen.queryByRole('link', { name: 'Terms of service' })).not.toBeInTheDocument()
+  })
+
+  it('names the API the permissions are for by its display name', async () => {
+    fetchMock.mockResolvedValue({ ...challenge, audience: 'https://api.print.example.com', audience_name: 'Print API' })
+    renderWithProviders(<OAuthConsentPage />, { route: '/oauth/consent/c1', path: '/oauth/consent/:challengeId' })
+
+    const api = await screen.findByText('Print API')
+    expect(api).toHaveAttribute('title', 'https://api.print.example.com')
+    expect(api.parentElement).toHaveTextContent('This will allow Photo Printer to use Print API and to:')
   })
 
   it('a failed submit is inline and the spent challenge cannot be resubmitted', async () => {

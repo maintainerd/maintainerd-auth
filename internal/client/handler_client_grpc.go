@@ -782,6 +782,9 @@ func toClientProto(result *ClientServiceDataResult) *authv1.Client {
 		// re-binding or duplicating it.
 		ServiceId:     result.ServiceUUID,
 		RegisteredVia: result.RegisteredVia,
+		LogoUri:       result.LogoURI,
+		PolicyUri:     result.PolicyURI,
+		TosUri:        result.TOSURI,
 	}
 }
 

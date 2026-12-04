@@ -87,21 +87,6 @@ export interface MFALoginVerifyRequest {
   remember_device?: boolean
 }
 
-export interface RefreshTokenRequest {
-  refresh_token: string
-}
-
-export type RefreshTokenResponse = ApiResponse<{
-  access_token: string
-  expires_in: number
-  token_type: string
-  issued_at: number
-}>
-
-export interface LogoutRequest {
-  refresh_token?: string
-}
-
 export type LogoutResponse = ApiResponse
 
 export interface RegisterRequest {

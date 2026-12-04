@@ -359,15 +359,3 @@ export async function deleteRequest<T>(endpoint: string, config?: AxiosRequestCo
   const response = await axiosInstance.delete<T>(endpoint, config)
   return response.data || ({ success: true, message: 'Request completed successfully' } as T)
 }
-
-/**
- * HTTP PATCH request
- *
- * Defaults the body to `{}` — see `post` for why (Content-Type compliance).
- * This covers the bodyless admin actions (verify-email / verify-phone /
- * complete-account) without each call site needing to pass `{}`.
- */
-export async function patch<T>(endpoint: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
-  const response = await axiosInstance.patch<T>(endpoint, data ?? {}, config)
-  return response.data || ({ success: true, message: 'Request completed successfully' } as T)
-}

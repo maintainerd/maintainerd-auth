@@ -1,1 +1,1 @@
-export { SettingsCard, type SettingsCardProps } from './SettingsCard'
+export { SettingsCard,  } from './SettingsCard'

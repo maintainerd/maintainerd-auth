@@ -13,7 +13,7 @@ interface ErrorBoundaryState {
 }
 
 // A lazy page whose chunk is gone: the app was redeployed under the open tab.
-export function isChunkLoadError(error: unknown): boolean {
+function isChunkLoadError(error: unknown): boolean {
   const e = error as { name?: string; message?: string } | null
   return e?.name === 'ChunkLoadError' || /dynamically imported module|Importing a module script failed/i.test(e?.message ?? '')
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { FormPasswordField } from '@/components/form'
+import { FormPasswordField, applyServerErrors } from '@/components/form'
 import { FormCodeField, FormEmailField } from '@/components/inputs'
 import { useToast } from '@/hooks/useToast'
 import { initiateEmailChange, verifyEmailChange } from '@/services/api/account'
@@ -21,7 +21,7 @@ interface CodeForm {
 
 export default function ChangeEmailPage() {
   const navigate = useNavigate()
-  const { showSuccess } = useToast()
+  const { showSuccess, parseError } = useToast()
   const [sent, setSent] = useState(false)
   const [pendingEmail, setPendingEmail] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
@@ -55,6 +55,8 @@ export default function ChangeEmailPage() {
         form.setError('current_password', { message: 'Current password is incorrect.' })
         return
       }
+      const parsed = parseError(err)
+      if (applyServerErrors(parsed, form.setError, { new_email: 'new_email', current_password: 'current_password' })) return
       setFormError(err instanceof Error && err.message ? err.message : 'Could not initiate email change')
     },
   })

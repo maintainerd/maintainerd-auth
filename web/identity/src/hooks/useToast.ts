@@ -95,10 +95,11 @@ export function useToast(options: UseToastOptions = {}) {
     let fieldErrors: Record<string, string> | undefined
     let isValidationError = false
 
-    if (error instanceof Error) {
-      message = error.message
+    // Read structurally: an ApiError, or a thunk's plain rejection carrying the
+    // same responseData, so validation details survive the store (UIX-104).
+    if (error && typeof error === 'object') {
+      if ('message' in error) message = String(error.message)
 
-      // Check if this is an API error with responseData
       const apiError = error as { responseData?: { error: string; details?: unknown } }
       if (apiError.responseData) {
         const { error: apiErrorMessage, details } = apiError.responseData
@@ -119,8 +120,6 @@ export function useToast(options: UseToastOptions = {}) {
       }
     } else if (typeof error === 'string') {
       message = error
-    } else if (error && typeof error === 'object' && 'message' in error) {
-      message = String(error.message)
     }
 
     return {

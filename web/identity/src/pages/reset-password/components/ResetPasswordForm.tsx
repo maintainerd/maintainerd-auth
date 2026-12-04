@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { FormSubmitButton, FormPasswordField, PasswordRequirements } from "@/components/form"
+import { FormSubmitButton, FormPasswordField, PasswordRequirements, applyServerErrors } from "@/components/form"
 import { FieldGroup } from "@/components/ui/field"
 import { buildResetPasswordSchema, type ResetPasswordFormData } from "@/lib/validations"
 import { useAuth } from "@/hooks/useAuth"
@@ -39,6 +39,7 @@ const ResetPasswordForm = () => {
     register,
     handleSubmit,
     watch,
+    setError,
     formState: { errors, isSubmitting }
   } = useForm<ResetPasswordFormData>({
     resolver: yupResolver(resetSchema),
@@ -78,10 +79,11 @@ const ResetPasswordForm = () => {
       setPasswordReset(true)
       showSuccess("Password has been reset successfully")
     } catch (error: unknown) {
-      const parsedError = parseError(error)
-      const errorMessage = parsedError.message || "Failed to reset password. Please try again."
-      // Inline only: a flow error is not also a toast (UIX-111).
-      setResetPasswordError(errorMessage)
+      // Inline only: a flow error is not also a toast (UIX-111). A policy
+      // refusal goes next to the new password (UIX-113).
+      const parsed = parseError(error)
+      const placed = applyServerErrors(parsed, setError, { new_password: "password" }, [["password", "password"]])
+      setResetPasswordError(placed ? null : parsed.message || "Failed to reset password. Please try again.")
     }
   }
 

@@ -24,9 +24,10 @@ vi.mock('@/hooks/useTenant', () => ({
   useTenant: () => ({ currentTenant: null }),
 }))
 
-vi.mock('@/hooks/useToast', () => ({
-  useToast: () => ({ showError: showErrorMock, showSuccess: vi.fn() }),
-}))
+vi.mock('@/hooks/useToast', async () => {
+  const actual = await vi.importActual<typeof import('@/hooks/useToast')>('@/hooks/useToast')
+  return { useToast: () => ({ ...actual.useToast(), showError: showErrorMock, showSuccess: vi.fn() }) }
+})
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')

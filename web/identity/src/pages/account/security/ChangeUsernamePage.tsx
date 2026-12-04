@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { FormInputField, FormPasswordField } from '@/components/form'
+import { FormInputField, FormPasswordField, applyServerErrors } from '@/components/form'
 import { useToast } from '@/hooks/useToast'
 import { changeUsername } from '@/services/api/account'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
@@ -16,7 +16,7 @@ interface UsernameForm {
 
 export default function ChangeUsernamePage() {
   const navigate = useNavigate()
-  const { showSuccess } = useToast()
+  const { showSuccess, parseError } = useToast()
   const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<UsernameForm>({ defaultValues: { username: '', current_password: '' } })
 
@@ -45,6 +45,7 @@ export default function ChangeUsernamePage() {
         form.setError('current_password', { message: 'Current password is incorrect.' })
         return
       }
+      if (applyServerErrors(parseError(err), form.setError, { username: 'username', current_password: 'current_password' })) return
       setFormError(err instanceof Error && err.message ? err.message : 'Could not update username')
     },
   })

@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { FormPasswordField } from '@/components/form'
+import { FormPasswordField, applyServerErrors } from '@/components/form'
 import { FormPasswordFieldWithPolicy } from '@/components/inputs'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -21,7 +21,7 @@ interface PasswordForm {
 
 export default function ChangePasswordPage() {
   const navigate = useNavigate()
-  const { showSuccess } = useToast()
+  const { showSuccess, parseError } = useToast()
   const { getCurrentTenant } = useTenant()
   const [useResetLink, setUseResetLink] = useState(false)
   const [resetSent, setResetSent] = useState(false)
@@ -70,10 +70,14 @@ export default function ChangePasswordPage() {
         form.setError('current_password', { message: 'Current password is incorrect.' })
         return
       }
-      // Policy rejections (too short, reused, breached) are about the NEW
-      // password, so they belong on that field rather than in a toast.
-      const message = err instanceof Error ? err.message : 'Could not change password'
-      form.setError('new_password', { message })
+      // Validation details go on their fields (UIX-104). Policy rejections
+      // (too short, reused, breached) are about the NEW password, so they
+      // belong on that field rather than in a toast.
+      const parsed = parseError(err)
+      const fields = { current_password: 'current_password', new_password: 'new_password' } as const
+      if (!applyServerErrors(parsed, form.setError, fields)) {
+        form.setError('new_password', { message: parsed.message || 'Could not change password' })
+      }
     },
   })
 

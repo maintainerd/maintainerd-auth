@@ -4,7 +4,7 @@ import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from 'yup'
 import { AlertCircle } from "lucide-react"
 import { FieldGroup } from "@/components/ui/field"
-import { FormInputField, FormSelectField, FormSubmitButton } from "@/components/form"
+import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors } from "@/components/form"
 import { useProfile } from "@/hooks/useProfile"
 import { useAuth } from "@/hooks/useAuth"
 import { useToast } from "@/hooks/useToast"
@@ -50,6 +50,7 @@ const RegisterProfileForm = () => {
     handleSubmit,
     watch,
     setValue,
+    setError: setFieldError,
     formState: { errors, isSubmitting }
   } = useForm<ProfileFormData>({
     resolver: yupResolver(profileSchema),
@@ -82,9 +83,11 @@ const RegisterProfileForm = () => {
       await refreshAccount()
       setIsProfileCreated(true)
     } catch (err: unknown) {
-      // Field errors are sentences; the field keys are not words for a user.
-      const { message, fieldErrors } = parseError(err)
-      setError(fieldErrors ? Object.values(fieldErrors).join(' ') : message || 'Failed to create profile')
+      // Field errors go on their fields (UIX-104); the rest above the form.
+      const parsed = parseError(err)
+      const fields = { first_name: "first_name", last_name: "last_name", gender: "gender" } as const
+      const placed = applyServerErrors(parsed, setFieldError, fields)
+      setError(placed ? null : parsed.fieldErrors ? Object.values(parsed.fieldErrors).join(' ') : parsed.message || 'Failed to create profile')
     }
   }
 

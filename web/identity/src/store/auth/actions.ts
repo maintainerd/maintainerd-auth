@@ -21,10 +21,11 @@ import type { AccountEntity } from '@/services/api/auth/types'
 import { ApiError } from '@/services/api/client'
 
 // The rejected payload keeps the typed code and Retry-After, so the form
-// branches on the code and counts down instead of matching text (UIX-104/107).
+// branches on the code and counts down instead of matching text (UIX-104/107),
+// and the validation details, so the form puts them on its fields.
 function rejection(error: unknown, message: string) {
   return error instanceof ApiError
-    ? { message, code: error.code, retryAfter: error.retryAfter, status: error.status }
+    ? { message, code: error.code, retryAfter: error.retryAfter, status: error.status, responseData: error.responseData }
     : { message }
 }
 
@@ -138,10 +139,7 @@ export const registerAsync = createAsyncThunk(
       // actionable backend message ("fullname is required by the registration
       // flow", "username already taken", …). The status also lets the caller tell
       // an invalid link (404) from a field problem (400).
-      return thunkAPI.rejectWithValue({
-        message: errorMessage,
-        status: error instanceof ApiError ? error.status : undefined,
-      })
+      return thunkAPI.rejectWithValue(rejection(error, errorMessage))
     }
   }
 )
@@ -163,7 +161,7 @@ export const registerInviteAsync = createAsyncThunk(
       return { data: response.data }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Registration failed'
-      return thunkAPI.rejectWithValue({ message: errorMessage })
+      return thunkAPI.rejectWithValue(rejection(error, errorMessage))
     }
   }
 )

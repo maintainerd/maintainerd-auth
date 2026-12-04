@@ -2,11 +2,12 @@ import { useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle } from "lucide-react"
-import { FormPasswordField, FormSubmitButton, PasswordRequirements } from "@/components/form"
+import { FormPasswordField, FormSubmitButton, PasswordRequirements, applyServerErrors } from "@/components/form"
 import { Button } from "@/components/ui/button"
 import { buildResetPasswordSchema, type ResetPasswordFormData } from "@/lib/validations"
 import { useTenant } from "@/hooks/useTenant"
 import { useAuth } from "@/hooks/useAuth"
+import { useToast } from "@/hooks/useToast"
 import { completePasswordChangeLogin } from "@/services/api/auth"
 import type { AccountEntity, ResetPasswordQueryParams } from "@/services/api/auth/types"
 
@@ -31,11 +32,13 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
   const { refreshAccount } = useAuth()
   const passwordConfig = useTenant().getCurrentTenant()?.password_config
   const schema = useMemo(() => buildResetPasswordSchema(passwordConfig), [passwordConfig])
+  const { parseError } = useToast()
   const [error, setError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
     watch,
+    setError: setFieldError,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordFormData>({
     resolver: yupResolver(schema),
@@ -48,7 +51,11 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
     try {
       await completePasswordChangeLogin({ new_password: data.password }, params)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to change password. Please sign in again.")
+      // A policy refusal goes next to the new password (UIX-113).
+      const parsed = parseError(err)
+      if (!applyServerErrors(parsed, setFieldError, { new_password: "password" }, [["password", "password"]])) {
+        setError(parsed.message || "Failed to change password. Please sign in again.")
+      }
       return
     }
     onChanged(await refreshAccount())

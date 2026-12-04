@@ -3,7 +3,7 @@ import { useForm, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { useNavigate, Link, useSearchParams } from "react-router-dom"
 import { AlertCircle, TriangleAlert } from "lucide-react"
-import { FormSubmitButton, FormInputField, FormPasswordField, FormConsentCheckbox } from "@/components/form"
+import { FormSubmitButton, FormInputField, FormPasswordField, FormConsentCheckbox, applyServerErrors } from "@/components/form"
 import { FormEmailField, FormPasswordFieldWithPolicy, FormPhoneField } from "@/components/inputs"
 import { FieldGroup } from "@/components/ui/field"
 import { buildRegisterSchema, type RegisterFormData } from "@/lib/validations"
@@ -31,7 +31,7 @@ const RegisterForm = () => {
   const [searchParams] = useSearchParams()
   const { register: registerUser, refreshAccount } = useAuth()
   const { getCurrentTenant } = useTenant()
-  const { showSuccess } = useToast()
+  const { showSuccess, parseError } = useToast()
   const [registerError, setRegisterError] = useState<string | null>(null)
 
   // What this flow's link requires the form to collect. `none` when the link
@@ -53,6 +53,7 @@ const RegisterForm = () => {
     register,
     handleSubmit,
     watch,
+    setError,
     formState: { errors, isSubmitting }
   } = useForm<RegisterFormData>({
     resolver: yupResolver(registerSchema) as Resolver<RegisterFormData>,
@@ -104,15 +105,22 @@ const RegisterForm = () => {
         navigate,
       })
     } catch (error: unknown) {
-      // registerAsync rejects with a plain { message, status } object, so testing
-      // `instanceof Error` alone would discard every actionable server message
-      // (e.g. "fullname is required by the registration flow").
-      const asObject = error as { message?: string; status?: number } | null
-      const message =
-        (error instanceof Error ? error.message : undefined) ||
-        asObject?.message ||
-        "Registration failed. Please try again."
-      setRegisterError(message)
+      // registerAsync rejects with a plain { message, status, responseData }
+      // object; parseError reads it structurally. Validation details and a
+      // password-policy refusal go on their fields; anything else shows above
+      // the form (UIX-104, UIX-113).
+      const parsed = parseError(error)
+      // Only fields this form renders, or the message would vanish.
+      const shown: Array<"password" | "email" | "phone" | "fullname"> = ["password", "email"]
+      if (needsPhone) shown.push("phone")
+      if (needsFullname) shown.push("fullname")
+      const placed = applyServerErrors(
+        parsed,
+        setError,
+        Object.fromEntries(shown.map((f) => [f, f])),
+        shown.map((f) => [f, f] as const),
+      )
+      setRegisterError(placed ? null : parsed.message || "Registration failed. Please try again.")
     }
   }
 

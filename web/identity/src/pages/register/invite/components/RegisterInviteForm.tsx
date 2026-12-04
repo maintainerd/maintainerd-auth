@@ -4,7 +4,7 @@ import { yupResolver } from "@hookform/resolvers/yup"
 import { useNavigate, useSearchParams, Link } from "react-router-dom"
 import { AlertCircle, Mail } from "lucide-react"
 import { FormSkeleton } from "@/components/ui/skeleton-patterns"
-import { FormSubmitButton, FormPasswordField, PasswordRequirements, FormConsentCheckbox } from "@/components/form"
+import { FormSubmitButton, FormPasswordField, PasswordRequirements, FormConsentCheckbox, applyServerErrors } from "@/components/form"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { FieldGroup } from "@/components/ui/field"
 import { Button } from "@/components/ui/button"
@@ -42,7 +42,7 @@ const RegisterInviteForm = () => {
   const [searchParams] = useSearchParams()
   const { registerInvite, refreshAccount, isAuthenticated, account, logout } = useAuth()
   const { getCurrentTenant } = useTenant()
-  const { showSuccess } = useToast()
+  const { showSuccess, parseError } = useToast()
   const [registerError, setRegisterError] = useState<string | null>(null)
   const [signingOut, setSigningOut] = useState(false)
 
@@ -106,6 +106,7 @@ const RegisterInviteForm = () => {
     register,
     handleSubmit,
     watch,
+    setError,
     formState: { errors, isSubmitting }
   } = useForm<InviteFormData>({
     resolver: yupResolver(inviteSchema),
@@ -154,8 +155,10 @@ const RegisterInviteForm = () => {
       }
       navigate(oauthReturnTo || dest, { replace: true })
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : "Registration failed. Please try again."
-      setRegisterError(errorMessage)
+      // A password-policy refusal goes on the password; the rest above the form.
+      const parsed = parseError(error)
+      const placed = applyServerErrors(parsed, setError, { password: "password" }, [["password", "password"]])
+      setRegisterError(placed ? null : parsed.message || "Registration failed. Please try again.")
     }
   }
 

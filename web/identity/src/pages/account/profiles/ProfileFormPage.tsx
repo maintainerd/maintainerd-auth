@@ -7,7 +7,7 @@ import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { FormInputField } from '@/components/form'
+import { FormInputField, applyServerErrors } from '@/components/form'
 import { FormSelectField } from '@/components/form'
 import { FormUrlField } from '@/components/inputs'
 import { useToast } from '@/hooks/useToast'
@@ -21,6 +21,8 @@ import { buildProfilePayload, validateNotCleared, type ProfileFormValues } from 
 // visible requirement for.
 const NAME_MAX_LENGTH = 100
 const PROFILE_URL_MAX_LENGTH = 1000
+// Backend profile keys that match the form's own field names.
+const PROFILE_FIELDS = ['display_name', 'first_name', 'middle_name', 'last_name', 'gender', 'birthdate', 'profile_url'] as const
 
 // is.URL server-side. Requiring an absolute http(s) URL is the narrower rule:
 // anything that passes here passes there, and "https://…" is what the field's
@@ -43,7 +45,7 @@ export default function ProfileFormPage() {
   const isEdit = Boolean(profileId)
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { showError, showSuccess } = useToast()
+  const { showError, showSuccess, parseError } = useToast()
 
   const { data: profiles = [], isLoading } = useQuery({
     queryKey: ['account', 'profiles'],
@@ -99,6 +101,12 @@ export default function ProfileFormPage() {
     setRemovePicture(false)
   }
 
+  // Validation details go on their fields (UIX-104); anything else is a toast.
+  const saveFailed = (err: unknown, fallback: string) => {
+    const fields = Object.fromEntries(PROFILE_FIELDS.map((f) => [f, f]))
+    if (!applyServerErrors(parseError(err), form.setError, fields)) showError(err, fallback)
+  }
+
   const createMutation = useMutation({
     mutationFn: async (data: ProfileFormValues) => {
       const created = await createProfile(buildProfilePayload(data))
@@ -106,7 +114,7 @@ export default function ProfileFormPage() {
       return created
     },
     onSuccess: () => { showSuccess('Profile created'); invalidate(); navigate('/account/profile') },
-    onError: (err) => showError(err, 'Could not create profile'),
+    onError: (err) => saveFailed(err, 'Could not create profile'),
   })
 
   const updateMutation = useMutation({
@@ -118,7 +126,7 @@ export default function ProfileFormPage() {
       return updated
     },
     onSuccess: () => { showSuccess('Profile updated'); invalidate(); navigate('/account/profile') },
-    onError: (err) => showError(err, 'Could not update profile'),
+    onError: (err) => saveFailed(err, 'Could not update profile'),
   })
 
   const onSubmit = form.handleSubmit((data) => {

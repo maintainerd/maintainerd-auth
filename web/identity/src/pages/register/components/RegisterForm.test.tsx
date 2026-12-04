@@ -34,9 +34,10 @@ vi.mock('@/hooks/useTenant', () => ({
   }),
 }))
 
-vi.mock('@/hooks/useToast', () => ({
-  useToast: () => ({ showSuccess: vi.fn() }),
-}))
+vi.mock('@/hooks/useToast', async () => {
+  const actual = await vi.importActual<typeof import('@/hooks/useToast')>('@/hooks/useToast')
+  return { useToast: () => ({ ...actual.useToast(), showSuccess: vi.fn() }) }
+})
 
 vi.mock('@/utils/oauthContinuation', () => ({
   finishAuthStep: (...args: unknown[]) => finishAuthStepMock(...args),
@@ -225,6 +226,30 @@ describe('RegisterForm registration-flow wiring', () => {
     expect(
       await screen.findByText(/fullname is required by the registration flow/i),
     ).toBeInTheDocument()
+  })
+
+  // UIX-104/UIX-113: validation details and a password-policy refusal land on
+  // their fields, not in the banner.
+  it('puts validation details and a policy refusal on the offending fields', async () => {
+    registerMock.mockRejectedValueOnce({
+      message: 'Validation failed',
+      status: 400,
+      responseData: { error: 'Validation failed', details: { email: 'must be a valid email address' } },
+    })
+    registerMock.mockRejectedValueOnce({ message: 'Password must not contain your email address', status: 400 })
+    const user = userEvent.setup()
+    render(PLAIN_ROUTE)
+
+    await awaitForm()
+    await fillCredentials(user)
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+    expect(await screen.findByText('must be a valid email address')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^email/i)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByText('Validation failed')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+    expect(await screen.findByText('Password must not contain your email address')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^password/i)).toHaveAttribute('aria-invalid', 'true')
   })
 
   // screen_hint=signup is what routed the user here, so forwarding it to /login

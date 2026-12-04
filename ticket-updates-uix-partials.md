@@ -6,3 +6,24 @@
 The step-up token no longer reaches page script in either app. `POST /mfa/step-up/verify` now answers a caller that signed in with its access cookie and sends `X-Token-Delivery: cookie` the way login and refresh already do: the elevated (acr=2) copy of the caller's token replaces the httpOnly access cookie, and the body carries only `expires_in` / `step_up_expires_in` (`access_token` is now `omitempty`). A bearer caller (an `Authorization` header, or no session cookie) still gets the token in the body, so a third-party token can never overwrite the browser session. Both apps send the header on verify; the step-up bridge resolves with nothing and the axios interceptor simply retries the gated request. The hosted authorize step-up (UIX-103) retries `/oauth/authorize` on the elevated cookie instead of a Bearer header. The console's in-memory token cache and request-interceptor reuse (UIX-002) are deleted: reuse inside the step-up window now happens on the cookie, server-side. Route set unchanged (no golden update); OpenAPI operation `mfaMFAVerifyStepUp` documents the cookie delivery. No gRPC step-up RPC exists, so there is no gRPC contract to align. The elevated cookie uses the default cookie attributes (like the OAuth token-exchange cookie), not a tenant's login cookie policy, and lives for the default access-token TTL.
 
 **Tests:** `internal/mfa` `TestMFAHandler_VerifyStepUp_CookieDelivery` (failed before the fix: body held the token, no cookie set); identity `client.test.ts` "403 step_up_required steps up and retries on the session cookie", `OAuthAuthorizePage.test.tsx` "retries once on the elevated session cookie"; console `client.stepup.test.ts`, `stepUp.test.ts` rewritten for cookie reuse. `go test ./internal/mfa`, `./internal/server` (OpenAPI + route table) pass.
+
+## UIX-004 — Status: ✅ Done
+
+## Fix
+Item 4, the only part left: validation `details` from a rejected save now land on the offending fields through one helper, `components/form/serverErrors.ts` (`applyServerErrors(parsed, setError, fieldMap, hints)` plus `hintsFromFieldMap`). It is the console's existing mapping (structured details through a backend→form key map, else the first keyword hint, most specific first, with optional replacement copy) lifted out of the 20 forms that each carried a copy; every form now calls it, keeping its own map and hint order. Toasts no longer print raw backend keys: `useToast.showError` labels field errors for a person (`describeFieldErrors`: "Display name cannot be blank"). Sharing the table with identity still waits for the shared runtime package (UIX-210).
+
+**Tests:** `components/form/serverErrors.test.ts`, `hooks/useToast.test.ts` (new); the existing form tests (clients, apis, services, policies, tenants, password policies, registration config) pass unchanged.
+
+## UIX-104 — Status: ✅ Done
+
+## Fix
+Field-level placement of validation `details` is in: identity has the same one helper as the console (`components/form/serverErrors.ts`, one copy per app, no third). `useToast.parseError` reads errors structurally, and the auth thunks' rejection now carries `responseData`, so details survive the store. Register, invite registration, profile step, forgot password, reset password, forced password change, change password/email/username and the account profile form put details on their fields and keep the banner/toast only for what no field owns. A field the register form does not render never receives an error (it would vanish). The "phone in use" copy on `VerifyPhonePage` is unchanged (still open from the earlier pass).
+
+**Tests:** `RegisterForm.test.tsx` "puts validation details and a policy refusal on the offending fields"; `components/form/serverErrors.test.ts`; account security page tests updated to the real `parseError`.
+
+## UIX-113 — Status: 🟨 Partial (reset form still has no account identifier for the hidden username input)
+
+## Fix
+A server-only password refusal (strength, context words, history, breach) now shows its sentence next to the password field on register, invite registration, reset, forced change and change password, through the shared `applyServerErrors` with a `password` hint and the `new_password` key. Left: the emailed-reset form cannot fill a hidden `autocomplete="username"` input, because the reset link and API carry no account identifier; that needs the backend to expose one for a valid reset token.
+
+**Tests:** `RegisterForm.test.tsx` (policy refusal lands on the password field).

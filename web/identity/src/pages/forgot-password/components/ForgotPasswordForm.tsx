@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { FormSubmitButton } from "@/components/form"
+import { FormSubmitButton, applyServerErrors } from "@/components/form"
 import { FormEmailField } from "@/components/inputs"
 import { FieldGroup } from "@/components/ui/field"
 import { Link, useSearchParams } from "react-router-dom"
@@ -23,6 +23,7 @@ const ForgotPasswordForm = () => {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting }
   } = useForm<ForgotPasswordFormData>({
     resolver: yupResolver(forgotPasswordSchema),
@@ -40,10 +41,11 @@ const ForgotPasswordForm = () => {
       setEmailSent(true)
       showSuccess("Password reset instructions have been sent to your email")
     } catch (error: unknown) {
-      const parsedError = parseError(error)
-      const errorMessage = parsedError.message || "Failed to send reset email. Please try again."
-      // Inline only: a flow error is not also a toast (UIX-111).
-      setForgotPasswordError(errorMessage)
+      // Inline only: a flow error is not also a toast (UIX-111); validation
+      // details go on the email field (UIX-104).
+      const parsed = parseError(error)
+      const placed = applyServerErrors(parsed, setError, { email: "email" })
+      setForgotPasswordError(placed ? null : parsed.message || "Failed to send reset email. Please try again.")
     }
   }
 

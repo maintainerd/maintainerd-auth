@@ -1,22 +1,27 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, Check, X } from 'lucide-react'
+import { AlertCircle, X } from 'lucide-react'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@/components/ui/button'
 import { fetchOAuthConsentChallenge, submitOAuthConsent } from '@/services/api/oauth'
 import type { OAuthConsentChallenge } from '@/services/api/oauth/types'
 import { useTenant } from '@/hooks/useTenant'
-import { useToast } from '@/hooks/useToast'
+import { useAuth } from '@/hooks/useAuth'
+import { RequestedAccess } from '@/components/oauth/RequestedAccess'
+import { errorMessage } from '@/services/api/errors'
 
 export default function OAuthConsentPage() {
   const { challengeId = '' } = useParams()
   const navigate = useNavigate()
   const { currentTenant } = useTenant()
-  const { showError } = useToast()
+  const { account, logout } = useAuth()
   const [challenge, setChallenge] = useState<OAuthConsentChallenge | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<'approve' | 'deny' | null>(null)
+  // A consent challenge is single-use: once a submit fails it cannot be
+  // retried, so the buttons stay off and the way out is back to the app.
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -38,8 +43,25 @@ export default function OAuthConsentPage() {
       const result = await submitOAuthConsent(challengeId, approved)
       window.location.assign(result.redirect_uri)
     } catch (err) {
-      showError(err)
+      setSubmitError(errorMessage(err, 'This request can no longer be completed.'))
       setPending(null)
+    }
+  }
+
+  // Where the user is sent afterwards: shown so a look-alike name cannot hide
+  // an unfamiliar destination (UIX-109).
+  let redirectOrigin: URL | null = null
+  try {
+    redirectOrigin = challenge ? new URL(challenge.redirect_uri) : null
+  } catch {
+    redirectOrigin = null
+  }
+
+  const switchAccount = async () => {
+    try {
+      await logout()
+    } finally {
+      navigate('/login', { replace: true })
     }
   }
 
@@ -69,22 +91,48 @@ export default function OAuthConsentPage() {
             <div className="flex flex-col items-center gap-2 text-center">
               <h1 className="text-2xl font-semibold tracking-tight">{challenge.client_name}</h1>
               <p className="text-sm text-muted-foreground">wants access to your account.</p>
+              {redirectOrigin && (
+                <p className="text-xs text-muted-foreground">
+                  You will be returned to <span className="font-medium text-foreground">{redirectOrigin.host}</span>
+                </p>
+              )}
             </div>
 
-            <div className="grid gap-2">
-              {challenge.scopes.map((scope) => (
-                <div key={scope} className="flex items-center gap-3 rounded-md border p-3 text-sm">
-                  <Check className="size-4 text-success-text" />
-                  <span className="font-mono">{scope}</span>
-                </div>
-              ))}
+            {account?.email && (
+              <div className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
+                <span className="min-w-0 truncate">
+                  Signed in as <span className="font-medium">{account.email}</span>
+                </span>
+                <Button variant="link" size="sm" className="h-auto shrink-0 p-0" onClick={() => void switchAccount()} disabled={pending !== null}>
+                  Not you?
+                </Button>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium">This will allow {challenge.client_name} to:</p>
+              <RequestedAccess scopes={challenge.scopes} />
             </div>
+
+            {submitError && (
+              <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  {submitError}{' '}
+                  {redirectOrigin && (
+                    <a href={redirectOrigin.origin} className="font-medium underline underline-offset-4">
+                      Return to {redirectOrigin.host}
+                    </a>
+                  )}
+                </span>
+              </div>
+            )}
 
             <div className="flex items-center gap-2">
               <Button
                 className="flex-1"
                 onClick={() => decide(true)}
-                disabled={pending !== null}
+                disabled={pending !== null || submitError !== null}
               >
                 {pending === 'approve' ? 'Approving…' : 'Allow'}
               </Button>
@@ -92,7 +140,7 @@ export default function OAuthConsentPage() {
                 variant="outline"
                 className="flex-1"
                 onClick={() => decide(false)}
-                disabled={pending !== null}
+                disabled={pending !== null || submitError !== null}
               >
                 <X className="mr-2 size-4" />
                 {pending === 'deny' ? 'Denying…' : 'Deny'}

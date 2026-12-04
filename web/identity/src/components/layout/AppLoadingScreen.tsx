@@ -23,7 +23,11 @@ const AppLoadingScreen = ({ branding, message = 'Loading' }: Props) => {
   const resolvedBranding = branding === undefined ? currentTenant?.branding : branding
   const companyName = resolvedBranding?.company_name || 'Maintainerd'
   const logoLabel = resolvedBranding?.identity_logo_label || resolvedBranding?.logo_label || companyName
-  const showLogoLabel = resolvedBranding?.identity_show_logo_label ?? resolvedBranding?.show_logo_label ?? true
+  // Until the tenant is known the mark is the bare icon the pre-JS page paints
+  // (index.html), never a default label that then flips to the tenant's brand.
+  const showLogoLabel = resolvedBranding
+    ? (resolvedBranding.identity_show_logo_label ?? resolvedBranding.show_logo_label ?? true)
+    : false
   const logoUrl = resolveBrandingLogoUrl(resolvedBranding?.logo_url)
   const presentation = authUiTemplatePresentationFromMetadata(resolvedBranding?.metadata)
 

@@ -15,8 +15,8 @@ const TONES = {
  * The one status message (UIX-013): an icon disc in a status tone, a title, a
  * line of copy and the actions. Two layouts, one component:
  *  - `page`: the content of a full-page status card (wrap it in LoginLayout);
- *  - `shell`: a card inside the signed-in shell, so the sidebar stays.
- * The identity app carries the same component.
+ *  - `shell`: a card inside a signed-in shell, so its navigation stays.
+ * Both apps carry this same file.
  */
 // shortcut: an app copy; move to @maintainerd/ui with UIX-210.
 export function StatusMessage({

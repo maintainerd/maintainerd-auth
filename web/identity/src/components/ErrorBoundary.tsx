@@ -1,28 +1,34 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { StatusMessage } from '@/components/feedback/StatusMessage'
+import LoginLayout from '@/components/layout/LoginLayout'
 
 interface ErrorBoundaryProps {
   children: ReactNode
 }
 
 interface ErrorBoundaryState {
-  hasError: boolean
+  error: Error | null
+}
+
+// A lazy page whose chunk is gone: the app was redeployed under the open tab.
+export function isChunkLoadError(error: unknown): boolean {
+  const e = error as { name?: string; message?: string } | null
+  return e?.name === 'ChunkLoadError' || /dynamically imported module|Importing a module script failed/i.test(e?.message ?? '')
 }
 
 /**
- * Top-level error boundary. Catches render/runtime errors anywhere in the route
- * tree and shows a recoverable fallback with a reload action instead of leaving
- * the user on a blank white screen. Self-contained (no hooks/providers) so it
- * still renders even when app context has failed to initialize.
+ * The one error page (UIX-111), the same as the console's. It sits outside the
+ * boot gate (UIX-110), so a crash in boot, the guard or branding shows this
+ * branded page rather than a white screen. A failed lazy chunk after a deploy
+ * says so and offers a reload.
  */
 class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  constructor(props: ErrorBoundaryProps) {
-    super(props)
-    this.state = { hasError: false }
-  }
+  state: ErrorBoundaryState = { error: null }
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true }
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { error }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
@@ -30,35 +36,27 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     console.error('Unhandled application error:', error, info.componentStack)
   }
 
-  private readonly handleReload = (): void => {
-    window.location.reload()
-  }
-
   render(): ReactNode {
-    if (this.state.hasError) {
-      return (
-        <div
-          role="alert"
-          data-auth-identity-shell
-          className="flex min-h-svh flex-col items-center justify-center gap-6 px-4 text-center"
+    const { error } = this.state
+    if (!error) return this.props.children
+    const chunk = isChunkLoadError(error)
+    return (
+      <LoginLayout>
+        <StatusMessage
+          alert
+          icon={chunk ? RefreshCw : AlertCircle}
+          tone={chunk ? 'info' : 'danger'}
+          title={chunk ? 'A new version is available' : 'Something went wrong'}
+          description={
+            chunk
+              ? 'This page was updated while it was open. Reload to continue.'
+              : 'An unexpected error occurred. Reloading the page usually resolves it.'
+          }
         >
-          <div className="flex flex-col items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">Something went wrong</h1>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              An unexpected error occurred. Reloading the page usually resolves it.
-            </p>
-          </div>
-          <Button
-            type="button"
-            onClick={this.handleReload}
-          >
-            Reload page
-          </Button>
-        </div>
-      )
-    }
-
-    return this.props.children
+          <Button onClick={() => window.location.reload()}>Reload page</Button>
+        </StatusMessage>
+      </LoginLayout>
+    )
   }
 }
 

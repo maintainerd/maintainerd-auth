@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { useFlowLink } from '@/utils/flowContext'
 
@@ -24,23 +25,21 @@ export default function TooManyRequestsPage() {
 
   return (
     <LoginLayout>
-      <div className="flex flex-col items-center gap-6 text-center w-full max-w-sm">
-        <div className="flex size-16 items-center justify-center rounded-full bg-destructive-subtle">
-          <AlertTriangle className="size-8 text-destructive-text" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold">Too Many Requests</h1>
-          <p className="text-muted-foreground">
-            You&apos;ve made too many attempts in a short period.
-            {remaining !== undefined && remaining > 0
-              ? ` Please wait ${remaining} second${remaining === 1 ? "" : "s"} before trying again.`
-              : " Please wait a moment before trying again."}
-          </p>
-        </div>
+      <StatusMessage
+        icon={AlertTriangle}
+        tone="danger"
+        title="Too many requests"
+        description={
+          "You've made too many attempts in a short period." +
+          (remaining !== undefined && remaining > 0
+            ? ` Please wait ${remaining} second${remaining === 1 ? "" : "s"} before trying again.`
+            : " Please wait a moment before trying again.")
+        }
+      >
         <Button variant="outline" asChild>
-          <Link to={flowTo('/login')}>Back to Login</Link>
+          <Link to={flowTo('/login')}>Back to sign in</Link>
         </Button>
-      </div>
+      </StatusMessage>
     </LoginLayout>
   )
 }

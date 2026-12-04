@@ -17,7 +17,7 @@ import { API_ENDPOINTS } from "@/services/api/config"
  * which sets `phone_verified = true` on their account.
  */
 export default function VerifyPhonePage() {
-  const { showError, showSuccess } = useToast()
+  const { showSuccess } = useToast()
   const [phone, setPhone] = useState("")
   const [code, setCode] = useState("")
   const [codeSent, setCodeSent] = useState(false)
@@ -36,7 +36,7 @@ export default function VerifyPhonePage() {
       setCodeSent(true)
       showSuccess("Verification code sent to your phone")
     },
-    onError: (e) => showError(e, "Failed to send verification code"),
+    // Send and verify errors show on their field, not as toasts (UIX-111).
   })
 
   const verifyMut = useMutation({
@@ -47,7 +47,6 @@ export default function VerifyPhonePage() {
       setCode("")
       void refreshAccount()
     },
-    onError: (e) => showError(e, "Failed to verify phone number"),
   })
 
   const alreadyVerified = account?.phone_verified === true
@@ -96,6 +95,7 @@ export default function VerifyPhonePage() {
                 inputMode="tel"
                 autoComplete="tel"
                 value={phone}
+                error={sendMut.error?.message}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+15551234567"
                 disabled={codeSent || sendMut.isPending}
@@ -117,6 +117,7 @@ export default function VerifyPhonePage() {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     value={code}
+                    error={verifyMut.error?.message}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="123456"
                   />

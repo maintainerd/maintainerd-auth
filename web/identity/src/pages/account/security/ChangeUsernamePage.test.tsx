@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import { ApiError } from '@/services/api/client'
@@ -80,7 +80,8 @@ describe('ChangeUsernamePage conflict handling', () => {
     expect(await screen.findByText('That username is already taken.')).toBeInTheDocument()
   })
 
-  it('leaves an unrelated 400 to the toast rather than blaming the username field', async () => {
+  // A form error renders above the form, never as a toast (UIX-111).
+  it('shows an unrelated 400 above the form rather than blaming the username field', async () => {
     const user = userEvent.setup()
     changeUsernameMock.mockRejectedValueOnce(serverError(400, 'account has no password set'))
     renderWithProviders(<ChangeUsernamePage />, {
@@ -90,7 +91,8 @@ describe('ChangeUsernamePage conflict handling', () => {
 
     await submitUsername(user)
 
-    await waitFor(() => expect(showErrorMock).toHaveBeenCalled())
+    expect(await screen.findByRole('alert')).toHaveTextContent('account has no password set')
+    expect(showErrorMock).not.toHaveBeenCalled()
     expect(screen.queryByText('That username is already taken.')).not.toBeInTheDocument()
   })
 })

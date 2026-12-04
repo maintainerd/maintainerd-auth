@@ -28,8 +28,8 @@ export default function EmailOtpSetupPage() {
   const sendMutation = useMutation({
     mutationFn: (e: string) => beginEmailOtpEnrollment(e),
     onSuccess: () => { setStep("verify"); showSuccess("Verification code sent to your email") },
-    onError: (e) => showError(e),
   })
+  // Send and verify errors show on their field, not as toasts (UIX-111).
 
   const verifyMutation = useMutation({
     mutationFn: (vars: { email: string; code: string }) => verifyEmailOtpEnrollment(vars.email, vars.code),
@@ -38,7 +38,6 @@ export default function EmailOtpSetupPage() {
       showSuccess("Email OTP authentication enabled")
       navigate(MFA_HUB_ROUTE)
     },
-    onError: (e) => showError(e),
   })
 
   const disableMutation = useMutation({
@@ -117,6 +116,7 @@ export default function EmailOtpSetupPage() {
               label="Email address"
               placeholder="you@example.com"
               value={email}
+              error={sendMutation.error?.message}
               onChange={(e) => setEmail(e.target.value)}
               description="We'll send a 6-digit verification code to this address."
             />
@@ -145,6 +145,7 @@ export default function EmailOtpSetupPage() {
               placeholder="000000"
               maxLength={6}
               value={code}
+              error={verifyMutation.error?.message}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
             <div className="flex justify-between gap-2">

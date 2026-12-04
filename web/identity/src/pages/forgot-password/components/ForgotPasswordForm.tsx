@@ -16,7 +16,7 @@ const ForgotPasswordForm = () => {
   const flowTo = useFlowLink()
   const [searchParams] = useSearchParams()
   const { forgotPassword } = useAuth()
-  const { showSuccess, showError, parseError } = useToast()
+  const { showSuccess, parseError } = useToast()
   const [forgotPasswordError, setForgotPasswordError] = useState<string | null>(null)
   const [emailSent, setEmailSent] = useState(false)
 
@@ -42,8 +42,8 @@ const ForgotPasswordForm = () => {
     } catch (error: unknown) {
       const parsedError = parseError(error)
       const errorMessage = parsedError.message || "Failed to send reset email. Please try again."
+      // Inline only: a flow error is not also a toast (UIX-111).
       setForgotPasswordError(errorMessage)
-      showError(errorMessage)
     }
   }
 

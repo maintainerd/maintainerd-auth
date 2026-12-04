@@ -105,7 +105,7 @@ export default function TOTPSetupPage() {
         navigate(MFA_HUB_ROUTE)
       }
     },
-    onError: (e) => showError(e),
+    // A wrong code shows on the code field, not as a toast (UIX-111).
   })
 
   const disableMutation = useMutation({
@@ -339,6 +339,7 @@ export default function TOTPSetupPage() {
               placeholder="000000"
               maxLength={digits}
               value={code}
+              error={verifyMutation.error?.message}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
             <div className="flex justify-between gap-2">

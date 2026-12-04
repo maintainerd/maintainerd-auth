@@ -1,5 +1,6 @@
 import { Building2 } from 'lucide-react'
 import LoginLayout from '@/components/layout/LoginLayout'
+import { StatusMessage } from '@/components/feedback/StatusMessage'
 import { useTenant } from '@/hooks/useTenant'
 
 /**
@@ -12,19 +13,19 @@ const TenantUnavailablePage = () => {
   const name = currentTenant?.display_name || currentTenant?.name
 
   return (
-    <LoginLayout branding={currentTenant?.branding}>
-      <div className="flex flex-col gap-8 text-center" role="alert">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex size-14 items-center justify-center rounded-full bg-warning-subtle">
-            <Building2 className="size-7 text-warning-text" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Sign-in is unavailable</h1>
-          <p className="max-w-xs text-sm text-muted-foreground">
+    <LoginLayout>
+      <StatusMessage
+        alert
+        icon={Building2}
+        tone="warning"
+        title="Sign-in is unavailable"
+        description={
+          <>
             Sign-in for {name ? <strong className="text-foreground">{name}</strong> : 'this organization'} is
             not available right now. Contact your administrator.
-          </p>
-        </div>
-      </div>
+          </>
+        }
+      />
     </LoginLayout>
   )
 }

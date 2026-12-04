@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import { ApiError } from '@/services/api/client'
@@ -65,7 +65,8 @@ describe('ChangeEmailPage conflict handling', () => {
     expect(showErrorMock).not.toHaveBeenCalled()
   })
 
-  it('leaves an unrelated 400 to the toast', async () => {
+  // A form error renders above the form, never as a toast (UIX-111).
+  it('shows an unrelated 400 above the form', async () => {
     const user = userEvent.setup()
     initiateEmailChangeMock.mockRejectedValueOnce(serverError(400, 'account has no password set'))
     renderWithProviders(<ChangeEmailPage />, {
@@ -75,7 +76,8 @@ describe('ChangeEmailPage conflict handling', () => {
 
     await submitEmail(user)
 
-    await waitFor(() => expect(showErrorMock).toHaveBeenCalled())
+    expect(await screen.findByRole('alert')).toHaveTextContent('account has no password set')
+    expect(showErrorMock).not.toHaveBeenCalled()
     expect(screen.queryByText('That email address is already in use.')).not.toBeInTheDocument()
   })
 })

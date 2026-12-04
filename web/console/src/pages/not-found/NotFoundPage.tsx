@@ -1,34 +1,29 @@
 import { useNavigate } from 'react-router-dom'
 import { Compass } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import LoginLayout from '@/components/layout/LoginLayout'
-import { useTenant } from '@/hooks/useTenant'
+import { StatusMessage } from '@/components/feedback/StatusMessage'
+import { DASHBOARD_ROUTE } from '@/utils/postAuthRoute'
 
 /**
- * Catch-all page for unknown routes. Keeps the user inside the branded shell
- * and offers a clear path back instead of a blank screen.
+ * The console's 404, rendered inside the signed-in shell (the catch-all route
+ * is a child of PrivateLayout), so the sidebar stays and the way back is one
+ * click. A signed-out visitor never sees it: an unknown path is protected and
+ * starts sign-in first.
  */
 const NotFoundPage = () => {
   const navigate = useNavigate()
-  const { currentTenant } = useTenant()
 
   return (
-    <LoginLayout branding={currentTenant?.branding}>
-      <div className="flex flex-col gap-8 text-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-            <Compass className="size-7 text-muted-foreground" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
-          <p className="max-w-xs text-sm text-muted-foreground">
-            The page you're looking for doesn't exist or may have moved.
-          </p>
-        </div>
-        <Button className="w-full" onClick={() => navigate('/', { replace: true })}>
-          Back to sign in
-        </Button>
-      </div>
-    </LoginLayout>
+    <StatusMessage
+      variant="shell"
+      icon={Compass}
+      title="Page not found"
+      description="The page you're looking for doesn't exist or may have moved."
+    >
+      <Button variant="outline" onClick={() => navigate(DASHBOARD_ROUTE, { replace: true })}>
+        Back to dashboard
+      </Button>
+    </StatusMessage>
   )
 }
 

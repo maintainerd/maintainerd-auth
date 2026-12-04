@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useTenant } from '@/hooks/useTenant'
 import { logout, LOGOUT_INCOMPLETE_KEY } from '@/services/api/auth'
@@ -31,26 +32,18 @@ const LogoutPage = () => {
 
   return (
     <LoginLayout branding={currentTenant?.branding}>
-      <div className="flex flex-col gap-8 text-center" role="alert">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex size-14 items-center justify-center rounded-full bg-warning-subtle">
-            <AlertTriangle className="size-7 text-warning-text" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Sign-out did not complete</h1>
-          <p className="max-w-xs text-sm text-muted-foreground">
-            Your single sign-on session has ended, but the console could not end its own session.
-            Try again, or close the browser before leaving this device.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Button className="w-full" onClick={() => void logout(identityUrl)}>
-            Try again
-          </Button>
-          <Button className="w-full" variant="outline" onClick={dismiss}>
-            Continue to sign in
-          </Button>
-        </div>
-      </div>
+      <StatusMessage
+        alert
+        icon={AlertTriangle}
+        tone="warning"
+        title="Sign-out did not complete"
+        description="Your single sign-on session has ended, but the console could not end its own session. Try again, or close the browser before leaving this device."
+      >
+        <Button onClick={() => void logout(identityUrl)}>Try again</Button>
+        <Button variant="outline" onClick={dismiss}>
+          Continue to sign in
+        </Button>
+      </StatusMessage>
     </LoginLayout>
   )
 }

@@ -2,11 +2,11 @@ import { useNavigate } from "react-router-dom"
 import { Key, Clock, Shield, Settings, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { DetailsContainer } from "@/components/container"
 import { PageHeader } from "@/components/layout"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useTokenConfig } from "@/hooks/useTokenConfig"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
@@ -34,18 +34,7 @@ export default function TokenViewPage({ standalone = true }: { standalone?: bool
 
   const content = (
     <>
-      {isLoading && (
-        <Card>
-          <CardContent className="space-y-4 pt-6">
-            <Skeleton className="h-5 w-48" />
-            <div className="grid gap-4 md:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {isLoading && <SettingsViewSkeleton />}
 
       {isError && !isLoading && (
         <Card>

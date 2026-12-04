@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { StatusMessage } from '@/components/feedback/StatusMessage'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useAuth } from '@/hooks/useAuth'
@@ -93,7 +94,7 @@ const OAuthCallbackPage = () => {
   }, [navigate, refreshAccount, searchParams])
 
   if (!failure) {
-    return <AppLoadingScreen branding={currentTenant?.branding} message="Completing sign-in" />
+    return <AppLoadingScreen message="Completing sign-in" />
   }
 
   const retry = async () => {
@@ -116,18 +117,11 @@ const OAuthCallbackPage = () => {
 
   return (
     <LoginLayout branding={currentTenant?.branding}>
-      <div className="flex flex-col gap-8 text-center" role="alert">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-            <AlertCircle className="size-7 text-muted-foreground" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">{failure.message}</h1>
-          {failure.detail && <p className="max-w-xs text-sm text-muted-foreground">{failure.detail}</p>}
-        </div>
-        <Button className="w-full" onClick={retry} disabled={retrying}>
-          {retrying ? 'Redirecting…' : 'Try again'}
+      <StatusMessage alert icon={AlertCircle} title={failure.message} description={failure.detail}>
+        <Button onClick={retry} loading={retrying} loadingText="Redirecting…">
+          Try again
         </Button>
-      </div>
+      </StatusMessage>
     </LoginLayout>
   )
 }

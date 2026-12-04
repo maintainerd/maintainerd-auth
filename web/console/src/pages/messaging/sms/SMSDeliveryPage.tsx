@@ -3,12 +3,12 @@ import { MessageSquare, Server, Phone, Hash, CalendarDays, Settings, FlaskConica
 import { useQuery } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
 import { Badge } from "@/components/ui/badge"
 import { DetailsContainer } from "@/components/container"
 import { DetailHeaderCard, StatusBadge, EmptyState, type DetailAttribute } from "@/components/details"
 import { safeFormat } from "@/lib/formatDate"
 import { PageHeader } from "@/components/layout"
-import { Skeleton } from "@/components/ui/skeleton"
 import { fetchSMSConfig } from "@/services/api/notifier"
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -52,18 +52,7 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
 
   const content = (
     <>
-      {isLoading && (
-        <Card>
-          <CardContent className="space-y-4 pt-6">
-            <Skeleton className="h-5 w-48" />
-            <div className="grid gap-4 md:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {isLoading && <SettingsViewSkeleton />}
 
       {!isLoading && notConfigured && (
         <Card>

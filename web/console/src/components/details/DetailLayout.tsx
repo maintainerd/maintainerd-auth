@@ -3,6 +3,7 @@ import { ArrowLeft, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 import { DetailsContainer } from "@/components/container"
 import { errorKind } from "@/services/api/errors"
 
@@ -114,23 +115,12 @@ function DetailError({
   onRetry?: () => void
 }) {
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-        <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <AlertCircle className="size-6" />
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <p className="text-sm text-muted-foreground">{description}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button data-md-back-button variant="outline" onClick={onBack}>
-            <ArrowLeft className="mr-2 size-4" />
-            {backLabel}
-          </Button>
-          {onRetry && <Button onClick={onRetry}>Try again</Button>}
-        </div>
-      </CardContent>
-    </Card>
+    <StatusMessage variant="shell" icon={AlertCircle} title={title} description={description}>
+      <Button data-md-back-button variant="outline" onClick={onBack}>
+        <ArrowLeft className="mr-2 size-4" />
+        {backLabel}
+      </Button>
+      {onRetry && <Button onClick={onRetry}>Try again</Button>}
+    </StatusMessage>
   )
 }

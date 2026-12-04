@@ -1,5 +1,6 @@
 import { Ban } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useTenant } from '@/hooks/useTenant'
 
@@ -16,24 +17,20 @@ const TenantUnavailablePage = ({ code }: { code?: string | null }) => {
 
   return (
     <LoginLayout branding={currentTenant?.branding}>
-      <div className="flex flex-col gap-8 text-center" role="alert">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-            <Ban className="size-7 text-muted-foreground" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {maintenance ? 'Down for maintenance' : 'This tenant is unavailable'}
-          </h1>
-          <p className="max-w-xs text-sm text-muted-foreground">
-            {maintenance
-              ? 'This console is in maintenance mode. Try again later.'
-              : 'Sign-in and management are turned off for this tenant. Platform administrators can change its status from the root tenant’s console.'}
-          </p>
-        </div>
-        <Button className="w-full" variant="outline" onClick={() => window.location.reload()}>
+      <StatusMessage
+        alert
+        icon={Ban}
+        title={maintenance ? 'Down for maintenance' : 'This tenant is unavailable'}
+        description={
+          maintenance
+            ? 'This console is in maintenance mode. Try again later.'
+            : 'Sign-in and management are turned off for this tenant. Platform administrators can change its status from the root tenant’s console.'
+        }
+      >
+        <Button variant="outline" onClick={() => window.location.reload()}>
           Try again
         </Button>
-      </div>
+      </StatusMessage>
     </LoginLayout>
   )
 }

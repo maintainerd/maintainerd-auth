@@ -1,5 +1,9 @@
 import { useEffect } from "react"
+import { ServerCrash } from "lucide-react"
 import LoginLayout from "@/components/layout/LoginLayout"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { Button } from "@/components/ui/button"
+import { FormSkeleton } from "@/components/ui/skeleton-patterns"
 import SetupAdminForm from "./components/SetupAdminForm"
 import { useSetupStatus } from "@/hooks/useSetup"
 
@@ -20,23 +24,14 @@ const SetupAdminPage = () => {
   if (isError) {
     return (
       <LoginLayout>
-        <div className="flex flex-col items-center gap-4 py-12 text-center">
-          <p className="text-sm text-destructive">
-            Could not reach the server to check setup status.
-          </p>
-          <button
-            type="button"
-            className="text-sm underline underline-offset-4"
-            onClick={() => void checkStatus()}
-          >
-            Try again
-          </button>
-        </div>
+        <StatusMessage alert icon={ServerCrash} tone="danger" title="Setup status unavailable" description="Could not reach the server to check setup status.">
+          <Button onClick={() => void checkStatus()}>Try again</Button>
+        </StatusMessage>
       </LoginLayout>
     )
   }
 
-  if (isLoading || !status) return null
+  if (isLoading || !status) return <LoginLayout><FormSkeleton /></LoginLayout>
 
   return (
     <LoginLayout>

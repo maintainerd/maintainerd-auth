@@ -6,7 +6,6 @@
 import { post, get, ensureCsrfToken } from '../client'
 import { API_CONFIG, API_ENDPOINTS } from '../config'
 import { clearOAuthSession, getStoredOAuthSession } from '../oauth-session'
-import { clearElevatedToken } from '../stepUp'
 import { errorKind } from '../errors'
 import type { ApiResponse } from '../types'
 import type { AccountEntity } from './types'
@@ -44,7 +43,6 @@ export async function logout(identityUrl?: string | null): Promise<void> {
     window.sessionStorage.setItem(LOGOUT_INCOMPLETE_KEY, '1')
   }
   clearOAuthSession()
-  clearElevatedToken()
 
   const params = new URLSearchParams()
   if (session?.clientId) params.set('client_id', session.clientId)

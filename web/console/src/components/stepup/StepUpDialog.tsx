@@ -10,14 +10,14 @@ import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods
 import { useToast } from "@/hooks/useToast"
 import { useAppSelector } from "@/store/hooks"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"
-import { beginWebAuthnAuthentication, issueStepUpChallenge, sendStepUpSMS, sendStepUpEmailOtp, verifyStepUp, fetchMFAStatus, type StepUpVerifyResult } from "@/services/api/mfa"
+import { beginWebAuthnAuthentication, issueStepUpChallenge, sendStepUpSMS, sendStepUpEmailOtp, verifyStepUp, fetchMFAStatus } from "@/services/api/mfa"
 import { useMutation, useQuery } from "@tanstack/react-query"
 
 interface StepUpDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Called with the elevated (acr=2) credential once verification succeeds. */
-  onVerified: (credential: StepUpVerifyResult) => void
+  /** Called once verification succeeds and the session cookie is elevated (acr=2). */
+  onVerified: () => void
   /** Called when the user dismisses the dialog without verifying. */
   onCancel?: () => void
   title?: string
@@ -25,8 +25,8 @@ interface StepUpDialogProps {
 }
 
 /**
- * Prompts the user to re-confirm their identity with a second factor and returns
- * an elevated access token. Gates sensitive actions the backend protects with
+ * Prompts the user to re-confirm their identity with a second factor; the
+ * backend then elevates the session cookie. Gates sensitive actions the backend protects with
  * step-up (acr=2) — both self-service (delete account, revoke sessions) and, via
  * the global step-up interceptor, admin actions (assign role, delete user, …).
  */
@@ -72,7 +72,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
       }
       return verifyStepUp(challengeToken, method, { code: extractMFACode(method, code) })
     },
-    onSuccess: (res) => { onVerified(res); onOpenChange(false) },
+    onSuccess: () => { onVerified(); onOpenChange(false) },
     // Shown inline next to the code (UIX-017): a toast is missed by screen
     // readers and disappears while the user is still typing.
     onError: () => undefined,

@@ -127,7 +127,9 @@ type StepUpVerifyRequestDTO struct {
 
 // StepUpVerifyResponseDTO is returned when step-up succeeds.
 type StepUpVerifyResponseDTO struct {
-	AccessToken string `json:"access_token"` // New token with elevated acr
+	// AccessToken is the elevated (acr=2) token. Empty, and omitted, when it
+	// went out as the session's httpOnly cookie instead (UIX-114).
+	AccessToken string `json:"access_token,omitempty"`
 	ExpiresIn   int64  `json:"expires_in"`
 	// StepUpExpiresIn is how long the token passes step-up gates: the tenant's
 	// step-up window, capped by the token lifetime. A client reuses the token

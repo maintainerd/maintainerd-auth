@@ -99,23 +99,24 @@ describe('API error model', () => {
     }
   })
 
-  // UIX-118: a step_up_required refusal runs the step-up once and retries with
-  // the elevated token.
-  it('403 step_up_required steps up and retries with the elevated token', async () => {
-    const unregister = registerStepUpHandler(async () => 'elevated')
+  // UIX-118: a step_up_required refusal runs the step-up once and retries.
+  // UIX-114: the elevated token rides the session cookie, so the retry carries
+  // no Authorization header and page script never holds the token.
+  it('403 step_up_required steps up and retries on the session cookie', async () => {
+    let elevated = false
+    const unregister = registerStepUpHandler(async () => { elevated = true })
     const auth: (string | undefined)[] = []
     const original = axiosInstance.defaults.adapter
     axiosInstance.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-      const header = config.headers?.Authorization as string | undefined
-      auth.push(header)
-      if (!header) {
+      auth.push(config.headers?.Authorization as string | undefined)
+      if (!elevated) {
         throw new AxiosError('step up', 'ERR_BAD_RESPONSE', config, null, { status: 403, statusText: '', data: { success: false, error: 'Step-up required', code: 'step_up_required' }, headers: {}, config })
       }
       return { status: 200, statusText: 'OK', data: { success: true }, headers: {}, config }
     }
     try {
       await expect(get('/account/sessions')).resolves.toEqual({ success: true })
-      expect(auth).toEqual([undefined, 'Bearer elevated'])
+      expect(auth).toEqual([undefined, undefined])
     } finally {
       axiosInstance.defaults.adapter = original
       unregister()

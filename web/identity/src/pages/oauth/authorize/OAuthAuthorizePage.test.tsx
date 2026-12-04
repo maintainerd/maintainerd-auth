@@ -1,7 +1,7 @@
 /**
  * UIX-103: login_required over a live session (max_age) must show the login
  * form, not loop; step_up_required runs the second factor in place and retries
- * once with the elevated token.
+ * once on the elevated session cookie.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
@@ -79,16 +79,17 @@ describe('OAuthAuthorizePage (UIX-103)', () => {
     expect(target.searchParams.get('prompt')).toBeNull()
   })
 
-  it('step_up_required runs the step-up and retries once with the elevated token', async () => {
+  it('step_up_required runs the step-up and retries once on the elevated session cookie', async () => {
     authorizeMock
       .mockRejectedValueOnce(oauthError('step_up_required', 403))
       .mockResolvedValueOnce({ redirect_uri: 'https://app.example/cb?code=c&state=s' })
-    requestStepUpMock.mockResolvedValue('elevated-token')
+    requestStepUpMock.mockResolvedValue(undefined)
     renderPage()
 
     await waitFor(() => expect(assignMock).toHaveBeenCalledWith('https://app.example/cb?code=c&state=s'))
     expect(authorizeMock).toHaveBeenCalledTimes(2)
-    expect(authorizeMock.mock.calls[1][1]).toBe('elevated-token')
+    // No token is handed to the retry: the cookie carries it (UIX-114).
+    expect(authorizeMock.mock.calls[1]).toHaveLength(1)
   })
 
   it('a cancelled step-up offers enrolment instead of a raw error code', async () => {

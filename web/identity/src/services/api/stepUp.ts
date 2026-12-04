@@ -4,19 +4,20 @@
  * Decouples the (non-React) axios interceptor from the React step-up dialog.
  * The dialog provider registers a handler on mount; the interceptor calls
  * `requestStepUp()` when the backend answers a sensitive request with
- * 403 `step_up_required`. The handler runs the challenge/verify ceremony and
- * resolves with an elevated (acr=2) access token, which the interceptor then
- * attaches as a Bearer header to retry the original request.
+ * 403 `step_up_required`. The handler runs the challenge/verify ceremony; the
+ * backend puts the elevated (acr=2) token in the httpOnly session cookie, so
+ * the interceptor simply retries the original request and page script never
+ * holds the token (UIX-114).
  *
  * The in-flight ceremony is single-flighted: concurrent gated requests share
  * one prompt instead of stacking dialogs.
  */
 
-/** Resolves with an elevated (acr=2) access token, or rejects if cancelled. */
-export type StepUpHandler = () => Promise<string>
+/** Resolves once the session is elevated, or rejects if cancelled. */
+export type StepUpHandler = () => Promise<void>
 
 let handler: StepUpHandler | null = null
-let pending: Promise<string> | null = null
+let pending: Promise<void> | null = null
 
 /**
  * Registers the active step-up handler (called by StepUpProvider on mount).
@@ -30,11 +31,10 @@ export function registerStepUpHandler(h: StepUpHandler): () => void {
 }
 
 /**
- * Requests an elevated access token, prompting the user if needed. Concurrent
- * callers share a single ceremony. Rejects if no handler is mounted or the
- * user cancels.
+ * Elevates the session, prompting the user if needed. Concurrent callers share
+ * a single ceremony. Rejects if no handler is mounted or the user cancels.
  */
-export function requestStepUp(): Promise<string> {
+export function requestStepUp(): Promise<void> {
   if (!handler) {
     return Promise.reject(new Error("Step-up authentication is not available"))
   }

@@ -159,16 +159,16 @@ export default function OAuthAuthorizePage() {
           finish(await authorizeOAuth(query))
         } catch (err) {
           // acr_values / a step-up client: prove a second factor in place, then
-          // present the elevated token once (UIX-103). Never for a silent check.
+          // retry once on the elevated session cookie (UIX-103, UIX-114).
+          // Never for a silent check.
           if (isSilent || codeOf(err) !== 'step_up_required') throw err
-          let elevated: string
           try {
-            elevated = await requestStepUp()
+            await requestStepUp()
           } catch {
             setStepUpUnavailable(true)
             return
           }
-          finish(await authorizeOAuth(query, elevated))
+          finish(await authorizeOAuth(query))
         }
       } catch (err) {
         const errorCode = codeOf(err) ?? 'authorization_failed'

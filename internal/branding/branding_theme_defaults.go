@@ -1,4 +1,4 @@
-package shared
+package branding
 
 import "encoding/json"
 

@@ -309,14 +309,14 @@ func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.U
 	return toBrandingServiceDataResult(updated), nil
 }
 
-func systemBrandingThemeDefaultByName(name string) (shared.SystemBrandingThemeDefault, bool) {
+func systemBrandingThemeDefaultByName(name string) (SystemBrandingThemeDefault, bool) {
 	normalizedName := strings.ToLower(strings.TrimSpace(name))
-	for _, theme := range shared.SystemBrandingThemeDefaults() {
+	for _, theme := range SystemBrandingThemeDefaults() {
 		if theme.Name == normalizedName {
 			return theme, true
 		}
 	}
-	return shared.SystemBrandingThemeDefault{}, false
+	return SystemBrandingThemeDefault{}, false
 }
 
 // Delete removes a non-system branding record. The system branding cannot be

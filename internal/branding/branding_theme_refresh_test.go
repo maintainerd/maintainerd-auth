@@ -1,4 +1,4 @@
-package shared
+package branding
 
 import (
 	"encoding/json"
@@ -78,7 +78,7 @@ func mustHash(t *testing.T, b []byte) string {
 
 // consoleDefaultsFile is the console editor's copy of the system themes: its
 // "reset to default" values (themeTokens.ts DEFAULT_TOKENS) are read from it.
-// Regenerate with UPDATE_BRANDING_DEFAULTS=1 go test ./internal/shared.
+// Regenerate with UPDATE_BRANDING_DEFAULTS=1 go test ./internal/branding.
 const consoleDefaultsFile = "../../web/console/src/pages/branding/templates/systemThemeDefaults.json"
 
 func TestSystemBrandingDefaults_ConsoleCopyIsCurrent(t *testing.T) {
@@ -96,5 +96,5 @@ func TestSystemBrandingDefaults_ConsoleCopyIsCurrent(t *testing.T) {
 	}
 	got, err := os.ReadFile(path)
 	require.NoError(t, err)
-	assert.Equal(t, string(want), string(got), "run UPDATE_BRANDING_DEFAULTS=1 go test ./internal/shared")
+	assert.Equal(t, string(want), string(got), "run UPDATE_BRANDING_DEFAULTS=1 go test ./internal/branding")
 }

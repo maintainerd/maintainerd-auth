@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Status** | Implemented (branding themes, email templates, SMS templates). Partial: email/SMS `Create`+`Delete` exist in the service/handler layer but are **not routed**; `login_templates` has DTOs/constants only — **no table, model, service, handler, or route**. |
-| **Code** | `internal/branding` (models, services, handlers, routes, client resolver); `internal/setup/seeder/emailtemplate` (seed HTML bodies); `internal/platform/email` + `internal/platform/sms` (`template.go` renderers); `internal/shared/branding_theme_defaults.go` (seeded theme palettes) |
+| **Code** | `internal/branding` (models, services, handlers, routes, client resolver); `internal/setup/seeder/emailtemplate` (seed HTML bodies); `internal/platform/email` + `internal/platform/sms` (`template.go` renderers); `internal/branding/branding_theme_defaults.go` (seeded theme palettes) |
 | **Endpoints** | Control API (`:8080`, VPN-only, base `/api/v1`): `GET/POST /branding`, `PUT/PATCH/DELETE /branding/{branding_uuid}...`, `GET/PUT/PATCH /email_templates...`, `GET/PUT/PATCH /sms_templates...`. Public API (`:8081`, base `/api/v1`, no auth): `GET /public/branding/{branding_id}/logo`. Public branding by tenant comes from the tenant bootstrap (`GET /tenant?domain=`) and `GET /tenant/{name}` |
 | **Storage** | Tables `branding` (migration `002_create_branding_table.go`), `email_templates` (`058_...`), `sms_templates` (`059_...`). Redis for logo + rendered-template caches |
 | **Config** | No dedicated env vars. Redis (`RedisClient` in the `email`/`sms` packages) enables template caching when present; degrades to direct DB reads when nil. All theming/template data is **per-tenant rows**, seeded on tenant creation |
@@ -73,7 +73,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | Routes | `internal/branding/routes.go` (`BrandingRoute`, `BrandingPublicRoute`); mounted at `internal/server/router.go:95` (control) and `:310` (public) |
 | Client resolver | `internal/branding/client_branding_resolver.go` |
 | Validation | `internal/branding/validation_branding.go` (URL fields must be http/https; length caps; layout enum) |
-| Seeded system themes | `internal/shared/branding_theme_defaults.go` (palettes for `default`/`light`/`dark`) + seeder `internal/setup/seeder/015_branding.go` |
+| Seeded system themes | `internal/branding/branding_theme_defaults.go` (palettes for `default`/`light`/`dark`) + seeder `internal/setup/seeder/015_branding.go` |
 | Migration | `internal/platform/database/migration/002_create_branding_table.go` |
 
 **`branding` table columns:** `branding_id` (BIGSERIAL PK), `branding_uuid` (UUID unique), `tenant_id` (FK → `tenants`, `ON DELETE CASCADE`), `name`, `company_name`, `logo_url`, `logo_data` (BYTEA), `logo_content_type`, `favicon_url`, `support_url`, `privacy_policy_url`, `terms_of_service_url`, `metadata` (JSONB, default `'{}'`), `is_system`, `is_active`, `created_by`/`updated_by` (FK → `users`, added in migration 026), `created_at`/`updated_at`, `deleted_at` (soft delete).

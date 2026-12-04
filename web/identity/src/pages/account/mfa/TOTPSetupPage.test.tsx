@@ -91,6 +91,20 @@ describe("TOTPSetupPage — QR rendering", () => {
     expect(screen.getByRole("button", { name: /copy all/i })).toBeInTheDocument()
   })
 
+  // A tenant on totp_digits=8 gets 8-digit codes; the input used to cut at 6.
+  it("accepts an 8-digit code when the server says digits=8", async () => {
+    beginMock.mockResolvedValue({ secret: "JBSWY3DPEHPK3PXP", qr_code_url: OTPAUTH_URI, digits: 8 })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<TOTPSetupPage />)
+
+    await user.click(await screen.findByRole("button", { name: /begin setup/i }))
+    await user.click(await screen.findByRole("button", { name: /i've scanned the code/i }))
+    await user.type(await screen.findByLabelText(/verification code/i), "12345678")
+    await user.click(screen.getByRole("button", { name: /verify & enable/i }))
+
+    await waitFor(() => expect(finishMock).toHaveBeenCalledWith({ code: "12345678" }))
+  })
+
   // A blank square tells the user nothing. The manual key still works, so say so.
   it("falls back to a readable message when the QR cannot be drawn", async () => {
     toCanvasMock.mockImplementation((_canvas, _url, _opts, cb) => cb?.(new Error("boom")))

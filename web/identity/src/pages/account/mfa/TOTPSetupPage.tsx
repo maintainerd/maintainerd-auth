@@ -340,7 +340,7 @@ export default function TOTPSetupPage() {
               maxLength={digits}
               value={code}
               error={verifyMutation.error?.message}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, digits))}
             />
             <div className="flex justify-between gap-2">
               <Button variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>Back</Button>

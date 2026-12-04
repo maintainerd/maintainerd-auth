@@ -111,6 +111,7 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 		Status:               status,
 		RoleUUID:             roleUUID,
 		ClientUUID:           clientUUID,
+		Deleted:              q.Get("deleted") == "true",
 		PaginationRequestDTO: pagination.ParseQuery(r),
 	}
 
@@ -131,6 +132,7 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 		TenantID:   tenant.TenantID,
 		RoleUUID:   reqParams.RoleUUID,
 		ClientUUID: reqParams.ClientUUID,
+		Deleted:    reqParams.Deleted,
 		Page:       reqParams.Page,
 		Limit:      reqParams.Limit,
 		SortBy:     reqParams.SortBy,
@@ -779,6 +781,7 @@ func toUserResponseDTO(u UserServiceDataResult) UserResponseDTO {
 		ExternalID:      u.ExternalID,
 		CreatedAt:       u.CreatedAt,
 		UpdatedAt:       u.UpdatedAt,
+		DeletedAt:       u.DeletedAt,
 	}
 
 	// Map Tenant if present

@@ -186,6 +186,11 @@ func (f ClientFilterDTO) Validate() error {
 				is.UUID.Error("Identity provider ID must be a valid UUID"),
 			),
 		),
+		validation.Field(&f.RegisteredVia,
+			validation.When(f.RegisteredVia != nil,
+				validation.In("console", "dcr").Error("Registered via must be 'console' or 'dcr'"),
+			),
+		),
 		validation.Field(&f.PaginationRequestDTO),
 	)
 }

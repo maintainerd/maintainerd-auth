@@ -262,6 +262,13 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: deleted
+          in: query
+          description: >-
+            `true` lists only soft-deleted users (each row carries `deleted_at`),
+            so an operator can find one and request its erasure.
+          schema:
+            type: boolean
       responses:
         '200':
           $ref: '#/components/responses/PaginatedSuccess'
@@ -714,6 +721,12 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: registered_via
+          in: query
+          description: Only clients made by an operator (`console`) or self-registered through RFC 7591 (`dcr`).
+          schema:
+            type: string
+            enum: [console, dcr]
       responses:
         '200':
           $ref: '#/components/responses/PaginatedSuccess'

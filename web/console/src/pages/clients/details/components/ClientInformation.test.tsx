@@ -14,6 +14,20 @@ function makeClient(overrides: Partial<ClientResponse> = {}): ClientResponse {
 }
 
 describe("ClientInformation", () => {
+  // UIX-021: a self-registered client shows its RFC 7591/7592 registration.
+  it("shows the registration metadata card only for a self-registered client", () => {
+    const { unmount } = renderWithProviders(<ClientInformation client={makeClient()} />)
+    expect(screen.queryByText("Registration metadata")).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(
+      <ClientInformation client={makeClient({ registered_via: "dcr", identifier: "dyn-123", created_at: "2026-11-01T10:00:00Z" })} />,
+    )
+    expect(screen.getByText("Registration metadata")).toBeInTheDocument()
+    expect(screen.getByText("Dynamic client registration")).toBeInTheDocument()
+    expect(screen.getByText(/\/oauth\/register\/dyn-123$/)).toBeInTheDocument()
+  })
+
   it("shows inherit labels when overrides are unset", () => {
     renderWithProviders(<ClientInformation client={makeClient()} />)
     expect(screen.getByText("Security & Sessions")).toBeInTheDocument()

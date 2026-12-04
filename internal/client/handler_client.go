@@ -139,6 +139,7 @@ func (h *ClientHandler) Get(w http.ResponseWriter, r *http.Request) {
 		Status:               status,
 		IsDefault:            isDefault,
 		IsSystem:             isSystem,
+		RegisteredVia:        ptr.PtrOrNil(q.Get("registered_via")),
 		PaginationRequestDTO: pagination.ParseQuery(r),
 	}
 
@@ -157,6 +158,7 @@ func (h *ClientHandler) Get(w http.ResponseWriter, r *http.Request) {
 		Status:               reqParams.Status,
 		IsDefault:            reqParams.IsDefault,
 		IsSystem:             reqParams.IsSystem,
+		RegisteredVia:        reqParams.RegisteredVia,
 		Page:                 reqParams.Page,
 		Limit:                reqParams.Limit,
 		SortBy:               reqParams.SortBy,

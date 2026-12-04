@@ -90,6 +90,15 @@ export function useUsers(params?: UserQueryParams) {
 }
 
 /**
+ * Users for the listing page: its "Show: deleted" filter asks the API for
+ * soft-deleted users instead of live ones (UIX-021).
+ */
+export function useUsersList(params: Record<string, unknown>) {
+  const { show, ...rest } = params
+  return useUsers({ ...(rest as UserQueryParams), ...(show === 'deleted' ? { deleted: true } : {}) })
+}
+
+/**
  * Hook to fetch a single user by ID
  */
 export function useUser(userId: string) {

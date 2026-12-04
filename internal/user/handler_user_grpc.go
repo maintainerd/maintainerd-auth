@@ -44,6 +44,7 @@ func (h *UserGRPCHandler) ListUsers(ctx context.Context, req *authv1.ListUsersRe
 		Email:     optionalEmail(req.GetEmail()),
 		Phone:     optionalPhone(req.GetPhone()),
 		Status:    req.GetStatus(),
+		Deleted:   req.GetDeleted(),
 		Page:      dto.Page,
 		Limit:     dto.Limit,
 		SortBy:    dto.SortBy,
@@ -454,7 +455,7 @@ func toUserProto(result *UserServiceDataResult) *authv1.User {
 	if result == nil {
 		return nil
 	}
-	return &authv1.User{
+	user := &authv1.User{
 		UserId:          result.UserUUID.String(),
 		Username:        result.Username,
 		Fullname:        result.Fullname,
@@ -466,6 +467,10 @@ func toUserProto(result *UserServiceDataResult) *authv1.User {
 		CreatedAt:       timestamppb.New(result.CreatedAt),
 		UpdatedAt:       timestamppb.New(result.UpdatedAt),
 	}
+	if result.DeletedAt != nil {
+		user.DeletedAt = timestamppb.New(*result.DeletedAt)
+	}
+	return user
 }
 
 func toUserRoleProto(result *RoleServiceDataResult) *authv1.UserRole {

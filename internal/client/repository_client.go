@@ -29,6 +29,7 @@ type ClientRepositoryGetFilter struct {
 	Status             []string
 	IsDefault          *bool
 	IsSystem           *bool
+	RegisteredVia      *string
 	IdentityProviderID *int64
 	Page               int
 	Limit              int
@@ -308,6 +309,9 @@ func (r *clientRepository) FindPaginated(filter ClientRepositoryGetFilter) (*Pag
 	}
 	if filter.IsSystem != nil {
 		query = query.Where("clients.is_system = ?", *filter.IsSystem)
+	}
+	if filter.RegisteredVia != nil {
+		query = query.Where("clients.registered_via = ?", *filter.RegisteredVia)
 	}
 	if len(filter.ClientType) > 0 {
 		query = query.Where("clients.client_type IN ?", filter.ClientType)

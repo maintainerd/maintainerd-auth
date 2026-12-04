@@ -43,6 +43,7 @@ func (h *ClientGRPCHandler) ListClients(ctx context.Context, req *authv1.ListCli
 		Status:               req.GetStatus(),
 		IsDefault:            req.IsDefault,
 		IsSystem:             req.IsSystem,
+		RegisteredVia:        optionalStr(req.GetRegisteredVia()),
 		PaginationRequestDTO: grpcPagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
@@ -57,6 +58,7 @@ func (h *ClientGRPCHandler) ListClients(ctx context.Context, req *authv1.ListCli
 		Status:               dto.Status,
 		IsDefault:            dto.IsDefault,
 		IsSystem:             dto.IsSystem,
+		RegisteredVia:        dto.RegisteredVia,
 		Page:                 dto.Page,
 		Limit:                dto.Limit,
 		SortBy:               dto.SortBy,
@@ -774,7 +776,8 @@ func toClientProto(result *ClientServiceDataResult) *authv1.Client {
 		// The bound service's UUID, absent when unbound — what lets a
 		// get-or-create caller converge on an existing credential instead of
 		// re-binding or duplicating it.
-		ServiceId: result.ServiceUUID,
+		ServiceId:     result.ServiceUUID,
+		RegisteredVia: result.RegisteredVia,
 	}
 }
 

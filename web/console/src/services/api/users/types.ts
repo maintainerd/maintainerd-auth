@@ -74,6 +74,8 @@ export type User = {
   email_verified_at?: string | null
   phone_verified_at?: string | null
   external_id?: string | null
+  /** Set only on a soft-deleted user (listed with `deleted: true`). */
+  deleted_at?: string | null
   created_by?: string | null
   updated_by?: string | null
 }
@@ -124,6 +126,8 @@ export interface UserQueryParams {
   status?: string
   tenant_id?: string
   role_id?: string
+  /** Lists only soft-deleted users (UIX-021). */
+  deleted?: boolean
   page?: number
   limit?: number
   sort_by?: string

@@ -265,6 +265,7 @@ type ClientFilterDTO struct {
 	Status               []string `json:"status"`
 	IsDefault            *bool    `json:"is_default"`
 	IsSystem             *bool    `json:"is_system"`
+	RegisteredVia        *string  `json:"registered_via"`
 
 	// Pagination and sorting
 	PaginationRequestDTO

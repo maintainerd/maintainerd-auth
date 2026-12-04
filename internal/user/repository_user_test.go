@@ -484,6 +484,26 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	// UIX-021: deleted=true lists only soft-deleted users, so the soft-delete
+	// scope (deleted_at IS NULL) must not be applied as well.
+	t.Run("deleted users only", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		repo := NewUserRepository(db)
+
+		mock.ExpectQuery(`SELECT count\(\*\) FROM "users" WHERE users\.deleted_at IS NOT NULL$`).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		mock.ExpectQuery(`SELECT \* FROM "users" WHERE users\.deleted_at IS NOT NULL ORDER BY`).
+			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).AddRow(1, testResourceUUID, "gone"))
+		expectProfilePreloads(mock, int64(1))
+
+		result, err := repo.FindPaginated(UserRepositoryGetFilter{
+			Deleted: true, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
+		})
+		require.NoError(t, err)
+		assert.Len(t, result.Data, 1)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
 	t.Run("query error", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		repo := NewUserRepository(db)

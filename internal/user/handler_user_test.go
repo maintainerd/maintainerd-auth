@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -45,6 +46,24 @@ func TestUserHandler_GetUsers_Success(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetUsers(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
+}
+
+// UIX-021: deleted=true asks for soft-deleted users, and each row says when
+// it was deleted.
+func TestUserHandler_GetUsers_Deleted(t *testing.T) {
+	deletedAt := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	var got UserServiceGetFilter
+	svc := &mockUserService{
+		getFn: func(f UserServiceGetFilter) (*UserServiceGetResult, error) {
+			got = f
+			return &UserServiceGetResult{Data: []UserServiceDataResult{{Username: "gone", DeletedAt: &deletedAt}}}, nil
+		},
+	}
+	w := httptest.NewRecorder()
+	NewUserHandler(svc).GetUsers(w, withTenant(httptest.NewRequest(http.MethodGet, "/users?page=1&limit=10&deleted=true", nil)))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.True(t, got.Deleted)
+	assert.Contains(t, w.Body.String(), `"deleted_at":"2026-11-01T00:00:00Z"`)
 }
 
 func TestUserHandler_GetUserByUUID_NoTenant(t *testing.T) {

@@ -112,6 +112,7 @@ type ClientServiceGetFilter struct {
 	Status               []string
 	IsDefault            *bool
 	IsSystem             *bool
+	RegisteredVia        *string
 	Page                 int
 	Limit                int
 	SortBy               string
@@ -531,6 +532,7 @@ func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) 
 		Status:             filter.Status,
 		IsDefault:          filter.IsDefault,
 		IsSystem:           filter.IsSystem,
+		RegisteredVia:      filter.RegisteredVia,
 		Page:               filter.Page,
 		Limit:              filter.Limit,
 		SortBy:             filter.SortBy,

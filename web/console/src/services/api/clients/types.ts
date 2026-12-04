@@ -146,6 +146,7 @@ export interface ClientQueryParams {
   status?: string
   is_default?: boolean
   is_system?: boolean
+  registered_via?: 'console' | 'dcr'
   page?: number
   limit?: number
   sort_by?: string

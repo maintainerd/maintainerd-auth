@@ -1,6 +1,8 @@
 import { InformationCard } from "@/components/card"
-import { ShieldCheck } from "lucide-react"
+import { FileKey2, ShieldCheck } from "lucide-react"
 import type { ClientResponse } from "@/services/api/clients/types"
+import { API_CONFIG } from "@/services/api/config"
+import { safeFormat } from "@/lib/formatDate"
 
 interface ClientInformationProps {
   client: ClientResponse
@@ -47,6 +49,26 @@ export function ClientInformation({ client }: ClientInformationProps) {
           <DetailField label="Session Absolute Timeout" value={formatSeconds(client.session_absolute_timeout)} />
         </div>
       </InformationCard>
+      {client.registered_via === "dcr" && (
+        <InformationCard
+          title="Registration metadata"
+          description="This app registered itself (RFC 7591) and manages its registration at the configuration endpoint with its registration access token (RFC 7592)."
+          icon={FileKey2}
+        >
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <DetailField label="Registered via" value="Dynamic client registration" />
+            <DetailField label="Registered at" value={safeFormat(client.created_at, "PPpp")} />
+            <DetailField label="OAuth client_id" value={client.identifier ?? "—"} mono />
+            {client.identifier && (
+              <DetailField
+                label="Configuration endpoint"
+                value={`${API_CONFIG.PUBLIC_BASE_URL}/oauth/register/${encodeURIComponent(client.identifier)}`}
+                mono
+              />
+            )}
+          </div>
+        </InformationCard>
+      )}
     </div>
   )
 }

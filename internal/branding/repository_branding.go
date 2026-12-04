@@ -124,6 +124,9 @@ func (r *brandingRepository) FindSystemDefault(ctx context.Context) (*Branding, 
 		Where("is_system = true AND is_active = true AND deleted_at IS NULL").
 		First(&b).Error
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return &b, nil
@@ -136,6 +139,9 @@ func (r *brandingRepository) FindSystem(ctx context.Context, tenantID int64) (*B
 		Where("is_system = ? AND deleted_at IS NULL", true).Scopes(database.TenantScope(tenantID)).
 		First(&b).Error
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return &b, nil

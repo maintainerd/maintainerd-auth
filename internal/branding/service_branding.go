@@ -174,6 +174,10 @@ func (s *brandingService) Get(ctx context.Context, tenantID int64) (*BrandingSer
 		span.SetStatus(codes.Error, "get branding failed")
 		return nil, err
 	}
+	if b == nil {
+		// No custom theme and no system theme: only possible before seeding.
+		return nil, apperror.NewNotFoundWithReason("branding not found")
+	}
 
 	span.SetStatus(codes.Ok, "")
 	return toBrandingServiceDataResult(b), nil

@@ -51,7 +51,7 @@ func (r *fakeSigningKeyRepo) FindByKID(_ context.Context, kid string) (*SigningK
 			return &r.keys[i], nil
 		}
 	}
-	return nil, gorm.ErrRecordNotFound
+	return nil, nil
 }
 func (r *fakeSigningKeyRepo) setStatus(kid, status string) {
 	for i := range r.keys {

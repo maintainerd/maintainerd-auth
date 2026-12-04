@@ -202,3 +202,13 @@ func TestBrandingHandler_RestoreSystem_Success(t *testing.T) {
 	assert.Contains(t, w.Body.String(), `"name":"default"`)
 	assert.Contains(t, w.Body.String(), `"is_system":true`)
 }
+
+// TestMergeBrandingPreferences_NullMetadataIsAnObject: a request whose metadata
+// is JSON null used to decode into a nil map and panic on the first write; it
+// now yields an object, as chk_branding_metadata_object requires (DAT-016).
+func TestMergeBrandingPreferences_NullMetadataIsAnObject(t *testing.T) {
+	for _, raw := range []string{`null`, `[]`, ``} {
+		out := mergeBrandingPreferences(datatypes.JSON(raw), BrandingUpdateRequestDTO{})
+		assert.Equal(t, byte('{'), out[0], raw)
+	}
+}

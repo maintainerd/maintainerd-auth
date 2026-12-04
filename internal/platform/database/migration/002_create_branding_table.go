@@ -31,7 +31,9 @@ CREATE TABLE IF NOT EXISTS branding (
     support_url          VARCHAR(2048) NOT NULL DEFAULT '',
     privacy_policy_url   VARCHAR(2048) NOT NULL DEFAULT '',
     terms_of_service_url VARCHAR(2048) NOT NULL DEFAULT '',
-    metadata             JSONB NOT NULL DEFAULT '{}',
+    -- DAT-016: always a JSON object (the handler merges preferences into one).
+    metadata             JSONB NOT NULL DEFAULT '{}'
+        CONSTRAINT chk_branding_metadata_object CHECK (jsonb_typeof(metadata) = 'object'),
     is_system            BOOLEAN NOT NULL DEFAULT false,
     is_active            BOOLEAN NOT NULL DEFAULT false,
     created_by           BIGINT,

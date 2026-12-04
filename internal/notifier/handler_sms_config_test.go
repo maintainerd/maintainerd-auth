@@ -1,12 +1,16 @@
 package notifier
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/response/resptest"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSMSConfigHandler_Get_NoTenant(t *testing.T) {
@@ -84,14 +88,33 @@ func TestSMSConfigHandler_Update_ServiceError(t *testing.T) {
 }
 
 func TestSMSConfigHandler_Update_Success(t *testing.T) {
+	id := uuid.New()
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	svc := &mockSMSConfigService{
-		updateFn: func(_ int64, _, _, _, _, _ string, _ *int, _ *bool) (*SMSConfigServiceDataResult, error) {
-			return &SMSConfigServiceDataResult{SMSConfigUUID: uuid.New(), Provider: "twilio"}, nil
+		updateFn: func(_ int64, provider, _, authToken, _, _ string, _ *int, _ *bool) (*SMSConfigServiceDataResult, error) {
+			assert.Equal(t, "twilio", provider)
+			assert.Equal(t, "tok-secret", authToken)
+			return &SMSConfigServiceDataResult{SMSConfigUUID: id, Provider: "twilio", AccountSID: "AC1", FromNumber: "+15005550006",
+				Status: "active", CreatedAt: at, UpdatedAt: at}, nil
 		},
 	}
 	h := NewSMSConfigHandler(svc)
-	body := map[string]any{"provider": "twilio"}
+	body := map[string]any{"provider": "twilio", "auth_token": "tok-secret"}
 	w := httptest.NewRecorder()
 	h.Update(w, withTenant(jsonReq(t, http.MethodPut, "/sms-config", body)))
-	assert.Equal(t, http.StatusOK, w.Code)
+	// TST-027 case 7: the whole envelope, and the auth token is never echoed.
+	// allowed_providers depends on APP_ENV, so it is taken from the response.
+	var env struct {
+		Data struct {
+			AllowedProviders []string `json:"allowed_providers"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &env))
+	resptest.AssertEnvelope(t, w, http.StatusOK, map[string]any{
+		"sms_config_id": id.String(), "provider": "twilio", "account_sid": "AC1", "from_number": "+15005550006",
+		"sender_id": "", "test_mode": false, "daily_send_limit": 0, "status": "active",
+		"allowed_providers": env.Data.AllowedProviders,
+		"created_at":        "2026-01-02T03:04:05Z", "updated_at": "2026-01-02T03:04:05Z",
+	})
+	assert.NotContains(t, w.Body.String(), "tok-secret")
 }

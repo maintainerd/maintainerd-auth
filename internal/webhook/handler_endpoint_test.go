@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/response/resptest"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -194,16 +195,27 @@ func TestWebhookEndpointHandler_Create_ServiceError(t *testing.T) {
 }
 
 func TestWebhookEndpointHandler_Create_Success(t *testing.T) {
+	created := webhookResult()
+	created.SigningSecret = "whsec-shown-once"
+	created.CreatedAt = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	created.UpdatedAt = created.CreatedAt
 	svc := &mockWebhookEndpointService{
 		createFn: func(_ int64, _ string, _ bool, _, _ *int, _, _ string) (*WebhookEndpointServiceDataResult, error) {
-			return webhookResult(), nil
+			return created, nil
 		},
 	}
 	h := NewWebhookEndpointHandler(svc)
 	body := map[string]any{"url": "https://example.com/hook", "subscribe_all": true}
 	w := httptest.NewRecorder()
 	h.Create(w, withTenant(jsonReq(t, http.MethodPost, "/webhook-endpoints", body)))
-	assert.Equal(t, http.StatusCreated, w.Code)
+	// TST-027 case 7: the whole envelope. The signing secret is returned on
+	// create; the internal tenant id never is.
+	resptest.AssertEnvelope(t, w, http.StatusCreated, map[string]any{
+		"webhook_endpoint_id": created.WebhookEndpointUUID.String(), "url": "https://example.com/hook",
+		"signing_secret": "whsec-shown-once", "subscribe_all": true, "max_retries": 3, "timeout_seconds": 30,
+		"status": "active", "description": "", "last_triggered_at": nil,
+		"created_at": "2026-01-02T03:04:05Z", "updated_at": "2026-01-02T03:04:05Z",
+	})
 }
 
 func TestWebhookEndpointHandler_Create_WithExplicitStatus(t *testing.T) {

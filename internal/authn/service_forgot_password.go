@@ -42,6 +42,10 @@ var (
 	forgotPasswordDispatch = func(fn func()) { go fn() }
 	// forgotPasswordMinDuration is the floor every response is padded to.
 	forgotPasswordMinDuration = 250 * time.Millisecond
+	// forgotPasswordSince and forgotPasswordSleep are the clock of the floor;
+	// tests replace them so the floor is asserted as awaited, not measured.
+	forgotPasswordSince = time.Since
+	forgotPasswordSleep = time.Sleep
 )
 
 type forgotPasswordService struct {
@@ -203,8 +207,8 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 // padToMinDuration blocks until forgotPasswordMinDuration has elapsed since
 // start. A no-op once the work already took longer.
 func padToMinDuration(start time.Time) {
-	if remaining := forgotPasswordMinDuration - time.Since(start); remaining > 0 {
-		time.Sleep(remaining)
+	if remaining := forgotPasswordMinDuration - forgotPasswordSince(start); remaining > 0 {
+		forgotPasswordSleep(remaining)
 	}
 }
 

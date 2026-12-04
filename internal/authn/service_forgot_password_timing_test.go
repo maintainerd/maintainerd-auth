@@ -63,15 +63,25 @@ func TestForgotPasswordService_SendPasswordResetEmail_TimingDoesNotRevealExisten
 	withRealForgotPasswordDispatch(t)
 	withForgotPasswordFloor(t, 200*time.Millisecond)
 
-	// A deliberately slow SMTP round trip: the exact term that used to dominate
-	// the known-address path.
-	const smtpDelay = 2 * time.Second
-	var wg sync.WaitGroup
+	// The floor's clock is faked (TST-027 case 2): every request "took" 30 ms of
+	// work, so each path must sleep exactly the rest of the floor. No wall time
+	// is measured, so the test cannot flake under -race or a busy runner.
+	const worked = 30 * time.Millisecond
+	var mu sync.Mutex
+	var slept []time.Duration
+	origSince, origSleep := forgotPasswordSince, forgotPasswordSleep
+	t.Cleanup(func() { forgotPasswordSince, forgotPasswordSleep = origSince, origSleep })
+	forgotPasswordSince = func(time.Time) time.Duration { return worked }
+	forgotPasswordSleep = func(d time.Duration) { mu.Lock(); slept = append(slept, d); mu.Unlock() }
+
+	// SMTP blocks until released: the known-address path must answer while the
+	// send is still in flight (blocking on it was the enumeration oracle).
+	release, sent := make(chan struct{}), make(chan struct{})
 	origSendEmail := email.SendEmail
 	t.Cleanup(func() { email.SendEmail = origSendEmail })
 	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error {
-		defer wg.Done()
-		time.Sleep(smtpDelay)
+		<-release
+		close(sent)
 		return nil
 	}
 
@@ -91,30 +101,36 @@ func TestForgotPasswordService_SendPasswordResetEmail_TimingDoesNotRevealExisten
 		)
 	}
 
-	missStart := time.Now()
 	_, err := newService(t, nil).SendPasswordResetEmail(context.Background(), "nobody@example.com", nil, nil, true)
 	require.NoError(t, err)
-	missElapsed := time.Since(missStart)
+	assert.Equal(t, []time.Duration{forgotPasswordMinDuration - worked}, slept,
+		"the unknown-address path is padded to the floor, not returned early")
 
-	wg.Add(1)
+	slept = nil
 	hit := &User{UserID: 1, UserUUID: uuid.New(), Email: "user@example.com", Status: shared.StatusActive}
-	hitStart := time.Now()
-	_, err = newService(t, hit).SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
-	require.NoError(t, err)
-	hitElapsed := time.Since(hitStart)
-	wg.Wait() // let the detached send finish before the SendEmail stub is restored
-
-	assert.Less(t, hitElapsed, smtpDelay,
-		"the known-address path must not block on SMTP — that delay is the enumeration oracle")
-	assert.GreaterOrEqual(t, missElapsed, forgotPasswordMinDuration,
-		"the unknown-address path must be padded to the same floor, not returned early")
-
-	skew := hitElapsed - missElapsed
-	if skew < 0 {
-		skew = -skew
+	answered := make(chan error, 1)
+	go func() {
+		_, err := newService(t, hit).SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
+		answered <- err
+	}()
+	select {
+	case err := <-answered:
+		require.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("the known-address path blocked on SMTP: that delay is the enumeration oracle")
 	}
-	assert.Less(t, skew, 150*time.Millisecond,
-		"the two paths must not be separable by response time (miss=%v hit=%v)", missElapsed, hitElapsed)
+	select {
+	case <-sent:
+		t.Fatal("the response must not wait for the send")
+	default:
+	}
+	mu.Lock()
+	assert.Equal(t, []time.Duration{forgotPasswordMinDuration - worked}, slept,
+		"the known-address path is padded to the same floor: the two paths are not separable by time")
+	mu.Unlock()
+	close(release)
+	<-sent // let the detached send finish before the SendEmail stub is restored
 }
 
 // Delivery failures are logged, never surfaced — moving the send off the request

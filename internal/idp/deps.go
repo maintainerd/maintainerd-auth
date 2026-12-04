@@ -211,40 +211,40 @@ type UserRepository interface {
 	WithTx(tx *gorm.DB) UserRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
 	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
-	FindByEmailAndTenantID(email string, tenantID int64) (*User, error)
+	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
 	// FindByUsernameAndTenantID returns the user holding username in the
 	// tenant, or nil.
-	FindByUsernameAndTenantID(username string, tenantID int64) (*User, error)
+	FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*User, error)
 }
 
 type UserIdentityRepository interface {
 	BaseRepositoryMethods[UserIdentity]
 	DeleteByID(ctx context.Context, id any) error
 	WithTx(tx *gorm.DB) UserIdentityRepository
-	FindByUserID(userID int64) ([]UserIdentity, error)
+	FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error)
 	// FindByIdentityProviderAndSub resolves an external identity by the
 	// configured IdP that issued it. `sub` is unique only per issuer (OIDC Core
 	// §2), so the IdP id — never the vendor slug, which two IdPs (or an IdP and
 	// the built-in identities) can share — is part of the lookup key. tenantID
 	// lets the (tenant_id, sub) unique index serve the query.
-	FindByIdentityProviderAndSub(tenantID, identityProviderID int64, sub string) (*UserIdentity, error)
+	FindByIdentityProviderAndSub(ctx context.Context, tenantID, identityProviderID int64, sub string) (*UserIdentity, error)
 	// FindByTenantAndSub resolves the owner of a subject within a tenant. This is
 	// the uniqueness key (migration 030), so it answers "is this sub taken, and
 	// by whom" across every provider — which a provider-scoped lookup cannot.
-	FindByTenantAndSub(tenantID int64, sub string) (*UserIdentity, error)
-	FindByUserIDAndProvider(userID int64, provider string) (*UserIdentity, error)
+	FindByTenantAndSub(ctx context.Context, tenantID int64, sub string) (*UserIdentity, error)
+	FindByUserIDAndProvider(ctx context.Context, userID int64, provider string) (*UserIdentity, error)
 	// FindByUserIDAndIdentityProviderID resolves the user's identity that belongs
 	// to a specific configured IdP. Unlike FindByUserIDAndProvider it is
 	// unambiguous when a user holds two identities with the same provider slug
 	// (e.g. the built-in system "maintainerd" and an external federated
 	// "maintainerd"), which differ only by identity_provider_id / sub.
-	FindByUserIDAndIdentityProviderID(userID int64, idpID int64) (*UserIdentity, error)
+	FindByUserIDAndIdentityProviderID(ctx context.Context, userID int64, idpID int64) (*UserIdentity, error)
 	// FindByUserIDAndClientReachable is the identity whose `sub` the user carries
 	// at this client — the same lookup every OAuth grant and password login uses,
 	// so a federated login yields the same `sub` (IDP-014). Nil when none.
-	FindByUserIDAndClientReachable(userID, clientID int64) (*UserIdentity, error)
-	CreateByTenantProviderSubIfAbsent(identity *UserIdentity) (*UserIdentity, bool, error)
-	DeleteByUserID(userID int64) error
+	FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*UserIdentity, error)
+	CreateByTenantProviderSubIfAbsent(ctx context.Context, identity *UserIdentity) (*UserIdentity, bool, error)
+	DeleteByUserID(ctx context.Context, userID int64) error
 }
 
 // TokenAudienceResolver is the OAuth token endpoint's audience and permissions
@@ -270,31 +270,31 @@ type ClientRepository interface {
 	WithTx(tx *gorm.DB) ClientRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Client, error)
 	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
-	FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error)
+	FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*Client, error)
 	// FindTokenExchangeGrant reports whether the client may exchange the
 	// provider's tokens at /federation/token, and how it authenticates (IDP-015).
 	// nil when the client is not connected to the provider.
-	FindTokenExchangeGrant(clientID, identityProviderIdentifier string) (*TokenExchangeGrant, error)
+	FindTokenExchangeGrant(ctx context.Context, clientID, identityProviderIdentifier string) (*TokenExchangeGrant, error)
 	// FindRedirectURIs returns the client's registered URIs (redirect + others)
 	// so SAML flows can validate a requested redirect_uri against them using the
 	// same matcher the OIDC broker uses.
-	FindRedirectURIs(clientID int64) ([]ClientURI, error)
+	FindRedirectURIs(ctx context.Context, clientID int64) ([]ClientURI, error)
 }
 
 type UserRoleRepository interface {
 	BaseRepositoryMethods[UserRole]
 	WithTx(tx *gorm.DB) UserRoleRepository
-	FindByUserID(userID int64) ([]UserRole, error)
-	FindByUserIDAndRoleID(userID, roleID int64) (*UserRole, error)
-	DeleteByUserIDAndRoleID(userID, roleID int64) error
+	FindByUserID(ctx context.Context, userID int64) ([]UserRole, error)
+	FindByUserIDAndRoleID(ctx context.Context, userID, roleID int64) (*UserRole, error)
+	DeleteByUserIDAndRoleID(ctx context.Context, userID, roleID int64) error
 }
 
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
 	WithTx(tx *gorm.DB) RoleRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
-	FindByNameAndTenantID(name string, tenantID int64) (*Role, error)
-	FindPaginated(filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
+	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error)
+	FindPaginated(ctx context.Context, filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
 }
 
 // RegistrationFlowInviteCounter answers "is this registration flow still in use

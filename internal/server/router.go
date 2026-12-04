@@ -429,7 +429,7 @@ func (a *ipRestrictionAdapter) GetActiveIPRestrictions(ctx context.Context, tena
 func buildMultiIssuerMiddleware(app *Application) func(http.Handler) http.Handler {
 	return securityMiddleware.MultiIssuerAuthMiddleware(
 		func(issuer string, audiences []string) ([]securityMiddleware.FederatedIDPRecord, error) {
-			idps, err := app.IDPRepo.FindFederatedByIssuerAndAudiences(issuer, audiences)
+			idps, err := app.IDPRepo.FindFederatedByIssuerAndAudiences(context.TODO(), issuer, audiences)
 			if err != nil {
 				return nil, err
 			}
@@ -447,7 +447,7 @@ func buildMultiIssuerMiddleware(app *Application) func(http.Handler) http.Handle
 			return out, nil
 		},
 		func(idpID int64) ([]securityMiddleware.FederatedAudienceRecord, error) {
-			audiences, err := app.IDPAllowedAudienceRepo.FindByProviderID(idpID)
+			audiences, err := app.IDPAllowedAudienceRepo.FindByProviderID(context.TODO(), idpID)
 			if err != nil {
 				return nil, err
 			}

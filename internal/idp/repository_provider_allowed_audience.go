@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -11,8 +12,8 @@ import (
 
 type IdentityProviderAllowedAudienceRepository interface {
 	WithTx(tx *gorm.DB) IdentityProviderAllowedAudienceRepository
-	FindByProviderID(idpID int64) ([]IdentityProviderAllowedAudience, error)
-	ReplaceForProvider(tenantID, idpID int64, audiences []string) error
+	FindByProviderID(ctx context.Context, idpID int64) ([]IdentityProviderAllowedAudience, error)
+	ReplaceForProvider(ctx context.Context, tenantID, idpID int64, audiences []string) error
 }
 
 type identityProviderAllowedAudienceRepository struct {
@@ -27,16 +28,16 @@ func (r *identityProviderAllowedAudienceRepository) WithTx(tx *gorm.DB) Identity
 	return &identityProviderAllowedAudienceRepository{db: tx}
 }
 
-func (r *identityProviderAllowedAudienceRepository) FindByProviderID(idpID int64) ([]IdentityProviderAllowedAudience, error) {
+func (r *identityProviderAllowedAudienceRepository) FindByProviderID(ctx context.Context, idpID int64) ([]IdentityProviderAllowedAudience, error) {
 	var audiences []IdentityProviderAllowedAudience
-	err := r.db.
+	err := r.db.WithContext(ctx).
 		Where("identity_provider_id = ? AND deleted_at IS NULL", idpID).
 		Find(&audiences).Error
 	return audiences, err
 }
 
-func (r *identityProviderAllowedAudienceRepository) ReplaceForProvider(tenantID, idpID int64, audiences []string) error {
-	if err := r.db.Unscoped().
+func (r *identityProviderAllowedAudienceRepository) ReplaceForProvider(ctx context.Context, tenantID, idpID int64, audiences []string) error {
+	if err := r.db.WithContext(ctx).Unscoped().
 		Where("identity_provider_id = ?", idpID).
 		Delete(&IdentityProviderAllowedAudience{}).Error; err != nil {
 		return err
@@ -72,7 +73,7 @@ func (r *identityProviderAllowedAudienceRepository) ReplaceForProvider(tenantID,
 		auds[i] = row.Audience
 	}
 	var taken []string
-	if err := r.db.Raw(`SELECT a.audience FROM identity_provider_allowed_audiences a
+	if err := r.db.WithContext(ctx).Raw(`SELECT a.audience FROM identity_provider_allowed_audiences a
 		JOIN identity_providers p ON p.identity_provider_id = a.identity_provider_id AND p.deleted_at IS NULL
 		JOIN identity_providers me ON me.identity_provider_id = ? AND me.issuer = p.issuer
 		WHERE a.identity_provider_id <> ? AND a.deleted_at IS NULL AND a.audience IN ?
@@ -82,5 +83,5 @@ func (r *identityProviderAllowedAudienceRepository) ReplaceForProvider(tenantID,
 	if len(taken) > 0 {
 		return apperror.NewConflict(fmt.Sprintf("audience %q is already allowed for this issuer by another identity provider", taken[0]))
 	}
-	return r.db.Create(&rows).Error
+	return r.db.WithContext(ctx).Create(&rows).Error
 }

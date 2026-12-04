@@ -76,7 +76,7 @@ func (s *federationService) StartIdentityLink(
 		return nil, apperror.NewInternal("identity link store not configured", nil)
 	}
 
-	idp, err := s.idpRepo.FindByIdentifier(providerIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}

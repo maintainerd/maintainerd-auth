@@ -38,6 +38,6 @@ func TestIdentityProviderRepository_LockByUUID(t *testing.T) {
 	id := uuid.New()
 	mock.ExpectExec(regexp.QuoteMeta("SELECT 1 FROM identity_providers WHERE identity_provider_uuid = $1 FOR UPDATE")).
 		WithArgs(id).WillReturnResult(sqlmock.NewResult(0, 1))
-	require.NoError(t, NewIdentityProviderRepository(gormDB).LockByUUID(id))
+	require.NoError(t, NewIdentityProviderRepository(gormDB).LockByUUID(context.Background(), id))
 	require.NoError(t, mock.ExpectationsWereMet())
 }

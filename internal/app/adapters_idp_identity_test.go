@@ -3,6 +3,7 @@
 package app
 
 import (
+	"context"
 	"regexp"
 	"testing"
 
@@ -57,7 +58,7 @@ func TestCreateByTenantProviderSubIfAbsentTargetsTheRealUniqueIndex(t *testing.T
 	mock.ExpectCommit()
 
 	repo := newIdpUserIdentityRepo(db)
-	_, created, err := repo.CreateByTenantProviderSubIfAbsent(&idp.UserIdentity{
+	_, created, err := repo.CreateByTenantProviderSubIfAbsent(context.Background(), &idp.UserIdentity{
 		TenantID:           1,
 		UserID:             7,
 		IdentityProviderID: 3,
@@ -99,7 +100,7 @@ func TestCreateByTenantProviderSubIfAbsentResolvesOwnerAcrossProviders(t *testin
 			AddRow(int64(9), ownerUUID, int64(1), int64(42), int64(8), "okta", "sub-123"))
 
 	repo := newIdpUserIdentityRepo(db)
-	existing, created, err := repo.CreateByTenantProviderSubIfAbsent(&idp.UserIdentity{
+	existing, created, err := repo.CreateByTenantProviderSubIfAbsent(context.Background(), &idp.UserIdentity{
 		TenantID:           1,
 		UserID:             7,
 		IdentityProviderID: 3,

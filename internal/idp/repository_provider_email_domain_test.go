@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ func TestIdentityProviderEmailDomainRepository_WithTx(t *testing.T) {
 		WithArgs(int64(9)).
 		WillReturnRows(sqlmock.NewRows([]string{"identity_provider_email_domain_id"}))
 	repo := NewIdentityProviderEmailDomainRepository(gdb).WithTx(gdb)
-	_, err := repo.FindByProviderID(9)
+	_, err := repo.FindByProviderID(context.Background(), 9)
 	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
@@ -31,7 +32,7 @@ func TestIdentityProviderEmailDomainRepository_FindByTenantAndDomain(t *testing.
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_email_domain_id", "tenant_id", "identity_provider_id", "domain", "created_at"}).
 				AddRow(int64(5), int64(1), int64(9), "example.com", now))
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
-		result, err := repo.FindByTenantAndDomain(1, "Example.com")
+		result, err := repo.FindByTenantAndDomain(context.Background(), 1, "Example.com")
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, int64(9), result.IdentityProviderID)
@@ -44,7 +45,7 @@ func TestIdentityProviderEmailDomainRepository_FindByTenantAndDomain(t *testing.
 			WithArgs("missing.com", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"identity_provider_email_domain_id"}))
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
-		result, err := repo.FindByTenantAndDomain(1, "missing.com")
+		result, err := repo.FindByTenantAndDomain(context.Background(), 1, "missing.com")
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -56,7 +57,7 @@ func TestIdentityProviderEmailDomainRepository_FindByTenantAndDomain(t *testing.
 			WithArgs("example.com", int64(1), 1).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
-		result, err := repo.FindByTenantAndDomain(1, "example.com")
+		result, err := repo.FindByTenantAndDomain(context.Background(), 1, "example.com")
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -74,7 +75,7 @@ func TestIdentityProviderEmailDomainRepository_FindByProviderID(t *testing.T) {
 				AddRow(int64(5), int64(1), int64(9), "example.com", now).
 				AddRow(int64(6), int64(1), int64(9), "foo.com", now))
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
-		result, err := repo.FindByProviderID(9)
+		result, err := repo.FindByProviderID(context.Background(), 9)
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -86,7 +87,7 @@ func TestIdentityProviderEmailDomainRepository_FindByProviderID(t *testing.T) {
 			WithArgs(int64(9)).
 			WillReturnError(errors.New("db error"))
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
-		_, err := repo.FindByProviderID(9)
+		_, err := repo.FindByProviderID(context.Background(), 9)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -108,7 +109,7 @@ func TestIdentityProviderEmailDomainRepository_ReplaceForProvider(t *testing.T) 
 		mock.ExpectCommit()
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
 		// Duplicates / case / whitespace are normalized to two rows.
-		err := repo.ReplaceForProvider(1, 9, []string{"Example.com", " example.com ", "foo.com", ""})
+		err := repo.ReplaceForProvider(context.Background(), 1, 9, []string{"Example.com", " example.com ", "foo.com", ""})
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -121,7 +122,7 @@ func TestIdentityProviderEmailDomainRepository_ReplaceForProvider(t *testing.T) 
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
-		err := repo.ReplaceForProvider(1, 9, nil)
+		err := repo.ReplaceForProvider(context.Background(), 1, 9, nil)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -134,7 +135,7 @@ func TestIdentityProviderEmailDomainRepository_ReplaceForProvider(t *testing.T) 
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 		repo := NewIdentityProviderEmailDomainRepository(gdb)
-		err := repo.ReplaceForProvider(1, 9, []string{"example.com"})
+		err := repo.ReplaceForProvider(context.Background(), 1, 9, []string{"example.com"})
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

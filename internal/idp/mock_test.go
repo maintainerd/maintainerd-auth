@@ -191,13 +191,13 @@ func (m *mockIdentityProviderRepo) FindByUUID(_ context.Context, id any, p ...st
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) LockByUUID(id any) error {
+func (m *mockIdentityProviderRepo) LockByUUID(_ context.Context, id any) error {
 	if m.lockByUUIDFn != nil {
 		return m.lockByUUIDFn(id)
 	}
 	return nil
 }
-func (m *mockIdentityProviderRepo) FindByUUIDSafe(id any, p ...string) (*IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindByUUIDSafe(_ context.Context, id any, p ...string) (*IdentityProvider, error) {
 	if m.findByUUIDSafeFn != nil {
 		return m.findByUUIDSafeFn(id, p...)
 	}
@@ -232,46 +232,46 @@ func (m *mockIdentityProviderRepo) DeleteByUUID(_ context.Context, id any) error
 	}
 	return nil
 }
-func (m *mockIdentityProviderRepo) FindByName(name string, tenantID int64) (*IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindByName(_ context.Context, name string, tenantID int64) (*IdentityProvider, error) {
 	if m.findByNameFn != nil {
 		return m.findByNameFn(name, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) FindByIdentifier(identifier string) (*IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindByIdentifier(_ context.Context, identifier string) (*IdentityProvider, error) {
 	if m.findByIdentifierFn != nil {
 		return m.findByIdentifierFn(identifier)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) FindFederatedByIssuerAndAudiences(string, []string) ([]IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindFederatedByIssuerAndAudiences(context.Context, string, []string) ([]IdentityProvider, error) {
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) FindDefaultByTenantID(tenantID int64) (*IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindDefaultByTenantID(_ context.Context, tenantID int64) (*IdentityProvider, error) {
 	if m.findDefaultByTenantIDFn != nil {
 		return m.findDefaultByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) FindSystemByTenantID(tenantID int64) (*IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindSystemByTenantID(_ context.Context, tenantID int64) (*IdentityProvider, error) {
 	if m.findSystemByTenantIDFn != nil {
 		return m.findSystemByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) FindByTenantAndProvider(tenantID int64, provider string) (*IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindByTenantAndProvider(_ context.Context, tenantID int64, provider string) (*IdentityProvider, error) {
 	if m.findByTenantAndProviderFn != nil {
 		return m.findByTenantAndProviderFn(tenantID, provider)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) FindAllByTenantID(tenantID int64) ([]IdentityProvider, error) {
+func (m *mockIdentityProviderRepo) FindAllByTenantID(_ context.Context, tenantID int64) ([]IdentityProvider, error) {
 	if m.findAllByTenantIDFn != nil {
 		return m.findAllByTenantIDFn(tenantID)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderRepo) FindPaginated(f IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error) {
+func (m *mockIdentityProviderRepo) FindPaginated(_ context.Context, f IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}
@@ -287,19 +287,19 @@ type mockIdentityProviderEmailDomainRepo struct {
 func (m *mockIdentityProviderEmailDomainRepo) WithTx(_ *gorm.DB) IdentityProviderEmailDomainRepository {
 	return m
 }
-func (m *mockIdentityProviderEmailDomainRepo) FindByTenantAndDomain(tenantID int64, domain string) (*IdentityProviderEmailDomain, error) {
+func (m *mockIdentityProviderEmailDomainRepo) FindByTenantAndDomain(_ context.Context, tenantID int64, domain string) (*IdentityProviderEmailDomain, error) {
 	if m.findByTenantAndDomainFn != nil {
 		return m.findByTenantAndDomainFn(tenantID, domain)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderEmailDomainRepo) FindByProviderID(idpID int64) ([]IdentityProviderEmailDomain, error) {
+func (m *mockIdentityProviderEmailDomainRepo) FindByProviderID(_ context.Context, idpID int64) ([]IdentityProviderEmailDomain, error) {
 	if m.findByProviderIDFn != nil {
 		return m.findByProviderIDFn(idpID)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderEmailDomainRepo) ReplaceForProvider(tenantID, idpID int64, domains []string) error {
+func (m *mockIdentityProviderEmailDomainRepo) ReplaceForProvider(_ context.Context, tenantID, idpID int64, domains []string) error {
 	if m.replaceForProviderFn != nil {
 		return m.replaceForProviderFn(tenantID, idpID, domains)
 	}
@@ -314,13 +314,13 @@ type mockIdentityProviderAllowedAudienceRepo struct {
 func (m *mockIdentityProviderAllowedAudienceRepo) WithTx(_ *gorm.DB) IdentityProviderAllowedAudienceRepository {
 	return m
 }
-func (m *mockIdentityProviderAllowedAudienceRepo) FindByProviderID(idpID int64) ([]IdentityProviderAllowedAudience, error) {
+func (m *mockIdentityProviderAllowedAudienceRepo) FindByProviderID(_ context.Context, idpID int64) ([]IdentityProviderAllowedAudience, error) {
 	if m.findByProviderIDFn != nil {
 		return m.findByProviderIDFn(idpID)
 	}
 	return nil, nil
 }
-func (m *mockIdentityProviderAllowedAudienceRepo) ReplaceForProvider(tenantID, idpID int64, audiences []string) error {
+func (m *mockIdentityProviderAllowedAudienceRepo) ReplaceForProvider(_ context.Context, tenantID, idpID int64, audiences []string) error {
 	if m.replaceForProviderFn != nil {
 		return m.replaceForProviderFn(tenantID, idpID, audiences)
 	}
@@ -372,13 +372,13 @@ func (m *mockRegistrationFlowRepo) DeleteByUUID(_ context.Context, id any) error
 	}
 	return nil
 }
-func (m *mockRegistrationFlowRepo) FindPaginated(f RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error) {
+func (m *mockRegistrationFlowRepo) FindPaginated(_ context.Context, f RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}
 	return &PaginationResult[RegistrationFlow]{}, nil
 }
-func (m *mockRegistrationFlowRepo) FindByUUIDAndTenantID(id uuid.UUID, tenantID int64, p ...string) (*RegistrationFlow, error) {
+func (m *mockRegistrationFlowRepo) FindByUUIDAndTenantID(_ context.Context, id uuid.UUID, tenantID int64, p ...string) (*RegistrationFlow, error) {
 	if m.findByUUIDAndTenantIDFn != nil {
 		return m.findByUUIDAndTenantIDFn(id, tenantID, p...)
 	}
@@ -390,13 +390,13 @@ func (m *mockRegistrationFlowRepo) FindByID(_ context.Context, id any, p ...stri
 	}
 	return nil, nil
 }
-func (m *mockRegistrationFlowRepo) FindByNameAndClientTenant(name string, clientID, tenantID int64) (*RegistrationFlow, error) {
+func (m *mockRegistrationFlowRepo) FindByNameAndClientTenant(_ context.Context, name string, clientID, tenantID int64) (*RegistrationFlow, error) {
 	if m.findByNameAndClientTenantFn != nil {
 		return m.findByNameAndClientTenantFn(name, clientID, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockRegistrationFlowRepo) FindByNameAndTenantID(name string, tenantID int64) (*RegistrationFlow, error) {
+func (m *mockRegistrationFlowRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*RegistrationFlow, error) {
 	if m.findByNameAndTenantIDFn != nil {
 		return m.findByNameAndTenantIDFn(name, tenantID)
 	}
@@ -420,31 +420,31 @@ func (m *mockRegistrationFlowRoleRepo) Create(_ context.Context, e *Registration
 	}
 	return e, nil
 }
-func (m *mockRegistrationFlowRoleRepo) FindByRegistrationFlowID(registrationFlowID int64) ([]RegistrationFlowRole, error) {
+func (m *mockRegistrationFlowRoleRepo) FindByRegistrationFlowID(_ context.Context, registrationFlowID int64) ([]RegistrationFlowRole, error) {
 	if m.findByRegistrationFlowIDFn != nil {
 		return m.findByRegistrationFlowIDFn(registrationFlowID)
 	}
 	return nil, nil
 }
-func (m *mockRegistrationFlowRoleRepo) FindByRegistrationFlowIDPaginated(registrationFlowID int64, page, limit int) (*PaginationResult[RegistrationFlowRole], error) {
+func (m *mockRegistrationFlowRoleRepo) FindByRegistrationFlowIDPaginated(_ context.Context, registrationFlowID int64, page, limit int) (*PaginationResult[RegistrationFlowRole], error) {
 	if m.findByRegistrationFlowIDPaginatedFn != nil {
 		return m.findByRegistrationFlowIDPaginatedFn(registrationFlowID, page, limit)
 	}
 	return &PaginationResult[RegistrationFlowRole]{}, nil
 }
-func (m *mockRegistrationFlowRoleRepo) DeleteByRegistrationFlowIDAndRoleID(registrationFlowID, roleID int64) error {
+func (m *mockRegistrationFlowRoleRepo) DeleteByRegistrationFlowIDAndRoleID(_ context.Context, registrationFlowID, roleID int64) error {
 	if m.deleteByRegistrationFlowIDAndRoleIDFn != nil {
 		return m.deleteByRegistrationFlowIDAndRoleIDFn(registrationFlowID, roleID)
 	}
 	return nil
 }
-func (m *mockRegistrationFlowRoleRepo) DeleteByRegistrationFlowID(registrationFlowID int64) error {
+func (m *mockRegistrationFlowRoleRepo) DeleteByRegistrationFlowID(_ context.Context, registrationFlowID int64) error {
 	if m.deleteByRegistrationFlowIDFn != nil {
 		return m.deleteByRegistrationFlowIDFn(registrationFlowID)
 	}
 	return nil
 }
-func (m *mockRegistrationFlowRoleRepo) FindByRegistrationFlowIDAndRoleID(registrationFlowID, roleID int64) (*RegistrationFlowRole, error) {
+func (m *mockRegistrationFlowRoleRepo) FindByRegistrationFlowIDAndRoleID(_ context.Context, registrationFlowID, roleID int64) (*RegistrationFlowRole, error) {
 	if m.findByRegistrationFlowIDAndRoleIDFn != nil {
 		return m.findByRegistrationFlowIDAndRoleIDFn(registrationFlowID, roleID)
 	}
@@ -475,7 +475,7 @@ type mockUserRepo struct {
 }
 
 func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
-func (m *mockUserRepo) FindByUsernameAndTenantID(username string, tenantID int64) (*User, error) {
+func (m *mockUserRepo) FindByUsernameAndTenantID(_ context.Context, username string, tenantID int64) (*User, error) {
 	if m.findByUsernameFn != nil {
 		return m.findByUsernameFn(username, tenantID)
 	}
@@ -505,7 +505,7 @@ func (m *mockUserRepo) FindByEmail(email string) (*User, error) {
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*User, error) {
+func (m *mockUserRepo) FindByEmailAndTenantID(_ context.Context, email string, tenantID int64) (*User, error) {
 	if m.findByEmailAndTenantIDFn != nil {
 		return m.findByEmailAndTenantIDFn(email, tenantID)
 	}
@@ -523,7 +523,7 @@ type mockClientRepo struct {
 }
 
 func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
-func (m *mockClientRepo) FindRedirectURIs(clientID int64) ([]ClientURI, error) {
+func (m *mockClientRepo) FindRedirectURIs(_ context.Context, clientID int64) ([]ClientURI, error) {
 	if m.findRedirectURIsFn != nil {
 		return m.findRedirectURIsFn(clientID)
 	}
@@ -544,13 +544,13 @@ func (m *mockClientRepo) FindByID(_ context.Context, id any, p ...string) (*Clie
 
 // FindTokenExchangeGrant defaults to a granted public client, so tests about
 // the rest of the exchange need not set it.
-func (m *mockClientRepo) FindTokenExchangeGrant(clientID, identityProviderIdentifier string) (*TokenExchangeGrant, error) {
+func (m *mockClientRepo) FindTokenExchangeGrant(_ context.Context, clientID, identityProviderIdentifier string) (*TokenExchangeGrant, error) {
 	if m.findTokenExchangeGrantFn != nil {
 		return m.findTokenExchangeGrantFn(clientID, identityProviderIdentifier)
 	}
 	return &TokenExchangeGrant{AllowTokenExchange: true, TokenEndpointAuthMethod: "none"}, nil
 }
-func (m *mockClientRepo) FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error) {
+func (m *mockClientRepo) FindByClientIDAndIdentityProvider(_ context.Context, clientID, identityProviderIdentifier string) (*Client, error) {
 	if m.findByClientIDAndIdentityProviderFn != nil {
 		return m.findByClientIDAndIdentityProviderFn(clientID, identityProviderIdentifier)
 	}
@@ -567,19 +567,19 @@ type mockUserRoleRepo struct {
 }
 
 func (m *mockUserRoleRepo) WithTx(_ *gorm.DB) UserRoleRepository { return m }
-func (m *mockUserRoleRepo) FindByUserID(userID int64) ([]UserRole, error) {
+func (m *mockUserRoleRepo) FindByUserID(_ context.Context, userID int64) ([]UserRole, error) {
 	if m.findByUserIDFn != nil {
 		return m.findByUserIDFn(userID)
 	}
 	return nil, nil
 }
-func (m *mockUserRoleRepo) FindByUserIDAndRoleID(userID, roleID int64) (*UserRole, error) {
+func (m *mockUserRoleRepo) FindByUserIDAndRoleID(_ context.Context, userID, roleID int64) (*UserRole, error) {
 	if m.findByUserIDAndRoleIDFn != nil {
 		return m.findByUserIDAndRoleIDFn(userID, roleID)
 	}
 	return nil, nil
 }
-func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(userID, roleID int64) error {
+func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(_ context.Context, userID, roleID int64) error {
 	if m.deleteByUserIDAndRoleIDFn != nil {
 		return m.deleteByUserIDAndRoleIDFn(userID, roleID)
 	}
@@ -616,13 +616,13 @@ func (m *mockRoleRepo) FindByUUID(_ context.Context, id any, p ...string) (*Role
 	}
 	return nil, nil
 }
-func (m *mockRoleRepo) FindByNameAndTenantID(name string, tenantID int64) (*Role, error) {
+func (m *mockRoleRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Role, error) {
 	if m.findByNameAndTenantIDFn != nil {
 		return m.findByNameAndTenantIDFn(name, tenantID)
 	}
 	return nil, nil
 }
-func (m *mockRoleRepo) FindPaginated(f RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
+func (m *mockRoleRepo) FindPaginated(_ context.Context, f RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}

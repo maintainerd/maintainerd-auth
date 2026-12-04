@@ -46,7 +46,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 		return nil, apperror.NewValidation("provider_identifier, client_id and id_token_hint are required")
 	}
 
-	idp, err := s.idpRepo.FindByIdentifier(in.ProviderIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, in.ProviderIdentifier)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
@@ -118,7 +118,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 // — which pins the hint to the provider's tenant, since client identifiers are
 // global. Another RP holding the user's ID token cannot log them out here.
 func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *IdentityProvider, clientID, idTokenHint string) (*UserIdentity, *User, string, error) {
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(clientID, idp.Identifier)
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, clientID, idp.Identifier)
 	if err != nil || client == nil || client.Identifier == nil || client.TenantID != idp.TenantID {
 		return nil, nil, "", apperror.NewNotFound("client not found for this provider")
 	}
@@ -141,14 +141,14 @@ func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *I
 	// The token's sub is the user's client-reachable identity (IDP-014), not
 	// the NameID: resolve its owner in this tenant, then the identity THIS
 	// provider issued, whose NameID the LogoutRequest names.
-	owner, err := s.userIdentityRepo.FindByTenantAndSub(idp.TenantID, sub)
+	owner, err := s.userIdentityRepo.FindByTenantAndSub(ctx, idp.TenantID, sub)
 	if err != nil {
 		return nil, nil, "", apperror.NewInternal("identity lookup failed", err)
 	}
 	if owner == nil {
 		return nil, nil, "", apperror.NewUnauthorized("no identity for this provider")
 	}
-	identity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(owner.UserID, idp.IdentityProviderID)
+	identity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, owner.UserID, idp.IdentityProviderID)
 	if err != nil {
 		return nil, nil, "", apperror.NewInternal("identity lookup failed", err)
 	}
@@ -183,11 +183,11 @@ func (s *federationService) resolveSAMLPostLogoutRedirect(idp *IdentityProvider,
 		return "", apperror.NewValidation("post_logout_redirect_uri is not allowed: " + err.Error())
 	}
 
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(clientID, idp.Identifier)
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(context.TODO(), clientID, idp.Identifier)
 	if err != nil || client == nil {
 		return "", apperror.NewNotFound("client not found for this provider")
 	}
-	uris, err := s.clientRepo.FindRedirectURIs(client.ClientID)
+	uris, err := s.clientRepo.FindRedirectURIs(context.TODO(), client.ClientID)
 	if err != nil {
 		return "", apperror.NewInternal("logout URI lookup failed", err)
 	}
@@ -249,7 +249,7 @@ func (s *federationService) HandleSAMLSingleLogout(ctx context.Context, r *http.
 	defer span.End()
 	span.SetAttributes(attribute.String("provider_identifier", providerIdentifier))
 
-	idp, err := s.idpRepo.FindByIdentifier(providerIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
@@ -301,7 +301,7 @@ func (s *federationService) handleIDPInitiatedSAMLLogout(
 		return nil, err
 	}
 
-	identity, err := s.userIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, request.NameID)
+	identity, err := s.userIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, request.NameID)
 	if err != nil {
 		return nil, apperror.NewInternal("identity lookup failed", err)
 	}

@@ -29,7 +29,7 @@ func (s *federationService) HandleOIDCBackchannelLogout(ctx context.Context, pro
 	if strings.TrimSpace(logoutToken) == "" {
 		return apperror.NewValidation("logout_token is required")
 	}
-	idp, err := s.idpRepo.FindByIdentifier(providerIdentifier)
+	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil || idp.Status != shared.StatusActive || idp.ProviderType == shared.IDPTypeSAML {
 		return apperror.NewNotFound("identity provider not found")
 	}
@@ -49,7 +49,7 @@ func (s *federationService) HandleOIDCBackchannelLogout(ctx context.Context, pro
 	if sid != "" {
 		query = query.Where("idp_session_id = ?", sid)
 	} else {
-		identity, lookupErr := s.userIdentityRepo.FindByIdentityProviderAndSub(idp.TenantID, idp.IdentityProviderID, sub)
+		identity, lookupErr := s.userIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, sub)
 		if lookupErr != nil {
 			return apperror.NewInternal("identity lookup failed", lookupErr)
 		}

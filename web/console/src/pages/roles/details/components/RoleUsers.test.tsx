@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { screen, waitFor } from "@testing-library/react"
+import { fireEvent, screen } from "@testing-library/react"
 import { renderWithProviders } from "@/test/utils"
 import { RoleUsers } from "./RoleUsers"
 
@@ -91,9 +91,10 @@ describe("RoleUsers", () => {
     expect(screen.getByText("jdoe")).toBeInTheDocument()
   })
 
-  it("navigates to user details on card click", async () => {
-    renderWithProviders(<RoleUsers roleId="r1" />)
+  it("navigates to user details on card click", () => {
     setData({ data: { rows: [makeUser()], total: 1 } })
-    waitFor(() => expect(screen.getByText("John Doe")).toBeInTheDocument())
+    renderWithProviders(<RoleUsers roleId="r1" />)
+    fireEvent.click(screen.getByText("John Doe"))
+    expect(navigateMock).toHaveBeenCalledWith("/users/u1")
   })
 })

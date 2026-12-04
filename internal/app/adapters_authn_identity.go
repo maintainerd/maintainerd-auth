@@ -20,8 +20,8 @@ func (a *authnUserIdentityRepoAdapter) WithTx(tx *gorm.DB) authn.UserIdentityRep
 	return &authnUserIdentityRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnUserIdentityRepoAdapter) Create(e *authn.UserIdentity) (*authn.UserIdentity, error) {
-	r, err := a.repo.Create(context.TODO(), toUserUserIdentity(e))
+func (a *authnUserIdentityRepoAdapter) Create(ctx context.Context, e *authn.UserIdentity) (*authn.UserIdentity, error) {
+	r, err := a.repo.Create(ctx, toUserUserIdentity(e))
 	return toAuthnUserIdentity(r), err
 }
 
@@ -71,26 +71,26 @@ func (a *authnUserIdentityRepoAdapter) Paginate(c map[string]any, page, limit in
 	return &authn.PaginationResult[authn.UserIdentity]{Data: mapAuthnUserIdentities(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnUserIdentityRepoAdapter) FindByUserIDAndClientReachable(userID, clientID int64) (*authn.UserIdentity, error) {
-	r, err := a.repo.FindByUserIDAndClientReachable(context.TODO(), userID, clientID)
+func (a *authnUserIdentityRepoAdapter) FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*authn.UserIdentity, error) {
+	r, err := a.repo.FindByUserIDAndClientReachable(ctx, userID, clientID)
 	return toAuthnUserIdentity(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) FindByUserID(userID int64) ([]authn.UserIdentity, error) {
-	r, err := a.repo.FindByUserID(context.TODO(), userID)
+func (a *authnUserIdentityRepoAdapter) FindByUserID(ctx context.Context, userID int64) ([]authn.UserIdentity, error) {
+	r, err := a.repo.FindByUserID(ctx, userID)
 	return mapAuthnUserIdentities(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) FindByUserIDAndProvider(userID int64, provider string) (*authn.UserIdentity, error) {
-	r, err := a.repo.FindByUserIDAndProvider(context.TODO(), userID, provider)
+func (a *authnUserIdentityRepoAdapter) FindByUserIDAndProvider(ctx context.Context, userID int64, provider string) (*authn.UserIdentity, error) {
+	r, err := a.repo.FindByUserIDAndProvider(ctx, userID, provider)
 	return toAuthnUserIdentity(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) FindByIdentityProviderID(idpID int64) ([]authn.UserIdentity, error) {
-	r, err := a.repo.FindByIdentityProviderID(context.TODO(), idpID)
+func (a *authnUserIdentityRepoAdapter) FindByIdentityProviderID(ctx context.Context, idpID int64) ([]authn.UserIdentity, error) {
+	r, err := a.repo.FindByIdentityProviderID(ctx, idpID)
 	return mapAuthnUserIdentities(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) DeleteByUserID(userID int64) error {
-	return a.repo.DeleteByUserID(context.TODO(), userID)
+func (a *authnUserIdentityRepoAdapter) DeleteByUserID(ctx context.Context, userID int64) error {
+	return a.repo.DeleteByUserID(ctx, userID)
 }

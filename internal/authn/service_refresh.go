@@ -84,7 +84,7 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 	// Resolve the user behind the refresh token. sub is the user-identity sub and
 	// clientIdentifier is the client's identifier — the same pair the token was
 	// minted from.
-	user, err := s.userRepo.FindBySubAndClientID(sub, clientIdentifier)
+	user, err := s.userRepo.FindBySubAndClientID(ctx, sub, clientIdentifier)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "user lookup failed")
@@ -108,7 +108,7 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 	// way to fail. It did: provider_id is a realm value, not an
 	// identity_providers.identifier, so the join matched nothing and refresh
 	// broke permanently after the first rotation.
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(clientIdentifier, "")
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, clientIdentifier, "")
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "client lookup failed")

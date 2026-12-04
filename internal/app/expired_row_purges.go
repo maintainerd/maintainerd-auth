@@ -29,16 +29,18 @@ func expiredRowPurges(r *repos, db *gorm.DB) []database.ExpiredRowPurge {
 			return r.webauthnChallengeRepo.DeleteExpired(ctx)
 		}},
 		{Table: "account_link_requests", Purge: func(ctx context.Context, now time.Time) (int64, error) {
-			return r.accountLinkRequestRepo.ExpireStale(now)
+			return r.accountLinkRequestRepo.ExpireStale(ctx, now)
 		}},
-		{Table: "user_sessions", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return r.userSessionRepo.DeleteExpired() }},
+		{Table: "user_sessions", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return r.userSessionRepo.DeleteExpired(ctx) }},
 		{Table: "user_trusted_devices", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return trustedDevices.DeleteExpired(ctx) }},
-		{Table: "user_lockouts (reset)", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return r.userLockoutRepo.ResetExpiredLockouts() }},
+		{Table: "user_lockouts (reset)", Purge: func(ctx context.Context, _ time.Time) (int64, error) {
+			return r.userLockoutRepo.ResetExpiredLockouts(ctx)
+		}},
 		{Table: "user_lockouts (stale)", Purge: func(ctx context.Context, now time.Time) (int64, error) {
-			return r.userLockoutRepo.DeleteStale(now.Add(-authn.StaleLockoutAge))
+			return r.userLockoutRepo.DeleteStale(ctx, now.Add(-authn.StaleLockoutAge))
 		}},
 		{Table: "account_link_requests", Purge: func(ctx context.Context, now time.Time) (int64, error) {
-			return r.accountLinkRequestRepo.DeleteExpired(now.Add(-authn.ExpiredLinkRequestRetention))
+			return r.accountLinkRequestRepo.DeleteExpired(ctx, now.Add(-authn.ExpiredLinkRequestRetention))
 		}},
 	}
 }

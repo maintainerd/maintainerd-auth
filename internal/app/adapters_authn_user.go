@@ -21,8 +21,8 @@ func (a *authnUserRepoAdapter) WithTx(tx *gorm.DB) authn.UserRepository {
 	return &authnUserRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnUserRepoAdapter) Create(e *authn.User) (*authn.User, error) {
-	r, err := a.repo.Create(context.TODO(), toUserUser(e))
+func (a *authnUserRepoAdapter) Create(ctx context.Context, e *authn.User) (*authn.User, error) {
+	r, err := a.repo.Create(ctx, toUserUser(e))
 	return toAuthnUser(r), err
 }
 
@@ -31,8 +31,8 @@ func (a *authnUserRepoAdapter) FindAll(p ...string) ([]authn.User, error) {
 	return mapAuthnUsers(r), err
 }
 
-func (a *authnUserRepoAdapter) FindByUUID(id any, p ...string) (*authn.User, error) {
-	r, err := a.repo.FindByUUID(context.TODO(), id, p...)
+func (a *authnUserRepoAdapter) FindByUUID(ctx context.Context, id any, p ...string) (*authn.User, error) {
+	r, err := a.repo.FindByUUID(ctx, id, p...)
 	return toAuthnUser(r), err
 }
 
@@ -41,8 +41,8 @@ func (a *authnUserRepoAdapter) FindByUUIDs(ids []string, p ...string) ([]authn.U
 	return mapAuthnUsers(r), err
 }
 
-func (a *authnUserRepoAdapter) FindByID(id any, p ...string) (*authn.User, error) {
-	r, err := a.repo.FindByID(context.TODO(), id, p...)
+func (a *authnUserRepoAdapter) FindByID(ctx context.Context, id any, p ...string) (*authn.User, error) {
+	r, err := a.repo.FindByID(ctx, id, p...)
 	return toAuthnUser(r), err
 }
 
@@ -51,8 +51,8 @@ func (a *authnUserRepoAdapter) UpdateByUUID(id, data any) (*authn.User, error) {
 	return toAuthnUser(r), err
 }
 
-func (a *authnUserRepoAdapter) UpdateByID(id, data any) (*authn.User, error) {
-	r, err := a.repo.UpdateByID(context.TODO(), id, data)
+func (a *authnUserRepoAdapter) UpdateByID(ctx context.Context, id, data any) (*authn.User, error) {
+	r, err := a.repo.UpdateByID(ctx, id, data)
 	return toAuthnUser(r), err
 }
 
@@ -72,28 +72,28 @@ func (a *authnUserRepoAdapter) Paginate(c map[string]any, page, limit int, p ...
 	return &authn.PaginationResult[authn.User]{Data: mapAuthnUsers(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnUserRepoAdapter) FindByEmailAndTenantID(email string, tenantID int64) (*authn.User, error) {
-	r, err := a.repo.FindByEmailAndTenantID(context.TODO(), email, tenantID)
+func (a *authnUserRepoAdapter) FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*authn.User, error) {
+	r, err := a.repo.FindByEmailAndTenantID(ctx, email, tenantID)
 	return toAuthnUser(r), err
 }
 
-func (a *authnUserRepoAdapter) FindByUsernameAndTenantID(username string, tenantID int64) (*authn.User, error) {
-	r, err := a.repo.FindByUsernameAndTenantID(context.TODO(), username, tenantID)
+func (a *authnUserRepoAdapter) FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*authn.User, error) {
+	r, err := a.repo.FindByUsernameAndTenantID(ctx, username, tenantID)
 	return toAuthnUser(r), err
 }
 
-func (a *authnUserRepoAdapter) FindByPhoneAndTenantID(phone string, tenantID int64) (*authn.User, error) {
-	r, err := a.repo.FindByPhoneAndTenantID(context.TODO(), phone, tenantID)
+func (a *authnUserRepoAdapter) FindByPhoneAndTenantID(ctx context.Context, phone string, tenantID int64) (*authn.User, error) {
+	r, err := a.repo.FindByPhoneAndTenantID(ctx, phone, tenantID)
 	return toAuthnUser(r), err
 }
 
-func (a *authnUserRepoAdapter) FindSuperAdmin() (*authn.User, error) {
-	r, err := a.repo.FindSuperAdmin(context.TODO())
+func (a *authnUserRepoAdapter) FindSuperAdmin(ctx context.Context) (*authn.User, error) {
+	r, err := a.repo.FindSuperAdmin(ctx)
 	return toAuthnUser(r), err
 }
 
-func (a *authnUserRepoAdapter) FindRoles(userID int64) ([]authn.Role, error) {
-	r, err := a.repo.FindRoles(context.TODO(), userID)
+func (a *authnUserRepoAdapter) FindRoles(ctx context.Context, userID int64) ([]authn.Role, error) {
+	r, err := a.repo.FindRoles(ctx, userID)
 	out := make([]authn.Role, len(r))
 	for i := range r {
 		out[i] = authn.Role{
@@ -105,12 +105,12 @@ func (a *authnUserRepoAdapter) FindRoles(userID int64) ([]authn.Role, error) {
 	return out, err
 }
 
-func (a *authnUserRepoAdapter) FindBySubAndClientID(sub, clientID string) (*authn.User, error) {
-	r, err := a.repo.FindBySubAndClientID(context.TODO(), sub, clientID)
+func (a *authnUserRepoAdapter) FindBySubAndClientID(ctx context.Context, sub, clientID string) (*authn.User, error) {
+	r, err := a.repo.FindBySubAndClientID(ctx, sub, clientID)
 	return toAuthnUser(r), err
 }
 
-func (a *authnUserRepoAdapter) FindPaginated(f authn.UserRepositoryGetFilter) (*authn.PaginationResult[authn.User], error) {
+func (a *authnUserRepoAdapter) FindPaginated(ctx context.Context, f authn.UserRepositoryGetFilter) (*authn.PaginationResult[authn.User], error) {
 	uf := user.UserRepositoryGetFilter{Page: f.Page, Limit: f.Limit, SortBy: f.SortBy, SortOrder: f.SortOrder}
 	if f.TenantID > 0 {
 		uf.TenantID = &f.TenantID
@@ -118,29 +118,29 @@ func (a *authnUserRepoAdapter) FindPaginated(f authn.UserRepositoryGetFilter) (*
 	if f.Status != nil {
 		uf.Status = []string{*f.Status}
 	}
-	r, err := a.repo.FindPaginated(context.TODO(), uf)
+	r, err := a.repo.FindPaginated(ctx, uf)
 	if err != nil || r == nil {
 		return nil, err
 	}
 	return &authn.PaginationResult[authn.User]{Data: mapAuthnUsers(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnUserRepoAdapter) SetEmailVerified(id uuid.UUID, v bool) error {
-	return a.repo.SetEmailVerified(context.TODO(), id, v)
+func (a *authnUserRepoAdapter) SetEmailVerified(ctx context.Context, id uuid.UUID, v bool) error {
+	return a.repo.SetEmailVerified(ctx, id, v)
 }
 
-func (a *authnUserRepoAdapter) SetStatus(id uuid.UUID, s string) error {
-	return a.repo.SetStatus(context.TODO(), id, s)
+func (a *authnUserRepoAdapter) SetStatus(ctx context.Context, id uuid.UUID, s string) error {
+	return a.repo.SetStatus(ctx, id, s)
 }
 
-func (a *authnUserRepoAdapter) SetForcePasswordChange(id uuid.UUID, f bool) error {
-	return a.repo.SetForcePasswordChange(context.TODO(), id, f)
+func (a *authnUserRepoAdapter) SetForcePasswordChange(ctx context.Context, id uuid.UUID, f bool) error {
+	return a.repo.SetForcePasswordChange(ctx, id, f)
 }
 
-func (a *authnUserRepoAdapter) UpdateEmail(id uuid.UUID, email string) error {
-	return a.repo.UpdateEmail(context.TODO(), id, email)
+func (a *authnUserRepoAdapter) UpdateEmail(ctx context.Context, id uuid.UUID, email string) error {
+	return a.repo.UpdateEmail(ctx, id, email)
 }
 
-func (a *authnUserRepoAdapter) UpdateUsername(id uuid.UUID, username string) error {
-	return a.repo.UpdateUsername(context.TODO(), id, username)
+func (a *authnUserRepoAdapter) UpdateUsername(ctx context.Context, id uuid.UUID, username string) error {
+	return a.repo.UpdateUsername(ctx, id, username)
 }

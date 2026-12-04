@@ -152,8 +152,8 @@ func boundToBrowser(req *AccountLinkRequest, browserBinding string) bool {
 }
 
 // Describe implements AccountLinkRequestService.
-func (s *accountLinkRequestService) Describe(_ context.Context, token, browserBinding string) (*AccountLinkDescription, error) {
-	req, err := s.repo.FindByToken(token)
+func (s *accountLinkRequestService) Describe(ctx context.Context, token, browserBinding string) (*AccountLinkDescription, error) {
+	req, err := s.repo.FindByToken(ctx, token)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to look up link request", err)
 	}
@@ -178,10 +178,10 @@ func (s *accountLinkRequestService) Describe(_ context.Context, token, browserBi
 
 // Confirm implements AccountLinkRequestService.
 func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserBinding string, authUserID, authTenantID int64) (*AccountLinkConfirmResult, error) {
-	_, span := tracer.Start(ctx, "accountLink.confirm")
+	ctx, span := tracer.Start(ctx, "accountLink.confirm")
 	defer span.End()
 
-	req, err := s.repo.FindByToken(token)
+	req, err := s.repo.FindByToken(ctx, token)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "lookup failed")
@@ -204,7 +204,7 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 	// Reject expired requests (and mark them so the cleanup worker is not needed
 	// to observe the transition).
 	if req.IsExpired() {
-		_ = s.repo.MarkExpired(req.AccountLinkRequestID, time.Now())
+		_ = s.repo.MarkExpired(ctx, req.AccountLinkRequestID, time.Now())
 		return nil, apperror.NewConflict("link request has expired")
 	}
 
@@ -214,7 +214,7 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 	}
 
 	// Reject if the existing user has been deleted.
-	existing, err := s.userRepo.FindByID(req.ExistingUserID)
+	existing, err := s.userRepo.FindByID(ctx, req.ExistingUserID)
 	if err != nil || existing == nil {
 		return nil, apperror.NewNotFoundWithReason("the account to link no longer exists")
 	}
@@ -234,7 +234,7 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 	// status='pending': two concurrent confirms both passed the status check
 	// above, and both went on to link (IDP-003). Only the winner links now.
 	now := time.Now()
-	claimed, err := s.repo.MarkConfirmed(req.AccountLinkRequestID, now)
+	claimed, err := s.repo.MarkConfirmed(ctx, req.AccountLinkRequestID, now)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "mark confirmed failed")
@@ -251,7 +251,7 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 		if err := s.linker.LinkIdentity(req.TenantID, req.ExistingUserID, req.IdentityProviderID, req.ProviderName, req.ProviderSubject, []byte(req.ProviderClaims)); err != nil {
 			// All or nothing: a confirmed request without its identity would
 			// still let BrokerResume sign the user in (IDP-003).
-			_ = s.repo.RevertConfirmed(req.AccountLinkRequestID)
+			_ = s.repo.RevertConfirmed(ctx, req.AccountLinkRequestID)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "link creation failed")
 			return nil, apperror.NewInternal("failed to link identity", err)
@@ -268,9 +268,9 @@ func (s *accountLinkRequestService) Confirm(ctx context.Context, token, browserB
 
 // ExpireStale implements AccountLinkRequestService.
 func (s *accountLinkRequestService) ExpireStale(ctx context.Context) (int64, error) {
-	_, span := tracer.Start(ctx, "accountLink.expireStale")
+	ctx, span := tracer.Start(ctx, "accountLink.expireStale")
 	defer span.End()
-	return s.repo.ExpireStale(time.Now())
+	return s.repo.ExpireStale(ctx, time.Now())
 }
 
 func strPtrOrNil(s string) *string {

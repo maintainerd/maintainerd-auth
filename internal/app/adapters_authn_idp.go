@@ -66,22 +66,22 @@ func (a *authnIDPRepoAdapter) Paginate(c map[string]any, page, limit int, p ...s
 	return &authn.PaginationResult[authn.IdentityProvider]{Data: mapAuthnIDPs(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnIDPRepoAdapter) FindByIdentifier(identifier string) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindByIdentifier(context.TODO(), identifier)
+func (a *authnIDPRepoAdapter) FindByIdentifier(ctx context.Context, identifier string) (*authn.IdentityProvider, error) {
+	r, err := a.repo.FindByIdentifier(ctx, identifier)
 	return toAuthnIDPFromIdp(r), err
 }
 
-func (a *authnIDPRepoAdapter) FindByName(name string, tenantID int64) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindByName(context.TODO(), name, tenantID)
+func (a *authnIDPRepoAdapter) FindByName(ctx context.Context, name string, tenantID int64) (*authn.IdentityProvider, error) {
+	r, err := a.repo.FindByName(ctx, name, tenantID)
 	return toAuthnIDPFromIdp(r), err
 }
 
-func (a *authnIDPRepoAdapter) FindDefaultByTenantID(tenantID int64) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindDefaultByTenantID(context.TODO(), tenantID)
+func (a *authnIDPRepoAdapter) FindDefaultByTenantID(ctx context.Context, tenantID int64) (*authn.IdentityProvider, error) {
+	r, err := a.repo.FindDefaultByTenantID(ctx, tenantID)
 	return toAuthnIDPFromIdp(r), err
 }
 
-func (a *authnIDPRepoAdapter) FindPaginated(f authn.IdentityProviderRepositoryGetFilter) (*authn.PaginationResult[authn.IdentityProvider], error) {
+func (a *authnIDPRepoAdapter) FindPaginated(ctx context.Context, f authn.IdentityProviderRepositoryGetFilter) (*authn.PaginationResult[authn.IdentityProvider], error) {
 	df := idp.IdentityProviderRepositoryGetFilter{Page: f.Page, Limit: f.Limit, SortBy: f.SortBy, SortOrder: f.SortOrder}
 	if f.TenantID > 0 {
 		df.TenantID = &f.TenantID
@@ -89,19 +89,19 @@ func (a *authnIDPRepoAdapter) FindPaginated(f authn.IdentityProviderRepositoryGe
 	if f.Status != nil {
 		df.Status = []string{*f.Status}
 	}
-	r, err := a.repo.FindPaginated(context.TODO(), df)
+	r, err := a.repo.FindPaginated(ctx, df)
 	if err != nil || r == nil {
 		return nil, err
 	}
 	return &authn.PaginationResult[authn.IdentityProvider]{Data: mapAuthnIDPs(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnIDPRepoAdapter) FindAllByTenantID(tenantID int64) ([]authn.IdentityProvider, error) {
-	r, err := a.repo.FindAllByTenantID(context.TODO(), tenantID)
+func (a *authnIDPRepoAdapter) FindAllByTenantID(ctx context.Context, tenantID int64) ([]authn.IdentityProvider, error) {
+	r, err := a.repo.FindAllByTenantID(ctx, tenantID)
 	return mapAuthnIDPs(r), err
 }
 
-func (a *authnIDPRepoAdapter) FindByTenantAndProvider(tenantID int64, provider string) (*authn.IdentityProvider, error) {
-	r, err := a.repo.FindByTenantAndProvider(context.TODO(), tenantID, provider)
+func (a *authnIDPRepoAdapter) FindByTenantAndProvider(ctx context.Context, tenantID int64, provider string) (*authn.IdentityProvider, error) {
+	r, err := a.repo.FindByTenantAndProvider(ctx, tenantID, provider)
 	return toAuthnIDPFromIdp(r), err
 }

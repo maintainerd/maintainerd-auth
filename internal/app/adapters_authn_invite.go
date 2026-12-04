@@ -31,16 +31,16 @@ func (a *authnRegistrationFlowRoleRepoAdapter) WithTx(tx *gorm.DB) authn.Registr
 	return &authnRegistrationFlowRoleRepoAdapter{repo: a.repo.WithTx(tx), flowRepo: a.flowRepo.WithTx(tx), db: tx}
 }
 
-func (a *authnRegistrationFlowRoleRepoAdapter) FindByID(registrationFlowID int64) (*authn.RegistrationFlow, error) {
-	flow, err := a.flowRepo.FindByID(context.TODO(), registrationFlowID)
+func (a *authnRegistrationFlowRoleRepoAdapter) FindByID(ctx context.Context, registrationFlowID int64) (*authn.RegistrationFlow, error) {
+	flow, err := a.flowRepo.FindByID(ctx, registrationFlowID)
 	if err != nil {
 		return nil, err
 	}
 	return toAuthnRegistrationFlow(flow), nil
 }
 
-func (a *authnRegistrationFlowRoleRepoAdapter) FindByNameAndClientTenant(name string, clientID, tenantID int64) (*authn.RegistrationFlow, error) {
-	flow, err := a.flowRepo.FindByNameAndClientTenant(context.TODO(), name, clientID, tenantID)
+func (a *authnRegistrationFlowRoleRepoAdapter) FindByNameAndClientTenant(ctx context.Context, name string, clientID, tenantID int64) (*authn.RegistrationFlow, error) {
+	flow, err := a.flowRepo.FindByNameAndClientTenant(ctx, name, clientID, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func toAuthnRegistrationFlow(flow *idp.RegistrationFlow) *authn.RegistrationFlow
 // Tenant, status, system and soft-delete are filtered in SQL; the
 // management-plane test reuses shared.IsElevatedPermission so it cannot drift
 // from the attach-time check in idp.
-func (a *authnRegistrationFlowRoleRepoAdapter) FindGrantableRoleIDsByRegistrationFlowID(registrationFlowID, tenantID int64) ([]int64, error) {
+func (a *authnRegistrationFlowRoleRepoAdapter) FindGrantableRoleIDsByRegistrationFlowID(ctx context.Context, registrationFlowID, tenantID int64) ([]int64, error) {
 	type roleRow struct {
 		RoleID int64
 		Name   string
@@ -174,18 +174,18 @@ func (a *authnInviteRepoAdapter) Paginate(c map[string]any, page, limit int, p .
 	return &authn.PaginationResult[authn.Invite]{Data: mapAuthnInvites(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
-func (a *authnInviteRepoAdapter) FindByToken(token string) (*authn.Invite, error) {
-	r, err := a.repo.FindByToken(context.TODO(), token)
+func (a *authnInviteRepoAdapter) FindByToken(ctx context.Context, token string) (*authn.Invite, error) {
+	r, err := a.repo.FindByToken(ctx, token)
 	return toAuthnInvite(r), err
 }
 
-func (a *authnInviteRepoAdapter) FindByTokenForUpdate(token string) (*authn.Invite, error) {
-	r, err := a.repo.FindByTokenForUpdate(context.TODO(), token)
+func (a *authnInviteRepoAdapter) FindByTokenForUpdate(ctx context.Context, token string) (*authn.Invite, error) {
+	r, err := a.repo.FindByTokenForUpdate(ctx, token)
 	return toAuthnInvite(r), err
 }
 
-func (a *authnInviteRepoAdapter) MarkAsUsed(inviteUUID uuid.UUID) error {
-	return a.repo.MarkAsUsed(context.TODO(), inviteUUID)
+func (a *authnInviteRepoAdapter) MarkAsUsed(ctx context.Context, inviteUUID uuid.UUID) error {
+	return a.repo.MarkAsUsed(ctx, inviteUUID)
 }
 
 type authnPasswordHistoryRepoAdapter struct {
@@ -204,8 +204,8 @@ func (a *authnPasswordHistoryRepoAdapter) AddEntry(ctx context.Context, userID i
 	return a.repo.AddEntry(ctx, userID, hash)
 }
 
-func (a *authnPasswordHistoryRepoAdapter) FindRecentHashes(userID int64, count int) ([]string, error) {
-	return a.repo.FindRecentHashes(context.TODO(), userID, count)
+func (a *authnPasswordHistoryRepoAdapter) FindRecentHashes(ctx context.Context, userID int64, count int) ([]string, error) {
+	return a.repo.FindRecentHashes(ctx, userID, count)
 }
 
 func (a *authnPasswordHistoryRepoAdapter) PruneExcess(ctx context.Context, userID int64, keepCount int) error {

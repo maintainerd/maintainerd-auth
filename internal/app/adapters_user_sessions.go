@@ -25,11 +25,11 @@ func (a sessionRevokerAdapter) WithTx(tx *gorm.DB) user.SessionRevoker {
 }
 
 func (a sessionRevokerAdapter) RevokeAllByUserID(userID int64, reason string) error {
-	return a.sessions.RevokeAllByUserID(userID, reason)
+	return a.sessions.RevokeAllByUserID(context.TODO(), userID, reason)
 }
 
 func (a sessionRevokerAdapter) RevokeAllExceptUUID(userID int64, keepSessionUUID uuid.UUID, reason string) error {
-	return a.sessions.RevokeAllExceptUUID(userID, keepSessionUUID, reason)
+	return a.sessions.RevokeAllExceptUUID(context.TODO(), userID, keepSessionUUID, reason)
 }
 
 // recoveryLoginAdapter satisfies user.RecoveryLoginIssuer over authn's login
@@ -101,7 +101,7 @@ func sessionToUserToken(s authn.UserSession) user.UserToken {
 }
 
 func (r *userSessionBackedTokenRepo) FindActiveSessions(ctx context.Context, userID int64) ([]user.UserToken, error) {
-	ss, err := r.sessions.FindActiveByUserID(userID)
+	ss, err := r.sessions.FindActiveByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func (r *userSessionBackedTokenRepo) FindActiveSessions(ctx context.Context, use
 }
 
 func (r *userSessionBackedTokenRepo) FindActiveSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*user.UserToken, error) {
-	s, err := r.sessions.FindActiveByUUID(userID, sessionUUID)
+	s, err := r.sessions.FindActiveByUUID(ctx, userID, sessionUUID)
 	if err != nil || s == nil {
 		return nil, err
 	}
@@ -122,9 +122,9 @@ func (r *userSessionBackedTokenRepo) FindActiveSessionByUUID(ctx context.Context
 }
 
 func (r *userSessionBackedTokenRepo) RevokeSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
-	return r.sessions.RevokeByUUID(userID, sessionUUID, shared.SessionRevokeAdmin)
+	return r.sessions.RevokeByUUID(ctx, userID, sessionUUID, shared.SessionRevokeAdmin)
 }
 
 func (r *userSessionBackedTokenRepo) RevokeAllSessionsByUserID(ctx context.Context, userID int64) error {
-	return r.sessions.RevokeAllByUserID(userID, shared.SessionRevokeRoleChange)
+	return r.sessions.RevokeAllByUserID(ctx, userID, shared.SessionRevokeRoleChange)
 }

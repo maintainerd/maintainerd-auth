@@ -112,15 +112,15 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		case clientID != nil && tenantID != nil:
 			// Compatibility for already-issued legacy links whose second value was
 			// the provider identifier.
-			Client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(*clientID, *tenantID)
+			Client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(ctx, *clientID, *tenantID)
 		case publicAuthSurfaceFromContext(ctx):
 			Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
 		case clientID != nil:
-			Client, txErr = txClientRepo.FindByIdentifier(*clientID)
+			Client, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
 		case tenantID != nil:
 			Client, txErr = resolveClient(txClientRepo, nil, tenantID)
 		default:
-			Client, txErr = txClientRepo.FindSystem()
+			Client, txErr = txClientRepo.FindSystem(ctx)
 		}
 		if txErr != nil {
 			return apperror.NewInternal("failed to find auth client", txErr)
@@ -159,7 +159,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		}
 
 		// Find the user
-		user, txErr = txUserRepo.FindByID(userToken.UserID)
+		user, txErr = txUserRepo.FindByID(ctx, userToken.UserID)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find user", txErr)
 		}
@@ -196,7 +196,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 
 		now := time.Now()
 		// Update user password using the base repository method
-		_, txErr = txUserRepo.UpdateByID(user.UserID, map[string]any{
+		_, txErr = txUserRepo.UpdateByID(ctx, user.UserID, map[string]any{
 			"password":                      string(hashedPassword),
 			"force_password_change":         false,
 			"password_changed_at":           now,
@@ -233,7 +233,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			if s.sessionRepo == nil {
 				return apperror.NewInternal("cannot revoke sessions on password reset: no session repository configured", nil)
 			}
-			if txErr = s.sessionRepo.WithTx(tx).RevokeAllByUserID(user.UserID, shared.SessionRevokePasswordReset); txErr != nil {
+			if txErr = s.sessionRepo.WithTx(tx).RevokeAllByUserID(ctx, user.UserID, shared.SessionRevokePasswordReset); txErr != nil {
 				return apperror.NewInternal("failed to revoke sessions on password reset", txErr)
 			}
 		}
@@ -260,20 +260,20 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 
 		// Spend the reset token with a compare-and-set, so a concurrent reset with
 		// the same link loses (AUN-010).
-		if spent, txErr := txUserTokenRepo.ConsumeByUUID(userToken.UserTokenUUID); txErr != nil {
+		if spent, txErr := txUserTokenRepo.ConsumeByUUID(ctx, userToken.UserTokenUUID); txErr != nil {
 			return apperror.NewInternal("failed to revoke reset token", txErr)
 		} else if !spent {
 			return apperror.NewUnauthorized("this link or code has already been used")
 		}
 
 		// Revoke all other password reset tokens for this user
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(user.UserID, shared.TokenTypePasswordReset)
+		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypePasswordReset)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, existingToken := range existingTokens {
 			if existingToken.UserTokenUUID != userToken.UserTokenUUID {
-				if txErr := txUserTokenRepo.RevokeByUUID(existingToken.UserTokenUUID); txErr != nil {
+				if txErr := txUserTokenRepo.RevokeByUUID(ctx, existingToken.UserTokenUUID); txErr != nil {
 					return apperror.NewInternal("failed to revoke existing token", txErr)
 				}
 			}

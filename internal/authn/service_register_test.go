@@ -40,15 +40,15 @@ type registrationFlowRepoStub struct {
 }
 
 func (r *registrationFlowRepoStub) WithTx(*gorm.DB) RegistrationFlowRoleRepository { return r }
-func (r *registrationFlowRepoStub) FindByID(id int64) (*RegistrationFlow, error) {
+func (r *registrationFlowRepoStub) FindByID(_ context.Context, id int64) (*RegistrationFlow, error) {
 	return r.flow, r.flowErr
 }
-func (r *registrationFlowRepoStub) FindByNameAndClientTenant(name string, clientID, tenantID int64) (*RegistrationFlow, error) {
+func (r *registrationFlowRepoStub) FindByNameAndClientTenant(_ context.Context, name string, clientID, tenantID int64) (*RegistrationFlow, error) {
 	r.findByNameCalls++
 	r.gotName, r.gotClientID, r.gotTenantID = name, clientID, tenantID
 	return r.flow, r.flowErr
 }
-func (r *registrationFlowRepoStub) FindGrantableRoleIDsByRegistrationFlowID(_, _ int64) ([]int64, error) {
+func (r *registrationFlowRepoStub) FindGrantableRoleIDsByRegistrationFlowID(_ context.Context, _, _ int64) ([]int64, error) {
 	return r.roleIDs, r.roleErr
 }
 

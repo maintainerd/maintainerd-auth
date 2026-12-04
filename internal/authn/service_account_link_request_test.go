@@ -35,39 +35,39 @@ func (m *mockAccountLinkRepo) CreateOrUpdate(_ context.Context, e *AccountLinkRe
 	return e, nil
 }
 func (m *mockAccountLinkRepo) WithTx(*gorm.DB) AccountLinkRequestRepository { return m }
-func (m *mockAccountLinkRepo) FindByToken(token string) (*AccountLinkRequest, error) {
+func (m *mockAccountLinkRepo) FindByToken(_ context.Context, token string) (*AccountLinkRequest, error) {
 	if m.findByTokenFn != nil {
 		return m.findByTokenFn(token)
 	}
 	return nil, nil
 }
-func (m *mockAccountLinkRepo) MarkConfirmed(id int64, at time.Time) (int64, error) {
+func (m *mockAccountLinkRepo) MarkConfirmed(_ context.Context, id int64, at time.Time) (int64, error) {
 	if m.markConfirmedFn != nil {
 		return m.markConfirmedFn(id, at)
 	}
 	return 1, nil
 }
-func (m *mockAccountLinkRepo) MarkExpired(id int64, at time.Time) error {
+func (m *mockAccountLinkRepo) MarkExpired(_ context.Context, id int64, at time.Time) error {
 	if m.markExpiredFn != nil {
 		return m.markExpiredFn(id, at)
 	}
 	return nil
 }
-func (m *mockAccountLinkRepo) MarkUsed(id int64, at time.Time) (int64, error) {
+func (m *mockAccountLinkRepo) MarkUsed(_ context.Context, id int64, at time.Time) (int64, error) {
 	if m.markUsedFn != nil {
 		return m.markUsedFn(id, at)
 	}
 	return 1, nil
 }
-func (m *mockAccountLinkRepo) DeleteExpired(time.Time) (int64, error) { return 0, nil }
-func (m *mockAccountLinkRepo) RevertConfirmed(id int64) error {
+func (m *mockAccountLinkRepo) DeleteExpired(context.Context, time.Time) (int64, error) { return 0, nil }
+func (m *mockAccountLinkRepo) RevertConfirmed(_ context.Context, id int64) error {
 	if m.revertConfirmedFn != nil {
 		return m.revertConfirmedFn(id)
 	}
 	return nil
 }
-func (m *mockAccountLinkRepo) BindToBrowser(string, string) error { return nil }
-func (m *mockAccountLinkRepo) ExpireStale(now time.Time) (int64, error) {
+func (m *mockAccountLinkRepo) BindToBrowser(context.Context, string, string) error { return nil }
+func (m *mockAccountLinkRepo) ExpireStale(_ context.Context, now time.Time) (int64, error) {
 	if m.expireStaleFn != nil {
 		return m.expireStaleFn(now)
 	}

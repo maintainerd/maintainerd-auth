@@ -65,11 +65,11 @@ func NewSessionService(sessionRepo UserSessionRepository, refreshRevoker ...Refr
 }
 
 func (s *sessionService) ListSessions(ctx context.Context, userID int64) ([]*SessionDataResult, error) {
-	_, span := tracer.Start(ctx, "session.list")
+	ctx, span := tracer.Start(ctx, "session.list")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	sessions, err := s.sessionRepo.FindActiveByUserID(userID)
+	sessions, err := s.sessionRepo.FindActiveByUserID(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list sessions failed")
@@ -85,10 +85,10 @@ func (s *sessionService) ListSessions(ctx context.Context, userID int64) ([]*Ses
 }
 
 func (s *sessionService) RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
-	_, span := tracer.Start(ctx, "session.revoke")
+	ctx, span := tracer.Start(ctx, "session.revoke")
 	defer span.End()
 
-	sess, err := s.sessionRepo.FindActiveByUUID(userID, sessionUUID)
+	sess, err := s.sessionRepo.FindActiveByUUID(ctx, userID, sessionUUID)
 	if err != nil {
 		span.RecordError(err)
 		return err
@@ -97,7 +97,7 @@ func (s *sessionService) RevokeSession(ctx context.Context, userID int64, sessio
 		return apperror.NewNotFound("session not found")
 	}
 
-	if err := s.sessionRepo.RevokeByUUID(userID, sessionUUID, "logout"); err != nil {
+	if err := s.sessionRepo.RevokeByUUID(ctx, userID, sessionUUID, "logout"); err != nil {
 		span.RecordError(err)
 		return err
 	}
@@ -120,11 +120,11 @@ func (s *sessionService) RevokeSession(ctx context.Context, userID int64, sessio
 }
 
 func (s *sessionService) RevokeAllSessions(ctx context.Context, userID int64, reason string) error {
-	_, span := tracer.Start(ctx, "session.revokeAll")
+	ctx, span := tracer.Start(ctx, "session.revokeAll")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	if err := s.sessionRepo.RevokeAllByUserID(userID, reason); err != nil {
+	if err := s.sessionRepo.RevokeAllByUserID(ctx, userID, reason); err != nil {
 		span.RecordError(err)
 		return err
 	}
@@ -233,7 +233,7 @@ func (s *sessionService) EnforceConcurrentLimit(ctx context.Context, userUUID uu
 }
 
 func (s *sessionService) EnforceConcurrentLimitWithPolicy(ctx context.Context, userUUID uuid.UUID, userID int64, policy secpolicy.EffectiveSessionPolicy) error {
-	_, span := tracer.Start(ctx, "session.enforceConcurrentLimit")
+	ctx, span := tracer.Start(ctx, "session.enforceConcurrentLimit")
 	defer span.End()
 
 	maxSessions := policy.MaxConcurrentSessions
@@ -241,7 +241,7 @@ func (s *sessionService) EnforceConcurrentLimitWithPolicy(ctx context.Context, u
 		return nil
 	}
 
-	count, err := s.sessionRepo.CountActive(userID)
+	count, err := s.sessionRepo.CountActive(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		return err
@@ -250,7 +250,7 @@ func (s *sessionService) EnforceConcurrentLimitWithPolicy(ctx context.Context, u
 		return nil
 	}
 
-	sessions, err := s.sessionRepo.FindActiveByUserID(userID)
+	sessions, err := s.sessionRepo.FindActiveByUserID(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		return err
@@ -279,7 +279,7 @@ func (s *sessionService) EnforceConcurrentLimitWithPolicy(ctx context.Context, u
 		toRevoke = len(sessions)
 	}
 	for i := 0; i < toRevoke; i++ {
-		if err := s.sessionRepo.RevokeByUUID(userID, sessions[i].UserSessionUUID, "concurrent_limit"); err != nil {
+		if err := s.sessionRepo.RevokeByUUID(ctx, userID, sessions[i].UserSessionUUID, "concurrent_limit"); err != nil {
 			span.RecordError(err)
 			return err
 		}
@@ -290,10 +290,10 @@ func (s *sessionService) EnforceConcurrentLimitWithPolicy(ctx context.Context, u
 }
 
 func (s *sessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error {
-	_, span := tracer.Start(ctx, "session.validateAndTouch")
+	ctx, span := tracer.Start(ctx, "session.validateAndTouch")
 	defer span.End()
 
-	sess, err := s.sessionRepo.FindActiveByUUID(userID, sessionUUID)
+	sess, err := s.sessionRepo.FindActiveByUUID(ctx, userID, sessionUUID)
 	if err != nil {
 		span.RecordError(err)
 		return err
@@ -305,20 +305,20 @@ func (s *sessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.
 	now := time.Now()
 
 	if !sess.ExpiresAt.IsZero() && now.After(sess.ExpiresAt) {
-		_ = s.sessionRepo.RevokeByUUID(userID, sessionUUID, "session_expired")
+		_ = s.sessionRepo.RevokeByUUID(ctx, userID, sessionUUID, "session_expired")
 		return apperror.NewUnauthorized("session has expired")
 	}
 
 	idleSince := now.Sub(sess.LastActiveAt)
 	if idleSince > time.Duration(sess.IdleTimeoutSeconds)*time.Second {
-		_ = s.sessionRepo.RevokeByUUID(userID, sessionUUID, "session_expired")
+		_ = s.sessionRepo.RevokeByUUID(ctx, userID, sessionUUID, "session_expired")
 		return apperror.NewUnauthorized("session has expired due to inactivity")
 	}
 
 	// Write last_active_at at most once per touch interval: it is an indexed
 	// column, and an UPDATE on every request is a non-HOT write (DAT-011).
 	if idleSince >= sessionTouchInterval(sess.IdleTimeoutSeconds) {
-		if err := s.sessionRepo.Touch(sess.UserSessionID, now); err != nil {
+		if err := s.sessionRepo.Touch(ctx, sess.UserSessionID, now); err != nil {
 			span.RecordError(err)
 		}
 	}

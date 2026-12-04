@@ -84,7 +84,7 @@ type accountLinkVerifierAdapter struct {
 }
 
 func (a *accountLinkVerifierAdapter) FindConfirmedLink(token string) (int64, bool, error) {
-	req, err := a.repo.FindByToken(token)
+	req, err := a.repo.FindByToken(context.TODO(), token)
 	if err != nil || req == nil {
 		return 0, false, err
 	}
@@ -100,7 +100,7 @@ func (a *accountLinkVerifierAdapter) FindConfirmedLink(token string) (int64, boo
 // BindLinkToBrowser stores the broker sign-in's binding hash on the pending
 // link request (IDP-003).
 func (a *accountLinkVerifierAdapter) BindLinkToBrowser(token, bindingHash string) error {
-	return a.repo.BindToBrowser(token, bindingHash)
+	return a.repo.BindToBrowser(context.TODO(), token, bindingHash)
 }
 
 // ConsumeConfirmedLink marks a confirmed link token used so it is single-use at
@@ -108,11 +108,11 @@ func (a *accountLinkVerifierAdapter) BindLinkToBrowser(token, bindingHash string
 // (RowsAffected 1); false means it was already used/expired — the caller treats
 // that as a replay and refuses.
 func (a *accountLinkVerifierAdapter) ConsumeConfirmedLink(token string) (bool, error) {
-	req, err := a.repo.FindByToken(token)
+	req, err := a.repo.FindByToken(context.TODO(), token)
 	if err != nil || req == nil {
 		return false, err
 	}
-	affected, err := a.repo.MarkUsed(req.AccountLinkRequestID, time.Now())
+	affected, err := a.repo.MarkUsed(context.TODO(), req.AccountLinkRequestID, time.Now())
 	if err != nil {
 		return false, err
 	}

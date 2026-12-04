@@ -98,15 +98,15 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		if publicAuthSurfaceFromContext(ctx) {
 			authClient, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, providerID)
 		} else if clientID != nil && providerID != nil {
-			if authClient, txErr = txClientRepo.FindByClientIDAndIdentityProvider(*clientID, *providerID); txErr != nil {
+			if authClient, txErr = txClientRepo.FindByClientIDAndIdentityProvider(ctx, *clientID, *providerID); txErr != nil {
 				return apperror.NewInternal("failed to find auth client", txErr)
 			}
 		} else if clientID != nil {
-			authClient, txErr = txClientRepo.FindByIdentifier(*clientID)
+			authClient, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
 		} else if providerID != nil {
 			authClient, txErr = resolveClient(txClientRepo, nil, providerID)
 		} else {
-			if authClient, txErr = txClientRepo.FindSystem(); txErr != nil {
+			if authClient, txErr = txClientRepo.FindSystem(ctx); txErr != nil {
 				return apperror.NewInternal("failed to find auth client", txErr)
 			}
 		}
@@ -119,7 +119,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		}
 		// Find user by email, scoped to the client's tenant. Don't reveal whether
 		// the address is registered.
-		user, txErr = txUserRepo.FindByEmailAndTenantID(emailAddr, clientTenantID(authClient))
+		user, txErr = txUserRepo.FindByEmailAndTenantID(ctx, emailAddr, clientTenantID(authClient))
 		if txErr != nil {
 			return nil
 		}
@@ -145,12 +145,12 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		}
 
 		// Revoke any existing email-verification tokens for this user.
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(user.UserID, shared.TokenTypeEmailVerification)
+		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypeEmailVerification)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, t := range existingTokens {
-			if txErr := txUserTokenRepo.RevokeByUUID(t.UserTokenUUID); txErr != nil {
+			if txErr := txUserTokenRepo.RevokeByUUID(ctx, t.UserTokenUUID); txErr != nil {
 				return apperror.NewInternal("failed to revoke existing token", txErr)
 			}
 		}
@@ -168,7 +168,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 			ttl = time.Duration(regPolicy.VerificationTokenTTLHours) * time.Hour
 		}
 		expiresAt := time.Now().Add(ttl)
-		if _, txErr := txUserTokenRepo.Create(&UserToken{
+		if _, txErr := txUserTokenRepo.Create(ctx, &UserToken{
 			UserID:    user.UserID,
 			TokenType: shared.TokenTypeEmailVerification,
 			Token:     otpHash,
@@ -254,7 +254,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 		}
 		var matchedToken *UserToken
 		for i := range candidateTokens {
-			candidate, lookupErr := txUserRepo.FindByID(candidateTokens[i].UserID)
+			candidate, lookupErr := txUserRepo.FindByID(ctx, candidateTokens[i].UserID)
 			if lookupErr != nil {
 				return apperror.NewInternal("failed to find user", lookupErr)
 			}
@@ -295,7 +295,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 		}
 
 		// Mark email verified.
-		if _, txErr := txUserRepo.UpdateByID(user.UserID, map[string]any{
+		if _, txErr := txUserRepo.UpdateByID(ctx, user.UserID, map[string]any{
 			"is_email_verified": true,
 			"status":            shared.StatusActive,
 			"email_verified_at": time.Now(),
@@ -306,19 +306,19 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 
 		// Spend the matched code with a compare-and-set (AUN-010), then revoke
 		// all other email-verification tokens for the user.
-		if spent, txErr := txUserTokenRepo.ConsumeByUUID(matchedToken.UserTokenUUID); txErr != nil {
+		if spent, txErr := txUserTokenRepo.ConsumeByUUID(ctx, matchedToken.UserTokenUUID); txErr != nil {
 			return apperror.NewInternal("failed to consume verification token", txErr)
 		} else if !spent {
 			return apperror.NewUnauthorized("this link or code has already been used")
 		}
 
 		// Revoke all email-verification tokens for the user (single-use).
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(user.UserID, shared.TokenTypeEmailVerification)
+		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypeEmailVerification)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, t := range existingTokens {
-			if txErr := txUserTokenRepo.RevokeByUUID(t.UserTokenUUID); txErr != nil {
+			if txErr := txUserTokenRepo.RevokeByUUID(ctx, t.UserTokenUUID); txErr != nil {
 				return apperror.NewInternal("failed to revoke verification token", txErr)
 			}
 		}
@@ -370,7 +370,7 @@ func (s *emailVerificationService) invalidateUserContextCache(ctx context.Contex
 	if s.userIdentityRepo == nil || s.cacheInvalidator == nil {
 		return
 	}
-	identities, err := s.userIdentityRepo.FindByUserID(userID)
+	identities, err := s.userIdentityRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return
 	}

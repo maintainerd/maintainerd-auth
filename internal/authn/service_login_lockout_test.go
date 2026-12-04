@@ -2,9 +2,10 @@ package authn
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -34,8 +35,8 @@ func (m *mockLockoutRepo) ClearLockout(_ context.Context, _ int64, _ string) err
 	m.clearCalled = true
 	return nil
 }
-func (m *mockLockoutRepo) ResetExpiredLockouts() (int64, error) { return 0, nil }
-func (m *mockLockoutRepo) DeleteStale(time.Time) (int64, error) { return 0, nil }
+func (m *mockLockoutRepo) ResetExpiredLockouts(_ context.Context) (int64, error) { return 0, nil }
+func (m *mockLockoutRepo) DeleteStale(context.Context, time.Time) (int64, error) { return 0, nil }
 
 // notify_user_on_lockout must fire the OnAccountLockout hook, but only on the
 // transition into a lock (JustLocked) and only when the tenant enabled it. It
@@ -167,8 +168,8 @@ func (m *countingLockoutRepo) ClearLockout(_ context.Context, _ int64, id string
 	m.cleared = append(m.cleared, id)
 	return nil
 }
-func (m *countingLockoutRepo) ResetExpiredLockouts() (int64, error) { return 0, nil }
-func (m *countingLockoutRepo) DeleteStale(time.Time) (int64, error) { return 0, nil }
+func (m *countingLockoutRepo) ResetExpiredLockouts(_ context.Context) (int64, error) { return 0, nil }
+func (m *countingLockoutRepo) DeleteStale(context.Context, time.Time) (int64, error) { return 0, nil }
 
 // AUN-013: failures typed as the username and as the email are one account's
 // failures, so they share one max_failed_attempts budget.

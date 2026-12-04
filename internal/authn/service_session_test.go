@@ -26,26 +26,26 @@ type mockUserSessionRepo struct {
 
 func (m *mockUserSessionRepo) WithTx(*gorm.DB) UserSessionRepository { return m }
 
-func (m *mockUserSessionRepo) RevokeAllExceptUUID(id int64, keep uuid.UUID, reason string) error {
+func (m *mockUserSessionRepo) RevokeAllExceptUUID(_ context.Context, id int64, keep uuid.UUID, reason string) error {
 	if m.revokeAllExceptFn != nil {
 		return m.revokeAllExceptFn(id, keep, reason)
 	}
 	return nil
 }
 
-func (m *mockUserSessionRepo) FindActiveByUserID(id int64) ([]UserSession, error) {
+func (m *mockUserSessionRepo) FindActiveByUserID(_ context.Context, id int64) ([]UserSession, error) {
 	if m.findActiveByUserIDFn != nil {
 		return m.findActiveByUserIDFn(id)
 	}
 	return nil, nil
 }
-func (m *mockUserSessionRepo) FindActiveByUUID(id int64, uid uuid.UUID) (*UserSession, error) {
+func (m *mockUserSessionRepo) FindActiveByUUID(_ context.Context, id int64, uid uuid.UUID) (*UserSession, error) {
 	if m.findActiveByUUIDFn != nil {
 		return m.findActiveByUUIDFn(id, uid)
 	}
 	return nil, nil
 }
-func (m *mockUserSessionRepo) CountActive(id int64) (int64, error) {
+func (m *mockUserSessionRepo) CountActive(_ context.Context, id int64) (int64, error) {
 	if m.countActiveFn != nil {
 		return m.countActiveFn(id)
 	}
@@ -57,25 +57,25 @@ func (m *mockUserSessionRepo) Create(_ context.Context, s *UserSession) error {
 	}
 	return nil
 }
-func (m *mockUserSessionRepo) Touch(id int64, now time.Time) error {
+func (m *mockUserSessionRepo) Touch(_ context.Context, id int64, now time.Time) error {
 	if m.touchFn != nil {
 		return m.touchFn(id, now)
 	}
 	return nil
 }
-func (m *mockUserSessionRepo) RevokeByUUID(id int64, uid uuid.UUID, reason string) error {
+func (m *mockUserSessionRepo) RevokeByUUID(_ context.Context, id int64, uid uuid.UUID, reason string) error {
 	if m.revokeByUUIDFn != nil {
 		return m.revokeByUUIDFn(id, uid, reason)
 	}
 	return nil
 }
-func (m *mockUserSessionRepo) RevokeAllByUserID(id int64, reason string) error {
+func (m *mockUserSessionRepo) RevokeAllByUserID(_ context.Context, id int64, reason string) error {
 	if m.revokeAllByUserIDFn != nil {
 		return m.revokeAllByUserIDFn(id, reason)
 	}
 	return nil
 }
-func (m *mockUserSessionRepo) DeleteExpired() (int64, error) {
+func (m *mockUserSessionRepo) DeleteExpired(_ context.Context) (int64, error) {
 	return 0, nil
 }
 

@@ -12,18 +12,18 @@ import (
 
 type UserSessionRepository interface {
 	WithTx(tx *gorm.DB) UserSessionRepository
-	FindActiveByUserID(userID int64) ([]UserSession, error)
-	FindActiveByUUID(userID int64, sessionUUID uuid.UUID) (*UserSession, error)
-	CountActive(userID int64) (int64, error)
+	FindActiveByUserID(ctx context.Context, userID int64) ([]UserSession, error)
+	FindActiveByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*UserSession, error)
+	CountActive(ctx context.Context, userID int64) (int64, error)
 	Create(ctx context.Context, session *UserSession) error
-	Touch(sessionID int64, now time.Time) error
-	RevokeByUUID(userID int64, sessionUUID uuid.UUID, reason string) error
-	RevokeAllByUserID(userID int64, reason string) error
+	Touch(ctx context.Context, sessionID int64, now time.Time) error
+	RevokeByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID, reason string) error
+	RevokeAllByUserID(ctx context.Context, userID int64, reason string) error
 	// RevokeAllExceptUUID revokes every active session for the user except the
 	// one given. Used by self-service password change, where revoking the
 	// caller's own session would log them out for doing the right thing.
-	RevokeAllExceptUUID(userID int64, keepSessionUUID uuid.UUID, reason string) error
-	DeleteExpired() (int64, error)
+	RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error
+	DeleteExpired(ctx context.Context) (int64, error)
 }
 
 type userSessionRepository struct {
@@ -40,18 +40,18 @@ func (r *userSessionRepository) WithTx(tx *gorm.DB) UserSessionRepository {
 	return &userSessionRepository{BaseRepository: r.BaseRepository.WithTx(tx)}
 }
 
-func (r *userSessionRepository) FindActiveByUserID(userID int64) ([]UserSession, error) {
+func (r *userSessionRepository) FindActiveByUserID(ctx context.Context, userID int64) ([]UserSession, error) {
 	var sessions []UserSession
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("user_id = ? AND revoked_at IS NULL AND expires_at > ?", userID, time.Now()).
 		Order("created_at DESC").
 		Find(&sessions).Error
 	return sessions, err
 }
 
-func (r *userSessionRepository) FindActiveByUUID(userID int64, sessionUUID uuid.UUID) (*UserSession, error) {
+func (r *userSessionRepository) FindActiveByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*UserSession, error) {
 	var session UserSession
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("user_session_uuid = ? AND user_id = ? AND revoked_at IS NULL", sessionUUID, userID).
 		First(&session).Error
 	if err != nil {
@@ -63,9 +63,9 @@ func (r *userSessionRepository) FindActiveByUUID(userID int64, sessionUUID uuid.
 	return &session, nil
 }
 
-func (r *userSessionRepository) CountActive(userID int64) (int64, error) {
+func (r *userSessionRepository) CountActive(ctx context.Context, userID int64) (int64, error) {
 	var count int64
-	err := r.DB().Model(&UserSession{}).
+	err := r.DB().WithContext(ctx).Model(&UserSession{}).
 		Where("user_id = ? AND revoked_at IS NULL AND expires_at > ?", userID, time.Now()).
 		Count(&count).Error
 	return count, err
@@ -75,15 +75,15 @@ func (r *userSessionRepository) Create(ctx context.Context, session *UserSession
 	return r.DB().WithContext(ctx).Create(session).Error
 }
 
-func (r *userSessionRepository) Touch(sessionID int64, now time.Time) error {
-	return r.DB().Model(&UserSession{}).
+func (r *userSessionRepository) Touch(ctx context.Context, sessionID int64, now time.Time) error {
+	return r.DB().WithContext(ctx).Model(&UserSession{}).
 		Where("user_session_id = ?", sessionID).
 		Update("last_active_at", now).Error
 }
 
-func (r *userSessionRepository) RevokeByUUID(userID int64, sessionUUID uuid.UUID, reason string) error {
+func (r *userSessionRepository) RevokeByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID, reason string) error {
 	now := time.Now()
-	return r.DB().Model(&UserSession{}).
+	return r.DB().WithContext(ctx).Model(&UserSession{}).
 		Where("user_session_uuid = ? AND user_id = ?", sessionUUID, userID).
 		Updates(map[string]interface{}{
 			"revoked_at":     &now,
@@ -91,9 +91,9 @@ func (r *userSessionRepository) RevokeByUUID(userID int64, sessionUUID uuid.UUID
 		}).Error
 }
 
-func (r *userSessionRepository) RevokeAllByUserID(userID int64, reason string) error {
+func (r *userSessionRepository) RevokeAllByUserID(ctx context.Context, userID int64, reason string) error {
 	now := time.Now()
-	return r.DB().Model(&UserSession{}).
+	return r.DB().WithContext(ctx).Model(&UserSession{}).
 		Where("user_id = ? AND revoked_at IS NULL", userID).
 		Updates(map[string]interface{}{
 			"revoked_at":     &now,
@@ -101,9 +101,9 @@ func (r *userSessionRepository) RevokeAllByUserID(userID int64, reason string) e
 		}).Error
 }
 
-func (r *userSessionRepository) RevokeAllExceptUUID(userID int64, keepSessionUUID uuid.UUID, reason string) error {
+func (r *userSessionRepository) RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error {
 	now := time.Now()
-	return r.DB().Model(&UserSession{}).
+	return r.DB().WithContext(ctx).Model(&UserSession{}).
 		Where("user_id = ? AND revoked_at IS NULL AND user_session_uuid <> ?", userID, keepSessionUUID).
 		Updates(map[string]interface{}{
 			"revoked_at":     &now,
@@ -111,15 +111,15 @@ func (r *userSessionRepository) RevokeAllExceptUUID(userID int64, keepSessionUUI
 		}).Error
 }
 
-func (r *userSessionRepository) DeleteExpired() (int64, error) {
+func (r *userSessionRepository) DeleteExpired(ctx context.Context) (int64, error) {
 	// Two index-backed batched deletes instead of one unbounded OR (DAT-008).
 	now := time.Now()
-	expired, err := database.DeleteInBatches(r.DB(), &UserSession{}, "user_session_id", database.CleanupBatchSize,
+	expired, err := database.DeleteInBatches(r.DB().WithContext(ctx), &UserSession{}, "user_session_id", database.CleanupBatchSize,
 		"expires_at < ?", now)
 	if err != nil {
 		return expired, err
 	}
-	revoked, err := database.DeleteInBatches(r.DB(), &UserSession{}, "user_session_id", database.CleanupBatchSize,
+	revoked, err := database.DeleteInBatches(r.DB().WithContext(ctx), &UserSession{}, "user_session_id", database.CleanupBatchSize,
 		"revoked_at IS NOT NULL AND revoked_at < ?", now.AddDate(0, 0, -30))
 	return expired + revoked, err
 }

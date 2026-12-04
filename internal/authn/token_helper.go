@@ -44,7 +44,7 @@ type tokenAuthContext struct {
 
 // userRoleReader is the slice of UserRepository the `roles` claim needs.
 type userRoleReader interface {
-	FindRoles(userID int64) ([]Role, error)
+	FindRoles(ctx context.Context, userID int64) ([]Role, error)
 }
 
 var jwtGenIDToken = jwt.GenerateIDTokenWithContext
@@ -94,7 +94,7 @@ func generateTokenSetWithAuthContext(ctx context.Context, minter AccessTokenMint
 		if _, ok := accessOpts.ExtraClaims["roles"]; ok {
 			delete(accessOpts.ExtraClaims, "roles")
 			if authCtx.Roles != nil && user != nil {
-				roles, rerr := authCtx.Roles.FindRoles(user.UserID)
+				roles, rerr := authCtx.Roles.FindRoles(ctx, user.UserID)
 				if rerr != nil {
 					return "", "", "", rerr
 				}

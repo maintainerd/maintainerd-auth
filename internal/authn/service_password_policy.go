@@ -1,6 +1,7 @@
 package authn
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -15,7 +16,7 @@ func checkPasswordHistory(repo UserPasswordHistoryRepository, userID int64, hist
 	if repo == nil || historyCount <= 0 {
 		return nil
 	}
-	hashes, err := repo.FindRecentHashes(userID, historyCount)
+	hashes, err := repo.FindRecentHashes(context.TODO(), userID, historyCount)
 	if err != nil {
 		return err
 	}

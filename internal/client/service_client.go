@@ -655,7 +655,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
-			if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+			if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 				return err
 			}
 			capturedActorID = &actorUser.UserID
@@ -967,7 +967,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1144,7 +1144,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
-			if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+			if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 				return err
 			}
 			capturedActorID = &actorUser.UserID
@@ -1337,7 +1337,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		}
 
 		// Validate tenant access permissions
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1422,7 +1422,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		}
 
 		// Validate tenant access permissions
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1535,7 +1535,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1658,7 +1658,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1755,7 +1755,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1872,7 +1872,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1980,7 +1980,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -2100,7 +2100,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -2330,7 +2330,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
 		apiRepo := s.apiRepo.WithTx(tx)
 
-		if _, err := s.requireActorTenantAccess(tx, actorUserUUID, tenantID); err != nil {
+		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
 			return err
 		}
 
@@ -2407,7 +2407,7 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
 
-		if _, err := s.requireActorTenantAccess(tx, actorUserUUID, tenantID); err != nil {
+		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
 			return err
 		}
 
@@ -2505,7 +2505,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		txClientPermissionRepo := s.clientPermissionRepo.WithTx(tx)
 		permissionRepo := s.permissionRepo.WithTx(tx)
 
-		actorID, err := s.requireActorTenantAccess(tx, actorUserUUID, tenantID)
+		actorID, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -2611,7 +2611,7 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		txClientPermissionRepo := s.clientPermissionRepo.WithTx(tx)
 		permissionRepo := s.permissionRepo.WithTx(tx)
 
-		if _, err := s.requireActorTenantAccess(tx, actorUserUUID, tenantID); err != nil {
+		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
 			return err
 		}
 
@@ -2709,7 +2709,7 @@ func assertClientUnchangedSince(client *Client, expectedUpdatedAt *time.Time) er
 		"this client was modified by someone else after you loaded it; reload it and reapply your changes")
 }
 
-func (s *clientService) requireActorTenantAccess(tx *gorm.DB, actorUserUUID uuid.UUID, tenantID int64) (int64, error) {
+func (s *clientService) requireActorTenantAccess(ctx context.Context, tx *gorm.DB, actorUserUUID uuid.UUID, tenantID int64) (int64, error) {
 	userRepo := s.userRepo
 	if tx != nil {
 		userRepo = userRepo.WithTx(tx)
@@ -2719,7 +2719,7 @@ func (s *clientService) requireActorTenantAccess(tx *gorm.DB, actorUserUUID uuid
 	if err != nil || actorUser == nil {
 		return 0, apperror.NewNotFoundWithReason("actor user not found")
 	}
-	if err := ValidateTenantAccess(actorUser, &Tenant{TenantID: tenantID}); err != nil {
+	if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 		return 0, err
 	}
 	return actorUser.UserID, nil
@@ -2852,7 +2852,7 @@ func boundServiceIDOf(bound *boundService) *int64 {
 func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*ClientRole, error) {
 	// The actor id is also the created_by stamp: the handler used to pass nil, so
 	// every client-role grant was recorded with no author.
-	actorID, err := s.requireActorTenantAccess(nil, actorUserUUID, tenantID)
+	actorID, err := s.requireActorTenantAccess(ctx, nil, actorUserUUID, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -2888,7 +2888,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 }
 
 func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
-	if _, err := s.requireActorTenantAccess(nil, actorUserUUID, tenantID); err != nil {
+	if _, err := s.requireActorTenantAccess(ctx, nil, actorUserUUID, tenantID); err != nil {
 		return err
 	}
 
@@ -2942,4 +2942,14 @@ func (s *clientService) BoundCertThumbprint(_ context.Context, clientIdentifier 
 		return ""
 	}
 	return strings.TrimSpace(*c.MTLSBoundCertThumbprint)
+}
+
+// validateActorTenant is ValidateTenantAccess, except that root IT granted
+// the target tenant by the cross-tenant rule passes (MTN-004). Only
+// middleware.AuthorizeCrossTenant grants that; a same-tenant call stays strict.
+func validateActorTenant(ctx context.Context, actor *User, target *Tenant) error {
+	if target != nil && middleware.RootITOn(ctx, target.TenantID) {
+		return nil
+	}
+	return ValidateTenantAccess(actor, target)
 }

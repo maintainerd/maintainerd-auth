@@ -6139,6 +6139,2018 @@ paths:
 # ──────────────────────────────────────────────────────────────────────────────
 # Components
 # ──────────────────────────────────────────────────────────────────────────────
+  /admin/tenants/{tenant_uuid}/apis/:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /apis/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamAPIGet
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get (API) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - &id001
+      description: The tenant root IT administers.
+      in: path
+      name: tenant_uuid
+      required: true
+      schema:
+        format: uuid
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /apis/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamAPICreate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Create (API) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/apis/{api_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /apis/{api_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamAPIDelete
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Delete (API) (root IT, another tenant)
+      tags:
+      - IAM
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /apis/{api_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamAPIGetByUUID
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get By UUID (API) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - in: path
+      name: api_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /apis/{api_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session. The body may set `include_permissions_in_token` (boolean; absent = unchanged) — whether user access tokens for this API carry the user''s `permissions` claim.'
+      operationId: rootITIamAPIUpdate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Update (API) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/apis/{api_uuid}/status:
+    parameters:
+    - *id001
+    - in: path
+      name: api_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /apis/{api_uuid}/status` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamAPISetStatus
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Set Status (API) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/clients:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITListClients
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/sort_by'
+      - $ref: '#/components/parameters/sort_order'
+      - in: query
+        name: name
+        schema:
+          type: string
+      - in: query
+        name: client_type
+        schema:
+          enum:
+          - traditional
+          - spa
+          - mobile
+          - m2m
+          type: string
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+      - in: query
+        name: identity_provider_id
+        schema:
+          format: uuid
+          type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/PaginatedSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: List OAuth clients (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /clients` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITCreateClient
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientCreateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Create OAuth client (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITClientClientGet
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /clients/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientCreate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Create (Client) (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /clients/{client_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITDeleteClient
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Delete OAuth client (root IT, another tenant)
+      tags:
+      - Clients
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients/{client_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITGetClient
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Get OAuth client by UUID (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/client_uuid'
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /clients/{client_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUpdateClient
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientUpdateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Update OAuth client (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/apis:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients/{client_uuid}/apis` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITClientClientGetAPIs
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get AP Is (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /clients/{client_uuid}/apis` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientAddAPIs
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Add AP Is (Client) (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/apis/{api_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /clients/{client_uuid}/apis/{api_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientRemoveAPI
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Remove API (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: api_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/apis/{api_uuid}/permissions:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients/{client_uuid}/apis/{api_uuid}/permissions` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITClientClientGetAPIPermissions
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get API Permissions (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: api_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /clients/{client_uuid}/apis/{api_uuid}/permissions` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientAddAPIPermissions
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Add API Permissions (Client) (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/apis/{api_uuid}/permissions/{permission_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /clients/{client_uuid}/apis/{api_uuid}/permissions/{permission_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientRemoveAPIPermission
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Remove API Permission (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: api_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: permission_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/config:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients/{client_uuid}/config` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITClientClientGetConfigByUUID
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get Config By UUID (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/identity_providers:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients/{client_uuid}/identity_providers` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITClientClientGetConnections
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get Connections (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /clients/{client_uuid}/identity_providers` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientAddConnection
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Add Connection (Client) (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/identity_providers/{client_identity_provider_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /clients/{client_uuid}/identity_providers/{client_identity_provider_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientRemoveConnection
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Remove Connection (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: client_identity_provider_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /clients/{client_uuid}/identity_providers/{client_identity_provider_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session. Body fields are optional (omitted = unchanged) — `is_default`, `enabled`, `display_order`, `allow_token_exchange` (this client may exchange the provider''s tokens at `/federation/token`).'
+      operationId: rootITClientClientUpdateConnection
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Update Connection (Client) (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/roles:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients/{client_uuid}/roles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITClientClientListRoles
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: List Roles (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /clients/{client_uuid}/roles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientAssignRole
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Assign Role (Client) (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/roles/{role_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /clients/{client_uuid}/roles/{role_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientRemoveRole
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Remove Role (Client) (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: role_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/rotate-secret:
+    parameters:
+    - *id001
+    - in: path
+      name: client_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /clients/{client_uuid}/rotate-secret` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITClientClientRotateSecret
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Rotate Secret (Client) (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/status:
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/client_uuid'
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /clients/{client_uuid}/status` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITSetClientStatus
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Set OAuth client status (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/uris:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /clients/{client_uuid}/uris` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITListClientURIs
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: List client URIs (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/client_uuid'
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /clients/{client_uuid}/uris` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITCreateClientURI
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientURIRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Add URI to client (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/clients/{client_uuid}/uris/{uri_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /clients/{client_uuid}/uris/{uri_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITDeleteClientURI
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Delete client URI (root IT, another tenant)
+      tags:
+      - Clients
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/client_uuid'
+    - description: Client URI UUID
+      in: path
+      name: uri_uuid
+      required: true
+      schema:
+        format: uuid
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /clients/{client_uuid}/uris/{uri_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUpdateClientURI
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientURIRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Update client URI (root IT, another tenant)
+      tags:
+      - Clients
+  /admin/tenants/{tenant_uuid}/permissions/:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /permissions/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPermissionGet
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get (Permission) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /permissions/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPermissionCreate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Create (Permission) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/permissions/{permission_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /permissions/{permission_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamPermissionDelete
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Delete (Permission) (root IT, another tenant)
+      tags:
+      - IAM
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /permissions/{permission_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPermissionGetByUUID
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get By UUID (Permission) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - in: path
+      name: permission_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /permissions/{permission_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamPermissionUpdate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Update (Permission) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/permissions/{permission_uuid}/status:
+    parameters:
+    - *id001
+    - in: path
+      name: permission_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /permissions/{permission_uuid}/status` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamPermissionSetStatus
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Set Status (Permission) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/policies/:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /policies/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPolicyGet
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get (Policy) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /policies/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPolicyCreate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Create (Policy) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/policies/{policy_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /policies/{policy_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamPolicyDelete
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Delete (Policy) (root IT, another tenant)
+      tags:
+      - IAM
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /policies/{policy_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPolicyGetByUUID
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get By UUID (Policy) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - in: path
+      name: policy_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /policies/{policy_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamPolicyUpdate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Update (Policy) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/policies/{policy_uuid}/history:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /policies/{policy_uuid}/history` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPolicyHistoryListHistory
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: List History (Policy History) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - in: path
+      name: policy_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/policies/{policy_uuid}/history/{version_number}:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /policies/{policy_uuid}/history/{version_number}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPolicyHistoryGetHistoryVersion
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get History Version (Policy History) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - in: path
+      name: policy_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: version_number
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/policies/{policy_uuid}/services:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /policies/{policy_uuid}/services` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamPolicyGetServicesByPolicyUUID
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get Services By Policy UUID (Policy) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - in: path
+      name: policy_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/policies/{policy_uuid}/status:
+    parameters:
+    - *id001
+    - in: path
+      name: policy_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /policies/{policy_uuid}/status` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamPolicyUpdateStatus
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Update Status (Policy) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/roles:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /roles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITListRoles
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/sort_by'
+      - $ref: '#/components/parameters/sort_order'
+      - in: query
+        name: name
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/PaginatedSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: List roles (root IT, another tenant)
+      tags:
+      - Roles
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /roles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITCreateRole
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleCreateOrUpdateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Create role (root IT, another tenant)
+      tags:
+      - Roles
+  /admin/tenants/{tenant_uuid}/roles/:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /roles/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamRoleGet
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get (Role) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /roles/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamRoleCreate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Create (Role) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/roles/{role_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /roles/{role_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITDeleteRole
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Delete role (root IT, another tenant)
+      tags:
+      - Roles
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /roles/{role_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITGetRole
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Get role by UUID (root IT, another tenant)
+      tags:
+      - Roles
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/role_uuid'
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /roles/{role_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUpdateRole
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleCreateOrUpdateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Update role (root IT, another tenant)
+      tags:
+      - Roles
+  /admin/tenants/{tenant_uuid}/roles/{role_uuid}/permissions:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /roles/{role_uuid}/permissions` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITGetRolePermissions
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/sort_by'
+      - $ref: '#/components/parameters/sort_order'
+      responses:
+        '200':
+          $ref: '#/components/responses/PaginatedSuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Get permissions for role (root IT, another tenant)
+      tags:
+      - Roles
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/role_uuid'
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /roles/{role_uuid}/permissions` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITAddRolePermissions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPermissionsRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Add permissions to role (root IT, another tenant)
+      tags:
+      - Roles
+  /admin/tenants/{tenant_uuid}/roles/{role_uuid}/permissions/{permission_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /roles/{role_uuid}/permissions/{permission_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITRemoveRolePermission
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Remove permission from role (root IT, another tenant)
+      tags:
+      - Roles
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/role_uuid'
+    - $ref: '#/components/parameters/permission_uuid'
+  /admin/tenants/{tenant_uuid}/roles/{role_uuid}/policies/{policy_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /roles/{role_uuid}/policies/{policy_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITDetachRolePolicy
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Detach a policy from a role (root IT, another tenant)
+      tags:
+      - Roles
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/role_uuid'
+    - in: path
+      name: policy_uuid
+      required: true
+      schema:
+        format: uuid
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /roles/{role_uuid}/policies/{policy_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITAttachRolePolicy
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Attach a policy to a role (its members become policy principals) (root IT, another tenant)
+      tags:
+      - Roles
+  /admin/tenants/{tenant_uuid}/roles/{role_uuid}/status:
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/role_uuid'
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /roles/{role_uuid}/status` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITSetRoleStatus
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Set role status (root IT, another tenant)
+      tags:
+      - Roles
+  /admin/tenants/{tenant_uuid}/services/:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /services/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamServiceGet
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get (Service) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /services/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamServiceCreate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Create (Service) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/services/{service_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /services/{service_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamServiceDelete
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Delete (Service) (root IT, another tenant)
+      tags:
+      - IAM
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /services/{service_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITIamServiceGetByUUID
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get By UUID (Service) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - in: path
+      name: service_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /services/{service_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamServiceUpdate
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Update (Service) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/services/{service_uuid}/policies/{policy_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /services/{service_uuid}/policies/{policy_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamServiceRemovePolicy
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Remove Policy (Service) (root IT, another tenant)
+      tags:
+      - IAM
+    parameters:
+    - *id001
+    - in: path
+      name: service_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: policy_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /services/{service_uuid}/policies/{policy_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamServiceAssignPolicy
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Assign Policy (Service) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/services/{service_uuid}/status:
+    parameters:
+    - *id001
+    - in: path
+      name: service_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /services/{service_uuid}/status` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITIamServiceSetStatus
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Set Status (Service) (root IT, another tenant)
+      tags:
+      - IAM
+  /admin/tenants/{tenant_uuid}/users:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITListUsers
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/sort_by'
+      - $ref: '#/components/parameters/sort_order'
+      - in: query
+        name: username
+        schema:
+          type: string
+      - in: query
+        name: email
+        schema:
+          type: string
+      - in: query
+        name: phone
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          enum:
+          - active
+          - inactive
+          - pending
+          - suspended
+          type: string
+      - in: query
+        name: tenant_id
+        schema:
+          format: uuid
+          type: string
+      - in: query
+        name: role_id
+        schema:
+          format: uuid
+          type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/PaginatedSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: List users (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /users` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITCreateUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Create user (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserUserGetUsers
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get Users (User) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /users/` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserUserCreateUser
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Create User (User) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/membership-candidates:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/membership-candidates` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserUserListMembershipCandidates
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: List Membership Candidates (User) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /users/{user_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITDeleteUser
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Delete user (root IT, another tenant)
+      tags:
+      - Users
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITGetUser
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Get user by UUID (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/user_uuid'
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /users/{user_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUpdateUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Update user (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/consents:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}/consents` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserUserConsentGetUserConsents
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get User Consents (User Consent) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/consents/withdraw:
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /users/{user_uuid}/consents/withdraw` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserConsentWithdrawUserConsent
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Withdraw User Consent (User Consent) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/devices:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}/devices` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserUserTrustedDeviceGetUserDevices
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get User Devices (User Trusted Device) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/devices/{device_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /users/{user_uuid}/devices/{device_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserTrustedDeviceDeleteUserDevice
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Delete User Device (User Trusted Device) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: device_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/force-password-change:
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /users/{user_uuid}/force-password-change` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserForcePasswordChange
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Force Password Change (User) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/identities:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}/identities` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserUserGetUserIdentities
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get User Identities (User) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /users/{user_uuid}/identities` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserLinkUserIdentity
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Link User Identity (User) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/identities/{identity_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /users/{user_uuid}/identities/{identity_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserUnlinkUserIdentity
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Unlink User Identity (User) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: identity_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/mfa:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}/mfa` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserUserGetUserMFA
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get User MFA (User) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/password:
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /users/{user_uuid}/password` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserSetUserPassword
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Set User Password (User) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/profiles:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}/profiles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserProfileAdminGetAllProfiles
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Admin Get All Profiles (Profile) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /users/{user_uuid}/profiles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserProfileAdminCreateProfile
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Admin Create Profile (Profile) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/profiles/{profile_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /users/{user_uuid}/profiles/{profile_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserProfileAdminDeleteProfile
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Admin Delete Profile (Profile) (root IT, another tenant)
+      tags:
+      - Users
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}/profiles/{profile_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserProfileAdminGetProfile
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Admin Get Profile (Profile) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: profile_uuid
+      required: true
+      schema:
+        type: string
+    put:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PUT /users/{user_uuid}/profiles/{profile_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserProfileAdminUpdateProfile
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Admin Update Profile (Profile) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/roles:
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}/roles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITGetUserRoles
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/sort_by'
+      - $ref: '#/components/parameters/sort_order'
+      responses:
+        '200':
+          $ref: '#/components/responses/PaginatedSuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Get roles assigned to user (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/user_uuid'
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /users/{user_uuid}/roles` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITAssignUserRoles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRolesRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Assign roles to user (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/roles/{role_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /users/{user_uuid}/roles/{role_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITRemoveUserRole
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Remove role from user (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/user_uuid'
+    - $ref: '#/components/parameters/role_uuid'
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/sessions:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /users/{user_uuid}/sessions` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserRevokeAllUserSessions
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Revoke All User Sessions (User) (root IT, another tenant)
+      tags:
+      - Users
+    get:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `GET /users/{user_uuid}/sessions` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITUserUserGetUserSessions
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Get User Sessions (User) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/sessions/{session_uuid}:
+    delete:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `DELETE /users/{user_uuid}/sessions/{session_uuid}` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserRevokeUserSession
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Revoke User Session (User) (root IT, another tenant)
+      tags:
+      - Users
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: session_uuid
+      required: true
+      schema:
+        type: string
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/status:
+    parameters:
+    - *id001
+    - $ref: '#/components/parameters/user_uuid'
+    patch:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PATCH /users/{user_uuid}/status` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.'
+      operationId: rootITSetUserStatus
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdateRequest'
+        required: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      summary: Set user status (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/unlock:
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    post:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `POST /users/{user_uuid}/unlock` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserUnlockUser
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Unlock User (User) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/verify-email:
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    patch:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PATCH /users/{user_uuid}/verify-email` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserVerifyEmail
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Verify Email (User) (root IT, another tenant)
+      tags:
+      - Users
+  /admin/tenants/{tenant_uuid}/users/{user_uuid}/verify-phone:
+    parameters:
+    - *id001
+    - in: path
+      name: user_uuid
+      required: true
+      schema:
+        type: string
+    patch:
+      description: 'Root IT administers the tenant named by `tenant_uuid` with the same handler as `PATCH /users/{user_uuid}/verify-phone` (MTN-004). The cross-tenant rule applies first: the caller is a root-tenant principal holding `tenant:read` (reads) or `tenant:update` (changes, with a fresh step-up) and a PDP grant on the tenant; the route permission is then checked as usual.
+
+
+        Requires a step-up (acr 2) session.'
+      operationId: rootITUserUserVerifyPhone
+      responses:
+        2XX:
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+      summary: Verify Phone (User) (root IT, another tenant)
+      tags:
+      - Users
+
 components:
 
   # ────────────────────────────────────────────────────────────

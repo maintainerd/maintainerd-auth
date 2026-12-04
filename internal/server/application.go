@@ -1,6 +1,9 @@
 package server
 
 import (
+	"context"
+
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
@@ -117,4 +120,17 @@ type Application struct {
 	// CrossTenantPolicy backs the one cross-tenant (root IT) authorizer,
 	// middleware.AuthorizeCrossTenant, on REST and gRPC (MTN-004).
 	CrossTenantPolicy middleware.CrossTenantPolicy
+}
+
+// tenantIDByUUID resolves a live tenant's id for the cross-tenant admin
+// routes; 0 when there is none.
+func (a *Application) tenantIDByUUID(ctx context.Context, tenantUUID uuid.UUID) (int64, error) {
+	if a == nil || a.TenantService == nil {
+		return 0, nil
+	}
+	t, err := a.TenantService.GetByUUID(ctx, tenantUUID)
+	if err != nil || t == nil {
+		return 0, err
+	}
+	return t.TenantID, nil
 }

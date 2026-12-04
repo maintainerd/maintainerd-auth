@@ -128,6 +128,22 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			federation.WorkloadIdentityFederationRoute(api, h.wif, userProvider, application.Cache, tenantRateLimit)
 			dashboard.DashboardRoute(api, h.dashboard, userProvider, application.Cache, tenantRateLimit)
 
+			// Root IT administers another tenant's users, clients and IAM
+			// (MTN-004, Keycloak master-realm style): the same routes and
+			// guards, scoped to {tenant_uuid} by the cross-tenant rule.
+			api.Route("/admin/tenants/{tenant_uuid}", func(at chi.Router) {
+				at.Use(securityMiddleware.JWTAuthMiddleware)
+				at.Use(securityMiddleware.UserContextMiddleware(userProvider, application.Cache))
+				at.Use(securityMiddleware.CrossTenantRoute(application.tenantIDByUUID))
+				user.UserRoute(at, h.user, h.profile, h.userTrustedDevice, h.userConsent, userProvider, application.Cache, tenantRateLimit)
+				client.ClientRoute(at, h.client, userProvider, application.Cache, tenantRateLimit)
+				iam.RoleRoute(at, h.role, userProvider, application.Cache, tenantRateLimit)
+				iam.PermissionRoute(at, h.permission, userProvider, application.Cache, tenantRateLimit)
+				iam.PolicyRoute(at, h.policy, h.policyHistory, userProvider, application.Cache, tenantRateLimit)
+				iam.ServiceRoute(at, h.service, userProvider, application.Cache, tenantRateLimit)
+				iam.APIRoute(at, h.api, userProvider, application.Cache, tenantRateLimit)
+			})
+
 			// "Signed in as" only. Account MANAGEMENT — email, phone, username,
 			// password, deletion, export, sessions, consent — is the identity app's,
 			// and the console links out to it rather than carrying its own copy.

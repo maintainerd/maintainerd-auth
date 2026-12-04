@@ -23,7 +23,7 @@ func expiredRowPurges(r *repos, db *gorm.DB) []database.ExpiredRowPurge {
 		}},
 		{Table: "user_otps", Purge: r.smsOtpRepo.DeleteExpired},
 		{Table: "invites", Purge: func(ctx context.Context, now time.Time) (int64, error) {
-			return r.inviteRepo.DeleteExpired(now.Add(-invite.ExpiredInviteRetention))
+			return r.inviteRepo.DeleteExpired(ctx, now.Add(-invite.ExpiredInviteRetention))
 		}},
 		{Table: "webauthn_challenges", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return r.webauthnChallengeRepo.DeleteExpired() }},
 		{Table: "account_link_requests", Purge: func(ctx context.Context, now time.Time) (int64, error) {

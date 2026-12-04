@@ -89,18 +89,18 @@ func (Role) TableName() string { return "roles" }
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
 	WithTx(tx *gorm.DB) ClientRepository
-	FindSystem() (*Client, error)
+	FindSystem(ctx context.Context) (*Client, error)
 	// FindSystemIdentityByTenantID returns the given tenant's active system
 	// identity client (auth-identity). Invites open the identity app, so the
 	// link is scoped to the *initiating* tenant's identity client — which also
 	// determines the tenant subdomain the link points to.
-	FindSystemIdentityByTenantID(tenantID int64) (*Client, error)
+	FindSystemIdentityByTenantID(ctx context.Context, tenantID int64) (*Client, error)
 }
 
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
 	WithTx(tx *gorm.DB) RoleRepository
-	FindByUUIDs(uuids []string, preloads ...string) ([]Role, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Role, error)
 }
 
 type RegistrationFlow struct {
@@ -121,5 +121,5 @@ type RegistrationFlowRepository interface {
 	BaseRepositoryMethods[RegistrationFlow]
 	FindByID(ctx context.Context, id any, preloads ...string) (*RegistrationFlow, error)
 	WithTx(tx *gorm.DB) RegistrationFlowRepository
-	FindByUUIDAndTenantID(id uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
+	FindByUUIDAndTenantID(ctx context.Context, id uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
 }

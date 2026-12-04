@@ -65,19 +65,19 @@ type InviteRepository interface {
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Invite], error)
 	WithTx(tx *gorm.DB) InviteRepository
-	FindByUUIDAndTenantID(inviteUUID uuid.UUID, tenantID int64, preloads ...string) (*Invite, error)
+	FindByUUIDAndTenantID(ctx context.Context, inviteUUID uuid.UUID, tenantID int64, preloads ...string) (*Invite, error)
 	// FindByToken and FindByTokenForUpdate take the RAW token from the invite
 	// link and hash it internally — the repository is the single boundary where a
 	// raw invite token is converted to its stored digest, so no caller ever has to
 	// know the storage form.
-	FindByToken(token string) (*Invite, error)
-	FindByTokenForUpdate(token string) (*Invite, error)
-	FindAllByClientID(clientID int64) ([]Invite, error)
-	FindAllByTenantID(tenantID int64) ([]Invite, error)
-	MarkAsUsed(inviteUUID uuid.UUID) error
-	RevokeByUUID(inviteUUID uuid.UUID) error
-	ResetForResend(inviteUUID uuid.UUID, newToken string, newExpiry time.Time) error
-	DeleteExpired(before time.Time) (int64, error)
+	FindByToken(ctx context.Context, token string) (*Invite, error)
+	FindByTokenForUpdate(ctx context.Context, token string) (*Invite, error)
+	FindAllByClientID(ctx context.Context, clientID int64) ([]Invite, error)
+	FindAllByTenantID(ctx context.Context, tenantID int64) ([]Invite, error)
+	MarkAsUsed(ctx context.Context, inviteUUID uuid.UUID) error
+	RevokeByUUID(ctx context.Context, inviteUUID uuid.UUID) error
+	ResetForResend(ctx context.Context, inviteUUID uuid.UUID, newToken string, newExpiry time.Time) error
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
 
 type inviteRepository struct {
@@ -96,9 +96,9 @@ func (r *inviteRepository) WithTx(tx *gorm.DB) InviteRepository {
 	}
 }
 
-func (r *inviteRepository) FindByUUIDAndTenantID(inviteUUID uuid.UUID, tenantID int64, preloads ...string) (*Invite, error) {
+func (r *inviteRepository) FindByUUIDAndTenantID(ctx context.Context, inviteUUID uuid.UUID, tenantID int64, preloads ...string) (*Invite, error) {
 	var invite Invite
-	query := r.DB().Where("invite_uuid = ?", inviteUUID).Scopes(database.TenantScope(tenantID))
+	query := r.DB().WithContext(ctx).Where("invite_uuid = ?", inviteUUID).Scopes(database.TenantScope(tenantID))
 
 	for _, preload := range preloads {
 		query = query.Preload(preload)
@@ -114,7 +114,7 @@ func (r *inviteRepository) FindByUUIDAndTenantID(inviteUUID uuid.UUID, tenantID 
 	return &invite, nil
 }
 
-func (r *inviteRepository) FindByToken(token string) (*Invite, error) {
+func (r *inviteRepository) FindByToken(ctx context.Context, token string) (*Invite, error) {
 	// An empty token must never reach the query: it would hash to a fixed digest
 	// and turn a caller that simply forgot the parameter into a lookup that could
 	// match a row. Fail closed as "not found".
@@ -122,7 +122,7 @@ func (r *inviteRepository) FindByToken(token string) (*Invite, error) {
 		return nil, nil
 	}
 	var invite Invite
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("invite_token = ?", hashInviteToken(token)).
 		First(&invite).Error
 	if err != nil {
@@ -134,14 +134,14 @@ func (r *inviteRepository) FindByToken(token string) (*Invite, error) {
 	return &invite, nil
 }
 
-func (r *inviteRepository) FindByTokenForUpdate(token string) (*Invite, error) {
+func (r *inviteRepository) FindByTokenForUpdate(ctx context.Context, token string) (*Invite, error) {
 	// Same fail-closed guard as FindByToken: registration consumes the invite
 	// through this path, so a blank token must not be able to select a row.
 	if strings.TrimSpace(token) == "" {
 		return nil, nil
 	}
 	var invite Invite
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("invite_token = ?", hashInviteToken(token)).
 		First(&invite).Error
@@ -154,25 +154,25 @@ func (r *inviteRepository) FindByTokenForUpdate(token string) (*Invite, error) {
 	return &invite, nil
 }
 
-func (r *inviteRepository) FindAllByClientID(clientID int64) ([]Invite, error) {
+func (r *inviteRepository) FindAllByClientID(ctx context.Context, clientID int64) ([]Invite, error) {
 	var invites []Invite
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("client_id = ?", clientID).
 		Find(&invites).Error
 	return invites, err
 }
 
-func (r *inviteRepository) FindAllByTenantID(tenantID int64) ([]Invite, error) {
+func (r *inviteRepository) FindAllByTenantID(ctx context.Context, tenantID int64) ([]Invite, error) {
 	var invites []Invite
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Scopes(database.TenantScope(tenantID)).
 		Preload("RegistrationFlow").
 		Find(&invites).Error
 	return invites, err
 }
 
-func (r *inviteRepository) MarkAsUsed(inviteUUID uuid.UUID) error {
-	result := r.DB().Model(&Invite{}).
+func (r *inviteRepository) MarkAsUsed(ctx context.Context, inviteUUID uuid.UUID) error {
+	result := r.DB().WithContext(ctx).Model(&Invite{}).
 		Where("invite_uuid = ? AND status = ?", inviteUUID, shared.StatusPending).
 		Updates(map[string]any{
 			"status":  shared.StatusAccepted,
@@ -191,8 +191,8 @@ func (r *inviteRepository) MarkAsUsed(inviteUUID uuid.UUID) error {
 // in the WHERE clause, not just in the caller: without it an already-accepted
 // invite flipped to 'revoked' while keeping its used_at timestamp, leaving an
 // audit trail that claimed the invite was both used and never honoured.
-func (r *inviteRepository) RevokeByUUID(inviteUUID uuid.UUID) error {
-	result := r.DB().Model(&Invite{}).
+func (r *inviteRepository) RevokeByUUID(ctx context.Context, inviteUUID uuid.UUID) error {
+	result := r.DB().WithContext(ctx).Model(&Invite{}).
 		Where("invite_uuid = ? AND status = ?", inviteUUID, shared.StatusPending).
 		Update("status", shared.StatusRevoked)
 	if result.Error != nil {
@@ -212,8 +212,8 @@ func (r *inviteRepository) RevokeByUUID(inviteUUID uuid.UUID) error {
 // invite_uuid filter resurrected revoked and accepted invites — minting a new
 // emailed token for an invite an admin had already withdrawn, and clearing the
 // used_at that recorded the acceptance.
-func (r *inviteRepository) ResetForResend(inviteUUID uuid.UUID, newToken string, newExpiry time.Time) error {
-	result := r.DB().Model(&Invite{}).
+func (r *inviteRepository) ResetForResend(ctx context.Context, inviteUUID uuid.UUID, newToken string, newExpiry time.Time) error {
+	result := r.DB().WithContext(ctx).Model(&Invite{}).
 		Where("invite_uuid = ? AND status IN ?", inviteUUID, resendableStatuses).
 		Updates(map[string]any{
 			"invite_token": hashInviteToken(newToken),
@@ -234,7 +234,7 @@ func (r *inviteRepository) ResetForResend(inviteUUID uuid.UUID, newToken string,
 // an invite before deleting it.
 const ExpiredInviteRetention = 30 * 24 * time.Hour
 
-func (r *inviteRepository) DeleteExpired(before time.Time) (int64, error) {
-	return database.DeleteInBatches(r.DB(), &Invite{}, "invite_id", database.CleanupBatchSize,
+func (r *inviteRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
+	return database.DeleteInBatches(r.DB().WithContext(ctx), &Invite{}, "invite_id", database.CleanupBatchSize,
 		"status = 'expired' OR expires_at < ?", before)
 }

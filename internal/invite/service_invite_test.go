@@ -27,16 +27,16 @@ type stubInviteRepo struct {
 	resetToken   string
 }
 
-func (s *stubInviteRepo) FindByUUIDAndTenantID(_ uuid.UUID, _ int64, _ ...string) (*Invite, error) {
+func (s *stubInviteRepo) FindByUUIDAndTenantID(_ context.Context, _ uuid.UUID, _ int64, _ ...string) (*Invite, error) {
 	return s.invite, nil
 }
 
-func (s *stubInviteRepo) RevokeByUUID(uuid.UUID) error {
+func (s *stubInviteRepo) RevokeByUUID(context.Context, uuid.UUID) error {
 	s.revokeCalled = true
 	return s.revokeErr
 }
 
-func (s *stubInviteRepo) ResetForResend(_ uuid.UUID, newToken string, _ time.Time) error {
+func (s *stubInviteRepo) ResetForResend(_ context.Context, _ uuid.UUID, newToken string, _ time.Time) error {
 	s.resetCalled = true
 	s.resetToken = newToken
 	return s.resetErr
@@ -130,7 +130,7 @@ type stubInviteClientRepo struct {
 	ClientRepository
 }
 
-func (stubInviteClientRepo) FindSystemIdentityByTenantID(int64) (*Client, error) {
+func (stubInviteClientRepo) FindSystemIdentityByTenantID(context.Context, int64) (*Client, error) {
 	return nil, nil
 }
 
@@ -185,7 +185,7 @@ type activeIdentityClientRepo struct {
 
 func (a activeIdentityClientRepo) WithTx(*gorm.DB) ClientRepository { return a }
 
-func (a activeIdentityClientRepo) FindSystemIdentityByTenantID(tenantID int64) (*Client, error) {
+func (a activeIdentityClientRepo) FindSystemIdentityByTenantID(_ context.Context, tenantID int64) (*Client, error) {
 	identifier := "identity-client"
 	return &Client{ClientID: 5, TenantID: tenantID, Status: shared.StatusActive, Identifier: &identifier}, nil
 }

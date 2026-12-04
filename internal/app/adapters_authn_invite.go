@@ -175,17 +175,17 @@ func (a *authnInviteRepoAdapter) Paginate(c map[string]any, page, limit int, p .
 }
 
 func (a *authnInviteRepoAdapter) FindByToken(token string) (*authn.Invite, error) {
-	r, err := a.repo.FindByToken(token)
+	r, err := a.repo.FindByToken(context.TODO(), token)
 	return toAuthnInvite(r), err
 }
 
 func (a *authnInviteRepoAdapter) FindByTokenForUpdate(token string) (*authn.Invite, error) {
-	r, err := a.repo.FindByTokenForUpdate(token)
+	r, err := a.repo.FindByTokenForUpdate(context.TODO(), token)
 	return toAuthnInvite(r), err
 }
 
 func (a *authnInviteRepoAdapter) MarkAsUsed(inviteUUID uuid.UUID) error {
-	return a.repo.MarkAsUsed(inviteUUID)
+	return a.repo.MarkAsUsed(context.TODO(), inviteUUID)
 }
 
 type authnPasswordHistoryRepoAdapter struct {

@@ -7,11 +7,13 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	jwtplatform "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel"
@@ -83,7 +85,7 @@ func (s *keyRotationService) ListKeys(ctx context.Context, tenantID int64) ([]Si
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list signing keys failed")
-		return nil, err
+		return nil, apperror.NewInternal("list signing keys", err)
 	}
 
 	out := make([]SigningKeyResponseDTO, 0, len(keys))
@@ -115,14 +117,13 @@ func (s *keyRotationService) Rotate(ctx context.Context) error {
 	defer span.End()
 
 	if s.db == nil {
-		err := fmt.Errorf("signing key rotation is not available: no database handle")
-		span.SetStatus(codes.Error, err.Error())
-		return err
+		span.SetStatus(codes.Error, "no database handle")
+		return apperror.NewInternal("signing key rotation is not available", errors.New("no database handle"))
 	}
 	if err := rotateGlobalSigningKey(ctx, s.repo); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "rotation failed")
-		return err
+		return apperror.NewInternal("rotate signing key", err)
 	}
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -138,20 +139,20 @@ func (s *keyRotationService) Retire(ctx context.Context, kid string) error {
 	}
 	// Retiring the signer would unpublish the key of tokens minted a second ago.
 	if kid == jwtplatform.ActiveKID() {
-		err := fmt.Errorf("refusing to retire the key that is signing tokens; rotate first")
+		err := apperror.NewConflict("refusing to retire the key that is signing tokens; rotate first")
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
 	if err := s.repo.RetireByKID(kid); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "retire failed")
-		return err
+		return apperror.NewInternal("retire signing key", err)
 	}
 	// Stop verifying it here now; other replicas follow on their next sync.
 	if err := syncSigningKeys(ctx, s.repo); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "reload keys failed")
-		return err
+		return apperror.NewInternal("reload signing keys", err)
 	}
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -168,7 +169,7 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 	if err := s.repo.MarkCompromised(kid); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "mark compromised failed")
-		return err
+		return apperror.NewInternal("mark signing key compromised", err)
 	}
 	// A compromised signer is replaced by a fresh key, not by an older one. The
 	// row is already disowned, so if rotation fails the reload below still stops
@@ -184,7 +185,7 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 	if err := syncSigningKeys(ctx, s.repo); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "reload keys failed")
-		return err
+		return apperror.NewInternal("reload signing keys", err)
 	}
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -196,7 +197,7 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 func (s *keyRotationService) guardNotLastActiveKey(kid string) error {
 	keys, err := s.repo.FindActiveByTenantID(0)
 	if err != nil {
-		return err
+		return apperror.NewInternal("list active signing keys", err)
 	}
 	remaining := 0
 	for _, k := range keys {
@@ -205,7 +206,7 @@ func (s *keyRotationService) guardNotLastActiveKey(kid string) error {
 		}
 	}
 	if remaining == 0 {
-		return fmt.Errorf("refusing to retire the last active signing key; rotate first")
+		return apperror.NewConflict("refusing to retire the last active signing key; rotate first")
 	}
 	return nil
 }

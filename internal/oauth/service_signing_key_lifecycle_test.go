@@ -446,6 +446,19 @@ func TestOAuthSigningKeyHandler(t *testing.T) {
 		assert.Equal(t, http.StatusConflict, w.Code)
 	})
 
+	// ARC-007: a store failure is a server fault, and its driver text stays in the log.
+	t.Run("a store failure is a 500 without internal text", func(t *testing.T) {
+		repo := &fakeSigningKeyRepo{findErr: errors.New("pq: relation signing_keys does not exist")}
+		h := NewOAuthSigningKeyHandler(NewKeyRotationService(repo))
+
+		r := withChiParam(httptest.NewRequest(http.MethodPost, "/oauth/signing-keys/k1/retire", nil), "kid", "k1")
+		w := httptest.NewRecorder()
+		h.Retire(w, r)
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.NotContains(t, w.Body.String(), "pq:")
+	})
+
 	t.Run("a missing kid is a 400", func(t *testing.T) {
 		h := NewOAuthSigningKeyHandler(NewKeyRotationService(&fakeSigningKeyRepo{}))
 		r := httptest.NewRequest(http.MethodPost, "/oauth/signing-keys//retire", nil)

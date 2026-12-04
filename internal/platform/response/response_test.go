@@ -15,6 +15,8 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -366,4 +368,52 @@ func TestHandleServiceError_UsesContextLogger(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, rr.Code)
 	assert.Contains(t, buf.String(), "internal service error")
 	assert.Contains(t, buf.String(), "boom")
+}
+
+// ARC-007: one classifier drives both transports, so REST and gRPC agree on the
+// class of every error and neither shows a client internal text.
+func TestErrorMappers_RESTAndGRPCAgree(t *testing.T) {
+	cases := []struct {
+		name     string
+		err      error
+		status   int
+		grpcCode codes.Code
+	}{
+		{"not found", apperror.NewNotFound("tenant"), http.StatusNotFound, codes.NotFound},
+		{"conflict", apperror.NewConflict("taken"), http.StatusConflict, codes.AlreadyExists},
+		{"forbidden", apperror.NewForbidden("no"), http.StatusForbidden, codes.PermissionDenied},
+		{"unauthorized", apperror.NewUnauthorized("bad token"), http.StatusUnauthorized, codes.Unauthenticated},
+		{"validation", apperror.NewValidation("bad"), http.StatusBadRequest, codes.InvalidArgument},
+		{"unavailable", apperror.NewServiceUnavailable("down"), http.StatusServiceUnavailable, codes.Unavailable},
+		{"throttled", apperror.NewTooManyRequests("slow"), http.StatusTooManyRequests, codes.ResourceExhausted},
+		{"duplicate key in internal", apperror.NewInternal("insert row", gorm.ErrDuplicatedKey), http.StatusConflict, codes.AlreadyExists},
+		{"foreign key in internal", apperror.NewInternal("insert row", gorm.ErrForeignKeyViolated), http.StatusBadRequest, codes.InvalidArgument},
+		{"internal", apperror.NewInternal("query users table", errors.New("pq: relation users does not exist")), http.StatusInternalServerError, codes.Internal},
+		{"untyped", errors.New("SELECT * FROM users failed"), http.StatusInternalServerError, codes.Internal},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			HandleServiceError(rr, httptest.NewRequest(http.MethodGet, "/", nil), "fallback", tc.err)
+			st, _ := status.FromError(apperror.ToGRPCError(tc.err))
+
+			assert.Equal(t, tc.status, rr.Code)
+			assert.Equal(t, tc.grpcCode, st.Code())
+			if tc.status == http.StatusInternalServerError {
+				assert.Equal(t, "fallback", decodeBody(t, rr).Error)
+				assert.Equal(t, "internal server error", st.Message())
+				return
+			}
+			assert.Equal(t, decodeBody(t, rr).Error, st.Message())
+		})
+	}
+}
+
+// A validator that failed to run must not echo its internal error.
+func TestValidationError_InternalRuleErrorIsNotEchoed(t *testing.T) {
+	rr := httptest.NewRecorder()
+	ValidationError(rr, validation.NewInternalError(errors.New("pq: connection refused")))
+
+	assert.Equal(t, http.StatusBadRequest, rr.Code)
+	assert.NotContains(t, rr.Body.String(), "pq:")
 }

@@ -2,6 +2,7 @@ package apperror
 
 import (
 	"errors"
+	"log/slog"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
@@ -54,40 +55,30 @@ func ToGRPCError(err error) error {
 	return st.Err()
 }
 
+// grpcCodes translates a Kind; the Kind itself comes from Classify, shared
+// with the REST mapper.
+var grpcCodes = map[Kind]struct {
+	code   codes.Code
+	reason string
+}{
+	KindNotFound:        {codes.NotFound, "NOT_FOUND"},
+	KindConflict:        {codes.AlreadyExists, "CONFLICT"},
+	KindForbidden:       {codes.PermissionDenied, "FORBIDDEN"},
+	KindUnauthorized:    {codes.Unauthenticated, "UNAUTHORIZED"},
+	KindValidation:      {codes.InvalidArgument, "VALIDATION"},
+	KindUnavailable:     {codes.Unavailable, "SERVICE_UNAVAILABLE"},
+	KindTooManyRequests: {codes.ResourceExhausted, "TOO_MANY_REQUESTS"},
+	KindInternal:        {codes.Internal, "INTERNAL"},
+}
+
 func classifyGRPCError(err error) (codes.Code, string, string) {
-	var notFoundErr *NotFoundError
-	if errors.As(err, &notFoundErr) {
-		return codes.NotFound, notFoundErr.Error(), "NOT_FOUND"
+	c := Classify(err)
+	m := grpcCodes[c.Kind]
+	if c.Kind == KindInternal {
+		// The cause (driver error, wrap reason) is for the server log only; the
+		// caller gets the generic text, as over REST.
+		slog.Error("internal service error", "error", err.Error())
+		return m.code, "internal server error", m.reason
 	}
-	var conflictErr *ConflictError
-	if errors.As(err, &conflictErr) {
-		return codes.AlreadyExists, conflictErr.Error(), "CONFLICT"
-	}
-	var forbiddenErr *ForbiddenError
-	if errors.As(err, &forbiddenErr) {
-		return codes.PermissionDenied, forbiddenErr.Error(), "FORBIDDEN"
-	}
-	var unauthorizedErr *UnauthorizedError
-	if errors.As(err, &unauthorizedErr) {
-		return codes.Unauthenticated, unauthorizedErr.Error(), "UNAUTHORIZED"
-	}
-	var validationErr *ValidationError
-	if errors.As(err, &validationErr) {
-		return codes.InvalidArgument, validationErr.Error(), "VALIDATION"
-	}
-	var unavailableErr *ServiceUnavailableError
-	if errors.As(err, &unavailableErr) {
-		// Checked before the throttle: RESOURCE_EXHAUSTED would tell the caller to
-		// slow down, when what actually happened is a dependency being down.
-		return codes.Unavailable, unavailableErr.Error(), "SERVICE_UNAVAILABLE"
-	}
-	var throttledErr *TooManyRequestsError
-	if errors.As(err, &throttledErr) {
-		return codes.ResourceExhausted, throttledErr.Error(), "TOO_MANY_REQUESTS"
-	}
-	var internalErr *InternalError
-	if errors.As(err, &internalErr) {
-		return codes.Internal, internalErr.Reason, "INTERNAL"
-	}
-	return codes.Internal, "internal server error", "INTERNAL"
+	return m.code, c.Message, m.reason
 }

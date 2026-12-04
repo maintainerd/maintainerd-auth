@@ -3,13 +3,12 @@ package iam
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
@@ -110,15 +109,8 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 	}
 	caller := req.Principal
 	principal, err := decisionQueryPrincipal(r.Context(), h.service, claims, caller, bodyPrincipal, req.PrincipalType, req.TenantID)
-	switch {
-	case errors.Is(err, errDecisionUnavailable):
-		resp.Error(w, http.StatusServiceUnavailable, "Authorization decision could not be evaluated")
-		return
-	case errors.Is(err, errDecisionQueryForbidden):
-		resp.Error(w, http.StatusForbidden, err.Error())
-		return
-	case err != nil:
-		resp.Error(w, http.StatusBadRequest, err.Error())
+	if err != nil {
+		resp.HandleServiceError(w, r, "Authorization decision could not be evaluated", err)
 		return
 	}
 	req.Principal = principal
@@ -140,8 +132,8 @@ func (h *AuthorizationHandler) Authorize(w http.ResponseWriter, r *http.Request)
 const permDecisionQuery = "policy:decision:query"
 
 var (
-	errDecisionQueryForbidden = errors.New("this caller may not query decisions for that principal (needs " + permDecisionQuery + " on its MRN)")
-	errDecisionUnavailable    = errors.New("authorization decision could not be evaluated")
+	errDecisionQueryForbidden = apperror.NewForbidden("this caller may not query decisions for that principal (needs " + permDecisionQuery + " on its MRN)")
+	errDecisionUnavailable    = apperror.NewServiceUnavailable("Authorization decision could not be evaluated")
 )
 
 // decisionQueryPrincipal resolves whose question this is. Empty or the caller's
@@ -162,18 +154,18 @@ func decisionQueryPrincipal(ctx context.Context, svc ServiceAuthorizationService
 	case PrincipalTypeUser:
 		u, err := uuid.Parse(requested)
 		if err != nil {
-			return "", errors.New("a user principal must be the user's uuid")
+			return "", apperror.NewValidation("a user principal must be the user's uuid")
 		}
 		requested, resourceType = u.String(), "user/"
 	default:
-		return "", errors.New("principal_type must be \"service\" or \"user\"")
+		return "", apperror.NewValidation("principal_type must be \"service\" or \"user\"")
 	}
 	if claims.Actor != "" {
 		return "", errDecisionQueryForbidden
 	}
 	resource := mrn.MRN{Service: "auth", Tenant: claims.ProviderID, ResourcePath: resourceType + requested}.String()
 	if _, err := mrn.Parse(resource); err != nil {
-		return "", fmt.Errorf("principal cannot be addressed as an MRN: %w", err)
+		return "", apperror.NewValidation("principal cannot be addressed as an MRN: " + err.Error())
 	}
 	q := svc.Authorize(ctx, AuthzRequest{Principal: caller, Action: permDecisionQuery, Resource: resource, TenantID: tenantID})
 	if q.Unavailable {

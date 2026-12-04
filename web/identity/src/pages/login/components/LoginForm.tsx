@@ -197,6 +197,15 @@ const LoginForm = () => {
     reValidateMode: 'onSubmit'
   })
 
+  // The federated MFA challenge is a bearer handle: once read into state it
+  // leaves the address bar, history and any Referer (UIX-114).
+  useEffect(() => {
+    if (!searchParams.has('mfa_challenge')) return
+    const params = new URLSearchParams(searchParams)
+    for (const key of ['mfa_challenge', 'mfa_methods', 'mfa_totp_digits']) params.delete(key)
+    navigate({ pathname: '/login', search: params.toString() }, { replace: true })
+  }, [searchParams, navigate])
+
   // A step change (password → MFA → new password → link sent) replaces the
   // whole form: move focus to the new heading so it is announced (UIX-112).
   const step = passwordChange ? 'password-change' : mfaChallenge ? 'mfa' : magicLinkSent ? 'link-sent' : 'sign-in'

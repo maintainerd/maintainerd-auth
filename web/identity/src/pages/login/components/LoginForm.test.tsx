@@ -208,4 +208,12 @@ describe('LoginForm passwordless sign-in', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Access was denied.')
     expect(screen.queryByText(/555/)).not.toBeInTheDocument()
   })
+
+  // UIX-114: the federated MFA challenge leaves the address bar once read.
+  it('strips the MFA challenge from the URL and keeps the step', async () => {
+    renderWithProviders(<LoginForm />, { route: '/login?mfa_challenge=secret-handle&mfa_methods=totp&client_id=app', path: '/login' })
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith({ pathname: '/login', search: 'client_id=app' }, { replace: true }))
+    expect(screen.getByLabelText(/code/i)).toBeInTheDocument()
+  })
 })

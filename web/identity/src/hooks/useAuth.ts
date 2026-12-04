@@ -25,6 +25,7 @@ import {
 import { clearTenant } from '@/store/tenant/reducers'
 import { clearOAuthReturnTo, clearInviteCallback } from '@/utils/oauthRedirect'
 import { clearPendingOAuthFlow } from '@/utils/oauthFlow'
+import { forgetRememberedClientId } from '@/utils/clientContext'
 
 // RegisterInput is the signup payload the form collects. fullname and phone are
 // present only when the resolved registration context requires them.
@@ -158,8 +159,10 @@ export function useAuth() {
     clearOAuthReturnTo()
     clearInviteCallback()
     clearPendingOAuthFlow()
+    forgetRememberedClientId()
     try {
       window.sessionStorage.removeItem('register_email')
+      window.sessionStorage.removeItem('register_fullname')
       window.sessionStorage.removeItem('phone_verification_required')
     } catch {
       // sessionStorage may be unavailable (privacy mode); nothing to clear then.

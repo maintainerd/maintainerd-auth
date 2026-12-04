@@ -32,6 +32,18 @@ export function setTenantBootstrapContext(context: TenantBootstrapContext): void
   }
 }
 
+/**
+ * Forget the remembered client_id (UIX-114): on logout it must not steer the
+ * next person's sign-in on this browser towards the previous relying party.
+ */
+export function forgetRememberedClientId(): void {
+  try {
+    sessionStorage.removeItem(CLIENT_STORAGE_KEY)
+  } catch {
+    // sessionStorage unavailable: nothing was remembered.
+  }
+}
+
 /** Clear the bootstrap context (e.g. on logout / teardown). */
 export function clearTenantBootstrapContext(): void {
   bootstrapContext = {}

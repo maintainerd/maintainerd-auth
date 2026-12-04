@@ -4,11 +4,5 @@
  */
 
 export { default as tenantReducer } from './slice'
-export { clearError, clearTenant } from './slice'
-export {
-  fetchTenantAsync,
-  fetchDefaultTenantAsync,
-  fetchTenantBySlugAsync,
-  initializeTenantAsync
-} from './actions'
+export { initializeTenantAsync } from './actions'
 export type { TenantState } from './types'

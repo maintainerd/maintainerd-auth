@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation } from "@tanstack/react-query"
 import { Phone, ArrowLeft, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FormInputField } from "@/components/form"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { useToast } from "@/hooks/useToast"
+import { useAuth } from "@/hooks/useAuth"
 import { post } from "@/services/api/client"
-import { fetchAccount } from "@/services/api/auth"
 import { API_ENDPOINTS } from "@/services/api/config"
 
 /**
@@ -17,18 +17,15 @@ import { API_ENDPOINTS } from "@/services/api/config"
  * which sets `phone_verified = true` on their account.
  */
 export default function VerifyPhonePage() {
-  const queryClient = useQueryClient()
   const { showError, showSuccess } = useToast()
   const [phone, setPhone] = useState("")
   const [code, setCode] = useState("")
   const [codeSent, setCodeSent] = useState(false)
 
-  const { data: account, isLoading } = useQuery({
-    queryKey: ["account"],
-    queryFn: fetchAccount,
-  })
+  // The signed-in account lives in one place, the auth store (UIX-110).
+  const { account, refreshAccount } = useAuth()
 
-  // Pre-fill the phone field from the account once it loads.
+  // Pre-fill the phone field from the account.
   useEffect(() => {
     if (account?.phone) setPhone(account.phone)
   }, [account?.phone])
@@ -48,7 +45,7 @@ export default function VerifyPhonePage() {
       showSuccess("Phone number verified")
       setCodeSent(false)
       setCode("")
-      queryClient.invalidateQueries({ queryKey: ["account"] })
+      void refreshAccount()
     },
     onError: (e) => showError(e, "Failed to verify phone number"),
   })
@@ -74,9 +71,7 @@ export default function VerifyPhonePage() {
           </p>
         </div>
 
-        {isLoading ? (
-          <p className="text-muted-foreground">Loading…</p>
-        ) : alreadyVerified ? (
+        {alreadyVerified ? (
           <Card className="border-success/30">
             <CardContent className="flex items-center gap-3 py-6" role="status">
               <CheckCircle2 className="h-6 w-6 text-success-text" />

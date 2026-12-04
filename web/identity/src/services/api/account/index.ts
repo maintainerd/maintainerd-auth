@@ -1,7 +1,6 @@
 import { ApiError, get, post, put, deleteRequest } from '@/services/api/client'
 import { unwrap, assertSuccess } from '@/services/api/_lib/unwrap'
 import type { ApiResponse } from '@/services/api/types'
-import type { AccountEntity } from '@/services/api/auth/types'
 
 // ---------------------------------------------------------------------------
 // Profiles
@@ -89,24 +88,6 @@ export const deleteProfilePicture = (uuid: string): Promise<void> =>
 
 export const setDefaultProfile = (uuid: string): Promise<UserProfile> =>
   put<ApiResponse<UserProfile>>(`/profiles/${uuid}/set-default`, {}).then(r => unwrap(r, 'set default profile') as UserProfile)
-
-// ---------------------------------------------------------------------------
-// Account info
-// ---------------------------------------------------------------------------
-
-// GET /account returns user.AccountResponseDTO, which the auth service already
-// models as AccountEntity — so this is an alias, not a second declaration.
-// The hand-written shape it replaces (user_id / username / is_email_verified /
-// is_phone_verified / status / created_at) matched no field the endpoint sends;
-// the response was cast rather than parsed, so every read silently produced
-// undefined — an unverified-looking account for a verified user.
-export type AccountInfo = AccountEntity
-
-// Errors propagate. Swallowing them with `.catch(() => null)` rendered a 401, a
-// 429 and a 500 all as "no account data", which left dependent controls (the
-// password-reset button) disabled with nothing on screen to explain why.
-export const fetchAccountInfo = (): Promise<AccountInfo> =>
-  get<ApiResponse<AccountInfo>>('/account').then(r => unwrap(r, 'load your account'))
 
 // ---------------------------------------------------------------------------
 // Username change

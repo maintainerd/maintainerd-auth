@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  clearTenantBootstrapContext,
   currentPublicAuthContext,
   publicAuthQuery,
   rememberPublicAuthContext,
@@ -10,12 +9,12 @@ import {
 
 beforeEach(() => {
   sessionStorage.clear()
-  clearTenantBootstrapContext()
+  setTenantBootstrapContext({})
 })
 
 afterEach(() => {
   sessionStorage.clear()
-  clearTenantBootstrapContext()
+  setTenantBootstrapContext({})
 })
 
 describe('rememberPublicAuthContext', () => {

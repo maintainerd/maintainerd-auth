@@ -175,31 +175,11 @@ export const logoutAsync = createAsyncThunk(
   }
 )
 
-export const validateAuthAsync = createAsyncThunk(
-  'auth/validate',
-  async (_, thunkAPI) => {
-    const account = await validateAuth()
-    if (account) {
-      return account
-    }
-    return thunkAPI.rejectWithValue({ message: 'Authentication validation failed' })
-  }
-)
-
 export const initializeAuthAsync = createAsyncThunk(
   'auth/initialize',
   async () => {
     const account = await validateAuth()
     return account
-  }
-)
-
-export const fetchProfileAsync = createAsyncThunk(
-  'auth/fetchProfile',
-  async () => {
-    const account = await fetchAccount()
-    if (account) return account
-    throw new Error('No account found')
   }
 )
 

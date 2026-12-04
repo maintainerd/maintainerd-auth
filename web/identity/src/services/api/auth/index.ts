@@ -228,19 +228,6 @@ export async function fetchProfile(): Promise<ProfileEntity | null> {
 }
 
 /**
- * Create user profile for authenticated users (requires cookie token)
- * @param data - Profile creation data
- * @returns Promise<CreateProfileResponse>
- */
-export async function createUserProfile(data: CreateProfileRequest): Promise<CreateProfileResponse> {
-  const response = await post<CreateProfileResponse>(
-    API_ENDPOINTS.AUTH.PROFILE,
-    data
-  )
-  return response
-}
-
-/**
  * Create profile for registered users (dedicated register flow)
  * @param data - Profile creation data
  * @returns Promise<CreateProfileResponse>

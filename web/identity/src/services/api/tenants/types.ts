@@ -225,11 +225,6 @@ export interface UpdateTenantRequest {
 }
 
 /**
- * Tenant API response
- */
-export type TenantResponse = ApiResponse<TenantEntity>
-
-/**
  * Tenant list API response
  */
 export type TenantListResponse = ApiResponse<PaginatedResponse<TenantEntity>>

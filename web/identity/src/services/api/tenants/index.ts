@@ -4,13 +4,13 @@
  *
  * NOTE: administrative tenant CRUD (list/create/update/delete/status) lives on
  * the INTERNAL API (:8080) and is exposed through the admin console, not this
- * public app — so only the read-only tenant lookups below are defined here.
+ * public app — the domain bootstrap below is the only tenant lookup here.
  */
 
 import { get } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
-import type { TenantBootstrap, TenantEntity, TenantResponse } from './types'
+import type { TenantBootstrap, TenantEntity } from './types'
 
 /**
  * Resolve the current host to its tenant via the domain-bootstrap endpoint.
@@ -59,47 +59,5 @@ export function bootstrapToTenantEntity(bootstrap: TenantBootstrap): TenantEntit
     password_config: bootstrap.password_config,
     registration_config: bootstrap.registration_config,
     branding: bootstrap.branding ?? undefined,
-  }
-}
-
-/**
- * Fetch default tenant
- * @returns Promise<TenantEntity>
- */
-export async function fetchDefaultTenant(): Promise<TenantEntity> {
-  const response = await get<TenantResponse>(API_ENDPOINTS.TENANT)
-
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error('Failed to fetch default tenant')
-}
-
-/**
- * Fetch a tenant by its slug (the subdomain-derived tenant name).
- * @param slug - Tenant slug (tenant `name`)
- * @returns Promise<TenantEntity>
- */
-export async function fetchTenantBySlug(slug: string): Promise<TenantEntity> {
-  const response = await get<TenantResponse>(`${API_ENDPOINTS.TENANT}/${encodeURIComponent(slug)}`)
-
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(`Failed to fetch tenant with slug: ${slug}`)
-}
-
-/**
- * Fetch a tenant by slug, or the default (system) tenant when no slug is given.
- * @param slug - Optional tenant slug (absent for the system tenant)
- * @returns Promise<TenantEntity>
- */
-export async function fetchTenant(slug?: string): Promise<TenantEntity> {
-  if (slug) {
-    return await fetchTenantBySlug(slug)
-  } else {
-    return await fetchDefaultTenant()
   }
 }

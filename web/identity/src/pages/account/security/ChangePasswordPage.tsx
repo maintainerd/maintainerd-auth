@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { FormPasswordField } from '@/components/form'
 import { FormPasswordFieldWithPolicy } from '@/components/inputs'
+import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { useTenant } from '@/hooks/useTenant'
-import { changePassword, fetchAccountInfo } from '@/services/api/account'
+import { changePassword } from '@/services/api/account'
 import { forgotPassword } from '@/services/api/auth'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { SecurityFormPage, SECURITY_ROUTE } from './components/SecurityFormPage'
@@ -20,7 +21,7 @@ interface PasswordForm {
 
 export default function ChangePasswordPage() {
   const navigate = useNavigate()
-  const { showError, showSuccess } = useToast()
+  const { showSuccess } = useToast()
   const { getCurrentTenant } = useTenant()
   const [useResetLink, setUseResetLink] = useState(false)
   const [resetSent, setResetSent] = useState(false)
@@ -30,27 +31,18 @@ export default function ChangePasswordPage() {
   // actual policy rather than a hardcoded guess.
   const passwordConfig = getCurrentTenant()?.password_config
 
-  // The reset-link fallback emails the account's own address, so it depends on
-  // this query. When the lookup fails the button used to sit there silently
-  // disabled — the error is surfaced with a retry instead.
-  const {
-    data: account,
-    error: accountError,
-    isFetching: accountFetching,
-    refetch: refetchAccount,
-  } = useQuery({
-    queryKey: ['account', 'info'],
-    queryFn: fetchAccountInfo,
-  })
+  // The reset-link fallback emails the account's own address. The signed-in
+  // account lives in one place, the auth store (UIX-110).
+  const { account } = useAuth()
 
   const form = useForm<PasswordForm>({
     defaultValues: { current_password: '', new_password: '', confirm_password: '' },
   })
 
+  // A failure is shown next to the button, not in a toast (UIX-111).
   const resetMutation = useMutation({
     mutationFn: () => forgotPassword({ email: account?.email ?? '' }),
     onSuccess: () => setResetSent(true),
-    onError: (err) => showError(err, 'Could not send password reset'),
   })
 
   const changeMutation = useMutation({
@@ -113,31 +105,28 @@ export default function ChangePasswordPage() {
             <p role="status" className="text-success-text">
               Check your email for a password reset link.
             </p>
-          ) : useResetLink && accountError ? (
-            <div role="alert" className="space-y-2 text-destructive">
-              <p>We couldn't load your email address, so we can't send a reset link right now.</p>
+          ) : useResetLink ? (
+            <div className="space-y-2">
+              {resetMutation.isError && (
+                <p role="alert" className="text-destructive">
+                  {resetMutation.error instanceof Error && resetMutation.error.message
+                    ? resetMutation.error.message
+                    : 'Could not send password reset.'}
+                </p>
+              )}
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="w-full sm:w-auto"
-                disabled={accountFetching}
-                onClick={() => void refetchAccount()}
+                disabled={!account?.email}
+                loading={resetMutation.isPending}
+                loadingText="Sending…"
+                onClick={() => resetMutation.mutate()}
               >
-                {accountFetching ? 'Retrying…' : 'Try again'}
+                Send password reset link
               </Button>
             </div>
-          ) : useResetLink ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full sm:w-auto"
-              disabled={resetMutation.isPending || accountFetching || !account?.email}
-              onClick={() => resetMutation.mutate()}
-            >
-              {resetMutation.isPending ? 'Sending…' : accountFetching ? 'Loading…' : 'Send password reset link'}
-            </Button>
           ) : (
             <button
               type="button"

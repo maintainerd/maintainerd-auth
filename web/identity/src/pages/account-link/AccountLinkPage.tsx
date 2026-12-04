@@ -4,7 +4,8 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import LoginLayout from '@/components/layout/LoginLayout'
-import { fetchAccount, fetchAccountLink, confirmAccountLink, resumeBrokerSession } from '@/services/api/auth'
+import { fetchAccountLink, confirmAccountLink, resumeBrokerSession } from '@/services/api/auth'
+import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { useFlowLink } from '@/utils/flowContext'
 
@@ -18,11 +19,8 @@ export default function AccountLinkPage() {
   const [done, setDone] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
-  const { data: account, isLoading: accountLoading } = useQuery({
-    queryKey: ['account'],
-    queryFn: fetchAccount,
-    retry: false,
-  })
+  // The signed-in account lives in one place, the auth store (UIX-110).
+  const { account } = useAuth()
 
   // The upstream identity is read over a call bound to this browser, never
   // from the URL (IDP-003). It fails in any other browser.
@@ -120,9 +118,7 @@ export default function AccountLinkPage() {
           which is already registered. Sign in to confirm you own this account and link them.
         </p>
 
-        {accountLoading ? (
-          <p className="text-center text-muted-foreground">Checking sign-in status…</p>
-        ) : !account ? (
+        {!account ? (
           <div className="space-y-4">
             <p className="text-center text-sm text-muted-foreground">
               You need to be signed in to confirm this link.

@@ -57,8 +57,7 @@ const AUTH_PAGES = [
 ]
 
 function isAuthPage(pathname: string): boolean {
-  if (AUTH_PAGES.includes(pathname)) return true
-  return /^\/[^/]+\/login$/.test(pathname)
+  return AUTH_PAGES.includes(pathname)
 }
 
 function loginMustRender(search: string): boolean {

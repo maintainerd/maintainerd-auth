@@ -4,7 +4,7 @@
  */
 
 import type { ActionReducerMapBuilder } from '@reduxjs/toolkit'
-import { loginAsync, completeMFALoginAsync, registerAsync, logoutAsync, validateAuthAsync, initializeAuthAsync, fetchProfileAsync, refreshAccountAsync, forgotPasswordAsync, resetPasswordAsync } from './actions'
+import { loginAsync, completeMFALoginAsync, registerAsync, logoutAsync, initializeAuthAsync, refreshAccountAsync, forgotPasswordAsync, resetPasswordAsync } from './actions'
 import type { AuthState } from './types'
 import type { AccountEntity, ProfileEntity } from '@/services/api/auth/types'
 
@@ -107,28 +107,17 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
       setAuthed(state, false)
       state.error = action.error.message || 'Logout failed'
     })
-    // Validate
-    .addCase(validateAuthAsync.fulfilled, (state, action) => {
-      populateAccount(state, action.payload)
-      setAuthed(state, true)
-    })
-    .addCase(validateAuthAsync.rejected, (state) => {
-      populateAccount(state, null)
-      setAuthed(state, false)
-    })
     // Initialize
     .addCase(initializeAuthAsync.pending, (state) => {
       state.isLoading = true
     })
     .addCase(initializeAuthAsync.fulfilled, (state, action) => {
       state.isLoading = false
-      state.isInitialized = true
       populateAccount(state, action.payload)
       setAuthed(state, !!action.payload)
     })
     .addCase(initializeAuthAsync.rejected, (state) => {
       state.isLoading = false
-      state.isInitialized = true
       // We could not reach the backend, so the session is UNKNOWN, not absent.
       // Clear the account too — leaving it populated alongside
       // isAuthenticated=false lets guards read a stale tenant off it.
@@ -136,18 +125,8 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
       setAuthed(state, false)
       state.status = 'error'
     })
-    // Fetch Profile
-    .addCase(fetchProfileAsync.fulfilled, (state, action) => {
-      populateAccount(state, action.payload)
-      setAuthed(state, true)
-    })
-    .addCase(fetchProfileAsync.rejected, (state) => {
-      populateAccount(state, null)
-      setAuthed(state, false)
-    })
     // Refresh Account (sync auth state with the live cookie session)
     .addCase(refreshAccountAsync.fulfilled, (state, action) => {
-      state.isInitialized = true
       populateAccount(state, action.payload)
       setAuthed(state, !!action.payload)
     })

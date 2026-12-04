@@ -4,7 +4,6 @@
  */
 
 import { createSlice } from '@reduxjs/toolkit'
-import { clearTenantBootstrapContext } from '@/utils/clientContext'
 import { tenantExtraReducers } from './extra-reducers'
 import type { TenantState } from './types'
 
@@ -15,22 +14,13 @@ const initialState: TenantState = {
   error: null
 }
 
+// The tenant belongs to the host, which never changes for the page's life, so
+// nothing clears it: signing out keeps the same tenant's branding and client.
 const tenantSlice = createSlice({
   name: 'tenant',
   initialState,
-  reducers: {
-    clearError: (state: TenantState) => {
-      state.error = null
-    },
-    clearTenant: (state: TenantState) => {
-      state.currentTenant = null
-      state.bootstrap = null
-      state.error = null
-      clearTenantBootstrapContext()
-    }
-  },
+  reducers: {},
   extraReducers: tenantExtraReducers
 })
 
-export const { clearError, clearTenant } = tenantSlice.actions
 export default tenantSlice.reducer

@@ -44,11 +44,6 @@ export function forgetRememberedClientId(): void {
   }
 }
 
-/** Clear the bootstrap context (e.g. on logout / teardown). */
-export function clearTenantBootstrapContext(): void {
-  bootstrapContext = {}
-}
-
 function trimParam(params: URLSearchParams, key: string): string | undefined {
   return params.get(key)?.trim() || undefined
 }

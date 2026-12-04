@@ -228,7 +228,7 @@ func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, 
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 
 	// Verify current password
@@ -327,7 +327,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 
 	// Find the most recent unused, unexpired email-change OTP for this user.
@@ -450,7 +450,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 
 	if user.Password == nil {
@@ -510,7 +510,7 @@ func (s *accountService) ChangePassword(
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// A federated or passwordless account has nothing to rotate. 400, not 500.
@@ -783,7 +783,7 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 
 	// A password account proves it again here. A password-less (federated)
@@ -847,7 +847,7 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 
 	user, err := s.userRepo.FindByID(ctx, userID, "Roles", "Profile", "UserSetting")
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	roleNames := make([]string, len(user.Roles))
@@ -1103,7 +1103,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 
 	// Per-user throttle (IDP-022): one code per minute. The IP limiter alone let

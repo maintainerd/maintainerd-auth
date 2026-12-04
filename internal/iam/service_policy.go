@@ -285,7 +285,7 @@ func (s *policyService) GetServicesByPolicyUUID(ctx context.Context, policyUUID 
 		return nil, err
 	}
 	if policy == nil {
-		return nil, apperror.NewNotFoundWithReason("policy not found or access denied")
+		return nil, apperror.NewNotFound("policy")
 	}
 
 	// Convert filter to repository filter. TenantID is carried into the repository
@@ -448,7 +448,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 			return err
 		}
 		if policy == nil {
-			return apperror.NewNotFoundWithReason("policy not found or access denied")
+			return apperror.NewNotFound("policy")
 		}
 
 		// Check if policy is a system record (critical for app functionality)
@@ -632,7 +632,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 			return err
 		}
 		if policy == nil {
-			return apperror.NewNotFoundWithReason("policy not found or access denied")
+			return apperror.NewNotFound("policy")
 		}
 
 		// Check if policy is a system record (critical for app functionality)
@@ -718,7 +718,7 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 			return err
 		}
 		if policy == nil {
-			return apperror.NewNotFoundWithReason("policy not found or access denied")
+			return apperror.NewNotFound("policy")
 		}
 
 		// Check if policy is system policy (cannot be deleted)
@@ -772,7 +772,7 @@ func (s *policyService) GetHistory(ctx context.Context, policyUUID uuid.UUID, te
 		return nil, err
 	}
 	if policy == nil {
-		return nil, apperror.NewNotFoundWithReason("policy not found or access denied")
+		return nil, apperror.NewNotFound("policy")
 	}
 	entries, err := s.historyRepo.FindByPolicyIDPaginated(ctx, policy.PolicyID, page, limit)
 	if err != nil {
@@ -800,7 +800,7 @@ func (s *policyService) GetHistoryVersion(ctx context.Context, policyUUID uuid.U
 		return nil, err
 	}
 	if policy == nil {
-		return nil, apperror.NewNotFoundWithReason("policy not found or access denied")
+		return nil, apperror.NewNotFound("policy")
 	}
 	entry, err := s.historyRepo.FindByPolicyIDAndVersion(ctx, policy.PolicyID, versionNumber)
 	if err != nil {

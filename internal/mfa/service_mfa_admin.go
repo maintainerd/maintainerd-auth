@@ -24,7 +24,7 @@ func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, a
 
 	target, err := s.userRepo.FindByUUID(ctx, targetUserUUID)
 	if err != nil || target == nil {
-		return apperror.NewNotFound("target user not found")
+		return apperror.NewNotFound("target user")
 	}
 	targetUserID := target.UserID
 
@@ -32,7 +32,7 @@ func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, a
 	if targetTenantID == 0 || targetTenantID != tenantID {
 		// Same answer as a missing user: a 403 told the caller the UUID exists in
 		// another tenant (MTN-020).
-		return apperror.NewNotFound("target user not found")
+		return apperror.NewNotFound("target user")
 	}
 
 	if err := s.mfaTotpRepo.Disable(ctx, targetUserID); err != nil {
@@ -104,7 +104,7 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 
 	target, err := s.userRepo.FindByUUID(ctx, targetUserUUID)
 	if err != nil || target == nil {
-		return apperror.NewNotFound("target user not found")
+		return apperror.NewNotFound("target user")
 	}
 	targetUserID := target.UserID
 
@@ -112,7 +112,7 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 	if targetTenantID == 0 || targetTenantID != tenantID {
 		// Same answer as a missing user: a 403 told the caller the UUID exists in
 		// another tenant (MTN-020).
-		return apperror.NewNotFound("target user not found")
+		return apperror.NewNotFound("target user")
 	}
 
 	switch method {

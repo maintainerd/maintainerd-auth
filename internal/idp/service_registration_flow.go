@@ -307,11 +307,9 @@ func (s *registrationFlowService) Get(ctx context.Context, filter RegistrationFl
 	var clientID *int64
 	if filter.ClientUUID != nil {
 		client, err := s.clientRepo.FindByUUID(ctx, *filter.ClientUUID)
-		if err != nil || client == nil {
-			return nil, apperror.NewNotFoundWithReason("auth client not found")
-		}
-		if client.TenantID != filter.TenantID {
-			return nil, apperror.NewForbidden("client does not belong to your tenant")
+		// Another tenant's client answers like a missing one (no existence oracle).
+		if err != nil || client == nil || client.TenantID != filter.TenantID {
+			return nil, apperror.NewNotFound("auth client")
 		}
 		clientID = &client.ClientID
 	}
@@ -358,8 +356,8 @@ func (s *registrationFlowService) GetByUUID(ctx context.Context, registrationFlo
 
 	registrationFlow, err := s.registrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUID, tenantID, "Client")
 	if err != nil || registrationFlow == nil {
-		span.SetStatus(codes.Error, "registration flow not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("registration flow not found or access denied")
+		span.SetStatus(codes.Error, "registration flow not found")
+		return nil, apperror.NewNotFound("registration flow")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -384,11 +382,9 @@ func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlo
 
 		// Find auth client
 		client, err := txClientRepo.FindByUUID(ctx, in.ClientUUID)
-		if err != nil || client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found")
-		}
-		if client.TenantID != in.TenantID {
-			return apperror.NewForbidden("client does not belong to your tenant")
+		// Another tenant's client answers like a missing one (no existence oracle).
+		if err != nil || client == nil || client.TenantID != in.TenantID {
+			return apperror.NewNotFound("auth client")
 		}
 		if client.Status != shared.StatusActive {
 			return apperror.NewValidation("auth client is inactive or deleted")
@@ -455,7 +451,7 @@ func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlo
 		// Find existing registration flow and validate tenant ownership
 		registrationFlow, err := txRegistrationFlowRepo.FindByUUIDAndTenantID(ctx, in.RegistrationFlowUUID, in.TenantID)
 		if err != nil || registrationFlow == nil {
-			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
+			return apperror.NewNotFound("registration flow")
 		}
 
 		actorUser, err := s.loadActorForTenant(ctx, tx, in.ActorUserUUID, in.TenantID)
@@ -535,7 +531,7 @@ func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlo
 
 		registrationFlow, err := txRegistrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUID, tenantID)
 		if err != nil || registrationFlow == nil {
-			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
+			return apperror.NewNotFound("registration flow")
 		}
 
 		actorUser, err := s.loadActorForTenant(ctx, tx, actorUserUUID, tenantID)
@@ -586,7 +582,7 @@ func (s *registrationFlowService) Delete(ctx context.Context, registrationFlowUU
 
 		registrationFlow, err := txRegistrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUID, tenantID, "Client")
 		if err != nil || registrationFlow == nil {
-			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
+			return apperror.NewNotFound("registration flow")
 		}
 
 		if _, err := s.loadActorForTenant(ctx, tx, actorUserUUID, tenantID); err != nil {
@@ -694,7 +690,7 @@ func (s *registrationFlowService) AssignRoles(ctx context.Context, registrationF
 		// Verify registration flow exists and belongs to tenant
 		registrationFlow, err := txRegistrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUID, tenantID)
 		if err != nil || registrationFlow == nil {
-			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
+			return apperror.NewNotFound("registration flow")
 		}
 
 		actorUser, err := s.loadActorForTenant(ctx, tx, actorUserUUID, tenantID)
@@ -768,8 +764,8 @@ func (s *registrationFlowService) GetRoles(ctx context.Context, registrationFlow
 	// Verify registration flow exists and belongs to tenant
 	registrationFlow, err := s.registrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUID, tenantID)
 	if err != nil || registrationFlow == nil {
-		span.SetStatus(codes.Error, "registration flow not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("registration flow not found or access denied")
+		span.SetStatus(codes.Error, "registration flow not found")
+		return nil, apperror.NewNotFound("registration flow")
 	}
 
 	result, err := s.registrationFlowRoleRepo.FindByRegistrationFlowIDPaginated(ctx, registrationFlow.RegistrationFlowID, page, limit)
@@ -822,7 +818,7 @@ func (s *registrationFlowService) RemoveRole(ctx context.Context, registrationFl
 		// Verify registration flow exists and belongs to tenant
 		registrationFlow, err := txRegistrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUID, tenantID)
 		if err != nil || registrationFlow == nil {
-			return apperror.NewNotFoundWithReason("registration flow not found or access denied")
+			return apperror.NewNotFound("registration flow")
 		}
 
 		if _, err := s.loadActorForTenant(ctx, tx, actorUserUUID, tenantID); err != nil {
@@ -836,7 +832,7 @@ func (s *registrationFlowService) RemoveRole(ctx context.Context, registrationFl
 		// Verify role exists
 		role, err := txRoleRepo.FindByUUID(ctx, roleUUID)
 		if err != nil || role == nil {
-			return apperror.NewNotFound("role not found")
+			return apperror.NewNotFound("role")
 		}
 		if role.TenantID != registrationFlow.TenantID {
 			return apperror.NewNotFoundWithReason("role not found: " + roleUUID.String())

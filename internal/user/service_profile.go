@@ -222,7 +222,7 @@ func (s *profileService) CreateOrUpdateProfile(
 		// Step 2: Find user by UUID to get userID
 		user, err := txUserRepo.FindByUUID(ctx, userUUID)
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user not found")
+			return apperror.NewNotFound("user")
 		}
 
 		// Step 3: Try to find existing default profile for this user
@@ -305,7 +305,7 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 		// Step 2: Find user by UUID to get userID
 		user, err := txUserRepo.FindByUUID(ctx, userUUID)
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user not found")
+			return apperror.NewNotFound("user")
 		}
 
 		// Step 3: Try to find existing profile by UUID
@@ -382,14 +382,14 @@ func (s *profileService) GetByUUID(ctx context.Context, profileUUID uuid.UUID, u
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "get profile failed")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Get profile by UUID
 	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil || profile == nil {
 		span.SetStatus(codes.Error, "get profile failed")
-		return nil, apperror.NewNotFound("profile not found")
+		return nil, apperror.NewNotFound("profile")
 	}
 
 	// Verify ownership
@@ -415,14 +415,14 @@ func (s *profileService) GetByUserUUID(ctx context.Context, userUUID uuid.UUID) 
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "get profile failed")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Find default profile by user ID
 	profile, err := s.profileRepo.FindDefaultByUserID(ctx, user.UserID)
 	if err != nil || profile == nil {
 		span.SetStatus(codes.Error, "get profile failed")
-		return nil, apperror.NewNotFound("profile not found")
+		return nil, apperror.NewNotFound("profile")
 	}
 
 	// Profile.Email column was removed — hydrate the transient field.
@@ -447,7 +447,7 @@ func (s *profileService) GetAll(
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "list profiles failed")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Build filter
@@ -499,14 +499,14 @@ func (s *profileService) DeleteByUUID(ctx context.Context, profileUUID uuid.UUID
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "delete profile failed")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Get the profile to verify ownership and return it
 	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil || profile == nil {
 		span.SetStatus(codes.Error, "delete profile failed")
-		return nil, apperror.NewNotFound("profile not found")
+		return nil, apperror.NewNotFound("profile")
 	}
 
 	// Verify ownership
@@ -605,12 +605,12 @@ func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, 
 
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil || profile == nil {
-		return nil, apperror.NewNotFound("profile not found")
+		return nil, apperror.NewNotFound("profile")
 	}
 	if profile.UserID != user.UserID {
 		return nil, apperror.NewForbidden("profile does not belong to user")
@@ -631,7 +631,7 @@ func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, 
 
 	updated, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil || updated == nil {
-		return nil, apperror.NewNotFound("profile not found after update")
+		return nil, apperror.NewNotFoundWithReason("profile not found after update")
 	}
 	hydrateProfileTransients(updated, user, nil)
 	span.SetStatus(codes.Ok, "")

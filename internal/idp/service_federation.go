@@ -339,7 +339,7 @@ func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID i
 	// identity at another tenant's provider and then sign in to that tenant
 	// (same guard as StartIdentityLink).
 	if err != nil || idp == nil || idp.TenantID != tenantID {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")

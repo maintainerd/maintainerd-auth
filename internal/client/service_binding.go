@@ -61,7 +61,7 @@ func resolveServiceBinding(tx *gorm.DB, tenantID int64, clientType string, servi
 		First(&service).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return nil, apperror.NewNotFoundWithReason("service not found or access denied")
+			return nil, apperror.NewNotFound("service")
 		}
 		return nil, err
 	}

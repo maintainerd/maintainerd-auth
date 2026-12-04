@@ -196,7 +196,7 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 			return nil, err
 		}
 		if tenantRecord == nil {
-			return nil, apperror.NewNotFound("tenant not found")
+			return nil, apperror.NewNotFound("tenant")
 		}
 		if err := refuseSystemTenantChange(tenantRecord, "assign an owner to"); err != nil {
 			return nil, err
@@ -263,7 +263,7 @@ func (s *tenantMemberService) InviteMember(ctx context.Context, tenantID int64, 
 			return uuid.Nil, err
 		}
 		if t == nil {
-			return uuid.Nil, apperror.NewNotFound("tenant not found")
+			return uuid.Nil, apperror.NewNotFound("tenant")
 		}
 		if err := refuseSystemTenantChange(t, "assign an owner to"); err != nil {
 			return uuid.Nil, err
@@ -303,7 +303,7 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Members are accounts of the tenant itself (MTN-006). The one exception
@@ -318,7 +318,7 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 		}
 		if systemTenant == nil || user.TenantID != systemTenant.TenantID {
 			span.SetStatus(codes.Error, "user is not in this tenant")
-			return nil, apperror.NewNotFound("user not found")
+			return nil, apperror.NewNotFound("user")
 		}
 		if !middleware.RootITOn(ctx, tenantID) {
 			return nil, apperror.NewForbidden("only root IT can add a platform operator to a tenant")
@@ -509,7 +509,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 				return tErr
 			}
 			if tenantRecord == nil {
-				return apperror.NewNotFound("tenant not found")
+				return apperror.NewNotFound("tenant")
 			}
 			if err := refuseSystemTenantChange(tenantRecord, "transfer ownership of"); err != nil {
 				return err
@@ -672,7 +672,7 @@ func (s *tenantMemberService) ResolveUserID(ctx context.Context, userUUID uuid.U
 		return 0, err
 	}
 	if user == nil {
-		return 0, apperror.NewNotFound("user not found")
+		return 0, apperror.NewNotFound("user")
 	}
 	return user.UserID, nil
 }
@@ -779,7 +779,7 @@ func managesMembers(m *TenantMember) bool {
 // caller is not changing the name.
 func authorizeTenantLifecycleChange(ctx context.Context, ms TenantMemberService, actorIsSystem bool, actorUserID int64, current *TenantServiceDataResult, name, status string) error {
 	if current == nil {
-		return apperror.NewNotFound("tenant not found")
+		return apperror.NewNotFound("tenant")
 	}
 	nameChanged := name != "" && name != current.Name
 	statusChanged := status != current.Status
@@ -822,7 +822,7 @@ func (s *tenantMemberService) IsUserInTenant(ctx context.Context, userID int64, 
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant not found")
-		return false, apperror.NewNotFound("tenant not found")
+		return false, apperror.NewNotFound("tenant")
 	}
 
 	// Check if user is in tenant_members
@@ -851,7 +851,7 @@ func (s *tenantMemberService) CanManageTenant(ctx context.Context, userID int64,
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant not found")
-		return false, apperror.NewNotFound("tenant not found")
+		return false, apperror.NewNotFound("tenant")
 	}
 
 	// Member of the target tenant?

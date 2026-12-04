@@ -30,13 +30,13 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 	if err != nil || user == nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "user not found")
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 
 	if !userHasTenantAccess(user, tenantID) {
 		// Answer like a missing user so another tenant's id is not confirmed (TST-013).
 		span.SetStatus(codes.Error, "tenant access denied")
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 	actor, err := s.userRepo.FindByUUID(ctx, actorUUID, "UserIdentities.Tenant")
 	if err != nil || actor == nil {
@@ -80,11 +80,11 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "user not found")
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 	if !userHasTenantAccess(user, tenantID) {
 		span.SetStatus(codes.Error, "tenant access denied")
-		return apperror.NewNotFoundWithReason("user not found or access denied")
+		return apperror.NewNotFound("user")
 	}
 
 	actor, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
@@ -214,12 +214,12 @@ func (s *userService) GetUserMFA(ctx context.Context, userUUID uuid.UUID, tenant
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	if !userHasTenantAccess(user, tenantID) {
-		span.SetStatus(codes.Error, "user not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		span.SetStatus(codes.Error, "user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	var backupCount int64

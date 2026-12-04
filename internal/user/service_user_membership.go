@@ -42,7 +42,7 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, search *stri
 		return nil, 0, apperror.NewInternal("failed to resolve the system tenant", err)
 	}
 	if systemTenant == nil {
-		return nil, 0, apperror.NewNotFound("system tenant not found")
+		return nil, 0, apperror.NewNotFound("system tenant")
 	}
 	// tenant:member:create is seeded into every tenant, so the permission alone
 	// let any customer tenant's admin enumerate the platform operators. Only a
@@ -109,7 +109,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "source user not found")
-		return 0, apperror.NewNotFound("user not found")
+		return 0, apperror.NewNotFound("user")
 	}
 
 	existing, err := s.userRepo.FindByEmailAndTenantID(ctx, source.Email, targetTenantID)

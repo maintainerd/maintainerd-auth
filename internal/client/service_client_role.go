@@ -17,15 +17,15 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 
 	// 404, not 403: a distinct "belongs to another tenant" answer confirms the UUID
 	// exists, which turns these endpoints into an existence oracle across tenants.
-	// Every other client mutation already answers "not found or access denied".
+	// A miss and another tenant's row answer the same "<entity> not found".
 	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil || client == nil {
-		return nil, apperror.NewNotFoundWithReason("client not found or access denied")
+		return nil, apperror.NewNotFound("client")
 	}
 
 	role, err := s.roleRepo.FindByUUID(ctx, roleUUID)
 	if err != nil || role == nil || role.TenantID != tenantID {
-		return nil, apperror.NewNotFoundWithReason("role not found or access denied")
+		return nil, apperror.NewNotFound("role")
 	}
 
 	// Granting a role grants everything in it, so the role's contents — not the
@@ -52,14 +52,14 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 
 	client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 	if err != nil || client == nil {
-		return apperror.NewNotFoundWithReason("client not found or access denied")
+		return apperror.NewNotFound("client")
 	}
 
 	// The tenant check was missing entirely here: a role UUID from another tenant
 	// reached RemoveRole, and the differing response revealed that it exists.
 	role, err := s.roleRepo.FindByUUID(ctx, roleUUID)
 	if err != nil || role == nil || role.TenantID != tenantID {
-		return apperror.NewNotFoundWithReason("role not found or access denied")
+		return apperror.NewNotFound("role")
 	}
 
 	return s.clientRoleRepo.RemoveRole(ctx, client.ClientID, role.RoleID)
@@ -69,7 +69,7 @@ func (s *clientService) ListClientRoles(ctx context.Context, ClientUUID uuid.UUI
 	client, err := s.clientRepo.FindByUUID(ctx, ClientUUID)
 	// Another tenant's client answers like a missing one (TST-013).
 	if err != nil || client == nil || client.TenantID != tenantID {
-		return nil, apperror.NewNotFound("client not found")
+		return nil, apperror.NewNotFound("client")
 	}
 
 	return s.clientRoleRepo.ListRoles(ctx, client.ClientID)

@@ -208,7 +208,7 @@ func TestUserService_GetByUUID(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.GetByUUID(context.Background(), uid, 1)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("success", func(t *testing.T) {
@@ -617,7 +617,7 @@ func TestUserService_Update(t *testing.T) {
 		mock.ExpectRollback()
 		_, err := svc.Update(context.Background(), uid, tenantID, "u", nil, nil, "active", nil, updaterUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("updater user not found", func(t *testing.T) {
@@ -893,7 +893,7 @@ func TestUserService_SetStatus(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.SetStatus(context.Background(), uid, tenantID, "inactive", updaterUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("updater not found", func(t *testing.T) {
@@ -1066,7 +1066,7 @@ func TestUserService_VerifyEmail(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.VerifyEmail(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("UpdateByUUID error", func(t *testing.T) {
@@ -1149,7 +1149,7 @@ func TestUserService_VerifyPhone(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.VerifyPhone(context.Background(), uid, 1, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("UpdateByUUID error", func(t *testing.T) {
@@ -1230,7 +1230,7 @@ func TestUserService_CompleteAccount(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.CompleteAccount(context.Background(), uid, 1)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("UpdateByUUID error", func(t *testing.T) {
@@ -1303,7 +1303,7 @@ func TestUserService_DeleteByUUID(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.DeleteByUUID(context.Background(), uid, 1, deleterUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("deleter not found", func(t *testing.T) {

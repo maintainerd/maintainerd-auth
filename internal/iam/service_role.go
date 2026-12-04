@@ -207,13 +207,13 @@ func (s *roleService) GetByUUID(ctx context.Context, roleUUID uuid.UUID, tenantI
 	}
 	if role == nil {
 		span.SetStatus(codes.Error, "get role failed")
-		return nil, apperror.NewNotFound("role not found")
+		return nil, apperror.NewNotFound("role")
 	}
 
 	// Validate tenant ownership
 	if role.TenantID != tenantID {
 		span.SetStatus(codes.Error, "get role failed")
-		return nil, apperror.NewNotFoundWithReason("role not found or access denied")
+		return nil, apperror.NewNotFound("role")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -234,11 +234,11 @@ func (s *roleService) GetRolePermissions(ctx context.Context, filter RoleService
 	}
 	if role == nil {
 		span.SetStatus(codes.Error, "list role permissions failed")
-		return nil, apperror.NewNotFound("role not found")
+		return nil, apperror.NewNotFound("role")
 	}
 	if role.TenantID != filter.TenantID {
 		span.SetStatus(codes.Error, "list role permissions failed")
-		return nil, apperror.NewNotFound("role not found")
+		return nil, apperror.NewNotFound("role")
 	}
 
 	// Build repository filter
@@ -302,7 +302,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		// Validate tenant exists
 		targetTenant, err := txTenantRepo.FindByUUID(ctx, tenantUUIDParsed)
 		if err != nil || targetTenant == nil {
-			return apperror.NewNotFound("tenant not found")
+			return apperror.NewNotFound("tenant")
 		}
 
 		// Resolve WHO is creating this role. A human actor is looked up and
@@ -418,12 +418,12 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 			return err
 		}
 		if role == nil {
-			return apperror.NewNotFound("role not found")
+			return apperror.NewNotFound("role")
 		}
 
 		// Validate tenant ownership
 		if role.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("role not found or access denied")
+			return apperror.NewNotFound("role")
 		}
 
 		// Resolve WHO is updating this role — see Create for the split. A service
@@ -555,12 +555,12 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 			return err
 		}
 		if role == nil {
-			return apperror.NewNotFound("role not found")
+			return apperror.NewNotFound("role")
 		}
 
 		// Validate tenant ownership
 		if role.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("role not found or access denied")
+			return apperror.NewNotFound("role")
 		}
 
 		// Get actor user with user identities for tenant validation
@@ -639,13 +639,13 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 	}
 	if role == nil {
 		span.SetStatus(codes.Error, "delete role failed")
-		return nil, apperror.NewNotFound("role not found")
+		return nil, apperror.NewNotFound("role")
 	}
 
 	// Validate tenant ownership
 	if role.TenantID != tenantID {
 		span.SetStatus(codes.Error, "delete role failed")
-		return nil, apperror.NewNotFoundWithReason("role not found or access denied")
+		return nil, apperror.NewNotFound("role")
 	}
 
 	// Get actor user with user identities for tenant validation
@@ -793,12 +793,12 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 			return err
 		}
 		if role == nil {
-			return apperror.NewNotFound("role not found")
+			return apperror.NewNotFound("role")
 		}
 
 		// Validate tenant ownership
 		if role.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("role not found or access denied")
+			return apperror.NewNotFound("role")
 		}
 
 		// Resolve WHO is attaching these permissions — see Create for the split.
@@ -948,12 +948,12 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 			return err
 		}
 		if role == nil {
-			return apperror.NewNotFound("role not found")
+			return apperror.NewNotFound("role")
 		}
 
 		// Validate tenant ownership
 		if role.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("role not found or access denied")
+			return apperror.NewNotFound("role")
 		}
 
 		// Resolve WHO is detaching this permission — see Create for the split.
@@ -987,10 +987,10 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 			return err
 		}
 		if permission == nil {
-			return apperror.NewNotFound("permission not found")
+			return apperror.NewNotFound("permission")
 		}
 		if permission.TenantID != role.TenantID {
-			return apperror.NewNotFoundWithReason("permission not found or access denied")
+			return apperror.NewNotFound("permission")
 		}
 
 		// Check if association exists

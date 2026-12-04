@@ -179,11 +179,14 @@ func TestTenantIsolation_ForeignReferencesOnCreate(t *testing.T) {
 				return status, string(raw)
 			}
 			got, gotBody := call(c.foreign)
-			none, noneBody := call(uuid.NewString())
+			missing := uuid.NewString()
+			none, noneBody := call(missing)
 			require.NotEqual(t, http.StatusUnauthorized, got, "A's own session must reach the handler: %s", gotBody)
 			assert.False(t, got >= 200 && got < 300, "A bound B's resource: %d %s", got, gotBody)
 			assert.Equal(t, none, got, "B's id must answer like a missing one (B: %s / missing: %s)", gotBody, noneBody)
-			// The status is the contract; message wording ("X not found" vs "X not found or access denied") still differs on some routes, see TST-013 notes.
+			// Byte-identical apart from the id itself: no wording tells them apart.
+			assert.Equal(t, strings.ReplaceAll(noneBody, missing, "<id>"), strings.ReplaceAll(gotBody, c.foreign, "<id>"),
+				"B's id must read exactly like a missing one")
 			assert.NotContains(t, strings.ToLower(gotBody), "belong", "the answer must not name the tenant boundary")
 			assert.Equal(t, before, rows(), "no %s row may be created", c.table)
 			if c.mine != "" {

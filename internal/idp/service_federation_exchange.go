@@ -36,7 +36,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 	// 1. Look up the configured external IDP.
 	idp, err := s.idpRepo.FindByIdentifier(ctx, req.ProviderIdentifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
@@ -94,7 +94,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 			return client, nil
 		}
 		if s.clientRepo == nil {
-			return nil, apperror.NewNotFound("client not found for this provider")
+			return nil, apperror.NewNotFoundWithReason("client not found for this provider")
 		}
 
 		found, lookupErr := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, req.ClientID, req.ProviderIdentifier)
@@ -109,7 +109,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 		// the way to route around a connection an admin had just disabled.
 		// A client is reachable from a provider only via an enabled connection.
 		if found == nil {
-			return nil, apperror.NewNotFound("client not found for this provider")
+			return nil, apperror.NewNotFoundWithReason("client not found for this provider")
 		}
 		// The connection must allow this client to exchange the provider's
 		// tokens, and a confidential client must prove it is that client

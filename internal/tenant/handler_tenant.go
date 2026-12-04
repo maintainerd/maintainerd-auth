@@ -184,7 +184,7 @@ func (h *TenantHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 
 	tenant, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
 	if err == nil && tenant == nil {
-		err = apperror.NewNotFound("tenant not found")
+		err = apperror.NewNotFound("tenant")
 	}
 	if err != nil {
 		resp.HandleServiceError(w, r, "Tenant not found", err)
@@ -620,7 +620,7 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	target, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
 	if err == nil && target == nil {
-		err = apperror.NewNotFound("tenant not found")
+		err = apperror.NewNotFound("tenant")
 	}
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to delete tenant", err)
@@ -691,7 +691,7 @@ func (h *TenantHandler) authorizeLifecycleChange(w http.ResponseWriter, r *http.
 func (h *TenantHandler) authorizeManagement(w http.ResponseWriter, r *http.Request, action string, tenantUUID uuid.UUID, actorUserID int64) (*http.Request, bool) {
 	target, err := h.tenantService.GetByUUID(r.Context(), tenantUUID)
 	if err == nil && target == nil {
-		err = apperror.NewNotFound("tenant not found")
+		err = apperror.NewNotFound("tenant")
 	}
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to verify tenant access", err)

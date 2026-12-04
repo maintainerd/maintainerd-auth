@@ -35,7 +35,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the auth client by UUID and tenant
 		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		// Get actor user with tenant info
@@ -53,7 +53,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 
 		// Validate tenant ownership
 		if Client.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		if err := validateClientURIWrite(Client, uriType, uri); err != nil {
@@ -158,7 +158,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the auth client by UUID and tenant
 		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		// Get actor user with tenant info
@@ -176,13 +176,13 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 
 		// Validate tenant ownership
 		if Client.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		// Find the URI entry by UUID and tenant
 		existingURI, err := txURIRepo.FindByUUIDAndTenantID(ctx, ClientURIUUID.String(), tenantID)
 		if err != nil || existingURI == nil {
-			return apperror.NewNotFoundWithReason("URI not found or access denied")
+			return apperror.NewNotFound("URI")
 		}
 
 		// Check if the URI belongs to the auth client
@@ -255,7 +255,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the auth client by UUID and tenant
 		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		// Get actor user with tenant info
@@ -273,7 +273,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 
 		// Validate tenant ownership
 		if Client.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		if Client.IsSystem {
@@ -283,7 +283,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		// Find the URI entry by UUID and tenant
 		existingURI, err := txURIRepo.FindByUUIDAndTenantID(ctx, ClientURIUUID.String(), tenantID)
 		if err != nil || existingURI == nil {
-			return apperror.NewNotFoundWithReason("URI not found or access denied")
+			return apperror.NewNotFound("URI")
 		}
 
 		// Check if the URI belongs to the auth client
@@ -350,7 +350,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 
 		client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || client == nil || client.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {

@@ -50,7 +50,7 @@ const samlRelayNonceTTL = 15 * time.Minute
 func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiateInput) (*SAMLInitiateResult, error) {
 	idp, err := s.idpRepo.FindByIdentifier(ctx, in.ProviderIdentifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
@@ -70,7 +70,7 @@ func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiate
 	// and avoids issuing an AuthnRequest for an unregistered redirect target.
 	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, in.ClientID, idp.Identifier)
 	if err != nil || client == nil {
-		return nil, apperror.NewNotFound("client not found for this provider")
+		return nil, apperror.NewNotFoundWithReason("client not found for this provider")
 	}
 	if err := s.validateSAMLRedirectURI(ctx, client.ClientID, in.RedirectURI); err != nil {
 		return nil, err
@@ -164,7 +164,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 
 	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, rs.ClientID, idp.Identifier)
 	if err != nil || client == nil {
-		return nil, apperror.NewNotFound("client not found for this provider")
+		return nil, apperror.NewNotFoundWithReason("client not found for this provider")
 	}
 
 	// F1: validate the RelayState-carried redirect_uri against the client's
@@ -183,7 +183,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 func (s *federationService) validateSAMLResponse(ctx context.Context, r *http.Request, rs *samlRelayState) (*IdentityProvider, *SAMLProviderConfig, *crewsaml.Assertion, error) {
 	idp, err := s.idpRepo.FindByIdentifier(ctx, rs.ProviderIdentifier)
 	if err != nil || idp == nil {
-		return nil, nil, nil, apperror.NewNotFound("identity provider not found")
+		return nil, nil, nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, nil, nil, apperror.NewValidation("identity provider is not active")
@@ -362,7 +362,7 @@ func samlSessionIndex(a *crewsaml.Assertion) string {
 func (s *federationService) BrokerSAMLRequestURL(ctx context.Context, providerIdentifier, brokerState string) (string, error) {
 	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil {
-		return "", apperror.NewNotFound("identity provider not found")
+		return "", apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return "", apperror.NewValidation("identity provider is not active")
@@ -450,7 +450,7 @@ func (s *federationService) ExchangeSAMLCode(ctx context.Context, in SAMLExchang
 	}
 	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, grant.ClientID, grant.ProviderIdentifier)
 	if err != nil || client == nil {
-		return nil, apperror.NewNotFound("client not found for this provider")
+		return nil, apperror.NewNotFoundWithReason("client not found for this provider")
 	}
 	user, err := s.userRepo.FindByID(ctx, grant.UserID)
 	if err != nil || user == nil {
@@ -467,7 +467,7 @@ func (s *federationService) ExchangeSAMLCode(ctx context.Context, in SAMLExchang
 func (s *federationService) SAMLMetadata(ctx context.Context, identifier string) ([]byte, error) {
 	idp, err := s.idpRepo.FindByIdentifier(ctx, identifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 
 	cfg, err := parseSAMLConfig(idp)

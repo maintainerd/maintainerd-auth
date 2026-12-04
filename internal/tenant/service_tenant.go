@@ -146,7 +146,7 @@ func (s *tenantService) GetByUUID(ctx context.Context, tenantUUID uuid.UUID) (*T
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant not found")
-		return nil, apperror.NewNotFound("tenant not found")
+		return nil, apperror.NewNotFound("tenant")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -183,7 +183,7 @@ func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServ
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "tenant not found")
-		return nil, apperror.NewNotFound("tenant not found")
+		return nil, apperror.NewNotFound("tenant")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -291,7 +291,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 			return err
 		}
 		if tenant == nil {
-			return apperror.NewNotFound("tenant not found")
+			return apperror.NewNotFound("tenant")
 		}
 
 		// The system tenant's name is its host slug and its status is the setup
@@ -428,7 +428,7 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 			return err
 		}
 		if tenant == nil {
-			return apperror.NewNotFound("tenant not found")
+			return apperror.NewNotFound("tenant")
 		}
 		if err := refuseSystemTenantChange(tenant, "change the status of"); err != nil {
 			return err
@@ -482,7 +482,7 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 			return err
 		}
 		if tenant == nil {
-			return apperror.NewNotFound("tenant not found")
+			return apperror.NewNotFound("tenant")
 		}
 		if err := refuseSystemTenantChange(tenant, "delete"); err != nil {
 			return err

@@ -1143,7 +1143,7 @@ func TestClientService_ClientRoleGrants(t *testing.T) {
 		require.Error(t, err)
 		var notFound *apperror.NotFoundError
 		assert.ErrorAs(t, err, &notFound)
-		assert.Contains(t, err.Error(), "not found or access denied")
+		assert.Contains(t, err.Error(), "not found")
 
 		err = svc.RemoveClientRole(context.Background(), cUUID, roleUUID, tenantID, actorUUID)
 		require.Error(t, err)

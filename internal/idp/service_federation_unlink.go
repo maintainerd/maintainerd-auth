@@ -36,7 +36,7 @@ func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, id
 		}
 	}
 	if target == nil {
-		return apperror.NewNotFound("identity not found")
+		return apperror.NewNotFound("identity")
 	}
 	isBuiltin, err := s.isSystemBuiltinIdentity(ctx, target)
 	if err != nil {
@@ -131,7 +131,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 		return apperror.NewInternal("user lookup failed", err)
 	}
 	if target == nil || target.TenantID != tenantID {
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 
 	identities, err := s.userIdentityRepo.FindByUserID(ctx, target.UserID)
@@ -147,11 +147,11 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 		}
 	}
 	if targetIdentity == nil {
-		return apperror.NewNotFound("identity not found")
+		return apperror.NewNotFound("identity")
 	}
 	// Defense-in-depth: the identity itself must belong to the admin's tenant.
 	if targetIdentity.TenantID != tenantID {
-		return apperror.NewNotFound("identity not found")
+		return apperror.NewNotFound("identity")
 	}
 	isBuiltin, err := s.isSystemBuiltinIdentity(ctx, targetIdentity)
 	if err != nil {

@@ -21,10 +21,10 @@ func (s *userService) GetUserSessions(ctx context.Context, userUUID uuid.UUID, t
 		if err != nil {
 			span.RecordError(err)
 		}
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 	if !userHasTenantAccess(user, tenantID) {
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	tokens, err := s.userTokenRepo.FindActiveSessions(ctx, user.UserID)
@@ -63,10 +63,10 @@ func (s *userService) RevokeUserSession(ctx context.Context, userUUID uuid.UUID,
 		if err != nil {
 			span.RecordError(err)
 		}
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 	if !userHasTenantAccess(user, tenantID) {
-		return apperror.NewNotFoundWithReason("user not found or access denied")
+		return apperror.NewNotFound("user")
 	}
 
 	if err := s.userTokenRepo.RevokeSessionByUUID(ctx, user.UserID, sessionUUID); err != nil {
@@ -91,10 +91,10 @@ func (s *userService) RevokeAllUserSessions(ctx context.Context, userUUID uuid.U
 		if err != nil {
 			span.RecordError(err)
 		}
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 	if !userHasTenantAccess(user, tenantID) {
-		return apperror.NewNotFoundWithReason("user not found or access denied")
+		return apperror.NewNotFound("user")
 	}
 
 	if err := s.userTokenRepo.RevokeAllSessionsByUserID(ctx, user.UserID); err != nil {

@@ -297,7 +297,7 @@ func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*Us
 
 		role, err := s.roleRepo.FindByUUID(ctx, roleUUIDParsed)
 		if err != nil || role == nil {
-			return nil, apperror.NewNotFound("role not found")
+			return nil, apperror.NewNotFound("role")
 		}
 		roleID = &role.RoleID
 	}
@@ -311,7 +311,7 @@ func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*Us
 		}
 		client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, clientUUIDParsed, filter.TenantID)
 		if err != nil || client == nil {
-			return nil, apperror.NewNotFound("client not found")
+			return nil, apperror.NewNotFound("client")
 		}
 		clientID = &client.ClientID
 	}
@@ -368,13 +368,13 @@ func (s *userService) GetByUUID(ctx context.Context, userUUID uuid.UUID, tenantI
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
-		span.SetStatus(codes.Error, "user not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		span.SetStatus(codes.Error, "user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -412,7 +412,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		// Validate tenant exists
 		targetTenant, err := txTenantRepo.FindByUUID(ctx, tenantUUIDParsed)
 		if err != nil || targetTenant == nil {
-			return apperror.NewNotFound("tenant not found")
+			return apperror.NewNotFound("tenant")
 		}
 
 		// Get creator user with tenant info
@@ -612,12 +612,12 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		// tenant-access check below has a non-nil tenant to validate against.
 		user, err := txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user not found")
+			return apperror.NewNotFound("user")
 		}
 
 		// Validate tenant ownership.
 		if !userHasTenantAccess(user, tenantID) {
-			return apperror.NewNotFoundWithReason("user not found or access denied")
+			return apperror.NewNotFound("user")
 		}
 
 		// Get updater user with tenant info
@@ -875,12 +875,12 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 	// tenant-access check below has a non-nil tenant to validate against.
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Get updater user with tenant info
@@ -957,12 +957,12 @@ func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenan
 	// Check if target user exists and preload identities for tenant validation
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	if err := s.assertActorCanManageUser(ctx, actorUserUUID, user, tenantID); err != nil {
@@ -999,12 +999,12 @@ func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenan
 	// Check if target user exists and preload identities for tenant validation
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	if err := s.assertActorCanManageUser(ctx, actorUserUUID, user, tenantID); err != nil {
@@ -1043,12 +1043,12 @@ func (s *userService) CompleteAccount(ctx context.Context, userUUID uuid.UUID, t
 	// Check if target user exists and preload identities for tenant validation
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	_, err = s.userRepo.UpdateByUUID(ctx, userUUID, map[string]any{})
@@ -1076,12 +1076,12 @@ func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tena
 	// Check if target user exists
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Validate tenant ownership - check if user has an identity in this tenant
 	if !userHasTenantAccess(user, tenantID) {
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	// Get deleter user with tenant info

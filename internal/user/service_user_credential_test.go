@@ -105,7 +105,7 @@ func TestUserService_GetUserMFA(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, err := svc.GetUserMFA(context.Background(), uid, 1)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("backup codes count error", func(t *testing.T) {
@@ -226,7 +226,7 @@ func TestUserService_SetPassword(t *testing.T) {
 		_, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{})
 		err := svc.SetPassword(context.Background(), targetUUID, 1, adminSetPlaintext, false, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("password below tenant policy is rejected", func(t *testing.T) {

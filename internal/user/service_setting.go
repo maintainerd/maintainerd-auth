@@ -68,7 +68,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 		// Step 2: Find user by UUID to get userID
 		user, err := txUserRepo.FindByUUID(ctx, userUUID)
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user not found")
+			return apperror.NewNotFound("user")
 		}
 
 		// Step 3: Try to find existing user setting using repository
@@ -143,7 +143,7 @@ func (s *userSettingService) GetByUUID(ctx context.Context, userSettingUUID uuid
 	// Ownership guard: the user setting must belong to the requesting user,
 	// preventing IDOR if this method is ever routed with a request-supplied UUID.
 	if userSetting.UserID != userID {
-		return nil, apperror.NewNotFoundWithReason("user setting not found or access denied")
+		return nil, apperror.NewNotFound("user setting")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -159,7 +159,7 @@ func (s *userSettingService) GetByUserUUID(ctx context.Context, userUUID uuid.UU
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	userSetting, err := s.userSettingRepo.FindByUserID(ctx, user.UserID)
@@ -186,7 +186,7 @@ func (s *userSettingService) DeleteByUUID(ctx context.Context, userSettingUUID u
 	// Ownership guard: the setting must belong to the requesting user, preventing
 	// IDOR if this method is ever routed with a request-supplied UUID.
 	if userSetting.UserID != userID {
-		return nil, apperror.NewNotFoundWithReason("user setting not found or access denied")
+		return nil, apperror.NewNotFound("user setting")
 	}
 
 	// Delete the user setting

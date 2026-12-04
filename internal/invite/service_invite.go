@@ -185,7 +185,7 @@ func (s *inviteService) send(
 					Select("tenant_id").
 					Where("client_id = ?", flowClientID).
 					Scan(&flowClientTenantID).Error; err != nil || flowClientTenantID != invite.TenantID {
-					return apperror.NewNotFoundWithReason("registration flow client not found or access denied")
+					return apperror.NewNotFound("registration flow client")
 				}
 				invite.ClientID = flowClientID
 				var flowClientIdentifier string
@@ -443,7 +443,7 @@ func (s *inviteService) GetByUUID(ctx context.Context, inviteUUID uuid.UUID, ten
 		return nil, err
 	}
 	if invite == nil {
-		return nil, apperror.NewNotFound("invite not found")
+		return nil, apperror.NewNotFound("invite")
 	}
 	return invite, nil
 }

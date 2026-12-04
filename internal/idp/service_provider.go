@@ -230,14 +230,14 @@ func (s *identityProviderService) GetByUUID(ctx context.Context, idpUUID uuid.UU
 	// load through here).
 	idp, err := s.idpRepo.FindByUUIDSafe(ctx, idpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
 	if err != nil || idp == nil {
-		span.SetStatus(codes.Error, "identity provider not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("identity provider not found or access denied")
+		span.SetStatus(codes.Error, "identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 
 	// Validate tenant ownership
 	if idp.TenantID != tenantID {
-		span.SetStatus(codes.Error, "identity provider not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("identity provider not found or access denied")
+		span.SetStatus(codes.Error, "identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -288,13 +288,9 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 
 		// Check if tenant exist
 		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUIDParsed)
-		if err != nil || tenant == nil {
-			return apperror.NewNotFound("tenant not found")
-		}
-
-		// Validate tenant ownership
-		if tenant.TenantID != in.TenantID {
-			return apperror.NewForbidden("access denied")
+		// Another tenant answers like a missing one (no existence oracle).
+		if err != nil || tenant == nil || tenant.TenantID != in.TenantID {
+			return apperror.NewNotFound("tenant")
 		}
 
 		// Get actor user with tenant info
@@ -432,12 +428,12 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 		// preserve contract, and re-saving the full row avoids nulling it.
 		idp, err := txIdpRepo.FindByUUID(ctx, in.IdpUUID, "Tenant")
 		if err != nil || idp == nil {
-			return apperror.NewNotFoundWithReason("identity provider not found or access denied")
+			return apperror.NewNotFound("identity provider")
 		}
 
 		// Validate tenant ownership
 		if idp.TenantID != in.TenantID {
-			return apperror.NewNotFoundWithReason("identity provider not found or access denied")
+			return apperror.NewNotFound("identity provider")
 		}
 
 		// Get actor user with tenant info
@@ -552,12 +548,12 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 		// Full read so re-saving the row does not null the encrypted secret.
 		idp, err := txIdpRepo.FindByUUID(ctx, idpUUID, "Tenant")
 		if err != nil || idp == nil {
-			return apperror.NewNotFoundWithReason("identity provider not found or access denied")
+			return apperror.NewNotFound("identity provider")
 		}
 
 		// Validate tenant ownership
 		if idp.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("identity provider not found or access denied")
+			return apperror.NewNotFound("identity provider")
 		}
 
 		// Get actor user with tenant info
@@ -628,14 +624,14 @@ func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid
 	// Safe read (no secret) — delete does not re-save the row.
 	idp, err := s.idpRepo.FindByUUIDSafe(ctx, idpUUID, "Tenant", "EmailDomains")
 	if err != nil || idp == nil {
-		span.SetStatus(codes.Error, "identity provider not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("identity provider not found or access denied")
+		span.SetStatus(codes.Error, "identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 
 	// Validate tenant ownership
 	if idp.TenantID != tenantID {
-		span.SetStatus(codes.Error, "identity provider not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("identity provider not found or access denied")
+		span.SetStatus(codes.Error, "identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 
 	// Get actor user with tenant info

@@ -116,7 +116,7 @@ func TestAuthorizeCrossTenant(t *testing.T) {
 		var notFound *apperror.NotFoundError
 		require.ErrorAs(t, err, &notFound)
 		// The same error tenantService.GetByUUID returns for a missing tenant.
-		assert.Equal(t, apperror.NewNotFound("tenant not found"), err)
+		assert.Equal(t, apperror.NewNotFound("tenant"), err)
 	})
 
 	t.Run("the PDP is asked as the service, else the user", func(t *testing.T) {

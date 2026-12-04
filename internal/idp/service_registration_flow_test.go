@@ -252,7 +252,7 @@ func TestRegistrationFlowService_Get(t *testing.T) {
 		assert.Contains(t, err.Error(), "auth client not found")
 	})
 
-	t.Run("client from another tenant is forbidden", func(t *testing.T) {
+	t.Run("client from another tenant answers like a missing one", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		clientUUID := uuid.New()
 		m := newRFSvcMocks()
@@ -261,7 +261,9 @@ func TestRegistrationFlowService_Get(t *testing.T) {
 		}
 		_, err := m.svc(db).Get(context.Background(), RegistrationFlowServiceGetFilter{TenantID: tenantID, ClientUUID: &clientUUID})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "does not belong to your tenant")
+		assert.Equal(t, "auth client not found", err.Error())
+		var nf *apperror.NotFoundError
+		assert.ErrorAs(t, err, &nf)
 	})
 
 	t.Run("repository error is propagated", func(t *testing.T) {
@@ -298,7 +300,7 @@ func TestRegistrationFlowService_GetByUUID(t *testing.T) {
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return nil, nil }
 		_, err := m.svc(db).GetByUUID(context.Background(), flow.RegistrationFlowUUID, tenantID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 	})
 
 	t.Run("repo error is reported as not found (no existence oracle)", func(t *testing.T) {
@@ -309,7 +311,7 @@ func TestRegistrationFlowService_GetByUUID(t *testing.T) {
 		}
 		_, err := m.svc(db).GetByUUID(context.Background(), flow.RegistrationFlowUUID, tenantID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 	})
 
 	t.Run("success preloads the client and is tenant-scoped", func(t *testing.T) {
@@ -459,7 +461,7 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("client from another tenant is forbidden", func(t *testing.T) {
+	t.Run("client from another tenant answers like a missing one", func(t *testing.T) {
 		db, mock := newMockGormDBRegex(t)
 		mock.ExpectBegin()
 		expectTenantSelect(mock, tenantID)
@@ -470,7 +472,9 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		}
 		_, err := m.svc(db).Create(context.Background(), validCreateInput())
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "does not belong to your tenant")
+		assert.Equal(t, "auth client not found", err.Error())
+		var nf *apperror.NotFoundError
+		assert.ErrorAs(t, err, &nf)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -729,7 +733,7 @@ func TestRegistrationFlowService_Update(t *testing.T) {
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return nil, nil }
 		_, err := m.svc(db).Update(context.Background(), validUpdateInput(uuid.New()))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -743,7 +747,7 @@ func TestRegistrationFlowService_Update(t *testing.T) {
 		}
 		_, err := m.svc(db).Update(context.Background(), validUpdateInput(uuid.New()))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -1279,7 +1283,7 @@ func TestRegistrationFlowService_SetStatus(t *testing.T) {
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return nil, nil }
 		_, err := m.svc(db).SetStatus(context.Background(), uuid.New(), tenantID, testUserUUID, shared.StatusInactive)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -1371,7 +1375,7 @@ func TestRegistrationFlowService_Delete(t *testing.T) {
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return nil, nil }
 		_, err := m.svc(db).Delete(context.Background(), uuid.New(), tenantID, testUserUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -1561,7 +1565,7 @@ func TestRegistrationFlowService_AssignRoles(t *testing.T) {
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return nil, nil }
 		_, err := m.svc(db).AssignRoles(context.Background(), uuid.New(), tenantID, testUserUUID, []uuid.UUID{roleUUID})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -1775,7 +1779,7 @@ func TestRegistrationFlowService_GetRoles(t *testing.T) {
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return nil, nil }
 		_, err := m.svc(db).GetRoles(context.Background(), uuid.New(), tenantID, 1, 10)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 	})
 
 	t.Run("flow lookup error", func(t *testing.T) {
@@ -1786,7 +1790,7 @@ func TestRegistrationFlowService_GetRoles(t *testing.T) {
 		}
 		_, err := m.svc(db).GetRoles(context.Background(), uuid.New(), tenantID, 1, 10)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 	})
 
 	t.Run("pagination error", func(t *testing.T) {
@@ -1885,7 +1889,7 @@ func TestRegistrationFlowService_RemoveRole(t *testing.T) {
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return nil, nil }
 		_, err := m.svc(db).RemoveRole(context.Background(), uuid.New(), tenantID, testUserUUID, roleUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "registration flow not found or access denied")
+		assert.Contains(t, err.Error(), "registration flow not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

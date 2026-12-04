@@ -48,7 +48,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 
 	idp, err := s.idpRepo.FindByIdentifier(ctx, in.ProviderIdentifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
@@ -120,7 +120,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *IdentityProvider, clientID, idTokenHint string) (*UserIdentity, *User, string, error) {
 	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, clientID, idp.Identifier)
 	if err != nil || client == nil || client.Identifier == nil || client.TenantID != idp.TenantID {
-		return nil, nil, "", apperror.NewNotFound("client not found for this provider")
+		return nil, nil, "", apperror.NewNotFoundWithReason("client not found for this provider")
 	}
 
 	claims, err := idpValidateIDTokenHint(ctx, idTokenHint)
@@ -185,7 +185,7 @@ func (s *federationService) resolveSAMLPostLogoutRedirect(ctx context.Context, i
 
 	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, clientID, idp.Identifier)
 	if err != nil || client == nil {
-		return "", apperror.NewNotFound("client not found for this provider")
+		return "", apperror.NewNotFoundWithReason("client not found for this provider")
 	}
 	uris, err := s.clientRepo.FindRedirectURIs(ctx, client.ClientID)
 	if err != nil {
@@ -251,7 +251,7 @@ func (s *federationService) HandleSAMLSingleLogout(ctx context.Context, r *http.
 
 	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")

@@ -31,7 +31,7 @@ func (s *federationService) HandleOIDCBackchannelLogout(ctx context.Context, pro
 	}
 	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil || idp.Status != shared.StatusActive || idp.ProviderType == shared.IDPTypeSAML {
-		return apperror.NewNotFound("identity provider not found")
+		return apperror.NewNotFound("identity provider")
 	}
 	if strings.TrimSpace(idp.IssuerOrEmpty()) == "" || idp.ProviderClientIDOrEmpty() == "" {
 		return apperror.NewValidation("identity provider is not configured for OpenID Connect")

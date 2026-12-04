@@ -285,7 +285,7 @@ func (h *TenantGRPCHandler) DeleteTenant(ctx context.Context, req *authv1.Delete
 	// Parity with the HTTP handler (handler_tenant.go Delete).
 	target, err := h.tenantService.GetByUUID(ctx, tenantUUID)
 	if err == nil && target == nil {
-		err = apperror.NewNotFound("tenant not found")
+		err = apperror.NewNotFound("tenant")
 	}
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)

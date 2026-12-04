@@ -103,8 +103,8 @@ func (s *smsTemplateService) GetByUUID(ctx context.Context, smsTemplateUUID uuid
 	}
 
 	if template == nil {
-		span.SetStatus(codes.Error, "sms template not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("SMS template not found or access denied")
+		span.SetStatus(codes.Error, "sms template not found")
+		return nil, apperror.NewNotFound("SMS template")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -152,8 +152,8 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 	}
 
 	if template == nil {
-		span.SetStatus(codes.Error, "sms template not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("SMS template not found or access denied")
+		span.SetStatus(codes.Error, "sms template not found")
+		return nil, apperror.NewNotFound("SMS template")
 	}
 
 	if template.IsSystem {
@@ -192,8 +192,8 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 	}
 
 	if template == nil {
-		span.SetStatus(codes.Error, "sms template not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("SMS template not found or access denied")
+		span.SetStatus(codes.Error, "sms template not found")
+		return nil, apperror.NewNotFound("SMS template")
 	}
 
 	// Prevent updating system templates
@@ -231,8 +231,8 @@ func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UU
 	}
 
 	if template == nil {
-		span.SetStatus(codes.Error, "sms template not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("SMS template not found or access denied")
+		span.SetStatus(codes.Error, "sms template not found")
+		return nil, apperror.NewNotFound("SMS template")
 	}
 
 	// Prevent deleting system templates

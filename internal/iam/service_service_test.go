@@ -109,7 +109,7 @@ func TestServiceService_GetByUUID(t *testing.T) {
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
 		_, err := svc.GetByUUID(context.Background(), id, tid)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("FindByTenantAndService error", func(t *testing.T) {
@@ -121,7 +121,7 @@ func TestServiceService_GetByUUID(t *testing.T) {
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
 		_, err := svc.GetByUUID(context.Background(), id, tid)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("success", func(t *testing.T) {
@@ -240,7 +240,7 @@ func TestServiceService_Update(t *testing.T) {
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
 		_, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("system service cannot be updated → rollback", func(t *testing.T) {
@@ -390,7 +390,7 @@ func TestServiceService_SetStatusByUUID(t *testing.T) {
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
 		_, err := svc.SetStatusByUUID(context.Background(), id, tid, "inactive")
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("system service blocked → rollback", func(t *testing.T) {
@@ -466,7 +466,7 @@ func TestServiceService_DeleteByUUID(t *testing.T) {
 		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), id, tid)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("system service blocked", func(t *testing.T) {

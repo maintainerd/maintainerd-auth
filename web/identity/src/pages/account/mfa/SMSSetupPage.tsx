@@ -26,8 +26,8 @@ export default function SMSSetupPage() {
   const sendMutation = useMutation({
     mutationFn: (p: string) => beginSMSEnrollment(p),
     onSuccess: () => { setStep("verify"); showSuccess("Verification code sent to your phone") },
-    onError: (e) => showError(e),
   })
+  // Send and verify errors show on their field, not as toasts (UIX-111).
 
   const verifyMutation = useMutation({
     mutationFn: (vars: { phone: string; code: string }) => verifySMSEnrollment(vars.phone, vars.code),
@@ -36,7 +36,6 @@ export default function SMSSetupPage() {
       showSuccess("SMS authentication enabled")
       navigate(MFA_HUB_ROUTE)
     },
-    onError: (e) => showError(e),
   })
 
   const disableMutation = useMutation({
@@ -116,6 +115,7 @@ export default function SMSSetupPage() {
               type="tel"
               placeholder="+1 555 123 4567"
               value={phone}
+              error={sendMutation.error?.message}
               onChange={(e) => setPhone(e.target.value)}
               description="We'll send a 6-digit verification code to this number."
             />
@@ -146,6 +146,7 @@ export default function SMSSetupPage() {
               maxLength={6}
               className="text-center font-mono tracking-[0.5em]"
               value={code}
+              error={verifyMutation.error?.message}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
             <div className="flex justify-between gap-2">

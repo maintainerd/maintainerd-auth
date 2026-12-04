@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { fetchAccountLink, confirmAccountLink, resumeBrokerSession } from '@/services/api/auth'
 import { useAuth } from '@/hooks/useAuth'
-import { useToast } from '@/hooks/useToast'
+import { StatusMessage } from '@/components/feedback/StatusMessage'
 import { useFlowLink } from '@/utils/flowContext'
 
 export default function AccountLinkPage() {
@@ -15,7 +15,6 @@ export default function AccountLinkPage() {
   const token = searchParams.get('token') ?? ''
   const brokerSession = searchParams.get('broker_session') ?? ''
 
-  const { showError } = useToast()
   const [done, setDone] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -49,28 +48,27 @@ export default function AccountLinkPage() {
         window.location.href = result.redirect_url
       }, 1500)
     },
+    // Shown inline above the button, not also as a toast (UIX-111).
     onError: (error: unknown) => {
-      const msg = error instanceof Error ? error.message : 'Failed to link accounts'
-      setErrorMsg(msg)
-      showError(error)
+      setErrorMsg(error instanceof Error ? error.message : 'Failed to link accounts')
     },
   })
 
   if (!token || !brokerSession || linkError) {
     return (
       <LoginLayout>
-        <div className="max-w-md mx-auto pt-12 px-4 text-center">
-          <AlertCircle className="h-12 w-12 mx-auto mb-4 text-destructive" />
-          <h1 className="text-xl font-semibold mb-2">Invalid Link</h1>
-          <p className="text-muted-foreground mb-6">
-            This account link has expired or was opened in a different browser. Open it in the browser where you signed in with the provider.
-          </p>
+        <StatusMessage
+          icon={AlertCircle}
+          tone="danger"
+          title="Invalid link"
+          description="This account link has expired or was opened in a different browser. Open it in the browser where you signed in with the provider."
+        >
           <Button variant="outline" asChild>
             <Link to={flowTo('/login')}>
               <ArrowLeft className="h-4 w-4 mr-2" />Back to sign in
             </Link>
           </Button>
-        </div>
+        </StatusMessage>
       </LoginLayout>
     )
   }
@@ -82,11 +80,7 @@ export default function AccountLinkPage() {
   if (done) {
     return (
       <LoginLayout>
-        <div className="max-w-md mx-auto pt-12 px-4 text-center">
-          <CheckCircle2 className="h-12 w-12 mx-auto mb-4 text-success-text" />
-          <h1 className="text-xl font-semibold mb-2">Accounts linked!</h1>
-          <p className="text-muted-foreground">Redirecting you to the app…</p>
-        </div>
+        <StatusMessage icon={CheckCircle2} tone="success" title="Accounts linked" description="Redirecting you to the app…" />
       </LoginLayout>
     )
   }
@@ -141,7 +135,7 @@ export default function AccountLinkPage() {
         ) : (
           <div className="space-y-4">
             {errorMsg && (
-              <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+              <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
                 <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
                 <span>{errorMsg}</span>
               </div>

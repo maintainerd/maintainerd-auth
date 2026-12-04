@@ -52,16 +52,16 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
     onError: (e) => { showError(e); handleOpenChange(false) },
   })
 
+  // Sending and verifying fail inline, next to the code, like the console's
+  // dialog: a toast is missed by screen readers and vanishes mid-typing (UIX-111).
   const smsMutation = useMutation({
     mutationFn: sendStepUpSMS,
     onSuccess: () => setSmsSent(true),
-    onError: (e) => showError(e),
   })
 
   const emailOtpMutation = useMutation({
     mutationFn: sendStepUpEmailOtp,
     onSuccess: () => setEmailOtpSent(true),
-    onError: (e) => showError(e),
   })
 
   const verifyMutation = useMutation({
@@ -74,13 +74,15 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
       return verifyStepUp(challengeToken, method, { code: extractMFACode(method, code) })
     },
     onSuccess: (res) => { onVerified(res.access_token); onOpenChange(false) },
-    onError: (e) => showError(e),
   })
+  const failed = verifyMutation.error ?? smsMutation.error ?? emailOtpMutation.error
+  const inlineError = failed ? (failed instanceof Error && failed.message ? failed.message : "Verification failed. Try again.") : null
 
   // Reset and request a fresh challenge each time the dialog opens.
   useEffect(() => {
     if (open) {
       setChallengeToken(""); setMethods([]); setMethod(""); setCode(""); setSmsSent(false); setEmailOtpSent(false)
+      verifyMutation.reset(); smsMutation.reset(); emailOtpMutation.reset()
       challengeMutation.mutate()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,6 +199,11 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                   description={method === "backup_code" ? "Enter a single code from your saved list. Each one works only once." : undefined}
                 />
               </>
+            )}
+            {inlineError && (
+              <p role="alert" className="text-sm text-destructive">
+                {inlineError}
+              </p>
             )}
           </form>
         )}

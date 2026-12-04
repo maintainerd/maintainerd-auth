@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link2, Trash2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ListSkeleton } from "@/components/ui/skeleton-patterns"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SettingsCard } from "@/components/card"
 import { ListingItemCard } from "@/components/details"
@@ -165,7 +166,7 @@ export default function LinkedIdentitiesPage() {
         }
         contentClassName="space-y-3"
       >
-        {isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>}
+        {isLoading && <ListSkeleton rows={2} />}
         {isError && (
           <p className="py-6 text-center text-sm text-destructive">
             Could not load your connected accounts.

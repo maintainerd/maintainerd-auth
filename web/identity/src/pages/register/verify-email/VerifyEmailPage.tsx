@@ -30,7 +30,7 @@ export default function VerifyEmailPage() {
   const flowTo = useFlowLink()
   const { currentTenant } = useTenant()
   const { isAuthenticated, refreshAccount } = useAuth()
-  const { showSuccess, showError } = useToast()
+  const { showSuccess } = useToast()
   const [error, setError] = useState<string | null>(null)
   const [resending, setResending] = useState(false)
   const [verified, setVerified] = useState(false)
@@ -86,9 +86,8 @@ export default function VerifyEmailPage() {
       await post(`/email-verification/send?${publicAuthQuery()}`, { email })
       showSuccess('A new verification code has been sent to your email.')
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not resend the verification code. Please try again.'
-      showError(msg)
-      setError(msg)
+      // Inline only: a flow error is not also a toast (UIX-111).
+      setError(err instanceof Error ? err.message : 'Could not resend the verification code. Please try again.')
     } finally {
       setResending(false)
     }

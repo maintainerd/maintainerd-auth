@@ -21,10 +21,10 @@ interface CodeForm {
 
 export default function ChangeEmailPage() {
   const navigate = useNavigate()
-  const { showError, showSuccess } = useToast()
+  const { showSuccess } = useToast()
   const [sent, setSent] = useState(false)
   const [pendingEmail, setPendingEmail] = useState('')
-  const [throttled, setThrottled] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<EmailForm>({ defaultValues: { new_email: '', current_password: '' } })
 
   const mutation = useMutation({
@@ -36,7 +36,7 @@ export default function ChangeEmailPage() {
     onError: (err) => {
       const status = (err as { status?: number }).status
       if (isRateLimitError(err)) {
-        setThrottled(rateLimitMessage(err))
+        setFormError(rateLimitMessage(err))
         return
       }
       // Only a 403 the server tagged `step_up_required` is a step-up problem —
@@ -44,7 +44,7 @@ export default function ChangeEmailPage() {
       // means it was cancelled or unavailable. Any other 403 is a genuine
       // permission denial and must keep the server's own explanation.
       if (status === 403 && (err as { code?: string }).code === 'step_up_required') {
-        showError(new Error('Verify your identity with a second factor, then try again.'))
+        setFormError('Verify your identity with a second factor, then try again.')
         return
       }
       if (isAlreadyTakenError(err, /already in use/i)) {
@@ -55,7 +55,7 @@ export default function ChangeEmailPage() {
         form.setError('current_password', { message: 'Current password is incorrect.' })
         return
       }
-      showError(err, 'Could not initiate email change')
+      setFormError(err instanceof Error && err.message ? err.message : 'Could not initiate email change')
     },
   })
 
@@ -73,7 +73,7 @@ export default function ChangeEmailPage() {
         codeForm.setError('otp', { message: 'That code is incorrect or has expired.' })
         return
       }
-      showError(err, 'Could not confirm the new email address')
+      setFormError(err instanceof Error && err.message ? err.message : 'Could not confirm the new email address')
     },
   })
 
@@ -84,11 +84,11 @@ export default function ChangeEmailPage() {
       <SecurityFormPage
         title="Confirm your new email"
         description={`Enter the 6-digit code we sent to ${pendingEmail}. Your current address stays active until you confirm.`}
-        onSubmit={codeForm.handleSubmit((data) => { setThrottled(null); verifyMutation.mutate(data) })}
+        onSubmit={codeForm.handleSubmit((data) => { setFormError(null); verifyMutation.mutate(data) })}
         submitLabel="Confirm email"
         pendingLabel="Confirming…"
         pending={verifyMutation.isPending}
-        alert={throttled}
+        alert={formError}
       >
         <FormCodeField
           label="Verification code"
@@ -117,11 +117,11 @@ export default function ChangeEmailPage() {
     <SecurityFormPage
       title="Change email address"
       description="We will email a verification code to the new address. The change takes effect once you enter it."
-      onSubmit={form.handleSubmit((data) => { setThrottled(null); mutation.mutate(data) })}
+      onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate(data) })}
       submitLabel="Send verification code"
       pendingLabel="Sending…"
       pending={mutation.isPending}
-      alert={throttled}
+      alert={formError}
     >
       <FormEmailField
           label="New email address"

@@ -18,7 +18,7 @@ const ResetPasswordForm = () => {
   const flowTo = useFlowLink()
   const { resetPassword } = useAuth()
   const { getCurrentTenant } = useTenant()
-  const { showSuccess, showError, parseError } = useToast()
+  const { showSuccess, parseError } = useToast()
   const [resetPasswordError, setResetPasswordError] = useState<string | null>(null)
   const [passwordReset, setPasswordReset] = useState(false)
   const [passwordTyped, setPasswordTyped] = useState(false)
@@ -80,8 +80,8 @@ const ResetPasswordForm = () => {
     } catch (error: unknown) {
       const parsedError = parseError(error)
       const errorMessage = parsedError.message || "Failed to reset password. Please try again."
+      // Inline only: a flow error is not also a toast (UIX-111).
       setResetPasswordError(errorMessage)
-      showError(errorMessage)
     }
   }
 

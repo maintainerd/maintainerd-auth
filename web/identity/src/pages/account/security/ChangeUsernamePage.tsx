@@ -16,8 +16,8 @@ interface UsernameForm {
 
 export default function ChangeUsernamePage() {
   const navigate = useNavigate()
-  const { showError, showSuccess } = useToast()
-  const [throttled, setThrottled] = useState<string | null>(null)
+  const { showSuccess } = useToast()
+  const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<UsernameForm>({ defaultValues: { username: '', current_password: '' } })
 
   const mutation = useMutation({
@@ -31,7 +31,7 @@ export default function ChangeUsernamePage() {
       // delete-account forms, so it is not about anything on this page — it
       // belongs above the form, not on an input.
       if (isRateLimitError(err)) {
-        setThrottled(rateLimitMessage(err))
+        setFormError(rateLimitMessage(err))
         return
       }
       // Surface a conflict on the field itself rather than only in a toast —
@@ -45,7 +45,7 @@ export default function ChangeUsernamePage() {
         form.setError('current_password', { message: 'Current password is incorrect.' })
         return
       }
-      showError(err, 'Could not update username')
+      setFormError(err instanceof Error && err.message ? err.message : 'Could not update username')
     },
   })
 
@@ -53,11 +53,11 @@ export default function ChangeUsernamePage() {
     <SecurityFormPage
       title="Change username"
       description="Update the username attached to your account. You will use it to sign in."
-      onSubmit={form.handleSubmit((data) => { setThrottled(null); mutation.mutate(data) })}
+      onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate(data) })}
       submitLabel="Save"
       pendingLabel="Saving…"
       pending={mutation.isPending}
-      alert={throttled}
+      alert={formError}
     >
       <FormInputField
         label="New username"

@@ -109,6 +109,12 @@ func (r TenantUpdateRequestDTO) Validate() error {
 	)
 }
 
+func (r TenantDeleteRequestDTO) Validate() error {
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.ConfirmName, validation.Required.Error("confirm_name is required: type the tenant's name to confirm")),
+	)
+}
+
 func (r TenantSetStatusRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Status,

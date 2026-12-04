@@ -8,6 +8,7 @@ import {
   Key,
   UserPlus,
   Smartphone,
+  KeyRound,
 } from "lucide-react"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
@@ -22,6 +23,8 @@ import TokenViewPage from "./token/TokenViewPage"
 import RegistrationViewPage from "./registration/RegistrationViewPage"
 import ThreatViewPage from "./threat-detection/ThreatViewPage"
 import IpRestrictionsPage from "./ip-restrictions/IpRestrictionsPage"
+import { SigningKeysPanel } from "./keys/SigningKeysPanel"
+import { useCanAccess } from "@/hooks/useAccess"
 
 const TABS = [
   { value: "password", label: "Password Policy", icon: Key },
@@ -32,6 +35,8 @@ const TABS = [
   { value: "registration", label: "Registration", icon: UserPlus },
   { value: "threat", label: "Threat Protection", icon: Shield },
   { value: "ip-restrictions", label: "IP Restrictions", icon: Ban },
+  // Root tenant and security:rotate-keys only (UIX-006, UIX-009).
+  { value: "signing-keys", label: "Signing Keys", icon: KeyRound },
 ] as const
 
 type SecurityTab = typeof TABS[number]["value"]
@@ -40,9 +45,11 @@ const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 
 export default function SecurityPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const showKeys = useCanAccess()("/security/keys")
+  const tabs = TABS.filter((tab) => tab.value !== "signing-keys" || showKeys)
 
   const requestedTab = searchParams.get("tab")
-  const activeTab: SecurityTab = TAB_VALUES.has(requestedTab || "")
+  const activeTab: SecurityTab = TAB_VALUES.has(requestedTab || "") && (requestedTab !== "signing-keys" || showKeys)
     ? requestedTab as SecurityTab
     : "password"
 
@@ -57,7 +64,7 @@ export default function SecurityPage() {
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {tabs.map(({ value, label, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
               {label}
@@ -89,6 +96,11 @@ export default function SecurityPage() {
         <TabsContent value="ip-restrictions">
           <IpRestrictionsPage standalone={false} />
         </TabsContent>
+        {showKeys && (
+          <TabsContent value="signing-keys">
+            <SigningKeysPanel />
+          </TabsContent>
+        )}
       </DetailTabs>
     </div>
   )

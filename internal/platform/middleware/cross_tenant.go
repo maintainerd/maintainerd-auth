@@ -108,7 +108,7 @@ func AuthorizeCrossTenant(ctx context.Context, action string, targetTenantID int
 	if !root {
 		// A regular tenant must not learn that another tenant exists: answer
 		// exactly like a missing tenant (R3, TST-013).
-		return ctx, apperror.NewNotFound("tenant not found")
+		return ctx, apperror.NewNotFound("tenant")
 	}
 	auth := AuthFromContext(ctx)
 	claims := JWTClaimsFromContext(ctx)

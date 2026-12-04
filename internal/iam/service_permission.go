@@ -106,11 +106,11 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 	if filter.APIUUID != nil {
 		apiUUID, err := uuid.Parse(*filter.APIUUID)
 		if err != nil {
-			return nil, apperror.NewNotFound("api not found")
+			return nil, apperror.NewNotFound("api")
 		}
 		api, err := s.apiRepo.FindByUUIDAndTenantID(ctx, apiUUID, filter.TenantID)
 		if err != nil || api == nil {
-			return nil, apperror.NewNotFound("api not found")
+			return nil, apperror.NewNotFound("api")
 		}
 		apiID = &api.APIID
 	}
@@ -119,11 +119,11 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 	if filter.RoleUUID != nil {
 		roleUUID, err := uuid.Parse(*filter.RoleUUID)
 		if err != nil {
-			return nil, apperror.NewNotFound("role not found")
+			return nil, apperror.NewNotFound("role")
 		}
 		role, err := s.roleRepo.FindByUUIDAndTenantID(ctx, roleUUID, filter.TenantID)
 		if err != nil || role == nil {
-			return nil, apperror.NewNotFound("role not found")
+			return nil, apperror.NewNotFound("role")
 		}
 		roleID = &role.RoleID
 	}
@@ -183,7 +183,7 @@ func (s *permissionService) GetByUUID(ctx context.Context, permissionUUID uuid.U
 		return nil, err
 	}
 	if permission == nil {
-		return nil, apperror.NewNotFoundWithReason("permission not found or access denied")
+		return nil, apperror.NewNotFound("permission")
 	}
 	span.SetStatus(codes.Ok, "")
 	return toPermissionServiceDataResult(permission), nil
@@ -211,7 +211,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 			return err
 		}
 		if api == nil {
-			return apperror.NewNotFoundWithReason("api not found or access denied")
+			return apperror.NewNotFound("api")
 		}
 		// A system API's permission set is the platform's own control surface; a
 		// tenant-authored permission underneath it would appear in that API's set and
@@ -289,7 +289,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 			return err
 		}
 		if permission == nil {
-			return apperror.NewNotFoundWithReason("permission not found or access denied")
+			return apperror.NewNotFound("permission")
 		}
 
 		if permission.IsSystem {
@@ -378,7 +378,7 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 			return err
 		}
 		if permission == nil {
-			return apperror.NewNotFoundWithReason("permission not found or access denied")
+			return apperror.NewNotFound("permission")
 		}
 		// Update and DeleteByUUID both guard this; SetStatus was the one mutation that
 		// did not, so a system permission could be deactivated.
@@ -426,7 +426,7 @@ func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uui
 		return nil, err
 	}
 	if permission == nil {
-		return nil, apperror.NewNotFoundWithReason("permission not found or access denied")
+		return nil, apperror.NewNotFound("permission")
 	}
 
 	if permission.IsSystem {

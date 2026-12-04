@@ -94,7 +94,7 @@ func (s *sessionService) RevokeSession(ctx context.Context, userID int64, sessio
 		return err
 	}
 	if sess == nil {
-		return apperror.NewNotFound("session not found")
+		return apperror.NewNotFound("session")
 	}
 
 	if err := s.sessionRepo.RevokeByUUID(ctx, userID, sessionUUID, "logout"); err != nil {

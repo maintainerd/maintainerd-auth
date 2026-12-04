@@ -40,7 +40,7 @@ func (s *federationService) resolveAuthorizeEndpoint(ctx context.Context, issuer
 func (s *federationService) ResolveBrokerProvider(ctx context.Context, idpIdentifier string) (*BrokerProviderInfo, error) {
 	idp, err := s.idpRepo.FindByIdentifier(ctx, idpIdentifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
@@ -284,7 +284,7 @@ func (s *federationService) brokerUpstreamIdentity(ctx context.Context, idp *Ide
 func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, mfaPending bool) (*BrokerResolvedUser, error) {
 	idp, err := s.idpRepo.FindByID(ctx, idpID)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")

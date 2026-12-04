@@ -863,7 +863,7 @@ func TestMFAHandler_ServiceErrors(t *testing.T) {
 			request: authenticatedMFARequestWithParam(t, http.MethodDelete, "/mfa/webauthn/"+mfaTestCredentialUUID.String(), nil, "credential_uuid", mfaTestCredentialUUID.String()),
 			handler: (*MFAHandler).WebAuthnDeleteCredential,
 			webAuthnSvc: &mockWebAuthnService{deleteCredentialFn: func(context.Context, string, int64) error {
-				return apperror.NewNotFound("credential not found")
+				return apperror.NewNotFound("credential")
 			}},
 			wantStatus:   http.StatusNotFound,
 			wantContains: "credential not found",
@@ -883,7 +883,7 @@ func TestMFAHandler_ServiceErrors(t *testing.T) {
 			request: authenticatedMFARequestWithParam(t, http.MethodPost, "/mfa/admin/users/"+mfaTestUserUUID.String()+"/reset", nil, "user_uuid", mfaTestUserUUID.String()),
 			handler: (*MFAHandler).AdminResetMFA,
 			mfaSvc: &mockMFAService{adminResetMFAFn: func(context.Context, string, int64, int64) error {
-				return apperror.NewNotFound("target user not found")
+				return apperror.NewNotFound("target user")
 			}},
 			wantStatus:   http.StatusNotFound,
 			wantContains: "target user not found",

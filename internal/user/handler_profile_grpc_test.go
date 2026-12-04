@@ -227,7 +227,7 @@ func TestUserProfileGRPCHandler_RefusesUserOutsideTenant(t *testing.T) {
 			if id != foreignUserUUID || tenantID != 7 {
 				t.Fatalf("expected lookup of %s in tenant 7, got %s in %d", foreignUserUUID, id, tenantID)
 			}
-			return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+			return nil, apperror.NewNotFoundWithReason("user not found")
 		},
 	}
 	profiles := &mockProfileService{

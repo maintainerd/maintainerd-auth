@@ -120,7 +120,7 @@ func TestIdentityProviderService_GetByUUID(t *testing.T) {
 		svc := NewIdentityProviderService(nil, idpRepo, &mockIdentityProviderEmailDomainRepo{}, nil, &mockTenantRepo{}, &mockUserRepo{})
 		_, err := svc.GetByUUID(context.Background(), idpUUID, tenantID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("found, same tenant → success", func(t *testing.T) {
@@ -181,7 +181,7 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 		svc := NewIdentityProviderService(nil, idpRepo, &mockIdentityProviderEmailDomainRepo{}, nil, &mockTenantRepo{}, &mockUserRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found → error", func(t *testing.T) {
@@ -427,7 +427,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		svc := NewIdentityProviderService(gormDB, &mockIdentityProviderRepo{}, &mockIdentityProviderEmailDomainRepo{}, nil, tenantRepo, &mockUserRepo{})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found", func(t *testing.T) {
@@ -686,7 +686,7 @@ func TestIdentityProviderService_Update(t *testing.T) {
 		svc := NewIdentityProviderService(gormDB, idpRepo, &mockIdentityProviderEmailDomainRepo{}, nil, &mockTenantRepo{}, &mockUserRepo{})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "n", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found", func(t *testing.T) {
@@ -965,7 +965,7 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		svc := NewIdentityProviderService(gormDB, idpRepo, &mockIdentityProviderEmailDomainRepo{}, nil, &mockTenantRepo{}, &mockUserRepo{})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, "active", tenantID, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found", func(t *testing.T) {

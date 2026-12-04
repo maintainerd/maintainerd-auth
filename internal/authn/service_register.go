@@ -686,7 +686,7 @@ func (s *registerService) RegisterInvitePublic(
 			return apperror.NewUnauthorized("invalid invite token")
 		}
 		if invite == nil {
-			return apperror.NewNotFound("invite not found")
+			return apperror.NewNotFound("invite")
 		}
 
 		// Check invite status and expiration

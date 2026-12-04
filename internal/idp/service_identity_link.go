@@ -78,13 +78,13 @@ func (s *federationService) StartIdentityLink(
 
 	idp, err := s.idpRepo.FindByIdentifier(ctx, providerIdentifier)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	// Only providers belonging to the caller's tenant, and only active ones.
 	// Without the tenant check a user could enumerate and link a provider from
 	// another tenant.
 	if idp.TenantID != tenantID {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
@@ -188,7 +188,7 @@ func (s *federationService) CompleteIdentityLink(
 
 	idp, err := s.idpRepo.FindByID(ctx, req.IdentityProviderID)
 	if err != nil || idp == nil {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	cfg, err := buildOIDCConfig(idp)
 	if err != nil {

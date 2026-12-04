@@ -37,7 +37,7 @@ func TestUserService_AssignUserRoles(t *testing.T) {
 		mock.ExpectRollback()
 		_, err := svc.AssignUserRoles(context.Background(), uid, []uuid.UUID{roleUUID}, int64(1), uuid.New())
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("authevent.FindByUUID role error", func(t *testing.T) {
@@ -208,7 +208,7 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		mock.ExpectRollback()
 		_, err := svc.RemoveUserRole(context.Background(), uid, roleUUID, 1, uid)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("authevent.FindByUUID role error", func(t *testing.T) {
@@ -369,7 +369,7 @@ func TestUserService_GetUserRoles(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, _, err := svc.GetUserRoles(context.Background(), uid, tenantID, filter)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("FindRolesPaginated error", func(t *testing.T) {

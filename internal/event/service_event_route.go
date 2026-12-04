@@ -80,10 +80,10 @@ func (s *eventRouteService) GetByUUID(ctx context.Context, tenantID int64, event
 		return nil, err
 	}
 	if route == nil {
-		return nil, apperror.NewNotFound("event route not found")
+		return nil, apperror.NewNotFound("event route")
 	}
 	if route.TenantID != tenantID {
-		return nil, apperror.NewNotFound("event route not found")
+		return nil, apperror.NewNotFound("event route")
 	}
 	key := ""
 	eventTypeUUIDStr := ""

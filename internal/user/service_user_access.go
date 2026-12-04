@@ -24,7 +24,7 @@ import (
 func (s *userService) AssertCanManage(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
 	target, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || target == nil || !userHasTenantAccess(target, tenantID) {
-		return apperror.NewNotFoundWithReason("user not found or access denied")
+		return apperror.NewNotFound("user")
 	}
 	return s.assertActorCanManageUser(ctx, actorUserUUID, target, tenantID)
 }

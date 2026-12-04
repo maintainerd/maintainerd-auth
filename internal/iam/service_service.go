@@ -189,12 +189,12 @@ func (s *serviceService) GetByUUID(ctx context.Context, serviceUUID uuid.UUID, t
 	service, err := s.serviceRepo.FindByUUID(ctx, serviceUUID)
 	if err != nil || service == nil {
 		span.SetStatus(codes.Error, "service not found")
-		return nil, apperror.NewNotFound("service not found")
+		return nil, apperror.NewNotFound("service")
 	}
 
 	if service.TenantID != tenantID {
-		span.SetStatus(codes.Error, "service not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("service not found or access denied")
+		span.SetStatus(codes.Error, "service not found")
+		return nil, apperror.NewNotFound("service")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -272,11 +272,11 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 
 		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
 		if err != nil || service == nil {
-			return apperror.NewNotFound("service not found")
+			return apperror.NewNotFound("service")
 		}
 
 		if service.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("service not found or access denied")
+			return apperror.NewNotFound("service")
 		}
 
 		// Check if service is a system record (critical for app functionality)
@@ -345,11 +345,11 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 
 		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
 		if err != nil || service == nil {
-			return apperror.NewNotFound("service not found")
+			return apperror.NewNotFound("service")
 		}
 
 		if service.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("service not found or access denied")
+			return apperror.NewNotFound("service")
 		}
 
 		// Check if service is a system record (critical for app functionality)
@@ -395,12 +395,12 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 	service, err := s.serviceRepo.FindByUUID(ctx, serviceUUID)
 	if err != nil || service == nil {
 		span.SetStatus(codes.Error, "service not found")
-		return nil, apperror.NewNotFound("service not found")
+		return nil, apperror.NewNotFound("service")
 	}
 
 	if service.TenantID != tenantID {
-		span.SetStatus(codes.Error, "service not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("service not found or access denied")
+		span.SetStatus(codes.Error, "service not found")
+		return nil, apperror.NewNotFound("service")
 	}
 
 	// Check if service is a system record (critical for app functionality)
@@ -546,13 +546,13 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 			return err
 		}
 		if service == nil {
-			return apperror.NewNotFound("service not found")
+			return apperror.NewNotFound("service")
 		}
 		// Tenant isolation: the service must belong to the caller's tenant,
 		// otherwise a tenant could attach/detach its policy on another tenant's
 		// service.
 		if service.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("service not found or access denied")
+			return apperror.NewNotFound("service")
 		}
 		// Check if policy exists and belongs to the same tenant
 		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
@@ -560,7 +560,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 			return err
 		}
 		if policy == nil {
-			return apperror.NewNotFoundWithReason("policy not found or access denied")
+			return apperror.NewNotFound("policy")
 		}
 		// Check if assignment already exists
 		existing, err := txServicePolicyRepo.FindByServiceAndPolicy(ctx, service.ServiceID, policy.PolicyID)
@@ -638,13 +638,13 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 			return err
 		}
 		if service == nil {
-			return apperror.NewNotFound("service not found")
+			return apperror.NewNotFound("service")
 		}
 		// Tenant isolation: the service must belong to the caller's tenant,
 		// otherwise a tenant could attach/detach its policy on another tenant's
 		// service.
 		if service.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("service not found or access denied")
+			return apperror.NewNotFound("service")
 		}
 		// IAM-002 (owner decision, overrides ff16c7ca for detach): a system
 		// service's policies (the control principal, setup's catalog services) are
@@ -659,7 +659,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 			return err
 		}
 		if policy == nil {
-			return apperror.NewNotFoundWithReason("policy not found or access denied")
+			return apperror.NewNotFound("policy")
 		}
 		// Check if assignment exists
 		existing, err := txServicePolicyRepo.FindByServiceAndPolicy(ctx, service.ServiceID, policy.PolicyID)

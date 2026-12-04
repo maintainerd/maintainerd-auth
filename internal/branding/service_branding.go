@@ -370,7 +370,7 @@ func (s *brandingService) GetPublicByID(ctx context.Context, tenantID, brandingI
 func (s *brandingService) GetLogoData(ctx context.Context, brandingUUID uuid.UUID) ([]byte, string, error) {
 	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil {
-		return nil, "", apperror.NewNotFound("branding not found")
+		return nil, "", apperror.NewNotFound("branding")
 	}
 	return b.LogoData, b.LogoContentType, nil
 }
@@ -378,7 +378,7 @@ func (s *brandingService) GetLogoData(ctx context.Context, brandingUUID uuid.UUI
 func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUID, data []byte, contentType string) error {
 	b, err := s.brandingRepo.FindByUUID(ctx, brandingUUID)
 	if err != nil || b == nil {
-		return apperror.NewNotFound("branding not found")
+		return apperror.NewNotFound("branding")
 	}
 
 	allowedTypes := map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true}

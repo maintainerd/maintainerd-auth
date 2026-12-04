@@ -67,12 +67,12 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 		// Check if user exists and preload identities for tenant validation
 		user, err := txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities")
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user not found")
+			return apperror.NewNotFound("user")
 		}
 
 		// Validate tenant ownership.
 		if !userHasTenantAccess(user, tenantID) {
-			return apperror.NewNotFoundWithReason("user not found or access denied")
+			return apperror.NewNotFound("user")
 		}
 
 		// Validate and assign roles
@@ -85,11 +85,11 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 			return err
 		}
 		if len(roles) != len(roleUUIDs) {
-			return apperror.NewNotFound("role not found")
+			return apperror.NewNotFound("role")
 		}
 		for _, role := range roles {
 			if role.TenantID != tenantID {
-				return apperror.NewNotFoundWithReason("role not found or access denied")
+				return apperror.NewNotFound("role")
 			}
 		}
 
@@ -178,12 +178,12 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		// Check if user exists and preload identities for tenant validation
 		user, err := txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities")
 		if err != nil || user == nil {
-			return apperror.NewNotFound("user not found")
+			return apperror.NewNotFound("user")
 		}
 
 		// Validate tenant ownership.
 		if !userHasTenantAccess(user, tenantID) {
-			return apperror.NewNotFoundWithReason("user not found or access denied")
+			return apperror.NewNotFound("user")
 		}
 		// Stripping a role from a more privileged user is a takeover step too
 		// (IDP-005): same actor rule as Update/SetStatus.
@@ -201,10 +201,10 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 			return err
 		}
 		if role == nil {
-			return apperror.NewNotFound("role not found")
+			return apperror.NewNotFound("role")
 		}
 		if role.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("role not found or access denied")
+			return apperror.NewNotFound("role")
 		}
 
 		// The tenant owner's super-admin role is inseparable from ownership: it must
@@ -285,12 +285,12 @@ func (s *userService) GetUserRoles(ctx context.Context, userUUID uuid.UUID, tena
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, 0, apperror.NewNotFound("user not found")
+		return nil, 0, apperror.NewNotFound("user")
 	}
 
 	if !userHasTenantAccess(user, tenantID) {
-		span.SetStatus(codes.Error, "user not found or access denied")
-		return nil, 0, apperror.NewNotFoundWithReason("user not found or access denied")
+		span.SetStatus(codes.Error, "user not found")
+		return nil, 0, apperror.NewNotFound("user")
 	}
 
 	filter.UserID = user.UserID
@@ -337,7 +337,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return apperror.NewNotFound("user not found")
+		return apperror.NewNotFound("user")
 	}
 
 	// Find the user's record in the target tenant (may differ from source userID).
@@ -347,7 +347,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found in target tenant")
-		return apperror.NewNotFound("user not found in target tenant")
+		return apperror.NewNotFoundWithReason("user not found in target tenant")
 	}
 
 	granted := false

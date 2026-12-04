@@ -70,7 +70,7 @@ func TestClientService_CreateURI(t *testing.T) {
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("success", func(t *testing.T) {
@@ -379,7 +379,7 @@ func TestClientService_CreateURI_EdgeCases(t *testing.T) {
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 }
 
@@ -406,7 +406,7 @@ func TestClientService_UpdateURI_EdgeCases(t *testing.T) {
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("URI save error", func(t *testing.T) {
@@ -489,7 +489,7 @@ func TestClientService_DeleteURI_EdgeCases(t *testing.T) {
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.DeleteURI(context.Background(), cUUID, tenantID, uriUUID, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("delete error", func(t *testing.T) {

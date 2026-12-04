@@ -358,7 +358,7 @@ func TestLoginService_Logout(t *testing.T) {
 		}
 		sess := &mockLogoutSessionService{
 			revokeSessionFn: func(int64, uuid.UUID) error {
-				return apperror.NewNotFound("session not found")
+				return apperror.NewNotFound("session")
 			},
 		}
 		svc := &loginService{userRepo: repo, sessionService: sess}

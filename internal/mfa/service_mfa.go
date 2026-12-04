@@ -195,7 +195,7 @@ func NewMFAService(
 func (s *mfaService) GetMFAStatus(ctx context.Context, userID int64) (*MFAStatusResponseDTO, error) {
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	backupCount, _ := s.GetBackupCodesCount(ctx, userID)
@@ -355,7 +355,7 @@ func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error)
 		return false, apperror.NewInternal("user lookup failed", err)
 	}
 	if user == nil {
-		return false, apperror.NewNotFound("user not found")
+		return false, apperror.NewNotFound("user")
 	}
 	if user.IsTOTPEnabled || user.IsWebAuthnEnabled {
 		return true, nil
@@ -642,7 +642,7 @@ func mfaUserTenantID(ctx context.Context, db *gorm.DB, userID int64) int64 {
 func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]string, error) {
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 	tenantID := mfaUserTenantID(ctx, s.db, userID)
 	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID)

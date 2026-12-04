@@ -53,7 +53,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 			return err
 		}
 		if client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		// Rotating a credential is the most sensitive mutation in this domain, so

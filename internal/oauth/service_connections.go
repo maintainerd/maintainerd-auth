@@ -64,7 +64,7 @@ func (s *oauthConnectionsService) ListConnections(ctx context.Context, clientID 
 	allowedSystemClient := isSeededSurfaceClient(client)
 	if client == nil || client.Status != shared.StatusActive || (client.IsSystem && !allowedSystemClient) {
 		span.SetStatus(codes.Error, "client not found or inactive")
-		return nil, apperror.NewNotFound("unknown or inactive client")
+		return nil, apperror.NewNotFoundWithReason("unknown or inactive client")
 	}
 
 	var resolvedBranding *branding.ClientBrandingResponse

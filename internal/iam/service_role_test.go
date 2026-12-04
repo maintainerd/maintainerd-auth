@@ -123,7 +123,7 @@ func TestRoleService_GetByUUID(t *testing.T) {
 		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
 		_, err := svc.GetByUUID(context.Background(), roleUUID, tenantID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("repo error → propagated", func(t *testing.T) {
@@ -431,7 +431,7 @@ func TestRoleService_Update(t *testing.T) {
 		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found → rollback", func(t *testing.T) {
@@ -678,7 +678,7 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found → rollback", func(t *testing.T) {
@@ -810,7 +810,7 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), roleUUID, tenantID, actorUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found → error", func(t *testing.T) {
@@ -1210,7 +1210,7 @@ func TestRoleService_RolePermissionTenantMismatch(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, result)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -1295,7 +1295,7 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found → rollback", func(t *testing.T) {
@@ -1589,7 +1589,7 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("actor user not found → rollback", func(t *testing.T) {

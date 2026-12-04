@@ -30,12 +30,12 @@ func (s *userService) GetUserIdentities(ctx context.Context, userUUID uuid.UUID,
 			span.RecordError(err)
 		}
 		span.SetStatus(codes.Error, "user not found")
-		return nil, 0, apperror.NewNotFound("user not found")
+		return nil, 0, apperror.NewNotFound("user")
 	}
 
 	if !userHasTenantAccess(user, tenantID) {
-		span.SetStatus(codes.Error, "user not found or access denied")
-		return nil, 0, apperror.NewNotFoundWithReason("user not found or access denied")
+		span.SetStatus(codes.Error, "user not found")
+		return nil, 0, apperror.NewNotFound("user")
 	}
 
 	filter.UserID = user.UserID
@@ -125,11 +125,11 @@ func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "user not found")
-		return nil, apperror.NewNotFound("user not found")
+		return nil, apperror.NewNotFound("user")
 	}
 	if !userHasTenantAccess(user, tenantID) {
 		span.SetStatus(codes.Error, "tenant access denied")
-		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
+		return nil, apperror.NewNotFound("user")
 	}
 
 	actor, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
@@ -154,7 +154,7 @@ func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 		Where("identity_provider_uuid = ? AND tenant_id = ? AND deleted_at IS NULL", providerUUID, tenantID).
 		First(&provider).Error
 	if errors.Is(pErr, gorm.ErrRecordNotFound) {
-		return nil, apperror.NewNotFound("identity provider not found")
+		return nil, apperror.NewNotFound("identity provider")
 	}
 	if pErr != nil {
 		span.RecordError(pErr)

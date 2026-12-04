@@ -44,7 +44,7 @@ func TestUserService_GetUserIdentities(t *testing.T) {
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		_, _, err := svc.GetUserIdentities(context.Background(), uid, tenantID, filter)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "access denied")
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("FindUserIdentitiesPaginated error", func(t *testing.T) {

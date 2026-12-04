@@ -19,8 +19,8 @@ func TestNotFoundError(t *testing.T) {
 	})
 
 	t.Run("custom reason", func(t *testing.T) {
-		err := NewNotFoundWithReason("SMS template not found or access denied")
-		assert.Equal(t, "SMS template not found or access denied", err.Error())
+		err := NewNotFoundWithReason("SMS template is not available")
+		assert.Equal(t, "SMS template is not available", err.Error())
 	})
 }
 

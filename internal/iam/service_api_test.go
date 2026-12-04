@@ -544,7 +544,7 @@ func TestAPIService_Update(t *testing.T) {
 		svc := NewAPIService(db, apiRepo, svcRepo)
 		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "service not found or access denied")
+		assert.Contains(t, err.Error(), "service not found")
 	})
 
 	t.Run("name conflict → error", func(t *testing.T) {
@@ -738,7 +738,7 @@ func TestAPIService_Update(t *testing.T) {
 		svc := NewAPIService(db, apiRepo, svcRepo)
 		_, err := svc.Update(context.Background(), apiUUID, tenantID, "n", "d", "desc", "active", serviceUUID, nil)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "service not found or access denied")
+		assert.Contains(t, err.Error(), "service not found")
 	})
 
 	t.Run("FindByName error → propagated", func(t *testing.T) {

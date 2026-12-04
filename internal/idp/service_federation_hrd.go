@@ -39,7 +39,7 @@ func (s *federationService) homeRealmDiscovery(ctx context.Context, tenantID int
 	// No domain mapped to an external provider — return the default (maintainerd) IDP.
 	defaultIDP, _ := s.idpRepo.FindDefaultByTenantID(ctx, tenantID)
 	if defaultIDP == nil {
-		return nil, apperror.NewNotFound("no identity provider found for this tenant")
+		return nil, apperror.NewNotFoundWithReason("no identity provider found for this tenant")
 	}
 	span.SetStatus(codes.Ok, "")
 	return hrdResponseFrom(defaultIDP), nil
@@ -58,7 +58,7 @@ func (s *federationService) HomeRealmDiscoveryByClient(ctx context.Context, clie
 		return nil, apperror.NewInternal("client lookup failed", err)
 	}
 	if client == nil {
-		return nil, apperror.NewNotFound("unknown client")
+		return nil, apperror.NewNotFoundWithReason("unknown client")
 	}
 
 	connected := func(idp *IdentityProvider) bool {

@@ -108,7 +108,7 @@ func (s *emailTemplateService) GetByUUID(ctx context.Context, emailTemplateUUID 
 
 	if template == nil {
 		span.SetStatus(codes.Error, "email template not found")
-		return nil, apperror.NewNotFoundWithReason("email template not found or access denied")
+		return nil, apperror.NewNotFound("email template")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -164,7 +164,7 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 
 	if template == nil {
 		span.SetStatus(codes.Error, "email template not found")
-		return nil, apperror.NewNotFoundWithReason("email template not found or access denied")
+		return nil, apperror.NewNotFound("email template")
 	}
 
 	// Prevent updating system templates
@@ -209,7 +209,7 @@ func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUU
 
 	if template == nil {
 		span.SetStatus(codes.Error, "email template not found")
-		return nil, apperror.NewNotFoundWithReason("email template not found or access denied")
+		return nil, apperror.NewNotFound("email template")
 	}
 
 	// Prevent updating system templates
@@ -251,7 +251,7 @@ func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uui
 
 	if template == nil {
 		span.SetStatus(codes.Error, "email template not found")
-		return nil, apperror.NewNotFoundWithReason("email template not found or access denied")
+		return nil, apperror.NewNotFound("email template")
 	}
 
 	// Prevent deleting system templates

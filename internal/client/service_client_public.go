@@ -25,7 +25,7 @@ func (s *clientService) GetPublicByIdentifier(ctx context.Context, identifier st
 	}
 	if client == nil || client.Status != shared.StatusActive || client.Identifier == nil ||
 		client.Tenant == nil {
-		return nil, apperror.NewNotFound("auth client not found")
+		return nil, apperror.NewNotFound("auth client")
 	}
 	return &ClientPublicServiceDataResult{
 		ClientID:         *client.Identifier,
@@ -47,7 +47,7 @@ func (s *clientService) GetPublicConsoleByTenantIdentifier(ctx context.Context, 
 	}
 	if client == nil || client.Status != shared.StatusActive || client.Identifier == nil ||
 		client.Tenant == nil {
-		return nil, apperror.NewNotFound("console client not found")
+		return nil, apperror.NewNotFound("console client")
 	}
 	return &ClientPublicServiceDataResult{
 		ClientID:         *client.Identifier,
@@ -73,7 +73,7 @@ func (s *clientService) GetPublicIdentityByTenantIdentifier(ctx context.Context,
 	}
 	if client == nil || client.Status != shared.StatusActive || client.Identifier == nil ||
 		client.Tenant == nil {
-		return nil, apperror.NewNotFound("identity client not found")
+		return nil, apperror.NewNotFound("identity client")
 	}
 	return &ClientPublicServiceDataResult{
 		ClientID:         *client.Identifier,

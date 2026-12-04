@@ -141,7 +141,7 @@ func (s *apiService) GetByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID 
 	}
 	if api == nil {
 		span.SetStatus(codes.Error, "api not found")
-		return nil, apperror.NewNotFound("api not found")
+		return nil, apperror.NewNotFound("api")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -157,15 +157,15 @@ func (s *apiService) GetServiceIDByUUID(ctx context.Context, serviceUUID uuid.UU
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch service")
-		return 0, apperror.NewNotFound("service not found")
+		return 0, apperror.NewNotFound("service")
 	}
 	if service == nil {
 		span.SetStatus(codes.Error, "service not found")
-		return 0, apperror.NewNotFound("service not found")
+		return 0, apperror.NewNotFound("service")
 	}
 	if service.TenantID != tenantID {
 		span.SetStatus(codes.Error, "service not found")
-		return 0, apperror.NewNotFound("service not found")
+		return 0, apperror.NewNotFound("service")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -198,12 +198,12 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 		// Check if service exist
 		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
 		if err != nil || service == nil {
-			return apperror.NewNotFound("service not found")
+			return apperror.NewNotFound("service")
 		}
 		// Tenant isolation: the referenced service must belong to the caller's
 		// tenant, otherwise an API could be created against another tenant's service.
 		if service.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("service not found or access denied")
+			return apperror.NewNotFound("service")
 		}
 
 		// The identifier is the audience tokens are minted for. A generated one is
@@ -291,7 +291,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 			return err
 		}
 		if api == nil {
-			return apperror.NewNotFoundWithReason("api not found or access denied")
+			return apperror.NewNotFound("api")
 		}
 
 		// Check if API is a system record (critical for app functionality)
@@ -307,11 +307,11 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 
 		service, err := txServiceRepo.FindByUUID(ctx, serviceUUIDParsed)
 		if err != nil || service == nil {
-			return apperror.NewNotFound("service not found")
+			return apperror.NewNotFound("service")
 		}
 
 		if service.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("service not found or access denied")
+			return apperror.NewNotFound("service")
 		}
 
 		// Check if api already exist
@@ -399,7 +399,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 			return err
 		}
 		if api == nil {
-			return apperror.NewNotFoundWithReason("api not found or access denied")
+			return apperror.NewNotFound("api")
 		}
 
 		// Check if API is a system record (critical for app functionality)
@@ -453,8 +453,8 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 		return nil, err
 	}
 	if api == nil {
-		span.SetStatus(codes.Error, "api not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("api not found or access denied")
+		span.SetStatus(codes.Error, "api not found")
+		return nil, apperror.NewNotFound("api")
 	}
 
 	// Check if API is a system record (critical for app functionality)

@@ -30,7 +30,7 @@ func (s *clientService) GetConnections(ctx context.Context, ClientUUID uuid.UUID
 		return nil, err
 	}
 	if Client == nil {
-		return nil, apperror.NewNotFoundWithReason("auth client not found or access denied")
+		return nil, apperror.NewNotFound("auth client")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -65,7 +65,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 
 		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
@@ -81,7 +81,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		capturedActorID = actorUser.UserID
 
 		if Client.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		identityProvider, err := txIDPRepo.FindByUUID(ctx, identityProviderUUID, "Tenant")
@@ -174,7 +174,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 
 		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
@@ -190,12 +190,12 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 		capturedActorID = actorUser.UserID
 
 		if Client.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		connection, err := txConnectionRepo.FindByUUIDAndTenantID(ctx, connectionUUID.String(), tenantID)
 		if err != nil || connection == nil {
-			return apperror.NewNotFoundWithReason("identity provider connection not found or access denied")
+			return apperror.NewNotFound("identity provider connection")
 		}
 		if connection.ClientID != Client.ClientID {
 			return apperror.NewValidation("identity provider connection does not belong to the specified auth client")
@@ -294,7 +294,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 
 		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
@@ -310,12 +310,12 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 		capturedActorID = actorUser.UserID
 
 		if Client.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("auth client not found or access denied")
+			return apperror.NewNotFound("auth client")
 		}
 
 		connection, err := txConnectionRepo.FindByUUIDAndTenantID(ctx, connectionUUID.String(), tenantID)
 		if err != nil || connection == nil {
-			return apperror.NewNotFoundWithReason("identity provider connection not found or access denied")
+			return apperror.NewNotFound("identity provider connection")
 		}
 		if connection.ClientID != Client.ClientID {
 			return apperror.NewValidation("identity provider connection does not belong to the specified auth client")

@@ -46,7 +46,7 @@ func TestMFAHandler_AdminReset_WritesAuditRow(t *testing.T) {
 			nil, "mfa.admin_reset", "success"},
 		{"reset all failure", (*MFAHandler).AdminResetMFA,
 			authenticatedMFARequestWithParam(t, http.MethodPost, path, nil, "user_uuid", mfaTestUserUUID.String()),
-			apperror.NewNotFound("target user not found"), "mfa.admin_reset", "failure"},
+			apperror.NewNotFound("target user"), "mfa.admin_reset", "failure"},
 		{"reset one method success", (*MFAHandler).AdminResetMFAMethod,
 			withMFAParams(authenticatedMFARequest(t, http.MethodPost, path+"/totp", nil), map[string]string{"user_uuid": mfaTestUserUUID.String(), "method": "totp"}),
 			nil, "mfa.admin_reset_method", "success"},

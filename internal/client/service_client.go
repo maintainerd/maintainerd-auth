@@ -410,8 +410,8 @@ func (s *clientService) GetByUUID(ctx context.Context, ClientUUID uuid.UUID, ten
 		return nil, err
 	}
 	if Client == nil {
-		span.SetStatus(codes.Error, "auth client not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("auth client not found or access denied")
+		span.SetStatus(codes.Error, "auth client not found")
+		return nil, apperror.NewNotFound("auth client")
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -433,8 +433,8 @@ func (s *clientService) GetConfigByUUID(ctx context.Context, ClientUUID uuid.UUI
 		return nil, err
 	}
 	if Client == nil {
-		span.SetStatus(codes.Error, "auth client not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("auth client not found or access denied")
+		span.SetStatus(codes.Error, "auth client not found")
+		return nil, apperror.NewNotFound("auth client")
 	}
 
 	span.SetStatus(codes.Ok, "")

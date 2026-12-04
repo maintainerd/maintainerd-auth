@@ -28,8 +28,8 @@ func (s *clientService) GetClientAPIs(ctx context.Context, tenantID int64, Clien
 		return nil, err
 	}
 	if client == nil {
-		span.SetStatus(codes.Error, "client not found or access denied")
-		return nil, apperror.NewNotFoundWithReason("client not found or access denied")
+		span.SetStatus(codes.Error, "client not found")
+		return nil, apperror.NewNotFound("client")
 	}
 
 	// Get auth client APIs from repository
@@ -112,7 +112,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 				return apperror.NewNotFoundWithReason("API not found: " + apiUUID.String())
 			}
 			if api.TenantID != tenantID {
-				return apperror.NewNotFoundWithReason("API not found or access denied: " + apiUUID.String())
+				return apperror.NewNotFoundWithReason("API not found: " + apiUUID.String())
 			}
 
 			// Check if relationship already exists
@@ -301,7 +301,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 				return apperror.NewNotFoundWithReason("permission not found: " + permissionUUID.String())
 			}
 			if permission.TenantID != tenantID {
-				return apperror.NewNotFoundWithReason("permission not found or access denied: " + permissionUUID.String())
+				return apperror.NewNotFoundWithReason("permission not found: " + permissionUUID.String())
 			}
 			// The permission must belong to the API being attached.
 			if permission.APIID != ClientAPI.APIID {
@@ -397,10 +397,10 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 			return err
 		}
 		if permission == nil {
-			return apperror.NewNotFound("permission not found")
+			return apperror.NewNotFound("permission")
 		}
 		if permission.TenantID != tenantID {
-			return apperror.NewNotFoundWithReason("permission not found or access denied")
+			return apperror.NewNotFound("permission")
 		}
 		if permission.APIID != ClientAPI.APIID {
 			return apperror.NewValidation("permission does not belong to the specified API: " + permissionUUID.String())

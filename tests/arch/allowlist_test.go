@@ -215,3 +215,17 @@ var variadicConstructorAllowList = []string{
 	"internal/user.NewProfileService",
 	"internal/user.NewUserHandler",
 }
+
+// R6: handler structs that hold a repository (ARC-009).
+var handlerRepositoryAllowList = []string{
+	"internal/user.AccountHandler holds ProfileRepository",
+	"internal/user.DataErasureHandler holds UserRepository",
+	"internal/user.ProfileHandler holds UserRepository",
+	"internal/user.UserConsentHandler holds UserRepository",
+	"internal/user.UserTrustedDeviceHandler holds UserRepository",
+	"internal/webhook.ReplayHandler holds DeliveryHistoryRepository",
+	"internal/webhook.ReplayHandler holds WebhookEndpointRepository",
+	"internal/webhook.SubscriptionHandler holds EventTypeRepository",
+	"internal/webhook.SubscriptionHandler holds WebhookEndpointEventRepository",
+	"internal/webhook.SubscriptionHandler holds WebhookEndpointRepository",
+}

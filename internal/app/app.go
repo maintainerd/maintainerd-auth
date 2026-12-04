@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/client"
+	"github.com/maintainerd/maintainerd-auth/internal/dashboard"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/federation"
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
@@ -101,7 +102,9 @@ type App struct {
 	WebhookReplayHandler              *webhook.ReplayHandler
 	IPRestrictionRuleRepo             secpolicy.IPRestrictionRuleRepository
 	AuditLogger                       auditlog.ManagementAuditLogger
-	AuditLogRepo                      auditlog.ManagementAuditLogRepository
+	AuditLogReader                    auditlog.ManagementAuditLogReader
+	DashboardService                  dashboard.Service
+	WebhookDeliveryHistoryService     webhook.DeliveryHistoryService
 	KeyRotationService                oauth.KeyRotationService
 	TokenRevocationService            oauth.TokenRevocationService
 	TokenRevocationRepo               oauth.OAuthTokenRevocationRepository
@@ -253,7 +256,9 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		WebhookReplayHandler:              s.webhookReplayHandler,
 		IPRestrictionRuleRepo:             s.ipRestrictionRuleRepo,
 		AuditLogger:                       s.auditLogger,
-		AuditLogRepo:                      r.auditLogRepo,
+		AuditLogReader:                    auditlog.NewManagementAuditLogReader(r.auditLogRepo),
+		DashboardService:                  dashboard.NewService(db),
+		WebhookDeliveryHistoryService:     webhook.NewDeliveryHistoryService(r.deliveryHistoryRepo, r.webhookEndpointRepo),
 		KeyRotationService:                s.keyRotationService,
 		TokenRevocationService:            s.tokenRevocationService,
 		TokenRevocationRepo:               s.tokenRevocationRepo,

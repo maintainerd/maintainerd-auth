@@ -13,12 +13,12 @@ import (
 
 // ManagementAuditLogHandler handles HTTP requests for the management audit log.
 type ManagementAuditLogHandler struct {
-	repo ManagementAuditLogRepository
+	service ManagementAuditLogReader
 }
 
-// NewManagementAuditLogHandler creates a ManagementAuditLogHandler backed by repo.
-func NewManagementAuditLogHandler(repo ManagementAuditLogRepository) *ManagementAuditLogHandler {
-	return &ManagementAuditLogHandler{repo: repo}
+// NewManagementAuditLogHandler creates a ManagementAuditLogHandler backed by service.
+func NewManagementAuditLogHandler(service ManagementAuditLogReader) *ManagementAuditLogHandler {
+	return &ManagementAuditLogHandler{service: service}
 }
 
 // List retrieves management audit log entries with pagination and filtering.
@@ -76,7 +76,7 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 		filter.Limit = maxLimit
 	}
 
-	logs, total, err := h.repo.FindPaginated(r.Context(), tenant.TenantID, filter)
+	logs, total, err := h.service.List(r.Context(), tenant.TenantID, filter)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to retrieve audit log", err)
 		return
@@ -112,7 +112,7 @@ func (h *ManagementAuditLogHandler) Get(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	log, err := h.repo.FindByUUIDAndTenantID(r.Context(), auditLogUUID, tenant.TenantID)
+	log, err := h.service.Get(r.Context(), tenant.TenantID, auditLogUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to retrieve audit log entry", err)
 		return

@@ -88,7 +88,7 @@ func TestManagementAuditLogHandler_ListIncludesActorNames(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	NewManagementAuditLogHandler(repo).List(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log"))
+	NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).List(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log"))
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	data := decodeResponseData(t, rec)
@@ -124,7 +124,7 @@ func TestManagementAuditLogHandler_Get(t *testing.T) {
 			},
 		}
 		router := chi.NewRouter()
-		router.Get("/management-audit-log/{audit_log_uuid}", NewManagementAuditLogHandler(repo).Get)
+		router.Get("/management-audit-log/{audit_log_uuid}", NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).Get)
 
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log/"+entryUUID.String()))
@@ -137,7 +137,7 @@ func TestManagementAuditLogHandler_Get(t *testing.T) {
 
 	t.Run("rejects invalid UUID", func(t *testing.T) {
 		router := chi.NewRouter()
-		router.Get("/management-audit-log/{audit_log_uuid}", NewManagementAuditLogHandler(&mockManagementAuditLogRepo{}).Get)
+		router.Get("/management-audit-log/{audit_log_uuid}", NewManagementAuditLogHandler(NewManagementAuditLogReader(&mockManagementAuditLogRepo{})).Get)
 
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log/not-a-uuid"))
@@ -152,7 +152,7 @@ func TestManagementAuditLogHandler_Get(t *testing.T) {
 			},
 		}
 		router := chi.NewRouter()
-		router.Get("/management-audit-log/{audit_log_uuid}", NewManagementAuditLogHandler(repo).Get)
+		router.Get("/management-audit-log/{audit_log_uuid}", NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).Get)
 
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log/"+entryUUID.String()))
@@ -167,7 +167,7 @@ func TestManagementAuditLogHandler_Get(t *testing.T) {
 			},
 		}
 		router := chi.NewRouter()
-		router.Get("/management-audit-log/{audit_log_uuid}", NewManagementAuditLogHandler(repo).Get)
+		router.Get("/management-audit-log/{audit_log_uuid}", NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).Get)
 
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log/"+entryUUID.String()))

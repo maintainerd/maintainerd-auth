@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/client"
+	"github.com/maintainerd/maintainerd-auth/internal/dashboard"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/federation"
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
@@ -103,7 +104,9 @@ type Application struct {
 	WebhookReplayHandler              *webhook.ReplayHandler
 	IPRestrictionRuleRepo             secpolicy.IPRestrictionRuleRepository
 	AuditLogger                       auditlog.ManagementAuditLogger
-	AuditLogRepo                      auditlog.ManagementAuditLogRepository
+	AuditLogReader                    auditlog.ManagementAuditLogReader
+	DashboardService                  dashboard.Service
+	WebhookDeliveryHistoryService     webhook.DeliveryHistoryService
 	KeyRotationService                oauth.KeyRotationService
 	TokenRevocationService            oauth.TokenRevocationService
 	WorkloadIdentityFederationService federation.WorkloadIdentityFederationService

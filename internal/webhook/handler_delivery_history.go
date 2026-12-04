@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -11,18 +12,11 @@ import (
 )
 
 type DeliveryHistoryHandler struct {
-	deliveryHistoryRepo DeliveryHistoryRepository
-	webhookEndpointRepo WebhookEndpointRepository
+	service DeliveryHistoryService
 }
 
-func NewDeliveryHistoryHandler(
-	deliveryHistoryRepo DeliveryHistoryRepository,
-	webhookEndpointRepo WebhookEndpointRepository,
-) *DeliveryHistoryHandler {
-	return &DeliveryHistoryHandler{
-		deliveryHistoryRepo: deliveryHistoryRepo,
-		webhookEndpointRepo: webhookEndpointRepo,
-	}
+func NewDeliveryHistoryHandler(service DeliveryHistoryService) *DeliveryHistoryHandler {
+	return &DeliveryHistoryHandler{service: service}
 }
 
 func (h *DeliveryHistoryHandler) GetDeliveries(w http.ResponseWriter, r *http.Request) {
@@ -38,15 +32,13 @@ func (h *DeliveryHistoryHandler) GetDeliveries(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	endpoint, err := h.webhookEndpointRepo.FindByUUIDAndTenantID(r.Context(), endpointUUID, tenant.TenantID)
-	if err != nil || endpoint == nil {
+	pageReq := pagination.ParseQuery(r)
+
+	result, err := h.service.ListByEndpoint(r.Context(), tenant.TenantID, endpointUUID, pageReq.Limit)
+	if errors.Is(err, errEndpointNotFound) {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 		return
 	}
-
-	pageReq := pagination.ParseQuery(r)
-
-	result, err := h.deliveryHistoryRepo.FindByEndpointID(r.Context(), endpoint.WebhookEndpointID, pageReq.Limit)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to retrieve delivery history", err)
 		return

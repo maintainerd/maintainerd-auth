@@ -44,8 +44,9 @@ function makeStore() {
         identityUrl: null,
         consoleUrl: null,
         consoleClient: null,
-        isLoading: false,
         error: null,
+        setupRoute: null,
+        unavailableCode: null,
       },
     },
   })

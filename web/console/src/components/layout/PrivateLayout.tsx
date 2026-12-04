@@ -6,6 +6,7 @@ import { AppSidebar } from "@/components/sidebar/AppSideBar"
 import { AppTopNav } from "@/components/navigation/AppTopNav"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { RouteProgress } from "@/components/ui/route-progress"
+import { StepUpProvider } from "@/components/stepup/StepUpProvider"
 import { cn } from "@/lib/utils"
 
 interface PrivateLayoutProps {
@@ -14,6 +15,7 @@ interface PrivateLayoutProps {
 
 // Access gating (auth, registration completeness, tenant isolation) is handled
 // centrally by AppBootstrap → RouteGuard; this layout only renders the chrome.
+// It also mounts the step-up dialog, which only a signed-in admin can need.
 //
 // Chrome: the brand bar spans the full app, while the sidebar and content sit
 // beneath it on the same calm canvas color as the login side-panel template.
@@ -21,6 +23,7 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
   const { pathname } = useLocation()
   const canAccess = useCanAccess()
   return (
+    <StepUpProvider>
     <div className="min-h-svh bg-background">
       <SidebarProvider style={{ "--sidebar-width": "17rem" } as CSSProperties}>
         <AppTopNav />
@@ -41,5 +44,6 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
         </SidebarInset>
       </SidebarProvider>
     </div>
+    </StepUpProvider>
   )
 }

@@ -1,23 +1,19 @@
 import { useEffect } from "react"
-import { useNavigate } from "react-router-dom"
 import LoginLayout from "@/components/layout/LoginLayout"
 import SetupAdminForm from "./components/SetupAdminForm"
 import { useSetupStatus } from "@/hooks/useSetup"
 
 const SetupAdminPage = () => {
-  const navigate = useNavigate()
   const { status, checkStatus, isLoading, isError } = useSetupStatus()
 
   useEffect(() => {
     checkStatus()
   }, [checkStatus])
 
+  // A full load, so boot picks the right step (or the sign-in page) itself.
   useEffect(() => {
-    if (!status) return
-    if (status.is_admin_setup || !status.is_tenant_setup) {
-      navigate('/', { replace: true })
-    }
-  }, [status, navigate])
+    if (status && (status.is_admin_setup || !status.is_tenant_setup)) window.location.replace('/')
+  }, [status])
 
   // Returning null on failure left a permanently blank page during first-run
   // setup — no message, no retry, and reloading just repeated it.

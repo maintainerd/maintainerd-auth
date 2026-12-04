@@ -60,12 +60,6 @@ export default defineConfig({
           proxy.on('error', (err) => {
             console.log('Proxy error:', err);
           });
-          proxy.on('proxyReq', (_proxyReq, req) => {
-            console.log('Sending Request to the Target:', req.method, req.url);
-          });
-          proxy.on('proxyRes', (proxyRes, req) => {
-            console.log('Received Response from the Target:', proxyRes.statusCode, req.url);
-          });
         },
       },
       // Proxy public API requests to the public API (port 8081) via nginx during

@@ -86,8 +86,7 @@ export function useSetupTenant() {
 }
 
 export function useSetupAdmin() {
-  const navigate = useNavigate()
-  const { showError, showSuccess } = useToast()
+  const { showError } = useToast()
   const [isLoading, setIsLoading] = useState(false)
 
   // create_admin then complete. Only complete flips the tenant from `pending`
@@ -111,8 +110,9 @@ export function useSetupAdmin() {
         await createAdmin(adminData)
         await completeSetup()
 
-        showSuccess('Setup completed successfully!')
-        navigate('/')
+        // A full load, so boot resolves the tenant that now exists and the
+        // admin lands on its sign-in page.
+        window.location.replace('/')
         return { success: true }
       } catch (error: unknown) {
         if (error instanceof Error) {
@@ -125,7 +125,7 @@ export function useSetupAdmin() {
         setIsLoading(false)
       }
     },
-    [navigate, showError, showSuccess],
+    [showError],
   )
 
   return { isLoading, createAdminAccount }

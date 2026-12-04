@@ -200,14 +200,14 @@ func (a *authnPasswordHistoryRepoAdapter) WithTx(tx *gorm.DB) authn.UserPassword
 	return &authnPasswordHistoryRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnPasswordHistoryRepoAdapter) AddEntry(userID int64, hash string) error {
-	return a.repo.AddEntry(userID, hash)
+func (a *authnPasswordHistoryRepoAdapter) AddEntry(ctx context.Context, userID int64, hash string) error {
+	return a.repo.AddEntry(ctx, userID, hash)
 }
 
 func (a *authnPasswordHistoryRepoAdapter) FindRecentHashes(userID int64, count int) ([]string, error) {
-	return a.repo.FindRecentHashes(userID, count)
+	return a.repo.FindRecentHashes(context.TODO(), userID, count)
 }
 
-func (a *authnPasswordHistoryRepoAdapter) PruneExcess(userID int64, keepCount int) error {
-	return a.repo.PruneExcess(userID, keepCount)
+func (a *authnPasswordHistoryRepoAdapter) PruneExcess(ctx context.Context, userID int64, keepCount int) error {
+	return a.repo.PruneExcess(ctx, userID, keepCount)
 }

@@ -141,7 +141,7 @@ func (s *profileService) SetProfilePicture(ctx context.Context, profileUUID uuid
 
 	servePath := ProfilePictureURL(profileUUID)
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.profilePictureRepo.WithTx(tx).Upsert(&ProfilePictureRecord{
+		if err := s.profilePictureRepo.WithTx(tx).Upsert(ctx, &ProfilePictureRecord{
 			ProfileID:   profile.ProfileID,
 			Data:        picture.Data,
 			ContentType: picture.ContentType,
@@ -172,7 +172,7 @@ func (s *profileService) ClearProfilePicture(ctx context.Context, profileUUID uu
 	}
 
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.profilePictureRepo.WithTx(tx).Delete(profile.ProfileID); err != nil {
+		if err := s.profilePictureRepo.WithTx(tx).Delete(ctx, profile.ProfileID); err != nil {
 			return err
 		}
 		// Only clear the URL if it pointed at the image just deleted. A user who
@@ -250,9 +250,9 @@ func (s *profileService) loadPictureRecord(profileUUID uuid.UUID, metaOnly bool)
 
 	var record *ProfilePictureRecord
 	if metaOnly {
-		record, err = s.profilePictureRepo.FindMetaByProfileID(profile.ProfileID)
+		record, err = s.profilePictureRepo.FindMetaByProfileID(context.TODO(), profile.ProfileID)
 	} else {
-		record, err = s.profilePictureRepo.FindByProfileID(profile.ProfileID)
+		record, err = s.profilePictureRepo.FindByProfileID(context.TODO(), profile.ProfileID)
 	}
 	if err != nil {
 		return nil, apperror.NewInternal("could not load the profile picture", err)

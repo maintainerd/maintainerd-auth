@@ -21,7 +21,7 @@ type mockPasswordHistoryRepo struct {
 }
 
 func (m *mockPasswordHistoryRepo) WithTx(_ *gorm.DB) UserPasswordHistoryRepository { return m }
-func (m *mockPasswordHistoryRepo) AddEntry(userID int64, hash string) error {
+func (m *mockPasswordHistoryRepo) AddEntry(_ context.Context, userID int64, hash string) error {
 	if m.addEntryFn != nil {
 		return m.addEntryFn(userID, hash)
 	}
@@ -33,7 +33,7 @@ func (m *mockPasswordHistoryRepo) FindRecentHashes(userID int64, count int) ([]s
 	}
 	return nil, nil
 }
-func (m *mockPasswordHistoryRepo) PruneExcess(userID int64, keepCount int) error {
+func (m *mockPasswordHistoryRepo) PruneExcess(_ context.Context, userID int64, keepCount int) error {
 	if m.pruneExcessFn != nil {
 		return m.pruneExcessFn(userID, keepCount)
 	}

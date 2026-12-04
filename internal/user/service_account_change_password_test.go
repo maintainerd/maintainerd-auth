@@ -32,17 +32,20 @@ type stubPasswordHistoryRepo struct {
 }
 
 func (s *stubPasswordHistoryRepo) WithTx(*gorm.DB) UserPasswordHistoryRepository { return s }
-func (s *stubPasswordHistoryRepo) AddEntry(_ int64, hash string) error {
+func (s *stubPasswordHistoryRepo) AddEntry(_ context.Context, _ int64, hash string) error {
 	if s.addErr != nil {
 		return s.addErr
 	}
 	s.added = append(s.added, hash)
 	return nil
 }
-func (s *stubPasswordHistoryRepo) FindRecentHashes(_ int64, _ int) ([]string, error) {
+func (s *stubPasswordHistoryRepo) FindRecentHashes(_ context.Context, _ int64, _ int) ([]string, error) {
 	return s.recent, s.findErr
 }
-func (s *stubPasswordHistoryRepo) PruneExcess(int64, int) error { s.pruned = true; return nil }
+func (s *stubPasswordHistoryRepo) PruneExcess(context.Context, int64, int) error {
+	s.pruned = true
+	return nil
+}
 
 type stubSessionRevoker struct {
 	revokeAllCalled    bool

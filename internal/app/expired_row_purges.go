@@ -19,7 +19,7 @@ func expiredRowPurges(r *repos, db *gorm.DB) []database.ExpiredRowPurge {
 	trustedDevices := user.NewUserTrustedDeviceRepository(db)
 	return []database.ExpiredRowPurge{
 		{Table: "user_tokens", Purge: func(ctx context.Context, now time.Time) (int64, error) {
-			return 0, r.userTokenRepo.DeleteExpiredTokens(now)
+			return 0, r.userTokenRepo.DeleteExpiredTokens(ctx, now)
 		}},
 		{Table: "user_otps", Purge: r.smsOtpRepo.DeleteExpired},
 		{Table: "invites", Purge: func(ctx context.Context, now time.Time) (int64, error) {
@@ -32,7 +32,7 @@ func expiredRowPurges(r *repos, db *gorm.DB) []database.ExpiredRowPurge {
 			return r.accountLinkRequestRepo.ExpireStale(now)
 		}},
 		{Table: "user_sessions", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return r.userSessionRepo.DeleteExpired() }},
-		{Table: "user_trusted_devices", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return trustedDevices.DeleteExpired() }},
+		{Table: "user_trusted_devices", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return trustedDevices.DeleteExpired(ctx) }},
 		{Table: "user_lockouts (reset)", Purge: func(ctx context.Context, _ time.Time) (int64, error) { return r.userLockoutRepo.ResetExpiredLockouts() }},
 		{Table: "user_lockouts (stale)", Purge: func(ctx context.Context, now time.Time) (int64, error) {
 			return r.userLockoutRepo.DeleteStale(now.Add(-authn.StaleLockoutAge))

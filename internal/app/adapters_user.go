@@ -27,7 +27,7 @@ func (r *userTenantRepo) WithTx(tx *gorm.DB) user.TenantRepository {
 
 // FindSystem resolves the single system tenant. Membership candidates are drawn
 // from it, so it is looked up here rather than accepted as a caller-supplied id.
-func (r *userTenantRepo) FindSystem() (*user.Tenant, error) {
+func (r *userTenantRepo) FindSystem(ctx context.Context) (*user.Tenant, error) {
 	var t user.Tenant
 	err := r.DB().Where("is_system = ?", true).First(&t).Error
 	if err != nil {
@@ -48,7 +48,7 @@ func (r *userRoleRepo) WithTx(tx *gorm.DB) user.RoleRepository {
 	return &userRoleRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *userRoleRepo) FindByNameAndTenantID(name string, tenantID int64) (*user.Role, error) {
+func (r *userRoleRepo) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*user.Role, error) {
 	var role user.Role
 	err := r.DB().Where("name = ? AND tenant_id = ?", name, tenantID).First(&role).Error
 	if err != nil {
@@ -57,7 +57,7 @@ func (r *userRoleRepo) FindByNameAndTenantID(name string, tenantID int64) (*user
 	return &role, nil
 }
 
-func (r *userRoleRepo) FindPaginated(filter user.RoleRepositoryGetFilter) (*user.PaginationResult[user.Role], error) {
+func (r *userRoleRepo) FindPaginated(ctx context.Context, filter user.RoleRepositoryGetFilter) (*user.PaginationResult[user.Role], error) {
 	conditions := map[string]any{"tenant_id": filter.TenantID}
 	if filter.Name != nil {
 		conditions["name"] = *filter.Name
@@ -71,7 +71,7 @@ func (r *userRoleRepo) FindPaginated(filter user.RoleRepositoryGetFilter) (*user
 	if filter.IsSystem != nil {
 		conditions["is_system"] = *filter.IsSystem
 	}
-	return r.Paginate(context.TODO(), conditions, filter.Page, filter.Limit)
+	return r.Paginate(ctx, conditions, filter.Page, filter.Limit)
 }
 
 type userClientRepo struct {
@@ -86,7 +86,7 @@ func (r *userClientRepo) WithTx(tx *gorm.DB) user.ClientRepository {
 	return &userClientRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *userClientRepo) FindByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) (*user.Client, error) {
+func (r *userClientRepo) FindByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*user.Client, error) {
 	var c user.Client
 	err := r.DB().Where("client_uuid = ? AND tenant_id = ?", clientUUID, tenantID).First(&c).Error
 	if err != nil {
@@ -95,7 +95,7 @@ func (r *userClientRepo) FindByUUIDAndTenantID(clientUUID uuid.UUID, tenantID in
 	return &c, nil
 }
 
-func (r *userClientRepo) FindDefaultByTenantID(tenantID int64) (*user.Client, error) {
+func (r *userClientRepo) FindDefaultByTenantID(ctx context.Context, tenantID int64) (*user.Client, error) {
 	var c user.Client
 	err := r.DB().Where("tenant_id = ? AND is_default = ?", tenantID, true).First(&c).Error
 	if err != nil {
@@ -104,7 +104,7 @@ func (r *userClientRepo) FindDefaultByTenantID(tenantID int64) (*user.Client, er
 	return &c, nil
 }
 
-func (r *userClientRepo) FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*user.Client, error) {
+func (r *userClientRepo) FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*user.Client, error) {
 	query := r.DB().Model(&user.Client{}).Preload("Tenant").
 		Where("clients.identifier = ?", clientID).
 		// Same gates as client.clientRepository.FindByClientIDAndIdentityProvider.
@@ -129,7 +129,7 @@ func (r *userClientRepo) FindByClientIDAndIdentityProvider(clientID, identityPro
 	return &c, nil
 }
 
-func (r *userClientRepo) FindByIdentifier(identifier string) (*user.Client, error) {
+func (r *userClientRepo) FindByIdentifier(ctx context.Context, identifier string) (*user.Client, error) {
 	var c user.Client
 	err := r.DB().Where("identifier = ?", identifier).First(&c).Error
 	if err != nil {
@@ -141,7 +141,7 @@ func (r *userClientRepo) FindByIdentifier(identifier string) (*user.Client, erro
 	return &c, nil
 }
 
-func (r *userClientRepo) FindByIDs(ids []int64) ([]user.Client, error) {
+func (r *userClientRepo) FindByIDs(ctx context.Context, ids []int64) ([]user.Client, error) {
 	var clients []user.Client
 	err := r.DB().Model(&user.Client{}).Where("client_id IN ?", ids).Find(&clients).Error
 	return clients, err
@@ -159,7 +159,7 @@ func (r *userIDPRepo) WithTx(tx *gorm.DB) user.IdentityProviderRepository {
 	return &userIDPRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *userIDPRepo) FindByIdentifier(identifier string) (*user.IdentityProvider, error) {
+func (r *userIDPRepo) FindByIdentifier(ctx context.Context, identifier string) (*user.IdentityProvider, error) {
 	var provider user.IdentityProvider
 	err := r.DB().Where("identifier = ?", identifier).First(&provider).Error
 	if err != nil {
@@ -168,7 +168,7 @@ func (r *userIDPRepo) FindByIdentifier(identifier string) (*user.IdentityProvide
 	return &provider, nil
 }
 
-func (r *userIDPRepo) FindDefaultByTenantID(tenantID int64) (*user.IdentityProvider, error) {
+func (r *userIDPRepo) FindDefaultByTenantID(ctx context.Context, tenantID int64) (*user.IdentityProvider, error) {
 	var provider user.IdentityProvider
 	err := r.DB().Where("tenant_id = ? AND is_default = ?", tenantID, true).First(&provider).Error
 	if err != nil {
@@ -189,11 +189,11 @@ func (r *userBackupCodeRepo) WithTx(tx *gorm.DB) user.UserMFABackupCodeRepositor
 	return &userBackupCodeRepo{r.BaseRepository.WithTx(tx)}
 }
 
-func (r *userBackupCodeRepo) CreateBulk(codes []*user.UserMFABackupCode) error {
+func (r *userBackupCodeRepo) CreateBulk(ctx context.Context, codes []*user.UserMFABackupCode) error {
 	return r.DB().Create(&codes).Error
 }
 
-func (r *userBackupCodeRepo) FindUnusedByUserID(userID int64) ([]user.UserMFABackupCode, error) {
+func (r *userBackupCodeRepo) FindUnusedByUserID(ctx context.Context, userID int64) ([]user.UserMFABackupCode, error) {
 	var codes []user.UserMFABackupCode
 	err := r.DB().Where("user_id = ? AND used = ?", userID, false).Find(&codes).Error
 	return codes, err
@@ -201,7 +201,7 @@ func (r *userBackupCodeRepo) FindUnusedByUserID(userID int64) ([]user.UserMFABac
 
 // MarkUsed spends a code once: the used = false guard makes the loser of a
 // concurrent redemption match no row (DAT-005), as in mfa's own repository.
-func (r *userBackupCodeRepo) MarkUsed(id int64) error {
+func (r *userBackupCodeRepo) MarkUsed(ctx context.Context, id int64) error {
 	result := r.DB().Model(&user.UserMFABackupCode{}).
 		Where("backup_code_id = ? AND used = false", id).
 		Updates(map[string]any{"used": true, "used_at": time.Now()})
@@ -214,6 +214,6 @@ func (r *userBackupCodeRepo) MarkUsed(id int64) error {
 	return nil
 }
 
-func (r *userBackupCodeRepo) DeleteAllByUserID(userID int64) error {
+func (r *userBackupCodeRepo) DeleteAllByUserID(ctx context.Context, userID int64) error {
 	return r.DB().Where("user_id = ?", userID).Delete(&user.UserMFABackupCode{}).Error
 }

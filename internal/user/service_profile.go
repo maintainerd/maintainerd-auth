@@ -226,7 +226,7 @@ func (s *profileService) CreateOrUpdateProfile(
 		}
 
 		// Step 3: Try to find existing default profile for this user
-		existingProfile, err := txProfileRepo.FindDefaultByUserID(user.UserID)
+		existingProfile, err := txProfileRepo.FindDefaultByUserID(ctx, user.UserID)
 		var profile Profile
 
 		if err != nil {
@@ -259,7 +259,7 @@ func (s *profileService) CreateOrUpdateProfile(
 			updatedProfile = createdProfile
 		} else {
 			// Update existing profile
-			err := txProfileRepo.UpdateByUserID(user.UserID, &profile)
+			err := txProfileRepo.UpdateByUserID(ctx, user.UserID, &profile)
 			if err != nil {
 				return err
 			}
@@ -316,7 +316,7 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 			return err
 		} else if existingProfile == nil {
 			// Check if user already has a profile — if not, this is the first.
-			anyProfile, err := txProfileRepo.FindByUserID(user.UserID)
+			anyProfile, err := txProfileRepo.FindByUserID(ctx, user.UserID)
 			if err != nil {
 				return err
 			}
@@ -419,7 +419,7 @@ func (s *profileService) GetByUserUUID(ctx context.Context, userUUID uuid.UUID) 
 	}
 
 	// Find default profile by user ID
-	profile, err := s.profileRepo.FindDefaultByUserID(user.UserID)
+	profile, err := s.profileRepo.FindDefaultByUserID(ctx, user.UserID)
 	if err != nil || profile == nil {
 		span.SetStatus(codes.Error, "get profile failed")
 		return nil, apperror.NewNotFound("profile not found")
@@ -463,7 +463,7 @@ func (s *profileService) GetAll(
 	}
 
 	// Get profiles
-	result, err := s.profileRepo.FindAllByUserID(filter)
+	result, err := s.profileRepo.FindAllByUserID(ctx, filter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list profiles failed")
@@ -526,14 +526,14 @@ func (s *profileService) DeleteByUUID(ctx context.Context, profileUUID uuid.UUID
 		}
 		if profile.IsDefault {
 			// Oldest remaining live profile (soft-deleted rows are excluded).
-			next, err := txProfileRepo.FindByUserID(user.UserID)
+			next, err := txProfileRepo.FindByUserID(ctx, user.UserID)
 			if err != nil {
 				return err
 			}
 			if next != nil {
 				// Clear stray defaults first (idempotent), then promote — keeps the
 				// promotion safe against the partial unique index.
-				if err := txProfileRepo.UnsetDefaultProfiles(user.UserID); err != nil {
+				if err := txProfileRepo.UnsetDefaultProfiles(ctx, user.UserID); err != nil {
 					return err
 				}
 				if err := tx.Model(&Profile{}).
@@ -618,7 +618,7 @@ func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, 
 
 	profileID := profile.ProfileID
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.profileRepo.WithTx(tx).UnsetDefaultProfiles(user.UserID); err != nil {
+		if err := s.profileRepo.WithTx(tx).UnsetDefaultProfiles(ctx, user.UserID); err != nil {
 			return err
 		}
 		return tx.Model(&Profile{}).Where("profile_id = ?", profileID).Update("is_default", true).Error

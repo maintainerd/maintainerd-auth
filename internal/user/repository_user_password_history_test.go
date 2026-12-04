@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestUserPasswordHistoryRepository_AddEntry(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"history_id"}).AddRow(1))
 		mock.ExpectCommit()
 
-		err := repo.AddEntry(42, "hashed-password")
+		err := repo.AddEntry(context.Background(), 42, "hashed-password")
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -49,7 +50,7 @@ func TestUserPasswordHistoryRepository_AddEntry(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.AddEntry(42, "hashed-password")
+		err := repo.AddEntry(context.Background(), 42, "hashed-password")
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -67,7 +68,7 @@ func TestUserPasswordHistoryRepository_FindRecentHashes(t *testing.T) {
 			WithArgs(int64(42), 3).
 			WillReturnRows(rows)
 
-		result, err := repo.FindRecentHashes(42, 3)
+		result, err := repo.FindRecentHashes(context.Background(), 42, 3)
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
 		assert.Equal(t, "hash-1", result[0])
@@ -82,7 +83,7 @@ func TestUserPasswordHistoryRepository_FindRecentHashes(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_password_history" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"history_id", "user_id", "password_hash"}))
 
-		result, err := repo.FindRecentHashes(99, 3)
+		result, err := repo.FindRecentHashes(context.Background(), 99, 3)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -95,7 +96,7 @@ func TestUserPasswordHistoryRepository_FindRecentHashes(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_password_history" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindRecentHashes(42, 3)
+		_, err := repo.FindRecentHashes(context.Background(), 42, 3)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -109,7 +110,7 @@ func TestUserPasswordHistoryRepository_PruneExcess(t *testing.T) {
 		mock.ExpectExec(`DELETE FROM user_password_history`).
 			WillReturnResult(sqlmock.NewResult(0, 2))
 
-		err := repo.PruneExcess(42, 5)
+		err := repo.PruneExcess(context.Background(), 42, 5)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -121,7 +122,7 @@ func TestUserPasswordHistoryRepository_PruneExcess(t *testing.T) {
 		mock.ExpectExec(`DELETE FROM user_password_history`).
 			WillReturnError(errors.New("db error"))
 
-		err := repo.PruneExcess(42, 5)
+		err := repo.PruneExcess(context.Background(), 42, 5)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

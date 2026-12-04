@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -17,7 +18,7 @@ func TestUserTrustedDeviceRepository_DeleteExpired_HardDeletesInBatches(t *testi
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 
-	n, err := NewUserTrustedDeviceRepository(db).DeleteExpired()
+	n, err := NewUserTrustedDeviceRepository(db).DeleteExpired(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)
 	assert.NoError(t, mock.ExpectationsWereMet())

@@ -11,13 +11,13 @@ import (
 type UserTrustedDeviceRepository interface {
 	BaseRepositoryMethods[UserTrustedDevice]
 	WithTx(tx *gorm.DB) UserTrustedDeviceRepository
-	FindByUserID(userID int64) ([]UserTrustedDevice, error)
-	FindActiveByUserID(userID int64) ([]UserTrustedDevice, error)
+	FindByUserID(ctx context.Context, userID int64) ([]UserTrustedDevice, error)
+	FindActiveByUserID(ctx context.Context, userID int64) ([]UserTrustedDevice, error)
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserTrustedDevice, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
-	CreateDevice(device *UserTrustedDevice) error
-	DeleteExpired() (int64, error)
-	UpdateLastSeen(deviceID int64, seenAt time.Time) error
+	CreateDevice(ctx context.Context, device *UserTrustedDevice) error
+	DeleteExpired(ctx context.Context) (int64, error)
+	UpdateLastSeen(ctx context.Context, deviceID int64, seenAt time.Time) error
 }
 
 type userTrustedDeviceRepository struct {
@@ -36,32 +36,32 @@ func (r *userTrustedDeviceRepository) WithTx(tx *gorm.DB) UserTrustedDeviceRepos
 	}
 }
 
-func (r *userTrustedDeviceRepository) FindByUserID(userID int64) ([]UserTrustedDevice, error) {
+func (r *userTrustedDeviceRepository) FindByUserID(ctx context.Context, userID int64) ([]UserTrustedDevice, error) {
 	var devices []UserTrustedDevice
-	err := r.DB().Where("user_id = ?", userID).Order("created_at DESC").Find(&devices).Error
+	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Order("created_at DESC").Find(&devices).Error
 	return devices, err
 }
 
-func (r *userTrustedDeviceRepository) FindActiveByUserID(userID int64) ([]UserTrustedDevice, error) {
+func (r *userTrustedDeviceRepository) FindActiveByUserID(ctx context.Context, userID int64) ([]UserTrustedDevice, error) {
 	var devices []UserTrustedDevice
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("user_id = ? AND trusted_until > ?", userID, time.Now()).
 		Order("created_at DESC").
 		Find(&devices).Error
 	return devices, err
 }
 
-func (r *userTrustedDeviceRepository) CreateDevice(device *UserTrustedDevice) error {
-	return r.DB().Create(device).Error
+func (r *userTrustedDeviceRepository) CreateDevice(ctx context.Context, device *UserTrustedDevice) error {
+	return r.DB().WithContext(ctx).Create(device).Error
 }
 
-func (r *userTrustedDeviceRepository) DeleteExpired() (int64, error) {
-	return database.DeleteInBatches(r.DB(), &UserTrustedDevice{}, "user_trusted_device_id", database.CleanupBatchSize,
+func (r *userTrustedDeviceRepository) DeleteExpired(ctx context.Context) (int64, error) {
+	return database.DeleteInBatches(r.DB().WithContext(ctx), &UserTrustedDevice{}, "user_trusted_device_id", database.CleanupBatchSize,
 		"trusted_until < ?", time.Now())
 }
 
-func (r *userTrustedDeviceRepository) UpdateLastSeen(deviceID int64, seenAt time.Time) error {
-	return r.DB().Model(&UserTrustedDevice{}).
+func (r *userTrustedDeviceRepository) UpdateLastSeen(ctx context.Context, deviceID int64, seenAt time.Time) error {
+	return r.DB().WithContext(ctx).Model(&UserTrustedDevice{}).
 		Where("user_trusted_device_id = ?", deviceID).
 		Update("last_seen_at", seenAt).Error
 }

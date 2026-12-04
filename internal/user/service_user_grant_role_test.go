@@ -26,7 +26,7 @@ type recordingTokenRepo struct {
 	revoked []int64
 }
 
-func (r *recordingTokenRepo) RevokeAllSessionsByUserID(userID int64) error {
+func (r *recordingTokenRepo) RevokeAllSessionsByUserID(_ context.Context, userID int64) error {
 	r.revoked = append(r.revoked, userID)
 	return nil
 }

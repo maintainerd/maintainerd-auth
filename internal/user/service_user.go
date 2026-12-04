@@ -265,7 +265,7 @@ func (s *userService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (
 		Limit:     1,
 	}
 
-	result, err := roleRepo.FindPaginated(filter)
+	result, err := roleRepo.FindPaginated(context.TODO(), filter)
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +275,7 @@ func (s *userService) findDefaultRole(roleRepo RoleRepository, tenantID int64) (
 	}
 
 	// Fallback: if no default role found, try to find "registered" role
-	role, err := roleRepo.FindByNameAndTenantID(shared.RoleRegistered, tenantID)
+	role, err := roleRepo.FindByNameAndTenantID(context.TODO(), shared.RoleRegistered, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +312,7 @@ func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*Us
 		if err != nil {
 			return nil, apperror.NewValidation("invalid client UUID")
 		}
-		client, err := s.clientRepo.FindByUUIDAndTenantID(clientUUIDParsed, filter.TenantID)
+		client, err := s.clientRepo.FindByUUIDAndTenantID(ctx, clientUUIDParsed, filter.TenantID)
 		if err != nil || client == nil {
 			return nil, apperror.NewNotFound("client not found")
 		}
@@ -337,7 +337,7 @@ func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*Us
 		SortOrder: filter.SortOrder,
 	}
 
-	result, err := s.userRepo.FindPaginated(queryFilter)
+	result, err := s.userRepo.FindPaginated(ctx, queryFilter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list users failed")
@@ -433,7 +433,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 
 		// Uniqueness is scoped to the target tenant — the same username/email may
 		// exist in other tenants.
-		existingUser, err := txUserRepo.FindByUsernameAndTenantID(username, targetTenant.TenantID)
+		existingUser, err := txUserRepo.FindByUsernameAndTenantID(ctx, username, targetTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -443,7 +443,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 
 		// Check if user already exists by email (only if email is provided)
 		if email != nil && *email != "" {
-			existingUser, err = txUserRepo.FindByEmailAndTenantID(*email, targetTenant.TenantID)
+			existingUser, err = txUserRepo.FindByEmailAndTenantID(ctx, *email, targetTenant.TenantID)
 			if err != nil {
 				return err
 			}
@@ -507,7 +507,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		}
 
 		// Find default auth client for this tenant
-		defaultClient, err := txClientRepo.FindDefaultByTenantID(targetTenant.TenantID)
+		defaultClient, err := txClientRepo.FindDefaultByTenantID(ctx, targetTenant.TenantID)
 		if err != nil || defaultClient == nil {
 			return apperror.NewNotFoundWithReason("default auth client not found for tenant")
 		}
@@ -517,7 +517,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		// is a transient (gorm:"-") field that FindDefaultByTenantID does not
 		// populate — using it here would insert identity_provider_id = 0 and violate
 		// fk_user_identities_idp. Look the default IdP up directly instead.
-		defaultIdP, err := s.identityProviderRepo.WithTx(tx).FindDefaultByTenantID(targetTenant.TenantID)
+		defaultIdP, err := s.identityProviderRepo.WithTx(tx).FindDefaultByTenantID(ctx, targetTenant.TenantID)
 		if err != nil || defaultIdP == nil {
 			return apperror.NewNotFoundWithReason("default identity provider not found for tenant")
 		}
@@ -645,7 +645,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 			if err := validateUsernameCharset(username); err != nil {
 				return apperror.NewValidation(err.Error())
 			}
-			existingUser, err := txUserRepo.FindByUsernameAndTenantID(username, user.TenantID)
+			existingUser, err := txUserRepo.FindByUsernameAndTenantID(ctx, username, user.TenantID)
 			if err != nil {
 				return err
 			}
@@ -666,7 +666,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 
 		// Check if email is taken by another user in the same tenant (only if email is provided and different)
 		if email != nil && *email != "" && *email != user.Email {
-			existingUser, err := txUserRepo.FindByEmailAndTenantID(*email, user.TenantID)
+			existingUser, err := txUserRepo.FindByEmailAndTenantID(ctx, *email, user.TenantID)
 			if err != nil {
 				return err
 			}
@@ -903,7 +903,7 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 	var updatedUser *User
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txUserRepo := s.userRepo.WithTx(tx)
-		if e := txUserRepo.SetStatus(userUUID, status); e != nil {
+		if e := txUserRepo.SetStatus(ctx, userUUID, status); e != nil {
 			return e
 		}
 		// Disabling an account has to evict it, not just relabel it.
@@ -1441,7 +1441,7 @@ func (s *userService) assertCanGrantRoles(repo UserRepository, actorUserUUID uui
 	if err != nil || actor == nil {
 		return apperror.NewForbidden("the acting user could not be resolved")
 	}
-	held, err := repo.EffectivePermissions(actor.UserID, tenantID)
+	held, err := repo.EffectivePermissions(context.TODO(), actor.UserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable actor permission set is not "holds everything".
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)
@@ -1488,21 +1488,21 @@ func assertCanManageUser(repo UserRepository, actor *User, target *User, tenantI
 	if actor.UserID == target.UserID {
 		return nil
 	}
-	isOwner, err := repo.IsTenantOwner(target.UserID, tenantID)
+	isOwner, err := repo.IsTenantOwner(context.TODO(), target.UserID, tenantID)
 	if err != nil {
 		return apperror.NewInternal("could not resolve tenant ownership", err)
 	}
 	if isOwner {
 		return apperror.NewForbidden("only the tenant owner can manage the tenant owner's account")
 	}
-	targetHeld, err := repo.EffectivePermissions(target.UserID, tenantID)
+	targetHeld, err := repo.EffectivePermissions(context.TODO(), target.UserID, tenantID)
 	if err != nil {
 		return apperror.NewInternal("could not resolve the target user's permissions", err)
 	}
 	if shared.FirstElevatedPermission(shared.PermissionNames(targetHeld)) == "" {
 		return nil
 	}
-	actorHeld, err := repo.EffectivePermissions(actor.UserID, tenantID)
+	actorHeld, err := repo.EffectivePermissions(context.TODO(), actor.UserID, tenantID)
 	if err != nil {
 		// Fail CLOSED, as assertCanGrantRoles does.
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)
@@ -1562,7 +1562,7 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 		for _, role := range roles {
 
 			// Check if user already has this role
-			existingUserRole, err := txUserRoleRepo.FindByUserIDAndRoleID(user.UserID, role.RoleID)
+			existingUserRole, err := txUserRoleRepo.FindByUserIDAndRoleID(ctx, user.UserID, role.RoleID)
 			if err != nil {
 				return err
 			}
@@ -1608,7 +1608,7 @@ func (s *userService) AssignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 	s.invalidateUserCache(ctx, userWithRoles.UserIdentities)
 	// Revoke all active sessions so the permission change takes effect immediately.
 	if s.userTokenRepo != nil {
-		_ = s.userTokenRepo.RevokeAllSessionsByUserID(userWithRoles.UserID)
+		_ = s.userTokenRepo.RevokeAllSessionsByUserID(ctx, userWithRoles.UserID)
 	}
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:     tenantID,
@@ -1688,7 +1688,7 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		}
 
 		// Remove user-role association
-		err = txUserRoleRepo.DeleteByUserIDAndRoleID(user.UserID, role.RoleID)
+		err = txUserRoleRepo.DeleteByUserIDAndRoleID(ctx, user.UserID, role.RoleID)
 		if err != nil {
 			return err
 		}
@@ -1719,7 +1719,7 @@ func (s *userService) RemoveUserRole(ctx context.Context, userUUID uuid.UUID, ro
 	s.invalidateUserCache(ctx, userWithRoles.UserIdentities)
 	// Revoke all active sessions so the permission change takes effect immediately.
 	if s.userTokenRepo != nil {
-		_ = s.userTokenRepo.RevokeAllSessionsByUserID(userWithRoles.UserID)
+		_ = s.userTokenRepo.RevokeAllSessionsByUserID(ctx, userWithRoles.UserID)
 	}
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:     tenantID,
@@ -1835,7 +1835,7 @@ func (s *userService) GetUserRoles(ctx context.Context, userUUID uuid.UUID, tena
 	}
 
 	filter.UserID = user.UserID
-	result, err := s.userRepo.FindRolesPaginated(filter)
+	result, err := s.userRepo.FindRolesPaginated(ctx, filter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get user roles failed")
@@ -1869,7 +1869,7 @@ func (s *userService) GetUserSessions(ctx context.Context, userUUID uuid.UUID, t
 		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
 	}
 
-	tokens, err := s.userTokenRepo.FindActiveSessions(user.UserID)
+	tokens, err := s.userTokenRepo.FindActiveSessions(ctx, user.UserID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -1911,7 +1911,7 @@ func (s *userService) RevokeUserSession(ctx context.Context, userUUID uuid.UUID,
 		return apperror.NewNotFoundWithReason("user not found or access denied")
 	}
 
-	if err := s.userTokenRepo.RevokeSessionByUUID(user.UserID, sessionUUID); err != nil {
+	if err := s.userTokenRepo.RevokeSessionByUUID(ctx, user.UserID, sessionUUID); err != nil {
 		span.RecordError(err)
 		return err
 	}
@@ -1939,7 +1939,7 @@ func (s *userService) RevokeAllUserSessions(ctx context.Context, userUUID uuid.U
 		return apperror.NewNotFoundWithReason("user not found or access denied")
 	}
 
-	if err := s.userTokenRepo.RevokeAllSessionsByUserID(user.UserID); err != nil {
+	if err := s.userTokenRepo.RevokeAllSessionsByUserID(ctx, user.UserID); err != nil {
 		span.RecordError(err)
 		return err
 	}
@@ -1968,7 +1968,7 @@ func (s *userService) GetUserIdentities(ctx context.Context, userUUID uuid.UUID,
 	}
 
 	filter.UserID = user.UserID
-	result, err := s.userIdentityRepo.FindUserIdentitiesPaginated(filter)
+	result, err := s.userIdentityRepo.FindUserIdentitiesPaginated(ctx, filter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get user identities failed")
@@ -2070,7 +2070,7 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, search *stri
 	ctx, span := tracer.Start(ctx, "user.listMembershipCandidates")
 	defer span.End()
 
-	systemTenant, err := s.tenantRepo.FindSystem()
+	systemTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		return nil, 0, apperror.NewInternal("failed to resolve the system tenant", err)
 	}
@@ -2085,7 +2085,7 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, search *stri
 		return nil, 0, apperror.NewForbidden("only system tenant administrators can list membership candidates")
 	}
 
-	result, err := s.userRepo.FindPaginated(UserRepositoryGetFilter{
+	result, err := s.userRepo.FindPaginated(ctx, UserRepositoryGetFilter{
 		TenantID: &systemTenant.TenantID,
 		Search:   search,
 		Status:   []string{shared.StatusActive},
@@ -2111,8 +2111,8 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, search *stri
 	return out, result.Total, nil
 }
 
-func (s *userService) FindClientByIdentifier(_ context.Context, identifier string) (*Client, error) {
-	return s.clientRepo.FindByIdentifier(identifier)
+func (s *userService) FindClientByIdentifier(ctx context.Context, identifier string) (*Client, error) {
+	return s.clientRepo.FindByIdentifier(ctx, identifier)
 }
 
 func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
@@ -2140,7 +2140,7 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 		return err
 	}
 
-	if err := s.userRepo.SetForcePasswordChange(userUUID, force); err != nil {
+	if err := s.userRepo.SetForcePasswordChange(ctx, userUUID, force); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "force password change update failed")
 		return apperror.NewInternal("failed to update force_password_change", err)
@@ -2211,7 +2211,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 		if s.passwordHistoryRepo == nil {
 			return apperror.NewInternal("password history is required by policy but is not configured", nil)
 		}
-		hashes, hErr := s.passwordHistoryRepo.FindRecentHashes(user.UserID, policy.HistoryCount)
+		hashes, hErr := s.passwordHistoryRepo.FindRecentHashes(ctx, user.UserID, policy.HistoryCount)
 		if hErr != nil {
 			// An unreadable history is not an empty history.
 			return apperror.NewInternal("failed to read password history", hErr)
@@ -2455,11 +2455,11 @@ func isAuthenticatable(user *User) bool {
 // identifier. This satisfies the middleware.UserContextProvider interface so
 // the middleware can be wired without a direct repository dependency.
 func (s *userService) FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*User, error) {
-	_, span := tracer.Start(ctx, "user.findBySubAndClientID")
+	ctx, span := tracer.Start(ctx, "user.findBySubAndClientID")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.sub", sub), attribute.String("client.id", clientID))
 
-	user, err := s.userRepo.FindBySubAndClientID(sub, clientID)
+	user, err := s.userRepo.FindBySubAndClientID(ctx, sub, clientID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find user by sub and client id failed")
@@ -2685,7 +2685,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 		return 0, apperror.NewNotFound("user not found")
 	}
 
-	existing, err := s.userRepo.FindByEmailAndTenantID(source.Email, targetTenantID)
+	existing, err := s.userRepo.FindByEmailAndTenantID(ctx, source.Email, targetTenantID)
 	if err != nil {
 		span.RecordError(err)
 		return 0, apperror.NewInternal("failed to check user existence", err)
@@ -2703,7 +2703,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 		return existing.UserID, nil
 	}
 
-	existingUsername, err := s.userRepo.FindByUsernameAndTenantID(source.Username, targetTenantID)
+	existingUsername, err := s.userRepo.FindByUsernameAndTenantID(ctx, source.Username, targetTenantID)
 	if err != nil {
 		span.RecordError(err)
 		return 0, apperror.NewInternal("failed to check username", err)
@@ -2765,7 +2765,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 			return txErr
 		}
 
-		defaultRole, txErr := txRoleRepo.FindByNameAndTenantID(shared.RoleRegistered, targetTenantID)
+		defaultRole, txErr := txRoleRepo.FindByNameAndTenantID(ctx, shared.RoleRegistered, targetTenantID)
 		if txErr != nil || defaultRole == nil {
 			if txErr != nil {
 				return txErr
@@ -2827,7 +2827,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 	}
 
 	// Find the user's record in the target tenant (may differ from source userID).
-	targetUser, err := s.userRepo.FindByEmailAndTenantID(user.Email, tenantID)
+	targetUser, err := s.userRepo.FindByEmailAndTenantID(ctx, user.Email, tenantID)
 	if err != nil || targetUser == nil {
 		if err != nil {
 			span.RecordError(err)
@@ -2841,7 +2841,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 
-		role, txErr := txRoleRepo.FindByNameAndTenantID(roleName, tenantID)
+		role, txErr := txRoleRepo.FindByNameAndTenantID(ctx, roleName, tenantID)
 		if txErr != nil || role == nil {
 			if txErr != nil {
 				return txErr
@@ -2849,7 +2849,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			return apperror.NewNotFoundWithReason("role '" + roleName + "' not found in tenant")
 		}
 
-		existing, txErr := txUserRoleRepo.FindByUserIDAndRoleID(targetUser.UserID, role.RoleID)
+		existing, txErr := txUserRoleRepo.FindByUserIDAndRoleID(ctx, targetUser.UserID, role.RoleID)
 		if txErr != nil {
 			return txErr
 		}
@@ -2887,7 +2887,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			s.invalidateUserCache(ctx, withIdentities.UserIdentities)
 		}
 		if s.userTokenRepo != nil {
-			_ = s.userTokenRepo.RevokeAllSessionsByUserID(targetUser.UserID)
+			_ = s.userTokenRepo.RevokeAllSessionsByUserID(ctx, targetUser.UserID)
 		}
 	}
 

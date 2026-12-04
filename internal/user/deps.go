@@ -197,7 +197,7 @@ type TenantRepository interface {
 	// FindSystem resolves the system tenant. Membership candidates are drawn
 	// from it, and it is resolved server-side so a caller cannot aim the lookup
 	// at an arbitrary tenant.
-	FindSystem() (*Tenant, error)
+	FindSystem(ctx context.Context) (*Tenant, error)
 }
 
 type RoleRepository interface {
@@ -205,41 +205,41 @@ type RoleRepository interface {
 	WithTx(tx *gorm.DB) RoleRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
 	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Role, error)
-	FindByNameAndTenantID(name string, tenantID int64) (*Role, error)
-	FindPaginated(filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
+	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error)
+	FindPaginated(ctx context.Context, filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
 }
 
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
 	WithTx(tx *gorm.DB) ClientRepository
 	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
-	FindByIDs(ids []int64) ([]Client, error)
-	FindByUUIDAndTenantID(clientUUID uuid.UUID, tenantID int64) (*Client, error)
-	FindDefaultByTenantID(tenantID int64) (*Client, error)
-	FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error)
+	FindByIDs(ctx context.Context, ids []int64) ([]Client, error)
+	FindByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error)
+	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*Client, error)
+	FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*Client, error)
 	// FindByIdentifier resolves a client by its OAuth client_id. The auth
 	// middleware needs it because the client is now a property of the REQUEST,
 	// not of the identity.
-	FindByIdentifier(identifier string) (*Client, error)
+	FindByIdentifier(ctx context.Context, identifier string) (*Client, error)
 }
 
 type IdentityProviderRepository interface {
 	BaseRepositoryMethods[IdentityProvider]
 	WithTx(tx *gorm.DB) IdentityProviderRepository
 	FindByID(ctx context.Context, id any, preloads ...string) (*IdentityProvider, error)
-	FindByIdentifier(identifier string) (*IdentityProvider, error)
-	FindDefaultByTenantID(tenantID int64) (*IdentityProvider, error)
+	FindByIdentifier(ctx context.Context, identifier string) (*IdentityProvider, error)
+	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*IdentityProvider, error)
 }
 
 type UserMFABackupCodeRepository interface {
 	BaseRepositoryMethods[UserMFABackupCode]
 	WithTx(tx *gorm.DB) UserMFABackupCodeRepository
-	CreateBulk(codes []*UserMFABackupCode) error
+	CreateBulk(ctx context.Context, codes []*UserMFABackupCode) error
 	// No FindByUserIDAndCodeHash here: backup codes are stored as bcrypt hashes,
 	// which are salted, so a lookup keyed on a deterministic hash of the
 	// submitted code can never match a row. Verification must load the unused
 	// codes and bcrypt-compare each one (see accountService.VerifyBackupCode).
-	FindUnusedByUserID(userID int64) ([]UserMFABackupCode, error)
-	MarkUsed(id int64) error
-	DeleteAllByUserID(userID int64) error
+	FindUnusedByUserID(ctx context.Context, userID int64) ([]UserMFABackupCode, error)
+	MarkUsed(ctx context.Context, id int64) error
+	DeleteAllByUserID(ctx context.Context, userID int64) error
 }

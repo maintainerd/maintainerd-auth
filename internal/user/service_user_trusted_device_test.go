@@ -20,12 +20,12 @@ type recordingTrustedDeviceRepo struct {
 
 func (r *recordingTrustedDeviceRepo) WithTx(*gorm.DB) UserTrustedDeviceRepository { return r }
 
-func (r *recordingTrustedDeviceRepo) FindByUserID(int64) ([]UserTrustedDevice, error) {
+func (r *recordingTrustedDeviceRepo) FindByUserID(context.Context, int64) ([]UserTrustedDevice, error) {
 	r.calls = append(r.calls, "FindByUserID")
 	return r.all, nil
 }
 
-func (r *recordingTrustedDeviceRepo) FindActiveByUserID(int64) ([]UserTrustedDevice, error) {
+func (r *recordingTrustedDeviceRepo) FindActiveByUserID(context.Context, int64) ([]UserTrustedDevice, error) {
 	r.calls = append(r.calls, "FindActiveByUserID")
 	return r.active, nil
 }
@@ -34,9 +34,13 @@ func (r *recordingTrustedDeviceRepo) FindByUUID(context.Context, any, ...string)
 	return nil, nil
 }
 func (r *recordingTrustedDeviceRepo) DeleteByUUID(context.Context, any) error { return nil }
-func (r *recordingTrustedDeviceRepo) CreateDevice(*UserTrustedDevice) error   { return nil }
-func (r *recordingTrustedDeviceRepo) DeleteExpired() (int64, error)           { return 0, nil }
-func (r *recordingTrustedDeviceRepo) UpdateLastSeen(int64, time.Time) error   { return nil }
+func (r *recordingTrustedDeviceRepo) CreateDevice(context.Context, *UserTrustedDevice) error {
+	return nil
+}
+func (r *recordingTrustedDeviceRepo) DeleteExpired(_ context.Context) (int64, error) { return 0, nil }
+func (r *recordingTrustedDeviceRepo) UpdateLastSeen(context.Context, int64, time.Time) error {
+	return nil
+}
 
 // The "devices that skip MFA" screen used to call FindByUserID, which has no
 // expiry predicate — so it listed devices that no longer skip MFA. The page said

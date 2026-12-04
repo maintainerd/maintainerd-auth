@@ -97,7 +97,7 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 	span.SetAttributes(attribute.Int64("tenant.id", in.TenantID), attribute.Int64("user.id", in.UserID))
 
 	// Idempotency: an existing pending/in-progress request is returned as-is.
-	existing, err := s.repo.FindActiveByUserID(in.UserID)
+	existing, err := s.repo.FindActiveByUserID(ctx, in.UserID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "lookup failed")
@@ -137,7 +137,7 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 func (s *dataErasureService) ProcessPendingErasureRequests(ctx context.Context) error {
 	now := time.Now()
 	staleBefore := now.Add(-erasureLease)
-	due, err := s.repo.FindDueForProcessing(now, staleBefore, erasureBatchSize)
+	due, err := s.repo.FindDueForProcessing(ctx, now, staleBefore, erasureBatchSize)
 	if err != nil {
 		return err
 	}
@@ -146,7 +146,7 @@ func (s *dataErasureService) ProcessPendingErasureRequests(ctx context.Context) 
 		req := due[i]
 		// Compare-and-set claim: two replicas ticking together both see the
 		// request, and only the one whose update lands may anonymize.
-		claimed, e := s.repo.MarkInProgress(req.DataErasureRequestID, time.Now(), staleBefore)
+		claimed, e := s.repo.MarkInProgress(ctx, req.DataErasureRequestID, time.Now(), staleBefore)
 		if e != nil {
 			slog.Warn("erasure worker: mark in_progress failed", "request_id", req.DataErasureRequestID, "err", e)
 			continue
@@ -158,12 +158,12 @@ func (s *dataErasureService) ProcessPendingErasureRequests(ctx context.Context) 
 			slog.Error("erasure worker: anonymize failed", "request_id", req.DataErasureRequestID, "user_id", req.UserID, "err", e)
 			// Revert to pending so the request is retried next tick. 'failed' is
 			// not an allowed status per chk_data_erasure_requests_status.
-			if re := s.repo.MarkPending(req.DataErasureRequestID); re != nil {
+			if re := s.repo.MarkPending(ctx, req.DataErasureRequestID); re != nil {
 				slog.Warn("erasure worker: revert to pending failed", "request_id", req.DataErasureRequestID, "err", re)
 			}
 			continue
 		}
-		if e := s.repo.MarkCompleted(req.DataErasureRequestID, time.Now()); e != nil {
+		if e := s.repo.MarkCompleted(ctx, req.DataErasureRequestID, time.Now()); e != nil {
 			slog.Warn("erasure worker: mark completed failed", "request_id", req.DataErasureRequestID, "err", e)
 			continue
 		}

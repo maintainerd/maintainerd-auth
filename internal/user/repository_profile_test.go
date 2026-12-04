@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestProfileRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserID(42)
+		result, err := repo.FindByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, int64(42), result.UserID)
@@ -49,7 +50,7 @@ func TestProfileRepository_FindByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "profiles" WHERE user_id = \$1`).
 			WillReturnRows(sqlmock.NewRows([]string{"profile_id", "profile_uuid", "user_id", "first_name"}))
 
-		result, err := repo.FindByUserID(99)
+		result, err := repo.FindByUserID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -62,7 +63,7 @@ func TestProfileRepository_FindByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "profiles" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		result, err := repo.FindByUserID(42)
+		result, err := repo.FindByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -80,7 +81,7 @@ func TestProfileRepository_FindDefaultByUserID(t *testing.T) {
 			WithArgs(int64(42), true, 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindDefaultByUserID(42)
+		result, err := repo.FindDefaultByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -93,7 +94,7 @@ func TestProfileRepository_FindDefaultByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "profiles" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"profile_id", "profile_uuid", "user_id"}))
 
-		result, err := repo.FindDefaultByUserID(99)
+		result, err := repo.FindDefaultByUserID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -106,7 +107,7 @@ func TestProfileRepository_FindDefaultByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "profiles" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindDefaultByUserID(42)
+		_, err := repo.FindDefaultByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -124,7 +125,7 @@ func TestProfileRepository_FindAllByUserID(t *testing.T) {
 				AddRow(1, testResourceUUID, 42, "John").
 				AddRow(2, testUserUUID, 42, "Jane"))
 
-		result, err := repo.FindAllByUserID(ProfileRepositoryGetFilter{
+		result, err := repo.FindAllByUserID(context.Background(), ProfileRepositoryGetFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -142,7 +143,7 @@ func TestProfileRepository_FindAllByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "profiles" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"profile_id", "profile_uuid", "user_id"}))
 
-		result, err := repo.FindAllByUserID(ProfileRepositoryGetFilter{
+		result, err := repo.FindAllByUserID(context.Background(), ProfileRepositoryGetFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -158,7 +159,7 @@ func TestProfileRepository_FindAllByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT count\(\*\) FROM "profiles" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindAllByUserID(ProfileRepositoryGetFilter{
+		_, err := repo.FindAllByUserID(context.Background(), ProfileRepositoryGetFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.Error(t, err)
@@ -174,7 +175,7 @@ func TestProfileRepository_FindAllByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "profiles" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindAllByUserID(ProfileRepositoryGetFilter{
+		_, err := repo.FindAllByUserID(context.Background(), ProfileRepositoryGetFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.Error(t, err)
@@ -192,7 +193,7 @@ func TestProfileRepository_FindAllByUserID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"profile_id", "profile_uuid", "user_id", "first_name"}).
 				AddRow(1, testResourceUUID, 42, "John"))
 
-		result, err := repo.FindAllByUserID(ProfileRepositoryGetFilter{
+		result, err := repo.FindAllByUserID(context.Background(), ProfileRepositoryGetFilter{
 			UserID: 42, FirstName: &fn, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -211,7 +212,7 @@ func TestProfileRepository_FindAllByUserID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"profile_id", "profile_uuid", "user_id"}).
 				AddRow(1, testResourceUUID, 42))
 
-		result, err := repo.FindAllByUserID(ProfileRepositoryGetFilter{
+		result, err := repo.FindAllByUserID(context.Background(), ProfileRepositoryGetFilter{
 			UserID: 42, Email: &e, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -230,7 +231,7 @@ func TestProfileRepository_FindAllByUserID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"profile_id", "profile_uuid", "user_id"}).
 				AddRow(1, testResourceUUID, 42))
 
-		result, err := repo.FindAllByUserID(ProfileRepositoryGetFilter{
+		result, err := repo.FindAllByUserID(context.Background(), ProfileRepositoryGetFilter{
 			UserID: 42, Phone: &p, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -249,7 +250,7 @@ func TestProfileRepository_FindAllByUserID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"profile_id", "profile_uuid", "user_id", "last_name"}).
 				AddRow(1, testResourceUUID, 42, "Doe"))
 
-		result, err := repo.FindAllByUserID(ProfileRepositoryGetFilter{
+		result, err := repo.FindAllByUserID(context.Background(), ProfileRepositoryGetFilter{
 			UserID: 42, LastName: &ln, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -268,7 +269,7 @@ func TestProfileRepository_UpdateByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.UpdateByUserID(42, &Profile{FirstName: "Jane"})
+		err := repo.UpdateByUserID(context.Background(), 42, &Profile{FirstName: "Jane"})
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -282,7 +283,7 @@ func TestProfileRepository_UpdateByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.UpdateByUserID(42, &Profile{})
+		err := repo.UpdateByUserID(context.Background(), 42, &Profile{})
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -298,7 +299,7 @@ func TestProfileRepository_DeleteByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -312,7 +313,7 @@ func TestProfileRepository_DeleteByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -328,7 +329,7 @@ func TestProfileRepository_UnsetDefaultProfiles(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 
-		err := repo.UnsetDefaultProfiles(42)
+		err := repo.UnsetDefaultProfiles(context.Background(), 42)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -342,7 +343,7 @@ func TestProfileRepository_UnsetDefaultProfiles(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.UnsetDefaultProfiles(42)
+		err := repo.UnsetDefaultProfiles(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

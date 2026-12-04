@@ -26,12 +26,12 @@ type ProfileRepository interface {
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Profile, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) ProfileRepository
-	FindByUserID(userID int64) (*Profile, error)
-	FindDefaultByUserID(userID int64) (*Profile, error)
-	FindAllByUserID(filter ProfileRepositoryGetFilter) (*PaginationResult[Profile], error)
-	UpdateByUserID(userID int64, updatedProfile *Profile) error
-	DeleteByUserID(userID int64) error
-	UnsetDefaultProfiles(userID int64) error
+	FindByUserID(ctx context.Context, userID int64) (*Profile, error)
+	FindDefaultByUserID(ctx context.Context, userID int64) (*Profile, error)
+	FindAllByUserID(ctx context.Context, filter ProfileRepositoryGetFilter) (*PaginationResult[Profile], error)
+	UpdateByUserID(ctx context.Context, userID int64, updatedProfile *Profile) error
+	DeleteByUserID(ctx context.Context, userID int64) error
+	UnsetDefaultProfiles(ctx context.Context, userID int64) error
 }
 
 type profileRepository struct {
@@ -50,9 +50,9 @@ func (r *profileRepository) WithTx(tx *gorm.DB) ProfileRepository {
 	}
 }
 
-func (r *profileRepository) FindByUserID(userID int64) (*Profile, error) {
+func (r *profileRepository) FindByUserID(ctx context.Context, userID int64) (*Profile, error) {
 	var profile Profile
-	err := r.DB().Where("user_id = ?", userID).First(&profile).Error
+	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).First(&profile).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil // Return nil profile when not found
@@ -62,9 +62,9 @@ func (r *profileRepository) FindByUserID(userID int64) (*Profile, error) {
 	return &profile, nil
 }
 
-func (r *profileRepository) FindDefaultByUserID(userID int64) (*Profile, error) {
+func (r *profileRepository) FindDefaultByUserID(ctx context.Context, userID int64) (*Profile, error) {
 	var profile Profile
-	err := r.DB().Where("user_id = ? AND is_default = ?", userID, true).First(&profile).Error
+	err := r.DB().WithContext(ctx).Where("user_id = ? AND is_default = ?", userID, true).First(&profile).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -74,8 +74,8 @@ func (r *profileRepository) FindDefaultByUserID(userID int64) (*Profile, error) 
 	return &profile, nil
 }
 
-func (r *profileRepository) FindAllByUserID(filter ProfileRepositoryGetFilter) (*PaginationResult[Profile], error) {
-	query := r.DB().Model(&Profile{}).Where("user_id = ?", filter.UserID)
+func (r *profileRepository) FindAllByUserID(ctx context.Context, filter ProfileRepositoryGetFilter) (*PaginationResult[Profile], error) {
+	query := r.DB().WithContext(ctx).Model(&Profile{}).Where("user_id = ?", filter.UserID)
 
 	// Apply filters
 	if filter.FirstName != nil && *filter.FirstName != "" {
@@ -100,18 +100,18 @@ func (r *profileRepository) FindAllByUserID(filter ProfileRepositoryGetFilter) (
 	return database.PaginateQuery[Profile](query, filter.Page, filter.Limit)
 }
 
-func (r *profileRepository) UpdateByUserID(userID int64, updatedProfile *Profile) error {
-	return r.DB().Model(&Profile{}).
+func (r *profileRepository) UpdateByUserID(ctx context.Context, userID int64, updatedProfile *Profile) error {
+	return r.DB().WithContext(ctx).Model(&Profile{}).
 		Where("user_id = ?", userID).
 		Updates(updatedProfile).Error
 }
 
-func (r *profileRepository) DeleteByUserID(userID int64) error {
-	return r.DB().Where("user_id = ?", userID).Delete(&Profile{}).Error
+func (r *profileRepository) DeleteByUserID(ctx context.Context, userID int64) error {
+	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&Profile{}).Error
 }
 
-func (r *profileRepository) UnsetDefaultProfiles(userID int64) error {
-	return r.DB().Model(&Profile{}).
+func (r *profileRepository) UnsetDefaultProfiles(ctx context.Context, userID int64) error {
+	return r.DB().WithContext(ctx).Model(&Profile{}).
 		Where("user_id = ? AND is_default = ?", userID, true).
 		Update("is_default", false).Error
 }

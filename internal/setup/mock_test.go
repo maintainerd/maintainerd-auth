@@ -347,7 +347,7 @@ func (m *mockUserRepo) FindByEmail(email string) (*User, error) {
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*User, error) {
+func (m *mockUserRepo) FindByEmailAndTenantID(_ context.Context, email string, tenantID int64) (*User, error) {
 	if m.findByEmailAndTenantIDFn != nil {
 		return m.findByEmailAndTenantIDFn(email, tenantID)
 	}
@@ -356,15 +356,17 @@ func (m *mockUserRepo) FindByEmailAndTenantID(email string, tenantID int64) (*Us
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindByUsernameAndTenantID(username string, tenantID int64) (*User, error) {
+func (m *mockUserRepo) FindByUsernameAndTenantID(_ context.Context, username string, tenantID int64) (*User, error) {
 	if m.findByUsernameFn != nil {
 		return m.findByUsernameFn(username)
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindByUUIDIncludingDeleted(uuid.UUID) (*User, error) { return nil, nil }
+func (m *mockUserRepo) FindByUUIDIncludingDeleted(context.Context, uuid.UUID) (*User, error) {
+	return nil, nil
+}
 
-func (m *mockUserRepo) FindByPhoneAndTenantID(phone string, tenantID int64) (*User, error) {
+func (m *mockUserRepo) FindByPhoneAndTenantID(_ context.Context, phone string, tenantID int64) (*User, error) {
 	if m.findByPhoneFn != nil {
 		return m.findByPhoneFn(phone)
 	}
@@ -376,46 +378,46 @@ func (m *mockUserRepo) FindByPhone(phone string) (*User, error) {
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindSuperAdmin() (*User, error) {
+func (m *mockUserRepo) FindSuperAdmin(_ context.Context) (*User, error) {
 	if m.findSuperAdminFn != nil {
 		return m.findSuperAdminFn()
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindRoles(userID int64) ([]user.Role, error) {
+func (m *mockUserRepo) FindRoles(_ context.Context, userID int64) ([]user.Role, error) {
 	if m.findRolesFn != nil {
 		return m.findRolesFn(userID)
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindRolesPaginated(_ user.GetUserRolesFilter) (*PaginationResult[user.Role], error) {
+func (m *mockUserRepo) FindRolesPaginated(_ context.Context, _ user.GetUserRolesFilter) (*PaginationResult[user.Role], error) {
 	return &PaginationResult[user.Role]{}, nil
 }
-func (m *mockUserRepo) FindBySubAndClientID(sub, clientID string) (*User, error) {
+func (m *mockUserRepo) FindBySubAndClientID(_ context.Context, sub, clientID string) (*User, error) {
 	if m.findBySubAndClientIDFn != nil {
 		return m.findBySubAndClientIDFn(sub, clientID)
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindPaginated(f user.UserRepositoryGetFilter) (*PaginationResult[User], error) {
+func (m *mockUserRepo) FindPaginated(_ context.Context, f user.UserRepositoryGetFilter) (*PaginationResult[User], error) {
 	if m.findPaginatedFn != nil {
 		return m.findPaginatedFn(f)
 	}
 	return &PaginationResult[User]{}, nil
 }
-func (m *mockUserRepo) SetEmailVerified(userUUID uuid.UUID, verified bool) error {
+func (m *mockUserRepo) SetEmailVerified(_ context.Context, userUUID uuid.UUID, verified bool) error {
 	if m.setEmailVerifiedFn != nil {
 		return m.setEmailVerifiedFn(userUUID, verified)
 	}
 	return nil
 }
-func (m *mockUserRepo) SetStatus(userUUID uuid.UUID, status string) error {
+func (m *mockUserRepo) SetStatus(_ context.Context, userUUID uuid.UUID, status string) error {
 	if m.setStatusFn != nil {
 		return m.setStatusFn(userUUID, status)
 	}
 	return nil
 }
-func (m *mockUserRepo) SetForcePasswordChange(userUUID uuid.UUID, force bool) error {
+func (m *mockUserRepo) SetForcePasswordChange(_ context.Context, userUUID uuid.UUID, force bool) error {
 	if m.setForcePasswordChangeFn != nil {
 		return m.setForcePasswordChangeFn(userUUID, force)
 	}
@@ -427,13 +429,13 @@ func (m *mockUserRepo) ClearEmailChange(userUUID uuid.UUID) error {
 	}
 	return nil
 }
-func (m *mockUserRepo) UpdateEmail(userUUID uuid.UUID, email string) error {
+func (m *mockUserRepo) UpdateEmail(_ context.Context, userUUID uuid.UUID, email string) error {
 	if m.updateEmailFn != nil {
 		return m.updateEmailFn(userUUID, email)
 	}
 	return nil
 }
-func (m *mockUserRepo) UpdateUsername(userUUID uuid.UUID, username string) error {
+func (m *mockUserRepo) UpdateUsername(_ context.Context, userUUID uuid.UUID, username string) error {
 	if m.updateUsernameFn != nil {
 		return m.updateUsernameFn(userUUID, username)
 	}
@@ -458,37 +460,37 @@ func (m *mockProfileRepo) Create(_ context.Context, e *Profile) (*Profile, error
 	}
 	return e, nil
 }
-func (m *mockProfileRepo) FindByUserID(userID int64) (*Profile, error) {
+func (m *mockProfileRepo) FindByUserID(_ context.Context, userID int64) (*Profile, error) {
 	if m.findByUserIDFn != nil {
 		return m.findByUserIDFn(userID)
 	}
 	return nil, nil
 }
-func (m *mockProfileRepo) FindDefaultByUserID(userID int64) (*Profile, error) {
+func (m *mockProfileRepo) FindDefaultByUserID(_ context.Context, userID int64) (*Profile, error) {
 	if m.findDefaultByUserIDFn != nil {
 		return m.findDefaultByUserIDFn(userID)
 	}
 	return nil, nil
 }
-func (m *mockProfileRepo) FindAllByUserID(f user.ProfileRepositoryGetFilter) (*PaginationResult[Profile], error) {
+func (m *mockProfileRepo) FindAllByUserID(_ context.Context, f user.ProfileRepositoryGetFilter) (*PaginationResult[Profile], error) {
 	if m.findAllByUserIDFn != nil {
 		return m.findAllByUserIDFn(f)
 	}
 	return &PaginationResult[Profile]{}, nil
 }
-func (m *mockProfileRepo) UpdateByUserID(userID int64, updatedProfile *Profile) error {
+func (m *mockProfileRepo) UpdateByUserID(_ context.Context, userID int64, updatedProfile *Profile) error {
 	if m.updateByUserIDFn != nil {
 		return m.updateByUserIDFn(userID, updatedProfile)
 	}
 	return nil
 }
-func (m *mockProfileRepo) DeleteByUserID(userID int64) error {
+func (m *mockProfileRepo) DeleteByUserID(_ context.Context, userID int64) error {
 	if m.deleteByUserIDFn != nil {
 		return m.deleteByUserIDFn(userID)
 	}
 	return nil
 }
-func (m *mockProfileRepo) UnsetDefaultProfiles(userID int64) error {
+func (m *mockProfileRepo) UnsetDefaultProfiles(_ context.Context, userID int64) error {
 	if m.unsetDefaultProfilesFn != nil {
 		return m.unsetDefaultProfilesFn(userID)
 	}
@@ -692,31 +694,31 @@ func (m *mockUserRoleRepo) Create(_ context.Context, e *UserRole) (*UserRole, er
 	}
 	return e, nil
 }
-func (m *mockUserRoleRepo) FindByUserID(userID int64) ([]UserRole, error) {
+func (m *mockUserRoleRepo) FindByUserID(_ context.Context, userID int64) ([]UserRole, error) {
 	if m.findByUserIDFn != nil {
 		return m.findByUserIDFn(userID)
 	}
 	return nil, nil
 }
-func (m *mockUserRoleRepo) FindByUserIDAndRoleID(userID, roleID int64) (*UserRole, error) {
+func (m *mockUserRoleRepo) FindByUserIDAndRoleID(_ context.Context, userID, roleID int64) (*UserRole, error) {
 	if m.findByUserIDAndRoleIDFn != nil {
 		return m.findByUserIDAndRoleIDFn(userID, roleID)
 	}
 	return nil, nil
 }
-func (m *mockUserRoleRepo) FindDefaultRolesByUserID(userID int64) ([]UserRole, error) {
+func (m *mockUserRoleRepo) FindDefaultRolesByUserID(_ context.Context, userID int64) ([]UserRole, error) {
 	if m.findDefaultRolesByUserIDFn != nil {
 		return m.findDefaultRolesByUserIDFn(userID)
 	}
 	return nil, nil
 }
-func (m *mockUserRoleRepo) DeleteByUserID(userID int64) error {
+func (m *mockUserRoleRepo) DeleteByUserID(_ context.Context, userID int64) error {
 	if m.deleteByUserIDFn != nil {
 		return m.deleteByUserIDFn(userID)
 	}
 	return nil
 }
-func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(userID, roleID int64) error {
+func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(_ context.Context, userID, roleID int64) error {
 	if m.deleteByUserIDAndRoleIDFn != nil {
 		return m.deleteByUserIDAndRoleIDFn(userID, roleID)
 	}
@@ -744,16 +746,16 @@ func (m *mockUserIdentityRepo) Create(_ context.Context, e *UserIdentity) (*User
 	}
 	return e, nil
 }
-func (m *mockUserIdentityRepo) FindByUserID(userID int64) ([]UserIdentity, error) {
+func (m *mockUserIdentityRepo) FindByUserID(_ context.Context, userID int64) ([]UserIdentity, error) {
 	if m.findByUserIDFn != nil {
 		return m.findByUserIDFn(userID)
 	}
 	return nil, nil
 }
-func (m *mockUserIdentityRepo) FindUserIdentitiesPaginated(_ user.GetUserIdentitiesFilter) (*PaginationResult[user.UserIdentity], error) {
+func (m *mockUserIdentityRepo) FindUserIdentitiesPaginated(_ context.Context, _ user.GetUserIdentitiesFilter) (*PaginationResult[user.UserIdentity], error) {
 	return &PaginationResult[user.UserIdentity]{}, nil
 }
-func (m *mockUserIdentityRepo) FindByUserIDAndClientReachable(userID, clientID int64) (*UserIdentity, error) {
+func (m *mockUserIdentityRepo) FindByUserIDAndClientReachable(_ context.Context, userID, clientID int64) (*UserIdentity, error) {
 	if m.findByUserIDAndClientIDFn != nil {
 		return m.findByUserIDAndClientIDFn(userID, clientID)
 	}
@@ -765,7 +767,7 @@ func (m *mockUserIdentityRepo) FindByProviderAndSub(provider, sub string) (*User
 	}
 	return nil, nil
 }
-func (m *mockUserIdentityRepo) FindByUserIDAndProvider(userID int64, provider string) (*UserIdentity, error) {
+func (m *mockUserIdentityRepo) FindByUserIDAndProvider(_ context.Context, userID int64, provider string) (*UserIdentity, error) {
 	if m.findByUserIDAndProviderFn != nil {
 		return m.findByUserIDAndProviderFn(userID, provider)
 	}
@@ -774,25 +776,25 @@ func (m *mockUserIdentityRepo) FindByUserIDAndProvider(userID int64, provider st
 
 // FindByUserIDAndIdentityProviderID disambiguates two identities that share a
 // provider slug (the built-in "maintainerd" vs a federated one) by IdP id.
-func (m *mockUserIdentityRepo) FindByUserIDAndIdentityProviderID(userID, idpID int64) (*UserIdentity, error) {
+func (m *mockUserIdentityRepo) FindByUserIDAndIdentityProviderID(_ context.Context, userID, idpID int64) (*UserIdentity, error) {
 	if m.findByUserIDAndIdentityProviderIDFn != nil {
 		return m.findByUserIDAndIdentityProviderIDFn(userID, idpID)
 	}
 	return nil, nil
 }
-func (m *mockUserIdentityRepo) FindByIdentityProviderID(idpID int64) ([]UserIdentity, error) {
+func (m *mockUserIdentityRepo) FindByIdentityProviderID(_ context.Context, idpID int64) ([]UserIdentity, error) {
 	if m.findByIdentityProviderIDFn != nil {
 		return m.findByIdentityProviderIDFn(idpID)
 	}
 	return nil, nil
 }
-func (m *mockUserIdentityRepo) DeleteByUserID(userID int64) error {
+func (m *mockUserIdentityRepo) DeleteByUserID(_ context.Context, userID int64) error {
 	if m.deleteByUserIDFn != nil {
 		return m.deleteByUserIDFn(userID)
 	}
 	return nil
 }
-func (m *mockUserIdentityRepo) FindByTenantProviderAndSub(tenantID int64, provider, sub string) (*UserIdentity, error) {
+func (m *mockUserIdentityRepo) FindByTenantProviderAndSub(_ context.Context, tenantID int64, provider, sub string) (*UserIdentity, error) {
 	return nil, nil
 }
 
@@ -849,7 +851,7 @@ func (m *mockTenantMemberRepo) FindOwnerByTenantID(_ context.Context, tenantID i
 // unless a test states what the actor holds.
 // The fn names what the actor holds; the rows carry ID 0, which matches a
 // granted row only when the test leaves its ID unset too.
-func (m *mockUserRepo) EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
+func (m *mockUserRepo) EffectivePermissions(_ context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
 	if m.effectivePermissionNamesFn != nil {
 		names, err := m.effectivePermissionNamesFn(userID, tenantID)
 		return namedRefs(names), err
@@ -857,7 +859,9 @@ func (m *mockUserRepo) EffectivePermissions(userID, tenantID int64) ([]shared.Pe
 	return nil, nil
 }
 
-func (m *mockUserRepo) IsTenantOwner(userID, tenantID int64) (bool, error) { return false, nil }
+func (m *mockUserRepo) IsTenantOwner(_ context.Context, userID, tenantID int64) (bool, error) {
+	return false, nil
+}
 
 // The orchestrator-provisioning RPCs. Default to a zero response so a test that
 // does not exercise them still satisfies the SetupService interface.

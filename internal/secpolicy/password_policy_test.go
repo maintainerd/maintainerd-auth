@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -13,14 +14,14 @@ type mockPasswordHistoryRecorder struct {
 	pruneExcessFn func(userID int64, keep int) error
 }
 
-func (m *mockPasswordHistoryRecorder) AddEntry(userID int64, passwordHash string) error {
+func (m *mockPasswordHistoryRecorder) AddEntry(_ context.Context, userID int64, passwordHash string) error {
 	if m.addEntryFn != nil {
 		return m.addEntryFn(userID, passwordHash)
 	}
 	return nil
 }
 
-func (m *mockPasswordHistoryRecorder) PruneExcess(userID int64, keep int) error {
+func (m *mockPasswordHistoryRecorder) PruneExcess(_ context.Context, userID int64, keep int) error {
 	if m.pruneExcessFn != nil {
 		return m.pruneExcessFn(userID, keep)
 	}

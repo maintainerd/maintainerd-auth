@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestUserIdentityRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42)).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserID(42)
+		result, err := repo.FindByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -50,7 +51,7 @@ func TestUserIdentityRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(99)).
 			WillReturnRows(sqlmock.NewRows([]string{"user_identity_id", "user_identity_uuid", "user_id"}))
 
-		result, err := repo.FindByUserID(99)
+		result, err := repo.FindByUserID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -64,7 +65,7 @@ func TestUserIdentityRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42)).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByUserID(42)
+		_, err := repo.FindByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -82,7 +83,7 @@ func TestUserIdentityRepository_FindUserIdentitiesPaginated(t *testing.T) {
 				AddRow(1, testResourceUUID, 42, "google").
 				AddRow(2, testUserUUID, 42, "github"))
 
-		result, err := repo.FindUserIdentitiesPaginated(GetUserIdentitiesFilter{
+		result, err := repo.FindUserIdentitiesPaginated(context.Background(), GetUserIdentitiesFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -100,7 +101,7 @@ func TestUserIdentityRepository_FindUserIdentitiesPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_identities" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_identity_id", "user_identity_uuid", "user_id"}))
 
-		result, err := repo.FindUserIdentitiesPaginated(GetUserIdentitiesFilter{
+		result, err := repo.FindUserIdentitiesPaginated(context.Background(), GetUserIdentitiesFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -116,7 +117,7 @@ func TestUserIdentityRepository_FindUserIdentitiesPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT count\(\*\) FROM "user_identities" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindUserIdentitiesPaginated(GetUserIdentitiesFilter{
+		_, err := repo.FindUserIdentitiesPaginated(context.Background(), GetUserIdentitiesFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.Error(t, err)
@@ -140,7 +141,7 @@ func TestUserIdentityRepository_FindByUserIDAndClientReachable(t *testing.T) {
 			WithArgs("active", int64(42), int64(5), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserIDAndClientReachable(42, 5)
+		result, err := repo.FindByUserIDAndClientReachable(context.Background(), 42, 5)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, int64(8), result.IdentityProviderID)
@@ -155,7 +156,7 @@ func TestUserIdentityRepository_FindByUserIDAndClientReachable(t *testing.T) {
 			WithArgs("active", int64(42), int64(5), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"user_identity_id"}))
 
-		result, err := repo.FindByUserIDAndClientReachable(42, 5)
+		result, err := repo.FindByUserIDAndClientReachable(context.Background(), 42, 5)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -169,7 +170,7 @@ func TestUserIdentityRepository_FindByUserIDAndClientReachable(t *testing.T) {
 			WithArgs("active", int64(42), int64(5), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"user_identity_id"}))
 
-		result, err := repo.FindByUserIDAndClientReachable(42, 5)
+		result, err := repo.FindByUserIDAndClientReachable(context.Background(), 42, 5)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -182,7 +183,7 @@ func TestUserIdentityRepository_FindByUserIDAndClientReachable(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "user_identities"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_identity_id", "user_identity_uuid", "user_id"}))
 
-		result, err := repo.FindByUserIDAndClientReachable(99, 5)
+		result, err := repo.FindByUserIDAndClientReachable(context.Background(), 99, 5)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -195,7 +196,7 @@ func TestUserIdentityRepository_FindByUserIDAndClientReachable(t *testing.T) {
 		mock.ExpectQuery(`SELECT .* FROM "user_identities"`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByUserIDAndClientReachable(42, 5)
+		_, err := repo.FindByUserIDAndClientReachable(context.Background(), 42, 5)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -212,7 +213,7 @@ func TestUserIdentityRepository_FindByUserIDAndProvider(t *testing.T) {
 			WithArgs(int64(42), "google", 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserIDAndProvider(42, "google")
+		result, err := repo.FindByUserIDAndProvider(context.Background(), 42, "google")
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "google", result.Provider)
@@ -226,7 +227,7 @@ func TestUserIdentityRepository_FindByUserIDAndProvider(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_identities" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_identity_id", "user_identity_uuid", "user_id", "provider"}))
 
-		result, err := repo.FindByUserIDAndProvider(99, "google")
+		result, err := repo.FindByUserIDAndProvider(context.Background(), 99, "google")
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -239,7 +240,7 @@ func TestUserIdentityRepository_FindByUserIDAndProvider(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_identities" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByUserIDAndProvider(42, "google")
+		_, err := repo.FindByUserIDAndProvider(context.Background(), 42, "google")
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -257,7 +258,7 @@ func TestUserIdentityRepository_FindByIdentityProviderID(t *testing.T) {
 			WithArgs(int64(3)).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByIdentityProviderID(3)
+		result, err := repo.FindByIdentityProviderID(context.Background(), 3)
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -271,7 +272,7 @@ func TestUserIdentityRepository_FindByIdentityProviderID(t *testing.T) {
 			WithArgs(int64(99)).
 			WillReturnRows(sqlmock.NewRows([]string{"user_identity_id", "user_identity_uuid", "identity_provider_id"}))
 
-		result, err := repo.FindByIdentityProviderID(99)
+		result, err := repo.FindByIdentityProviderID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -285,7 +286,7 @@ func TestUserIdentityRepository_FindByIdentityProviderID(t *testing.T) {
 			WithArgs(int64(3)).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByIdentityProviderID(3)
+		_, err := repo.FindByIdentityProviderID(context.Background(), 3)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -302,7 +303,7 @@ func TestUserIdentityRepository_DeleteByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -317,7 +318,7 @@ func TestUserIdentityRepository_DeleteByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

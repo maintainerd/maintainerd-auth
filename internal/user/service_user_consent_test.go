@@ -21,14 +21,16 @@ type fakeConsentRepo struct {
 }
 
 func (f *fakeConsentRepo) WithTx(*gorm.DB) UserConsentRepository { return f }
-func (f *fakeConsentRepo) FindByUserID(int64) ([]UserConsent, error) {
+func (f *fakeConsentRepo) FindByUserID(context.Context, int64) ([]UserConsent, error) {
 	return f.rows, nil
 }
-func (f *fakeConsentRepo) FindByUserAndType(int64, string) ([]UserConsent, error) { return nil, nil }
-func (f *fakeConsentRepo) FindLatestByUserAndType(int64, string) (*UserConsent, error) {
+func (f *fakeConsentRepo) FindByUserAndType(context.Context, int64, string) ([]UserConsent, error) {
 	return nil, nil
 }
-func (f *fakeConsentRepo) CreateConsent(c *UserConsent) error {
+func (f *fakeConsentRepo) FindLatestByUserAndType(context.Context, int64, string) (*UserConsent, error) {
+	return nil, nil
+}
+func (f *fakeConsentRepo) CreateConsent(_ context.Context, c *UserConsent) error {
 	f.created = append(f.created, c)
 	return nil
 }

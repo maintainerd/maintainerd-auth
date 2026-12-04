@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"fmt"
@@ -22,7 +23,7 @@ func TestUserRepository_EffectivePermissions(t *testing.T) {
 		WithArgs(int64(42), shared.StatusActive, shared.StatusActive, int64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name"}).AddRow(7, "reports:read").AddRow(9, "reports:read"))
 
-	held, err := repo.EffectivePermissions(42, 1)
+	held, err := repo.EffectivePermissions(context.Background(), 42, 1)
 	require.NoError(t, err)
 	assert.Equal(t, []shared.PermissionRef{{ID: 7, Name: "reports:read"}, {ID: 9, Name: "reports:read"}}, held)
 	assert.NoError(t, mock.ExpectationsWereMet())
@@ -54,7 +55,7 @@ func TestUserRepository_FindByUsernameAndTenantID(t *testing.T) {
 			WithArgs("testuser", int64(1), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUsernameAndTenantID("testuser", 1)
+		result, err := repo.FindByUsernameAndTenantID(context.Background(), "testuser", 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "testuser", result.Username)
@@ -68,7 +69,7 @@ func TestUserRepository_FindByUsernameAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
-		result, err := repo.FindByUsernameAndTenantID("missing", 1)
+		result, err := repo.FindByUsernameAndTenantID(context.Background(), "missing", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -81,7 +82,7 @@ func TestUserRepository_FindByUsernameAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByUsernameAndTenantID("testuser", 1)
+		_, err := repo.FindByUsernameAndTenantID(context.Background(), "testuser", 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -98,7 +99,7 @@ func TestUserRepository_FindByEmailAndTenantID_AdditionalCases(t *testing.T) {
 			WithArgs("test@test.com", int64(1), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByEmailAndTenantID("test@test.com", 1)
+		result, err := repo.FindByEmailAndTenantID(context.Background(), "test@test.com", 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "test@test.com", result.Email)
@@ -112,7 +113,7 @@ func TestUserRepository_FindByEmailAndTenantID_AdditionalCases(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
-		result, err := repo.FindByEmailAndTenantID("missing@test.com", 1)
+		result, err := repo.FindByEmailAndTenantID(context.Background(), "missing@test.com", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -125,7 +126,7 @@ func TestUserRepository_FindByEmailAndTenantID_AdditionalCases(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByEmailAndTenantID("test@test.com", 1)
+		_, err := repo.FindByEmailAndTenantID(context.Background(), "test@test.com", 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -143,7 +144,7 @@ func TestUserRepository_FindByEmailAndTenantID(t *testing.T) {
 			WithArgs("test@test.com", int64(1), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByEmailAndTenantID("test@test.com", 1)
+		result, err := repo.FindByEmailAndTenantID(context.Background(), "test@test.com", 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "test@test.com", result.Email)
@@ -157,7 +158,7 @@ func TestUserRepository_FindByEmailAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
-		result, err := repo.FindByEmailAndTenantID("missing@test.com", 1)
+		result, err := repo.FindByEmailAndTenantID(context.Background(), "missing@test.com", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -170,7 +171,7 @@ func TestUserRepository_FindByEmailAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByEmailAndTenantID("test@test.com", 1)
+		_, err := repo.FindByEmailAndTenantID(context.Background(), "test@test.com", 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -187,7 +188,7 @@ func TestUserRepository_FindByPhoneAndTenantID(t *testing.T) {
 			WithArgs("1234567890", int64(1), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByPhoneAndTenantID("1234567890", 1)
+		result, err := repo.FindByPhoneAndTenantID(context.Background(), "1234567890", 1)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "1234567890", result.Phone)
@@ -201,7 +202,7 @@ func TestUserRepository_FindByPhoneAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
-		result, err := repo.FindByPhoneAndTenantID("000", 1)
+		result, err := repo.FindByPhoneAndTenantID(context.Background(), "000", 1)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -214,7 +215,7 @@ func TestUserRepository_FindByPhoneAndTenantID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByPhoneAndTenantID("1234567890", 1)
+		_, err := repo.FindByPhoneAndTenantID(context.Background(), "1234567890", 1)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -230,7 +231,7 @@ func TestUserRepository_FindSuperAdmin(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(rows)
 
-		result, err := repo.FindSuperAdmin()
+		result, err := repo.FindSuperAdmin(context.Background())
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "admin", result.Username)
@@ -244,7 +245,7 @@ func TestUserRepository_FindSuperAdmin(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
-		result, err := repo.FindSuperAdmin()
+		result, err := repo.FindSuperAdmin(context.Background())
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -257,7 +258,7 @@ func TestUserRepository_FindSuperAdmin(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindSuperAdmin()
+		_, err := repo.FindSuperAdmin(context.Background())
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -274,7 +275,7 @@ func TestUserRepository_FindRoles(t *testing.T) {
 			WithArgs(int64(42)).
 			WillReturnRows(rows)
 
-		result, err := repo.FindRoles(42)
+		result, err := repo.FindRoles(context.Background(), 42)
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -287,7 +288,7 @@ func TestUserRepository_FindRoles(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "roles"`).
 			WillReturnRows(sqlmock.NewRows([]string{"role_id"}))
 
-		result, err := repo.FindRoles(99)
+		result, err := repo.FindRoles(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -300,7 +301,7 @@ func TestUserRepository_FindRoles(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "roles"`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindRoles(42)
+		_, err := repo.FindRoles(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -320,7 +321,7 @@ func TestUserRepository_FindRolesPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "role_permissions"`).
 			WillReturnRows(sqlmock.NewRows([]string{"role_permission_id", "role_id", "permission_id"}))
 
-		result, err := repo.FindRolesPaginated(GetUserRolesFilter{
+		result, err := repo.FindRolesPaginated(context.Background(), GetUserRolesFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -338,7 +339,7 @@ func TestUserRepository_FindRolesPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "roles"`).
 			WillReturnRows(sqlmock.NewRows([]string{"role_id"}))
 
-		result, err := repo.FindRolesPaginated(GetUserRolesFilter{
+		result, err := repo.FindRolesPaginated(context.Background(), GetUserRolesFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -354,7 +355,7 @@ func TestUserRepository_FindRolesPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT count\(.+\) FROM "roles"`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindRolesPaginated(GetUserRolesFilter{
+		_, err := repo.FindRolesPaginated(context.Background(), GetUserRolesFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.Error(t, err)
@@ -374,7 +375,7 @@ func TestUserRepository_FindRolesPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "role_permissions"`).
 			WillReturnRows(sqlmock.NewRows([]string{"role_permission_id", "role_id", "permission_id"}))
 
-		result, err := repo.FindRolesPaginated(GetUserRolesFilter{
+		result, err := repo.FindRolesPaginated(context.Background(), GetUserRolesFilter{
 			UserID: 42, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 			Status: &active,
 		})
@@ -398,7 +399,7 @@ func TestUserRepository_FindBySubAndClientID(t *testing.T) {
 			mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{"id"}))
 		}
 
-		result, err := repo.FindBySubAndClientID("sub-1", "client-1")
+		result, err := repo.FindBySubAndClientID(context.Background(), "sub-1", "client-1")
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, "testuser", result.Username)
@@ -411,7 +412,7 @@ func TestUserRepository_FindBySubAndClientID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
-		result, err := repo.FindBySubAndClientID("unknown-sub", "unknown-client")
+		result, err := repo.FindBySubAndClientID(context.Background(), "unknown-sub", "unknown-client")
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -424,7 +425,7 @@ func TestUserRepository_FindBySubAndClientID(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindBySubAndClientID("sub-1", "client-1")
+		_, err := repo.FindBySubAndClientID(context.Background(), "sub-1", "client-1")
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -442,7 +443,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 				AddRow(2, testUserUUID, "user2"))
 		expectProfilePreloads(mock, int64(1), int64(2))
 
-		result, err := repo.FindPaginated(UserRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -458,7 +459,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC LIMIT \$[0-9]+`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
-		_, err := repo.FindPaginated(UserRepositoryGetFilter{
+		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -477,7 +478,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 				AddRow(1, testResourceUUID, "user1"))
 		expectProfilePreloads(mock, int64(1))
 
-		_, err := repo.FindPaginated(UserRepositoryGetFilter{
+		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			TenantID: &tid, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -496,7 +497,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).AddRow(1, testResourceUUID, "gone"))
 		expectProfilePreloads(mock, int64(1))
 
-		result, err := repo.FindPaginated(UserRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			Deleted: true, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -510,7 +511,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 
 		mock.ExpectQuery(`SELECT count`).WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindPaginated(UserRepositoryGetFilter{
+		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.Error(t, err)
@@ -528,7 +529,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 				AddRow(1, testResourceUUID, "user1"))
 		expectProfilePreloads(mock, int64(1))
 
-		_, err := repo.FindPaginated(UserRepositoryGetFilter{
+		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			ClientID: &cid, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -545,7 +546,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 				AddRow(1, testResourceUUID, "user1"))
 		expectProfilePreloads(mock, int64(1))
 
-		_, err := repo.FindPaginated(UserRepositoryGetFilter{
+		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			Status: []string{"active"}, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -563,7 +564,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 				AddRow(1, testResourceUUID, "user1"))
 		expectProfilePreloads(mock, int64(1))
 
-		_, err := repo.FindPaginated(UserRepositoryGetFilter{
+		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			RoleID: &rid, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -581,7 +582,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 			WithArgs(10, 10).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
-		result, err := repo.FindPaginated(UserRepositoryGetFilter{
+		result, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			Page: 2, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
 		require.NoError(t, err)
@@ -603,7 +604,7 @@ func TestUserRepository_SetEmailVerified(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.SetEmailVerified(userUUID, true)
+		err := repo.SetEmailVerified(context.Background(), userUUID, true)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -638,7 +639,7 @@ func TestUserRepository_SetStatus(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.SetStatus(userUUID, shared.StatusActive)
+		err := repo.SetStatus(context.Background(), userUUID, shared.StatusActive)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -655,7 +656,7 @@ func TestUserRepository_SetForcePasswordChange(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.SetForcePasswordChange(userUUID, true)
+		err := repo.SetForcePasswordChange(context.Background(), userUUID, true)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -679,7 +680,7 @@ func TestUserRepository_UpdateEmail(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.UpdateEmail(userUUID, "new@test.com")
+		err := repo.UpdateEmail(context.Background(), userUUID, "new@test.com")
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -696,7 +697,7 @@ func TestUserRepository_UpdateUsername(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.UpdateUsername(userUUID, "newuser")
+		err := repo.UpdateUsername(context.Background(), userUUID, "newuser")
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

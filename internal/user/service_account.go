@@ -133,7 +133,7 @@ func (s *accountService) invalidateUserContext(ctx context.Context, userID int64
 	if s.cacheInvalidator == nil || s.userIdentityRepo == nil {
 		return
 	}
-	identities, err := s.userIdentityRepo.FindByUserID(userID)
+	identities, err := s.userIdentityRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		slog.Warn("user context invalidation: identity lookup failed", "error", err)
 		return
@@ -240,7 +240,7 @@ func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, 
 	}
 
 	// Check new email is not already taken within the user's tenant
-	existing, err := s.userRepo.FindByEmailAndTenantID(newEmail, user.TenantID)
+	existing, err := s.userRepo.FindByEmailAndTenantID(ctx, newEmail, user.TenantID)
 	if err != nil {
 		return apperror.NewInternal("failed to check email availability", err)
 	}
@@ -364,7 +364,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	// address is actually theirs; a duplicate MarkUsed on a retry is harmless
 	// because the row is already the one we just consumed.
 	previousEmail := user.Email
-	if err := s.userRepo.UpdateEmail(user.UserUUID, newEmail); err != nil {
+	if err := s.userRepo.UpdateEmail(ctx, user.UserUUID, newEmail); err != nil {
 		// A unique index rejected the write: someone else took the address between
 		// the availability pre-check and here. That is a 409, not a 500 — and
 		// wrapping it in NewInternal made it one, because HandleServiceError tests
@@ -461,7 +461,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 	}
 
 	// Check username not taken within the user's tenant
-	existing, err := s.userRepo.FindByUsernameAndTenantID(newUsername, user.TenantID)
+	existing, err := s.userRepo.FindByUsernameAndTenantID(ctx, newUsername, user.TenantID)
 	if err != nil {
 		return apperror.NewInternal("failed to check username availability", err)
 	}
@@ -469,7 +469,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 		return apperror.NewValidation("username is already taken")
 	}
 
-	if err := s.userRepo.UpdateUsername(user.UserUUID, newUsername); err != nil {
+	if err := s.userRepo.UpdateUsername(ctx, user.UserUUID, newUsername); err != nil {
 		// The pre-check above cannot close the race with a concurrent writer. A
 		// lost race is a 409; wrapping it in NewInternal made it a 500, because
 		// HandleServiceError tests errors.As(&internal) BEFORE
@@ -727,7 +727,7 @@ func (s *accountService) checkPasswordReuse(userID int64, historyCount int, newP
 	if historyCount <= 0 {
 		return nil
 	}
-	hashes, err := s.passwordHistoryRepo.FindRecentHashes(userID, historyCount)
+	hashes, err := s.passwordHistoryRepo.FindRecentHashes(context.TODO(), userID, historyCount)
 	if err != nil {
 		// Fail closed: an unreadable history is not an empty history.
 		return apperror.NewInternal("failed to read password history", err)
@@ -951,13 +951,13 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		// own; legacy links that carry the provider are still checked against it.
 		var txErr error
 		if req.ProviderID != "" {
-			idp, idpErr := txIdpRepo.FindByIdentifier(req.ProviderID)
+			idp, idpErr := txIdpRepo.FindByIdentifier(ctx, req.ProviderID)
 			if idpErr != nil || idp == nil {
 				return apperror.NewUnauthorized("authentication failed")
 			}
-			client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(req.ClientID, req.ProviderID)
+			client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(ctx, req.ClientID, req.ProviderID)
 		} else {
-			client, txErr = txClientRepo.FindByIdentifier(req.ClientID)
+			client, txErr = txClientRepo.FindByIdentifier(ctx, req.ClientID)
 		}
 		if txErr != nil || client == nil ||
 			client.Status != shared.StatusActive {
@@ -972,7 +972,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		}
 
 		// Find user by email, scoped to the client's tenant.
-		user, txErr = txUserRepo.FindByEmailAndTenantID(req.Email, accountClientTenantID(client))
+		user, txErr = txUserRepo.FindByEmailAndTenantID(ctx, req.Email, accountClientTenantID(client))
 		if txErr != nil {
 			return apperror.NewInternal("failed to look up user", txErr)
 		}
@@ -1001,7 +1001,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		// replaces a lookup by unsalted SHA-256 that could never match anything the
 		// SPAs actually issue (those are bcrypt), leaving /recovery/backup-code
 		// permanently broken while the count endpoint claimed codes remained.
-		bCodes, txErr := txBackupCodeRepo.FindUnusedByUserID(user.UserID)
+		bCodes, txErr := txBackupCodeRepo.FindUnusedByUserID(ctx, user.UserID)
 		if txErr != nil {
 			return apperror.NewInternal("failed to verify backup code", txErr)
 		}
@@ -1020,12 +1020,12 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		}
 
 		// Mark code as used (single-use)
-		if txErr := txBackupCodeRepo.MarkUsed(backupCode.BackupCodeID); txErr != nil {
+		if txErr := txBackupCodeRepo.MarkUsed(ctx, backupCode.BackupCodeID); txErr != nil {
 			return apperror.NewInternal("failed to mark backup code as used", txErr)
 		}
 
 		// Resolve user identity sub
-		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(user.UserID, client.ClientID)
+		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
 		if txErr != nil || userIdentity == nil {
 			return apperror.NewUnauthorized("authentication failed")
 		}

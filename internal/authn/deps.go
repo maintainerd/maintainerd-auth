@@ -394,9 +394,9 @@ type InviteRepository interface {
 
 type UserPasswordHistoryRepository interface {
 	WithTx(tx *gorm.DB) UserPasswordHistoryRepository
-	AddEntry(userID int64, hash string) error
+	AddEntry(ctx context.Context, userID int64, hash string) error
 	FindRecentHashes(userID int64, count int) ([]string, error)
-	PruneExcess(userID int64, keepCount int) error
+	PruneExcess(ctx context.Context, userID int64, keepCount int) error
 }
 
 // LockoutRules is the effective lockout policy for a single failure, projected

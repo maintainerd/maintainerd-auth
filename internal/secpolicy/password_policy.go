@@ -12,8 +12,8 @@ import (
 // PasswordHistoryRecorder is the minimal password-history writer needed by
 // domains that hash a new user password.
 type PasswordHistoryRecorder interface {
-	AddEntry(userID int64, passwordHash string) error
-	PruneExcess(userID int64, keep int) error
+	AddEntry(ctx context.Context, userID int64, passwordHash string) error
+	PruneExcess(ctx context.Context, userID int64, keep int) error
 }
 
 // LoadPasswordPolicy returns the effective password policy for a tenant.
@@ -71,10 +71,10 @@ func RecordPasswordHistory(repo PasswordHistoryRecorder, userID int64, historyCo
 	if repo == nil || historyCount <= 0 {
 		return nil
 	}
-	if err := repo.AddEntry(userID, newHash); err != nil {
+	if err := repo.AddEntry(context.TODO(), userID, newHash); err != nil {
 		return fmt.Errorf("failed to record password history: %w", err)
 	}
-	if err := repo.PruneExcess(userID, historyCount); err != nil {
+	if err := repo.PruneExcess(context.TODO(), userID, historyCount); err != nil {
 		return fmt.Errorf("failed to prune password history: %w", err)
 	}
 	return nil

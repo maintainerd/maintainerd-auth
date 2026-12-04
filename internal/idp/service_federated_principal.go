@@ -61,7 +61,8 @@ func (s *federationService) resolveFederatedPrincipal(
 		return nil, apperror.NewUnauthorized("token_use must be 'id'")
 	}
 
-	if audAllowed != nil && !validateAudience(claims, audAllowed) {
+	// No allow-list is no trust, not "any audience" (TST-004 case 16).
+	if audAllowed == nil || !validateAudience(claims, audAllowed) {
 		return nil, apperror.NewUnauthorized("invalid token audience")
 	}
 	// OIDC Core §3.1.3.7: azp names the party the token was issued to. When

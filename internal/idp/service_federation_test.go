@@ -1929,7 +1929,7 @@ func TestFederationService_SubFromAnotherIdPDoesNotResolveThatUser(t *testing.T)
 		idpB.IdentityProviderID = 4
 		idpB.Provider = "auth0"
 
-		stubOIDCClaims(t, map[string]interface{}{"sub": "auth0|alice"})
+		stubOIDCClaims(t, map[string]interface{}{"sub": "auth0|alice", "aud": "app"})
 		gdb, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -1941,7 +1941,7 @@ func TestFederationService_SubFromAnotherIdPDoesNotResolveThatUser(t *testing.T)
 			userRepo:         userRepo(),
 		}
 
-		principal, err := svc.ResolvePrincipal(context.Background(), "tok", idpB, nil)
+		principal, err := svc.ResolvePrincipal(context.Background(), "tok", idpB, func(a string) bool { return a == "app" })
 		require.Error(t, err)
 		assert.Nil(t, principal)
 		assert.Contains(t, err.Error(), "JIT provisioning is disabled")
@@ -2017,7 +2017,7 @@ func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
 	})
 
 	t.Run("Mode B principal", func(t *testing.T) {
-		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub"})
+		stubOIDCClaims(t, map[string]interface{}{"sub": "external-sub", "aud": "app"})
 		svc := &federationService{
 			samlStore:        newFakeSAMLStore(),
 			db:               expectRollbackOnly(t),
@@ -2025,7 +2025,7 @@ func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
 			userIdentityRepo: rows.repo(),
 			userRepo:         suspended(),
 		}
-		principal, err := svc.ResolvePrincipal(context.Background(), "tok", activeOIDCProvider("idp-1"), nil)
+		principal, err := svc.ResolvePrincipal(context.Background(), "tok", activeOIDCProvider("idp-1"), func(a string) bool { return a == "app" })
 		assertNotActive(t, err)
 		assert.Nil(t, principal)
 	})

@@ -24,7 +24,9 @@ func TestMultiIssuerAuthMiddleware_FederationGates(t *testing.T) {
 	type calls struct{ audience, resolve, load int }
 	build := func(rec FederatedIDPRecord, c *calls, resolve FederatedPrincipalResolver) func(http.Handler) http.Handler {
 		return MultiIssuerAuthMiddleware(
-			func(context.Context, string, []string) ([]FederatedIDPRecord, error) { return []FederatedIDPRecord{rec}, nil },
+			func(context.Context, string, []string) ([]FederatedIDPRecord, error) {
+				return []FederatedIDPRecord{rec}, nil
+			},
 			func(context.Context, int64) ([]FederatedAudienceRecord, error) {
 				c.audience++
 				return []FederatedAudienceRecord{{Audience: "https://api"}}, nil
@@ -33,7 +35,10 @@ func TestMultiIssuerAuthMiddleware_FederationGates(t *testing.T) {
 				c.resolve++
 				return resolve(ctx, raw, id, audAllowed)
 			},
-			func(context.Context, int64, int64) (*authctx.AuthContext, error) { c.load++; return &authctx.AuthContext{}, nil },
+			func(context.Context, int64, int64) (*authctx.AuthContext, error) {
+				c.load++
+				return &authctx.AuthContext{}, nil
+			},
 		)
 	}
 	ok := func(context.Context, string, int64, func(string) bool) (*FederatedPrincipal, error) {

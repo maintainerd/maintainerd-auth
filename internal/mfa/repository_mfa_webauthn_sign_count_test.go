@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -18,7 +19,7 @@ func TestUserMFAWebAuthnCredentialRepository_UpdateSignCount_Guarded(t *testing.
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
 
-	err := NewUserMFAWebAuthnCredentialRepository(db).UpdateSignCount(1, 5)
+	err := NewUserMFAWebAuthnCredentialRepository(db).UpdateSignCount(context.Background(), 1, 5)
 	require.Error(t, err)
 	var unauthorized *apperror.UnauthorizedError
 	assert.ErrorAs(t, err, &unauthorized)

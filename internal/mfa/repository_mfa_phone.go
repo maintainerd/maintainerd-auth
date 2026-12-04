@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -10,8 +11,8 @@ import (
 type UserMFAPhoneRepository interface {
 	BaseRepositoryMethods[UserMFAPhone]
 	WithTx(tx *gorm.DB) UserMFAPhoneRepository
-	FindByUserID(userID int64) (*UserMFAPhone, error)
-	DeleteByUserID(userID int64) error
+	FindByUserID(ctx context.Context, userID int64) (*UserMFAPhone, error)
+	DeleteByUserID(ctx context.Context, userID int64) error
 }
 
 type userMFAPhoneRepository struct {
@@ -30,9 +31,9 @@ func (r *userMFAPhoneRepository) WithTx(tx *gorm.DB) UserMFAPhoneRepository {
 	}
 }
 
-func (r *userMFAPhoneRepository) FindByUserID(userID int64) (*UserMFAPhone, error) {
+func (r *userMFAPhoneRepository) FindByUserID(ctx context.Context, userID int64) (*UserMFAPhone, error) {
 	var phone UserMFAPhone
-	err := r.DB().Where("user_id = ?", userID).First(&phone).Error
+	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).First(&phone).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -42,6 +43,6 @@ func (r *userMFAPhoneRepository) FindByUserID(userID int64) (*UserMFAPhone, erro
 	return &phone, nil
 }
 
-func (r *userMFAPhoneRepository) DeleteByUserID(userID int64) error {
-	return r.DB().Where("user_id = ?", userID).Delete(&UserMFAPhone{}).Error
+func (r *userMFAPhoneRepository) DeleteByUserID(ctx context.Context, userID int64) error {
+	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserMFAPhone{}).Error
 }

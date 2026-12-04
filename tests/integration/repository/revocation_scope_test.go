@@ -123,7 +123,7 @@ func TestWebAuthnChallenge_ConcurrentConsume(t *testing.T) {
 		VALUES (?, ?, ?, 'authentication', 'example.test', now() + interval '5 minutes')`, a.tenant, a.user, c).Error)
 	var wins atomic.Int32
 	race(20, func() {
-		if repo.Consume(c, "authentication") == nil {
+		if repo.Consume(context.Background(), c, "authentication") == nil {
 			wins.Add(1)
 		}
 	})

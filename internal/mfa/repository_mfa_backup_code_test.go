@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -24,7 +25,7 @@ func TestUserMFABackupCodeRepository(t *testing.T) {
 		mock.ExpectQuery(`INSERT INTO "user_mfa_backup_codes"`).WillReturnRows(sqlmock.NewRows([]string{"backup_code_id"}).AddRow(1))
 		mock.ExpectCommit()
 
-		err := NewUserMFABackupCodeRepository(db).CreateBulk([]*UserMFABackupCode{{UserID: mfaTestUserID, CodeHash: "hash"}})
+		err := NewUserMFABackupCodeRepository(db).CreateBulk(context.Background(), []*UserMFABackupCode{{UserID: mfaTestUserID, CodeHash: "hash"}})
 
 		require.NoError(t, err)
 		assertExpectationsMet(t, mock)
@@ -34,7 +35,7 @@ func TestUserMFABackupCodeRepository(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectMFASelect(mock, "user_mfa_backup_codes").WillReturnRows(userBackupCodeRows())
 
-		got, err := NewUserMFABackupCodeRepository(db).FindUnusedByUserID(mfaTestUserID)
+		got, err := NewUserMFABackupCodeRepository(db).FindUnusedByUserID(context.Background(), mfaTestUserID)
 
 		require.NoError(t, err)
 		assert.Len(t, got, 1)
@@ -66,8 +67,8 @@ func TestUserMFABackupCodeRepository(t *testing.T) {
 		mock.ExpectCommit()
 		repo := NewUserMFABackupCodeRepository(db)
 
-		require.NoError(t, repo.MarkUsed(1))
-		require.NoError(t, repo.DeleteAllByUserID(mfaTestUserID))
+		require.NoError(t, repo.MarkUsed(context.Background(), 1))
+		require.NoError(t, repo.DeleteAllByUserID(context.Background(), mfaTestUserID))
 		assertExpectationsMet(t, mock)
 	})
 }

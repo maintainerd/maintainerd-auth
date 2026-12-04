@@ -111,21 +111,21 @@ type mockWebAuthnChallengeRepo struct {
 	deleteExpiredFn func() (int64, error)
 }
 
-func (m *mockWebAuthnChallengeRepo) Store(c *WebAuthnChallenge) error {
+func (m *mockWebAuthnChallengeRepo) Store(_ context.Context, c *WebAuthnChallenge) error {
 	if m.storeFn != nil {
 		return m.storeFn(c)
 	}
 	return nil
 }
 
-func (m *mockWebAuthnChallengeRepo) Consume(ch string, operation string) error {
+func (m *mockWebAuthnChallengeRepo) Consume(_ context.Context, ch string, operation string) error {
 	if m.consumeFn != nil {
 		return m.consumeFn(ch, operation)
 	}
 	return nil
 }
 
-func (m *mockWebAuthnChallengeRepo) DeleteExpired() (int64, error) {
+func (m *mockWebAuthnChallengeRepo) DeleteExpired(_ context.Context) (int64, error) {
 	if m.deleteExpiredFn != nil {
 		return m.deleteExpiredFn()
 	}

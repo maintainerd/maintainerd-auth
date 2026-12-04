@@ -157,7 +157,7 @@ func (s *webAuthnService) BeginRegistration(ctx context.Context, userID int64) (
 	}
 
 	uidCopy := userID
-	if err := s.challengeRepo.Store(&WebAuthnChallenge{
+	if err := s.challengeRepo.Store(ctx, &WebAuthnChallenge{
 		TenantID:  wu.user.TenantID,
 		UserID:    &uidCopy,
 		Challenge: session.Challenge,
@@ -188,7 +188,7 @@ func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, 
 		return nil, err
 	}
 
-	if err := s.challengeRepo.Consume(session.Challenge, "registration"); err != nil {
+	if err := s.challengeRepo.Consume(ctx, session.Challenge, "registration"); err != nil {
 		return nil, apperror.NewValidation("WebAuthn challenge invalid, expired, or already used")
 	}
 
@@ -221,7 +221,7 @@ func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, 
 		Name:                     name,
 	}
 
-	if err := s.mfaWebAuthnCredRepo.CreateCredential(storedCred); err != nil {
+	if err := s.mfaWebAuthnCredRepo.CreateCredential(ctx, storedCred); err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("failed to persist WebAuthn credential", err)
 	}
@@ -290,7 +290,7 @@ func (s *webAuthnService) BeginAuthentication(ctx context.Context, userID int64)
 	}
 
 	uidCopy := userID
-	if err := s.challengeRepo.Store(&WebAuthnChallenge{
+	if err := s.challengeRepo.Store(ctx, &WebAuthnChallenge{
 		TenantID:  wu.user.TenantID,
 		UserID:    &uidCopy,
 		Challenge: session.Challenge,
@@ -321,7 +321,7 @@ func (s *webAuthnService) FinishAuthentication(ctx context.Context, userID int64
 		return nil, err
 	}
 
-	if err := s.challengeRepo.Consume(session.Challenge, "authentication"); err != nil {
+	if err := s.challengeRepo.Consume(ctx, session.Challenge, "authentication"); err != nil {
 		return nil, apperror.NewUnauthorized("WebAuthn challenge invalid, expired, or already used")
 	}
 
@@ -340,7 +340,7 @@ func (s *webAuthnService) FinishAuthentication(ctx context.Context, userID int64
 
 	// Update sign counter and last used timestamp.
 	credKeyID := base64.RawURLEncoding.EncodeToString(cred.ID)
-	stored, err := s.mfaWebAuthnCredRepo.FindByCredentialKeyID(credKeyID)
+	stored, err := s.mfaWebAuthnCredRepo.FindByCredentialKeyID(ctx, credKeyID)
 	if err != nil || stored == nil {
 		return nil, apperror.NewInternal("credential not found after validation", err)
 	}
@@ -349,11 +349,11 @@ func (s *webAuthnService) FinishAuthentication(ctx context.Context, userID int64
 		span.SetStatus(codes.Error, "sign count regression")
 		return nil, apperror.NewUnauthorized("WebAuthn authentication failed: sign count regression detected")
 	}
-	if err := s.mfaWebAuthnCredRepo.UpdateSignCount(stored.CredentialID, newSignCount); err != nil {
+	if err := s.mfaWebAuthnCredRepo.UpdateSignCount(ctx, stored.CredentialID, newSignCount); err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("failed to update WebAuthn sign count", err)
 	}
-	if err := s.mfaWebAuthnCredRepo.UpdateLastUsed(stored.CredentialID); err != nil {
+	if err := s.mfaWebAuthnCredRepo.UpdateLastUsed(ctx, stored.CredentialID); err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("failed to update WebAuthn last-used timestamp", err)
 	}
@@ -387,7 +387,7 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 	ctx, span := tracer.Start(ctx, "webauthn.delete_credential")
 	defer span.End()
 
-	creds, err := s.mfaWebAuthnCredRepo.FindByUserID(userID)
+	creds, err := s.mfaWebAuthnCredRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return apperror.NewInternal("credential lookup failed", err)
 	}
@@ -403,12 +403,12 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 		return apperror.NewNotFound("credential not found")
 	}
 
-	if err := s.mfaWebAuthnCredRepo.DeleteCredentialByID(target.CredentialID, userID); err != nil {
+	if err := s.mfaWebAuthnCredRepo.DeleteCredentialByID(ctx, target.CredentialID, userID); err != nil {
 		return apperror.NewInternal("failed to delete credential", err)
 	}
 
 	// Disable WebAuthn on user if no credentials remain.
-	remaining, err := s.mfaWebAuthnCredRepo.FindByUserID(userID)
+	remaining, err := s.mfaWebAuthnCredRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to list remaining WebAuthn credentials", err)
@@ -436,7 +436,7 @@ func (s *webAuthnService) loadWebAuthnUser(userID int64) (*webAuthnUser, error) 
 		return nil, apperror.NewNotFound("user not found")
 	}
 
-	storedCreds, err := s.mfaWebAuthnCredRepo.FindByUserID(userID)
+	storedCreds, err := s.mfaWebAuthnCredRepo.FindByUserID(context.TODO(), userID)
 	if err != nil {
 		return nil, apperror.NewInternal("credential lookup failed", err)
 	}

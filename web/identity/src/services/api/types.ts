@@ -29,16 +29,3 @@ export interface ApiResponse<T = undefined> {
   error?: string | object
   details?: string | object
 }
-
-/**
- * Paginated list payload returned inside `ApiResponse<PaginatedResponse<T>>`.
- *
- * @template T - The type of an individual row.
- */
-export interface PaginatedResponse<T> {
-  rows: T[]
-  total: number
-  page: number
-  limit: number
-  total_pages: number
-}

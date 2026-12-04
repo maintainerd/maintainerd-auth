@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
-import { ConsentsCard, currentConsents } from './ConsentsCard'
+import { ConsentsCard } from './ConsentsCard'
+import { currentConsents } from './currentConsents'
 
 const { fetchMock, withdrawMock } = vi.hoisted(() => ({ fetchMock: vi.fn(), withdrawMock: vi.fn() }))
 vi.mock('@/services/api/account', () => ({ fetchConsents: fetchMock, withdrawConsent: withdrawMock }))

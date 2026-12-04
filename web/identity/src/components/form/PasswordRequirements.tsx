@@ -81,4 +81,3 @@ export function PasswordRequirements({ password, config, identity, className }: 
   )
 }
 
-export default PasswordRequirements

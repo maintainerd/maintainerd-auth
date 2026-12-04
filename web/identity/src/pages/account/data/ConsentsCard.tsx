@@ -4,22 +4,13 @@ import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/useToast'
-import { fetchConsents, withdrawConsent, type ConsentType, type UserConsent } from '@/services/api/account'
+import { fetchConsents, withdrawConsent, type ConsentType } from '@/services/api/account'
+import { currentConsents } from './currentConsents'
 
 const CONSENT_LABELS: Record<ConsentType, string> = {
   terms_of_service: 'Terms of service',
   privacy_policy: 'Privacy policy',
   data_processing: 'Data processing',
-}
-
-/** The newest decision per consent type: the ledger keeps every grant and withdrawal. */
-export function currentConsents(ledger: UserConsent[]): UserConsent[] {
-  const latest = new Map<ConsentType, UserConsent>()
-  for (const entry of ledger) {
-    const seen = latest.get(entry.consent_type)
-    if (!seen || entry.created_at > seen.created_at) latest.set(entry.consent_type, entry)
-  }
-  return [...latest.values()]
 }
 
 /**

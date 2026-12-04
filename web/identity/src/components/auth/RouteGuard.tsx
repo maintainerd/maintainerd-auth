@@ -65,4 +65,3 @@ export function RouteGuard({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-export default RouteGuard

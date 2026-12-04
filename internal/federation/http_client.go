@@ -39,12 +39,16 @@ type federationValidatedTransport struct {
 // with io.ReadAll, so a hostile issuer could otherwise exhaust memory.
 const federationMaxBodyBytes = 1 << 20
 
+// lookupIPAddr is the DNS lookup of every federation dial; a var so tests can
+// play a rebinding or multi-answer resolver (TST-006).
+var lookupIPAddr = net.DefaultResolver.LookupIPAddr
+
 func federationResolveAndValidate(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return nil, fmt.Errorf("federation validated transport: invalid dial address %q: %w", addr, err)
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	ips, err := lookupIPAddr(ctx, host)
 	if err != nil {
 		return nil, fmt.Errorf("federation validated transport: host resolution failed for %s: %w", host, err)
 	}
@@ -53,7 +57,7 @@ func federationResolveAndValidate(ctx context.Context, network, addr string) (ne
 	}
 	for _, ipAddr := range ips {
 		if security.IsDisallowedOutboundIP(ipAddr.IP) {
-			return nil, fmt.Errorf("federation validated transport: %s resolves to restricted address %s", host, ipAddr.IP)
+			return nil, fmt.Errorf("federation validated transport: %s resolves to a restricted address", host) // never echo the IP (TST-006)
 		}
 	}
 	// Dial the validated IP(s), never the hostname, to close the DNS-rebinding
@@ -88,13 +92,13 @@ func (t *federationValidatedTransport) RoundTrip(req *http.Request) (*http.Respo
 	if host == "" || strings.TrimSpace(host) != host {
 		return nil, errors.New("federation validated transport: invalid hostname")
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(req.Context(), host)
+	ips, err := lookupIPAddr(req.Context(), host)
 	if err != nil {
 		return nil, fmt.Errorf("federation validated transport: host resolution failed for %s: %w", host, err)
 	}
 	for _, ipAddr := range ips {
 		if security.IsDisallowedOutboundIP(ipAddr.IP) {
-			return nil, fmt.Errorf("federation validated transport: %s resolves to restricted address %s", host, ipAddr.IP)
+			return nil, fmt.Errorf("federation validated transport: %s resolves to a restricted address", host) // never echo the IP (TST-006)
 		}
 	}
 	wrapped := t.wrapped

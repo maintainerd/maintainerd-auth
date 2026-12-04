@@ -27,3 +27,10 @@ Field-level placement of validation `details` is in: identity has the same one h
 A server-only password refusal (strength, context words, history, breach) now shows its sentence next to the password field on register, invite registration, reset, forced change and change password, through the shared `applyServerErrors` with a `password` hint and the `new_password` key. Left: the emailed-reset form cannot fill a hidden `autocomplete="username"` input, because the reset link and API carry no account identifier; that needs the backend to expose one for a valid reset token.
 
 **Tests:** `RegisterForm.test.tsx` (policy refusal lands on the password field).
+
+## UIX-105 — Status: ✅ Done
+
+## Fix
+The hint-less "Sign out?" confirmation names the relying party: when `client_id` is present the page reads the client's public name from the existing public discovery endpoint `GET /client?client_id=` (display name, else name) through a new `fetchClientName` and says "{App} asked to sign you out of your account." Without a `client_id`, or if the lookup fails, it keeps the generic copy. No backend change: the endpoint already existed on the data plane.
+
+**Tests:** `OAuthEndSessionPage.test.tsx` "asks first without a hint…" (asserts the named copy), "keeps the generic copy when the client cannot be named".

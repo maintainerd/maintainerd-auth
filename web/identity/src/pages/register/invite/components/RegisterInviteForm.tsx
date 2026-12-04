@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { useNavigate, useSearchParams, Link } from "react-router-dom"
-import { AlertCircle, Loader2, Mail } from "lucide-react"
+import { AlertCircle, Mail } from "lucide-react"
+import { FormSkeleton } from "@/components/ui/skeleton-patterns"
 import { FormSubmitButton, FormPasswordField, PasswordRequirements, FormConsentCheckbox } from "@/components/form"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { FieldGroup } from "@/components/ui/field"
@@ -160,9 +161,9 @@ const RegisterInviteForm = () => {
 
   if (inviteCheck.state === 'checking') {
     return (
-      <div className="flex flex-col items-center gap-3 py-10 text-center">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Checking your invitation…</p>
+      <div role="status">
+        <FormSkeleton fields={3} />
+        <span className="sr-only">Checking your invitation…</span>
       </div>
     )
   }

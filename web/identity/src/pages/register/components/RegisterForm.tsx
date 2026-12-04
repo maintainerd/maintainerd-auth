@@ -14,6 +14,7 @@ import { getRequestId } from "@/utils/oauthRedirect"
 import { finishAuthStep } from "@/utils/oauthContinuation"
 import { useRegistrationContext } from "@/hooks/useRegistrationContext"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 
 // screen_hint=signup is what sent the user here, so forwarding it to /login makes
 // the login page bounce straight back — a redirect loop with no way to reach the
@@ -135,10 +136,10 @@ const RegisterForm = () => {
   if (registrationContext.status === "loading") {
     return (
       <div className="flex flex-col gap-4" aria-busy="true">
-        <div className="h-8 animate-pulse rounded bg-muted" />
-        <div className="h-10 animate-pulse rounded bg-muted" />
-        <div className="h-10 animate-pulse rounded bg-muted" />
-        <div className="h-10 animate-pulse rounded bg-muted" />
+        <Skeleton className="h-8" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
       </div>
     )
   }

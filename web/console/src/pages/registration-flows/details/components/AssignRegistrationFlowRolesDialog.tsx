@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Loader2, Plus, Search } from "lucide-react"
+import { Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -205,19 +205,12 @@ export function AssignRegistrationFlowRolesDialog({
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={isLoading || selectedRoles.length === 0}
+            disabled={selectedRoles.length === 0}
+            loading={isLoading}
+            loadingText="Assigning…"
           >
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
-                Assigning…
-              </>
-            ) : (
-              <>
-                <Plus className="mr-2 h-4 w-4" />
-                Assign Roles
-              </>
-            )}
+            <Plus className="mr-2 h-4 w-4" />
+            Assign Roles
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { TriangleAlert, Loader2 } from "lucide-react"
+import { TriangleAlert } from "lucide-react"
 
 interface DeleteConfirmationDialogProps {
   open: boolean
@@ -95,9 +95,9 @@ export function DeleteConfirmationDialog({
           <Button
             variant="destructive"
             onClick={handleConfirm}
-            disabled={!isConfirmEnabled || isDeleting}
+            disabled={!isConfirmEnabled}
+            loading={isDeleting}
           >
-            {isDeleting && <Loader2 className="size-4 animate-spin" />}
             {confirmLabel}
           </Button>
         </DialogFooter>

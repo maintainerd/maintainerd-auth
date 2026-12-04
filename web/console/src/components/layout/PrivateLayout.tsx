@@ -1,8 +1,9 @@
-import type { CSSProperties } from "react"
+import { Suspense, type CSSProperties } from "react"
 import { Outlet } from "react-router-dom"
 import { AppSidebar } from "@/components/sidebar/AppSideBar"
 import { AppTopNav } from "@/components/navigation/AppTopNav"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
+import { RouteProgress } from "@/components/ui/route-progress"
 import { cn } from "@/lib/utils"
 
 interface PrivateLayoutProps {
@@ -27,7 +28,10 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
               !fullWidth && "w-full max-w-6xl mx-auto",
             )}
           >
-            <Outlet />
+            {/* Route tier (UIX-208): a lazy page keeps the shell and shows a bar under the top panel. */}
+            <Suspense fallback={<RouteProgress className="fixed inset-x-0 top-14 z-40" />}>
+              <Outlet />
+            </Suspense>
           </main>
         </SidebarInset>
       </SidebarProvider>

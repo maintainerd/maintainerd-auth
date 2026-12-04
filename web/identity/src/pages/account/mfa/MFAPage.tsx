@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/useToast"
 import { cn } from "@/lib/utils"
 import { fetchMFAStatus, resetAllMFA } from "@/services/api/mfa"
 import { ConfirmRemoveDialog } from "./MfaShell"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export default function MFAPage() {
   const navigate = useNavigate()
@@ -257,17 +258,17 @@ function MethodRow({ icon: Icon, title, description, active, activeLabel, onClic
 function MFAHubSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="h-20 w-full animate-pulse rounded-xl bg-muted" />
+      <Skeleton className="h-20 w-full" />
       <div className="space-y-2">
-        <div className="h-4 w-40 animate-pulse rounded bg-muted" />
+        <Skeleton className="h-4 w-40" />
         <Card className="overflow-hidden py-0">
           <CardContent className="p-0">
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-4 px-4 py-4">
-                <div className="size-10 shrink-0 animate-pulse rounded-lg bg-muted" />
+                <Skeleton className="size-10 shrink-0" />
                 <div className="flex-1 space-y-2">
-                  <div className="h-4 w-48 animate-pulse rounded bg-muted" />
-                  <div className="h-3 w-64 animate-pulse rounded bg-muted" />
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-64" />
                 </div>
               </div>
             ))}

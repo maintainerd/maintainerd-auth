@@ -139,3 +139,10 @@ var rootComparisonAllowList = []string{
 	// Members are sourced from the root user pool (MTN-006 changes this).
 	"internal/tenant/service_member.go: CreateByUserUUID",
 }
+
+// R9: responses that put an error's text in front of the client (ARC-007).
+// Both entries echo the MRN parser's complaint about the caller's own input.
+var errorEchoAllowList = []string{
+	"internal/iam/handler_authorization.go",
+	"internal/iam/handler_authorization_grpc.go",
+}

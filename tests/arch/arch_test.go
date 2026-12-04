@@ -276,3 +276,52 @@ func chainHasWithContext(e ast.Expr) bool {
 		}
 	}
 }
+
+// R9 (ARC-007): an error's own text never goes into a client response. Services
+// return apperror kinds; resp.HandleServiceError and apperror.ToGRPCError map
+// them through apperror.Classify, which keeps internal text in the log.
+func TestResponsesDoNotEchoErrorText(t *testing.T) {
+	writers := map[string]map[string]bool{
+		"resp":     {"Error": true, "ErrorWithCode": true},
+		"response": {"Error": true, "ErrorWithCode": true},
+		"status":   {"Error": true, "Errorf": true},
+	}
+	got := map[string]bool{}
+	for _, f := range parseInternal(t) {
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			pkg, ok := sel.X.(*ast.Ident)
+			if !ok || !writers[pkg.Name][sel.Sel.Name] {
+				return true
+			}
+			for _, arg := range call.Args {
+				if echoesErrorText(arg) {
+					got[f.path] = true
+				}
+			}
+			return true
+		})
+	}
+	ratchet(t, "R9 responses do not echo err.Error()", got, errorEchoAllowList)
+}
+
+// echoesErrorText reports whether e contains a call x.Error() with no arguments.
+func echoesErrorText(e ast.Expr) bool {
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if c, ok := n.(*ast.CallExpr); ok && len(c.Args) == 0 {
+			if s, ok := c.Fun.(*ast.SelectorExpr); ok && s.Sel.Name == "Error" {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
+}

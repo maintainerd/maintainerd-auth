@@ -3,14 +3,11 @@ package response
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"math"
 	"net/http"
 	"reflect"
 	"strconv"
-
-	"gorm.io/gorm"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 
@@ -145,6 +142,13 @@ func ValidationError(w http.ResponseWriter, err error) {
 		Error(w, http.StatusBadRequest, "Validation failed", ve)
 		return
 	}
+	// A rule that failed to run (not a rule the input broke) carries internal
+	// text; every other error here comes from a validator and is client-facing.
+	if ie, ok := err.(validation.InternalError); ok {
+		slog.Error("validation rule failed to run", "error", ie.Error())
+		Error(w, http.StatusBadRequest, "Validation failed")
+		return
+	}
 	Error(w, http.StatusBadRequest, "Validation failed", err.Error())
 }
 
@@ -173,63 +177,35 @@ func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
+// httpStatus translates a Kind; the Kind itself comes from apperror.Classify,
+// shared with the gRPC mapper.
+var httpStatus = map[apperror.Kind]int{
+	apperror.KindNotFound:        http.StatusNotFound,
+	apperror.KindConflict:        http.StatusConflict,
+	apperror.KindForbidden:       http.StatusForbidden,
+	apperror.KindUnauthorized:    http.StatusUnauthorized,
+	apperror.KindValidation:      http.StatusBadRequest,
+	apperror.KindUnavailable:     http.StatusServiceUnavailable,
+	apperror.KindTooManyRequests: http.StatusTooManyRequests,
+	apperror.KindInternal:        http.StatusInternalServerError,
+}
+
 // HandleServiceError inspects the typed error returned by a service method and
 // writes the appropriate HTTP response. Internal/unexpected errors are logged
 // server-side (with the request-scoped logger so they carry request_id) and a
 // generic message is sent to the client.
 func HandleServiceError(w http.ResponseWriter, r *http.Request, fallbackMsg string, err error) {
-	var notFound *apperror.NotFoundError
-	var conflict *apperror.ConflictError
-	var forbidden *apperror.ForbiddenError
-	var unauthorized *apperror.UnauthorizedError
-	var validationErr *apperror.ValidationError
-	var throttled *apperror.TooManyRequestsError
-	var unavailable *apperror.ServiceUnavailableError
-	var internal *apperror.InternalError
-
-	switch {
-	case errors.As(err, &notFound):
-		Error(w, http.StatusNotFound, notFound.Error())
-	case errors.As(err, &conflict):
-		ErrorWithCode(w, http.StatusConflict, conflict.Code, conflict.Error())
-	case errors.As(err, &forbidden):
-		Error(w, http.StatusForbidden, forbidden.Error())
-	case errors.As(err, &unauthorized):
-		ErrorWithCode(w, http.StatusUnauthorized, unauthorized.Code, unauthorized.Error())
-	case errors.As(err, &validationErr):
-		Error(w, http.StatusBadRequest, validationErr.Error())
-	case errors.As(err, &unavailable):
-		// Checked before throttled: a limiter outage produces a refusal that is
-		// about the service, not the caller's rate, and 429 would blame the user
-		// for a fault they did not cause.
-		Error(w, http.StatusServiceUnavailable, unavailable.Error())
-	case errors.As(err, &throttled):
-		// Retry-After is seconds, rounded UP: rounding down hands back a delay
-		// that is still inside the window, so the client's first retry is
-		// guaranteed to be throttled again (RFC 9110 §10.2.3).
-		if throttled.RetryAfter > 0 {
-			seconds := int(math.Ceil(throttled.RetryAfter.Seconds()))
-			w.Header().Set("Retry-After", strconv.Itoa(seconds))
-		}
-		Error(w, http.StatusTooManyRequests, throttled.Error())
-	// The gorm sentinels are matched BEFORE InternalError because services wrap
-	// driver errors in one (apperror.NewInternal) and InternalError unwraps —
-	// so a sentinel reaches here inside an InternalError, and testing the typed
-	// case first would swallow every one of them as a 500.
-	case errors.Is(err, gorm.ErrDuplicatedKey):
-		// A unique index rejected the write. Services pre-check uniqueness and
-		// return a domain Conflict, but a pre-check cannot close the race between
-		// two concurrent writers — this is the backstop so the loser gets 409
-		// rather than 500.
-		Error(w, http.StatusConflict, "A record with these values already exists")
-	case errors.Is(err, gorm.ErrForeignKeyViolated):
-		Error(w, http.StatusBadRequest, "A referenced record does not exist")
-	case errors.As(err, &internal):
-		LoggerFromContext(r.Context()).Error("internal service error", "error", internal.Error())
+	c := apperror.Classify(err)
+	if c.Kind == apperror.KindInternal {
+		LoggerFromContext(r.Context()).Error("internal service error", "error", err.Error())
 		Error(w, http.StatusInternalServerError, fallbackMsg)
-	default:
-		// Untyped error — log it and return the fallback message.
-		LoggerFromContext(r.Context()).Error("unhandled service error", "error", err.Error())
-		Error(w, http.StatusInternalServerError, fallbackMsg)
+		return
 	}
+	// Retry-After is seconds, rounded UP: rounding down hands back a delay
+	// that is still inside the window, so the client's first retry is
+	// guaranteed to be throttled again (RFC 9110 §10.2.3).
+	if c.RetryAfter > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(c.RetryAfter.Seconds()))))
+	}
+	ErrorWithCode(w, httpStatus[c.Kind], c.Code, c.Message)
 }

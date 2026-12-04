@@ -26,7 +26,7 @@ func TestToGRPCError(t *testing.T) {
 		{"unauthorized", NewUnauthorized("bad token"), codes.Unauthenticated, "bad token"},
 		{"validation", NewValidation("bad request"), codes.InvalidArgument, "bad request"},
 		{"too many requests", NewTooManyRequests("slow down"), codes.ResourceExhausted, "slow down"},
-		{"internal", NewInternal("database failed", errors.New("boom")), codes.Internal, "database failed"},
+		{"internal", NewInternal("database failed", errors.New("boom")), codes.Internal, "internal server error"},
 		{"unknown", errors.New("boom"), codes.Internal, "internal server error"},
 	}
 

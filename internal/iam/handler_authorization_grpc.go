@@ -2,9 +2,9 @@ package iam
 
 import (
 	"context"
-	"errors"
 	"strings"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
@@ -61,13 +61,8 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	// (IAM-008, permDecisionQuery); otherwise the answer is about the caller.
 	caller := principal
 	principal, err := decisionQueryPrincipal(ctx, h.authorizationService, claims, caller, req.GetPrincipal(), req.GetPrincipalType(), tenantID)
-	switch {
-	case errors.Is(err, errDecisionUnavailable):
-		return nil, status.Error(codes.Unavailable, err.Error())
-	case errors.Is(err, errDecisionQueryForbidden):
-		return nil, status.Error(codes.PermissionDenied, err.Error())
-	case err != nil:
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+	if err != nil {
+		return nil, apperror.ToGRPCError(err)
 	}
 
 	authzReq := AuthzRequest{

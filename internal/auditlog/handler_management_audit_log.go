@@ -78,7 +78,7 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 
 	logs, total, err := h.repo.FindPaginated(tenant.TenantID, filter)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve audit log")
+		resp.HandleServiceError(w, r, "Failed to retrieve audit log", err)
 		return
 	}
 
@@ -114,7 +114,7 @@ func (h *ManagementAuditLogHandler) Get(w http.ResponseWriter, r *http.Request) 
 
 	log, err := h.repo.FindByUUIDAndTenantID(auditLogUUID, tenant.TenantID)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to retrieve audit log entry")
+		resp.HandleServiceError(w, r, "Failed to retrieve audit log entry", err)
 		return
 	}
 	if log == nil {

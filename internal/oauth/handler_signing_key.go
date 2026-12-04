@@ -29,7 +29,7 @@ func NewOAuthSigningKeyHandler(keySvc KeyRotationService) *OAuthSigningKeyHandle
 func (h *OAuthSigningKeyHandler) ListKeys(w http.ResponseWriter, r *http.Request) {
 	keys, err := h.keySvc.ListKeys(r.Context(), 0)
 	if err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to list signing keys")
+		resp.HandleServiceError(w, r, "Failed to list signing keys", err)
 		return
 	}
 	resp.Success(w, keys, "Signing keys retrieved")
@@ -38,7 +38,7 @@ func (h *OAuthSigningKeyHandler) ListKeys(w http.ResponseWriter, r *http.Request
 // Rotate handles POST /oauth/signing-keys/rotate.
 func (h *OAuthSigningKeyHandler) Rotate(w http.ResponseWriter, r *http.Request) {
 	if err := h.keySvc.Rotate(r.Context()); err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to rotate signing key")
+		resp.HandleServiceError(w, r, "Failed to rotate signing key", err)
 		return
 	}
 	resp.Success(w, nil, "Signing key rotated")
@@ -52,9 +52,9 @@ func (h *OAuthSigningKeyHandler) Retire(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := h.keySvc.Retire(r.Context(), kid); err != nil {
-		// The service refuses to retire the last active key; that is a caller
-		// error, not a server fault, so it must not be reported as a 500.
-		resp.Error(w, http.StatusConflict, err.Error())
+		// The last-active-key and current-signer refusals are 409 Conflicts;
+		// a store failure stays a logged 500.
+		resp.HandleServiceError(w, r, "Failed to retire signing key", err)
 		return
 	}
 	resp.Success(w, nil, "Signing key retired")
@@ -68,7 +68,7 @@ func (h *OAuthSigningKeyHandler) MarkCompromised(w http.ResponseWriter, r *http.
 		return
 	}
 	if err := h.keySvc.MarkCompromised(r.Context(), kid); err != nil {
-		resp.Error(w, http.StatusInternalServerError, "Failed to mark signing key compromised")
+		resp.HandleServiceError(w, r, "Failed to mark signing key compromised", err)
 		return
 	}
 	resp.Success(w, nil, "Signing key marked compromised")

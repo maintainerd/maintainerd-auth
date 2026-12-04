@@ -8,6 +8,7 @@ import { useAddClientIdentityProvider, useClients } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"
 import type { Client } from "@/services/api/clients/types"
+import { ListSkeleton } from "@/components/details"
 
 const CLIENT_TYPE_LABELS: Record<string, string> = {
   traditional: "Traditional Web",
@@ -155,7 +156,7 @@ export function ConnectClientDialog({
 
           <div className="max-h-[400px] overflow-y-auto rounded-md border divide-y">
             {isLoading ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">Loading clients…</div>
+              <ListSkeleton rows={3} label="Loading clients…" className="p-3" />
             ) : availableClients.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
                 <AppWindow className="size-5" />

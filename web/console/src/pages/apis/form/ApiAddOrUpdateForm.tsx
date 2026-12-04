@@ -26,6 +26,7 @@ import { useApi, useCreateApi, useUpdateApi } from "@/hooks/useApis"
 import { useServices } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 // Status options for the select field
 const STATUS_OPTIONS: SelectOption[] = [
@@ -232,23 +233,12 @@ export default function ApiAddOrUpdateForm() {
             title="Edit API"
             description={pageDescription}
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">API not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The API you're trying to edit doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="API not found" description="The API you're trying to edit doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

@@ -11,6 +11,7 @@
 
 import { SelectableOptionRow } from "./SelectableOptionRow"
 import { cn } from "@/lib/utils"
+import { ListSkeleton } from "@/components/details"
 
 export interface CheckboxSubContainerOption {
   value: string
@@ -43,7 +44,7 @@ export function FormCheckboxSubContainer({
   footer,
 }: FormCheckboxSubContainerProps) {
   if (loading) {
-    return <div className="py-6 text-center text-sm text-muted-foreground">Loading options…</div>
+    return <ListSkeleton rows={3} label="Loading options…" />
   }
 
   if (options.length === 0) {

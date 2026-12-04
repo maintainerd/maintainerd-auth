@@ -15,6 +15,7 @@ import {
 import { useRoles } from "@/hooks/useRoles"
 import { useAssignUserRoles } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { ListSkeleton } from "@/components/details"
 
 interface AssignUserRolesDialogProps {
   open: boolean
@@ -153,9 +154,7 @@ export function AssignUserRolesDialog({
           {/* Roles List */}
           <div className="border rounded-lg max-h-[400px] overflow-y-auto">
             {isLoadingRoles && (
-              <div className="text-center py-8 text-muted-foreground text-sm">
-                Loading roles…
-              </div>
+              <ListSkeleton rows={3} label="Loading roles…" className="p-3" />
             )}
 
             {!isLoadingRoles && filteredRoles.length === 0 && (

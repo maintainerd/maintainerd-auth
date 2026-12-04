@@ -31,6 +31,7 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import { useAppSelector } from "@/store/hooks"
 import type { UserStatus } from "@/services/api/users/types"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 // Status options for the select field
 const STATUS_OPTIONS: SelectOption[] = [
@@ -210,23 +211,12 @@ export default function UserAddOrUpdateForm() {
             title="Edit User"
             description="Update user account information and settings"
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">User not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The user you're trying to edit doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => navigate(backTo)}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="User not found" description="The user you're trying to edit doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => navigate(backTo)}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

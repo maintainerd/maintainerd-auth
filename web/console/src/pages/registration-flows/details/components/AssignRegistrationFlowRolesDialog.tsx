@@ -15,6 +15,7 @@ import { useRoles } from "@/hooks/useRoles"
 import { useAssignRegistrationFlowRoles } from "@/hooks/useRegistrationFlows"
 import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"
+import { ListSkeleton } from "@/components/details"
 
 interface AssignRegistrationFlowRolesDialogProps {
   open: boolean
@@ -163,9 +164,7 @@ export function AssignRegistrationFlowRolesDialog({
           {/* Roles List */}
           <div className="border rounded-md divide-y max-h-[400px] overflow-y-auto">
             {isLoadingRoles ? (
-              <div className="p-8 text-center text-muted-foreground">
-                Loading roles…
-              </div>
+              <ListSkeleton rows={3} label="Loading roles…" className="p-3" />
             ) : filteredRoles.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">
                 {searchQuery

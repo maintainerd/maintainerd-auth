@@ -17,6 +17,7 @@ import { useAddTenantMember, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useMembershipCandidates } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
 import { useAppSelector } from '@/store/hooks'
+import { ListSkeleton } from "@/components/details"
 
 interface AddMemberDialogProps {
   open: boolean
@@ -160,9 +161,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
             {/* Users List */}
             <div data-md-checkbox-sub-container className="border rounded-lg max-h-[300px] overflow-y-auto">
               {isLoadingUsers && (
-                <div className="text-center py-8 text-muted-foreground text-sm">
-                  Loading users…
-                </div>
+                <ListSkeleton rows={3} label="Loading users…" className="p-3" />
               )}
 
               {!isLoadingUsers && availableUsers.length === 0 && (

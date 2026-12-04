@@ -18,6 +18,7 @@ import {
   revokeSession,
   type UserSession,
 } from '@/services/api/account'
+import { ListSkeleton } from '@/components/ui/skeleton-patterns'
 
 function deviceLabel(userAgent?: string): { label: string; icon: typeof Monitor } {
   if (!userAgent) return { label: 'Unknown device', icon: Globe }
@@ -212,7 +213,7 @@ export default function AccountSessionsPage() {
         action={revokeAllAction}
       >
         <div className="space-y-4">
-          {isLoading && <p className="text-sm text-muted-foreground">Loading sessions…</p>}
+          {isLoading && <ListSkeleton rows={3} label="Loading sessions…" />}
           {!isLoading && sessions.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <Monitor className="size-8 text-muted-foreground/50" />

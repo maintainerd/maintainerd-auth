@@ -31,6 +31,7 @@ import { usePermissions } from "@/hooks/usePermissions"
 import { useAddRolePermissions } from "@/hooks/useRoles"
 import { useToast } from "@/hooks/useToast"
 import type { Api } from "@/services/api/api/types"
+import { ListSkeleton } from "@/components/details"
 
 /**
  * One page is all a picker fetches. Both the API and the permission search are
@@ -355,9 +356,7 @@ function PermissionPicker({
       {/* Permissions List */}
       <div className="border rounded-lg max-h-[300px] overflow-y-auto">
         {isLoadingPermissions && (
-          <div className="text-center py-8 text-muted-foreground text-sm">
-            Loading permissions…
-          </div>
+          <ListSkeleton rows={3} label="Loading permissions…" className="p-3" />
         )}
 
         {!isLoadingPermissions && availablePermissions.length === 0 && (

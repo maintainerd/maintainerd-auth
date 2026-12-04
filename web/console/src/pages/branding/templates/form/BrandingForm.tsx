@@ -47,6 +47,7 @@ import {
 } from "@/lib/branding/loginPageContent"
 import { BRANDING_THEMES_LIST_URL } from "../brandingNavigation"
 import { ThemeSectionEditor } from "./ThemeSectionEditor"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 // Backend snake_case field keys → form field names.
 const BACKEND_FIELD_MAP: Record<string, keyof BrandingFormData> = {
@@ -467,23 +468,12 @@ export default function BrandingForm() {
             title="Edit Branding Template"
             description="Update the branding theme and its values"
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Branding not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The branding template you're looking for doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="Branding not found" description="The branding template you're looking for doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

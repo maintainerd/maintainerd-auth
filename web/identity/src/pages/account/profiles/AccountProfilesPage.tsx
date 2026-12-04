@@ -19,6 +19,7 @@ import {
   deleteProfile,
   type UserProfile,
 } from '@/services/api/account'
+import { ListSkeleton } from '@/components/ui/skeleton-patterns'
 
 function profileName(p: UserProfile): string {
   return (
@@ -208,7 +209,7 @@ export default function AccountProfilesPage() {
           )}
           contentClassName="space-y-4"
         >
-          {isLoading && <p className="text-sm text-muted-foreground">Loading profiles…</p>}
+          {isLoading && <ListSkeleton rows={2} label="Loading profiles…" />}
           {!isLoading && profiles.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <User className="size-8 text-muted-foreground/50" />

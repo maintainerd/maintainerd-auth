@@ -18,7 +18,7 @@ import {
   revokeSession,
   type UserSession,
 } from '@/services/api/account'
-import { ListSkeleton } from '@/components/ui/skeleton-patterns'
+import { ListSkeleton } from '@/components/details'
 
 function deviceLabel(userAgent?: string): { label: string; icon: typeof Monitor } {
   if (!userAgent) return { label: 'Unknown device', icon: Globe }

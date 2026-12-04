@@ -12,7 +12,7 @@ import {
   revokeTrustedDevice,
   type TrustedDevice,
 } from '@/services/api/account'
-import { ListSkeleton } from '@/components/ui/skeleton-patterns'
+import { ListSkeleton } from '@/components/details'
 
 function fmt(value?: string | null) {
   if (!value) return '—'

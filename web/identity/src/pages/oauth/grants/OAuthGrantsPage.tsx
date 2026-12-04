@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, Trash2 } from 'lucide-react'
-import { ListSkeleton } from '@/components/ui/skeleton-patterns'
+import { ListSkeleton } from '@/components/details'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { Button } from '@/components/ui/button'
 import { listOAuthConsentGrants, revokeOAuthConsentGrant } from '@/services/api/oauth'
@@ -50,12 +50,7 @@ export default function OAuthGrantsPage() {
       <div className="flex flex-col gap-6">
         <p className="text-sm text-muted-foreground">Review applications you have authorized.</p>
 
-        {loading && (
-          <div role="status">
-            <ListSkeleton rows={2} />
-            <span className="sr-only">Loading…</span>
-          </div>
-        )}
+        {loading && <ListSkeleton rows={2} label="Loading…" />}
 
         {error && (
           <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">

@@ -18,6 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
@@ -117,6 +118,10 @@ type App struct {
 	// middleware.AuthorizeCrossTenant, on REST and gRPC (MTN-004).
 	CrossTenantPolicy middleware.CrossTenantPolicy
 
+	// ExpiredRowPurges are other domains' purges for the oauth cleanup runner,
+	// each through the table owner's repository (ARC-004).
+	ExpiredRowPurges []database.ExpiredRowPurge
+
 	// Event workers NewApp built idle; cmd/server runs them (ARC-014).
 	relay           *event.Relay
 	retrier         *event.BackgroundRetrier
@@ -176,9 +181,10 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 	}
 
 	return &App{
-		DB:          db,
-		RedisClient: redisClient,
-		Cache:       appCache,
+		DB:               db,
+		RedisClient:      redisClient,
+		Cache:            appCache,
+		ExpiredRowPurges: expiredRowPurges(r, db),
 		// Services
 		ServiceService:                    s.serviceService,
 		APIService:                        s.apiService,

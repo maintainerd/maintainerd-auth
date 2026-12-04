@@ -75,6 +75,10 @@ func (r *accountLinkRequestRepository) ExpireStale(now time.Time) (int64, error)
 	return result.RowsAffected, result.Error
 }
 
+// ExpiredLinkRequestRetention is how long after expiry the cleanup runner keeps
+// an account_link_requests row; it carries third-party email and claims.
+const ExpiredLinkRequestRetention = 7 * 24 * time.Hour
+
 func (r *accountLinkRequestRepository) DeleteExpired(before time.Time) (int64, error) {
 	return database.DeleteInBatches(r.DB(), &AccountLinkRequest{}, "account_link_request_id", database.CleanupBatchSize,
 		"expires_at < ?", before)

@@ -229,6 +229,10 @@ func (r *inviteRepository) ResetForResend(inviteUUID uuid.UUID, newToken string,
 	return nil
 }
 
+// ExpiredInviteRetention is how long past its expiry the cleanup runner keeps
+// an invite before deleting it.
+const ExpiredInviteRetention = 30 * 24 * time.Hour
+
 func (r *inviteRepository) DeleteExpired(before time.Time) (int64, error) {
 	return database.DeleteInBatches(r.DB(), &Invite{}, "invite_id", database.CleanupBatchSize,
 		"status = 'expired' OR expires_at < ?", before)

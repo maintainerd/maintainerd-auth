@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	appserver "github.com/maintainerd/maintainerd-auth/internal/server"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"github.com/stretchr/testify/assert"
@@ -50,7 +51,7 @@ func stubWorkers(t *testing.T) {
 	startPartitionManager = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
 	startSigningKeySync = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
 	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { <-ctx.Done() }
-	startCleanupRunner = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
+	startCleanupRunner = func(ctx context.Context, _ *gorm.DB, _ time.Duration, _ []database.ExpiredRowPurge) { <-ctx.Done() }
 	startDataErasureWorker = func(ctx context.Context, _ user.DataErasureService, _ time.Duration) { <-ctx.Done() }
 }
 
@@ -138,7 +139,7 @@ func TestStartBackgroundWorkers_WaitBlocksUntilEveryWorkerReturns(t *testing.T) 
 	startPartitionManager = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
 	startSigningKeySync = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
 	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { slowStop(ctx) }
-	startCleanupRunner = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
+	startCleanupRunner = func(ctx context.Context, _ *gorm.DB, _ time.Duration, _ []database.ExpiredRowPurge) { slowStop(ctx) }
 	startDataErasureWorker = func(ctx context.Context, _ user.DataErasureService, _ time.Duration) { slowStop(ctx) }
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -158,7 +159,7 @@ func TestStartBackgroundWorkers_WaitIsBounded(t *testing.T) {
 
 	stuck := make(chan struct{})
 	t.Cleanup(func() { close(stuck) })
-	startCleanupRunner = func(context.Context, *gorm.DB, time.Duration) { <-stuck }
+	startCleanupRunner = func(context.Context, *gorm.DB, time.Duration, []database.ExpiredRowPurge) { <-stuck }
 
 	ctx, cancel := context.WithCancel(context.Background())
 	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})

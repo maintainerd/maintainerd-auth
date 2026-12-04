@@ -46,6 +46,11 @@ type Client struct {
 	ServiceId *string `protobuf:"bytes,15,opt,name=service_id,json=serviceId,proto3,oneof" json:"service_id,omitempty"`
 	// "console" (an operator) or "dcr" (RFC 7591 dynamic registration).
 	RegisteredVia string `protobuf:"bytes,16,opt,name=registered_via,json=registeredVia,proto3" json:"registered_via,omitempty"`
+	// RFC 7591 §2 display links a DCR client registered about itself (absent
+	// when it registered none).
+	LogoUri       *string `protobuf:"bytes,17,opt,name=logo_uri,json=logoUri,proto3,oneof" json:"logo_uri,omitempty"`
+	PolicyUri     *string `protobuf:"bytes,18,opt,name=policy_uri,json=policyUri,proto3,oneof" json:"policy_uri,omitempty"`
+	TosUri        *string `protobuf:"bytes,19,opt,name=tos_uri,json=tosUri,proto3,oneof" json:"tos_uri,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -188,6 +193,27 @@ func (x *Client) GetServiceId() string {
 func (x *Client) GetRegisteredVia() string {
 	if x != nil {
 		return x.RegisteredVia
+	}
+	return ""
+}
+
+func (x *Client) GetLogoUri() string {
+	if x != nil && x.LogoUri != nil {
+		return *x.LogoUri
+	}
+	return ""
+}
+
+func (x *Client) GetPolicyUri() string {
+	if x != nil && x.PolicyUri != nil {
+		return *x.PolicyUri
+	}
+	return ""
+}
+
+func (x *Client) GetTosUri() string {
+	if x != nil && x.TosUri != nil {
+		return *x.TosUri
 	}
 	return ""
 }
@@ -3017,7 +3043,7 @@ var File_maintainerd_auth_v1_client_proto protoreflect.FileDescriptor
 
 const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"\n" +
-	" maintainerd/auth/v1/client.proto\x12\x13maintainerd.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a maintainerd/auth/v1/tenant.proto\"\x97\x05\n" +
+	" maintainerd/auth/v1/client.proto\x12\x13maintainerd.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a maintainerd/auth/v1/tenant.proto\"\xa1\x06\n" +
 	"\x06Client\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -3041,8 +3067,16 @@ const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"\x12allow_registration\x18\x0e \x01(\bR\x11allowRegistration\x12\"\n" +
 	"\n" +
 	"service_id\x18\x0f \x01(\tH\x00R\tserviceId\x88\x01\x01\x12%\n" +
-	"\x0eregistered_via\x18\x10 \x01(\tR\rregisteredViaB\r\n" +
-	"\v_service_id\"\xde\x03\n" +
+	"\x0eregistered_via\x18\x10 \x01(\tR\rregisteredVia\x12\x1e\n" +
+	"\blogo_uri\x18\x11 \x01(\tH\x01R\alogoUri\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"policy_uri\x18\x12 \x01(\tH\x02R\tpolicyUri\x88\x01\x01\x12\x1c\n" +
+	"\atos_uri\x18\x13 \x01(\tH\x03R\x06tosUri\x88\x01\x01B\r\n" +
+	"\v_service_idB\v\n" +
+	"\t_logo_uriB\r\n" +
+	"\v_policy_uriB\n" +
+	"\n" +
+	"\b_tos_uri\"\xde\x03\n" +
 	"\x16ClientIdentityProvider\x120\n" +
 	"\x14identity_provider_id\x18\x01 \x01(\tR\x12identityProviderId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +

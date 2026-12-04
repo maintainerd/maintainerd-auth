@@ -67,6 +67,11 @@ CREATE TABLE IF NOT EXISTS clients (
     -- registration (DCR clients are reviewed separately, UIX-021).
     registered_via                      VARCHAR(16) NOT NULL DEFAULT 'console'
         CHECK (registered_via IN ('console', 'dcr')),
+    -- RFC 7591 §2 client metadata a DCR client registers about itself, shown
+    -- on the consent screen (UIX-109). https only, validated at registration.
+    logo_uri                            VARCHAR(2048),
+    policy_uri                          VARCHAR(2048),
+    tos_uri                             VARCHAR(2048),
 
     -- OAuth 2.0 core
     token_endpoint_auth_method   VARCHAR(30) NOT NULL DEFAULT 'client_secret_basic',

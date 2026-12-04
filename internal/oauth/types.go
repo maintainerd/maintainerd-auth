@@ -118,6 +118,10 @@ type OAuthConsentChallengeResponseDTO struct {
 	ClientURI     string `json:"client_uri,omitempty"`
 	PolicyURI     string `json:"policy_uri,omitempty"`
 	TOSURI        string `json:"tos_uri,omitempty"`
+	// The API (RFC 8707 resource) the grant is for: its identifier and the
+	// display name a person is shown. Empty when the request named none.
+	Audience     string `json:"audience,omitempty"`
+	AudienceName string `json:"audience_name,omitempty"`
 }
 
 // OAuthPendingRequestDTO describes a pending device or CIBA request to the
@@ -513,6 +517,10 @@ type OAuthClientRegistrationResponseDTO struct {
 	TokenEndpointAuthMethod  string   `json:"token_endpoint_auth_method"`
 	Scope                    string   `json:"scope,omitempty"`
 	IDTokenSignedResponseAlg string   `json:"id_token_signed_response_alg,omitempty"`
+	// RFC 7591 §2 display links, as registered (UIX-109).
+	LogoURI   string `json:"logo_uri,omitempty"`
+	PolicyURI string `json:"policy_uri,omitempty"`
+	TOSURI    string `json:"tos_uri,omitempty"`
 }
 
 // Backchannel Logout (OIDC Back-Channel Logout 1.0)

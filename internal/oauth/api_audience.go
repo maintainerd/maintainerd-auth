@@ -21,6 +21,8 @@ type API struct {
 	TenantID  int64     `gorm:"column:tenant_id"`
 	ServiceID int64     `gorm:"column:service_id"`
 	Name      string    `gorm:"column:name"`
+	// DisplayName is what a person is shown (the consent screen, UIX-109).
+	DisplayName string `gorm:"column:display_name"`
 	// Identifier is the API's externally-addressable name and is what an RFC 8707
 	// `resource` / RFC 8693 `audience` parameter names. It is unique across all
 	// tenants (migration 011, uq_apis_identifier; MTN-002).

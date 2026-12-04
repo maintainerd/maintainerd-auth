@@ -1488,6 +1488,43 @@ func TestOAuthAuthorizeService_GetConsentChallenge(t *testing.T) {
 		require.NoError(t, mock.ExpectationsWereMet(), "no tenant branding lookup")
 	})
 
+	// UIX-109: a DCR client's registered logo/policy/terms fill the consent
+	// screen, and the requested API is named by its display name.
+	t.Run("DCR metadata and the API display name", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		audience := "https://api.shop.example.com"
+		mock.ExpectQuery(`SELECT \* FROM "apis" WHERE \(tenant_id = \$1 AND identifier = \$2\) AND "apis"."deleted_at" IS NULL LIMIT \$3`).
+			WithArgs(int64(3), audience, 1).
+			WillReturnRows(sqlmock.NewRows([]string{"api_id", "name", "display_name"}).AddRow(int64(9), "orders", "Orders API"))
+		logo, policy, tos := "https://shop.example.com/logo.png", "https://shop.example.com/privacy", "https://shop.example.com/terms"
+		svc := newOAuthAuthorizeSvc(db,
+			&mockClientRepo{}, &mockClientURIRepo{}, &mockOAuthAuthCodeRepo{},
+			&mockOAuthConsentGrantRepo{},
+			&mockOAuthConsentChallRepo{
+				findChallengeByUUIDFn: func(_ uuid.UUID) (*OAuthConsentChallenge, error) {
+					return &OAuthConsentChallenge{
+						OAuthConsentChallengeUUID: challengeUUID,
+						UserID:                    1,
+						TenantID:                  3,
+						Audience:                  &audience,
+						ExpiresAt:                 time.Now().Add(5 * time.Minute),
+						Client:                    &Client{ClientUUID: clientUUID, TenantID: 3, DisplayName: "Shop", LogoURI: &logo, PolicyURI: &policy, TOSURI: &tos},
+					}, nil
+				},
+			},
+			&mockAuthEventService{},
+		)
+
+		result, err := svc.GetConsentChallenge(ctx, challengeUUID, 1)
+		require.NoError(t, err)
+		assert.Equal(t, logo, result.ClientLogoURL)
+		assert.Equal(t, policy, result.PolicyURI)
+		assert.Equal(t, tos, result.TOSURI)
+		assert.Equal(t, audience, result.Audience)
+		assert.Equal(t, "Orders API", result.AudienceName)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
 	t.Run("nil client", func(t *testing.T) {
 		db, _ := newMockDB(t)
 		svc := newOAuthAuthorizeSvc(db,

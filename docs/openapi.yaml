@@ -9547,7 +9547,7 @@ components:
         client_logo_url:
           type: string
           format: uri
-          description: Logo from the client's own branding; omitted when it has none (never the tenant's).
+          description: Logo from the client's own branding, else its RFC 7591 logo_uri; omitted when it has none (never the tenant's).
         client_uri:
           type: string
           format: uri
@@ -9555,11 +9555,17 @@ components:
         policy_uri:
           type: string
           format: uri
-          description: Privacy policy from the client's own branding.
+          description: Privacy policy from the client's own branding, else its RFC 7591 policy_uri.
         tos_uri:
           type: string
           format: uri
-          description: Terms of service from the client's own branding.
+          description: Terms of service from the client's own branding, else its RFC 7591 tos_uri.
+        audience:
+          type: string
+          description: Identifier of the API (RFC 8707 resource) the grant is for; omitted when none was requested.
+        audience_name:
+          type: string
+          description: That API's display name, shown to the user.
 
     OAuthConsentDecision:
       type: object
@@ -9822,12 +9828,18 @@ components:
         logo_uri:
           type: string
           format: uri
+          maxLength: 2048
+          description: https only, no userinfo; shown on the consent screen.
         policy_uri:
           type: string
           format: uri
+          maxLength: 2048
+          description: https only, no userinfo; shown on the consent screen.
         tos_uri:
           type: string
           format: uri
+          maxLength: 2048
+          description: https only, no userinfo; shown on the consent screen.
         contacts:
           type: array
           items:
@@ -9871,6 +9883,15 @@ components:
         id_token_signed_response_alg:
           type: string
           enum: [RS256, PS256]
+        logo_uri:
+          type: string
+          format: uri
+        policy_uri:
+          type: string
+          format: uri
+        tos_uri:
+          type: string
+          format: uri
 
     # ── Webhook Endpoints ─────────────────────────────────────
     WebhookEndpointCreateRequest:

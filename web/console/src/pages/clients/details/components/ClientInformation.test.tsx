@@ -28,6 +28,25 @@ describe("ClientInformation", () => {
     expect(screen.getByText(/\/oauth\/register\/dyn-123$/)).toBeInTheDocument()
   })
 
+  // UIX-109: the logo and legal links a self-registered app gave (RFC 7591 §2).
+  it("shows the registered logo and links, https only, opened safely", () => {
+    renderWithProviders(
+      <ClientInformation
+        client={makeClient({
+          registered_via: "dcr", identifier: "dyn-123", display_name: "Shop",
+          logo_uri: "https://shop.example/logo.png",
+          policy_uri: "https://shop.example/privacy",
+          tos_uri: "javascript:alert(1)",
+        })}
+      />,
+    )
+    expect(screen.getByRole("img", { name: "Shop logo" })).toHaveAttribute("src", "https://shop.example/logo.png")
+    const policy = screen.getByRole("link", { name: "https://shop.example/privacy" })
+    expect(policy).toHaveAttribute("rel", "noopener noreferrer")
+    expect(screen.getByText("Privacy policy")).toBeInTheDocument()
+    expect(screen.queryByText("Terms of service")).not.toBeInTheDocument()
+  })
+
   it("shows inherit labels when overrides are unset", () => {
     renderWithProviders(<ClientInformation client={makeClient()} />)
     expect(screen.getByText("Security & Sessions")).toBeInTheDocument()

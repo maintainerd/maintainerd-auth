@@ -109,6 +109,11 @@ type Client struct {
 	// RegisteredVia is "console" (an operator) or "dcr" (RFC 7591 dynamic
 	// registration). Set by the database default and the DCR path only.
 	RegisteredVia string `gorm:"column:registered_via;->"`
+	// RFC 7591 §2 logo, privacy policy and terms links a DCR client registered
+	// about itself (UIX-109). Written by the DCR path only.
+	LogoURI   *string `gorm:"column:logo_uri;->"`
+	PolicyURI *string `gorm:"column:policy_uri;->"`
+	TOSURI    *string `gorm:"column:tos_uri;->"`
 
 	// OAuth 2.0 core
 	TokenEndpointAuthMethod string         `gorm:"column:token_endpoint_auth_method;default:'client_secret_basic'"`

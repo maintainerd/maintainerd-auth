@@ -125,7 +125,11 @@ type Client struct {
 	RequireConsent           bool    `gorm:"column:require_consent"`
 	// RegisteredVia marks a dynamically registered client ("dcr"); the
 	// database defaults console-made clients to "console" (UIX-021).
-	RegisteredVia string         `gorm:"column:registered_via;default:console"`
+	RegisteredVia string `gorm:"column:registered_via;default:console"`
+	// RFC 7591 §2 metadata a DCR client registered about itself (UIX-109).
+	LogoURI       *string        `gorm:"column:logo_uri"`
+	PolicyURI     *string        `gorm:"column:policy_uri"`
+	TOSURI        *string        `gorm:"column:tos_uri"`
 	AllowedScopes pq.StringArray `gorm:"column:allowed_scopes;type:text[]"`
 	ClientURIs    *[]ClientURI   `gorm:"foreignKey:ClientID;references:ClientID"`
 	Tenant        *Tenant        `gorm:"foreignKey:TenantID;references:TenantID"`

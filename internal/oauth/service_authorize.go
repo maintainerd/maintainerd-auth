@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"errors"
@@ -701,6 +702,24 @@ func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challen
 		if c.BrandingID != nil && s.db != nil {
 			if b := branding.NewClientBrandingResolver(s.db).ResolveByID(*c.BrandingID, c.TenantID); b != nil {
 				dto.ClientLogoURL, dto.PolicyURI, dto.TOSURI = b.LogoURL, b.PrivacyPolicyURL, b.TermsOfServiceURL
+			}
+		}
+		// What a DCR client registered about itself fills what branding leaves
+		// empty (RFC 7591 §2; validated https at registration).
+		dto.ClientLogoURL = cmp.Or(dto.ClientLogoURL, ptrOrEmpty(c.LogoURI))
+		dto.PolicyURI = cmp.Or(dto.PolicyURI, ptrOrEmpty(c.PolicyURI))
+		dto.TOSURI = cmp.Or(dto.TOSURI, ptrOrEmpty(c.TOSURI))
+	}
+	// The API the grant is for, by its display name, so the user sees which
+	// resource the scopes apply to (UIX-109). The identifier was verified
+	// against client_apis when the challenge was made.
+	if challenge.Audience != nil && *challenge.Audience != "" {
+		dto.Audience = *challenge.Audience
+		if s.db != nil {
+			var api API
+			if err := s.db.WithContext(ctx).Where("tenant_id = ? AND identifier = ?", challenge.TenantID, dto.Audience).
+				Limit(1).Find(&api).Error; err == nil && api.APIID != 0 {
+				dto.AudienceName = cmp.Or(api.DisplayName, api.Name)
 			}
 		}
 	}

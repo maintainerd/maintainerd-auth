@@ -47,6 +47,12 @@ func TestOAuthClientRegistrationRequestDTO_Validate(t *testing.T) {
 		{"too many redirect_uris", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: make([]string, 11), IdentityProviderID: 1}, "redirect_uris"},
 		{"invalid auth method", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}, TokenEndpointAuthMethod: "private_key_jwt", IdentityProviderID: 1}, "token_endpoint_auth_method"},
 		{"scope too long", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}, Scope: strings.Repeat("x", 2000), IdentityProviderID: 1}, "scope"},
+		// UIX-109: display links are shown on the consent screen.
+		{"logo_uri plain http", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}, LogoURI: "http://x.com/logo.png", IdentityProviderID: 1}, "logo_uri must be an https URL"},
+		{"logo_uri script scheme", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}, LogoURI: "javascript:alert(1)", IdentityProviderID: 1}, "logo_uri"},
+		{"policy_uri with userinfo", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}, PolicyURI: "https://user:pw@x.com/p", IdentityProviderID: 1}, "policy_uri must be an https URL without credentials"},
+		{"policy_uri relative", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}, PolicyURI: "/privacy", IdentityProviderID: 1}, "policy_uri"},
+		{"tos_uri too long", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}, TOSURI: "https://x.com/" + strings.Repeat("a", 2040), IdentityProviderID: 1}, "tos_uri must be at most 2048 characters"},
 		{"missing identity_provider_id", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}}, "identity_provider_id"},
 		{"identity_provider_id zero", OAuthClientRegistrationRequestDTO{ClientName: "App", RedirectURIs: []string{"https://x.com"}, IdentityProviderID: 0}, "identity_provider_id"},
 	}

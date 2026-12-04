@@ -73,6 +73,10 @@ type ClientServiceDataResult struct {
 	BackchannelLogoutSessionRequired bool
 	DPoPRequired                     bool
 	RegisteredVia                    string
+	// RFC 7591 §2 display links a DCR client registered (UIX-109).
+	LogoURI   *string
+	PolicyURI *string
+	TOSURI    *string
 
 	// OAuth metadata as enforced by the runtime (real columns, not the config blob)
 	TokenEndpointAuthMethod string
@@ -1198,6 +1202,9 @@ func ToClientServiceDataResult(Client *Client) *ClientServiceDataResult {
 		BackchannelLogoutSessionRequired: Client.BackchannelLogoutSessionRequired,
 		DPoPRequired:                     Client.DPoPRequired,
 		RegisteredVia:                    Client.RegisteredVia,
+		LogoURI:                          Client.LogoURI,
+		PolicyURI:                        Client.PolicyURI,
+		TOSURI:                           Client.TOSURI,
 		RequirePKCE:                      Client.RequirePKCE,
 		RequiredACR:                      Client.RequiredACR,
 		SessionIdleTimeout:               Client.SessionIdleTimeout,

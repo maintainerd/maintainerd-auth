@@ -208,6 +208,10 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		TokenEndpointAuthMethod:  tokenEndpointAuthMethod,
 		AllowedScopes:            allowedScopes,
 		IDTokenSignedResponseAlg: idTokenAlg,
+		// Validated as https display links by the request DTO (UIX-109).
+		LogoURI:   ptr.PtrOrNil(req.LogoURI),
+		PolicyURI: ptr.PtrOrNil(req.PolicyURI),
+		TOSURI:    ptr.PtrOrNil(req.TOSURI),
 	}
 
 	// Confidential clients get a generated secret (hashed at rest, returned once).
@@ -321,6 +325,9 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		ResponseTypes:            responseTypes,
 		TokenEndpointAuthMethod:  tokenEndpointAuthMethod,
 		IDTokenSignedResponseAlg: ptrOrEmpty(idTokenAlg),
+		LogoURI:                  req.LogoURI,
+		PolicyURI:                req.PolicyURI,
+		TOSURI:                   req.TOSURI,
 	}
 	if clientSecret != "" {
 		resp.ClientSecret = clientSecret
@@ -372,6 +379,9 @@ func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string
 		ResponseTypes:            []string(client.ResponseTypes),
 		TokenEndpointAuthMethod:  client.TokenEndpointAuthMethod,
 		IDTokenSignedResponseAlg: ptrOrEmpty(client.IDTokenSignedResponseAlg),
+		LogoURI:                  ptrOrEmpty(client.LogoURI),
+		PolicyURI:                ptrOrEmpty(client.PolicyURI),
+		TOSURI:                   ptrOrEmpty(client.TOSURI),
 	}, nil
 }
 

@@ -125,7 +125,12 @@ export default function OAuthConsentPage() {
             )}
 
             <div className="space-y-2">
-              <p className="text-sm font-medium">This will allow {challenge.client_name} to:</p>
+              <p className="text-sm font-medium">
+                This will allow {challenge.client_name}
+                {challenge.audience && (
+                  <> to use <span title={challenge.audience}>{challenge.audience_name || challenge.audience}</span> and</>
+                )}{' '}to:
+              </p>
               <RequestedAccess scopes={challenge.scopes} />
             </div>
 

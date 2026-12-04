@@ -89,6 +89,10 @@ export type Client = {
   is_system: boolean
   /** "dcr" for an app that registered itself (RFC 7591), else "console". */
   registered_via?: "console" | "dcr"
+  /** Display links a self-registered app gave about itself (RFC 7591 §2). */
+  logo_uri?: string
+  policy_uri?: string
+  tos_uri?: string
   branding_id?: string | null
   allow_registration: boolean
   allow_magic_link: boolean
@@ -191,6 +195,10 @@ export interface ClientResponse {
   is_system: boolean
   /** "dcr" for an app that registered itself (RFC 7591), else "console". */
   registered_via?: "console" | "dcr"
+  /** Display links a self-registered app gave about itself (RFC 7591 §2). */
+  logo_uri?: string
+  policy_uri?: string
+  tos_uri?: string
   branding_id?: string | null
   allow_registration: boolean
   allow_magic_link: boolean

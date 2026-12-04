@@ -176,6 +176,9 @@ func TestDynamicClientRegistration_PersistsOnPostgres(t *testing.T) {
 			"response_types":             []string{"code"},
 			"token_endpoint_auth_method": "none",
 			"identity_provider_id":       admin.IdentityProvID,
+			"logo_uri":                   "https://dcr.external.test/logo.png",
+			"policy_uri":                 "https://dcr.external.test/privacy",
+			"tos_uri":                    "https://dcr.external.test/terms",
 		})
 		require.NoError(t, err)
 		require.Equal(t, http.StatusCreated, status, string(body))
@@ -199,7 +202,32 @@ func TestDynamicClientRegistration_PersistsOnPostgres(t *testing.T) {
 		assert.Equal(t, "dcr.external.test", row.Domain)
 		assert.True(t, row.RequireConsent)
 		assert.Equal(t, 1, row.Connections)
+
+		// UIX-109: the RFC 7591 display links are stored and read back.
+		status, body, err = harness.Do(http.MethodGet, env.Internal.URL+"/api/v1/oauth/register/"+reg.ClientID, session, nil)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, status, string(body))
+		var read struct {
+			LogoURI   string `json:"logo_uri"`
+			PolicyURI string `json:"policy_uri"`
+			TOSURI    string `json:"tos_uri"`
+		}
+		require.NoError(t, json.Unmarshal(unwrap(body), &read))
+		assert.Equal(t, "https://dcr.external.test/logo.png", read.LogoURI)
+		assert.Equal(t, "https://dcr.external.test/privacy", read.PolicyURI)
+		assert.Equal(t, "https://dcr.external.test/terms", read.TOSURI)
 	}
+
+	// A display link with credentials is refused before anything is written.
+	status, body, err := harness.Do(http.MethodPost, env.Internal.URL+"/api/v1/oauth/register", session, map[string]any{
+		"client_name":                "DCR bad logo",
+		"redirect_uris":              []string{"https://dcr.external.test/cb"},
+		"token_endpoint_auth_method": "none",
+		"identity_provider_id":       admin.IdentityProvID,
+		"logo_uri":                   "https://user:pw@dcr.external.test/logo.png",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadRequest, status, string(body))
 }
 
 type tokenSet struct {

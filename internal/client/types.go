@@ -91,6 +91,10 @@ type ClientResponseDTO struct {
 	DPoPRequired                     bool    `json:"dpop_required"`
 	// RegisteredVia is "console" or "dcr" (RFC 7591 dynamic registration).
 	RegisteredVia string `json:"registered_via"`
+	// RFC 7591 §2 display links a DCR client registered (UIX-109).
+	LogoURI   *string `json:"logo_uri,omitempty"`
+	PolicyURI *string `json:"policy_uri,omitempty"`
+	TOSURI    *string `json:"tos_uri,omitempty"`
 
 	// OAuth metadata as ENFORCED by the runtime. These live in real columns; the
 	// config blob is only mirrored into them on write, so reading the blob shows

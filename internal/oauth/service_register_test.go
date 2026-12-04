@@ -56,6 +56,20 @@ func (m *mockTenantRepo) Paginate(_ map[string]any, _, _ int, _ ...string) (*Pag
 	return nil, nil
 }
 
+// UIX-109: a registration read returns the display links the client registered.
+func TestOAuthRegisterService_Read_ReturnsDisplayLinks(t *testing.T) {
+	logo, policy, tos, id := "https://example.com/logo.png", "https://example.com/privacy", "https://example.com/terms", "abc"
+	svc := newOAuthRegisterSvc(nil, &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) {
+		return &Client{TenantID: 4, Identifier: &id, LogoURI: &logo, PolicyURI: &policy, TOSURI: &tos}, nil
+	}}, &mockClientURIRepo{}, &mockTenantRepo{}, &mockAuthEventService{})
+
+	result, oerr := svc.Read(context.Background(), id, 4)
+	require.Nil(t, oerr)
+	assert.Equal(t, logo, result.LogoURI)
+	assert.Equal(t, policy, result.PolicyURI)
+	assert.Equal(t, tos, result.TOSURI)
+}
+
 // ── TestOAuthRegisterService_Register ───────────────────────────────────────
 
 func TestOAuthRegisterService_Register(t *testing.T) {
@@ -144,6 +158,31 @@ func TestOAuthRegisterService_Register(t *testing.T) {
 		}, 1)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client_metadata", oerr.Code)
+	})
+
+	t.Run("logo_uri, policy_uri and tos_uri are stored and echoed (UIX-109)", func(t *testing.T) {
+		var stored *Client
+		svc := newOAuthRegisterSvc(registerTxDB(t),
+			&mockClientRepo{createFn: func(c *Client) (*Client, error) { c.ClientID = 10; stored = c; return c, nil }},
+			&mockClientURIRepo{}, &mockTenantRepo{}, &mockAuthEventService{})
+
+		result, oerr := svc.Register(ctx, OAuthClientRegistrationRequestDTO{
+			RedirectURIs:            []string{"https://example.com/callback"},
+			TokenEndpointAuthMethod: "none",
+			LogoURI:                 "https://example.com/logo.png",
+			PolicyURI:               "https://example.com/privacy",
+			TOSURI:                  "https://example.com/terms",
+		}, 1)
+		require.Nil(t, oerr)
+		assert.Equal(t, "https://example.com/logo.png", result.LogoURI)
+		assert.Equal(t, "https://example.com/privacy", result.PolicyURI)
+		assert.Equal(t, "https://example.com/terms", result.TOSURI)
+		require.NotNil(t, stored.LogoURI)
+		require.NotNil(t, stored.PolicyURI)
+		require.NotNil(t, stored.TOSURI)
+		assert.Equal(t, "https://example.com/logo.png", *stored.LogoURI)
+		assert.Equal(t, "https://example.com/privacy", *stored.PolicyURI)
+		assert.Equal(t, "https://example.com/terms", *stored.TOSURI)
 	})
 
 	t.Run("success with client secret", func(t *testing.T) {

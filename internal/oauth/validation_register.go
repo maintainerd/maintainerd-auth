@@ -1,6 +1,10 @@
 package oauth
 
 import (
+	"errors"
+	"net/url"
+	"strings"
+
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
@@ -39,9 +43,32 @@ func (r *OAuthClientRegistrationRequestDTO) Validate() error {
 		validation.Field(&r.Scope,
 			validation.Length(0, 1024).Error("scope must not exceed 1024 characters"),
 		),
+		validation.Field(&r.LogoURI, validation.By(clientDisplayURI("logo_uri"))),
+		validation.Field(&r.PolicyURI, validation.By(clientDisplayURI("policy_uri"))),
+		validation.Field(&r.TOSURI, validation.By(clientDisplayURI("tos_uri"))),
 		validation.Field(&r.IdentityProviderID,
 			validation.Required.Error("identity_provider_id is required"),
 			validation.Min(int64(1)).Error("identity_provider_id must be a positive integer"),
 		),
 	)
+}
+
+// clientDisplayURI checks an RFC 7591 §2 display link (logo_uri, policy_uri,
+// tos_uri): optional, but when set an absolute https URL of at most 2048
+// characters (the column) with no userinfo, since the consent screen shows it.
+func clientDisplayURI(field string) validation.RuleFunc {
+	return func(value any) error {
+		raw, _ := value.(string)
+		if raw == "" {
+			return nil
+		}
+		if len(raw) > 2048 {
+			return errors.New(field + " must be at most 2048 characters")
+		}
+		u, err := url.Parse(raw)
+		if err != nil || !strings.EqualFold(u.Scheme, "https") || u.Host == "" || u.User != nil {
+			return errors.New(field + " must be an https URL without credentials")
+		}
+		return nil
+	}
 }

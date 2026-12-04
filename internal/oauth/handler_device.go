@@ -87,6 +87,28 @@ func (h *OAuthDeviceHandler) VerifyUserCode(w http.ResponseWriter, r *http.Reque
 	resp.Success(w, nil, "device authorized")
 }
 
+// DescribeUserCode handles GET /oauth/device/lookup?user_code= : what the
+// pending code would authorize, shown before Approve (UIX-108).
+func (h *OAuthDeviceHandler) DescribeUserCode(w http.ResponseWriter, r *http.Request) {
+	auth := middleware.AuthFromRequest(r)
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
+		resp.Error(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	req := OAuthDeviceVerifyRequestDTO{UserCode: r.URL.Query().Get("user_code")}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
+	pending, oerr := h.deviceService.DescribeUserCode(r.Context(), req, tenant.TenantID)
+	if oerr != nil {
+		oerr.WriteJSON(w)
+		return
+	}
+	resp.Success(w, pending, "pending device request")
+}
+
 // ExchangeDeviceToken handles POST /oauth/token with grant_type=urn:ietf:params:oauth:grant-type:device_code.
 func (h *OAuthDeviceHandler) ExchangeDeviceToken(w http.ResponseWriter, r *http.Request) {
 	req := OAuthDeviceTokenRequestDTO{

@@ -25,6 +25,7 @@ import { safeAuthorizeContinuation } from '@/utils/oauthRedirect'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useFlowLink } from '@/utils/flowContext'
+import { errorCopy as copyFor } from '@/services/api/errors'
 
 export default function OAuthCallbackPage() {
   const [searchParams] = useSearchParams()
@@ -48,11 +49,13 @@ export default function OAuthCallbackPage() {
       const state = searchParams.get('state')
 
       // The provider can also report failure on the redirect rather than in the
-      // exchange — surface its reason instead of a generic message.
+      // exchange. Its code maps to our own copy; the free-text
+      // error_description from the URL is not rendered in the branded card
+      // (content spoofing, UIX-108).
       const providerError = searchParams.get('error')
       if (providerError) {
         clearPendingOAuthFlow()
-        setError(searchParams.get('error_description') || 'The identity provider declined the sign-in request.')
+        setError(copyFor(providerError) ?? 'The identity provider declined the sign-in request.')
         return
       }
 

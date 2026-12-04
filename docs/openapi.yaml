@@ -5915,6 +5915,27 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+  /oauth/ciba/lookup:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [OAuth 2.0]
+      summary: Describe a pending CIBA request (hosted login)
+      operationId: oauthOAuthCIBADescribeRequest
+      description: >-
+        What the signed-in user is asked to approve, with the binding message from the server record (never from the URL). Hosted-login session only; answered only to the user the request names.
+      parameters:
+        - name: auth_req_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '2XX':
+          description: 'Success: client_name, client_id, scopes, binding_message (CIBA), expires_at'
+        default:
+          description: Error envelope (see the error schemas)
   /oauth/ciba/deny:
     servers:
       - url: http://localhost:8081/api/v1
@@ -5966,6 +5987,27 @@ paths:
       responses:
         '2XX':
           description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /oauth/device/lookup:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    get:
+      tags: [OAuth 2.0]
+      summary: Describe a pending device code (hosted login)
+      operationId: oauthOAuthDeviceDescribeUserCode
+      description: >-
+        What a pending user_code would authorize (client and scopes, RFC 8628 §5.4), shown before Approve. Hosted-login session only; scoped to the caller's tenant.
+      parameters:
+        - name: user_code
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '2XX':
+          description: 'Success: client_name, client_id, scopes, binding_message (CIBA), expires_at'
         default:
           description: Error envelope (see the error schemas)
   /oauth/logout/backchannel:

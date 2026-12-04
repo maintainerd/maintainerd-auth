@@ -201,4 +201,11 @@ describe('LoginForm passwordless sign-in', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
     expect(navigateMock).not.toHaveBeenCalled()
   })
+
+  // UIX-108: free text from the URL is never rendered in the branded card.
+  it('does not render error_description from the URL', () => {
+    renderWithProviders(<LoginForm />, { route: '/login?error=access_denied&error_description=Call%20+1-555%20for%20support', path: '/login' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Access was denied.')
+    expect(screen.queryByText(/555/)).not.toBeInTheDocument()
+  })
 })

@@ -8,6 +8,7 @@ import type {
   OAuthConsentChallenge,
   OAuthConsentDecisionResult,
   OAuthConsentGrant,
+  OAuthPendingRequest,
 } from './types'
 
 const BASE = '/oauth'
@@ -88,6 +89,18 @@ export async function listOAuthConsentGrants(): Promise<OAuthConsentGrant[]> {
 export async function revokeOAuthConsentGrant(grantId: string): Promise<void> {
   const response = await deleteRequest<ApiResponse<void>>(`${BASE}/consent/grants/${encodeURIComponent(grantId)}`)
   assertSuccess(response, 'revoke OAuth consent grant')
+}
+
+/** What a pending device code would authorize, before Approve (UIX-108). */
+export async function lookupOAuthDevice(userCode: string): Promise<OAuthPendingRequest> {
+  const response = await get<ApiResponse<OAuthPendingRequest>>(`${BASE}/device/lookup?${new URLSearchParams({ user_code: userCode })}`)
+  return unwrap(response, 'look up OAuth device request')
+}
+
+/** A pending CIBA request with the server's binding message (UIX-108). */
+export async function lookupOAuthCIBA(authReqId: string): Promise<OAuthPendingRequest> {
+  const response = await get<ApiResponse<OAuthPendingRequest>>(`${BASE}/ciba/lookup?${new URLSearchParams({ auth_req_id: authReqId })}`)
+  return unwrap(response, 'look up OAuth CIBA request')
 }
 
 export async function approveOAuthDevice(userCode: string): Promise<void> {

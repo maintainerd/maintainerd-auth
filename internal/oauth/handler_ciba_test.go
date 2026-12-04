@@ -17,6 +17,14 @@ type mockOAuthCIBAService struct {
 	exchangeTokenFn func(context.Context, OAuthCIBATokenRequestDTO, OAuthClientCredentials) (*OAuthTokenResponseDTO, *apperror.OAuthError)
 	approveFn       func(context.Context, string, int64, int64) *apperror.OAuthError
 	denyFn          func(context.Context, string, int64, int64) *apperror.OAuthError
+	describeFn      func(context.Context, string, int64, int64) (*OAuthPendingRequestDTO, *apperror.OAuthError)
+}
+
+func (m *mockOAuthCIBAService) DescribeRequest(ctx context.Context, authReqID string, userID, tenantID int64) (*OAuthPendingRequestDTO, *apperror.OAuthError) {
+	if m.describeFn != nil {
+		return m.describeFn(ctx, authReqID, userID, tenantID)
+	}
+	return &OAuthPendingRequestDTO{}, nil
 }
 
 func (m *mockOAuthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO, creds OAuthClientCredentials) (*OAuthCIBAResponseDTO, *apperror.OAuthError) {

@@ -1,6 +1,8 @@
 package oauth
 
 import (
+	"time"
+
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 )
 
@@ -109,6 +111,33 @@ type OAuthConsentChallengeResponseDTO struct {
 	Scopes      []string `json:"scopes"`
 	RedirectURI string   `json:"redirect_uri"`
 	ExpiresAt   int64    `json:"expires_at"`
+}
+
+// OAuthPendingRequestDTO describes a pending device or CIBA request to the
+// signed-in user BEFORE they approve it: which application, which permissions,
+// and (CIBA) the binding message from the server's own record. RFC 8628 §5.4
+// and CIBA §7.1 (UIX-108).
+type OAuthPendingRequestDTO struct {
+	ClientName     string   `json:"client_name"`
+	ClientID       string   `json:"client_id"`
+	Scopes         []string `json:"scopes"`
+	BindingMessage string   `json:"binding_message,omitempty"`
+	ExpiresAt      int64    `json:"expires_at"`
+}
+
+func pendingRequestDTO(client *Client, scopes []string, bindingMessage *string, expiresAt time.Time) *OAuthPendingRequestDTO {
+	dto := &OAuthPendingRequestDTO{Scopes: scopes, ExpiresAt: expiresAt.Unix()}
+	if dto.Scopes == nil {
+		dto.Scopes = []string{}
+	}
+	if client != nil {
+		dto.ClientName = client.DisplayName
+		dto.ClientID = ptrOrEmpty(client.Identifier)
+	}
+	if bindingMessage != nil {
+		dto.BindingMessage = *bindingMessage
+	}
+	return dto
 }
 
 // OAuthConsentDecisionDTO captures the user's decision (approve or deny).

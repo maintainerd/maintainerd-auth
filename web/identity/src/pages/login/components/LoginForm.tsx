@@ -29,6 +29,7 @@ import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import ProviderIcon from '@/components/icon/ProviderIcon'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useCooldown } from '@/hooks/useCooldown'
+import { errorCopy } from '@/services/api/errors'
 
 type OAuthAuthorizeTarget = {
   pathname: string
@@ -98,7 +99,9 @@ const LoginForm = () => {
   // "silently bounced back to login" into an actionable message — e.g. "user
   // not found and JIT provisioning is disabled for this provider".
   const brokerError = searchParams.get('error')
-  const brokerErrorDescription = searchParams.get('error_description')
+  // error_description is NOT rendered: it is free text from the URL, and inside
+  // the tenant's branded card it is a content-spoofing vector. The code maps to
+  // our own copy (UIX-108).
   const oauthAuthorizeTarget = useMemo(() => oauthAuthorizeTargetFromLoginParams(searchParams), [searchParams])
   // Account-link continuation: this sign-in exists to prove ownership of the
   // EXISTING account before its identity is linked to a federated one. Only the
@@ -410,7 +413,7 @@ const LoginForm = () => {
             className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span>{brokerErrorDescription || 'Sign-in with the identity provider could not be completed.'}</span>
+            <span>{errorCopy(brokerError) ?? 'Sign-in with the identity provider could not be completed.'}</span>
           </div>
         )}
 

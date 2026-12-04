@@ -113,6 +113,28 @@ func (h *OAuthCIBAHandler) ApproveRequest(w http.ResponseWriter, r *http.Request
 	resp.Success(w, nil, "request approved")
 }
 
+// DescribeRequest handles GET /oauth/ciba/lookup?auth_req_id= : the pending
+// request and its server-side binding message, shown before Approve (UIX-108).
+func (h *OAuthCIBAHandler) DescribeRequest(w http.ResponseWriter, r *http.Request) {
+	auth := middleware.AuthFromRequest(r)
+	tenant := tenancy.FromContext(r.Context())
+	if auth.User == nil || tenant == nil {
+		resp.Error(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	authReqID := r.URL.Query().Get("auth_req_id")
+	if authReqID == "" {
+		resp.Error(w, http.StatusBadRequest, "auth_req_id is required")
+		return
+	}
+	pending, oerr := h.cibaService.DescribeRequest(r.Context(), authReqID, auth.User.UserID, tenant.TenantID)
+	if oerr != nil {
+		oerr.WriteJSON(w)
+		return
+	}
+	resp.Success(w, pending, "pending authentication request")
+}
+
 // DenyRequest handles POST /oauth/ciba/deny (authenticated user denies).
 func (h *OAuthCIBAHandler) DenyRequest(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)

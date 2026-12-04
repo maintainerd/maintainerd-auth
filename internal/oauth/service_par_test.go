@@ -11,6 +11,7 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -616,6 +617,17 @@ func TestOAuthPARService_ConsumeRequestURI_MarkUsedError(t *testing.T) {
 		_, oerr := svc.ConsumeRequestURI(ctx, "urn:ietf:params:oauth:request-uri:abc")
 		require.NotNil(t, oerr)
 		assert.Equal(t, "server_error", oerr.Code)
+	})
+
+	// TST-012 case 6: losing the MarkUsed race to a concurrent use is a replay,
+	// answered as invalid_request like a sequential one, not a server error.
+	t.Run("markUsed conflict is a replay", func(t *testing.T) {
+		svc.parRepo.(*mockOAuthPARRepo).markUsedFn = func(int64) error { return apperror.NewConflict("PAR request already used") }
+		req, oerr := svc.ConsumeRequestURI(ctx, "urn:ietf:params:oauth:request-uri:abc")
+		require.NotNil(t, oerr)
+		assert.Nil(t, req)
+		assert.Equal(t, "invalid_request", oerr.Code)
+		assert.Equal(t, "request_uri not found or already used", oerr.Description)
 	})
 }
 

@@ -220,6 +220,13 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 
 	// Mark as used before returning to prevent replay.
 	if err := s.parRepo.MarkUsed(ctx, parReq.OAuthPARRequestID); err != nil {
+		// Lost the race to a concurrent use of the same request_uri: a replay,
+		// answered like the sequential one, not a server fault (TST-012).
+		var conflict *apperror.ConflictError
+		if errors.As(err, &conflict) {
+			span.SetStatus(codes.Error, "par already used")
+			return nil, apperror.NewOAuthInvalidRequest("request_uri not found or already used")
+		}
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "par mark-used failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")

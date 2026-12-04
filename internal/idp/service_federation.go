@@ -686,7 +686,7 @@ func identityToDTO(ui *UserIdentity) *IdentityDTO {
 // idpHTTPClient (http_client.go) so external probes cannot reach local
 // network resources.
 func (s *federationService) TestConnection(_ context.Context, req TestConnectionRequestDTO) (*TestConnectionResultDTO, error) {
-	client := idpHTTPClient()
+	client := idpHTTPClientFactory()
 	result := &TestConnectionResultDTO{Success: true}
 
 	addCheck := func(step, url string, ok bool, err error) {
@@ -722,7 +722,9 @@ func (s *federationService) TestConnection(_ context.Context, req TestConnection
 		UserinfoEndpoint      string `json:"userinfo_endpoint"`
 		JWKSURI               string `json:"jwks_uri"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&metadata); err != nil {
+	// Both documents are capped like every other upstream read: a hostile
+	// discovery or JWKS host must not stream an unbounded body into memory.
+	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, maxUpstreamResponseBytes)).Decode(&metadata); err != nil {
 		addCheck("Parse discovery JSON", wellKnownURL, false,
 			fmt.Errorf("JSON decode: %w", err))
 		return result, nil
@@ -750,7 +752,7 @@ func (s *federationService) TestConnection(_ context.Context, req TestConnection
 	}
 
 	var jwks json.RawMessage
-	if err := json.NewDecoder(jwksResp.Body).Decode(&jwks); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(nil, jwksResp.Body, maxUpstreamResponseBytes)).Decode(&jwks); err != nil {
 		addCheck("JWKS probe", metadata.JWKSURI, false,
 			fmt.Errorf("JSON decode: %w", err))
 		return result, nil

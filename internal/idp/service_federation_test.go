@@ -2129,3 +2129,53 @@ func boolClaim(claims map[string]interface{}, key string) bool {
 	v, _ := boolClaimPresent(claims, key)
 	return v
 }
+
+// TestConnection reads the discovery and JWKS documents under the same 1 MiB
+// cap as every other upstream read: an oversized body is refused, not decoded.
+func TestFederationService_TestConnection_CapsBodies(t *testing.T) {
+	pad := `,"pad":"` + string(bytes.Repeat([]byte("a"), maxUpstreamResponseBytes+1)) + `"}`
+	var bigDiscovery, bigJWKS bool
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			doc := `{"jwks_uri":"` + srv.URL + `/jwks"`
+			if bigDiscovery {
+				_, _ = io.WriteString(w, doc+pad)
+				return
+			}
+			_, _ = io.WriteString(w, doc+"}")
+		case "/jwks":
+			if bigJWKS {
+				_, _ = io.WriteString(w, `{"keys":[]`+pad)
+				return
+			}
+			_, _ = io.WriteString(w, `{"keys":[]}`)
+		}
+	}))
+	defer srv.Close()
+	orig := idpHTTPClientFactory
+	idpHTTPClientFactory = srv.Client
+	t.Cleanup(func() { idpHTTPClientFactory = orig })
+
+	run := func() *TestConnectionResultDTO {
+		res, err := (&federationService{}).TestConnection(context.Background(), TestConnectionRequestDTO{DiscoveryURL: srv.URL})
+		require.NoError(t, err)
+		return res
+	}
+	require.True(t, run().Success, "documents under the cap pass")
+
+	bigDiscovery = true
+	res := run()
+	assert.False(t, res.Success)
+	last := res.Checks[len(res.Checks)-1]
+	assert.Equal(t, "Parse discovery JSON", last.Step)
+	assert.Contains(t, last.Error, "too large")
+
+	bigDiscovery, bigJWKS = false, true
+	res = run()
+	assert.False(t, res.Success)
+	last = res.Checks[len(res.Checks)-1]
+	assert.Equal(t, "JWKS probe", last.Step)
+	assert.Contains(t, last.Error, "too large")
+}

@@ -253,7 +253,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	oauthUserIdentityRepo := newOAuthUserIdentityRepo(db)
 	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, appCache)
 	tenantUOW := tenant.NewGormUnitOfWork(db, r.tenantRepo, r.tenantMemberRepo, tenantCascadeModels())
-	middleware.SetSessionValidator(sessionSvc)
 
 	// Let CORS honour the `cors_origin_uri` entries operators register against
 	// their OAuth clients. Without this a third-party SPA on its own domain

@@ -350,6 +350,7 @@ func TestExternalClientRoundTrip_TokenThenUserInfo(t *testing.T) {
 		verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 	)
 	db, mock := newMockDB(t)
+	sessionUUID := uuid.New()
 
 	var stored *OAuthRefreshToken
 	svc := newOAuthTokenSvc(db, &mockClientRepo{},
@@ -362,6 +363,9 @@ func TestExternalClientRoundTrip_TokenThenUserInfo(t *testing.T) {
 				CodeChallengeMethod: "S256",
 				Audience:            ptr.Ptr(api),
 				ExpiresAt:           time.Now().Add(time.Minute),
+				// Codes are authorized from a browser session, and the token
+				// carries it; UserContextMiddleware refuses a user token without one.
+				UserSessionUUID: &sessionUUID,
 			}, nil
 		}},
 		&mockOAuthRefreshTokenRepo{

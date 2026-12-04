@@ -34,7 +34,7 @@ import (
 // buildInternalRouter constructs the chi router for the internal API (port 8080, VPN access only).
 func buildInternalRouter(h *handlers, application *Application) http.Handler {
 	r := chi.NewRouter()
-	userProvider := newMiddlewareUserContextProvider(application.UserService)
+	userProvider := newMiddlewareUserContextProvider(application.UserService, application.SessionService)
 	// Every management route gets the platform's per-tenant ceiling first, then
 	// the tenant's own (editable) limiter, which can only be stricter (MTN-019).
 	tenantRateLimit := securityMiddleware.OptionalMiddleware(
@@ -192,7 +192,7 @@ func buildManagementRouter(application *Application) http.Handler {
 // buildPublicRouter constructs the chi router for the public API (port 8081, public internet).
 func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	r := chi.NewRouter()
-	userProvider := newMiddlewareUserContextProvider(application.UserService)
+	userProvider := newMiddlewareUserContextProvider(application.UserService, application.SessionService)
 	tenantRateLimit := securityMiddleware.TenantRequestRateLimitMiddleware(
 		application.RedisClient,
 		application.TenantSettingService,

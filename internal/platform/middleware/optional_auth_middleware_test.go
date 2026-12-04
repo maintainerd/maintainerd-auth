@@ -16,10 +16,12 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 	initTestJWTKeys(t)
 
 	userUUID := uuid.New()
-	// A hosted login session token: aud is the client it was minted for.
-	validToken, err := jwt.GenerateAccessToken(
+	// A hosted login session token: aud is the client it was minted for, and it
+	// carries the session it was minted from.
+	validToken, err := jwt.GenerateAccessTokenWithOptions(
 		userUUID.String(), "openid", "https://auth.example.com",
 		"my-client", "my-client", "provider-1",
+		&jwt.AccessTokenOptions{SessionID: uuid.NewString()},
 	)
 	require.NoError(t, err)
 	// OAU-001: tokens that are not the user's hosted login session.
@@ -27,7 +29,7 @@ func TestOptionalUserContextMiddleware(t *testing.T) {
 		tok, err := jwt.GenerateAccessTokenWithOptions(
 			userUUID.String(), "openid", "https://auth.example.com",
 			clientID, clientID, "provider-1",
-			&jwt.AccessTokenOptions{ExtraClaims: map[string]any{OAuthIssuedClaim: true}},
+			&jwt.AccessTokenOptions{SessionID: uuid.NewString(), ExtraClaims: map[string]any{OAuthIssuedClaim: true}},
 		)
 		require.NoError(t, err)
 		return tok

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
@@ -26,6 +27,10 @@ func (hostedSessionUserProvider) FindBySubAndClientID(_ context.Context, _, _ st
 		User:   &authctx.AuthUser{UserID: 7, Status: "active"},
 		Tenant: &authctx.AuthTenant{TenantID: 1},
 	}, nil
+}
+
+func (hostedSessionUserProvider) ValidateAndTouch(context.Context, uuid.UUID, int64) error {
+	return nil
 }
 
 type hostedSessionFirstParty map[string]bool
@@ -47,9 +52,12 @@ func TestOAuthPublicRoute_ClientTokenIsNotAnInteractiveSession(t *testing.T) {
 		return tok
 	}
 	// Minted through the same options every OAuth token endpoint uses.
-	thirdPartyToken := mint("third-party-app", oauthAccessTokenOptions(nil, &Client{}, nil))
-	// The hosted login flows mint for the client the user signs in to, unmarked.
-	hostedSessionToken := mint("third-party-app", &jwt.AccessTokenOptions{})
+	thirdPartyOpts := oauthAccessTokenOptions(nil, &Client{}, nil)
+	thirdPartyOpts.SessionID = uuid.NewString()
+	thirdPartyToken := mint("third-party-app", thirdPartyOpts)
+	// The hosted login flows mint for the client the user signs in to, unmarked,
+	// bound to the browser session.
+	hostedSessionToken := mint("third-party-app", &jwt.AccessTokenOptions{SessionID: uuid.NewString()})
 
 	var authorizeCalls, consentCalls int
 	authzSvc := &mockOAuthAuthorizeService{

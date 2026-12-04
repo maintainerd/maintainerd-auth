@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -10,6 +11,24 @@ import (
 )
 
 func strptr(s string) *string { return &s }
+
+type stubSessionValidator struct{ calls int }
+
+func (s *stubSessionValidator) ValidateAndTouch(context.Context, uuid.UUID, int64) error {
+	s.calls++
+	return nil
+}
+
+// ARC-003: the session validator is a constructor argument of the provider
+// every REST route resolves its user through, and a provider built without one
+// refuses session-bound requests instead of skipping the check.
+func TestMiddlewareUserContextProvider_SessionValidation(t *testing.T) {
+	sessions := &stubSessionValidator{}
+	require.NoError(t, newMiddlewareUserContextProvider(nil, sessions).ValidateAndTouch(context.Background(), uuid.New(), 1))
+	assert.Equal(t, 1, sessions.calls)
+
+	assert.Error(t, newMiddlewareUserContextProvider(nil, nil).ValidateAndTouch(context.Background(), uuid.New(), 1))
+}
 
 func TestToUserContext(t *testing.T) {
 	tenantUUID := uuid.New()

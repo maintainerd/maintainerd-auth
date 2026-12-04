@@ -465,7 +465,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		}
 
 		// Mark the system tenant as active — admin + owner now exist.
-		defaultTenant.Status = "active"
+		defaultTenant.Status = shared.StatusActive
 		if _, err := txTenantRepo.CreateOrUpdate(defaultTenant); err != nil {
 			return err
 		}
@@ -652,7 +652,7 @@ func (s *setupService) CompleteSetup(ctx context.Context) (*CompleteSetupRespons
 	if systemTenant == nil {
 		return nil, apperror.NewValidation("system tenant not found")
 	}
-	systemTenant.Status = "active"
+	systemTenant.Status = shared.StatusActive
 	if _, err := s.tenantRepo.CreateOrUpdate(systemTenant); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "complete setup failed")

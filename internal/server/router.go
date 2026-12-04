@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
 	"time"
 
@@ -413,7 +414,7 @@ func (a *ipRestrictionAdapter) GetActiveIPRestrictions(ctx context.Context, tena
 	if a.repo == nil {
 		return nil, nil
 	}
-	rules, err := a.repo.FindByTenantIDAndStatus(tenantID, "active")
+	rules, err := a.repo.FindByTenantIDAndStatus(tenantID, shared.StatusActive)
 	if err != nil {
 		return nil, err
 	}

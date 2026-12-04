@@ -1,6 +1,10 @@
 package secpolicy
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
+)
 
 // RegistrationPolicy is the effective registration configuration for a tenant,
 // resolved from registration_config with secure defaults applied.
@@ -94,9 +98,9 @@ func (p *RegistrationPolicy) activatesWithoutEmailConfirmation() bool {
 
 func (p *RegistrationPolicy) InitialUserStatus(email string) string {
 	if p == nil || p.activatesWithoutEmailConfirmation() || strings.TrimSpace(email) == "" {
-		return "active"
+		return shared.StatusActive
 	}
-	return "pending"
+	return shared.StatusPending
 }
 
 // EmailDomainAllowed validates an email address against the allow/block lists.

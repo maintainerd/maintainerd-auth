@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"log/slog"
 	"math/rand/v2" // nosemgrep
 	"net/http"
@@ -443,7 +444,7 @@ func (a *deliveryRetrierAdapter) FindPendingRetries() ([]event.DeliveryRetryReco
 			continue
 		}
 		// Skip endpoints that are no longer active (e.g. quarantined/disabled).
-		if ep.Status != "active" {
+		if ep.Status != shared.StatusActive {
 			continue
 		}
 		records = append(records, event.DeliveryRetryRecord{

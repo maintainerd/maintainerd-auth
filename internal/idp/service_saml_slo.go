@@ -50,7 +50,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 
@@ -253,7 +253,7 @@ func (s *federationService) HandleSAMLSingleLogout(ctx context.Context, r *http.
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 

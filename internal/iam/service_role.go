@@ -581,7 +581,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		}
 		// The default role is the auto-assigned registration role — deactivating
 		// it would break new-user onboarding for the tenant.
-		if role.IsDefault && status != "active" {
+		if role.IsDefault && status != shared.StatusActive {
 			return apperror.NewValidation("default role cannot be deactivated")
 		}
 

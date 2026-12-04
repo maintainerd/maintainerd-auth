@@ -46,15 +46,26 @@ func captchaMinScore() float64 {
 	return score
 }
 
-// VerifyCaptcha validates the browser-provided CAPTCHA response when a provider
-// secret is configured. Without CAPTCHA_SECRET it fails open so local dev and
-// tests do not require an external provider.
-func VerifyCaptcha(ctx context.Context, responseToken, remoteIP string) error {
+// captchaSecret is the one source of the CAPTCHA provider secret: the value
+// config.Init loaded through SECRET_PROVIDER, or the environment for code that
+// ran without Init (tests, tools).
+func captchaSecret() string {
 	secret := os.Getenv("CAPTCHA_SECRET")
 	if config.SecretsLoaded {
 		secret = config.CaptchaSecret // loaded through SECRET_PROVIDER at startup
 	}
-	secret = strings.TrimSpace(secret)
+	return strings.TrimSpace(secret)
+}
+
+// CaptchaConfigured reports whether a CAPTCHA provider secret is configured,
+// from the same source VerifyCaptcha uses.
+func CaptchaConfigured() bool { return captchaSecret() != "" }
+
+// VerifyCaptcha validates the browser-provided CAPTCHA response when a provider
+// secret is configured. Without CAPTCHA_SECRET it fails open so local dev and
+// tests do not require an external provider.
+func VerifyCaptcha(ctx context.Context, responseToken, remoteIP string) error {
+	secret := captchaSecret()
 	if secret == "" {
 		return nil
 	}

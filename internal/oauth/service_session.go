@@ -316,7 +316,7 @@ func (s *oauthSessionService) validateClientPostLogoutRedirect(clientID string, 
 	var client Client
 	err := s.db.
 		Preload("ClientURIs").
-		Where("identifier = ? AND status = ?", clientID, "active").
+		Where("identifier = ? AND status = ?", clientID, shared.StatusActive).
 		First(&client).Error
 	if err != nil || client.ClientURIs == nil {
 		return false

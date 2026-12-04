@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
 	"net/url"
 	"strings"
@@ -50,7 +51,7 @@ func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiate
 	if err != nil || idp == nil {
 		return nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("identity provider is not active")
 	}
 	if in.CodeChallenge == "" {
@@ -183,7 +184,7 @@ func (s *federationService) validateSAMLResponse(ctx context.Context, r *http.Re
 	if err != nil || idp == nil {
 		return nil, nil, nil, apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return nil, nil, nil, apperror.NewValidation("identity provider is not active")
 	}
 
@@ -362,7 +363,7 @@ func (s *federationService) BrokerSAMLRequestURL(ctx context.Context, providerId
 	if err != nil || idp == nil {
 		return "", apperror.NewNotFound("identity provider not found")
 	}
-	if idp.Status != "active" {
+	if idp.Status != shared.StatusActive {
 		return "", apperror.NewValidation("identity provider is not active")
 	}
 	cfg, err := parseSAMLConfig(idp)

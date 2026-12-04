@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"log/slog"
+	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -152,11 +153,12 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		redisClient,
 	)
 
-	// RabbitMQ broker publisher. Reads RABBITMQ_URL from the environment.
+	// RabbitMQ broker publisher. RABBITMQ_URL is read once by config.Init
+	// through the secret provider.
 	// When the variable is absent the publisher is disabled (a no-op) and
 	// activates the moment RABBITMQ_URL is set — matching the "disables
 	// cleanly when RabbitMQ config is absent" contract.
-	amqpCfg := event.NewAMQPConfigFromEnv()
+	amqpCfg := event.NewAMQPConfig(config.RabbitMQURL)
 	amqpPublish, amqpClose, amqpErr := event.ConnectAMQP(ctx, amqpCfg)
 	if amqpErr != nil {
 		return nil, fmt.Errorf("init services: amqp: %w", amqpErr)
@@ -342,7 +344,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		userSettingService:       user.NewUserSettingService(db, r.userSettingRepo, r.userRepo),
 		userConsentService:       user.NewUserConsentService(r.userConsentRepo),
 		userTrustedDeviceService: user.NewUserTrustedDeviceService(r.userTrustedDeviceRepo),
-		inviteService:            invite.NewInviteService(db, r.inviteRepo, newInviteClientRepo(db), r.emailTemplateRepo, newInviteRegistrationFlowRepo(db)),
+		inviteService:            invite.NewInviteService(db, r.inviteRepo, newInviteClientRepo(db), r.emailTemplateRepo, newInviteRegistrationFlowRepo(db), time.Duration(config.InviteTTLHours)*time.Hour),
 		forgotPasswordService:    authn.NewForgotPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo),
 		resetPasswordService:     authn.NewResetPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), userSessionRepo, refreshRevoker),
 		emailVerificationService: emailVerificationSvc,

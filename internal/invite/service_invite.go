@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"html/template"
-	"os"
-	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,11 +35,11 @@ func isResendable(status string) bool {
 
 const defaultInviteTTL = 72 * time.Hour
 
-func inviteTTL() time.Duration {
-	if v := os.Getenv("INVITE_TTL_HOURS"); v != "" {
-		if h, err := strconv.Atoi(v); err == nil && h > 0 {
-			return time.Duration(h) * time.Hour
-		}
+// inviteTTL is the configured invitation lifetime, or the default when none
+// (or a non-positive one) was configured.
+func (s *inviteService) inviteTTL() time.Duration {
+	if s.ttl > 0 {
+		return s.ttl
 	}
 	return defaultInviteTTL
 }
@@ -65,14 +63,18 @@ type inviteService struct {
 	clientRepo           ClientRepository
 	emailTemplateRepo    branding.EmailTemplateRepository
 	registrationFlowRepo RegistrationFlowRepository
+	ttl                  time.Duration
 }
 
+// NewInviteService builds the invite service. ttl is the invitation lifetime
+// (INVITE_TTL_HOURS, read once by config); zero or less means 72 h.
 func NewInviteService(
 	db *gorm.DB,
 	inviteRepo InviteRepository,
 	clientRepo ClientRepository,
 	emailTemplateRepo branding.EmailTemplateRepository,
 	registrationFlowRepo RegistrationFlowRepository,
+	ttl time.Duration,
 ) InviteService {
 	return &inviteService{
 		db:                   db,
@@ -80,6 +82,7 @@ func NewInviteService(
 		clientRepo:           clientRepo,
 		emailTemplateRepo:    emailTemplateRepo,
 		registrationFlowRepo: registrationFlowRepo,
+		ttl:                  ttl,
 	}
 }
 
@@ -142,7 +145,7 @@ func (s *inviteService) send(
 		if err != nil {
 			return err
 		}
-		expiresAt := ptr.TimePtr(time.Now().Add(inviteTTL()))
+		expiresAt := ptr.TimePtr(time.Now().Add(s.inviteTTL()))
 
 		// Only the digest is persisted; inviteToken (the raw value) stays in memory
 		// just long enough to build the emailed link below.
@@ -260,7 +263,7 @@ func (s *inviteService) send(
 		return nil, apperror.NewInternal("failed to resolve invite tenant", err)
 	}
 	apiBaseURL := config.AppPrivateHostname + "/register/invite"
-	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeInvite, apiBaseURL, params, inviteTTL())
+	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeInvite, apiBaseURL, params, s.inviteTTL())
 	if err != nil {
 		return nil, apperror.NewInternal("failed to generate signed invite URL", err)
 	}
@@ -309,7 +312,7 @@ func (s *inviteService) ResendInvite(
 	if err != nil {
 		return nil, err
 	}
-	expiresAt := ptr.TimePtr(time.Now().Add(inviteTTL()))
+	expiresAt := ptr.TimePtr(time.Now().Add(s.inviteTTL()))
 
 	// The repository re-checks the status in its WHERE clause, so a concurrent
 	// acceptance between the read above and this write loses rather than being
@@ -357,7 +360,7 @@ func (s *inviteService) ResendInvite(
 	}
 	frontendBaseURL := shared.FrontendURL(shared.FrontendSurfaceIdentity, inviteTenant.Name, inviteTenant.IsSystem, "/register/invite")
 	apiBaseURL := config.AppPrivateHostname + "/register/invite"
-	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeInvite, apiBaseURL, params, inviteTTL())
+	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeInvite, apiBaseURL, params, s.inviteTTL())
 	if err != nil {
 		return nil, apperror.NewInternal("failed to generate signed invite URL", err)
 	}

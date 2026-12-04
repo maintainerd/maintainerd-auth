@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -53,6 +54,11 @@ func newHTTPServer(addr string, handler http.Handler) *http.Server {
 // a termination signal is received, then drains connections gracefully.
 // Returns an error if either server fails to start or shut down cleanly.
 func StartRESTServer(application *Application) error {
+	// Every nil-logger branch (handler Record, Backstop, the gRPC interceptor)
+	// would skip audit silently; refusing to boot closes all of them (ARC-002).
+	if application.AuditLogger == nil {
+		return errors.New("management audit logger is required")
+	}
 	h := initHandlers(application)
 
 	securityMiddleware.SetStepUpTTLReader(&stepUpTTLAdapter{svc: application.SecuritySettingService})

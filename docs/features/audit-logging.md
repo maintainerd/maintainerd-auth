@@ -46,7 +46,7 @@ Both are complemented by (not replaced by) the OpenTelemetry pipeline: every `Lo
 
 - `auth_events` is **RANGE-partitioned by `created_at`** into monthly child tables `auth_events_yYYYYmMM` (migration `060_create_auth_events_table.go:54`). A shared sequence backs `auth_event_id` across partitions; uniqueness is on `(auth_event_uuid, created_at)` since the partition key must be part of any unique constraint.
 - `StartPartitionManager` runs daily and pre-creates next month's partition so writes never hit a missing partition (`partition.go:41-61`, wired at `cmd/server/workers.go:46`).
-- `StartRetentionRunner` runs every `DefaultRetentionInterval` (24h) (`service_retention.go`, wired at `workers.go:33`). Because `authEventService` implements `DeleteExpiredByAuditConfig`, the runner deletes rows per **each tenant's** `audit_config.retention_days` (falling back to `defaultAuditRetention = 90` days when missing/invalid) via a single SQL statement (`repository_event.go:214-244`, `service_retention.go:77-86`). It then drops whole partitions older than the runner's fixed window (`DefaultRetentionPeriod = 365` days) via `DropExpiredPartitions` (`service_retention.go:66-72`, `partition.go:65-98`).
+- `StartRetentionRunner` runs every `DefaultRetentionInterval` (24h) (`worker_retention.go`, wired at `workers.go:33`). Because `authEventService` implements `DeleteExpiredByAuditConfig`, the runner deletes rows per **each tenant's** `audit_config.retention_days` (falling back to `defaultAuditRetention = 90` days when missing/invalid) via a single SQL statement (`repository_event.go:214-244`, `worker_retention.go:77-86`). It then drops whole partitions older than the runner's fixed window (`DefaultRetentionPeriod = 365` days) via `DropExpiredPartitions` (`worker_retention.go:66-72`, `partition.go:65-98`).
 
 > Note the two retention horizons: **row deletes** honor the per-tenant `retention_days` (default 90d); **partition drops** use the fixed 365-day `DefaultRetentionPeriod`. A partition is only dropped once its entire month is beyond 365 days.
 
@@ -76,7 +76,7 @@ Both are complemented by (not replaced by) the OpenTelemetry pipeline: every `Lo
 | `handler_event.go` | `AuthEventHandler`: `GetAll`, `Export`, `Get`, `CountByType`; request→filter mapping + validation |
 | `routes.go` | `/auth-events` router: `JWTAuthMiddleware` + `UserContextMiddleware` + optional rate-limit; every route gated by `auth_event:read` |
 | `partition.go` | `EnsureNextPartition`, `StartPartitionManager`, `DropExpiredPartitions`, monthly partition naming |
-| `service_retention.go` | `StartRetentionRunner` ticker; prefers per-tenant `DeleteExpiredByAuditConfig`, else `DeleteOlderThan(cutoff)` |
+| `worker_retention.go` | `StartRetentionRunner` ticker; prefers per-tenant `DeleteExpiredByAuditConfig`, else `DeleteOlderThan(cutoff)` |
 | `validation_event.go` / `types.go` | Filter validation + `AuthEventFilterDTO` / `AuthEventResponseDTO` (response `auth_event_id` = the UUID string) |
 
 ### `internal/auditlog`
@@ -115,7 +115,7 @@ There are **no dedicated env vars** for audit logging. Behavior is governed per 
 | `log_level` | string | `info` | Minimum severity persisted (`debug<info<warn<critical`, `severityRank`) |
 | `event_types` | string[] | `[]` | Allowlist of `event_type`s; empty = allow all |
 
-When no reader is wired or `tenant_id == 0`, a `legacyAuditConfig()` fallback applies: enabled, `retention_days=365`, PII masking on, `info` level (`audit_config.go:37-45`). Compile-time constants (not env-configurable): `DefaultRetentionPeriod=365d`, `DefaultRetentionInterval=24h` (`service_retention.go:12-18`), partition manager interval 24h (`workers.go:46`), `auditConfigCacheTTL=5s`, `maxAuthEventExportLimit=10000`.
+When no reader is wired or `tenant_id == 0`, a `legacyAuditConfig()` fallback applies: enabled, `retention_days=365`, PII masking on, `info` level (`audit_config.go:37-45`). Compile-time constants (not env-configurable): `DefaultRetentionPeriod=365d`, `DefaultRetentionInterval=24h` (`worker_retention.go:12-18`), partition manager interval 24h (`workers.go:46`), `auditConfigCacheTTL=5s`, `maxAuthEventExportLimit=10000`.
 
 ## Security considerations
 

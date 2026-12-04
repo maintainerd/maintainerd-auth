@@ -32,77 +32,77 @@ func (a *authnUserTokenRepoAdapter) Create(ctx context.Context, token *authn.Use
 	return toAuthnUserToken(created), nil
 }
 
-func (a *authnUserTokenRepoAdapter) FindAll(preloads ...string) ([]authn.UserToken, error) {
-	items, err := a.repo.FindAll(context.TODO(), preloads...)
+func (a *authnUserTokenRepoAdapter) FindAll(ctx context.Context, preloads ...string) ([]authn.UserToken, error) {
+	items, err := a.repo.FindAll(ctx, preloads...)
 	if err != nil {
 		return nil, err
 	}
 	return mapUserTokensToAuthn(items), nil
 }
 
-func (a *authnUserTokenRepoAdapter) FindByUUID(id any, preloads ...string) (*authn.UserToken, error) {
-	item, err := a.repo.FindByUUID(context.TODO(), id, preloads...)
+func (a *authnUserTokenRepoAdapter) FindByUUID(ctx context.Context, id any, preloads ...string) (*authn.UserToken, error) {
+	item, err := a.repo.FindByUUID(ctx, id, preloads...)
 	if err != nil || item == nil {
 		return nil, err
 	}
 	return toAuthnUserToken(item), nil
 }
 
-func (a *authnUserTokenRepoAdapter) FindByUUIDs(ids []string, preloads ...string) ([]authn.UserToken, error) {
-	items, err := a.repo.FindByUUIDs(context.TODO(), ids, preloads...)
+func (a *authnUserTokenRepoAdapter) FindByUUIDs(ctx context.Context, ids []string, preloads ...string) ([]authn.UserToken, error) {
+	items, err := a.repo.FindByUUIDs(ctx, ids, preloads...)
 	if err != nil {
 		return nil, err
 	}
 	return mapUserTokensToAuthn(items), nil
 }
 
-func (a *authnUserTokenRepoAdapter) FindByID(id any, preloads ...string) (*authn.UserToken, error) {
-	item, err := a.repo.FindByID(context.TODO(), id, preloads...)
+func (a *authnUserTokenRepoAdapter) FindByID(ctx context.Context, id any, preloads ...string) (*authn.UserToken, error) {
+	item, err := a.repo.FindByID(ctx, id, preloads...)
 	if err != nil || item == nil {
 		return nil, err
 	}
 	return toAuthnUserToken(item), nil
 }
 
-func (a *authnUserTokenRepoAdapter) UpdateByUUID(id, data any) (*authn.UserToken, error) {
+func (a *authnUserTokenRepoAdapter) UpdateByUUID(ctx context.Context, id, data any) (*authn.UserToken, error) {
 	if token, ok := data.(*authn.UserToken); ok {
-		updated, err := a.repo.UpdateByUUID(context.TODO(), id, toUserUserToken(token))
+		updated, err := a.repo.UpdateByUUID(ctx, id, toUserUserToken(token))
 		if err != nil || updated == nil {
 			return nil, err
 		}
 		return toAuthnUserToken(updated), nil
 	}
-	updated, err := a.repo.UpdateByUUID(context.TODO(), id, data)
+	updated, err := a.repo.UpdateByUUID(ctx, id, data)
 	if err != nil || updated == nil {
 		return nil, err
 	}
 	return toAuthnUserToken(updated), nil
 }
 
-func (a *authnUserTokenRepoAdapter) UpdateByID(id, data any) (*authn.UserToken, error) {
+func (a *authnUserTokenRepoAdapter) UpdateByID(ctx context.Context, id, data any) (*authn.UserToken, error) {
 	if token, ok := data.(*authn.UserToken); ok {
-		updated, err := a.repo.UpdateByID(context.TODO(), id, toUserUserToken(token))
+		updated, err := a.repo.UpdateByID(ctx, id, toUserUserToken(token))
 		if err != nil || updated == nil {
 			return nil, err
 		}
 		return toAuthnUserToken(updated), nil
 	}
-	updated, err := a.repo.UpdateByID(context.TODO(), id, data)
+	updated, err := a.repo.UpdateByID(ctx, id, data)
 	if err != nil || updated == nil {
 		return nil, err
 	}
 	return toAuthnUserToken(updated), nil
 }
 
-func (a *authnUserTokenRepoAdapter) DeleteByUUID(id any) error {
-	return a.repo.DeleteByUUID(context.TODO(), id)
+func (a *authnUserTokenRepoAdapter) DeleteByUUID(ctx context.Context, id any) error {
+	return a.repo.DeleteByUUID(ctx, id)
 }
-func (a *authnUserTokenRepoAdapter) DeleteByID(id any) error {
-	return a.repo.DeleteByID(context.TODO(), id)
+func (a *authnUserTokenRepoAdapter) DeleteByID(ctx context.Context, id any) error {
+	return a.repo.DeleteByID(ctx, id)
 }
 
-func (a *authnUserTokenRepoAdapter) Paginate(c map[string]any, page, limit int, preloads ...string) (*authn.PaginationResult[authn.UserToken], error) {
-	result, err := a.repo.Paginate(context.TODO(), c, page, limit, preloads...)
+func (a *authnUserTokenRepoAdapter) Paginate(ctx context.Context, c map[string]any, page, limit int, preloads ...string) (*authn.PaginationResult[authn.UserToken], error) {
+	result, err := a.repo.Paginate(ctx, c, page, limit, preloads...)
 	if err != nil || result == nil {
 		return nil, err
 	}

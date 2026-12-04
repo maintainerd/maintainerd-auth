@@ -128,46 +128,46 @@ func (a *authnInviteRepoAdapter) WithTx(tx *gorm.DB) authn.InviteRepository {
 	return &authnInviteRepoAdapter{repo: a.repo.WithTx(tx)}
 }
 
-func (a *authnInviteRepoAdapter) FindAll(p ...string) ([]authn.Invite, error) {
-	r, err := a.repo.FindAll(context.TODO(), p...)
+func (a *authnInviteRepoAdapter) FindAll(ctx context.Context, p ...string) ([]authn.Invite, error) {
+	r, err := a.repo.FindAll(ctx, p...)
 	return mapAuthnInvites(r), err
 }
 
-func (a *authnInviteRepoAdapter) FindByUUID(id any, p ...string) (*authn.Invite, error) {
-	r, err := a.repo.FindByUUID(context.TODO(), id, p...)
+func (a *authnInviteRepoAdapter) FindByUUID(ctx context.Context, id any, p ...string) (*authn.Invite, error) {
+	r, err := a.repo.FindByUUID(ctx, id, p...)
 	return toAuthnInvite(r), err
 }
 
-func (a *authnInviteRepoAdapter) FindByUUIDs(ids []string, p ...string) ([]authn.Invite, error) {
-	r, err := a.repo.FindByUUIDs(context.TODO(), ids, p...)
+func (a *authnInviteRepoAdapter) FindByUUIDs(ctx context.Context, ids []string, p ...string) ([]authn.Invite, error) {
+	r, err := a.repo.FindByUUIDs(ctx, ids, p...)
 	return mapAuthnInvites(r), err
 }
 
-func (a *authnInviteRepoAdapter) FindByID(id any, p ...string) (*authn.Invite, error) {
-	r, err := a.repo.FindByID(context.TODO(), id, p...)
+func (a *authnInviteRepoAdapter) FindByID(ctx context.Context, id any, p ...string) (*authn.Invite, error) {
+	r, err := a.repo.FindByID(ctx, id, p...)
 	return toAuthnInvite(r), err
 }
 
-func (a *authnInviteRepoAdapter) UpdateByUUID(id, data any) (*authn.Invite, error) {
-	r, err := a.repo.UpdateByUUID(context.TODO(), id, data)
+func (a *authnInviteRepoAdapter) UpdateByUUID(ctx context.Context, id, data any) (*authn.Invite, error) {
+	r, err := a.repo.UpdateByUUID(ctx, id, data)
 	return toAuthnInvite(r), err
 }
 
-func (a *authnInviteRepoAdapter) UpdateByID(id, data any) (*authn.Invite, error) {
-	r, err := a.repo.UpdateByID(context.TODO(), id, data)
+func (a *authnInviteRepoAdapter) UpdateByID(ctx context.Context, id, data any) (*authn.Invite, error) {
+	r, err := a.repo.UpdateByID(ctx, id, data)
 	return toAuthnInvite(r), err
 }
 
-func (a *authnInviteRepoAdapter) DeleteByUUID(id any) error {
-	return a.repo.DeleteByUUID(context.TODO(), id)
+func (a *authnInviteRepoAdapter) DeleteByUUID(ctx context.Context, id any) error {
+	return a.repo.DeleteByUUID(ctx, id)
 }
 
-func (a *authnInviteRepoAdapter) DeleteByID(id any) error {
-	return a.repo.DeleteByID(context.TODO(), id)
+func (a *authnInviteRepoAdapter) DeleteByID(ctx context.Context, id any) error {
+	return a.repo.DeleteByID(ctx, id)
 }
 
-func (a *authnInviteRepoAdapter) Paginate(c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.Invite], error) {
-	r, err := a.repo.Paginate(context.TODO(), c, page, limit, p...)
+func (a *authnInviteRepoAdapter) Paginate(ctx context.Context, c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.Invite], error) {
+	r, err := a.repo.Paginate(ctx, c, page, limit, p...)
 	if err != nil || r == nil {
 		return nil, err
 	}

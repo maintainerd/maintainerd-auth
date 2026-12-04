@@ -6,11 +6,11 @@ import "context"
 // returns whether sessions should be revoked on password change. Returns true
 // (the secure default) when the repo is nil, the settings are missing, or the
 // field is absent/unreadable.
-func ShouldRevokeSessionsOnPasswordChange(repo SecuritySettingRepository, tenantID int64) bool {
+func ShouldRevokeSessionsOnPasswordChange(ctx context.Context, repo SecuritySettingRepository, tenantID int64) bool {
 	if repo == nil {
 		return true
 	}
-	ss, err := repo.FindByTenantID(context.TODO(), tenantID)
+	ss, err := repo.FindByTenantID(ctx, tenantID)
 	if err != nil || ss == nil {
 		return true
 	}

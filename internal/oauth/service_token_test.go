@@ -2392,7 +2392,7 @@ func TestResolveUserSub(t *testing.T) {
 				},
 			},
 		}
-		sub, err := svc.resolveUserSub(1, 10)
+		sub, err := svc.resolveUserSub(context.Background(), 1, 10)
 		require.NoError(t, err)
 		assert.Equal(t, "id-sub", sub)
 	})
@@ -2408,7 +2408,7 @@ func TestResolveUserSub(t *testing.T) {
 				},
 			},
 		}
-		_, err := svc.resolveUserSub(1, 10)
+		_, err := svc.resolveUserSub(context.Background(), 1, 10)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no identity found")
 	})
@@ -2425,7 +2425,7 @@ func TestResolveUserSub(t *testing.T) {
 				},
 			},
 		}
-		_, err := svc.resolveUserSub(1, 10)
+		_, err := svc.resolveUserSub(context.Background(), 1, 10)
 		require.Error(t, err)
 	})
 }
@@ -2438,12 +2438,12 @@ func TestRefreshTokenTTL(t *testing.T) {
 	t.Run("uses client override", func(t *testing.T) {
 		ttl := 3600
 		client := &Client{RefreshTokenTTL: &ttl}
-		assert.Equal(t, time.Duration(3600)*time.Second, svc.refreshTokenTTL(client))
+		assert.Equal(t, time.Duration(3600)*time.Second, svc.refreshTokenTTL(context.Background(), client))
 	})
 
 	t.Run("falls back to default", func(t *testing.T) {
 		client := &Client{}
-		assert.Equal(t, 30*24*time.Hour, svc.refreshTokenTTL(client))
+		assert.Equal(t, 30*24*time.Hour, svc.refreshTokenTTL(context.Background(), client))
 	})
 }
 
@@ -2749,7 +2749,7 @@ func TestBuildUserProfile(t *testing.T) {
 func TestBuildIDTokenParams(t *testing.T) {
 	t.Run("empty scope", func(t *testing.T) {
 		client := &Client{}
-		params := buildIDTokenParams("", client)
+		params := buildIDTokenParams(context.Background(), "", client)
 		assert.Nil(t, params)
 	})
 
@@ -2764,7 +2764,7 @@ func TestBuildIDTokenParams(t *testing.T) {
 			ClaimMappers:       rawClaims,
 		}
 
-		params := buildIDTokenParams("openid profile", client)
+		params := buildIDTokenParams(context.Background(), "openid profile", client)
 		require.NotNil(t, params)
 		assert.Equal(t, []string{"openid", "profile"}, params.RequestedScopes)
 		assert.Equal(t, []string{jwt.AMRPassword}, params.AMR)
@@ -2777,7 +2777,7 @@ func TestBuildIDTokenParams(t *testing.T) {
 
 	t.Run("nil ScopeClaimMappings and nil ClaimMappers", func(t *testing.T) {
 		client := &Client{}
-		params := buildIDTokenParams("openid", client)
+		params := buildIDTokenParams(context.Background(), "openid", client)
 		require.NotNil(t, params)
 		assert.Equal(t, []string{"openid"}, params.RequestedScopes)
 		assert.Nil(t, params.ScopeClaimMappings)
@@ -2789,18 +2789,18 @@ func TestBuildIDTokenParams(t *testing.T) {
 		client := &Client{
 			ScopeClaimMappings: raw,
 		}
-		params := buildIDTokenParams("openid", client)
+		params := buildIDTokenParams(context.Background(), "openid", client)
 		require.NotNil(t, params)
 		assert.Nil(t, params.ScopeClaimMappings)
 	})
 
 	t.Run("the client's id_token_signed_response_alg wins over the tenant policy (TOK-011)", func(t *testing.T) {
 		alg := "PS256"
-		params := buildIDTokenParams("openid", &Client{IDTokenSignedResponseAlg: &alg})
+		params := buildIDTokenParams(context.Background(), "openid", &Client{IDTokenSignedResponseAlg: &alg})
 		require.NotNil(t, params)
 		assert.Equal(t, "PS256", params.SigningAlgorithm)
 
-		params = buildIDTokenParams("openid", &Client{})
+		params = buildIDTokenParams(context.Background(), "openid", &Client{})
 		require.NotNil(t, params)
 		assert.Equal(t, "RS256", params.SigningAlgorithm, "unset: the tenant policy (default RS256) applies")
 	})
@@ -2810,7 +2810,7 @@ func TestBuildIDTokenParams(t *testing.T) {
 		client := &Client{
 			ClaimMappers: raw,
 		}
-		params := buildIDTokenParams("openid", client)
+		params := buildIDTokenParams(context.Background(), "openid", client)
 		require.NotNil(t, params)
 		assert.Nil(t, params.ExtraClaims)
 	})

@@ -19,14 +19,14 @@ type confirmedLinkVerifier struct {
 	consumed bool
 }
 
-func (v *confirmedLinkVerifier) FindConfirmedLink(string) (int64, bool, error) {
+func (v *confirmedLinkVerifier) FindConfirmedLink(context.Context, string) (int64, bool, error) {
 	return v.userID, true, nil
 }
-func (v *confirmedLinkVerifier) ConsumeConfirmedLink(string) (bool, error) {
+func (v *confirmedLinkVerifier) ConsumeConfirmedLink(context.Context, string) (bool, error) {
 	v.consumed = true
 	return true, nil
 }
-func (v *confirmedLinkVerifier) BindLinkToBrowser(string, string) error { return nil }
+func (v *confirmedLinkVerifier) BindLinkToBrowser(context.Context, string, string) error { return nil }
 
 // grantCovering is a consent grant that already covers openid: only an
 // explicit prompt=consent asks again.

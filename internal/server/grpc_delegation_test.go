@@ -76,7 +76,7 @@ func TestGRPCAuthContext_Delegation(t *testing.T) {
 	}
 
 	t.Run("no delegation still populates the tenant", func(t *testing.T) {
-		auth, err := grpcAuthContext(&fakeActorRepo{}, caller("", callerTenantID))
+		auth, err := grpcAuthContext(context.Background(), &fakeActorRepo{}, caller("", callerTenantID))
 		require.NoError(t, err)
 		require.NotNil(t, auth.Tenant)
 		assert.Equal(t, callerTenantID, auth.Tenant.TenantID)
@@ -89,7 +89,7 @@ func TestGRPCAuthContext_Delegation(t *testing.T) {
 		actorUUID := uuid.New()
 		repo := &fakeActorRepo{actor: actorUser(42, actorUUID, callerTenantID, callerTenantUUID, shared.StatusActive)}
 
-		auth, err := grpcAuthContext(repo, caller(actorUUID.String(), callerTenantID))
+		auth, err := grpcAuthContext(context.Background(), repo, caller(actorUUID.String(), callerTenantID))
 		require.NoError(t, err)
 		require.NotNil(t, auth.User)
 		assert.Equal(t, int64(42), auth.User.UserID)
@@ -109,7 +109,7 @@ func TestGRPCAuthContext_Delegation(t *testing.T) {
 		actorUUID := uuid.New()
 		repo := &fakeActorRepo{actor: actorUser(42, actorUUID, 99, uuid.New(), shared.StatusActive)}
 
-		_, err := grpcAuthContext(repo, caller(actorUUID.String(), callerTenantID))
+		_, err := grpcAuthContext(context.Background(), repo, caller(actorUUID.String(), callerTenantID))
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 		assert.Contains(t, status.Convert(err).Message(), "does not belong to this token's tenant")
 	})
@@ -118,20 +118,20 @@ func TestGRPCAuthContext_Delegation(t *testing.T) {
 		actorUUID := uuid.New()
 		repo := &fakeActorRepo{actor: actorUser(42, actorUUID, callerTenantID, callerTenantUUID, "inactive")}
 
-		_, err := grpcAuthContext(repo, caller(actorUUID.String(), callerTenantID))
+		_, err := grpcAuthContext(context.Background(), repo, caller(actorUUID.String(), callerTenantID))
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 		assert.Contains(t, status.Convert(err).Message(), "is not active")
 	})
 
 	t.Run("an unknown actor is refused", func(t *testing.T) {
-		_, err := grpcAuthContext(&fakeActorRepo{}, caller(uuid.NewString(), callerTenantID))
+		_, err := grpcAuthContext(context.Background(), &fakeActorRepo{}, caller(uuid.NewString(), callerTenantID))
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 		assert.Contains(t, status.Convert(err).Message(), "does not exist")
 	})
 
 	t.Run("a delegated sub that is not a UUID is refused", func(t *testing.T) {
 		repo := &fakeActorRepo{}
-		_, err := grpcAuthContext(repo, caller("not-a-uuid", callerTenantID))
+		_, err := grpcAuthContext(context.Background(), repo, caller("not-a-uuid", callerTenantID))
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 		assert.Zero(t, repo.calls)
 	})
@@ -140,18 +140,18 @@ func TestGRPCAuthContext_Delegation(t *testing.T) {
 	// against, which is precisely the state the takeover exploited.
 	t.Run("a delegated tenant-less token is refused", func(t *testing.T) {
 		repo := &fakeActorRepo{}
-		_, err := grpcAuthContext(repo, caller(uuid.NewString(), 0))
+		_, err := grpcAuthContext(context.Background(), repo, caller(uuid.NewString(), 0))
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 		assert.Contains(t, status.Convert(err).Message(), "must be tenant-bound")
 		assert.Zero(t, repo.calls)
 	})
 
 	t.Run("an unresolvable actor fails closed rather than running unattributed", func(t *testing.T) {
-		_, err := grpcAuthContext(nil, caller(uuid.NewString(), callerTenantID))
+		_, err := grpcAuthContext(context.Background(), nil, caller(uuid.NewString(), callerTenantID))
 		assert.Equal(t, codes.Internal, status.Code(err))
 
 		repo := &fakeActorRepo{err: errors.New("db down")}
-		_, err = grpcAuthContext(repo, caller(uuid.NewString(), callerTenantID))
+		_, err = grpcAuthContext(context.Background(), repo, caller(uuid.NewString(), callerTenantID))
 		assert.Equal(t, codes.Internal, status.Code(err))
 	})
 }

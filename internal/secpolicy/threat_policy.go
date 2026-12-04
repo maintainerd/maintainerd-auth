@@ -8,10 +8,10 @@ import (
 
 // LoadThreatPolicy returns the effective threat-detection policy for a tenant,
 // resolved from security_settings.threat_config with seeded defaults applied.
-func LoadThreatPolicy(repo SecuritySettingRepository, tenantID int64) *security.ThreatConfig {
+func LoadThreatPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) *security.ThreatConfig {
 	cfg, _ := DefaultSecuritySettingConfig("threat")
 	if repo != nil {
-		if ss, err := repo.FindByTenantID(context.TODO(), tenantID); err == nil && ss != nil {
+		if ss, err := repo.FindByTenantID(ctx, tenantID); err == nil && ss != nil {
 			if merged, err := NormalizeSecuritySettingConfig("threat", mapFromJSON(ss.ThreatConfig), nil); err == nil {
 				cfg = merged
 			}

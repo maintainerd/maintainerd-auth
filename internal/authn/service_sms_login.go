@@ -146,7 +146,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 	}
 
 	// Threat check before sending SMS — block if velocity threshold is breached.
-	threatPolicy := secpolicy.LoadThreatPolicy(s.securitySettingRepo, tenantIDVal)
+	threatPolicy := secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, tenantIDVal)
 	threatDecision := security.AssessLoginThreat(ctx, tenantIDVal, middleware.ClientIPFromContext(ctx), "", threatPolicy)
 	if threatDecision.Blocked {
 		span.SetStatus(codes.Ok, "")
@@ -311,7 +311,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	span.SetStatus(codes.Ok, "")
 	// Record threat success for SMS login — marks device/last-login for future assessments.
 	tenantIDVal := clientTenantID(client)
-	security.RecordLoginThreatSuccess(ctx, tenantIDVal, user.UserID, middleware.ClientIPFromContext(ctx), middleware.UserAgentFromContext(ctx), secpolicy.LoadThreatPolicy(s.securitySettingRepo, tenantIDVal))
+	security.RecordLoginThreatSuccess(ctx, tenantIDVal, user.UserID, middleware.ClientIPFromContext(ctx), middleware.UserAgentFromContext(ctx), secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, tenantIDVal))
 
 	// Apply the tenant's MFA policy before issuing a session. SMS OTP is a single
 	// possession factor; when the tenant enforces MFA this login must still be
@@ -330,8 +330,8 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 
 func (s *smsLoginService) generateSMSTokenResponse(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error) {
 	var sessionID string
-	policy := resolveEffectiveSessionPolicy(s.securitySettingRepo, client)
-	tokenPolicy := resolveEffectiveTokenPolicy(s.securitySettingRepo, client)
+	policy := resolveEffectiveSessionPolicy(ctx, s.securitySettingRepo, client)
+	tokenPolicy := resolveEffectiveTokenPolicy(ctx, s.securitySettingRepo, client)
 	if s.sessionService != nil {
 		if err := enforceConcurrentLimitWithPolicy(ctx, s.sessionService, user.UserUUID, user.UserID, policy); err != nil {
 			return nil, err

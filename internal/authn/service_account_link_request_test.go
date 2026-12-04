@@ -80,13 +80,13 @@ type mockIdentityLinker struct {
 	linkFn func(int64, int64, int64, string, string, []byte) error
 }
 
-func (m *mockIdentityLinker) FindLinkedUserID(tenantID int64, provider, sub string) (int64, bool, error) {
+func (m *mockIdentityLinker) FindLinkedUserID(_ context.Context, tenantID int64, provider, sub string) (int64, bool, error) {
 	if m.findFn != nil {
 		return m.findFn(tenantID, provider, sub)
 	}
 	return 0, false, nil
 }
-func (m *mockIdentityLinker) LinkIdentity(tenantID, userID, identityProviderID int64, provider, sub string, claims []byte) error {
+func (m *mockIdentityLinker) LinkIdentity(_ context.Context, tenantID, userID, identityProviderID int64, provider, sub string, claims []byte) error {
 	if m.linkFn != nil {
 		return m.linkFn(tenantID, userID, identityProviderID, provider, sub, claims)
 	}

@@ -21,13 +21,13 @@ import (
 // Falling back to the shipped defaults keeps the control ON through a fault,
 // which is the same call every sibling loader makes (LoadPasswordPolicy,
 // LoadMFAPolicy), and each degradation is logged so it is not silent.
-func LoadLockoutPolicy(repo SecuritySettingRepository, tenantID int64) *security.RateLimitConfig {
+func LoadLockoutPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) *security.RateLimitConfig {
 	if repo == nil {
 		// Not an anomaly: several call sites are constructed without a settings
 		// repository and are documented to run on defaults.
 		return defaultLockoutConfig()
 	}
-	ss, err := repo.FindByTenantID(context.TODO(), tenantID)
+	ss, err := repo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		return lockoutPolicyFallback(tenantID, "security settings lookup failed", err)
 	}

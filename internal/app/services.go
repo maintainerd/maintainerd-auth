@@ -120,8 +120,8 @@ type listenerChecker struct {
 	eventRouteRepo      event.EventRouteRepository
 }
 
-func (c *listenerChecker) HasAnyActiveListener(tenantID int64) (bool, error) {
-	endpoints, err := c.webhookEndpointRepo.FindActiveByTenantID(context.TODO(), tenantID)
+func (c *listenerChecker) HasAnyActiveListener(ctx context.Context, tenantID int64) (bool, error) {
+	endpoints, err := c.webhookEndpointRepo.FindActiveByTenantID(ctx, tenantID)
 	if err != nil {
 		return false, err
 	}
@@ -129,7 +129,7 @@ func (c *listenerChecker) HasAnyActiveListener(tenantID int64) (bool, error) {
 		return true, nil
 	}
 
-	routes, err := c.eventRouteRepo.FindEnabledByTenantID(context.TODO(), tenantID)
+	routes, err := c.eventRouteRepo.FindEnabledByTenantID(ctx, tenantID)
 	if err != nil {
 		return false, err
 	}

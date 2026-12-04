@@ -79,7 +79,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	}
 
 	// Resolve and validate the downstream OAuth client + its redirect_uri.
-	client, err := s.resolveAuthorizeClient(req)
+	client, err := s.resolveAuthorizeClient(ctx, req)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -90,7 +90,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	if oerr := s.validateRedirectURI(client, req.RedirectURI); oerr != nil {
 		return nil, oerr
 	}
-	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(s.securitySettingRepo, client).RequirePKCE); oerr != nil {
+	if oerr := validateOAuthPKCE(req.CodeChallenge, req.CodeChallengeMethod, oauthEffectiveTokenPolicy(ctx, s.securitySettingRepo, client).RequirePKCE); oerr != nil {
 		return nil, oerr
 	}
 	// The same client checks as Authorize, so the broker leg cannot issue a
@@ -404,7 +404,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// gets the login MFA step next, as in Auth0 and Keycloak (OAU-006).
 	// So is an app that asked for acr 2 with acr_values: a federated sign-in
 	// alone is acr 1 (OAU-006).
-	mfaPending := oauthEffectiveSessionPolicy(s.securitySettingRepo, appClient).RequiredACR == "2" ||
+	mfaPending := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, appClient).RequiredACR == "2" ||
 		!acrValuesAccept(ptrOrEmpty(session.AppACRValues), "1")
 
 	callbackURL := buildBrokerCallbackURL(idpIdentifier)
@@ -424,7 +424,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		if brokerAccountLinkVerifier == nil || session.BrowserBindingHash == nil {
 			return "", "", apperror.NewOAuthServerError("account linking is not available")
 		}
-		if err := brokerAccountLinkVerifier.BindLinkToBrowser(resolved.AccountLinkToken, *session.BrowserBindingHash); err != nil {
+		if err := brokerAccountLinkVerifier.BindLinkToBrowser(ctx, resolved.AccountLinkToken, *session.BrowserBindingHash); err != nil {
 			span.RecordError(err)
 			return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
 		}
@@ -463,7 +463,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// identity app routes a third-party idp_hint through its own broker and then
 	// /authorize, which shows consent; only a direct API call lands here, and it
 	// fails closed (OAU-006).
-	needConsent, cerr := s.brokerNeedsConsent(appClient, resolved.UserID, req)
+	needConsent, cerr := s.brokerNeedsConsent(ctx, appClient, resolved.UserID, req)
 	if cerr != nil {
 		span.RecordError(cerr)
 		return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
@@ -622,8 +622,8 @@ func brokerAuthorizeQuery(clientID string, req OAuthAuthorizeRequestDTO) url.Val
 
 // brokerNeedsConsent is Authorize's consent rule on the broker leg: no grant
 // covering the scopes, or prompt=consent for a client that asks consent.
-func (s *oauthAuthorizeService) brokerNeedsConsent(client *Client, userID int64, req OAuthAuthorizeRequestDTO) (bool, error) {
-	need, err := s.needsConsent(client, userID, req.Scope)
+func (s *oauthAuthorizeService) brokerNeedsConsent(ctx context.Context, client *Client, userID int64, req OAuthAuthorizeRequestDTO) (bool, error) {
+	need, err := s.needsConsent(ctx, client, userID, req.Scope)
 	if err != nil {
 		return false, err
 	}
@@ -640,7 +640,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	}
 
 	// Validate the link token is confirmed and belongs to the authenticated user.
-	linkedUserID, found, err := brokerAccountLinkVerifier.FindConfirmedLink(req.AccountLinkToken)
+	linkedUserID, found, err := brokerAccountLinkVerifier.FindConfirmedLink(ctx, req.AccountLinkToken)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "link token lookup failed")
@@ -704,7 +704,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	// The user is signed in to the identity app here, so consent (needed, or
 	// asked for with prompt=consent) is shown by resuming the original request
 	// at its /oauth/authorize instead of issuing a code without it (OAU-006).
-	needConsent, cerr := s.brokerNeedsConsent(appClient, userID, authorizeReq)
+	needConsent, cerr := s.brokerNeedsConsent(ctx, appClient, userID, authorizeReq)
 	if cerr != nil {
 		span.RecordError(cerr)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -716,7 +716,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 			}
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 		}
-		_, _ = brokerAccountLinkVerifier.ConsumeConfirmedLink(req.AccountLinkToken)
+		_, _ = brokerAccountLinkVerifier.ConsumeConfirmedLink(ctx, req.AccountLinkToken)
 		span.SetStatus(codes.Ok, "consent_required")
 		return &BrokerResumeResult{
 			RedirectURL: s.identityFrontendURL(session.TenantID, "/oauth/authorize") + "?" + brokerAuthorizeQuery(ptrOrEmpty(appClient.Identifier), authorizeReq).Encode(),
@@ -759,7 +759,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	// The broker session is already consumed (above), so a replayed token is
 	// inert, but retiring it makes the single-use property explicit rather than
 	// incidental. Best-effort — the redirect has already been produced.
-	_, _ = brokerAccountLinkVerifier.ConsumeConfirmedLink(req.AccountLinkToken)
+	_, _ = brokerAccountLinkVerifier.ConsumeConfirmedLink(ctx, req.AccountLinkToken)
 
 	// No new SSO cookie is minted here: the resume route is only reachable with
 	// a live first-party session (the user authenticated to confirm the link),

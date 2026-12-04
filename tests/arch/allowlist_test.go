@@ -137,3 +137,6 @@ var errorEchoAllowList = []string{
 	"internal/iam/handler_authorization.go",
 	"internal/iam/handler_authorization_grpc.go",
 }
+
+// DAT-012: repository methods that do not take ctx first yet.
+var repoWithoutContextAllowList = []string{}

@@ -50,16 +50,16 @@ func (p *tenantUserProvisioner) RevokeRoleByName(ctx context.Context, tx *gorm.D
 		Delete(&user.UserRole{}).Error
 }
 
-func (r *tenantUserReader) FindByUUID(id uuid.UUID) (*tenant.MemberUser, error) {
-	u, err := r.repo.FindByUUID(context.TODO(), id)
+func (r *tenantUserReader) FindByUUID(ctx context.Context, id uuid.UUID) (*tenant.MemberUser, error) {
+	u, err := r.repo.FindByUUID(ctx, id)
 	if err != nil || u == nil {
 		return nil, err
 	}
 	return toTenantMemberUser(u), nil
 }
 
-func (r *tenantUserReader) FindByID(id int64) (*tenant.MemberUser, error) {
-	u, err := r.repo.FindByID(context.TODO(), id)
+func (r *tenantUserReader) FindByID(ctx context.Context, id int64) (*tenant.MemberUser, error) {
+	u, err := r.repo.FindByID(ctx, id)
 	if err != nil || u == nil {
 		return nil, err
 	}

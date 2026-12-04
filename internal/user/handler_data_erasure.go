@@ -113,7 +113,7 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	if err := assertCanManageUser(h.userRepo, actor, target, tenantID); err != nil {
+	if err := assertCanManageUser(r.Context(), h.userRepo, actor, target, tenantID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to create erasure request", err)
 		return
 	}

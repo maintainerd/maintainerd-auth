@@ -196,11 +196,11 @@ func (s *securitySettingService) getConfig(ctx context.Context, tenantID int64, 
 		return nil, apperror.NewValidation("invalid config type")
 	}
 
-	_, span := tracer.Start(ctx, def.spanGet)
+	ctx, span := tracer.Start(ctx, def.spanGet)
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	setting, err := s.getOrCreateSecuritySetting(tenantID)
+	setting, err := s.getOrCreateSecuritySetting(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, def.errGet)
@@ -262,8 +262,8 @@ func (s *securitySettingService) updateConfigByDefinition(ctx context.Context, t
 	return result, nil
 }
 
-func (s *securitySettingService) getOrCreateSecuritySetting(tenantID int64) (*SecuritySetting, error) {
-	setting, err := s.securitySettingRepo.FindByTenantID(context.TODO(), tenantID)
+func (s *securitySettingService) getOrCreateSecuritySetting(ctx context.Context, tenantID int64) (*SecuritySetting, error) {
+	setting, err := s.securitySettingRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +271,7 @@ func (s *securitySettingService) getOrCreateSecuritySetting(tenantID int64) (*Se
 	if setting == nil {
 		defaultSetting := NewDefaultSecuritySetting(tenantID)
 		setting = &defaultSetting
-		created, err := s.securitySettingRepo.Create(context.TODO(), setting)
+		created, err := s.securitySettingRepo.Create(ctx, setting)
 		if err != nil {
 			return nil, err
 		}

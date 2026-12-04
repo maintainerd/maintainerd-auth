@@ -25,46 +25,46 @@ func (a *authnUserIdentityRepoAdapter) Create(ctx context.Context, e *authn.User
 	return toAuthnUserIdentity(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) FindAll(p ...string) ([]authn.UserIdentity, error) {
-	r, err := a.repo.FindAll(context.TODO(), p...)
+func (a *authnUserIdentityRepoAdapter) FindAll(ctx context.Context, p ...string) ([]authn.UserIdentity, error) {
+	r, err := a.repo.FindAll(ctx, p...)
 	return mapAuthnUserIdentities(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) FindByUUID(id any, p ...string) (*authn.UserIdentity, error) {
-	r, err := a.repo.FindByUUID(context.TODO(), id, p...)
+func (a *authnUserIdentityRepoAdapter) FindByUUID(ctx context.Context, id any, p ...string) (*authn.UserIdentity, error) {
+	r, err := a.repo.FindByUUID(ctx, id, p...)
 	return toAuthnUserIdentity(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) FindByUUIDs(ids []string, p ...string) ([]authn.UserIdentity, error) {
-	r, err := a.repo.FindByUUIDs(context.TODO(), ids, p...)
+func (a *authnUserIdentityRepoAdapter) FindByUUIDs(ctx context.Context, ids []string, p ...string) ([]authn.UserIdentity, error) {
+	r, err := a.repo.FindByUUIDs(ctx, ids, p...)
 	return mapAuthnUserIdentities(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) FindByID(id any, p ...string) (*authn.UserIdentity, error) {
-	r, err := a.repo.FindByID(context.TODO(), id, p...)
+func (a *authnUserIdentityRepoAdapter) FindByID(ctx context.Context, id any, p ...string) (*authn.UserIdentity, error) {
+	r, err := a.repo.FindByID(ctx, id, p...)
 	return toAuthnUserIdentity(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) UpdateByUUID(id, data any) (*authn.UserIdentity, error) {
-	r, err := a.repo.UpdateByUUID(context.TODO(), id, data)
+func (a *authnUserIdentityRepoAdapter) UpdateByUUID(ctx context.Context, id, data any) (*authn.UserIdentity, error) {
+	r, err := a.repo.UpdateByUUID(ctx, id, data)
 	return toAuthnUserIdentity(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) UpdateByID(id, data any) (*authn.UserIdentity, error) {
-	r, err := a.repo.UpdateByID(context.TODO(), id, data)
+func (a *authnUserIdentityRepoAdapter) UpdateByID(ctx context.Context, id, data any) (*authn.UserIdentity, error) {
+	r, err := a.repo.UpdateByID(ctx, id, data)
 	return toAuthnUserIdentity(r), err
 }
 
-func (a *authnUserIdentityRepoAdapter) DeleteByUUID(id any) error {
-	return a.repo.DeleteByUUID(context.TODO(), id)
+func (a *authnUserIdentityRepoAdapter) DeleteByUUID(ctx context.Context, id any) error {
+	return a.repo.DeleteByUUID(ctx, id)
 }
 
-func (a *authnUserIdentityRepoAdapter) DeleteByID(id any) error {
-	return a.repo.DeleteByID(context.TODO(), id)
+func (a *authnUserIdentityRepoAdapter) DeleteByID(ctx context.Context, id any) error {
+	return a.repo.DeleteByID(ctx, id)
 }
 
-func (a *authnUserIdentityRepoAdapter) Paginate(c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.UserIdentity], error) {
-	r, err := a.repo.Paginate(context.TODO(), c, page, limit, p...)
+func (a *authnUserIdentityRepoAdapter) Paginate(ctx context.Context, c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.UserIdentity], error) {
+	r, err := a.repo.Paginate(ctx, c, page, limit, p...)
 	if err != nil || r == nil {
 		return nil, err
 	}

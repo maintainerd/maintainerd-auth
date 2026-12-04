@@ -43,8 +43,8 @@ type MemberUser struct {
 // UserReader is the subset of the user domain that tenant needs to resolve
 // member user details.
 type UserReader interface {
-	FindByUUID(userUUID uuid.UUID) (*MemberUser, error)
-	FindByID(userID int64) (*MemberUser, error)
+	FindByUUID(ctx context.Context, userUUID uuid.UUID) (*MemberUser, error)
+	FindByID(ctx context.Context, userID int64) (*MemberUser, error)
 }
 
 // MemberInviter emails a tenant-membership invite (the invite service in

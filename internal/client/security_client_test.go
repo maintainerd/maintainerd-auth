@@ -163,7 +163,7 @@ func TestGenerateUniqueClientIdentifier(t *testing.T) {
 				return len(checked) == 1, nil // the first candidate is already taken
 			},
 		}
-		got, err := generateUniqueClientIdentifier(repo)
+		got, err := generateUniqueClientIdentifier(context.Background(), repo)
 		require.NoError(t, err)
 		require.Len(t, checked, 2)
 		assert.Equal(t, checked[1], got)
@@ -181,7 +181,7 @@ func TestGenerateUniqueClientIdentifier(t *testing.T) {
 				return true, nil
 			},
 		}
-		_, err := generateUniqueClientIdentifier(repo)
+		_, err := generateUniqueClientIdentifier(context.Background(), repo)
 		require.Error(t, err)
 		assert.Equal(t, clientIdentifierAttempts, attempts)
 	})
@@ -190,7 +190,7 @@ func TestGenerateUniqueClientIdentifier(t *testing.T) {
 		repo := &mockClientRepo{
 			existsByIdentifierFn: func(string) (bool, error) { return false, errors.New("db down") },
 		}
-		_, err := generateUniqueClientIdentifier(repo)
+		_, err := generateUniqueClientIdentifier(context.Background(), repo)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db down")
 	})

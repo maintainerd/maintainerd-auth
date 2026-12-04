@@ -294,7 +294,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	}
 
 	// Resolve the user identity sub for token claims.
-	sub, err := s.resolveUserSub(authCode.UserID, client.ClientID)
+	sub, err := s.resolveUserSub(ctx, authCode.UserID, client.ClientID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to resolve user sub")
@@ -416,7 +416,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	// Reuse detection — if the token is already revoked, the entire family is
 	// compromised.
 	if storedToken.IsRevoked {
-		reuseInterval := oauthEffectiveSessionPolicy(s.securitySettingRepo, client).RefreshTokenReuseIntervalSeconds
+		reuseInterval := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client).RefreshTokenReuseIntervalSeconds
 		if reuseInterval > 0 && storedToken.RevokedAt != nil && time.Since(*storedToken.RevokedAt) <= time.Duration(reuseInterval)*time.Second {
 			span.SetStatus(codes.Error, "refresh token reused within grace interval")
 			return nil, apperror.NewOAuthInvalidGrant("the refresh token has already been used")
@@ -501,7 +501,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	// Rotate: revoke the old token and issue a new one in the same family.
 	// When token rotation is disabled, the existing token is reused and no new
 	// refresh token is issued — only access/id tokens are regenerated.
-	sessionPolicy := oauthEffectiveSessionPolicy(s.securitySettingRepo, client)
+	sessionPolicy := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client)
 	rotate := sessionPolicy.RotateRefreshTokens
 
 	var result *OAuthTokenResult
@@ -516,7 +516,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 		}
 
 		// Resolve user sub.
-		sub, err := s.resolveUserSub(storedToken.UserID, client.ClientID)
+		sub, err := s.resolveUserSub(ctx, storedToken.UserID, client.ClientID)
 		if err != nil {
 			return err
 		}
@@ -576,7 +576,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			}
 			rtHash := crypto.HashRefreshToken(rawRT)
 
-			rtTTL := s.refreshTokenTTL(client)
+			rtTTL := s.refreshTokenTTL(ctx, client)
 			newToken := &OAuthRefreshToken{
 				TokenHash: rtHash,
 				FamilyID:  storedToken.FamilyID,
@@ -690,7 +690,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 		serviceName = client.Service.Name
 		subjectType = "service"
 	}
-	opts := s.clientAccessTokenOpts(client, nil) // client_credentials: no user, no roles
+	opts := s.clientAccessTokenOpts(ctx, client, nil) // client_credentials: no user, no roles
 	opts.Service = serviceName
 	opts.SubjectType = subjectType
 
@@ -750,7 +750,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 			identifier)),
 	})
 
-	expiresIn := int64(oauthEffectiveSessionPolicy(s.securitySettingRepo, client).AccessTokenTTLSeconds)
+	expiresIn := int64(oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client).AccessTokenTTLSeconds)
 
 	span.SetStatus(codes.Ok, "")
 	return &OAuthTokenResult{
@@ -981,7 +981,7 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 		}
 
 		// Resolve the user sub.
-		sub, subErr := s.resolveUserSub(storedRT.UserID, storedRT.ClientID)
+		sub, subErr := s.resolveUserSub(ctx, storedRT.UserID, storedRT.ClientID)
 		if subErr == nil {
 			resp.Sub = sub
 		}
@@ -1125,7 +1125,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 	// The ID token carries the issuer the minter stamps on the access token.
 	issuer := jwt.TokenIssuerPtr(client.Domain)
 
-	accessTokenOpts := s.clientAccessTokenOpts(client, roleNames(user))
+	accessTokenOpts := s.clientAccessTokenOpts(ctx, client, roleNames(user))
 	if dpopThumbprint != "" {
 		accessTokenOpts.DPoPThumbprint = dpopThumbprint
 	}
@@ -1198,7 +1198,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 
 	profile := buildUserProfile(user)
 
-	idTokenParams := s.buildIDTokenParams(scope, client, roleNames(user))
+	idTokenParams := s.buildIDTokenParams(ctx, scope, client, roleNames(user))
 	if idTokenParams == nil {
 		idTokenParams = &jwt.IDTokenParams{}
 	}
@@ -1239,11 +1239,11 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 		}
 		rtHash := crypto.HashRefreshToken(rawRT)
 
-		rtTTL := s.refreshTokenTTL(client)
+		rtTTL := s.refreshTokenTTL(ctx, client)
 		// The family ends at the session policy's absolute timeout, however often
 		// it is rotated (OAU-026).
 		var familyEnd *time.Time
-		if abs := oauthEffectiveSessionPolicy(s.securitySettingRepo, client).AbsoluteTimeoutSeconds; abs > 0 {
+		if abs := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client).AbsoluteTimeoutSeconds; abs > 0 {
 			end := time.Now().Add(time.Duration(abs) * time.Second)
 			familyEnd = &end
 		}
@@ -1272,7 +1272,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 		}
 	}
 
-	expiresIn := int64(oauthEffectiveSessionPolicy(s.securitySettingRepo, client).AccessTokenTTLSeconds)
+	expiresIn := int64(oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client).AccessTokenTTLSeconds)
 
 	tokenType := "Bearer"
 	if dpopThumbprint != "" {
@@ -1295,8 +1295,8 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 // user-client pair. Identity records are created during registration and
 // login — the OAuth layer only reads them. Returns an error if no identity
 // exists, since a user must have an identity to participate in an OAuth flow.
-func (s *oauthTokenService) resolveUserSub(userID, clientID int64) (string, error) {
-	return resolveUserSub(s.userIdentityRepo, userID, clientID)
+func (s *oauthTokenService) resolveUserSub(ctx context.Context, userID, clientID int64) (string, error) {
+	return resolveUserSub(ctx, s.userIdentityRepo, userID, clientID)
 }
 
 // userMayGetTokens reports whether tokens may still be minted for u. A code,
@@ -1310,8 +1310,8 @@ func userMayGetTokens(u *User) bool {
 // resolveUserSub is shared by every user grant (code, refresh, device, CIBA),
 // so one user carries one sub per client and an unreachable provider mints
 // nothing (OAU-009).
-func resolveUserSub(repo UserIdentityRepository, userID, clientID int64) (string, error) {
-	identity, err := repo.FindByUserIDAndClientReachable(context.TODO(), userID, clientID)
+func resolveUserSub(ctx context.Context, repo UserIdentityRepository, userID, clientID int64) (string, error) {
+	identity, err := repo.FindByUserIDAndClientReachable(ctx, userID, clientID)
 	if err != nil {
 		return "", err
 	}
@@ -1368,8 +1368,8 @@ func refreshExpiry(ttl time.Duration, familyEnd *time.Time) time.Time {
 
 // refreshTokenTTL returns the refresh token TTL for the client, falling back
 // to the global default from the jwt package.
-func (s *oauthTokenService) refreshTokenTTL(client *Client) time.Duration {
-	policy := oauthEffectiveSessionPolicy(s.securitySettingRepo, client)
+func (s *oauthTokenService) refreshTokenTTL(ctx context.Context, client *Client) time.Duration {
+	policy := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client)
 	if policy.RefreshTokenTTLSeconds > 0 {
 		return time.Duration(policy.RefreshTokenTTLSeconds) * time.Second
 	}
@@ -1415,8 +1415,8 @@ func tokenTenantUUID(ctx context.Context, client *Client) string {
 	return shared.TenantUUIDStringByID(ctx, client.TenantID)
 }
 
-func (s *oauthTokenService) clientAccessTokenOpts(client *Client, userRoles []string) *jwt.AccessTokenOptions {
-	return oauthAccessTokenOptions(s.securitySettingRepo, client, userRoles)
+func (s *oauthTokenService) clientAccessTokenOpts(ctx context.Context, client *Client, userRoles []string) *jwt.AccessTokenOptions {
+	return oauthAccessTokenOptions(ctx, s.securitySettingRepo, client, userRoles)
 }
 
 func buildUserProfile(user *User) *jwt.UserProfile {
@@ -1455,20 +1455,20 @@ func buildUserProfile(user *User) *jwt.UserProfile {
 	return p
 }
 
-func (s *oauthTokenService) buildIDTokenParams(scope string, client *Client, userRoles []string) *jwt.IDTokenParams {
-	return buildIDTokenParamsWithPolicy(s.securitySettingRepo, scope, client, userRoles)
+func (s *oauthTokenService) buildIDTokenParams(ctx context.Context, scope string, client *Client, userRoles []string) *jwt.IDTokenParams {
+	return buildIDTokenParamsWithPolicy(ctx, s.securitySettingRepo, scope, client, userRoles)
 }
 
-func buildIDTokenParams(scope string, client *Client) *jwt.IDTokenParams {
-	return buildIDTokenParamsWithPolicy(nil, scope, client, nil)
+func buildIDTokenParams(ctx context.Context, scope string, client *Client) *jwt.IDTokenParams {
+	return buildIDTokenParamsWithPolicy(ctx, nil, scope, client, nil)
 }
 
-func buildIDTokenParamsWithPolicy(repo secpolicy.SecuritySettingRepository, scope string, client *Client, userRoles []string) *jwt.IDTokenParams {
+func buildIDTokenParamsWithPolicy(ctx context.Context, repo secpolicy.SecuritySettingRepository, scope string, client *Client, userRoles []string) *jwt.IDTokenParams {
 	scopes := parseScopes(scope)
 	if len(scopes) == 0 {
 		return nil
 	}
-	tokenPolicy := oauthEffectiveTokenPolicy(repo, client)
+	tokenPolicy := oauthEffectiveTokenPolicy(ctx, repo, client)
 
 	params := &jwt.IDTokenParams{
 		RequestedScopes:  scopes,

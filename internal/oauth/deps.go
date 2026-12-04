@@ -229,13 +229,13 @@ type BrokerResolvedUser struct {
 // AccountLinkVerifier checks that a confirmation token is confirmed and returns
 // the linked user's ID. Satisfied by an adapter over authn.AccountLinkRequestRepository.
 type AccountLinkVerifier interface {
-	FindConfirmedLink(token string) (userID int64, found bool, err error)
+	FindConfirmedLink(ctx context.Context, token string) (userID int64, found bool, err error)
 	// ConsumeConfirmedLink marks the confirmed token used (single-use). Returns
 	// true only when this call performed the transition; false = already used.
-	ConsumeConfirmedLink(token string) (consumed bool, err error)
+	ConsumeConfirmedLink(ctx context.Context, token string) (consumed bool, err error)
 	// BindLinkToBrowser records the binding hash of the broker sign-in that
 	// raised the pending link request, so only that browser can confirm it.
-	BindLinkToBrowser(token, bindingHash string) error
+	BindLinkToBrowser(ctx context.Context, token, bindingHash string) error
 }
 
 // BrokerCallbackResolver resolves the maintainerd user for the broker callback

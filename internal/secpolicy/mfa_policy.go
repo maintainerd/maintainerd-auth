@@ -39,14 +39,14 @@ type MFAPolicy struct {
 // nothing was logged, so the only symptom of a database blip was MFA quietly
 // not being required. Every degradation now says so, matching LoadPasswordPolicy
 // and LoadLockoutPolicy.
-func LoadMFAPolicy(repo SecuritySettingRepository, tenantID int64) *MFAPolicy {
+func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) *MFAPolicy {
 	if repo == nil {
 		// Not an anomaly: several call sites are constructed without a settings
 		// repository and are documented to treat nil as permissive.
 		return nil
 	}
 	cfg, _ := DefaultSecuritySettingConfig("mfa")
-	ss, err := repo.FindByTenantID(context.TODO(), tenantID)
+	ss, err := repo.FindByTenantID(ctx, tenantID)
 	switch {
 	case err != nil:
 		mfaPolicyDegraded(tenantID, "security settings lookup failed", err)

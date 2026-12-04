@@ -68,7 +68,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 		return nil, err
 	}
 
-	postLogoutRedirectURI, err := s.resolveSAMLPostLogoutRedirect(idp, in.ClientID, in.PostLogoutRedirectURI)
+	postLogoutRedirectURI, err := s.resolveSAMLPostLogoutRedirect(ctx, idp, in.ClientID, in.PostLogoutRedirectURI)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *I
 // the SLO endpoint redirects to it without re-deriving it. An unvalidated value
 // would be an open redirect on a URL the IdP hands straight back to the browser.
 // Only a URI registered on the client as a logout_uri qualifies.
-func (s *federationService) resolveSAMLPostLogoutRedirect(idp *IdentityProvider, clientID, candidate string) (string, error) {
+func (s *federationService) resolveSAMLPostLogoutRedirect(ctx context.Context, idp *IdentityProvider, clientID, candidate string) (string, error) {
 	candidate = strings.TrimSpace(candidate)
 	if candidate == "" {
 		return "", nil
@@ -183,11 +183,11 @@ func (s *federationService) resolveSAMLPostLogoutRedirect(idp *IdentityProvider,
 		return "", apperror.NewValidation("post_logout_redirect_uri is not allowed: " + err.Error())
 	}
 
-	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(context.TODO(), clientID, idp.Identifier)
+	client, err := s.clientRepo.FindByClientIDAndIdentityProvider(ctx, clientID, idp.Identifier)
 	if err != nil || client == nil {
 		return "", apperror.NewNotFound("client not found for this provider")
 	}
-	uris, err := s.clientRepo.FindRedirectURIs(context.TODO(), client.ClientID)
+	uris, err := s.clientRepo.FindRedirectURIs(ctx, client.ClientID)
 	if err != nil {
 		return "", apperror.NewInternal("logout URI lookup failed", err)
 	}

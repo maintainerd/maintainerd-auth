@@ -12,11 +12,11 @@ var errPasswordReused = errors.New("password was used recently and cannot be reu
 // checkPasswordHistory verifies the new plain-text password does not match any
 // of the user's recent hashes. Returns an error if it does.
 // A nil repo or a policy HistoryCount of 0 skips the check.
-func checkPasswordHistory(repo UserPasswordHistoryRepository, userID int64, historyCount int, newPassword string) error {
+func checkPasswordHistory(ctx context.Context, repo UserPasswordHistoryRepository, userID int64, historyCount int, newPassword string) error {
 	if repo == nil || historyCount <= 0 {
 		return nil
 	}
-	hashes, err := repo.FindRecentHashes(context.TODO(), userID, historyCount)
+	hashes, err := repo.FindRecentHashes(ctx, userID, historyCount)
 	if err != nil {
 		return err
 	}

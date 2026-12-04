@@ -149,13 +149,13 @@ func (s *loginService) SetTokenRevoker(r AccessTokenRevoker) {
 // tenant-scoped because users are isolated per tenant — the same username/email
 // can exist in multiple tenants, so an unscoped lookup could authenticate
 // against the wrong tenant's account. A tenantID is therefore required.
-func findLoginUser(repo UserRepository, usernameOrEmail string, tenantID int64) (*User, error) {
-	user, err := repo.FindByUsernameAndTenantID(context.TODO(), usernameOrEmail, tenantID)
+func findLoginUser(ctx context.Context, repo UserRepository, usernameOrEmail string, tenantID int64) (*User, error) {
+	user, err := repo.FindByUsernameAndTenantID(ctx, usernameOrEmail, tenantID)
 	if err == nil && user != nil {
 		return user, nil
 	}
 	if strings.Contains(usernameOrEmail, "@") {
-		emailUser, emailErr := repo.FindByEmailAndTenantID(context.TODO(), usernameOrEmail, tenantID)
+		emailUser, emailErr := repo.FindByEmailAndTenantID(ctx, usernameOrEmail, tenantID)
 		if emailErr == nil && emailUser != nil {
 			return emailUser, nil
 		}
@@ -181,13 +181,13 @@ const passwordChangeTicketAMRParam = "amr"
 // /reset-password endpoint (policy, history, flag clear, session revocation),
 // or through /login/password-change, which also signs the user in with the
 // factors already proven (amr) instead of asking for them a second time.
-func (s *loginService) passwordChangeRequiredLoginResponse(user *User, client *Client, amr []string) (*LoginResponseDTO, error) {
+func (s *loginService) passwordChangeRequiredLoginResponse(ctx context.Context, user *User, client *Client, amr []string) (*LoginResponseDTO, error) {
 	if client == nil || client.Identifier == nil || *client.Identifier == "" {
 		return nil, apperror.NewInternal("cannot issue password change ticket: client has no identifier", nil)
 	}
 	ticket := generateSecureToken(32)
 	expiresAt := time.Now().Add(passwordChangeTicketTTL)
-	if _, err := s.userTokenRepo.Create(context.TODO(), &UserToken{
+	if _, err := s.userTokenRepo.Create(ctx, &UserToken{
 		UserID:    user.UserID,
 		TokenType: shared.TokenTypePasswordReset,
 		Token:     hashUserBearerToken(ticket),
@@ -210,11 +210,11 @@ func (s *loginService) passwordChangeRequiredLoginResponse(user *User, client *C
 	return &LoginResponseDTO{RequirePasswordChange: true, PasswordChangeParams: params}, nil
 }
 
-func (s *loginService) enforceLoginEmailVerification(user *User, tenantID int64) error {
+func (s *loginService) enforceLoginEmailVerification(ctx context.Context, user *User, tenantID int64) error {
 	if user == nil || user.IsEmailVerified || s.securitySettingRepo == nil {
 		return nil
 	}
-	regPolicy := secpolicy.LoadRegistrationPolicy(s.securitySettingRepo, tenantID)
+	regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantID)
 	if regPolicy.RequireEmailVerification {
 		return apperror.NewUnauthorizedWithCode("email_not_verified", "email is not verified")
 	}
@@ -233,11 +233,11 @@ func (s *loginService) enforceLoginEmailVerification(user *User, tenantID int64)
 // pre-auth phone-verification flow is introduced; the existing SMS OTP flow is
 // reused). SMS login verifies an unverified phone only on an email-verified
 // account (AUN-016).
-func (s *loginService) enforceLoginPhoneVerification(user *User, tenantID int64) error {
+func (s *loginService) enforceLoginPhoneVerification(ctx context.Context, user *User, tenantID int64) error {
 	if user == nil || user.IsPhoneVerified || s.securitySettingRepo == nil {
 		return nil
 	}
-	regPolicy := secpolicy.LoadRegistrationPolicy(s.securitySettingRepo, tenantID)
+	regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantID)
 	if regPolicy.RequirePhoneVerification {
 		return apperror.NewUnauthorizedWithCode("phone_not_verified", "phone is not verified")
 	}
@@ -246,8 +246,8 @@ func (s *loginService) enforceLoginPhoneVerification(user *User, tenantID int64)
 
 // EnforcePhoneVerification exposes the phone-verification gate to the magic-link
 // coordinator (magic-link proves email but not phone).
-func (s *loginService) EnforcePhoneVerification(_ context.Context, user *User, tenantID int64) error {
-	return s.enforceLoginPhoneVerification(user, tenantID)
+func (s *loginService) EnforcePhoneVerification(ctx context.Context, user *User, tenantID int64) error {
+	return s.enforceLoginPhoneVerification(ctx, user, tenantID)
 }
 
 // LoginPublic authenticates users for public-facing applications.
@@ -277,7 +277,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	var tenantIDForRL int64
 	if resolveErr == nil && resolvedClient != nil {
 		tenantIDForRL = clientTenantID(resolvedClient)
-		lockoutPolicy = secpolicy.LoadLockoutPolicy(s.securitySettingRepo, tenantIDForRL)
+		lockoutPolicy = secpolicy.LoadLockoutPolicy(ctx, s.securitySettingRepo, tenantIDForRL)
 	}
 	rateLimitIdentifier := fmt.Sprintf("%d:%s", tenantIDForRL, usernameOrEmail)
 
@@ -302,7 +302,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 
 	// Threat detection — pre-auth velocity / brute-force / risk assessment.
 	clientIP := middleware.ClientIPFromContext(ctx)
-	threatPolicy := secpolicy.LoadThreatPolicy(s.securitySettingRepo, tenantIDForRL)
+	threatPolicy := secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, tenantIDForRL)
 	threatDecision := security.AssessLoginThreat(ctx, tenantIDForRL, clientIP, "", threatPolicy)
 	if threatDecision.Blocked {
 		return nil, apperror.NewUnauthorized("login blocked by threat detection")
@@ -352,7 +352,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		}
 
 		// Get user by username or tenant-scoped email
-		user, userLookupErr = findLoginUser(txUserRepo, usernameOrEmail, clientTenantID(client))
+		user, userLookupErr = findLoginUser(ctx, txUserRepo, usernameOrEmail, clientTenantID(client))
 
 		// Fetch user identity to get the Sub claim
 		if userLookupErr == nil && user != nil {
@@ -381,7 +381,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	}
 
 	passwordValid := verifyLoginPassword(user, password, userLookupErr == nil,
-		secpolicy.LoadPasswordPolicy(s.securitySettingRepo, tenantIDForRL).HashAlgorithm)
+		secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantIDForRL).HashAlgorithm)
 
 	// Check if authentication succeeded
 	if !passwordValid || user == nil || user.Password == nil {
@@ -418,10 +418,10 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 
 		return nil, apperror.NewUnauthorized("account is not active")
 	}
-	if err := s.enforceLoginEmailVerification(user, clientTenantID(client)); err != nil {
+	if err := s.enforceLoginEmailVerification(ctx, user, clientTenantID(client)); err != nil {
 		return nil, err
 	}
-	if err := s.enforceLoginPhoneVerification(user, clientTenantID(client)); err != nil {
+	if err := s.enforceLoginPhoneVerification(ctx, user, clientTenantID(client)); err != nil {
 		return nil, err
 	}
 	identity, err := s.ensureUserIdentityForClient(ctx, user, client)
@@ -475,7 +475,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	}
 
 	if user.ForcePasswordChange {
-		return s.passwordChangeRequiredLoginResponse(user, client, []string{platformjwt.AMRPassword})
+		return s.passwordChangeRequiredLoginResponse(ctx, user, client, []string{platformjwt.AMRPassword})
 	}
 
 	// Record threat success after successful authentication.
@@ -718,7 +718,7 @@ func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tena
 	if s.securitySettingRepo == nil || user.PasswordChangedAt == nil {
 		return
 	}
-	policy := secpolicy.LoadPasswordPolicy(s.securitySettingRepo, tenantID)
+	policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantID)
 	if policy.ExpiryDays <= 0 {
 		return
 	}
@@ -791,7 +791,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 		}
 	}
 	var mfaPolicy *secpolicy.MFAPolicy
-	if mp := secpolicy.LoadMFAPolicy(s.securitySettingRepo, tenantID); mp != nil {
+	if mp := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID); mp != nil {
 		mfaPolicy = mp
 		policy.Mode = mp.Mode
 		policy.AllowedMethods = mp.AllowedMethods
@@ -867,7 +867,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 	// allow login at acr=1 if we're within the grace window from account creation.
 	if policy.Mode == "enforced" && !hasPrimaryMFAFactor(enrolled) {
 		graceDays := policy.GracePeriodDays
-		if s.userHasAdminRole(user.UserID, tenantID) {
+		if s.userHasAdminRole(ctx, user.UserID, tenantID) {
 			graceDays = policy.AdminGracePeriodDays
 		}
 		if graceDays > 0 {
@@ -989,7 +989,7 @@ func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User,
 	}
 	tenantID := clientTenantID(client)
 
-	policy := secpolicy.LoadMFAPolicy(s.securitySettingRepo, tenantID)
+	policy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
 	required = required || (policy != nil && policy.Mode == "enforced")
 	if !required && (policy == nil || policy.Mode == "disabled") {
 		return nil, nil
@@ -1161,7 +1161,7 @@ func (s *loginService) recordFailedLogin(ctx context.Context, rateLimitIdentifie
 	security.RecordFailedAttempt(rateLimitIdentifier)
 
 	if client != nil {
-		threatPolicy := secpolicy.LoadThreatPolicy(s.securitySettingRepo, clientTenantID(client))
+		threatPolicy := secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, clientTenantID(client))
 		security.RecordLoginThreatFailure(ctx, clientTenantID(client), middleware.ClientIPFromContext(ctx), rateLimitIdentifier, threatPolicy)
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
 			TenantID:    clientTenantID(client),
@@ -1295,8 +1295,8 @@ func (s *loginService) generateTokenResponseForSession(ctx context.Context, sub 
 	s.updateLoginTimestamps(ctx, user)
 
 	var sessionID string
-	policy := resolveEffectiveSessionPolicy(s.securitySettingRepo, Client)
-	tokenPolicy := resolveEffectiveTokenPolicy(s.securitySettingRepo, Client)
+	policy := resolveEffectiveSessionPolicy(ctx, s.securitySettingRepo, Client)
+	tokenPolicy := resolveEffectiveTokenPolicy(ctx, s.securitySettingRepo, Client)
 
 	// Create a session record and enforce concurrent session limit.
 	if s.sessionService != nil {
@@ -1403,7 +1403,7 @@ func normalizeLoginMFAPolicyMethods(methods []string) []string {
 
 // resolveMFAChallengeUser validates a login MFA challenge token and returns the
 // referenced user. Shared by the verify / send-sms / webauthn-begin steps.
-func (s *loginService) resolveMFAChallengeUser(challengeToken string) (*User, jwtlib.MapClaims, error) {
+func (s *loginService) resolveMFAChallengeUser(ctx context.Context, challengeToken string) (*User, jwtlib.MapClaims, error) {
 	// Login purpose only: a step-up challenge (any signed-in user can get one)
 	// must never finish a login.
 	claims, err := platformjwt.ValidateLoginMFAChallengeToken(challengeToken)
@@ -1414,7 +1414,7 @@ func (s *loginService) resolveMFAChallengeUser(challengeToken string) (*User, jw
 	if userUUID == "" {
 		return nil, nil, apperror.NewUnauthorized("MFA challenge missing subject")
 	}
-	user, err := s.userRepo.FindByUUID(context.TODO(), userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		return nil, nil, apperror.NewUnauthorized("authentication failed")
 	}
@@ -1429,7 +1429,7 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 		return nil, apperror.NewInternal("MFA is not configured", nil)
 	}
 
-	user, claims, err := s.resolveMFAChallengeUser(challengeToken)
+	user, claims, err := s.resolveMFAChallengeUser(ctx, challengeToken)
 	if err != nil {
 		return nil, err
 	}
@@ -1474,7 +1474,7 @@ func (s *loginService) CompleteMFALogin(ctx context.Context, challengeToken, met
 	// Password login deferred a forced change until after this second factor;
 	// still no session, only the change ticket.
 	if primaryAMR == "" && user.ForcePasswordChange {
-		return s.passwordChangeRequiredLoginResponse(user, client, amr)
+		return s.passwordChangeRequiredLoginResponse(ctx, user, client, amr)
 	}
 	identity, err := s.ensureUserIdentityForClient(ctx, user, client)
 	if err != nil {
@@ -1546,7 +1546,7 @@ func (s *loginService) SendMFALoginSMS(ctx context.Context, challengeToken strin
 	if s.mfaAuthenticator == nil {
 		return apperror.NewInternal("MFA is not configured", nil)
 	}
-	user, claims, err := s.resolveMFAChallengeUser(challengeToken)
+	user, claims, err := s.resolveMFAChallengeUser(ctx, challengeToken)
 	if err != nil {
 		return err
 	}
@@ -1560,7 +1560,7 @@ func (s *loginService) SendMFALoginEmailOTP(ctx context.Context, challengeToken 
 	if s.mfaAuthenticator == nil {
 		return apperror.NewInternal("MFA is not configured", nil)
 	}
-	user, claims, err := s.resolveMFAChallengeUser(challengeToken)
+	user, claims, err := s.resolveMFAChallengeUser(ctx, challengeToken)
 	if err != nil {
 		return err
 	}
@@ -1576,7 +1576,7 @@ func (s *loginService) BeginMFALoginWebAuthn(ctx context.Context, challengeToken
 	if s.mfaAuthenticator == nil {
 		return nil, apperror.NewInternal("MFA is not configured", nil)
 	}
-	user, claims, err := s.resolveMFAChallengeUser(challengeToken)
+	user, claims, err := s.resolveMFAChallengeUser(ctx, challengeToken)
 	if err != nil {
 		return nil, err
 	}
@@ -1590,7 +1590,7 @@ func (s *loginService) BeginMFALoginWebAuthn(ctx context.Context, challengeToken
 // one-time plaintext secret plus the cookie/token lifetime in seconds. Returns
 // an empty token (and 0 maxAge) when the tenant policy disables trusted devices.
 func (s *loginService) issueTrustedDeviceToken(ctx context.Context, userID, tenantID int64) (string, int, error) {
-	mfaPolicy := secpolicy.LoadMFAPolicy(s.securitySettingRepo, tenantID)
+	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
 	if mfaPolicy == nil || mfaPolicy.Mode == "disabled" || mfaPolicy.TrustedDevicePeriodDays <= 0 {
 		return "", 0, nil
 	}
@@ -1618,7 +1618,7 @@ func (s *loginService) ForgetTrustedDevice(ctx context.Context, token string) {
 }
 
 func (s *loginService) isTrustedDeviceValid(ctx context.Context, userID, tenantID int64, rawToken string) bool {
-	mfaPolicy := secpolicy.LoadMFAPolicy(s.securitySettingRepo, tenantID)
+	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
 	if mfaPolicy == nil || mfaPolicy.Mode == "disabled" || mfaPolicy.TrustedDevicePeriodDays <= 0 {
 		return false
 	}
@@ -1630,11 +1630,11 @@ func (s *loginService) isTrustedDeviceValid(ctx context.Context, userID, tenantI
 	return err == nil && valid
 }
 
-func (s *loginService) userHasAdminRole(userID, tenantID int64) bool {
+func (s *loginService) userHasAdminRole(ctx context.Context, userID, tenantID int64) bool {
 	if s.userRepo == nil {
 		return false
 	}
-	roles, err := s.userRepo.FindRoles(context.TODO(), userID)
+	roles, err := s.userRepo.FindRoles(ctx, userID)
 	if err != nil {
 		return false
 	}
@@ -1650,7 +1650,7 @@ func (s *loginService) checkCompromisedPassword(ctx context.Context, user *User,
 	if user == nil || password == "" {
 		return
 	}
-	threatPolicy := secpolicy.LoadThreatPolicy(s.securitySettingRepo, tenantID)
+	threatPolicy := secpolicy.LoadThreatPolicy(ctx, s.securitySettingRepo, tenantID)
 	if threatPolicy == nil || !threatPolicy.CompromisedCredentialMonitoringEnabled {
 		return
 	}

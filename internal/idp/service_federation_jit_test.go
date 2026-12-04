@@ -53,7 +53,7 @@ func TestAvailableUsername(t *testing.T) {
 			}
 			return nil, nil
 		}}
-		got, err := availableUsername(repo, base, 4)
+		got, err := availableUsername(context.Background(), repo, base, 4)
 		require.NoError(t, err)
 		assert.NotEqual(t, base, got)
 		assert.Regexp(t, usernameRule, got)
@@ -61,7 +61,7 @@ func TestAvailableUsername(t *testing.T) {
 
 	t.Run("lookup failure is an internal error", func(t *testing.T) {
 		repo := &mockUserRepo{findByUsernameFn: func(string, int64) (*User, error) { return nil, errors.New("db down") }}
-		_, err := availableUsername(repo, "john", 4)
+		_, err := availableUsername(context.Background(), repo, "john", 4)
 		var ierr *apperror.InternalError
 		require.ErrorAs(t, err, &ierr)
 	})

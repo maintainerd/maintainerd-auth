@@ -118,7 +118,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		case clientID != nil:
 			Client, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
 		case tenantID != nil:
-			Client, txErr = resolveClient(txClientRepo, nil, tenantID)
+			Client, txErr = resolveClient(ctx, txClientRepo, nil, tenantID)
 		default:
 			Client, txErr = txClientRepo.FindSystem(ctx)
 		}
@@ -178,13 +178,13 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 
 		// Validate password against tenant policy
 		tenantID := clientTenantID(Client)
-		policy := secpolicy.LoadPasswordPolicy(s.securitySettingRepo, tenantID)
+		policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantID)
 		if err := security.ValidatePasswordPolicyWithContext(ctx, newPassword, policy); err != nil {
 			return apperror.NewValidation(err.Error())
 		}
 
 		// Check password history
-		if err := checkPasswordHistory(s.passwordHistoryRepo, user.UserID, policy.HistoryCount, newPassword); err != nil {
+		if err := checkPasswordHistory(ctx, s.passwordHistoryRepo, user.UserID, policy.HistoryCount, newPassword); err != nil {
 			return apperror.NewValidation(err.Error())
 		}
 
@@ -214,7 +214,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		if historyRepo != nil {
 			historyRepo = historyRepo.WithTx(tx)
 		}
-		if txErr = secpolicy.RecordPasswordHistory(historyRepo, user.UserID, policy.HistoryCount, string(hashedPassword)); txErr != nil {
+		if txErr = secpolicy.RecordPasswordHistory(ctx, historyRepo, user.UserID, policy.HistoryCount, string(hashedPassword)); txErr != nil {
 			return apperror.NewInternal("failed to record password history", txErr)
 		}
 
@@ -229,7 +229,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		// the exact opposite of what the control exists for, and silent because
 		// updating zero rows is not an error. It now targets the canonical
 		// session store that UserContextMiddleware actually validates against.
-		if secpolicy.ShouldRevokeSessionsOnPasswordChange(s.securitySettingRepo, tenantID) {
+		if secpolicy.ShouldRevokeSessionsOnPasswordChange(ctx, s.securitySettingRepo, tenantID) {
 			if s.sessionRepo == nil {
 				return apperror.NewInternal("cannot revoke sessions on password reset: no session repository configured", nil)
 			}
@@ -246,7 +246,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		// Unlike a plain logout, going global here is correct and intended:
 		// the credential itself changed.
 		if s.refreshRevoker != nil {
-			if _, txErr = s.refreshRevoker.RevokeByUserID(user.UserID); txErr != nil {
+			if _, txErr = s.refreshRevoker.RevokeByUserID(ctx, user.UserID); txErr != nil {
 				return apperror.NewInternal("failed to revoke refresh tokens on password reset", txErr)
 			}
 		}
@@ -320,7 +320,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 	// meters: the account key and the username/email as typed. Best-effort: the
 	// password is already changed. (This used to clear an un-prefixed Redis key
 	// no writer uses, so it never unlocked anything.)
-	lockoutPolicy := secpolicy.LoadLockoutPolicy(s.securitySettingRepo, user.TenantID)
+	lockoutPolicy := secpolicy.LoadLockoutPolicy(ctx, s.securitySettingRepo, user.TenantID)
 	for _, key := range []string{lockoutUserKey(user.UserID), user.Username, user.Email} {
 		if key == "" {
 			continue

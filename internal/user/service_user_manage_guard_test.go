@@ -55,7 +55,7 @@ func TestAssertCanManageUser(t *testing.T) {
 					return tc.owner && userID == guardTargetID && tenantID == guardTenantID, nil
 				},
 			}
-			err := assertCanManageUser(repo, guardUser(tc.actor), guardUser(guardTargetID), guardTenantID)
+			err := assertCanManageUser(context.Background(), repo, guardUser(tc.actor), guardUser(guardTargetID), guardTenantID)
 			if !tc.wantErr {
 				require.NoError(t, err)
 				return

@@ -93,7 +93,7 @@ func (s *federationService) StartIdentityLink(
 	// The provider will redirect back here with an authorization code, so an
 	// unregistered URI would be an open redirect that leaks that code. Reuses
 	// the same exact-match validator the SAML and OIDC broker paths use.
-	if err := s.validateSAMLRedirectURI(clientID, redirectURI); err != nil {
+	if err := s.validateSAMLRedirectURI(ctx, clientID, redirectURI); err != nil {
 		return nil, err
 	}
 
@@ -182,7 +182,7 @@ func (s *federationService) CompleteIdentityLink(
 		return nil, apperror.NewUnauthorized("this link request is no longer valid")
 	}
 
-	if err := s.validateSAMLRedirectURI(req.ClientID, redirectURI); err != nil {
+	if err := s.validateSAMLRedirectURI(ctx, req.ClientID, redirectURI); err != nil {
 		return nil, err
 	}
 

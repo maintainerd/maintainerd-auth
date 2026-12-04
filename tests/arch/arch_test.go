@@ -253,6 +253,64 @@ func TestTransactionsCarryContext(t *testing.T) {
 	ratchet(t, "DAT-012 transactions carry ctx", got, txWithoutContextAllowList)
 }
 
+// DAT-012 / ARC-008: a repository method takes the request context first, so
+// its queries run on db.WithContext(ctx): a cancelled request stops them and
+// otelgorm parents their spans to the request. Checked on every exported method
+// of a type or interface whose name ends in "Repository" (WithTx and DB only
+// rebind the handle and run no query).
+func TestRepositoryMethodsTakeContextFirst(t *testing.T) {
+	got := map[string]bool{}
+	isRepo := func(name string) bool { return strings.HasSuffix(strings.ToLower(name), "repository") }
+	check := func(f sourceFile, typ, method string, ft *ast.FuncType) {
+		if !ast.IsExported(method) || method == "WithTx" || method == "DB" {
+			return
+		}
+		if ft.Params != nil && len(ft.Params.List) > 0 {
+			if sel, ok := ft.Params.List[0].Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "Context" {
+				if x, ok := sel.X.(*ast.Ident); ok && x.Name == "context" {
+					return
+				}
+			}
+		}
+		got[f.pkg+"."+typ+"."+method] = true
+	}
+	for _, f := range parseInternal(t) {
+		for _, d := range f.ast.Decls {
+			switch x := d.(type) {
+			case *ast.FuncDecl:
+				if x.Recv == nil || len(x.Recv.List) == 0 {
+					continue
+				}
+				rt := x.Recv.List[0].Type
+				if s, ok := rt.(*ast.StarExpr); ok {
+					rt = s.X
+				}
+				if ix, ok := rt.(*ast.IndexExpr); ok {
+					rt = ix.X
+				}
+				if id, ok := rt.(*ast.Ident); ok && isRepo(id.Name) {
+					check(f, id.Name, x.Name.Name, x.Type)
+				}
+			case *ast.GenDecl:
+				for _, sp := range x.Specs {
+					ts, ok := sp.(*ast.TypeSpec)
+					if !ok || !isRepo(ts.Name.Name) {
+						continue
+					}
+					if it, ok := ts.Type.(*ast.InterfaceType); ok {
+						for _, m := range it.Methods.List {
+							if ft, ok := m.Type.(*ast.FuncType); ok && len(m.Names) > 0 {
+								check(f, ts.Name.Name, m.Names[0].Name, ft)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	ratchet(t, "DAT-012 repository methods take ctx first", got, repoWithoutContextAllowList)
+}
+
 // chainHasWithContext reports whether a receiver such as s.db.WithContext(ctx)
 // or r.DB().WithContext(ctx) calls WithContext somewhere in its chain.
 func chainHasWithContext(e ast.Expr) bool {

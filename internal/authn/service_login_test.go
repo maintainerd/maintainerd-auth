@@ -610,7 +610,7 @@ func TestFindLoginUser(t *testing.T) {
 			},
 		}
 
-		user, err := findLoginUser(repo, "user1", 1)
+		user, err := findLoginUser(context.Background(), repo, "user1", 1)
 
 		require.NoError(t, err)
 		assert.Same(t, expected, user)
@@ -629,7 +629,7 @@ func TestFindLoginUser(t *testing.T) {
 			},
 		}
 
-		user, err := findLoginUser(repo, "user@example.com", 9)
+		user, err := findLoginUser(context.Background(), repo, "user@example.com", 9)
 
 		require.NoError(t, err)
 		assert.Same(t, expected, user)
@@ -645,7 +645,7 @@ func TestFindLoginUser(t *testing.T) {
 			},
 		}
 
-		user, err := findLoginUser(repo, "user@example.com", 9)
+		user, err := findLoginUser(context.Background(), repo, "user@example.com", 9)
 
 		require.ErrorIs(t, err, assert.AnError)
 		assert.Nil(t, user)

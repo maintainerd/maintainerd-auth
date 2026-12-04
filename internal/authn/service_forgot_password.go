@@ -100,7 +100,7 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 		case clientID != nil:
 			Client, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
 		case tenantID != nil:
-			Client, txErr = resolveClient(txClientRepo, nil, tenantID)
+			Client, txErr = resolveClient(ctx, txClientRepo, nil, tenantID)
 		default:
 			Client, txErr = txClientRepo.FindSystem(ctx)
 		}

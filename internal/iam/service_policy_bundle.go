@@ -114,7 +114,7 @@ func activePolicyDocuments(policies []Policy) ([]PolicyDocument, string, error) 
 
 // userPolicies resolves a user principal (by uuid) to the policies of its
 // active roles in the tenant (IAM-008).
-func (s *serviceAuthorizationService) userPolicies(req AuthzRequest) ([]PolicyDocument, string, error) {
+func (s *serviceAuthorizationService) userPolicies(ctx context.Context, req AuthzRequest) ([]PolicyDocument, string, error) {
 	userUUID, err := uuid.Parse(strings.TrimSpace(req.Principal))
 	if err != nil {
 		return nil, "", apperror.NewNotFoundWithReason("user principal must be a user uuid")
@@ -125,7 +125,7 @@ func (s *serviceAuthorizationService) userPolicies(req AuthzRequest) ([]PolicyDo
 	if s.rolePolicyRepo == nil {
 		return nil, "", apperror.NewInternal("user principals are not wired", nil)
 	}
-	policies, err := s.rolePolicyRepo.FindPoliciesByUserUUID(context.TODO(), userUUID, req.TenantID)
+	policies, err := s.rolePolicyRepo.FindPoliciesByUserUUID(ctx, userUUID, req.TenantID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -143,7 +143,7 @@ func (s *serviceAuthorizationService) Authorize(ctx context.Context, req AuthzRe
 			docs, version = bundle.Policies, bundle.Version
 		}
 	case PrincipalTypeUser:
-		docs, version, err = s.userPolicies(req)
+		docs, version, err = s.userPolicies(ctx, req)
 	default:
 		return Decision{Allowed: false, Reason: "unknown principal type"}
 	}

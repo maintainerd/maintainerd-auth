@@ -161,7 +161,7 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 	ctx, span := tracer.Start(ctx, "setup.createTenant")
 	defer span.End()
 
-	if err := s.ensureSetupOpen(); err != nil {
+	if err := s.ensureSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 
@@ -260,7 +260,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 	ctx, span := tracer.Start(ctx, "setup.createAdmin")
 	defer span.End()
 
-	if err := s.ensureSetupOpen(); err != nil {
+	if err := s.ensureSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 
@@ -503,7 +503,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 	ctx, span := tracer.Start(ctx, "setup.registerControlService")
 	defer span.End()
 
-	if err := s.ensureSetupOpen(); err != nil {
+	if err := s.ensureSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 	if s.serviceRepo == nil || s.policyRepo == nil || s.servicePolicyRepo == nil || s.db == nil {
@@ -548,7 +548,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 		// every holder passed it without anyone reviewing the widening. Constructing
 		// it at registration puts the grant in the same request as the principal
 		// receiving it, and validates it against permissions that actually exist.
-		policy, err := s.ensureControlPolicy(txPolicyRepo, sysTenant.TenantID, req.PolicyName, req.AllowedActions)
+		policy, err := s.ensureControlPolicy(ctx, txPolicyRepo, sysTenant.TenantID, req.PolicyName, req.AllowedActions)
 		if err != nil {
 			return err
 		}
@@ -681,8 +681,8 @@ func (s *setupService) CompleteSetup(ctx context.Context) (*CompleteSetupRespons
 //     on first write the way the REST wizard does; without a deadline, an
 //     orchestrator that dies mid-provision leaves tenant, client and policy
 //     creation reachable to anyone holding the bootstrap credential, forever.
-func (s *setupService) ensureSetupOpen() error {
-	systemTenant, err := s.tenantRepo.FindSystem(context.TODO())
+func (s *setupService) ensureSetupOpen(ctx context.Context) error {
+	systemTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
 		return err
 	}

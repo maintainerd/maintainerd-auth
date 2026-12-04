@@ -126,8 +126,8 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 
 	// Resolve session policy before any mutate operations so we can conditionally
 	// skip reuse detection and denylisting when token rotation is disabled.
-	policy := resolveEffectiveSessionPolicy(s.securitySettingRepo, client)
-	tokenPolicy := resolveEffectiveTokenPolicy(s.securitySettingRepo, client)
+	policy := resolveEffectiveSessionPolicy(ctx, s.securitySettingRepo, client)
+	tokenPolicy := resolveEffectiveTokenPolicy(ctx, s.securitySettingRepo, client)
 
 	// The session comes from the SIGNED refresh token, not the caller.
 	//

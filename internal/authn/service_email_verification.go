@@ -104,7 +104,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		} else if clientID != nil {
 			authClient, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
 		} else if providerID != nil {
-			authClient, txErr = resolveClient(txClientRepo, nil, providerID)
+			authClient, txErr = resolveClient(ctx, txClientRepo, nil, providerID)
 		} else {
 			if authClient, txErr = txClientRepo.FindSystem(ctx); txErr != nil {
 				return apperror.NewInternal("failed to find auth client", txErr)
@@ -163,7 +163,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		otpHash := crypto.HashAuthorizationCode(otp)
 
 		ttl := EmailVerificationOTPTTL
-		regPolicy := secpolicy.LoadRegistrationPolicy(s.securitySettingRepo, clientTenantID(authClient))
+		regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, clientTenantID(authClient))
 		if regPolicy.VerificationTokenTTLHours > 0 {
 			ttl = time.Duration(regPolicy.VerificationTokenTTLHours) * time.Hour
 		}
@@ -227,7 +227,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 			if publicAuthSurfaceFromContext(ctx) {
 				authClient, resolveErr = resolvePublicClient(ctx, s.tenants, txClientRepo, authContext[0], authContext[1])
 			} else {
-				authClient, resolveErr = resolveClient(txClientRepo, authContext[0], authContext[1])
+				authClient, resolveErr = resolveClient(ctx, txClientRepo, authContext[0], authContext[1])
 			}
 			if resolveErr != nil {
 				return apperror.NewInternal("failed to find auth client", resolveErr)

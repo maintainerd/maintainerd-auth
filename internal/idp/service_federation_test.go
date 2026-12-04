@@ -1756,14 +1756,14 @@ func TestFederationService_ResolveExistingUserIdentity_DisambiguatesMaintainerd(
 	}
 
 	t.Run("useSystemIdentity resolves the built-in identity by system IdP id", func(t *testing.T) {
-		user, sub, err := newSvc().resolveExistingUserIdentity(externalIDP, "external-sub", true)
+		user, sub, err := newSvc().resolveExistingUserIdentity(context.Background(), externalIDP, "external-sub", true)
 		require.NoError(t, err)
 		require.NotNil(t, user)
 		assert.Equal(t, "system-sub", sub)
 	})
 
 	t.Run("without useSystemIdentity resolves the external identity's own sub", func(t *testing.T) {
-		user, sub, err := newSvc().resolveExistingUserIdentity(externalIDP, "external-sub", false)
+		user, sub, err := newSvc().resolveExistingUserIdentity(context.Background(), externalIDP, "external-sub", false)
 		require.NoError(t, err)
 		require.NotNil(t, user)
 		assert.Equal(t, "external-sub", sub)
@@ -2175,7 +2175,7 @@ func TestFederationService_FindDefaultRole(t *testing.T) {
 			},
 		}
 		svc := &federationService{}
-		role, err := svc.findDefaultRole(roleRepo, 1)
+		role, err := svc.findDefaultRole(context.Background(), roleRepo, 1)
 		require.NoError(t, err)
 		require.NotNil(t, role)
 		assert.Equal(t, int64(99), role.RoleID)
@@ -2188,7 +2188,7 @@ func TestFederationService_FindDefaultRole(t *testing.T) {
 			},
 		}
 		svc := &federationService{}
-		role, err := svc.findDefaultRole(roleRepo, 1)
+		role, err := svc.findDefaultRole(context.Background(), roleRepo, 1)
 		require.NoError(t, err)
 		require.NotNil(t, role)
 		assert.Equal(t, int64(42), role.RoleID)
@@ -2988,7 +2988,7 @@ func TestFederationService_NonActiveUserIsRefused(t *testing.T) {
 
 	t.Run("concurrent-create fallback", func(t *testing.T) {
 		svc := &federationService{userIdentityRepo: rows.repo(), userRepo: suspended()}
-		user, _, err := svc.resolveExistingUserIdentity(activeOIDCProvider("idp-1"), "external-sub", false)
+		user, _, err := svc.resolveExistingUserIdentity(context.Background(), activeOIDCProvider("idp-1"), "external-sub", false)
 		assertNotActive(t, err)
 		assert.Nil(t, user)
 	})

@@ -36,14 +36,14 @@ type mockUserRepo struct {
 	findByIDFn   func(int64) (*MemberUser, error)
 }
 
-func (m *mockUserRepo) FindByUUID(id uuid.UUID) (*MemberUser, error) {
+func (m *mockUserRepo) FindByUUID(_ context.Context, id uuid.UUID) (*MemberUser, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id)
 	}
 	return nil, nil
 }
 
-func (m *mockUserRepo) FindByID(id int64) (*MemberUser, error) {
+func (m *mockUserRepo) FindByID(_ context.Context, id int64) (*MemberUser, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id)
 	}

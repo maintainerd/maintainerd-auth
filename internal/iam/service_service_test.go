@@ -3,8 +3,9 @@ package iam
 import (
 	"context"
 	"errors"
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"testing"
+
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -843,7 +844,7 @@ func TestServiceService_toServiceServiceDataResult(t *testing.T) {
 			IsSystem:    true,
 			Status:      "active",
 		}
-		res := ss.toServiceServiceDataResult(s, 1)
+		res := ss.toServiceServiceDataResult(context.Background(), s, 1)
 		assert.Equal(t, s.ServiceUUID, res.ServiceUUID)
 		assert.Equal(t, "auth", res.Name)
 		assert.Equal(t, "Auth Service", res.DisplayName)

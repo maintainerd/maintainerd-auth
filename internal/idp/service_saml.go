@@ -72,7 +72,7 @@ func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiate
 	if err != nil || client == nil {
 		return nil, apperror.NewNotFound("client not found for this provider")
 	}
-	if err := s.validateSAMLRedirectURI(client.ClientID, in.RedirectURI); err != nil {
+	if err := s.validateSAMLRedirectURI(ctx, client.ClientID, in.RedirectURI); err != nil {
 		return nil, err
 	}
 
@@ -112,8 +112,8 @@ func (s *federationService) InitiateSAMLSSO(ctx context.Context, in SAMLInitiate
 // (exact match + dangerous-scheme block). This closes the open-redirect that
 // would otherwise leak the one-time SAML exchange code to an attacker-controlled
 // URL. Reuses clientpkg.MatchClientRedirectURI rather than a looser local check.
-func (s *federationService) validateSAMLRedirectURI(clientID int64, redirectURI string) error {
-	uris, err := s.clientRepo.FindRedirectURIs(context.TODO(), clientID)
+func (s *federationService) validateSAMLRedirectURI(ctx context.Context, clientID int64, redirectURI string) error {
+	uris, err := s.clientRepo.FindRedirectURIs(ctx, clientID)
 	if err != nil {
 		return apperror.NewInternal("redirect URI lookup failed", err)
 	}
@@ -141,7 +141,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 		return nil, err
 	}
 	externalSub := assertion.Subject.NameID.Value
-	meta, err := s.samlIdentityMetadata(idp, cfg, assertion)
+	meta, err := s.samlIdentityMetadata(ctx, idp, cfg, assertion)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +172,7 @@ func (s *federationService) HandleSAMLResponse(ctx context.Context, r *http.Requ
 	// it. Without this an attacker could pass an arbitrary redirect_uri at
 	// initiate time (it rides in the signed RelayState) and receive the code at a
 	// URL they control — an account-takeover open redirect.
-	if err := s.validateSAMLRedirectURI(client.ClientID, rs.RedirectURI); err != nil {
+	if err := s.validateSAMLRedirectURI(ctx, client.ClientID, rs.RedirectURI); err != nil {
 		return nil, err
 	}
 	return s.finishSAMLSSO(ctx, idp, client, rs, externalSub, email, meta)
@@ -229,7 +229,7 @@ func (s *federationService) validateSAMLResponse(ctx context.Context, r *http.Re
 
 // samlIdentityMetadata maps the assertion's attributes and decides whether its
 // email counts as verified.
-func (s *federationService) samlIdentityMetadata(idp *IdentityProvider, cfg *SAMLProviderConfig, assertion *crewsaml.Assertion) (IdentityMetadata, error) {
+func (s *federationService) samlIdentityMetadata(ctx context.Context, idp *IdentityProvider, cfg *SAMLProviderConfig, assertion *crewsaml.Assertion) (IdentityMetadata, error) {
 	meta := extractSAMLClaims(assertion, cfg.AttributeMapping)
 	email := meta.Email
 
@@ -239,7 +239,7 @@ func (s *federationService) samlIdentityMetadata(idp *IdentityProvider, cfg *SAM
 	// provisionUser can never silently merge on an unproven email; JIT creation of
 	// a brand-new user still works.
 	if email != "" {
-		allowed, domErr := s.emailDomainRepo.FindByProviderID(context.TODO(), idp.IdentityProviderID)
+		allowed, domErr := s.emailDomainRepo.FindByProviderID(ctx, idp.IdentityProviderID)
 		if domErr != nil {
 			return meta, apperror.NewInternal("email domain lookup failed", domErr)
 		}
@@ -289,7 +289,7 @@ func (s *federationService) finishSAMLSSO(ctx context.Context, idp *IdentityProv
 		return nil
 	})
 	if errors.Is(err, errIdentityCreatedConcurrently) {
-		user, _, err = s.resolveExistingUserIdentity(idp, externalSub, false)
+		user, _, err = s.resolveExistingUserIdentity(ctx, idp, externalSub, false)
 	}
 	// F3: a verified-email collision must be surfaced for explicit confirmation,
 	// never silently merged. Handle it consistently with the OIDC broker flow.

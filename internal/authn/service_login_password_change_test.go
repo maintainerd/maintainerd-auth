@@ -2,10 +2,11 @@ package authn
 
 import (
 	"context"
-	jwtlib "github.com/golang-jwt/jwt/v5"
 	"net/url"
 	"testing"
 	"time"
+
+	jwtlib "github.com/golang-jwt/jwt/v5"
 
 	"github.com/google/uuid"
 	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -141,7 +142,7 @@ func TestPasswordChangeTicket_RecordsProvenFactors(t *testing.T) {
 		amr  []string
 		want string
 	}{{[]string{"pwd"}, "pwd"}, {[]string{"pwd", "otp"}, "pwd,otp"}} {
-		resp, err := svc.passwordChangeRequiredLoginResponse(user, buildActiveClient(), tc.amr)
+		resp, err := svc.passwordChangeRequiredLoginResponse(context.Background(), user, buildActiveClient(), tc.amr)
 		require.NoError(t, err)
 		values := url.Values{}
 		for k, v := range resp.PasswordChangeParams {

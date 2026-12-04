@@ -23,10 +23,10 @@ type RegistrationPolicy struct {
 
 // LoadRegistrationPolicy returns the effective registration policy for a tenant,
 // falling back to the seeded defaults when settings are missing or unreadable.
-func LoadRegistrationPolicy(repo SecuritySettingRepository, tenantID int64) *RegistrationPolicy {
+func LoadRegistrationPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) *RegistrationPolicy {
 	cfg, _ := DefaultSecuritySettingConfig("registration")
 	if repo != nil {
-		if ss, err := repo.FindByTenantID(context.TODO(), tenantID); err == nil && ss != nil {
+		if ss, err := repo.FindByTenantID(ctx, tenantID); err == nil && ss != nil {
 			if merged, err := NormalizeSecuritySettingConfig("registration", mapFromJSON(ss.RegistrationConfig), nil); err == nil {
 				cfg = merged
 			}

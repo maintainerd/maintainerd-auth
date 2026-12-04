@@ -158,7 +158,7 @@ func (s *serviceService) Get(ctx context.Context, filter ServiceServiceGetFilter
 	// Two COUNT queries PER ROW was 200+ round trips for a page of 100, and both
 	// errors were discarded — a DB failure rendered as api_count: 0 inside a 200,
 	// which is a silent wrong answer rather than a visible one.
-	apiCounts, policyCounts, countErr := s.countsForServices(result.Data, filterTenantID)
+	apiCounts, policyCounts, countErr := s.countsForServices(ctx, result.Data, filterTenantID)
 	if countErr != nil {
 		span.RecordError(countErr)
 		span.SetStatus(codes.Error, "counting service children failed")
@@ -198,7 +198,7 @@ func (s *serviceService) GetByUUID(ctx context.Context, serviceUUID uuid.UUID, t
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return s.toServiceServiceDataResult(service, tenantID), nil
+	return s.toServiceServiceDataResult(ctx, service, tenantID), nil
 }
 
 func (s *serviceService) Create(ctx context.Context, name string, displayName string, description string, version string, isSystem bool, status string, tenantID int64) (*ServiceServiceDataResult, error) {
@@ -257,7 +257,7 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return s.toServiceServiceDataResult(createdService, tenantID), nil
+	return s.toServiceServiceDataResult(ctx, createdService, tenantID), nil
 }
 
 func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, name string, displayName string, description string, version string, isSystem bool, status string) (*ServiceServiceDataResult, error) {
@@ -330,7 +330,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return s.toServiceServiceDataResult(updatedService, tenantID), nil
+	return s.toServiceServiceDataResult(ctx, updatedService, tenantID), nil
 }
 
 func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, status string) (*ServiceServiceDataResult, error) {
@@ -384,7 +384,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return s.toServiceServiceDataResult(updatedService, tenantID), nil
+	return s.toServiceServiceDataResult(ctx, updatedService, tenantID), nil
 }
 
 func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*ServiceServiceDataResult, error) {
@@ -458,17 +458,17 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
-	return s.toServiceServiceDataResult(service, tenantID), nil
+	return s.toServiceServiceDataResult(ctx, service, tenantID), nil
 }
 
 // Helper function to convert Service to ServiceServiceDataResult with counts
 // countsForServices resolves the API and policy counts for a whole page in two
 // grouped queries rather than two per row (DAT-021).
-func (s *serviceService) countsForServices(services []Service, tenantID int64) (map[int64]int64, map[int64]int64, error) {
-	return serviceCounts(s.apiRepo, s.serviceRepo, services, tenantID)
+func (s *serviceService) countsForServices(ctx context.Context, services []Service, tenantID int64) (map[int64]int64, map[int64]int64, error) {
+	return serviceCounts(ctx, s.apiRepo, s.serviceRepo, services, tenantID)
 }
 
-func serviceCounts(apiRepo APIRepository, serviceRepo ServiceRepository, services []Service, tenantID int64) (map[int64]int64, map[int64]int64, error) {
+func serviceCounts(ctx context.Context, apiRepo APIRepository, serviceRepo ServiceRepository, services []Service, tenantID int64) (map[int64]int64, map[int64]int64, error) {
 	if len(services) == 0 {
 		return map[int64]int64{}, map[int64]int64{}, nil
 	}
@@ -476,11 +476,11 @@ func serviceCounts(apiRepo APIRepository, serviceRepo ServiceRepository, service
 	for i := range services {
 		ids[i] = services[i].ServiceID
 	}
-	apiCounts, err := apiRepo.CountByServiceIDs(context.TODO(), ids, tenantID)
+	apiCounts, err := apiRepo.CountByServiceIDs(ctx, ids, tenantID)
 	if err != nil {
 		return nil, nil, err
 	}
-	policyCounts, err := serviceRepo.CountPoliciesByServiceIDs(context.TODO(), ids)
+	policyCounts, err := serviceRepo.CountPoliciesByServiceIDs(ctx, ids)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -508,12 +508,12 @@ func (s *serviceService) toServiceServiceDataResultWithCounts(service *Service, 
 // toServiceServiceDataResult is the single-item path, where two extra queries is
 // fine. Errors are still swallowed here deliberately: a count is presentational, and
 // failing a successful create/update over it would be worse than showing zero.
-func (s *serviceService) toServiceServiceDataResult(service *Service, tenantID int64) *ServiceServiceDataResult {
+func (s *serviceService) toServiceServiceDataResult(ctx context.Context, service *Service, tenantID int64) *ServiceServiceDataResult {
 	// Get API count for this service scoped to the caller's tenant
-	apiCount, _ := s.apiRepo.CountByServiceID(context.TODO(), service.ServiceID, tenantID)
+	apiCount, _ := s.apiRepo.CountByServiceID(ctx, service.ServiceID, tenantID)
 
 	// Get policy count for this service
-	policyCount, _ := s.serviceRepo.CountPoliciesByServiceID(context.TODO(), service.ServiceID)
+	policyCount, _ := s.serviceRepo.CountPoliciesByServiceID(ctx, service.ServiceID)
 
 	return &ServiceServiceDataResult{
 		ServiceUUID: service.ServiceUUID,
@@ -576,7 +576,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		// the console lists system policies). The escalation is closed instead by
 		// requiring a human to hold everything the policy grants (IAM-002).
 		if actorUserID != nil {
-			if err := assertPolicyWithinActorAuthority(s.userRepo, *actorUserID, tenantID, policy.Document); err != nil {
+			if err := assertPolicyWithinActorAuthority(ctx, s.userRepo, *actorUserID, tenantID, policy.Document); err != nil {
 				return err
 			}
 		}
@@ -710,7 +710,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 // (shared.FirstUnheldElevatedPermission). A policy attached to a service is a
 // grant to every client bound to it, so without this an admin holding only
 // service:policy:assign could mint a machine credential with tenant:* (IAM-002).
-func assertPolicyWithinActorAuthority(users UserRepository, actorUserID, tenantID int64, documents ...[]byte) error {
+func assertPolicyWithinActorAuthority(ctx context.Context, users UserRepository, actorUserID, tenantID int64, documents ...[]byte) error {
 	actions, err := shared.PolicyAllowActions(documents...)
 	if err != nil {
 		return apperror.NewValidation("policy document must be valid JSON: " + err.Error())
@@ -721,7 +721,7 @@ func assertPolicyWithinActorAuthority(users UserRepository, actorUserID, tenantI
 	if users == nil {
 		return apperror.NewInternal("could not resolve the acting user's permissions", nil)
 	}
-	held, err := users.EffectivePermissions(context.TODO(), actorUserID, tenantID)
+	held, err := users.EffectivePermissions(ctx, actorUserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable permission set is not "holds everything".
 		return apperror.NewInternal("could not resolve the acting user's permissions", err)

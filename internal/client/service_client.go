@@ -396,13 +396,13 @@ const (
 // rows are included because the index counts only live rows but a resurrected row
 // would collide, and because reusing a retired client_id would silently re-point
 // anything still holding it.
-func generateUniqueClientIdentifier(repo ClientRepository) (string, error) {
+func generateUniqueClientIdentifier(ctx context.Context, repo ClientRepository) (string, error) {
 	for attempt := 0; attempt < clientIdentifierAttempts; attempt++ {
 		candidate, err := generateClientIdentifier(clientIdentifierLength)
 		if err != nil {
 			return "", err
 		}
-		taken, err := repo.ExistsByIdentifier(context.TODO(), candidate)
+		taken, err := repo.ExistsByIdentifier(ctx, candidate)
 		if err != nil {
 			return "", err
 		}
@@ -643,7 +643,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		txIdpRepo := s.idpRepo.WithTx(tx)
 		txUserRepo := s.userRepo.WithTx(tx)
 
-		identityProvider, err := s.resolveInitialIdentityProvider(tx, txIdpRepo, tenantID, identityProviderUUID)
+		identityProvider, err := s.resolveInitialIdentityProvider(ctx, tx, txIdpRepo, tenantID, identityProviderUUID)
 		if err != nil {
 			return err
 		}
@@ -682,7 +682,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		if err != nil {
 			return err
 		}
-		if err := s.assertServiceBindingWithinActorAuthority(tx, capturedActorID, tenantID, bound); err != nil {
+		if err := s.assertServiceBindingWithinActorAuthority(ctx, tx, capturedActorID, tenantID, bound); err != nil {
 			return err
 		}
 		boundServiceID := boundServiceIDOf(bound)
@@ -695,7 +695,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			return apperror.NewConflict(name + " auth client already exists")
 		}
 
-		clientID, err := generateUniqueClientIdentifier(txClientRepo)
+		clientID, err := generateUniqueClientIdentifier(ctx, txClientRepo)
 		if err != nil {
 			return err
 		}
@@ -858,14 +858,14 @@ func clientMutationDescription(verb string, clientName string, actor ClientActor
 	return fmt.Sprintf("%s: %s", verb, clientName)
 }
 
-func (s *clientService) resolveInitialIdentityProvider(tx *gorm.DB, repo IdentityProviderRepository, tenantID int64, identityProviderUUID string) (*IdentityProvider, error) {
+func (s *clientService) resolveInitialIdentityProvider(ctx context.Context, tx *gorm.DB, repo IdentityProviderRepository, tenantID int64, identityProviderUUID string) (*IdentityProvider, error) {
 	identityProviderUUID = strings.TrimSpace(identityProviderUUID)
 	if identityProviderUUID != "" {
 		idpUUIDParsed, err := uuid.Parse(identityProviderUUID)
 		if err != nil {
 			return nil, apperror.NewValidation("invalid identity provider UUID")
 		}
-		identityProvider, err := repo.FindByUUID(context.TODO(), idpUUIDParsed, "Tenant")
+		identityProvider, err := repo.FindByUUID(ctx, idpUUIDParsed, "Tenant")
 		if err != nil || identityProvider == nil {
 			return nil, apperror.NewNotFoundWithReason("identity provider not found")
 		}
@@ -1218,7 +1218,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 			}
 			// Only a NEW binding is a grant; re-sending the current one is not.
 			if bound != nil && (Client.ServiceID == nil || *Client.ServiceID != bound.ServiceID) {
-				if err := s.assertServiceBindingWithinActorAuthority(tx, capturedActorID, tenantID, bound); err != nil {
+				if err := s.assertServiceBindingWithinActorAuthority(ctx, tx, capturedActorID, tenantID, bound); err != nil {
 					return err
 				}
 			}
@@ -2023,7 +2023,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		}
 
 		if isDefault {
-			if err := s.assertSystemClientKeepsBuiltInDefault(tx, Client, 0); err != nil {
+			if err := s.assertSystemClientKeepsBuiltInDefault(ctx, tx, Client, 0); err != nil {
 				return err
 			}
 			if err := txConnectionRepo.UnsetDefaultForClient(ctx, Client.ClientID, 0); err != nil {
@@ -2136,7 +2136,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			wantOrder = *displayOrder
 		}
 
-		if err := s.assertConnectionMutationKeepsClientUsable(
+		if err := s.assertConnectionMutationKeepsClientUsable(ctx,
 			tx, Client.ClientID, connection, wantEnabled, wantDefault, false,
 		); err != nil {
 			return err
@@ -2144,7 +2144,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 
 		// Clear any other default before promoting this connection.
 		if wantDefault {
-			if err := s.assertSystemClientKeepsBuiltInDefault(tx, Client, connection.ClientIdentityProviderID); err != nil {
+			if err := s.assertSystemClientKeepsBuiltInDefault(ctx, tx, Client, connection.ClientIdentityProviderID); err != nil {
 				return err
 			}
 			if err := txConnectionRepo.UnsetDefaultForClient(ctx, Client.ClientID, connection.ClientIdentityProviderID); err != nil {
@@ -2240,7 +2240,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 		if connection.ClientID != Client.ClientID {
 			return apperror.NewValidation("identity provider connection does not belong to the specified auth client")
 		}
-		if err := s.assertConnectionMutationKeepsClientUsable(
+		if err := s.assertConnectionMutationKeepsClientUsable(ctx,
 			tx, Client.ClientID, connection, false, false, true,
 		); err != nil {
 			return err
@@ -2687,7 +2687,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 			granting = append(granting, shared.PermissionRef{ID: permission.PermissionID, Name: permission.Name})
 		}
 
-		if err := s.assertClientGrantWithinActorAuthority(tx, actorID, tenantID, granting); err != nil {
+		if err := s.assertClientGrantWithinActorAuthority(ctx, tx, actorID, tenantID, granting); err != nil {
 			return err
 		}
 
@@ -2885,11 +2885,11 @@ func ValidateTenantAccess(actor *User, target *Tenant) error {
 //
 // Only elevated (management-plane) permissions are gated: account:…:self and
 // public:… confer nothing beyond the holder's own account.
-func (s *clientService) assertClientGrantWithinActorAuthority(tx *gorm.DB, actorUserID, tenantID int64, granting []shared.PermissionRef) error {
+func (s *clientService) assertClientGrantWithinActorAuthority(ctx context.Context, tx *gorm.DB, actorUserID, tenantID int64, granting []shared.PermissionRef) error {
 	if shared.FirstElevatedPermission(shared.PermissionNames(granting)) == "" {
 		return nil
 	}
-	held, err := s.actorPermissions(tx, actorUserID, tenantID)
+	held, err := s.actorPermissions(ctx, tx, actorUserID, tenantID)
 	if err != nil {
 		return err
 	}
@@ -2902,11 +2902,11 @@ func (s *clientService) assertClientGrantWithinActorAuthority(tx *gorm.DB, actor
 // actorPermissions reads what the actor holds, failing CLOSED: with no way to
 // read it, or an unreadable set, there is no telling an escalation from a
 // legitimate grant.
-func (s *clientService) actorPermissions(tx *gorm.DB, actorUserID, tenantID int64) ([]shared.PermissionRef, error) {
+func (s *clientService) actorPermissions(ctx context.Context, tx *gorm.DB, actorUserID, tenantID int64) ([]shared.PermissionRef, error) {
 	if s.grantAuthorityRepo == nil {
 		return nil, apperror.NewInternal("could not resolve the acting user's permissions", nil)
 	}
-	held, err := s.grantAuthorityRepo.WithTx(tx).ActorPermissions(context.TODO(), actorUserID, tenantID)
+	held, err := s.grantAuthorityRepo.WithTx(tx).ActorPermissions(ctx, actorUserID, tenantID)
 	if err != nil {
 		return nil, apperror.NewInternal("could not resolve the acting user's permissions", err)
 	}
@@ -2926,7 +2926,7 @@ func clientGrantForbidden(unheld string) error {
 //
 // A service principal (nil actorUserID) is not contained here: its grant is the
 // PDP decision on the RPC, and core's steward binds its catalog clients this way.
-func (s *clientService) assertServiceBindingWithinActorAuthority(tx *gorm.DB, actorUserID *int64, tenantID int64, bound *boundService) error {
+func (s *clientService) assertServiceBindingWithinActorAuthority(ctx context.Context, tx *gorm.DB, actorUserID *int64, tenantID int64, bound *boundService) error {
 	if bound == nil || actorUserID == nil {
 		return nil
 	}
@@ -2936,7 +2936,7 @@ func (s *clientService) assertServiceBindingWithinActorAuthority(tx *gorm.DB, ac
 	if s.grantAuthorityRepo == nil {
 		return apperror.NewInternal("could not resolve the permissions this service grants", nil)
 	}
-	docs, err := s.grantAuthorityRepo.WithTx(tx).ServicePolicyDocuments(context.TODO(), bound.ServiceID)
+	docs, err := s.grantAuthorityRepo.WithTx(tx).ServicePolicyDocuments(ctx, bound.ServiceID)
 	if err != nil {
 		// Fail CLOSED: an unreadable bundle must not be treated as an empty one.
 		return apperror.NewInternal("could not resolve the permissions this service grants", err)
@@ -2948,7 +2948,7 @@ func (s *clientService) assertServiceBindingWithinActorAuthority(tx *gorm.DB, ac
 	if shared.FirstElevatedPermission(actions) == "" {
 		return nil
 	}
-	held, err := s.actorPermissions(tx, *actorUserID, tenantID)
+	held, err := s.actorPermissions(ctx, tx, *actorUserID, tenantID)
 	if err != nil {
 		return err
 	}
@@ -3001,7 +3001,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		// Fail CLOSED: an unreadable role must not be treated as an empty one.
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", err)
 	}
-	if err := s.assertClientGrantWithinActorAuthority(nil, actorID, tenantID, conferred); err != nil {
+	if err := s.assertClientGrantWithinActorAuthority(ctx, nil, actorID, tenantID, conferred); err != nil {
 		return nil, err
 	}
 

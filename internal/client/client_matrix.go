@@ -177,11 +177,11 @@ func ValidateClientOAuthMatrix(clientType, authMethod string, grantTypes, allowe
 // skipping the guard. The previous inline check tested
 // `connection.IdentityProvider != nil && ...IsSystem`, which skipped protection
 // entirely whenever the preload was absent.
-func (s *clientService) isBuiltInConnection(tx *gorm.DB, connection *ClientIdentityProvider) (bool, error) {
+func (s *clientService) isBuiltInConnection(ctx context.Context, tx *gorm.DB, connection *ClientIdentityProvider) (bool, error) {
 	if connection.IdentityProvider != nil {
 		return connection.IdentityProvider.IsSystem, nil
 	}
-	provider, err := s.idpRepo.WithTx(tx).FindByID(context.TODO(), connection.IdentityProviderID)
+	provider, err := s.idpRepo.WithTx(tx).FindByID(ctx, connection.IdentityProviderID)
 	if err != nil {
 		// Fail closed: treat an unresolvable provider as protected.
 		return true, err
@@ -197,7 +197,7 @@ func (s *clientService) isBuiltInConnection(tx *gorm.DB, connection *ClientIdent
 //
 // wantEnabled/wantDefault describe the connection's state AFTER the change;
 // removing is true when the connection is being deleted outright.
-func (s *clientService) assertConnectionMutationKeepsClientUsable(
+func (s *clientService) assertConnectionMutationKeepsClientUsable(ctx context.Context,
 	tx *gorm.DB,
 	clientID int64,
 	connection *ClientIdentityProvider,
@@ -205,7 +205,7 @@ func (s *clientService) assertConnectionMutationKeepsClientUsable(
 	wantDefault bool,
 	removing bool,
 ) error {
-	builtIn, err := s.isBuiltInConnection(tx, connection)
+	builtIn, err := s.isBuiltInConnection(ctx, tx, connection)
 	if err != nil {
 		return apperror.NewInternal("failed to resolve the identity provider for this connection", err)
 	}
@@ -229,7 +229,7 @@ func (s *clientService) assertConnectionMutationKeepsClientUsable(
 
 	// Non-built-in connection: it must not be the last enabled one.
 	if removing || !wantEnabled {
-		connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(context.TODO(), clientID)
+		connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(ctx, clientID)
 		if err != nil {
 			return err
 		}
@@ -259,11 +259,11 @@ func (s *clientService) assertConnectionMutationKeepsClientUsable(
 // UnsetDefaultForClient would demote the built-in connection without passing
 // assertConnectionMutationKeepsClientUsable. Setup writes these connections
 // through the repository, not through this path.
-func (s *clientService) assertSystemClientKeepsBuiltInDefault(tx *gorm.DB, client *Client, promotedConnectionID int64) error {
+func (s *clientService) assertSystemClientKeepsBuiltInDefault(ctx context.Context, tx *gorm.DB, client *Client, promotedConnectionID int64) error {
 	if client == nil || !client.IsSystem {
 		return nil
 	}
-	connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(context.TODO(), client.ClientID)
+	connections, err := s.clientIdentityProviderRepo.WithTx(tx).FindByClientID(ctx, client.ClientID)
 	if err != nil {
 		return err
 	}
@@ -272,7 +272,7 @@ func (s *clientService) assertSystemClientKeepsBuiltInDefault(tx *gorm.DB, clien
 		if c.ClientIdentityProviderID == promotedConnectionID || !c.IsDefault {
 			continue
 		}
-		builtIn, err := s.isBuiltInConnection(tx, c)
+		builtIn, err := s.isBuiltInConnection(ctx, tx, c)
 		if err != nil {
 			return apperror.NewInternal("failed to resolve the identity provider for this connection", err)
 		}

@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -10,9 +11,9 @@ import (
 // for a user with roles carries them, and one with no user (client_credentials)
 // does not.
 func TestOAuthAccessTokenOptions_RolesClaim(t *testing.T) {
-	withUser := oauthAccessTokenOptions(nil, &Client{}, []string{"admin", "editor"})
+	withUser := oauthAccessTokenOptions(context.Background(), nil, &Client{}, []string{"admin", "editor"})
 	assert.Equal(t, []string{"admin", "editor"}, withUser.ExtraClaims["roles"])
 
-	noUser := oauthAccessTokenOptions(nil, &Client{}, nil)
+	noUser := oauthAccessTokenOptions(context.Background(), nil, &Client{}, nil)
 	assert.NotContains(t, noUser.ExtraClaims, "roles")
 }

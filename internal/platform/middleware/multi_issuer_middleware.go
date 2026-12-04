@@ -39,8 +39,8 @@ type FederatedUserContextLoader func(ctx context.Context, userID int64, tenantID
 // issuer is iss and whose allowed audiences include one of audiences. Issuers
 // are shared across tenants (Google, Entra…), so the trust relationship is the
 // (issuer, audience) pair, and only a single match is ever used (MTN-014).
-type FederatedIDPLookup func(issuer string, audiences []string) ([]FederatedIDPRecord, error)
-type FederatedAudienceLookup func(idpID int64) ([]FederatedAudienceRecord, error)
+type FederatedIDPLookup func(ctx context.Context, issuer string, audiences []string) ([]FederatedIDPRecord, error)
+type FederatedAudienceLookup func(ctx context.Context, idpID int64) ([]FederatedAudienceRecord, error)
 
 type multiIssuerTokenCache struct {
 	mu       sync.RWMutex
@@ -150,7 +150,7 @@ func MultiIssuerAuthMiddleware(
 			key := iss + "\n" + strings.Join(auds, "\n")
 			idp, cached := cache.get(key)
 			if !cached {
-				found, err := idpLookup(iss, auds)
+				found, err := idpLookup(r.Context(), iss, auds)
 				if err != nil {
 					respError401(w, "Invalid token")
 					return
@@ -172,7 +172,7 @@ func MultiIssuerAuthMiddleware(
 				return
 			}
 
-			audiences, err := audienceLookup(idp.IdentityProviderID)
+			audiences, err := audienceLookup(r.Context(), idp.IdentityProviderID)
 			if err != nil {
 				respError401(w, "Invalid token")
 				return

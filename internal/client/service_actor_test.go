@@ -447,7 +447,7 @@ func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
 		svc, _ := newSvc(t, []string{"tenant:delete"},
 			[][]byte{[]byte(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["*"]}]}`)})
 		actorID := int64(9)
-		err := svc.(*clientService).assertServiceBindingWithinActorAuthority(nil, &actorID, tenantID, &boundService{ServiceID: 7})
+		err := svc.(*clientService).assertServiceBindingWithinActorAuthority(context.Background(), nil, &actorID, tenantID, &boundService{ServiceID: 7})
 		require.NoError(t, err)
 	})
 }

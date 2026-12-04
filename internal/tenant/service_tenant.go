@@ -215,10 +215,10 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 		if existingTenant != nil {
 			return apperror.NewConflict(name + " tenant already exists")
 		}
-		if err := refuseSlugNamedByPolicies(txTenantRepo, name); err != nil {
+		if err := refuseSlugNamedByPolicies(ctx, txTenantRepo, name); err != nil {
 			return err
 		}
-		if err := refuseReservedSlug(txTenantRepo, name, 0); err != nil {
+		if err := refuseReservedSlug(ctx, txTenantRepo, name, 0); err != nil {
 			return err
 		}
 
@@ -323,10 +323,10 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 			if existingTenant != nil {
 				return apperror.NewConflict(name + " tenant already exists")
 			}
-			if err := refuseSlugNamedByPolicies(txTenantRepo, name); err != nil {
+			if err := refuseSlugNamedByPolicies(ctx, txTenantRepo, name); err != nil {
 				return err
 			}
-			if err := refuseReservedSlug(txTenantRepo, name, tenant.TenantID); err != nil {
+			if err := refuseReservedSlug(ctx, txTenantRepo, name, tenant.TenantID); err != nil {
 				return err
 			}
 			// Its own MRN grants name the old slug; a rename would orphan them,
@@ -578,8 +578,8 @@ const SlugReservationPeriod = DefaultTenantRetentionPeriod
 // refuseReservedSlug refuses a slug another tenant released within the
 // reservation period: it is still in old links, emails and bookmarks of that
 // tenant's users. tenantID 0 is a new tenant.
-func refuseReservedSlug(repo TenantRepository, slug string, tenantID int64) error {
-	reserved, err := repo.SlugReservedForOther(context.TODO(), slug, tenantID, time.Now().Add(-SlugReservationPeriod))
+func refuseReservedSlug(ctx context.Context, repo TenantRepository, slug string, tenantID int64) error {
+	reserved, err := repo.SlugReservedForOther(ctx, slug, tenantID, time.Now().Add(-SlugReservationPeriod))
 	if err != nil {
 		return err
 	}
@@ -592,8 +592,8 @@ func refuseReservedSlug(repo TenantRepository, slug string, tenantID int64) erro
 // refuseSlugNamedByPolicies refuses a slug that existing MRN policy grants
 // already name (IAM-015). Grants are stored and matched by slug, so a tenant
 // taking it would inherit grants written about another tenant.
-func refuseSlugNamedByPolicies(repo TenantRepository, slug string) error {
-	named, err := repo.PolicyReferencesSlug(context.TODO(), slug)
+func refuseSlugNamedByPolicies(ctx context.Context, repo TenantRepository, slug string) error {
+	named, err := repo.PolicyReferencesSlug(ctx, slug)
 	if err != nil {
 		return err
 	}

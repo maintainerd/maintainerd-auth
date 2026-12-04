@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ func TestLoadLockoutPolicy_NeverDisablesLockoutOnFailure(t *testing.T) {
 	t.Run("nil repo falls back to defaults", func(t *testing.T) {
 		// INVERTED: this used to return nil, i.e. no lockout at all for every
 		// call site constructed without a settings repository.
-		cfg := LoadLockoutPolicy(nil, 1)
+		cfg := LoadLockoutPolicy(context.Background(), nil, 1)
 		require.NotNil(t, cfg)
 		assert.True(t, cfg.Enabled)
 		assert.Equal(t, 5, cfg.MaxFailedAttempts)
@@ -32,7 +33,7 @@ func TestLoadLockoutPolicy_NeverDisablesLockoutOnFailure(t *testing.T) {
 				return nil, errors.New("connection refused")
 			},
 		}
-		cfg := LoadLockoutPolicy(repo, 1)
+		cfg := LoadLockoutPolicy(context.Background(), repo, 1)
 		require.NotNil(t, cfg)
 		assert.True(t, cfg.Enabled)
 		assert.Equal(t, 5, cfg.MaxFailedAttempts)
@@ -48,7 +49,7 @@ func TestLoadLockoutPolicy_NeverDisablesLockoutOnFailure(t *testing.T) {
 				}, nil
 			},
 		}
-		cfg := LoadLockoutPolicy(repo, 1)
+		cfg := LoadLockoutPolicy(context.Background(), repo, 1)
 		require.NotNil(t, cfg)
 		assert.True(t, cfg.Enabled)
 		assert.Equal(t, 5, cfg.MaxFailedAttempts)
@@ -58,7 +59,7 @@ func TestLoadLockoutPolicy_NeverDisablesLockoutOnFailure(t *testing.T) {
 		repo := &mockSecuritySettingRepo{
 			findByTenantIDFn: func(int64) (*SecuritySetting, error) { return nil, nil },
 		}
-		cfg := LoadLockoutPolicy(repo, 1)
+		cfg := LoadLockoutPolicy(context.Background(), repo, 1)
 		require.NotNil(t, cfg)
 		assert.True(t, cfg.Enabled)
 	})
@@ -71,7 +72,7 @@ func TestLoadLockoutPolicy_NeverDisablesLockoutOnFailure(t *testing.T) {
 				}, nil
 			},
 		}
-		cfg := LoadLockoutPolicy(repo, 1)
+		cfg := LoadLockoutPolicy(context.Background(), repo, 1)
 		require.NotNil(t, cfg)
 		assert.Equal(t, 3, cfg.MaxFailedAttempts)
 		assert.Equal(t, 10*time.Minute, cfg.LockoutDuration)
@@ -84,7 +85,7 @@ func TestLoadLockoutPolicy_NeverDisablesLockoutOnFailure(t *testing.T) {
 				return &SecuritySetting{LockoutConfig: datatypes.JSON(`{"enabled":false}`)}, nil
 			},
 		}
-		cfg := LoadLockoutPolicy(repo, 1)
+		cfg := LoadLockoutPolicy(context.Background(), repo, 1)
 		require.NotNil(t, cfg)
 		assert.False(t, cfg.Enabled)
 	})
@@ -99,13 +100,13 @@ func TestLoadMFAPolicy_DegradesToDefaultsOnLookupError(t *testing.T) {
 			return nil, errors.New("connection refused")
 		},
 	}
-	policy := LoadMFAPolicy(repo, 1)
+	policy := LoadMFAPolicy(context.Background(), repo, 1)
 	require.NotNil(t, policy)
 	assert.Equal(t, "optional", policy.Mode)
 
 	// repo == nil keeps its documented contract: nil means "no settings
 	// available, treat as permissive".
-	assert.Nil(t, LoadMFAPolicy(nil, 1))
+	assert.Nil(t, LoadMFAPolicy(context.Background(), nil, 1))
 }
 
 func TestLoadMFAPolicy_HonoursStoredEnforcedMode(t *testing.T) {
@@ -114,7 +115,7 @@ func TestLoadMFAPolicy_HonoursStoredEnforcedMode(t *testing.T) {
 			return &SecuritySetting{MFAConfig: datatypes.JSON(`{"mode":"enforced"}`)}, nil
 		},
 	}
-	policy := LoadMFAPolicy(repo, 1)
+	policy := LoadMFAPolicy(context.Background(), repo, 1)
 	require.NotNil(t, policy)
 	assert.Equal(t, "enforced", policy.Mode)
 }

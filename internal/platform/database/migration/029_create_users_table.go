@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS users (
     email_verified_at           TIMESTAMPTZ,
     phone_verified_at           TIMESTAMPTZ,
     external_id                 VARCHAR(255),
-    metadata                    JSONB NOT NULL DEFAULT '{}'::jsonb,
+    -- DAT-016: always a JSON object; the request DTOs reject null, arrays and scalars.
+    metadata                    JSONB NOT NULL DEFAULT '{}'::jsonb
+        CONSTRAINT chk_users_metadata_object CHECK (jsonb_typeof(metadata) = 'object'),
     force_password_change       BOOLEAN NOT NULL DEFAULT FALSE,
     password_changed_at         TIMESTAMPTZ,
     temporary_password_expires_at TIMESTAMPTZ,

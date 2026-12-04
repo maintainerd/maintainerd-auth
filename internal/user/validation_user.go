@@ -1,13 +1,25 @@
 package user
 
 import (
+	"bytes"
 	"errors"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"gorm.io/datatypes"
 )
+
+// metadataObject keeps users.metadata a JSON object (chk_users_metadata_object,
+// DAT-016): absent is fine; null, arrays and scalars are a 400, not a 500.
+func metadataObject(value any) error {
+	raw := bytes.TrimSpace(value.(datatypes.JSON))
+	if len(raw) == 0 || raw[0] == '{' {
+		return nil
+	}
+	return errors.New("metadata must be a JSON object")
+}
 
 func (dto UserCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&dto,
@@ -37,6 +49,7 @@ func (dto UserCreateRequestDTO) Validate() error {
 		// single source of truth; the DTO only requires a value and bounds abuse.
 		validation.Field(&dto.Password, validation.Required, validation.Length(1, 4096)),
 		validation.Field(&dto.Status, validation.Required, validation.In(shared.StatusActive, shared.StatusInactive, shared.StatusPending, shared.StatusSuspended)),
+		validation.Field(&dto.Metadata, validation.By(metadataObject)),
 	)
 }
 
@@ -64,6 +77,7 @@ func (dto UserUpdateRequestDTO) Validate() error {
 			}),
 		)),
 		validation.Field(&dto.Status, validation.Required, validation.In(shared.StatusActive, shared.StatusInactive, shared.StatusPending, shared.StatusSuspended)),
+		validation.Field(&dto.Metadata, validation.By(metadataObject)),
 	)
 }
 

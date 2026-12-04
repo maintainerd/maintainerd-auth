@@ -378,6 +378,15 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", nil, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "{}", string(savedConfig))
+
+		// A JSON null config ("config": null passes the inactive-provider
+		// validators) is stored as '{}' too: chk_identity_providers_config_object
+		// rejects a null (DAT-016).
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		_, err = svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", datatypes.JSON(`null`), "active", tenantUUID.String(), tenantID, actorUUID))
+		require.NoError(t, err)
+		assert.Equal(t, "{}", string(savedConfig))
 	})
 
 	t.Run("tenant not found", func(t *testing.T) {

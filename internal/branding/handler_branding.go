@@ -347,7 +347,8 @@ func toBrandingResponseDTO(b *BrandingServiceDataResult) BrandingResponseDTO {
 func mergeBrandingPreferences(metadata datatypes.JSON, req BrandingUpdateRequestDTO) datatypes.JSON {
 	m := map[string]any{}
 	if len(metadata) > 0 {
-		if err := json.Unmarshal(metadata, &m); err != nil {
+		// JSON null decodes into a nil map; keep an object (chk_branding_metadata_object).
+		if err := json.Unmarshal(metadata, &m); err != nil || m == nil {
 			m = map[string]any{}
 		}
 	}

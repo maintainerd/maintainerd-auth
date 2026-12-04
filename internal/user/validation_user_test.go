@@ -7,6 +7,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/datatypes"
 )
 
 func validUserCreate() UserCreateRequestDTO {
@@ -76,6 +77,26 @@ func TestUserUpdateRequestDto_Validate(t *testing.T) {
 
 	d.Username = ""
 	require.Error(t, d.Validate())
+}
+
+// TestUserRequestDTOs_MetadataMustBeAnObject: users.metadata carries
+// chk_users_metadata_object (DAT-016), so null, arrays and scalars are a 400
+// here instead of a 500 from the database.
+func TestUserRequestDTOs_MetadataMustBeAnObject(t *testing.T) {
+	for _, raw := range []string{"", `{}`, `{"a":1}`} {
+		c := validUserCreate()
+		c.Metadata = datatypes.JSON(raw)
+		assert.NoError(t, c.Validate(), raw)
+		u := UserUpdateRequestDTO{Username: "testuser", Status: shared.StatusActive, Metadata: datatypes.JSON(raw)}
+		assert.NoError(t, u.Validate(), raw)
+	}
+	for _, raw := range []string{`null`, `[]`, `"x"`, `1`} {
+		c := validUserCreate()
+		c.Metadata = datatypes.JSON(raw)
+		assert.Error(t, c.Validate(), raw)
+		u := UserUpdateRequestDTO{Username: "testuser", Status: shared.StatusActive, Metadata: datatypes.JSON(raw)}
+		assert.Error(t, u.Validate(), raw)
+	}
 }
 
 func TestUserSetStatusRequestDto_Validate(t *testing.T) {

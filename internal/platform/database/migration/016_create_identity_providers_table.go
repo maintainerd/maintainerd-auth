@@ -26,7 +26,9 @@ CREATE TABLE IF NOT EXISTS identity_providers (
     allow_registration              BOOLEAN NOT NULL DEFAULT TRUE,
     allow_token_federation          BOOLEAN NOT NULL DEFAULT FALSE,
     allow_token_exchange            BOOLEAN NOT NULL DEFAULT FALSE,
-    config                  JSONB NOT NULL DEFAULT '{}',
+    -- DAT-016: always a JSON object; the service stores an omitted or null config as '{}'.
+    config                  JSONB NOT NULL DEFAULT '{}'
+        CONSTRAINT chk_identity_providers_config_object CHECK (jsonb_typeof(config) = 'object'),
     -- SAML signing certificate expiry (queryable without parsing config JSONB)
     certificate_expires_at  TIMESTAMPTZ,
     status                  VARCHAR(20) NOT NULL DEFAULT 'inactive',

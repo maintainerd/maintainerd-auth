@@ -47,13 +47,6 @@ const (
 	minPasswordMinLength = 1
 )
 
-func (r SecuritySettingUpdateConfigRequestDTO) Validate() error {
-	if len(r) == 0 {
-		return fmt.Errorf("config cannot be empty")
-	}
-	return nil
-}
-
 func DecodeSecuritySettingUpdateConfig(configType string, body io.Reader) (map[string]any, error) {
 	if !validSecuritySettingConfigTypes[configType] {
 		return nil, fmt.Errorf("invalid config type")

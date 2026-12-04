@@ -13,8 +13,6 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
 // SecurityContextKey represents security context keys
@@ -121,56 +119,6 @@ func TimeoutMiddleware(timeout time.Duration) func(http.Handler) http.Handler {
 			defer cancel()
 
 			next.ServeHTTP(w, r.WithContext(ctx))
-		})
-	}
-}
-
-// IPWhitelistMiddleware restricts access to specific IP ranges (optional)
-// Complies with SOC2 CC6.1 and ISO27001 A.9.4.1
-func IPWhitelistMiddleware(allowedCIDRs []string) func(http.Handler) http.Handler {
-	var allowedNets []*net.IPNet
-
-	for _, cidr := range allowedCIDRs {
-		_, network, err := net.ParseCIDR(cidr)
-		if err == nil {
-			allowedNets = append(allowedNets, network)
-		}
-	}
-
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Skip if no whitelist configured
-			if len(allowedNets) == 0 {
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			clientIP := extractClientIP(r)
-			ip := net.ParseIP(clientIP)
-
-			allowed := false
-			for _, network := range allowedNets {
-				if network.Contains(ip) {
-					allowed = true
-					break
-				}
-			}
-
-			if !allowed {
-				security.LogSecurityEvent(security.SecurityEvent{
-					EventType: "ip_blocked",
-					ClientIP:  clientIP,
-					UserAgent: r.Header.Get("User-Agent"),
-					Endpoint:  r.URL.Path,
-					Timestamp: time.Now(),
-					Details:   "IP not in whitelist",
-				})
-
-				resp.Error(w, http.StatusForbidden, "Access denied")
-				return
-			}
-
-			next.ServeHTTP(w, r)
 		})
 	}
 }

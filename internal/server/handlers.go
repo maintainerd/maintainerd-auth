@@ -127,7 +127,7 @@ func initHandlers(application *Application) *handlers {
 		authorization:       iam.NewAuthorizationHandler(application.AuthorizationService),
 		oauthAuthorize:      oauth.NewOAuthAuthorizeHandler(application.OAuthAuthorizeService),
 		oauthConnections:    oauth.NewOAuthConnectionsHandler(application.OAuthConnectionsService),
-		oauthToken:          oauth.NewOAuthTokenHandler(application.OAuthTokenService, nil, application.Cache),
+		oauthToken:          oauth.NewOAuthTokenHandler(application.OAuthTokenService, application.Cache),
 		oauthTokenExchange:  oauth.NewOAuthTokenExchangeHandler(application.OAuthTokenExchangeService),
 		oauthConsent:        oauth.NewOAuthConsentHandler(application.OAuthConsentService),
 		oauthDiscovery:      oauth.NewOAuthDiscoveryHandler(application.KeyRotationService),

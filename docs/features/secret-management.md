@@ -50,7 +50,7 @@ A logical key such as `JWT_PRIVATE_KEY` is mapped to a provider-native name by l
 
 GCP and Azure do not apply `SECRET_PREFIX`; scope access with IAM/vault policies instead (`secret_manager_gcp.go:27-28`).
 
-### Fetch path (`loadSecret` / `LoadSecretOptional`)
+### Fetch path (`loadSecret` / `loadSecretOptional`)
 
 1. **`resolveSecret`** (`secret_manager.go:198`) calls the active provider via **`fetchFromProvider`** (`secret_manager.go:226`).
 2. Remote providers retry up to **3 times** with linear backoff (1s, 2s); local providers (`env`, `file`) and definitive "not found" answers are not retried (`secret_manager.go:228-244`, `providerIsLocal` at `:308`). Each remote call is capped at a **10s timeout** (`secretFetchTimeout`, `secret_manager.go:55`).
@@ -65,7 +65,7 @@ GCP and Azure do not apply `SECRET_PREFIX`; scope access with IAM/vault policies
 ### Required vs optional loaders
 
 - `LoadSecret` / `LoadSecretString` — required; a missing value is a hard error whose message reflects whether strict mode consulted the environment (`secret_manager.go:257-262`).
-- `LoadSecretOptional` / `LoadSecretStringOptional` — may be absent; return `nil`/`""` when unset but still error on a real provider failure (`secret_manager.go:321-347`).
+- `loadSecretOptional` / `LoadSecretStringOptional` — may be absent; return `nil`/`""` when unset but still error on a real provider failure (`secret_manager.go:321-347`).
 
 ### Secrets loaded through this layer
 

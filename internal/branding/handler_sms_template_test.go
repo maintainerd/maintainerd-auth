@@ -88,69 +88,6 @@ func TestSMSTemplateHandler_Get(t *testing.T) {
 	})
 }
 
-func TestSMSTemplateHandler_Create(t *testing.T) {
-	validBody := map[string]any{"name": "tmpl1", "message": "Hello"}
-
-	t.Run("no tenant returns 401", func(t *testing.T) {
-		r := jsonReq(t, http.MethodPost, "/sms-templates", validBody)
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(&mockSMSTemplateService{}).Create(w, r)
-		assert.Equal(t, http.StatusUnauthorized, w.Code)
-	})
-
-	t.Run("bad JSON returns 400", func(t *testing.T) {
-		r := badJSONReq(t, http.MethodPost, "/sms-templates")
-		r = withTenant(r)
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(&mockSMSTemplateService{}).Create(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("validation error returns 400", func(t *testing.T) {
-		r := jsonReq(t, http.MethodPost, "/sms-templates", map[string]any{"name": ""})
-		r = withTenant(r)
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(&mockSMSTemplateService{}).Create(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("service error returns 400", func(t *testing.T) {
-		svc := &mockSMSTemplateService{createFn: func(_ int64, _ string, _ *string, _ string, _ string) (*SMSTemplateServiceDataResult, error) {
-			return nil, errValidation
-		}}
-		r := jsonReq(t, http.MethodPost, "/sms-templates", validBody)
-		r = withTenant(r)
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(svc).Create(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("success with explicit status covers status != nil branch", func(t *testing.T) {
-		res := smsResult()
-		svc := &mockSMSTemplateService{createFn: func(_ int64, _ string, _ *string, _ string, _ string) (*SMSTemplateServiceDataResult, error) {
-			return &res, nil
-		}}
-		body := map[string]any{"name": "tmpl1", "message": "Hello", "status": "inactive"}
-		r := jsonReq(t, http.MethodPost, "/sms-templates", body)
-		r = withTenant(r)
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(svc).Create(w, r)
-		assert.Equal(t, http.StatusCreated, w.Code)
-	})
-
-	t.Run("success returns 201", func(t *testing.T) {
-		res := smsResult()
-		svc := &mockSMSTemplateService{createFn: func(_ int64, _ string, _ *string, _ string, _ string) (*SMSTemplateServiceDataResult, error) {
-			return &res, nil
-		}}
-		r := jsonReq(t, http.MethodPost, "/sms-templates", validBody)
-		r = withTenant(r)
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(svc).Create(w, r)
-		assert.Equal(t, http.StatusCreated, w.Code)
-	})
-}
-
 func TestSMSTemplateHandler_Update(t *testing.T) {
 	validBody := map[string]any{"name": "upd", "message": "Hi"}
 
@@ -212,41 +149,6 @@ func TestSMSTemplateHandler_Update(t *testing.T) {
 		r := withChiParam(withTenant(jsonReq(t, http.MethodPut, "/", validBody)), "sms_template_uuid", testResourceUUID.String())
 		w := httptest.NewRecorder()
 		NewSMSTemplateHandler(svc).Update(w, r)
-		assert.Equal(t, http.StatusOK, w.Code)
-	})
-}
-
-func TestSMSTemplateHandler_Delete(t *testing.T) {
-	t.Run("no tenant returns 401", func(t *testing.T) {
-		r := jsonReq(t, http.MethodDelete, "/", nil)
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(&mockSMSTemplateService{}).Delete(w, r)
-		assert.Equal(t, http.StatusUnauthorized, w.Code)
-	})
-
-	t.Run("invalid UUID returns 400", func(t *testing.T) {
-		r := withChiParam(withTenant(jsonReq(t, http.MethodDelete, "/", nil)), "sms_template_uuid", "bad-uuid")
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(&mockSMSTemplateService{}).Delete(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("service error returns 400", func(t *testing.T) {
-		svc := &mockSMSTemplateService{deleteFn: func(_ uuid.UUID, _ int64) (*SMSTemplateServiceDataResult, error) {
-			return nil, errValidation
-		}}
-		r := withChiParam(withTenant(jsonReq(t, http.MethodDelete, "/", nil)), "sms_template_uuid", testResourceUUID.String())
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(svc).Delete(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("success returns 200", func(t *testing.T) {
-		res := smsResult()
-		svc := &mockSMSTemplateService{deleteFn: func(_ uuid.UUID, _ int64) (*SMSTemplateServiceDataResult, error) { return &res, nil }}
-		r := withChiParam(withTenant(jsonReq(t, http.MethodDelete, "/", nil)), "sms_template_uuid", testResourceUUID.String())
-		w := httptest.NewRecorder()
-		NewSMSTemplateHandler(svc).Delete(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }

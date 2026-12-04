@@ -3079,3 +3079,9 @@ func TestFederationService_MicrosoftEmailTrust(t *testing.T) {
 	okta := &IdentityProvider{Provider: "okta", ProviderType: shared.IDPTypeEnterprise}
 	assert.True(t, resolveFederatedEmailVerified(okta, "u@corp.com", extractMetadata(map[string]interface{}{"email": "u@corp.com"}, nil)))
 }
+
+// boolClaim is boolClaimPresent without the presence signal.
+func boolClaim(claims map[string]interface{}, key string) bool {
+	v, _ := boolClaimPresent(claims, key)
+	return v
+}

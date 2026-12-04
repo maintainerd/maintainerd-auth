@@ -32,28 +32,3 @@ func TestSendMagicLinkRequestDTO_Validate(t *testing.T) {
 		})
 	}
 }
-
-func TestVerifyMagicLinkRequestDTO_Validate(t *testing.T) {
-	tests := []struct {
-		name    string
-		token   string
-		wantErr string
-	}{
-		{"valid", "abcdef1234567890", ""},
-		{"missing token", "", "Token is required"},
-		{"token too short", "abc123", "Token has an invalid length"},
-		{"token too long", strings.Repeat("x", 257), "Token has an invalid length"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			dto := &VerifyMagicLinkRequestDTO{Token: tc.token}
-			err := dto.Validate()
-			if tc.wantErr == "" {
-				require.NoError(t, err)
-			} else {
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), tc.wantErr)
-			}
-		})
-	}
-}

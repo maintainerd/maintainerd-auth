@@ -390,7 +390,7 @@ func TestExternalClientRoundTrip_TokenThenUserInfo(t *testing.T) {
 	OAuthPublicRoute(router,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(svc, nil, nil),
+		NewOAuthTokenHandler(svc, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),

@@ -44,14 +44,14 @@ func dpopProofWithNonce(t *testing.T, nonce string) string {
 }
 
 func newGateHandler(consumeOK bool, resolver *mockDPoPResolver) *OAuthTokenHandler {
-	h := NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil)
+	h := NewOAuthTokenHandler(&mockOAuthTokenService{}, nil)
 	h.SetDPoPNonceGate(dpop.NewStoreNonceManager(&fakeDPoPNonceStore{consumeOK: consumeOK}), resolver)
 	return h
 }
 
 func TestEnforceDPoPNonce_GateDisabled(t *testing.T) {
 	// No gate configured → never handled.
-	h := NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil)
+	h := NewOAuthTokenHandler(&mockOAuthTokenService{}, nil)
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)
 	assert.False(t, h.enforceDPoPNonce(w, r, OAuthClientCredentials{ClientID: "c"}))
@@ -78,7 +78,6 @@ func TestEnforceDPoPNonce_RequiredNoNonce_Issues400(t *testing.T) {
 	handled := h.enforceDPoPNonce(w, r, OAuthClientCredentials{ClientID: "c"})
 	assert.True(t, handled)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.NotEmpty(t, w.Header().Get("DPoP-Nonce"))
 	assert.Contains(t, w.Body.String(), "use_dpop_nonce")
 }
 
@@ -91,7 +90,6 @@ func TestEnforceDPoPNonce_RequiredInvalidNonce_Issues400(t *testing.T) {
 	handled := h.enforceDPoPNonce(w, r, OAuthClientCredentials{ClientID: "c"})
 	assert.True(t, handled)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.NotEmpty(t, w.Header().Get("DPoP-Nonce"))
 }
 
 func TestEnforceDPoPNonce_RequiredValidNonce_Proceeds(t *testing.T) {

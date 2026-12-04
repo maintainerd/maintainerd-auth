@@ -135,8 +135,8 @@ func TestJWTAuthMiddleware_ContextValues(t *testing.T) {
 	var capturedClientID, capturedProviderID string
 	var capturedClaims *JWTClaims
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		capturedClientID = GetClientIDFromContext(r)
-		capturedProviderID = GetProviderIDFromContext(r)
+		capturedClientID = JWTClaimsFromRequest(r).ClientID
+		capturedProviderID = JWTClaimsFromRequest(r).ProviderID
 		capturedClaims = JWTClaimsFromRequest(r)
 		w.WriteHeader(http.StatusOK)
 	})
@@ -181,32 +181,6 @@ func TestJWTAuthMiddleware_ServiceClaims(t *testing.T) {
 	assert.Equal(t, "serviceA", capturedClaims.Sub)
 	assert.Equal(t, "serviceA", capturedClaims.Service)
 	assert.Equal(t, "service", capturedClaims.SubjectType)
-}
-
-func TestGetClientIDFromContext(t *testing.T) {
-	t.Run("present → returns value", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		req = WithJWTClaims(req, &JWTClaims{ClientID: "test-client"})
-		assert.Equal(t, "test-client", GetClientIDFromContext(req))
-	})
-
-	t.Run("absent → empty string", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		assert.Equal(t, "", GetClientIDFromContext(req))
-	})
-}
-
-func TestGetProviderIDFromContext(t *testing.T) {
-	t.Run("present → returns value", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		req = WithJWTClaims(req, &JWTClaims{ProviderID: "test-provider"})
-		assert.Equal(t, "test-provider", GetProviderIDFromContext(req))
-	})
-
-	t.Run("absent → empty string", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		assert.Equal(t, "", GetProviderIDFromContext(req))
-	})
 }
 
 // makeTokenWithClaims signs a JWT with the RSA key loaded by initTestJWTKeys.

@@ -38,10 +38,8 @@ func initIDPStepUpJWT(t *testing.T) {
 	config.JWTPublicKey = pem.EncodeToMemory(&pem.Block{Type: "RSA PUBLIC KEY", Bytes: x509.MarshalPKCS1PublicKey(&priv.PublicKey)})
 	config.AppPublicHostname = idpStepUpTestIssuer
 	require.NoError(t, jwt.InitJWTKeys())
-	jwt.SetAcceptedIssuers([]string{idpStepUpTestIssuer})
 
 	t.Cleanup(func() {
-		jwt.ResetAcceptedIssuers()
 		jwt.ResetJWTKeys()
 		config.JWTPrivateKey, config.JWTPublicKey, config.AppPublicHostname = prevPriv, prevPub, prevHost
 	})

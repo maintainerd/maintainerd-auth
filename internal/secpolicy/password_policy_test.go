@@ -161,17 +161,6 @@ func TestRecordPasswordHistory(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to prune password history")
 	})
-
-	t.Run("best-effort variant swallows the error for already-committed callers", func(t *testing.T) {
-		recorder := &mockPasswordHistoryRecorder{
-			addEntryFn: func(userID int64, passwordHash string) error {
-				return errors.New("add error")
-			},
-		}
-		assert.NotPanics(t, func() {
-			RecordPasswordHistoryBestEffort(recorder, 1, 5, "hash")
-		})
-	})
 }
 
 // Password config is validated on READ as well as write: LoadPasswordPolicy →

@@ -79,19 +79,6 @@ func RecordPasswordHistory(repo PasswordHistoryRecorder, userID int64, historyCo
 	return nil
 }
 
-// RecordPasswordHistoryBestEffort records history and logs — rather than
-// returns — a failure. For callers whose password write has already been
-// committed, where failing the request would report a change that in fact
-// succeeded.
-func RecordPasswordHistoryBestEffort(repo PasswordHistoryRecorder, userID int64, historyCount int, newHash string) {
-	if err := RecordPasswordHistory(repo, userID, historyCount, newHash); err != nil {
-		slog.Error("password history not recorded; reuse of this password will not be detected",
-			"user_id", userID,
-			"error", err,
-		)
-	}
-}
-
 // DefaultPasswordPolicy is the shipped tenant baseline (12 chars, no composition
 // rules, breach check on, no forced rotation) — the NIST 800-63B-aligned posture.
 // Exported so bootstrap paths that run before a tenant's settings exist can still

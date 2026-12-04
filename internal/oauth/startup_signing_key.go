@@ -218,14 +218,6 @@ func rowPrivateKey(row *SigningKey) (*rsa.PrivateKey, error) {
 	}
 }
 
-// RotateGlobalSigningKey mints a fresh global RS256 key, PERSISTS it to
-// signing_keys, makes it this process's signer (other replicas follow within
-// SigningKeySyncInterval), and retires keys that stopped signing longer ago than
-// signingKeyRetentionWindow.
-func RotateGlobalSigningKey(ctx context.Context, db *gorm.DB) error {
-	return rotateGlobalSigningKey(ctx, NewSigningKeyRepository(db))
-}
-
 // signingKeyRetentionWindow is how long a superseded key stays published. It
 // matches the refresh-token TTL, which is the longest any token this server
 // issued can remain valid.

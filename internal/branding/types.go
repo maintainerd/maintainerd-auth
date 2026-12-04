@@ -109,15 +109,6 @@ type EmailTemplateResponseDTO struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
-// Create email template request DTO
-type EmailTemplateCreateRequestDTO struct {
-	Name      string  `json:"name"`
-	Subject   string  `json:"subject"`
-	BodyHTML  string  `json:"body_html"`
-	BodyPlain *string `json:"body_plain,omitempty"`
-	Status    *string `json:"status,omitempty"`
-}
-
 // Update email template request DTO
 type EmailTemplateUpdateRequestDTO struct {
 	Subject   string  `json:"subject"`
@@ -166,14 +157,6 @@ type SMSTemplateResponseDTO struct {
 	IsSystem      bool      `json:"is_system"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
-}
-
-// Create SMS template request DTO
-type SMSTemplateCreateRequestDTO struct {
-	Name        string  `json:"name"`
-	Description *string `json:"description,omitempty"`
-	Message     string  `json:"message"`
-	Status      *string `json:"status,omitempty"`
 }
 
 // Update SMS template request DTO

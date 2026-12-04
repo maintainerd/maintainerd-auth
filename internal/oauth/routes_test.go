@@ -11,7 +11,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -22,7 +21,7 @@ func TestOAuthRoutesMountEndpoints(t *testing.T) {
 		public,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, &dpop.NonceManager{}, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),
@@ -102,7 +101,7 @@ func TestOAuthRoutesMountEndpoints(t *testing.T) {
 	internal := chi.NewRouter()
 	OAuthInternalRouteWithRegistration(
 		internal,
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthSigningKeyHandler(NewKeyRotationService(&fakeSigningKeyRepo{})),
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
 		nil,
@@ -132,7 +131,7 @@ func TestOAuthInternalRouteWithRegistration_MountsKeyAndRegistrationSurfaces(t *
 	internal := chi.NewRouter()
 	OAuthInternalRouteWithRegistration(
 		internal,
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthSigningKeyHandler(NewKeyRotationService(&fakeSigningKeyRepo{})),
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
 		nil,
@@ -166,7 +165,7 @@ func TestOAuthInternalRouteWithRegistration_MountsKeyAndRegistrationSurfaces(t *
 // that revert is now a compile error, and a nil handler is a boot panic instead
 // of a silently absent control-plane surface.
 func TestOAuthInternalRouteWithRegistration_NilHandlerRefusesToMount(t *testing.T) {
-	tokenHandler := NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil)
+	tokenHandler := NewOAuthTokenHandler(&mockOAuthTokenService{}, nil)
 	keyHandler := NewOAuthSigningKeyHandler(NewKeyRotationService(&fakeSigningKeyRepo{}))
 	registerHandler := NewOAuthRegisterHandler(&mockOAuthRegisterService{})
 
@@ -247,7 +246,7 @@ func TestOAuthRoutesMountEndpointsWithRateLimit(t *testing.T) {
 		public,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, &dpop.NonceManager{}, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),
@@ -284,7 +283,7 @@ func TestOAuthPublicRoute_TokenGrantTypeDispatch(t *testing.T) {
 			router,
 			NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 			NewOAuthConnectionsHandler(nil),
-			NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil),
+			NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 			NewOAuthTokenExchangeHandler(tokenExSvc),
 			NewOAuthConsentHandler(&mockOAuthConsentService{}),
 			NewOAuthUserInfoHandler(),
@@ -325,7 +324,7 @@ func TestOAuthPublicRoute_TokenGrantTypeDispatch(t *testing.T) {
 			router,
 			NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 			NewOAuthConnectionsHandler(nil),
-			NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil),
+			NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 			NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 			NewOAuthConsentHandler(&mockOAuthConsentService{}),
 			NewOAuthUserInfoHandler(),
@@ -365,7 +364,7 @@ func TestOAuthPublicRoute_TokenGrantTypeDispatch(t *testing.T) {
 			router,
 			NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 			NewOAuthConnectionsHandler(nil),
-			NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil),
+			NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 			NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 			NewOAuthConsentHandler(&mockOAuthConsentService{}),
 			NewOAuthUserInfoHandler(),
@@ -405,7 +404,7 @@ func TestOAuthPublicRoute_TokenGrantTypeDispatch(t *testing.T) {
 			router,
 			NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 			NewOAuthConnectionsHandler(nil),
-			NewOAuthTokenHandler(tokenSvc, nil, nil),
+			NewOAuthTokenHandler(tokenSvc, nil),
 			NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 			NewOAuthConsentHandler(&mockOAuthConsentService{}),
 			NewOAuthUserInfoHandler(),
@@ -454,7 +453,7 @@ func TestOAuthPublicRoute_TokenRateLimitWrapsEndpoint(t *testing.T) {
 		router,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(tokenSvc, nil, nil),
+		NewOAuthTokenHandler(tokenSvc, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),
@@ -489,7 +488,7 @@ func TestOAuthPublicRoute_TokenParseFormError(t *testing.T) {
 		router,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),

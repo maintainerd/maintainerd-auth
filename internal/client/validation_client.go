@@ -195,15 +195,6 @@ func (f ClientFilterDTO) Validate() error {
 	)
 }
 
-func (r ClientAddPermissionsRequestDTO) Validate() error {
-	return validation.ValidateStruct(&r,
-		validation.Field(&r.Permissions,
-			validation.Required.Error("Permission UUIDs are required"),
-			validation.Each(is.UUID.Error("Invalid UUID provided")),
-		),
-	)
-}
-
 func (r AddClientAPIsRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.APIUUIDs,

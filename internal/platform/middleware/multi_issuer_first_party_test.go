@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
-	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 )
 
 // A token is first-party only when its iss is exactly our issuer.
@@ -18,10 +17,6 @@ func TestIsFirstPartyIssuer(t *testing.T) {
 	orig := config.AppPublicHostname
 	config.AppPublicHostname = ours
 	t.Cleanup(func() { config.AppPublicHostname = orig })
-
-	// What a client save used to register; it must not change routing.
-	jwtlib.SetAcceptedIssuers([]string{"https://accounts.google.com"})
-	t.Cleanup(jwtlib.ResetAcceptedIssuers)
 
 	if !isFirstPartyIssuer(ours) {
 		t.Fatal("our own issuer must be first-party")

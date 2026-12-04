@@ -47,13 +47,6 @@ type userRoleReader interface {
 	FindRoles(userID int64) ([]Role, error)
 }
 
-func passwordAuthContext() tokenAuthContext {
-	return tokenAuthContext{
-		AMR: []string{jwt.AMRPassword},
-		ACR: jwt.ACRLevel1,
-	}
-}
-
 var jwtGenIDToken = jwt.GenerateIDTokenWithContext
 var jwtGenRefreshToken = jwt.GenerateRefreshTokenWithContext
 var jwtGenRefreshTokenWithOptions = jwt.GenerateRefreshTokenWithOptionsContext

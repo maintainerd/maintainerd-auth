@@ -127,11 +127,6 @@ func TestClientFilterDto_Validate(t *testing.T) {
 	})
 }
 
-func TestClientAddPermissionsRequestDto_Validate(t *testing.T) {
-	assert.NoError(t, ClientAddPermissionsRequestDTO{Permissions: []uuid.UUID{uuid.New()}}.Validate())
-	require.Error(t, ClientAddPermissionsRequestDTO{}.Validate())
-}
-
 func TestAddClientAPIsRequestDto_Validate(t *testing.T) {
 	assert.NoError(t, AddClientAPIsRequestDTO{APIUUIDs: []uuid.UUID{uuid.New()}}.Validate())
 	require.Error(t, AddClientAPIsRequestDTO{}.Validate())

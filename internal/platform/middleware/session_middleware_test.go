@@ -26,7 +26,7 @@ func (m *mockSessionValidator) ValidateAndTouch(_ context.Context, sessionUUID u
 
 func TestSessionValidationMiddleware_NoHeader(t *testing.T) {
 	svc := &mockSessionValidator{}
-	handler := SessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := sessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -46,7 +46,7 @@ func TestSessionValidationMiddleware_NoHeader(t *testing.T) {
 func TestSessionValidationMiddleware_TokenWithoutSessionBinding(t *testing.T) {
 	newHandler := func(t *testing.T, called *bool) http.Handler {
 		t.Helper()
-		return SessionValidationMiddleware(&mockSessionValidator{})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		return sessionValidationMiddleware(&mockSessionValidator{})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			*called = true
 			w.WriteHeader(http.StatusOK)
 		}))
@@ -88,7 +88,7 @@ func TestSessionValidationMiddleware_TokenWithoutSessionBinding(t *testing.T) {
 			seen = sid
 			return nil
 		}}
-		handler := SessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := sessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -107,7 +107,7 @@ func TestSessionValidationMiddleware_TokenWithoutSessionBinding(t *testing.T) {
 
 func TestSessionValidationMiddleware_InvalidUUID(t *testing.T) {
 	svc := &mockSessionValidator{}
-	handler := SessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := sessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler must not be called")
 	}))
 
@@ -121,7 +121,7 @@ func TestSessionValidationMiddleware_InvalidUUID(t *testing.T) {
 
 func TestSessionValidationMiddleware_NoUser(t *testing.T) {
 	svc := &mockSessionValidator{}
-	handler := SessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := sessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler must not be called")
 	}))
 
@@ -144,7 +144,7 @@ func TestSessionValidationMiddleware_ValidSession(t *testing.T) {
 			return nil
 		},
 	}
-	handler := SessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := sessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -165,7 +165,7 @@ func TestSessionValidationMiddleware_UnauthorizedError(t *testing.T) {
 			return apperror.NewUnauthorized("session expired")
 		},
 	}
-	handler := SessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := sessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler must not be called")
 	}))
 
@@ -186,7 +186,7 @@ func TestSessionValidationMiddleware_GenericError(t *testing.T) {
 			return errors.New("db connection lost")
 		},
 	}
-	handler := SessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := sessionValidationMiddleware(svc)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler must not be called")
 	}))
 
@@ -199,4 +199,17 @@ func TestSessionValidationMiddleware_GenericError(t *testing.T) {
 	handler.ServeHTTP(w, r)
 
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+// sessionValidationMiddleware drives checkSession the way UserContextMiddleware
+// does, for the session tests.
+func sessionValidationMiddleware(svc SessionValidator) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !validateSessionWith(svc, w, r) {
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

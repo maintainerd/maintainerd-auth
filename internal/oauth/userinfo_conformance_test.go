@@ -9,7 +9,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,7 +21,7 @@ func TestUserInfoRoute_PostAndBearerChallenge(t *testing.T) {
 	public := chi.NewRouter()
 	OAuthPublicRoute(public,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}), NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, &dpop.NonceManager{}, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}), NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(), NewOAuthPARHandler(&mockOAuthPARService{}), NewOAuthDeviceHandler(&mockOAuthDeviceService{}),
 		NewOAuthSessionHandler(&mockOAuthSessionService{}), NewOAuthCIBAHandler(&mockOAuthCIBAService{}),

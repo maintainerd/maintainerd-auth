@@ -2644,24 +2644,6 @@ func toRoleServiceDataResult(role *Role) *RoleServiceDataResult {
 	}
 }
 
-func ToClientServiceDataResult(client *Client) *ClientServiceDataResult {
-	if client == nil {
-		return nil
-	}
-	return &ClientServiceDataResult{
-		ClientUUID:  client.ClientUUID,
-		Name:        client.Name,
-		DisplayName: client.DisplayName,
-		ClientType:  client.ClientType,
-		Domain:      client.Domain,
-		Status:      client.Status,
-		IsDefault:   client.IsDefault,
-		IsSystem:    client.IsSystem,
-		CreatedAt:   client.CreatedAt,
-		UpdatedAt:   client.UpdatedAt,
-	}
-}
-
 // isEmailOTPVerified mirrors isSMSVerified for the email factor. Queried
 // directly rather than through the mfa service, which this package does not
 // depend on — same approach already taken for SMS.

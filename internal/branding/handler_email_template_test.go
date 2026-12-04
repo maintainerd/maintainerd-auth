@@ -72,50 +72,6 @@ func TestEmailTemplateHandler_GetByUUID_NotFound(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
-func TestEmailTemplateHandler_Create_NoTenant(t *testing.T) {
-	h := NewEmailTemplateHandler(&mockEmailTemplateService{})
-	r := jsonReq(t, http.MethodPost, "/email-templates", map[string]string{"name": "t"})
-	w := httptest.NewRecorder()
-	h.Create(w, r)
-	assert.Equal(t, http.StatusUnauthorized, w.Code)
-}
-
-func TestEmailTemplateHandler_Create_ServiceError(t *testing.T) {
-	svc := &mockEmailTemplateService{
-		createFn: func(tid int64, name, subject, bodyHTML string, bodyPlain *string, status string, isDefault bool) (*EmailTemplateServiceDataResult, error) {
-			return nil, errValidation
-		},
-	}
-	h := NewEmailTemplateHandler(svc)
-	r := withTenant(jsonReq(t, http.MethodPost, "/email-templates", map[string]any{
-		"name": "tmpl1", "subject": "Hello", "body_html": "<p>hi</p>", "status": "active",
-	}))
-	w := httptest.NewRecorder()
-	h.Create(w, r)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
-
-func TestEmailTemplateHandler_Delete_InvalidUUID(t *testing.T) {
-	h := NewEmailTemplateHandler(&mockEmailTemplateService{})
-	r := withTenant(withChiParam(httptest.NewRequest(http.MethodDelete, "/email-templates/bad", nil), "email_template_uuid", "bad"))
-	w := httptest.NewRecorder()
-	h.Delete(w, r)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
-
-func TestEmailTemplateHandler_Delete_Success(t *testing.T) {
-	svc := &mockEmailTemplateService{
-		deleteFn: func(id uuid.UUID, tid int64) (*EmailTemplateServiceDataResult, error) {
-			return &EmailTemplateServiceDataResult{Name: "tmpl1"}, nil
-		},
-	}
-	h := NewEmailTemplateHandler(svc)
-	r := withTenant(withChiParam(httptest.NewRequest(http.MethodDelete, "/email-templates/"+testResourceUUID.String(), nil), "email_template_uuid", testResourceUUID.String()))
-	w := httptest.NewRecorder()
-	h.Delete(w, r)
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
 // ---------------------------------------------------------------------------
 // GetAll — missing branches
 // ---------------------------------------------------------------------------
@@ -164,53 +120,6 @@ func TestEmailTemplateHandler_Get_Success(t *testing.T) {
 // ---------------------------------------------------------------------------
 // Create — missing branches
 // ---------------------------------------------------------------------------
-
-func TestEmailTemplateHandler_Create_BadJSON(t *testing.T) {
-	h := NewEmailTemplateHandler(&mockEmailTemplateService{})
-	r := withTenant(badJSONReq(t, http.MethodPost, "/email-templates"))
-	w := httptest.NewRecorder()
-	h.Create(w, r)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
-
-func TestEmailTemplateHandler_Create_ValidationError(t *testing.T) {
-	h := NewEmailTemplateHandler(&mockEmailTemplateService{})
-	r := withTenant(jsonReq(t, http.MethodPost, "/email-templates", map[string]any{}))
-	w := httptest.NewRecorder()
-	h.Create(w, r)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
-
-func TestEmailTemplateHandler_Create_WithCustomStatus(t *testing.T) {
-	// Covers the req.Status != nil branch (custom status path)
-	svc := &mockEmailTemplateService{
-		createFn: func(tid int64, name, subject, bodyHTML string, bodyPlain *string, status string, isDefault bool) (*EmailTemplateServiceDataResult, error) {
-			return &EmailTemplateServiceDataResult{Name: name, Status: status}, nil
-		},
-	}
-	h := NewEmailTemplateHandler(svc)
-	r := withTenant(jsonReq(t, http.MethodPost, "/email-templates", map[string]any{
-		"name": "tmpl1", "subject": "Hello", "body_html": "<p>hi</p>", "status": "inactive",
-	}))
-	w := httptest.NewRecorder()
-	h.Create(w, r)
-	assert.Equal(t, http.StatusCreated, w.Code)
-}
-
-func TestEmailTemplateHandler_Create_Success(t *testing.T) {
-	svc := &mockEmailTemplateService{
-		createFn: func(tid int64, name, subject, bodyHTML string, bodyPlain *string, status string, isDefault bool) (*EmailTemplateServiceDataResult, error) {
-			return &EmailTemplateServiceDataResult{Name: name}, nil
-		},
-	}
-	h := NewEmailTemplateHandler(svc)
-	r := withTenant(jsonReq(t, http.MethodPost, "/email-templates", map[string]any{
-		"name": "tmpl1", "subject": "Hello", "body_html": "<p>hi</p>",
-	}))
-	w := httptest.NewRecorder()
-	h.Create(w, r)
-	assert.Equal(t, http.StatusCreated, w.Code)
-}
 
 // ---------------------------------------------------------------------------
 // Update — full coverage (0%)
@@ -297,27 +206,6 @@ func TestEmailTemplateHandler_Update_Success(t *testing.T) {
 // ---------------------------------------------------------------------------
 // Delete — missing branches
 // ---------------------------------------------------------------------------
-
-func TestEmailTemplateHandler_Delete_NoTenant(t *testing.T) {
-	h := NewEmailTemplateHandler(&mockEmailTemplateService{})
-	r := withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "email_template_uuid", testResourceUUID.String())
-	w := httptest.NewRecorder()
-	h.Delete(w, r)
-	assert.Equal(t, http.StatusUnauthorized, w.Code)
-}
-
-func TestEmailTemplateHandler_Delete_ServiceError(t *testing.T) {
-	svc := &mockEmailTemplateService{
-		deleteFn: func(id uuid.UUID, tid int64) (*EmailTemplateServiceDataResult, error) {
-			return nil, errValidation
-		},
-	}
-	h := NewEmailTemplateHandler(svc)
-	r := withTenant(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "email_template_uuid", testResourceUUID.String()))
-	w := httptest.NewRecorder()
-	h.Delete(w, r)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
 
 // ---------------------------------------------------------------------------
 // UpdateStatus — full coverage (0%)

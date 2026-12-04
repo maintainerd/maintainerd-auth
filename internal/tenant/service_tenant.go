@@ -10,7 +10,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -568,41 +567,6 @@ func toTenantServiceDataResult(tenant *Tenant) *TenantServiceDataResult {
 		CreatedAt:   tenant.CreatedAt,
 		UpdatedAt:   tenant.UpdatedAt,
 	}
-}
-
-// ValidateTenantAccess validates if an actor can access the target tenant.
-// Rules (strict isolation — no system-tenant override):
-//   - The actor may only access tenants they have an identity in
-//   - A system-tenant identity does NOT grant access to other tenants' records
-//     (users/roles/clients/idps). The system tenant's ONLY cross-tenant power is
-//     tenant-management (create/update/members), which is authorized separately
-//     by TenantMemberService.CanManageTenant — deliberately not here.
-//   - The actor must have at least one identity
-//
-// The actor is supplied as a consumer-defined interface so this package does
-// not depend on the user domain (see deps.go).
-func ValidateTenantAccess(actor AccessActor, targetTenant *Tenant) error {
-	var targetID int64
-	if targetTenant != nil {
-		targetID = targetTenant.TenantID
-	}
-	return validateTenantAccessByID(actor, targetTenant != nil, targetID)
-}
-
-// ValidateTenantAccessByID validates tenant access using a tenant ID.
-func ValidateTenantAccessByID(actor AccessActor, targetTenantID int64) error {
-	return validateTenantAccessByID(actor, true, targetTenantID)
-}
-
-// validateTenantAccessByID adapts the actor to tenancy.ActorAccess, the one rule.
-func validateTenantAccessByID(actor AccessActor, targetFound bool, targetTenantID int64) error {
-	var ids []int64
-	if actor != nil {
-		for _, identity := range actor.AccessIdentities() {
-			ids = append(ids, identity.TenantID)
-		}
-	}
-	return tenancy.ActorAccess(actor != nil, ids, targetFound, targetTenantID)
 }
 
 // SlugReservationPeriod is how long a slug released by a rename or a delete

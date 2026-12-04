@@ -55,9 +55,6 @@ type IPRestrictionRuleFilterDTO struct {
 // Security setting config response - returns config directly
 type SecuritySettingConfigResponseDTO map[string]any
 
-// Update config request - accepts config directly
-type SecuritySettingUpdateConfigRequestDTO map[string]any
-
 type PasswordConfigDTO struct {
 	MinLength                      *int    `json:"min_length,omitempty"`
 	MaxLength                      *int    `json:"max_length,omitempty"`

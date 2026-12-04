@@ -137,55 +137,6 @@ func (h *SMSTemplateHandler) Get(w http.ResponseWriter, r *http.Request) {
 	resp.Success(w, toSMSTemplateResponseDTO(*template), "SMS template retrieved successfully")
 }
 
-// Create creates a new SMS template for the tenant.
-//
-// POST /sms-templates
-//
-// Creates a new SMS template with message content, sender ID, and configuration.
-// Templates can be marked as default or system templates with appropriate flags.
-func (h *SMSTemplateHandler) Create(w http.ResponseWriter, r *http.Request) {
-	// Get tenant from context (middleware already validated access)
-	tenant := tenancy.FromContext(r.Context())
-	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return
-	}
-
-	// Decode and validate request body
-	var req SMSTemplateCreateRequestDTO
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		resp.BadRequestBody(w)
-		return
-	}
-
-	if err := req.Validate(); err != nil {
-		resp.ValidationError(w, err)
-		return
-	}
-
-	// Set default status if not provided
-	status := shared.StatusActive
-	if req.Status != nil {
-		status = *req.Status
-	}
-
-	// Create SMS template
-	template, err := h.smsTemplateService.Create(
-		r.Context(),
-		tenant.TenantID,
-		req.Name,
-		req.Description,
-		req.Message,
-		status,
-	)
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to create SMS template", err)
-		return
-	}
-
-	resp.Created(w, toSMSTemplateResponseDTO(*template), "SMS template created successfully")
-}
-
 // Update updates an existing SMS template.
 //
 // PUT /sms-templates/{sms_template_uuid}
@@ -241,38 +192,6 @@ func (h *SMSTemplateHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp.Success(w, toSMSTemplateResponseDTO(*template), "SMS template updated successfully")
-}
-
-// Delete deletes an SMS template.
-//
-// DELETE /sms-templates/{sms_template_uuid}
-//
-// Permanently deletes an SMS template from the tenant. System templates
-// may be protected from deletion at the service layer.
-func (h *SMSTemplateHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	// Get tenant from context (middleware already validated access)
-	tenant := tenancy.FromContext(r.Context())
-	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return
-	}
-
-	// Parse and validate SMS template UUID from URL parameter
-	smsTemplateUUIDStr := chi.URLParam(r, "sms_template_uuid")
-	smsTemplateUUID, err := uuid.Parse(smsTemplateUUIDStr)
-	if err != nil {
-		resp.Error(w, http.StatusBadRequest, "Invalid SMS template UUID")
-		return
-	}
-
-	// Delete SMS template (service validates tenant ownership)
-	template, err := h.smsTemplateService.Delete(r.Context(), smsTemplateUUID, tenant.TenantID)
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to delete SMS template", err)
-		return
-	}
-
-	resp.Success(w, toSMSTemplateResponseDTO(*template), "SMS template deleted successfully")
 }
 
 // UpdateStatus updates the status of an SMS template.

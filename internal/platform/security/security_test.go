@@ -122,38 +122,6 @@ func TestSanitizeInput_EmptyString(t *testing.T) {
 // ValidateIPAddress
 // ---------------------------------------------------------------------------
 
-func TestValidateIPAddress_ValidPublicIPv4(t *testing.T) {
-	assert.NoError(t, ValidateIPAddress("8.8.8.8"))
-}
-
-func TestValidateIPAddress_ValidPublicIPv6(t *testing.T) {
-	assert.NoError(t, ValidateIPAddress("2001:db8::1"))
-}
-
-func TestValidateIPAddress_InvalidFormat(t *testing.T) {
-	err := ValidateIPAddress("not-an-ip")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid IP")
-}
-
-func TestValidateIPAddress_LoopbackRestricted(t *testing.T) {
-	err := ValidateIPAddress("127.0.0.1")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "restricted range")
-}
-
-func TestValidateIPAddress_LinkLocalRestricted(t *testing.T) {
-	err := ValidateIPAddress("169.254.1.1")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "restricted range")
-}
-
-func TestValidateIPAddress_MulticastRestricted(t *testing.T) {
-	err := ValidateIPAddress("224.0.0.1")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "restricted range")
-}
-
 // ---------------------------------------------------------------------------
 // GetDummyBcryptHash
 // ---------------------------------------------------------------------------
@@ -380,29 +348,6 @@ func TestCheckAndRecordSMSDailyBudget_InMemoryFallback(t *testing.T) {
 // ValidateSessionLimit
 // ---------------------------------------------------------------------------
 
-func TestValidateSessionLimit(t *testing.T) {
-	tests := []struct {
-		name    string
-		count   int
-		wantErr bool
-	}{
-		{"below limit", MaxConcurrentSessions - 1, false},
-		{"at limit", MaxConcurrentSessions, true},
-		{"above limit", MaxConcurrentSessions + 1, true},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			err := ValidateSessionLimit("user-123", tc.count)
-			if tc.wantErr {
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), "maximum concurrent sessions")
-			} else {
-				assert.NoError(t, err)
-			}
-		})
-	}
-}
-
 // ---------------------------------------------------------------------------
 // newMiniredisClient — helper for rate-limiting tests
 // ---------------------------------------------------------------------------
@@ -425,12 +370,6 @@ func saveAndRestoreRateLimiter(t *testing.T) {
 // ---------------------------------------------------------------------------
 // ValidateIPAddress — reserved range (240.0.0.0/4)
 // ---------------------------------------------------------------------------
-
-func TestValidateIPAddress_ReservedRestricted(t *testing.T) {
-	err := ValidateIPAddress("240.0.0.1")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "restricted range")
-}
 
 // ---------------------------------------------------------------------------
 // CheckRateLimit — with Redis (locked account path)

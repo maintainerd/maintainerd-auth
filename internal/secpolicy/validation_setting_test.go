@@ -8,23 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSecuritySettingUpdateConfigRequestDto_Validate(t *testing.T) {
-	t.Run("valid with data", func(t *testing.T) {
-		d := SecuritySettingUpdateConfigRequestDTO{"min_length": 12}
-		assert.NoError(t, d.Validate())
-	})
-
-	t.Run("empty config is invalid", func(t *testing.T) {
-		d := SecuritySettingUpdateConfigRequestDTO{}
-		require.Error(t, d.Validate())
-	})
-
-	t.Run("nil config is invalid", func(t *testing.T) {
-		var d SecuritySettingUpdateConfigRequestDTO
-		require.Error(t, d.Validate())
-	})
-}
-
 func TestDecodeSecuritySettingUpdateConfig(t *testing.T) {
 	t.Run("rejects unknown keys", func(t *testing.T) {
 		_, err := DecodeSecuritySettingUpdateConfig("password", strings.NewReader(`{"min_lenght":12}`))

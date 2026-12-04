@@ -16,7 +16,6 @@ import (
 // introspection endpoints.
 type OAuthTokenHandler struct {
 	tokenService OAuthTokenService
-	nonceManager *dpop.NonceManager
 	dpopStore    dpop.JTIStore
 	// nonceIssuer + dpopResolver enable the RFC 9449 §8 DPoP server-nonce gate
 	// for clients with dpop_required=TRUE. Both nil → gate disabled (default).
@@ -25,8 +24,8 @@ type OAuthTokenHandler struct {
 }
 
 // NewOAuthTokenHandler creates a new OAuthTokenHandler.
-func NewOAuthTokenHandler(tokenService OAuthTokenService, nonceManager *dpop.NonceManager, dpopStore dpop.JTIStore) *OAuthTokenHandler {
-	return &OAuthTokenHandler{tokenService: tokenService, nonceManager: nonceManager, dpopStore: dpopStore}
+func NewOAuthTokenHandler(tokenService OAuthTokenService, dpopStore dpop.JTIStore) *OAuthTokenHandler {
+	return &OAuthTokenHandler{tokenService: tokenService, dpopStore: dpopStore}
 }
 
 // SetDPoPNonceGate installs the store-backed DPoP nonce manager and the client
@@ -77,9 +76,6 @@ func (h *OAuthTokenHandler) Token(w http.ResponseWriter, r *http.Request) {
 		requestURL := middleware.DPoPPublicURL(r, "/api/v1/oauth/token")
 		claims, err := dpop.ValidateProof(r.Context(), dpopProof, "POST", requestURL, "", h.dpopStore)
 		if err != nil {
-			if h.nonceManager != nil {
-				h.nonceManager.SetNonceHeader(w)
-			}
 			// RFC 9449 §5: invalid_dpop_proof is its own error code.
 			oerr := &apperror.OAuthError{Code: "invalid_dpop_proof", Description: err.Error(), StatusCode: http.StatusBadRequest}
 			oerr.WriteJSON(w)
@@ -102,10 +98,6 @@ func (h *OAuthTokenHandler) Token(w http.ResponseWriter, r *http.Request) {
 	if oerr != nil {
 		oerr.WriteJSON(w)
 		return
-	}
-
-	if dpopProof != "" && h.nonceManager != nil {
-		h.nonceManager.SetNonceHeader(w)
 	}
 
 	writeTokenResponse(w, result)

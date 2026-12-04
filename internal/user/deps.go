@@ -156,19 +156,6 @@ type Client struct {
 
 func (Client) TableName() string { return "clients" }
 
-type ClientServiceDataResult struct {
-	ClientUUID  uuid.UUID
-	Name        string
-	DisplayName string
-	ClientType  string
-	Domain      *string
-	Status      string
-	IsDefault   bool
-	IsSystem    bool
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
 type IdentityProvider struct {
 	IdentityProviderID   int64
 	IdentityProviderUUID uuid.UUID

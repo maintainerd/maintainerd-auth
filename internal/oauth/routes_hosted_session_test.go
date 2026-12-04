@@ -43,8 +43,6 @@ func (f hostedSessionFirstParty) IsFirstPartyClient(_ context.Context, id string
 // consent, device and CIBA requests as the user.
 func TestOAuthPublicRoute_ClientTokenIsNotAnInteractiveSession(t *testing.T) {
 	initTestJWTKeysService(t)
-	jwt.SetAcceptedIssuers([]string{"https://auth.example.com"})
-	t.Cleanup(jwt.ResetAcceptedIssuers)
 
 	mint := func(clientID string, opts *jwt.AccessTokenOptions) string {
 		tok, err := jwt.GenerateAccessTokenWithOptions("user-sub", "openid", "https://auth.example.com", clientID, clientID, "tenant", opts)
@@ -76,7 +74,7 @@ func TestOAuthPublicRoute_ClientTokenIsNotAnInteractiveSession(t *testing.T) {
 		router,
 		NewOAuthAuthorizeHandler(authzSvc),
 		NewOAuthConnectionsHandler(nil),
-		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil, nil),
+		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
 		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),

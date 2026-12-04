@@ -11,28 +11,10 @@ import (
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
-// SessionValidator is the minimal interface required by SessionValidationMiddleware.
-// It matches SessionService.ValidateAndTouch.
+// SessionValidator validates and touches a principal's session. It matches
+// SessionService.ValidateAndTouch.
 type SessionValidator interface {
 	ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error
-}
-
-// SessionValidationMiddleware enforces idle timeout and absolute session lifetime
-// on every authenticated request. It must run after UserContextMiddleware so that
-// the authenticated user (and therefore the userID) is available in the context.
-//
-// Clients send their session ID in the X-Session-ID request header. If the header
-// is absent the middleware passes the request through unchanged — session
-// validation is opt-in so that paths without a session ID are not broken.
-func SessionValidationMiddleware(svc SessionValidator) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !validateSessionWith(svc, w, r) {
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
 }
 
 // sessionlessSubjectTypes are `sub_type` values whose tokens structurally have

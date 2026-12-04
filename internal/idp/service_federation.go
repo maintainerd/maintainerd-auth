@@ -2189,19 +2189,15 @@ func stringClaim(claims map[string]interface{}, key string) string {
 	return ""
 }
 
-// boolClaim reads a claim that SHOULD be a boolean but arrives in inconsistent
+// boolClaimPresent reads a claim that SHOULD be a boolean but arrives in inconsistent
 // shapes across providers: a real JSON bool (Google, Cognito, GitLab), the
 // STRING "true"/"false" (Azure AD B2C, several SAML-to-OIDC bridges), or a
 // numeric 1/0. Reading only `v.(bool)` silently treated the string and numeric
 // forms as false — which for `email_verified` disables verified-email account
 // linking for exactly those providers and pushes their users into an opaque
 // provisioning error on an existing email. Parse every common encoding.
-func boolClaim(claims map[string]interface{}, key string) bool {
-	v, _ := boolClaimPresent(claims, key)
-	return v
-}
-
-// boolClaimPresent parses a boolean-ish claim and also reports whether the claim
+//
+// It parses a boolean-ish claim and also reports whether the claim
 // was present at all. The "present" signal lets callers distinguish an explicit
 // false from an omitted claim — which matters for email_verified: enterprise
 // providers (Entra, Okta) and SAML IdPs simply omit it, and their asserted email

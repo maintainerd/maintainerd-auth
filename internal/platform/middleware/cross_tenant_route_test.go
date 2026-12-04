@@ -43,7 +43,7 @@ func TestCrossTenantRoute(t *testing.T) {
 	code, _ = run(caller(ctRoot, nil, svc, allow, false), http.MethodGet, uuid.NewString())
 	assert.Equal(t, http.StatusNotFound, code)
 	code, _ = run(caller(ctB, nil, svc, allow, false), http.MethodGet, known.String())
-	assert.Equal(t, http.StatusForbidden, code, "a regular tenant")
+	assert.Equal(t, http.StatusNotFound, code, "a regular tenant learns nothing: the answer a missing tenant gets")
 	code, _ = run(caller(ctRoot, admin("tenant:read"), &JWTClaims{}, allow, true), http.MethodPost, known.String())
 	assert.Equal(t, http.StatusForbidden, code, "a change needs tenant:update")
 

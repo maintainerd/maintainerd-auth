@@ -1,0 +1,162 @@
+package mfa
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/notifier"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
+	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"go.opentelemetry.io/otel/codes"
+)
+
+func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) error {
+	ctx, span := tracer.Start(ctx, "mfa.enroll_sms")
+	defer span.End()
+
+	if phone == "" {
+		return apperror.NewValidation("phone is required")
+	}
+
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
+		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
+	}
+
+	record, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
+	if err != nil {
+		return apperror.NewInternal("failed to check existing MFA phone", err)
+	}
+	if record != nil && record.IsVerified {
+		return apperror.NewConflict("SMS MFA is already enrolled — disable it first")
+	}
+
+	// Enrollment had no throttle at all while sending to a number taken verbatim
+	// from the request body — an authenticated caller could pump the operator's
+	// SMS provider and bomb arbitrary numbers at whatever the global per-IP limit
+	// allowed. Every other SMS path here is metered; this one is the cheapest to
+	// abuse because the destination is attacker-chosen.
+	if err := checkAndRecordOTPSend("mfa_sms_enroll", userID, phone); err != nil {
+		return err
+	}
+
+	otpCode, err := crypto.GenerateOTP(smsStepUpOTPLength)
+	if err != nil {
+		return apperror.NewInternal("failed to generate SMS OTP", err)
+	}
+	otpHash := crypto.HashAuthorizationCode(otpCode)
+
+	s.db.Where("user_id = ?", userID).Delete(&notifier.UserOTP{})
+	otpRecord := &notifier.UserOTP{
+		UserID:    userID,
+		Channel:   "sms",
+		Recipient: phone,
+		OTPHash:   otpHash,
+		ExpiresAt: time.Now().Add(smsStepUpTTL),
+	}
+	if _, err := s.smsOtpRepo.Create(ctx, otpRecord); err != nil {
+		return apperror.NewInternal("failed to store SMS OTP", err)
+	}
+
+	// Associate the pending phone BEFORE dispatching to it. The send used to run
+	// first, so a number the account was never linked to could be messaged and
+	// leave no row behind tying the traffic to the requester.
+	if record != nil {
+		record.Phone = phone
+		record.IsVerified = false
+		record.VerifiedAt = nil
+		if _, err := s.mfaPhoneRepo.CreateOrUpdate(ctx, record); err != nil {
+			return apperror.NewInternal("failed to save MFA phone", err)
+		}
+	} else {
+		if _, err := s.mfaPhoneRepo.CreateOrUpdate(ctx, &UserMFAPhone{UserID: userID, Phone: phone}); err != nil {
+			return apperror.NewInternal("failed to save MFA phone", err)
+		}
+	}
+
+	tenantID := mfaUserTenantID(ctx, s.db, userID)
+	provider, smsErr := sms.NewProviderFromDB(ctx, s.db, tenantID)
+	if smsErr != nil {
+		slog.Warn("SMS provider init failed; MFA enrollment OTP not delivered", "err", smsErr, "phone", phone, "otp", security.RedactedOTP(otpCode))
+	} else if provider != nil {
+		data := struct{ OTP string }{OTP: otpCode}
+		msg, tplErr := sms.RenderTemplate(s.db, "sms:mfa:enroll", tenantID, data)
+		if tplErr != nil {
+			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
+			msg = fmt.Sprintf("Your MFA verification code is: %s", otpCode)
+		}
+		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
+			slog.Error("SMS enrollment send failed", "err", sendErr, "phone", phone, "otp", security.RedactedOTP(otpCode))
+		}
+	} else {
+		slog.Warn("no SMS provider configured; MFA enrollment OTP not delivered", "phone", phone, "otp", security.RedactedOTP(otpCode))
+	}
+
+	span.SetStatus(codes.Ok, "")
+	return nil
+}
+
+func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code string) error {
+	ctx, span := tracer.Start(ctx, "mfa.verify_sms")
+	defer span.End()
+
+	record, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
+	if err != nil {
+		return apperror.NewInternal("failed to look up MFA phone", err)
+	}
+	if record == nil || record.Phone != phone {
+		return apperror.NewValidation("no pending SMS enrollment for this phone")
+	}
+
+	otpRecord, lerr := s.smsOtpRepo.FindValid(ctx, userID, "sms", phone)
+	if lerr != nil || otpRecord == nil {
+		return apperror.NewUnauthorized("invalid or expired SMS code")
+	}
+
+	if subtle.ConstantTimeCompare([]byte(otpRecord.OTPHash), []byte(crypto.HashAuthorizationCode(code))) != 1 {
+		_ = s.smsOtpRepo.RecordFailure(ctx, otpRecord.UserOTPID, smsStepUpMaxFailed)
+		return apperror.NewUnauthorized("invalid SMS code")
+	}
+	if err := s.smsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); err != nil {
+		if errors.Is(err, notifier.ErrOTPAlreadyUsed) {
+			return apperror.NewUnauthorized("invalid or expired SMS code")
+		}
+		return apperror.NewInternal("failed to mark SMS OTP used", err)
+	}
+
+	now := time.Now()
+	record.IsVerified = true
+	record.VerifiedAt = &now
+	if _, err := s.mfaPhoneRepo.CreateOrUpdate(ctx, record); err != nil {
+		return apperror.NewInternal("failed to verify MFA phone", err)
+	}
+
+	s.ensureMFAFlag(ctx, userID)
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
+
+	span.SetStatus(codes.Ok, "")
+	return nil
+}
+
+func (s *mfaService) DisableSMS(ctx context.Context, userID int64) error {
+	if err := s.mfaPhoneRepo.DeleteByUserID(ctx, userID); err != nil {
+		return apperror.NewInternal("failed to disable SMS MFA", err)
+	}
+	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
+	return s.SyncMFAState(ctx, userID)
+}
+
+func (s *mfaService) isSMSEnabled(ctx context.Context, userID int64) bool {
+	phone, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
+	if err != nil || phone == nil {
+		return false
+	}
+	return phone.IsVerified
+}

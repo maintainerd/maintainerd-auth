@@ -339,6 +339,22 @@ export async function completePasswordChangeLogin(
   })
 }
 
+export interface PasswordCheckResult {
+  valid: boolean
+  message?: string
+  strength_score: number
+  min_strength_score: number
+}
+
+/**
+ * The tenant's enforced password policy applied to a candidate, so the
+ * checklist and the server agree (UIX-113). No breach lookup runs here.
+ */
+export async function checkPassword(data: { password: string; email?: string; username?: string }): Promise<PasswordCheckResult> {
+  const response = await post<ApiResponse<PasswordCheckResult>>(`${API_ENDPOINTS.AUTH.PASSWORD_CHECK}?${publicAuthQuery()}`, data)
+  return unwrap(response, 'check password')
+}
+
 export interface InviteContextResponse {
   invite_token: string
   email: string

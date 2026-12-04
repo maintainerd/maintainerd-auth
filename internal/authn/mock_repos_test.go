@@ -235,6 +235,14 @@ type mockLoginService struct {
 	getUserByEmailFn   func(ctx context.Context, email string, tenantID int64) (*User, error)
 	logoutFn           func(ctx context.Context, accessToken string) error
 	issuePwChangeFn    func(userUUID uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error)
+	checkPasswordFn    func(clientID string, req PasswordCheckRequestDTO) (*PasswordCheckResultDTO, error)
+}
+
+func (m *mockLoginService) CheckPassword(_ context.Context, clientID string, req PasswordCheckRequestDTO) (*PasswordCheckResultDTO, error) {
+	if m.checkPasswordFn != nil {
+		return m.checkPasswordFn(clientID, req)
+	}
+	return &PasswordCheckResultDTO{Valid: true}, nil
 }
 
 func (m *mockLoginService) IssuePasswordChangeSession(_ context.Context, userUUID uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error) {

@@ -117,6 +117,10 @@ func LoginPublicRoute(r chi.Router, loginHandler *LoginHandler) {
 
 		LoginMFAPublicRoute(r, loginHandler)
 
+		// The tenant's enforced password policy applied to a candidate, so the
+		// password checklist matches the server (UIX-113).
+		r.Post("/password/check", loginHandler.PasswordCheckPublic)
+
 		// Refresh endpoint — exchanges a refresh token for a new token set.
 		// Refresh and logout act on ambient cookies, so a cookie-borne call
 		// needs the CSRF double-submit like the self-service routes (AUN-012).

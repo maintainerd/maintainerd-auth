@@ -79,7 +79,7 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
         disabled={isSubmitting}
         error={errors.password?.message}
         required
-        footer={passwordValue ? <PasswordRequirements password={passwordValue} config={passwordConfig} /> : undefined}
+        footer={passwordValue ? <PasswordRequirements password={passwordValue} config={passwordConfig} identity={identifier.includes("@") ? { email: identifier } : { username: identifier }} /> : undefined}
         {...register("password")}
       />
       <FormPasswordField

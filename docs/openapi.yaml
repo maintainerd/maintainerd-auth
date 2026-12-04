@@ -5621,6 +5621,41 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+  /password/check:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Auth]
+      summary: Check a candidate password against the tenant's enforced policy
+      operationId: authnLoginPasswordCheckPublic
+      description: >-
+        Query: `client_id`. Applies the same policy registration, reset and
+        change enforce (length, classes, common passwords, context words,
+        minimum strength score) so the hosted login's checklist matches the
+        server. The breach (HIBP) check is not run here. The password is not
+        logged.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  format: password
+                email:
+                  type: string
+                username:
+                  type: string
+      responses:
+        '2XX':
+          description: 'Success: valid, message, strength_score, min_strength_score'
+        default:
+          description: Error envelope (see the error schemas)
   /login/password-change:
     servers:
       - url: http://localhost:8081/api/v1

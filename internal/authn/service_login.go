@@ -51,6 +51,7 @@ type LoginService interface {
 	IssueMagicLinkSession(ctx context.Context, sub string, user *User, client *Client) (*LoginResponseDTO, error)
 	IssueRecoveryCodeSession(ctx context.Context, sub string, userID int64, clientID string) (*LoginResponseDTO, error)
 	IssuePasswordChangeSession(ctx context.Context, userUUID uuid.UUID, clientID string, amr []string) (*LoginResponseDTO, error)
+	CheckPassword(ctx context.Context, clientID string, req PasswordCheckRequestDTO) (*PasswordCheckResultDTO, error)
 	EnforcePhoneVerification(ctx context.Context, user *User, tenantID int64) error
 	SMSMFAChallenge(ctx context.Context, user *User, client *Client) (*LoginResponseDTO, error)
 }

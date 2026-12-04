@@ -66,6 +66,14 @@ export async function fetchOAuthConnections(clientId: string): Promise<OAuthConn
   return unwrap(response, 'fetch OAuth connections')
 }
 
+/** A client's public name (GET /client), for copy that names the app (UIX-105). */
+export async function fetchClientName(clientId: string): Promise<string> {
+  const params = new URLSearchParams({ client_id: clientId })
+  const response = await get<ApiResponse<{ name: string; display_name?: string }>>(`/client?${params.toString()}`)
+  const client = unwrap(response, 'fetch client')
+  return client.display_name || client.name
+}
+
 export async function fetchOAuthConsentChallenge(challengeId: string): Promise<OAuthConsentChallenge> {
   const response = await get<ApiResponse<OAuthConsentChallenge>>(`${BASE}/consent/${encodeURIComponent(challengeId)}`)
   return unwrap(response, 'fetch OAuth consent challenge')

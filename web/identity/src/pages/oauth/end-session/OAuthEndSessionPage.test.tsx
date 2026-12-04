@@ -10,6 +10,12 @@ import OAuthEndSessionPage from './OAuthEndSessionPage'
 
 vi.mock('@/hooks/useTenant', () => ({ useTenant: () => ({ currentTenant: null }) }))
 
+const { clientNameMock } = vi.hoisted(() => ({ clientNameMock: vi.fn() }))
+vi.mock('@/services/api/oauth', async () => {
+  const actual = await vi.importActual<typeof import('@/services/api/oauth')>('@/services/api/oauth')
+  return { ...actual, fetchClientName: clientNameMock }
+})
+
 const originalLocation = window.location
 let assignMock: ReturnType<typeof vi.fn>
 
@@ -32,13 +38,24 @@ describe('OAuthEndSessionPage', () => {
   })
 
   it('asks first without a hint, and signs out only on confirmation', async () => {
+    clientNameMock.mockResolvedValue('Storefront')
     const user = userEvent.setup()
     at('?client_id=app')
     renderWithProviders(<OAuthEndSessionPage />, { route: '/oauth/end_session', path: '/oauth/end_session' })
 
     expect(screen.getByRole('heading', { name: 'Sign out?' })).toBeInTheDocument()
+    // UIX-105: the confirmation names the application that asked.
+    expect(await screen.findByText('Storefront asked to sign you out of your account.')).toBeInTheDocument()
+    expect(clientNameMock).toHaveBeenCalledWith('app')
     expect(assignMock).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(assignMock).toHaveBeenCalledWith(expect.stringContaining('/oauth/end_session?client_id=app'))
+  })
+
+  it('keeps the generic copy when the client cannot be named', async () => {
+    at('')
+    renderWithProviders(<OAuthEndSessionPage />, { route: '/oauth/end_session', path: '/oauth/end_session' })
+    expect(screen.getByText('An application asked to sign you out of your account.')).toBeInTheDocument()
+    expect(clientNameMock).not.toHaveBeenCalled()
   })
 })

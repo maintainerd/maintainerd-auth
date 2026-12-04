@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -180,4 +181,39 @@ func RequireRootTenant(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// CrossTenantRoute scopes a REST subtree to the tenant named by its
+// {tenant_uuid} path parameter, through AuthorizeCrossTenant (MTN-004,
+// Keycloak master-realm style): root IT administers another tenant's users,
+// clients and IAM with the same handlers, which read the rewritten scope. It
+// asks tenant:read for reads and tenant:update for changes (with the cross-
+// tenant step-up); each inner route still checks its own permission. It must
+// run after the principal is resolved. resolve maps the UUID to the tenant id,
+// or 0 when no live tenant has it.
+func CrossTenantRoute(resolve func(ctx context.Context, tenantUUID uuid.UUID) (int64, error)) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tenantUUID, err := uuid.Parse(chi.URLParam(r, "tenant_uuid"))
+			if err != nil {
+				resp.Error(w, http.StatusBadRequest, "Invalid tenant UUID")
+				return
+			}
+			target, err := resolve(r.Context(), tenantUUID)
+			if err != nil || target == 0 {
+				resp.Error(w, http.StatusNotFound, "Tenant not found")
+				return
+			}
+			action := "tenant:update"
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				action = "tenant:read"
+			}
+			ctx, err := AuthorizeCrossTenant(r.Context(), action, target)
+			if err != nil {
+				resp.HandleServiceError(w, r, "Access denied", err)
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 }

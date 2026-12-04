@@ -422,7 +422,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		}
 
 		// Validate tenant access permissions
-		if err := ValidateTenantAccess(creatorUser, targetTenant); err != nil {
+		if err := validateActorTenant(ctx, creatorUser, targetTenant); err != nil {
 			return err
 		}
 		capturedTenantID = targetTenant.TenantID
@@ -627,7 +627,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		}
 
 		// Validate tenant access permissions
-		if err := ValidateTenantAccess(updaterUser, user.UserIdentities[0].Tenant); err != nil {
+		if err := validateActorTenant(ctx, updaterUser, user.UserIdentities[0].Tenant); err != nil {
 			return err
 		}
 		if err := assertCanManageUser(txUserRepo, updaterUser, user, tenantID); err != nil {
@@ -890,7 +890,7 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 	}
 
 	// Validate tenant access permissions
-	if err := ValidateTenantAccess(updaterUser, user.UserIdentities[0].Tenant); err != nil {
+	if err := validateActorTenant(ctx, updaterUser, user.UserIdentities[0].Tenant); err != nil {
 		return nil, err
 	}
 	if err := assertCanManageUser(s.userRepo, updaterUser, user, tenantID); err != nil {
@@ -965,7 +965,7 @@ func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenan
 		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
 	}
 
-	if err := s.assertActorCanManageUser(actorUserUUID, user, tenantID); err != nil {
+	if err := s.assertActorCanManageUser(ctx, actorUserUUID, user, tenantID); err != nil {
 		return nil, err
 	}
 
@@ -1007,7 +1007,7 @@ func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenan
 		return nil, apperror.NewNotFoundWithReason("user not found or access denied")
 	}
 
-	if err := s.assertActorCanManageUser(actorUserUUID, user, tenantID); err != nil {
+	if err := s.assertActorCanManageUser(ctx, actorUserUUID, user, tenantID); err != nil {
 		return nil, err
 	}
 
@@ -1091,7 +1091,7 @@ func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tena
 	}
 
 	// Validate tenant access permissions
-	if err := ValidateTenantAccess(deleterUser, user.UserIdentities[0].Tenant); err != nil {
+	if err := validateActorTenant(ctx, deleterUser, user.UserIdentities[0].Tenant); err != nil {
 		return nil, err
 	}
 
@@ -1460,22 +1460,22 @@ func (s *userService) assertCanGrantRoles(repo UserRepository, actorUserUUID uui
 // and any other target holding an elevated permission the actor does not hold
 // is refused. Acting on yourself is not an escalation.
 // AssertCanManage implements UserService.
-func (s *userService) AssertCanManage(_ context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
+func (s *userService) AssertCanManage(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
 	target, err := s.userRepo.FindByUUID(userUUID, "UserIdentities.Tenant")
 	if err != nil || target == nil || !userHasTenantAccess(target, tenantID) {
 		return apperror.NewNotFoundWithReason("user not found or access denied")
 	}
-	return s.assertActorCanManageUser(actorUserUUID, target, tenantID)
+	return s.assertActorCanManageUser(ctx, actorUserUUID, target, tenantID)
 }
 
 // assertActorCanManageUser resolves the actor, checks it shares the target's
 // tenant, then applies assertCanManageUser.
-func (s *userService) assertActorCanManageUser(actorUserUUID uuid.UUID, target *User, tenantID int64) error {
+func (s *userService) assertActorCanManageUser(ctx context.Context, actorUserUUID uuid.UUID, target *User, tenantID int64) error {
 	actor, err := s.userRepo.FindByUUID(actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actor == nil {
 		return apperror.NewNotFoundWithReason("actor user not found")
 	}
-	if err := ValidateTenantAccess(actor, target.UserIdentities[0].Tenant); err != nil {
+	if err := validateActorTenant(ctx, actor, target.UserIdentities[0].Tenant); err != nil {
 		return err
 	}
 	return assertCanManageUser(s.userRepo, actor, target, tenantID)
@@ -2179,7 +2179,7 @@ func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenan
 	if err != nil || actor == nil {
 		return apperror.NewNotFoundWithReason("actor user not found")
 	}
-	if err := ValidateTenantAccess(actor, user.UserIdentities[0].Tenant); err != nil {
+	if err := validateActorTenant(ctx, actor, user.UserIdentities[0].Tenant); err != nil {
 		return err
 	}
 	if err := assertCanManageUser(s.userRepo, actor, user, tenantID); err != nil {
@@ -2330,7 +2330,7 @@ func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 	if err != nil || actor == nil {
 		return nil, apperror.NewNotFoundWithReason("actor user not found")
 	}
-	if err := ValidateTenantAccess(actor, user.UserIdentities[0].Tenant); err != nil {
+	if err := validateActorTenant(ctx, actor, user.UserIdentities[0].Tenant); err != nil {
 		return nil, err
 	}
 	if err := assertCanManageUser(s.userRepo, actor, user, tenantID); err != nil {
@@ -2901,4 +2901,14 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 
 	span.SetStatus(codes.Ok, "")
 	return nil
+}
+
+// validateActorTenant is ValidateTenantAccess, except that root IT granted
+// the target tenant by the cross-tenant rule passes (MTN-004). Only
+// middleware.AuthorizeCrossTenant grants that; a same-tenant call stays strict.
+func validateActorTenant(ctx context.Context, actor *User, target *Tenant) error {
+	if target != nil && middleware.RootITOn(ctx, target.TenantID) {
+		return nil
+	}
+	return ValidateTenantAccess(actor, target)
 }

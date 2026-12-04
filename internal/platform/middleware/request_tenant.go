@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -111,25 +112,6 @@ type TenantGateResolver interface {
 
 type gateTenantsKey struct{}
 
-type gateClientTenantsKey struct{}
-
-// GateClientTenantID returns the tenant that owns clientID, as the pre-auth
-// gates resolved it for this request, or 0 when no gate ran or the client is
-// unknown. Identifier throttles on the credential surface (SMS, email sends,
-// registration) key on it so one tenant cannot lock an address out of another
-// (MTN-015). 0 keeps the old global budget, which is no regression; the
-// credential routes all sit behind the gates (server/router.go).
-func GateClientTenantID(ctx context.Context, clientID string) int64 {
-	m, _ := ctx.Value(gateClientTenantsKey{}).(map[string]int64)
-	return m[clientID]
-}
-
-// WithGateClientTenants stores what the gates would have resolved (client
-// identifier to tenant id). It is intended for use in tests.
-func WithGateClientTenants(ctx context.Context, byClient map[string]int64) context.Context {
-	return context.WithValue(ctx, gateClientTenantsKey{}, byClient)
-}
-
 // gateTenants returns every tenant whose policy governs r: the tenant of each
 // client the request names, plus the tenant of the request host.
 //
@@ -149,7 +131,6 @@ func gateTenants(r *http.Request, resolver TenantGateResolver) (*http.Request, [
 	}
 	ctx := r.Context()
 	var tenants []GateTenant
-	byClient := map[string]int64{}
 	for _, id := range requestClientIDs(r) {
 		t, ok, err := resolver.ResolveTenantByClientID(ctx, id)
 		if err != nil {
@@ -157,10 +138,9 @@ func gateTenants(r *http.Request, resolver TenantGateResolver) (*http.Request, [
 		}
 		if ok {
 			tenants = append(tenants, t)
-			byClient[id] = t.ID
 		}
 	}
-	ctx = WithGateClientTenants(ctx, byClient)
+	ctx = withAnonymousScope(ctx, tenants)
 	if rt := ResolveRequestTenantTrusted(r); rt.OK {
 		t, ok, err := resolver.ResolveTenantBySlug(ctx, rt.Slug)
 		if err != nil {
@@ -172,6 +152,23 @@ func gateTenants(r *http.Request, resolver TenantGateResolver) (*http.Request, [
 		}
 	}
 	return r.WithContext(context.WithValue(ctx, gateTenantsKey{}, tenants)), tenants, nil
+}
+
+// withAnonymousScope writes the request's tenancy.Scope on the anonymous
+// credential surface (R1): the tenant that owns the client it names, with no
+// actor. Clients of two tenants name none, and a principal's scope written
+// before the gates (federated bearer tokens) is kept. Identifier throttles key
+// on it so one tenant cannot lock an address out of another (MTN-015).
+func withAnonymousScope(ctx context.Context, clientTenants []GateTenant) context.Context {
+	if len(clientTenants) == 0 || tenancy.FromContext(ctx) != nil {
+		return ctx
+	}
+	for _, t := range clientTenants[1:] {
+		if t.ID != clientTenants[0].ID {
+			return ctx
+		}
+	}
+	return tenancy.With(ctx, &tenancy.Scope{TenantID: clientTenants[0].ID, Status: clientTenants[0].Status})
 }
 
 // requestClientIDs collects every client_id the request carries, read the same

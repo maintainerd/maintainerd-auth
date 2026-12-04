@@ -34,7 +34,15 @@ func newMiniredisClient(t *testing.T) (*miniredis.Miniredis, *redis.Client) {
 
 // mockContextProvider implements UserContextProvider with ctx support.
 type mockContextProvider struct {
-	findFn func(sub, cID string) (*authctx.UserContext, error)
+	findFn    func(sub, cID string) (*authctx.UserContext, error)
+	sessionFn func(sessionUUID uuid.UUID, userID int64) error
+}
+
+func (m *mockContextProvider) ValidateAndTouch(_ context.Context, sessionUUID uuid.UUID, userID int64) error {
+	if m.sessionFn != nil {
+		return m.sessionFn(sessionUUID, userID)
+	}
+	return nil
 }
 
 func (m *mockContextProvider) FindBySubAndClientID(_ context.Context, sub, cID string) (*authctx.UserContext, error) {
@@ -62,7 +70,7 @@ func newFakeCache() *cache.Cache {
 // withJWTContext injects sub and clientID into the request context as a
 // JWTClaims struct, simulating what JWTAuthMiddleware does at runtime.
 func withJWTContext(r *http.Request, sub, clientID string) *http.Request {
-	return WithJWTClaims(r, &JWTClaims{Sub: sub, ClientID: clientID})
+	return WithJWTClaims(r, &JWTClaims{Sub: sub, ClientID: clientID, SessionID: uuid.NewString()})
 }
 
 // ---------------------------------------------------------------------------
@@ -252,7 +260,7 @@ func TestUserContextMiddleware_TenantScope(t *testing.T) {
 	serve := func(mw func(http.Handler) http.Handler, claim uuid.UUID) *httptest.ResponseRecorder {
 		got = nil
 		rr := httptest.NewRecorder()
-		req := WithJWTClaims(httptest.NewRequest(http.MethodGet, "/", nil), &JWTClaims{Sub: sub, ClientID: clientID, TenantUUID: claim})
+		req := WithJWTClaims(httptest.NewRequest(http.MethodGet, "/", nil), &JWTClaims{Sub: sub, ClientID: clientID, TenantUUID: claim, SessionID: uuid.NewString()})
 		mw(next).ServeHTTP(rr, req)
 		return rr
 	}

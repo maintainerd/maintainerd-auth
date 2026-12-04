@@ -17,16 +17,6 @@ type SessionValidator interface {
 	ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error
 }
 
-var defaultSessionValidator SessionValidator
-
-func SetSessionValidator(svc SessionValidator) {
-	defaultSessionValidator = svc
-}
-
-func ValidateSessionFromRequest(w http.ResponseWriter, r *http.Request) bool {
-	return validateSessionWith(defaultSessionValidator, w, r)
-}
-
 // SessionValidationMiddleware enforces idle timeout and absolute session lifetime
 // on every authenticated request. It must run after UserContextMiddleware so that
 // the authenticated user (and therefore the userID) is available in the context.

@@ -3,17 +3,31 @@ package server
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"github.com/maintainerd/maintainerd-auth/internal/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 )
 
 type middlewareUserContextProvider struct {
 	userService user.UserService
+	sessions    middleware.SessionValidator
 }
 
-func newMiddlewareUserContextProvider(userService user.UserService) *middlewareUserContextProvider {
-	return &middlewareUserContextProvider{userService: userService}
+func newMiddlewareUserContextProvider(userService user.UserService, sessions middleware.SessionValidator) *middlewareUserContextProvider {
+	return &middlewareUserContextProvider{userService: userService, sessions: sessions}
+}
+
+// ValidateAndTouch fails closed when no session validator was wired: a
+// session-bound request is never let through unchecked (ARC-003).
+func (p *middlewareUserContextProvider) ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error {
+	if p.sessions == nil {
+		return apperror.NewInternal("session validation is not configured", nil)
+	}
+	return p.sessions.ValidateAndTouch(ctx, sessionUUID, userID)
 }
 
 func (p *middlewareUserContextProvider) FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*authctx.UserContext, error) {

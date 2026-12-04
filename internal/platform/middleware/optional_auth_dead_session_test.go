@@ -28,15 +28,14 @@ func TestOptionalUserContextMiddleware_DeadSessionOrInactiveUser(t *testing.T) {
 
 	run := func(t *testing.T, status string, sessionErr error) *authctx.AuthUser {
 		t.Helper()
-		prev := defaultSessionValidator
-		defaultSessionValidator = &mockSessionValidator{validateAndTouchFn: func(uuid.UUID, int64) error { return sessionErr }}
-		t.Cleanup(func() { defaultSessionValidator = prev })
-
 		var captured *authctx.AuthUser
 		next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { captured = AuthFromRequest(r).User })
-		provider := &mockContextProvider{findFn: func(_, _ string) (*authctx.UserContext, error) {
-			return &authctx.UserContext{User: &authctx.AuthUser{UserID: 1, UserUUID: userUUID, Status: status}}, nil
-		}}
+		provider := &mockContextProvider{
+			findFn: func(_, _ string) (*authctx.UserContext, error) {
+				return &authctx.UserContext{User: &authctx.AuthUser{UserID: 1, UserUUID: userUUID, Status: status}}, nil
+			},
+			sessionFn: func(uuid.UUID, int64) error { return sessionErr },
+		}
 		mw := OptionalUserContextMiddleware(provider, newFakeCache(), &stubFirstPartyResolver{})
 		req := httptest.NewRequest(http.MethodGet, "/oauth/authorize", nil)
 		req.Header.Set("Authorization", "Bearer "+tok)

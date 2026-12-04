@@ -111,7 +111,7 @@ func OptionalUserContextMiddleware(userProvider UserContextProvider, appCache *c
 				next.ServeHTTP(w, r)
 				return
 			}
-			if status, _ := checkSession(defaultSessionValidator, authed); status != 0 {
+			if status, _ := checkSession(userProvider, authed); status != 0 {
 				next.ServeHTTP(w, r)
 				return
 			}

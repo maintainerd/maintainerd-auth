@@ -20,8 +20,13 @@ import (
 // middleware can populate the request AuthContext. This is intentionally narrow
 // so the middleware does not depend on a raw repository or the full
 // UserService interface.
+//
+// The provider also validates the principal's session, so no route can resolve
+// a user without that check. It used to be a process-wide validator that
+// skipped validation whenever it was left unset (ARC-003).
 type UserContextProvider interface {
 	FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*authctx.UserContext, error)
+	SessionValidator
 }
 
 // authKey is the unexported context key type for AuthContext, preventing key
@@ -85,7 +90,7 @@ func UserContextMiddleware(
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if auth := AuthFromRequest(r); auth.User != nil {
-				if !ValidateSessionFromRequest(w, r) {
+				if !validateSessionWith(userProvider, w, r) {
 					return
 				}
 				next.ServeHTTP(w, r)
@@ -112,7 +117,7 @@ func UserContextMiddleware(
 				}
 				AuditTrailFromContext(ctx).SetAuth(auth)
 				req := r.WithContext(withPrincipal(ctx, auth))
-				if !ValidateSessionFromRequest(w, req) {
+				if !validateSessionWith(userProvider, w, req) {
 					return
 				}
 				next.ServeHTTP(w, req)
@@ -147,7 +152,7 @@ func UserContextMiddleware(
 			}
 			AuditTrailFromContext(ctx).SetAuth(auth)
 			req := r.WithContext(withPrincipal(ctx, auth))
-			if !ValidateSessionFromRequest(w, req) {
+			if !validateSessionWith(userProvider, w, req) {
 				return
 			}
 			next.ServeHTTP(w, req)

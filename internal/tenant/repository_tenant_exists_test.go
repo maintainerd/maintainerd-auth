@@ -1,6 +1,7 @@
 package tenant
 
 import (
+	"context"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -15,7 +16,7 @@ func TestTenantRepository_AnyExists(t *testing.T) {
 	mock.ExpectQuery(`SELECT EXISTS \(SELECT 1 FROM tenants WHERE deleted_at IS NULL\)`).
 		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
 
-	exists, err := NewTenantRepository(db).AnyExists()
+	exists, err := NewTenantRepository(db).AnyExists(context.Background())
 	require.NoError(t, err)
 	assert.True(t, exists)
 	assert.NoError(t, mock.ExpectationsWereMet())

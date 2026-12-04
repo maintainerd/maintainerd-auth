@@ -1,6 +1,7 @@
 package tenant
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func TestTenantSettingRepository_FindByTenantID(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_setting_id", "tenant_setting_uuid", "tenant_id", "rate_limit_config", "audit_config", "maintenance_config", "created_at", "updated_at"}).
 				AddRow(1, testResourceUUID, 10, []byte(`{"max":100}`), []byte(`{"enabled":true}`), []byte(`{"active":false}`), now, now))
 
-		result, err := NewTenantSettingRepository(db).FindByTenantID(10)
+		result, err := NewTenantSettingRepository(db).FindByTenantID(context.Background(), 10)
 
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -33,7 +34,7 @@ func TestTenantSettingRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(10), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"tenant_setting_id", "tenant_setting_uuid"}))
 
-		result, err := NewTenantSettingRepository(db).FindByTenantID(10)
+		result, err := NewTenantSettingRepository(db).FindByTenantID(context.Background(), 10)
 
 		require.NoError(t, err)
 		assert.Nil(t, result)
@@ -46,7 +47,7 @@ func TestTenantSettingRepository_FindByTenantID(t *testing.T) {
 			WithArgs(int64(10), 1).
 			WillReturnError(assert.AnError)
 
-		result, err := NewTenantSettingRepository(db).FindByTenantID(10)
+		result, err := NewTenantSettingRepository(db).FindByTenantID(context.Background(), 10)
 
 		require.Error(t, err)
 		assert.Nil(t, result)

@@ -1,6 +1,7 @@
 package tenant_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -59,7 +60,7 @@ func TestTenantSettingMergeConfig_ConcurrentSections_RealDB(t *testing.T) {
 			wg.Add(1)
 			go func(col string) {
 				defer wg.Done()
-				_, err := repo.MergeConfig(tid, col, []byte(`{"`+key+`":true}`))
+				_, err := repo.MergeConfig(context.Background(), tid, col, []byte(`{"`+key+`":true}`))
 				errs <- err
 			}(col)
 		}
@@ -72,7 +73,7 @@ func TestTenantSettingMergeConfig_ConcurrentSections_RealDB(t *testing.T) {
 		}
 	}
 
-	got, err := repo.FindByTenantID(tid)
+	got, err := repo.FindByTenantID(context.Background(), tid)
 	if err != nil || got == nil {
 		t.Fatalf("find: %v", err)
 	}
@@ -85,10 +86,10 @@ func TestTenantSettingMergeConfig_ConcurrentSections_RealDB(t *testing.T) {
 	if len(rate) != 21 || rate["exempt_ips"] == nil {
 		t.Fatalf("rate_limit_config lost keys: %v", rate)
 	}
-	if _, err := repo.MergeConfig(tid, "tenant_id", []byte(`{}`)); err == nil {
+	if _, err := repo.MergeConfig(context.Background(), tid, "tenant_id", []byte(`{}`)); err == nil {
 		t.Fatal("a non-config column must be refused")
 	}
-	if s, err := repo.MergeConfig(tid+999, "audit_config", []byte(`{}`)); err != nil || s != nil {
+	if s, err := repo.MergeConfig(context.Background(), tid+999, "audit_config", []byte(`{}`)); err != nil || s != nil {
 		t.Fatalf("missing tenant: got %v, %v; want nil, nil", s, err)
 	}
 }

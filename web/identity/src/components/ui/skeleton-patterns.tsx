@@ -29,11 +29,21 @@ function TableSkeleton({ rows: count = 5, columns = 4, className }: { rows?: num
 }
 
 /** A list of icon-and-two-line items, as in a detail tab. */
-function ListSkeleton({ rows: count = 3, className }: { rows?: number; className?: string }) {
+function ListSkeleton({
+  rows: count = 3,
+  className,
+  label = "Loading",
+}: {
+  rows?: number
+  className?: string
+  /** What is loading, for screen readers: the rows themselves are hidden (UIX-111). */
+  label?: string
+}) {
   return (
-    <div data-slot="list-skeleton" aria-hidden="true" className={cn("space-y-3", className)}>
+    <div data-slot="list-skeleton" role="status" className={cn("space-y-3", className)}>
+      <span className="sr-only">{label}</span>
       {rows(count).map((r) => (
-        <div key={r} className="flex items-center gap-3 rounded-sm border p-4">
+        <div key={r} aria-hidden="true" className="flex items-center gap-3 rounded-sm border p-4">
           <Skeleton className="size-9 shrink-0" />
           <div className="flex-1 space-y-2">
             <Skeleton className="h-4 w-40" />

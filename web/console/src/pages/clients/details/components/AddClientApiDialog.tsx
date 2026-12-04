@@ -30,6 +30,7 @@ import { usePermissions } from "@/hooks/usePermissions"
 import { useAddClientApis, useAddClientApiPermissions } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
 import type { Api } from "@/services/api/api/types"
+import { ListSkeleton } from "@/components/details"
 
 interface AddClientApiDialogProps {
   open: boolean
@@ -235,9 +236,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
               {/* Permissions List */}
               <div className="border rounded-lg max-h-[300px] overflow-y-auto">
                 {isLoadingPermissions && (
-                  <div className="text-center py-8 text-muted-foreground text-sm">
-                    Loading permissions…
-                  </div>
+                  <ListSkeleton rows={3} label="Loading permissions…" className="p-3" />
                 )}
 
                 {!isLoadingPermissions && filteredPermissions.length === 0 && (

@@ -10,6 +10,7 @@ import { useAddClientIdentityProvider } from "@/hooks/useClients"
 import { useIdentityProviders } from "@/hooks/useIdentityProviders"
 import { useToast } from "@/hooks/useToast"
 import type { IdentityProvider } from "@/services/api/identity-providers/types"
+import { ListSkeleton } from "@/components/details"
 
 interface ConnectProviderDialogProps {
   open: boolean
@@ -150,7 +151,7 @@ export function ConnectProviderDialog({
 
           <div className="max-h-[400px] overflow-y-auto rounded-md border divide-y">
             {isLoading ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">Loading identity providers…</div>
+              <ListSkeleton rows={3} label="Loading identity providers…" className="p-3" />
             ) : availableProviders.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
                 <Building2 className="size-5" />

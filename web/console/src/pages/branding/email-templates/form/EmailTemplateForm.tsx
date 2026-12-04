@@ -24,6 +24,7 @@ import { useEmailTemplate, useUpdateEmailTemplate } from "@/hooks/useEmailTempla
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { EmailTemplateStatus } from "@/services/api/email-templates/types"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 const emailTemplateSchema = yup.object({
   name: yup.string().required('Name is required').min(3, 'Name must be at least 3 characters'),
@@ -153,23 +154,12 @@ export default function EmailTemplateForm() {
       <DetailsContainer>
         <div className="flex flex-col gap-6">
           <FormPageHeader backUrl={backTo} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} title="Edit Email Template" description="Update this existing email template." />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Template not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The email template you're trying to edit doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="Template not found" description="The email template you're trying to edit doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

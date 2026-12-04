@@ -24,6 +24,7 @@ import { sanitizeName } from "@/lib/validations/regex"
 import { useService, useCreateService, useUpdateService } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 // Status options for the select field
 const STATUS_OPTIONS: SelectOption[] = [
@@ -183,23 +184,12 @@ export default function ServiceAddOrUpdateForm() {
             title="Edit Service"
             description="Update service settings and configuration"
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Service not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The service you're looking for doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="Service not found" description="The service you're looking for doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

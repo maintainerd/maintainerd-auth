@@ -35,6 +35,7 @@ import {
   AttributeMappingEditor,
   type AttributeMappingRow,
 } from "../components/AttributeMappingEditor"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 let rowSeq = 0
 const nextRowId = () => `mapping-${++rowSeq}`
@@ -259,23 +260,12 @@ export default function WorkloadIdentityAddOrUpdateForm() {
             title="Edit Workload Identity Federation"
             description={pageDescription}
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Federation not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  This workload identity federation doesn&apos;t exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="Federation not found" description="This workload identity federation doesn&apos;t exist or may have been removed.">
+            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

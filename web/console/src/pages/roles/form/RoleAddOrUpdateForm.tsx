@@ -23,6 +23,7 @@ import { useRole, useCreateRole, useUpdateRole } from "@/hooks/useRoles"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 const STATUS_OPTIONS: SelectOption[] = [
   { value: "active", label: "Active" },
@@ -128,23 +129,12 @@ export default function RoleAddOrUpdateForm() {
             title="Edit Role"
             description="Update role settings and configuration"
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Role not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The role you're looking for doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="Role not found" description="The role you're looking for doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

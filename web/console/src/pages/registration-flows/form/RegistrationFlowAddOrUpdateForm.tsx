@@ -35,6 +35,7 @@ import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import type { RegistrationFlowStatus } from "@/services/api/registration-flows/types"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 // 'active' and 'inactive' are the only statuses the backend accepts (see
 // validation_registration_flow.go). A 'draft' option produced a 400 on save.
@@ -248,23 +249,12 @@ export default function RegistrationFlowAddOrUpdateForm() {
             title="Edit Registration Flow"
             description="Update registration flow configuration and settings"
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Registration flow not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The registration flow you're looking for doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="Registration flow not found" description="The registration flow you're looking for doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

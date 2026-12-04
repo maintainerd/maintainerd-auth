@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/useToast'
 import { fetchConsents, withdrawConsent, type ConsentType } from '@/services/api/account'
 import { currentConsents } from './currentConsents'
+import { ListSkeleton } from '@/components/ui/skeleton-patterns'
 
 const CONSENT_LABELS: Record<ConsentType, string> = {
   terms_of_service: 'Terms of service',
@@ -33,7 +34,7 @@ export function ConsentsCard() {
 
   return (
     <SettingsCard title="Privacy consents" description="What you agreed to, and when." icon={FileCheck} contentClassName="space-y-2">
-      {isLoading && <p className="text-sm text-muted-foreground">Loading consents…</p>}
+      {isLoading && <ListSkeleton rows={2} label="Loading consents…" />}
       {!isLoading && consents.length === 0 && <p className="text-sm text-muted-foreground">You have not given any consents.</p>}
       {consents.map((consent) => (
         <SettingsActionRow

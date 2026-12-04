@@ -16,6 +16,7 @@ import { usePolicies } from "@/hooks/usePolicies"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useServicePolicyMutations } from "../hooks/useServicePolicyMutations"
 import { useToast } from "@/hooks/useToast"
+import { ListSkeleton } from "@/components/details"
 
 /**
  * One page is all this dialog fetches. Search is server-side, so this is a cap
@@ -172,9 +173,7 @@ export function PolicyAssignDialog({
 
           <div className="border rounded-lg max-h-[400px] overflow-y-auto">
             {isLoadingPolicies && (
-              <div className="text-center py-8 text-muted-foreground text-sm">
-                Loading policies…
-              </div>
+              <ListSkeleton rows={3} label="Loading policies…" className="p-3" />
             )}
 
             {!isLoadingPolicies && filteredPolicies.length === 0 && (

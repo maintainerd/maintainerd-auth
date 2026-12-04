@@ -31,6 +31,7 @@ import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { CreateWebhookRequest, UpdateWebhookRequest } from "@/services/api/webhooks/types"
 import { WEBHOOKS_BACK_STATE, WEBHOOKS_LIST_URL } from "../webhookNavigation"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 const STATUS_OPTIONS: SelectOption[] = [
   { value: "active", label: "Active" },
@@ -231,23 +232,12 @@ export default function WebhookAddOrUpdateForm() {
             title="Edit Webhook"
             description="Update webhook endpoint configuration"
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Webhook not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The webhook you're trying to edit doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => navigate(backTo)}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="Webhook not found" description="The webhook you're trying to edit doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => navigate(backTo)}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

@@ -7,7 +7,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
-import { DetailLayout } from "@/components/details"
+import { DetailLayout, ListSkeleton } from "@/components/details"
 import { useBranding } from "@/hooks/useBranding"
 import { useClients } from "@/hooks/useClients"
 import { THEME_TOKENS, tokensFromMetadata, tokenId, isHex } from "../themeTokens"
@@ -255,7 +255,7 @@ function ClientsTab({ brandingId }: { brandingId: string }) {
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Loading clients…</p>
+          <ListSkeleton rows={2} label="Loading clients…" />
         ) : matchingClients.length === 0 ? (
           <div className="py-6 text-center space-y-2">
             <p className="text-sm text-muted-foreground">

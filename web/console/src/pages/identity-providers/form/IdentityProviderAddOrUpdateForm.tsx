@@ -39,6 +39,7 @@ import { useIdentityProvider, useCreateIdentityProvider, useUpdateIdentityProvid
 import { useToast } from "@/hooks/useToast"
 import type { TestConnectionResult } from "@/services/api/identity-providers"
 import type { ProviderOption, IdentityProviderStatus } from "@/services/api/identity-providers/types"
+import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 const PROVIDER_OPTIONS: SelectOption[] = PROVIDER_SELECT_OPTIONS
 
@@ -341,23 +342,12 @@ export default function IdentityProviderAddOrUpdateForm() {
             title="Edit Identity Provider"
             description="Update the identity provider configuration and settings."
           />
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <AlertCircle className="size-6" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Identity provider not found</h2>
-                <p className="text-sm text-muted-foreground">
-                  The identity provider you're looking for doesn't exist or may have been removed.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
-                <ArrowLeft className="mr-2 size-4" />
-                {backLabel}
-              </Button>
-            </CardContent>
-          </Card>
+          <StatusMessage variant="shell" icon={AlertCircle} title="Identity provider not found" description="The identity provider you're looking for doesn't exist or may have been removed.">
+            <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
+              <ArrowLeft className="mr-2 size-4" />
+              {backLabel}
+            </Button>
+          </StatusMessage>
         </div>
       </DetailsContainer>
     )

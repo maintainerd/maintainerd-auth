@@ -12,6 +12,7 @@ import {
   revokeTrustedDevice,
   type TrustedDevice,
 } from '@/services/api/account'
+import { ListSkeleton } from '@/components/ui/skeleton-patterns'
 
 function fmt(value?: string | null) {
   if (!value) return '—'
@@ -146,7 +147,7 @@ export default function AccountDevicesPage() {
         description="Devices are added when you choose to trust them during MFA."
         icon={MonitorSmartphone}
       >
-        {isLoading && <p className="text-sm text-muted-foreground">Loading devices…</p>}
+        {isLoading && <ListSkeleton rows={3} label="Loading devices…" />}
         {!isLoading && devices.length === 0 && (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <MonitorSmartphone className="size-8 text-muted-foreground/50" />

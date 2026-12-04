@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -17,14 +18,14 @@ func TestUserBackupCodeRepo_MarkUsed_SingleUse(t *testing.T) {
 	mock.ExpectExec(`UPDATE "user_mfa_backup_codes" SET .* WHERE backup_code_id = \$\d+ AND used = false`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
-	if err := repo.MarkUsed(3); err != nil {
+	if err := repo.MarkUsed(context.Background(), 3); err != nil {
 		t.Fatalf("first use: %v", err)
 	}
 
 	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE "user_mfa_backup_codes" SET`).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
-	if err := repo.MarkUsed(3); err == nil {
+	if err := repo.MarkUsed(context.Background(), 3); err == nil {
 		t.Fatal("second use of the same code succeeded")
 	}
 }
@@ -42,7 +43,7 @@ func TestUserClientRepo_FindByClientIDAndIdentityProvider_LoadsTenant(t *testing
 		WithArgs(3).
 		WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "name"}).AddRow(3, "acme"))
 
-	c, err := repo.FindByClientIDAndIdentityProvider("client-id", "")
+	c, err := repo.FindByClientIDAndIdentityProvider(context.Background(), "client-id", "")
 	if err != nil {
 		t.Fatalf("find: %v", err)
 	}

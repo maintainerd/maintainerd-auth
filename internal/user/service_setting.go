@@ -72,7 +72,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 		}
 
 		// Step 3: Try to find existing user setting using repository
-		existingUserSetting, err := txUserSettingRepo.FindByUserID(user.UserID)
+		existingUserSetting, err := txUserSettingRepo.FindByUserID(ctx, user.UserID)
 		var userSetting UserSetting
 
 		if err != nil {
@@ -110,7 +110,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 			updatedUserSetting = createdUserSetting
 		} else {
 			// Update existing user setting
-			err := txUserSettingRepo.UpdateByUserID(user.UserID, &userSetting)
+			err := txUserSettingRepo.UpdateByUserID(ctx, user.UserID, &userSetting)
 			if err != nil {
 				return err
 			}
@@ -162,7 +162,7 @@ func (s *userSettingService) GetByUserUUID(ctx context.Context, userUUID uuid.UU
 		return nil, apperror.NewNotFound("user not found")
 	}
 
-	userSetting, err := s.userSettingRepo.FindByUserID(user.UserID)
+	userSetting, err := s.userSettingRepo.FindByUserID(ctx, user.UserID)
 	if err != nil || userSetting == nil {
 		span.SetStatus(codes.Error, "user setting not found")
 		return nil, apperror.NewNotFoundWithReason("user setting not found")

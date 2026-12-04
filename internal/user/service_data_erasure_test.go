@@ -31,31 +31,31 @@ func (m *mockErasureRepo) CreateOrUpdate(_ context.Context, e *DataErasureReques
 	return e, nil
 }
 func (m *mockErasureRepo) WithTx(*gorm.DB) DataErasureRequestRepository { return m }
-func (m *mockErasureRepo) FindActiveByUserID(userID int64) (*DataErasureRequest, error) {
+func (m *mockErasureRepo) FindActiveByUserID(_ context.Context, userID int64) (*DataErasureRequest, error) {
 	if m.findActiveFn != nil {
 		return m.findActiveFn(userID)
 	}
 	return nil, nil
 }
-func (m *mockErasureRepo) FindDueForProcessing(now, _ time.Time, limit int) ([]DataErasureRequest, error) {
+func (m *mockErasureRepo) FindDueForProcessing(_ context.Context, now, _ time.Time, limit int) ([]DataErasureRequest, error) {
 	if m.findDueFn != nil {
 		return m.findDueFn(now, limit)
 	}
 	return nil, nil
 }
-func (m *mockErasureRepo) MarkInProgress(id int64, at, _ time.Time) (int64, error) {
+func (m *mockErasureRepo) MarkInProgress(_ context.Context, id int64, at, _ time.Time) (int64, error) {
 	if m.markInProgressFn != nil {
 		return m.markInProgressFn(id, at)
 	}
 	return 1, nil
 }
-func (m *mockErasureRepo) MarkCompleted(id int64, at time.Time) error {
+func (m *mockErasureRepo) MarkCompleted(_ context.Context, id int64, at time.Time) error {
 	if m.markCompletedFn != nil {
 		return m.markCompletedFn(id, at)
 	}
 	return nil
 }
-func (m *mockErasureRepo) MarkPending(id int64) error {
+func (m *mockErasureRepo) MarkPending(_ context.Context, id int64) error {
 	if m.markPendingFn != nil {
 		return m.markPendingFn(id)
 	}

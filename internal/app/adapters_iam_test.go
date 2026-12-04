@@ -19,7 +19,7 @@ type permsUserRepo struct {
 	inTx  bool
 }
 
-func (r *permsUserRepo) EffectivePermissions(int64, int64) ([]shared.PermissionRef, error) {
+func (r *permsUserRepo) EffectivePermissions(context.Context, int64, int64) ([]shared.PermissionRef, error) {
 	return r.names, nil
 }
 

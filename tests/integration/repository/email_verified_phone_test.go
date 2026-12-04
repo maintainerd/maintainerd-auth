@@ -63,8 +63,8 @@ func TestEmailVerified_ClearsUnverifiedPhone(t *testing.T) {
 
 	t.Run("SetEmailVerified: unverified phone is cleared, verified kept", func(t *testing.T) {
 		unverified, verified := newUser("+15550000003", false), newUser("+15550000004", true)
-		require.NoError(t, repo.SetEmailVerified(unverified, true))
-		require.NoError(t, repo.SetEmailVerified(verified, true))
+		require.NoError(t, repo.SetEmailVerified(context.Background(), unverified, true))
+		require.NoError(t, repo.SetEmailVerified(context.Background(), verified, true))
 		assert.Nil(t, phoneOf(unverified))
 		assert.NotNil(t, phoneOf(verified))
 	})

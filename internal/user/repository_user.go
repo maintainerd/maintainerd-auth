@@ -55,30 +55,30 @@ type UserRepository interface {
 	WithTx(tx *gorm.DB) UserRepository
 	// Tenant-scoped lookups. Users are isolated per tenant (email/username are
 	// unique per tenant), so unscoped variants are deliberately not exposed.
-	FindByEmailAndTenantID(email string, tenantID int64) (*User, error)
-	FindByUsernameAndTenantID(username string, tenantID int64) (*User, error)
-	FindByPhoneAndTenantID(phone string, tenantID int64) (*User, error)
+	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
+	FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*User, error)
+	FindByPhoneAndTenantID(ctx context.Context, phone string, tenantID int64) (*User, error)
 	// FindByUUIDIncludingDeleted also returns an admin soft-deleted account.
-	FindByUUIDIncludingDeleted(userUUID uuid.UUID) (*User, error)
-	FindSuperAdmin() (*User, error)
-	FindRoles(userID int64) ([]Role, error)
+	FindByUUIDIncludingDeleted(ctx context.Context, userUUID uuid.UUID) (*User, error)
+	FindSuperAdmin(ctx context.Context) (*User, error)
+	FindRoles(ctx context.Context, userID int64) ([]Role, error)
 	// EffectivePermissions returns the permission rows a user actually holds in
 	// a tenant, through active, non-deleted roles and permissions. It is the
 	// authority for "may this actor grant this?".
-	EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error)
+	EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error)
 	// IsTenantOwner reports whether the user is the tenant's owner.
-	IsTenantOwner(userID, tenantID int64) (bool, error)
-	FindRolesPaginated(filter GetUserRolesFilter) (*PaginationResult[Role], error)
-	FindBySubAndClientID(sub string, clientID string) (*User, error)
-	FindPaginated(filter UserRepositoryGetFilter) (*PaginationResult[User], error)
-	SetEmailVerified(userUUID uuid.UUID, verified bool) error
-	SetStatus(userUUID uuid.UUID, status string) error
+	IsTenantOwner(ctx context.Context, userID, tenantID int64) (bool, error)
+	FindRolesPaginated(ctx context.Context, filter GetUserRolesFilter) (*PaginationResult[Role], error)
+	FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*User, error)
+	FindPaginated(ctx context.Context, filter UserRepositoryGetFilter) (*PaginationResult[User], error)
+	SetEmailVerified(ctx context.Context, userUUID uuid.UUID, verified bool) error
+	SetStatus(ctx context.Context, userUUID uuid.UUID, status string) error
 	// Feature: Force password change
-	SetForcePasswordChange(userUUID uuid.UUID, force bool) error
+	SetForcePasswordChange(ctx context.Context, userUUID uuid.UUID, force bool) error
 	// Feature: Email change with OTP re-verification. The OTP + pending address
 	// live in user_otps (channel='email_change'); only the final apply remains here.
-	UpdateEmail(userUUID uuid.UUID, email string) error
-	UpdateUsername(userUUID uuid.UUID, username string) error
+	UpdateEmail(ctx context.Context, userUUID uuid.UUID, email string) error
+	UpdateUsername(ctx context.Context, userUUID uuid.UUID, username string) error
 }
 
 type userRepository struct {
@@ -97,13 +97,13 @@ func (r *userRepository) WithTx(tx *gorm.DB) UserRepository {
 	}
 }
 
-func (r *userRepository) FindByEmailAndTenantID(email string, tenantID int64) (*User, error) {
+func (r *userRepository) FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error) {
 	// An empty email means "no email"; it must never match another user (DAT-007).
 	if email == "" {
 		return nil, nil
 	}
 	var user User
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("lower(email) = lower(?)", email).Scopes(database.TenantScope(tenantID)).
 		First(&user).Error
 
@@ -117,9 +117,9 @@ func (r *userRepository) FindByEmailAndTenantID(email string, tenantID int64) (*
 	return &user, nil
 }
 
-func (r *userRepository) FindByUsernameAndTenantID(username string, tenantID int64) (*User, error) {
+func (r *userRepository) FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*User, error) {
 	var user User
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("lower(username) = lower(?)", username).Scopes(database.TenantScope(tenantID)). // case-insensitive (PLT-016)
 		First(&user).Error
 
@@ -133,9 +133,9 @@ func (r *userRepository) FindByUsernameAndTenantID(username string, tenantID int
 	return &user, nil
 }
 
-func (r *userRepository) FindByUUIDIncludingDeleted(userUUID uuid.UUID) (*User, error) {
+func (r *userRepository) FindByUUIDIncludingDeleted(ctx context.Context, userUUID uuid.UUID) (*User, error) {
 	var user User
-	err := r.DB().Unscoped().Where("user_uuid = ?", userUUID).First(&user).Error
+	err := r.DB().WithContext(ctx).Unscoped().Where("user_uuid = ?", userUUID).First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -145,9 +145,9 @@ func (r *userRepository) FindByUUIDIncludingDeleted(userUUID uuid.UUID) (*User, 
 	return &user, nil
 }
 
-func (r *userRepository) FindByPhoneAndTenantID(phone string, tenantID int64) (*User, error) {
+func (r *userRepository) FindByPhoneAndTenantID(ctx context.Context, phone string, tenantID int64) (*User, error) {
 	var user User
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("phone = ?", phone).Scopes(database.TenantScope(tenantID)).
 		First(&user).Error
 
@@ -161,9 +161,9 @@ func (r *userRepository) FindByPhoneAndTenantID(phone string, tenantID int64) (*
 	return &user, nil
 }
 
-func (r *userRepository) FindSuperAdmin() (*User, error) {
+func (r *userRepository) FindSuperAdmin(ctx context.Context) (*User, error) {
 	var user User
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Joins("JOIN user_identities ON users.user_id = user_identities.user_id").
 		Joins("JOIN tenants ON user_identities.tenant_id = tenants.tenant_id").
 		Joins("JOIN user_roles ON users.user_id = user_roles.user_id").
@@ -182,9 +182,9 @@ func (r *userRepository) FindSuperAdmin() (*User, error) {
 	return &user, nil
 }
 
-func (r *userRepository) FindRoles(userID int64) ([]Role, error) {
+func (r *userRepository) FindRoles(ctx context.Context, userID int64) ([]Role, error) {
 	var roles []Role
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Model(&Role{}).
 		Select("roles.*").
 		Joins("JOIN user_roles ur ON ur.role_id = roles.role_id").
@@ -193,13 +193,13 @@ func (r *userRepository) FindRoles(userID int64) ([]Role, error) {
 	return roles, err
 }
 
-func (r *userRepository) FindRolesPaginated(filter GetUserRolesFilter) (*PaginationResult[Role], error) {
+func (r *userRepository) FindRolesPaginated(ctx context.Context, filter GetUserRolesFilter) (*PaginationResult[Role], error) {
 	// Filter by a subquery rather than a JOIN+Select. A custom Select("roles.*")
 	// makes GORM's Count emit COUNT("roles"."*") (a quoted "*"), which Postgres
 	// rejects; the subquery keeps Count as a plain count(*) and avoids the join
 	// column ambiguity.
-	roleIDs := r.DB().Table("user_roles").Select("role_id").Where("user_id = ?", filter.UserID)
-	query := r.DB().
+	roleIDs := r.DB().WithContext(ctx).Table("user_roles").Select("role_id").Where("user_id = ?", filter.UserID)
+	query := r.DB().WithContext(ctx).
 		Model(&Role{}).
 		Where("roles.role_id IN (?)", roleIDs)
 
@@ -230,9 +230,9 @@ func (r *userRepository) FindRolesPaginated(filter GetUserRolesFilter) (*Paginat
 // refusing is the correct outcome: userService.FindBySubAndClientID and
 // userService.FindByUserID (see isAuthenticatable) for the request path, and
 // the login/refresh services for token issuance.
-func (r *userRepository) FindBySubAndClientID(sub string, clientID string) (*User, error) {
+func (r *userRepository) FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*User, error) {
 	var user User
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Preload("UserIdentities.Tenant").
 		Preload("UserIdentities.IdentityProvider").
 		Preload("UserRoles.Role.RolePermissions.Permission").
@@ -276,9 +276,9 @@ func (r *userRepository) FindBySubAndClientID(sub string, clientID string) (*Use
 // EffectivePermissions resolves what the actor can actually do in a tenant
 // right now, filtered exactly the way the request auth context is filtered so a
 // deleted or deactivated grant cannot satisfy the escalation guard.
-func (r *userRepository) EffectivePermissions(userID, tenantID int64) ([]shared.PermissionRef, error) {
+func (r *userRepository) EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
 	var held []shared.PermissionRef
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Table("user_roles").
 		Joins("JOIN roles ON roles.role_id = user_roles.role_id").
 		Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
@@ -291,33 +291,33 @@ func (r *userRepository) EffectivePermissions(userID, tenantID int64) ([]shared.
 	return held, err
 }
 
-func (r *userRepository) IsTenantOwner(userID, tenantID int64) (bool, error) {
+func (r *userRepository) IsTenantOwner(ctx context.Context, userID, tenantID int64) (bool, error) {
 	var n int64
-	err := r.DB().Table("tenant_members").
+	err := r.DB().WithContext(ctx).Table("tenant_members").
 		Where("user_id = ? AND role = ? AND deleted_at IS NULL", userID, shared.TenantRoleOwner).Scopes(database.TenantScope(tenantID)).
 		Count(&n).Error
 	return n > 0, err
 }
 
-func (r *userRepository) SetEmailVerified(userUUID uuid.UUID, verified bool) error {
+func (r *userRepository) SetEmailVerified(ctx context.Context, userUUID uuid.UUID, verified bool) error {
 	updates := map[string]any{"is_email_verified": verified}
 	if verified {
 		updates["email_verified_at"] = time.Now()
 		updates["phone"] = gorm.Expr(shared.ClearUnverifiedPhoneSQL)
 	}
-	return r.DB().Model(&User{}).
+	return r.DB().WithContext(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Updates(updates).Error
 }
 
-func (r *userRepository) SetStatus(userUUID uuid.UUID, status string) error {
-	return r.DB().Model(&User{}).
+func (r *userRepository) SetStatus(ctx context.Context, userUUID uuid.UUID, status string) error {
+	return r.DB().WithContext(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Update("status", status).Error
 }
 
-func (r *userRepository) SetForcePasswordChange(userUUID uuid.UUID, force bool) error {
-	return r.DB().Model(&User{}).
+func (r *userRepository) SetForcePasswordChange(ctx context.Context, userUUID uuid.UUID, force bool) error {
+	return r.DB().WithContext(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Update("force_password_change", force).Error
 }
@@ -332,8 +332,8 @@ func (r *userRepository) SetForcePasswordChange(userUUID uuid.UUID, force bool) 
 // unverified one stayed blocked by enforceLoginEmailVerification with no way
 // forward — the verification they had just completed did not count. Atomic
 // because a half-applied change is exactly the state that strands the account.
-func (r *userRepository) UpdateEmail(userUUID uuid.UUID, email string) error {
-	return r.DB().Model(&User{}).
+func (r *userRepository) UpdateEmail(ctx context.Context, userUUID uuid.UUID, email string) error {
+	return r.DB().WithContext(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Updates(map[string]any{
 			"email":             email,
@@ -342,14 +342,14 @@ func (r *userRepository) UpdateEmail(userUUID uuid.UUID, email string) error {
 		}).Error
 }
 
-func (r *userRepository) UpdateUsername(userUUID uuid.UUID, username string) error {
-	return r.DB().Model(&User{}).
+func (r *userRepository) UpdateUsername(ctx context.Context, userUUID uuid.UUID, username string) error {
+	return r.DB().WithContext(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Update("username", username).Error
 }
 
-func (r *userRepository) FindPaginated(filter UserRepositoryGetFilter) (*PaginationResult[User], error) {
-	query := r.DB().Model(&User{})
+func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositoryGetFilter) (*PaginationResult[User], error) {
+	query := r.DB().WithContext(ctx).Model(&User{})
 
 	// Preload the default Profile so the computed `fullname` (Profile.display_name
 	// → first_name/last_name) is populated on every listed user. The users.fullname
@@ -362,7 +362,7 @@ func (r *userRepository) FindPaginated(filter UserRepositoryGetFilter) (*Paginat
 	// one row per user and lets the page COUNT stay a plain count — DISTINCT
 	// users.* rendered as COUNT(DISTINCT("users"."*")), which Postgres rejects.
 	if filter.TenantID != nil || filter.ClientID != nil {
-		ids := r.DB().Table("user_identities").Select("user_identities.user_id")
+		ids := r.DB().WithContext(ctx).Table("user_identities").Select("user_identities.user_id")
 		if filter.TenantID != nil {
 			ids = ids.Scopes(database.TenantScopeOn("user_identities", *filter.TenantID))
 		}

@@ -100,7 +100,7 @@ func sessionToUserToken(s authn.UserSession) user.UserToken {
 	}
 }
 
-func (r *userSessionBackedTokenRepo) FindActiveSessions(userID int64) ([]user.UserToken, error) {
+func (r *userSessionBackedTokenRepo) FindActiveSessions(ctx context.Context, userID int64) ([]user.UserToken, error) {
 	ss, err := r.sessions.FindActiveByUserID(userID)
 	if err != nil {
 		return nil, err
@@ -112,7 +112,7 @@ func (r *userSessionBackedTokenRepo) FindActiveSessions(userID int64) ([]user.Us
 	return out, nil
 }
 
-func (r *userSessionBackedTokenRepo) FindActiveSessionByUUID(userID int64, sessionUUID uuid.UUID) (*user.UserToken, error) {
+func (r *userSessionBackedTokenRepo) FindActiveSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*user.UserToken, error) {
 	s, err := r.sessions.FindActiveByUUID(userID, sessionUUID)
 	if err != nil || s == nil {
 		return nil, err
@@ -121,10 +121,10 @@ func (r *userSessionBackedTokenRepo) FindActiveSessionByUUID(userID int64, sessi
 	return &t, nil
 }
 
-func (r *userSessionBackedTokenRepo) RevokeSessionByUUID(userID int64, sessionUUID uuid.UUID) error {
+func (r *userSessionBackedTokenRepo) RevokeSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
 	return r.sessions.RevokeByUUID(userID, sessionUUID, shared.SessionRevokeAdmin)
 }
 
-func (r *userSessionBackedTokenRepo) RevokeAllSessionsByUserID(userID int64) error {
+func (r *userSessionBackedTokenRepo) RevokeAllSessionsByUserID(ctx context.Context, userID int64) error {
 	return r.sessions.RevokeAllByUserID(userID, shared.SessionRevokeRoleChange)
 }

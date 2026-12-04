@@ -152,6 +152,6 @@ func (a *authnUserRoleRepoAdapter) Paginate(c map[string]any, page, limit int, p
 }
 
 func (a *authnUserRoleRepoAdapter) FindByUserIDAndRoleID(userID, roleID int64) (*authn.UserRole, error) {
-	r, err := a.repo.FindByUserIDAndRoleID(userID, roleID)
+	r, err := a.repo.FindByUserIDAndRoleID(context.TODO(), userID, roleID)
 	return toAuthnUserRole(r), err
 }

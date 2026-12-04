@@ -467,7 +467,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 				// does not administer.
 				return apperror.NewForbidden("the user to assign the role to does not belong to the system tenant")
 			}
-			link, err := txUserRoleRepo.FindByUserIDAndRoleID(target.UserID, role.RoleID)
+			link, err := txUserRoleRepo.FindByUserIDAndRoleID(ctx, target.UserID, role.RoleID)
 			if err != nil {
 				return err
 			}

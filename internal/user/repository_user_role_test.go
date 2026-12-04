@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestUserRoleRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42)).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserID(42)
+		result, err := repo.FindByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -50,7 +51,7 @@ func TestUserRoleRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(99)).
 			WillReturnRows(sqlmock.NewRows([]string{"user_role_id", "user_role_uuid", "user_id", "role_id"}))
 
-		result, err := repo.FindByUserID(99)
+		result, err := repo.FindByUserID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -64,7 +65,7 @@ func TestUserRoleRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42)).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByUserID(42)
+		_, err := repo.FindByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -81,7 +82,7 @@ func TestUserRoleRepository_FindByUserIDAndRoleID(t *testing.T) {
 			WithArgs(int64(42), int64(10), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserIDAndRoleID(42, 10)
+		result, err := repo.FindByUserIDAndRoleID(context.Background(), 42, 10)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, int64(10), result.RoleID)
@@ -95,7 +96,7 @@ func TestUserRoleRepository_FindByUserIDAndRoleID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_roles" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_role_id", "user_role_uuid", "user_id", "role_id"}))
 
-		result, err := repo.FindByUserIDAndRoleID(99, 10)
+		result, err := repo.FindByUserIDAndRoleID(context.Background(), 99, 10)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -108,7 +109,7 @@ func TestUserRoleRepository_FindByUserIDAndRoleID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_roles" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByUserIDAndRoleID(42, 10)
+		_, err := repo.FindByUserIDAndRoleID(context.Background(), 42, 10)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -125,7 +126,7 @@ func TestUserRoleRepository_FindDefaultRolesByUserID(t *testing.T) {
 			WithArgs(int64(42)).
 			WillReturnRows(rows)
 
-		result, err := repo.FindDefaultRolesByUserID(42)
+		result, err := repo.FindDefaultRolesByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -138,7 +139,7 @@ func TestUserRoleRepository_FindDefaultRolesByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_roles" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_role_id", "user_role_uuid", "user_id", "role_id"}))
 
-		result, err := repo.FindDefaultRolesByUserID(99)
+		result, err := repo.FindDefaultRolesByUserID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -151,7 +152,7 @@ func TestUserRoleRepository_FindDefaultRolesByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_roles" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindDefaultRolesByUserID(42)
+		_, err := repo.FindDefaultRolesByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -168,7 +169,7 @@ func TestUserRoleRepository_DeleteByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -183,7 +184,7 @@ func TestUserRoleRepository_DeleteByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -200,7 +201,7 @@ func TestUserRoleRepository_DeleteByUserIDAndRoleID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.DeleteByUserIDAndRoleID(42, 10)
+		err := repo.DeleteByUserIDAndRoleID(context.Background(), 42, 10)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -214,7 +215,7 @@ func TestUserRoleRepository_DeleteByUserIDAndRoleID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.DeleteByUserIDAndRoleID(42, 10)
+		err := repo.DeleteByUserIDAndRoleID(context.Background(), 42, 10)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

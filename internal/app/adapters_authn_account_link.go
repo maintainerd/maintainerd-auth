@@ -26,7 +26,7 @@ func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, db *gorm.DB)
 }
 
 func (a *accountLinkIdentityLinker) FindLinkedUserID(tenantID int64, provider, sub string) (int64, bool, error) {
-	identity, err := a.repo.FindByTenantProviderAndSub(tenantID, provider, sub)
+	identity, err := a.repo.FindByTenantProviderAndSub(context.TODO(), tenantID, provider, sub)
 	if err != nil {
 		return 0, false, err
 	}

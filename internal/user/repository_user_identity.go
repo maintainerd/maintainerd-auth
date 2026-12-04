@@ -30,8 +30,8 @@ type UserIdentityRepository interface {
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserIdentity], error)
 	WithTx(tx *gorm.DB) UserIdentityRepository
-	FindByUserID(userID int64) ([]UserIdentity, error)
-	FindUserIdentitiesPaginated(filter GetUserIdentitiesFilter) (*PaginationResult[UserIdentity], error)
+	FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error)
+	FindUserIdentitiesPaginated(ctx context.Context, filter GetUserIdentitiesFilter) (*PaginationResult[UserIdentity], error)
 	// FindByUserIDAndClientReachable returns the identity this user may present
 	// to the given client. Identities belong to an identity provider, never to a
 	// client (migration 030), so reachability is resolved through
@@ -39,21 +39,21 @@ type UserIdentityRepository interface {
 	// the identity's provider. Disabling that connection immediately stops the
 	// client authenticating the user, which a client_id column on the identity
 	// could not express.
-	FindByUserIDAndClientReachable(userID int64, clientID int64) (*UserIdentity, error)
+	FindByUserIDAndClientReachable(ctx context.Context, userID int64, clientID int64) (*UserIdentity, error)
 	// FindByUserIDAndProvider returns the first identity for a user with the given provider slug.
-	FindByUserIDAndProvider(userID int64, provider string) (*UserIdentity, error)
+	FindByUserIDAndProvider(ctx context.Context, userID int64, provider string) (*UserIdentity, error)
 	// FindByUserIDAndIdentityProviderID returns the user's identity linked to a
 	// specific configured IdP. This disambiguates the case where a user holds two
 	// identities sharing the same provider slug (e.g. the built-in system
 	// "maintainerd" and an external federated "maintainerd") — they differ only by
 	// identity_provider_id / sub.
-	FindByUserIDAndIdentityProviderID(userID int64, idpID int64) (*UserIdentity, error)
+	FindByUserIDAndIdentityProviderID(ctx context.Context, userID int64, idpID int64) (*UserIdentity, error)
 	// FindByIdentityProviderID lists all identities linked to a configured IDP.
-	FindByIdentityProviderID(idpID int64) ([]UserIdentity, error)
+	FindByIdentityProviderID(ctx context.Context, idpID int64) ([]UserIdentity, error)
 	// FindByTenantProviderAndSub resolves an external identity by its
 	// (tenant, provider, sub) triple. Returns nil when unlinked.
-	FindByTenantProviderAndSub(tenantID int64, provider, sub string) (*UserIdentity, error)
-	DeleteByUserID(userID int64) error
+	FindByTenantProviderAndSub(ctx context.Context, tenantID int64, provider, sub string) (*UserIdentity, error)
+	DeleteByUserID(ctx context.Context, userID int64) error
 }
 
 type userIdentityRepository struct {
@@ -72,14 +72,14 @@ func (r *userIdentityRepository) WithTx(tx *gorm.DB) UserIdentityRepository {
 	}
 }
 
-func (r *userIdentityRepository) FindByUserID(userID int64) ([]UserIdentity, error) {
+func (r *userIdentityRepository) FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error) {
 	var identities []UserIdentity
-	err := r.DB().Where("user_id = ?", userID).Find(&identities).Error
+	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Find(&identities).Error
 	return identities, err
 }
 
-func (r *userIdentityRepository) FindUserIdentitiesPaginated(filter GetUserIdentitiesFilter) (*PaginationResult[UserIdentity], error) {
-	query := r.DB().Model(&UserIdentity{}).Where("user_id = ?", filter.UserID)
+func (r *userIdentityRepository) FindUserIdentitiesPaginated(ctx context.Context, filter GetUserIdentitiesFilter) (*PaginationResult[UserIdentity], error) {
+	query := r.DB().WithContext(ctx).Model(&UserIdentity{}).Where("user_id = ?", filter.UserID)
 
 	query = database.ApplyILike(query, "provider", filter.Provider)
 
@@ -88,14 +88,14 @@ func (r *userIdentityRepository) FindUserIdentitiesPaginated(filter GetUserIdent
 	return database.PaginateQuery[UserIdentity](query, filter.Page, filter.Limit)
 }
 
-func (r *userIdentityRepository) FindByUserIDAndClientReachable(userID int64, clientID int64) (*UserIdentity, error) {
+func (r *userIdentityRepository) FindByUserIDAndClientReachable(ctx context.Context, userID int64, clientID int64) (*UserIdentity, error) {
 	var identity UserIdentity
 	// Ordering is deterministic so a user holding identities under two providers
 	// both connected to this client always gets the same `sub`: an unstable sub
 	// would break every relying party. Built-in (system) providers sort first —
 	// these callers are the credential paths (password, SMS OTP, magic link,
 	// backup code), which authenticate against the built-in provider.
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Joins(`JOIN client_identity_providers cip
 			ON cip.identity_provider_id = user_identities.identity_provider_id
 			AND cip.tenant_id = user_identities.tenant_id`).
@@ -119,9 +119,9 @@ func (r *userIdentityRepository) FindByUserIDAndClientReachable(userID int64, cl
 	return &identity, nil
 }
 
-func (r *userIdentityRepository) FindByTenantProviderAndSub(tenantID int64, provider, sub string) (*UserIdentity, error) {
+func (r *userIdentityRepository) FindByTenantProviderAndSub(ctx context.Context, tenantID int64, provider, sub string) (*UserIdentity, error) {
 	var identity UserIdentity
-	err := r.DB().Where("provider = ? AND sub = ?", provider, sub).Scopes(database.TenantScope(tenantID)).First(&identity).Error
+	err := r.DB().WithContext(ctx).Where("provider = ? AND sub = ?", provider, sub).Scopes(database.TenantScope(tenantID)).First(&identity).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -131,9 +131,9 @@ func (r *userIdentityRepository) FindByTenantProviderAndSub(tenantID int64, prov
 	return &identity, nil
 }
 
-func (r *userIdentityRepository) FindByUserIDAndProvider(userID int64, provider string) (*UserIdentity, error) {
+func (r *userIdentityRepository) FindByUserIDAndProvider(ctx context.Context, userID int64, provider string) (*UserIdentity, error) {
 	var identity UserIdentity
-	err := r.DB().Where("user_id = ? AND provider = ?", userID, provider).First(&identity).Error
+	err := r.DB().WithContext(ctx).Where("user_id = ? AND provider = ?", userID, provider).First(&identity).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -143,9 +143,9 @@ func (r *userIdentityRepository) FindByUserIDAndProvider(userID int64, provider 
 	return &identity, nil
 }
 
-func (r *userIdentityRepository) FindByUserIDAndIdentityProviderID(userID int64, idpID int64) (*UserIdentity, error) {
+func (r *userIdentityRepository) FindByUserIDAndIdentityProviderID(ctx context.Context, userID int64, idpID int64) (*UserIdentity, error) {
 	var identity UserIdentity
-	err := r.DB().Where("user_id = ? AND identity_provider_id = ?", userID, idpID).First(&identity).Error
+	err := r.DB().WithContext(ctx).Where("user_id = ? AND identity_provider_id = ?", userID, idpID).First(&identity).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -155,12 +155,12 @@ func (r *userIdentityRepository) FindByUserIDAndIdentityProviderID(userID int64,
 	return &identity, nil
 }
 
-func (r *userIdentityRepository) FindByIdentityProviderID(idpID int64) ([]UserIdentity, error) {
+func (r *userIdentityRepository) FindByIdentityProviderID(ctx context.Context, idpID int64) ([]UserIdentity, error) {
 	var identities []UserIdentity
-	err := r.DB().Where("identity_provider_id = ?", idpID).Find(&identities).Error
+	err := r.DB().WithContext(ctx).Where("identity_provider_id = ?", idpID).Find(&identities).Error
 	return identities, err
 }
 
-func (r *userIdentityRepository) DeleteByUserID(userID int64) error {
-	return r.DB().Where("user_id = ?", userID).Delete(&UserIdentity{}).Error
+func (r *userIdentityRepository) DeleteByUserID(ctx context.Context, userID int64) error {
+	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserIdentity{}).Error
 }

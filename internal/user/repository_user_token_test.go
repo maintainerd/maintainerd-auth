@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func TestUserTokenRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42)).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserID(42)
+		result, err := repo.FindByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -53,7 +54,7 @@ func TestUserTokenRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(99)).
 			WillReturnRows(sqlmock.NewRows([]string{"user_token_id"}))
 
-		result, err := repo.FindByUserID(99)
+		result, err := repo.FindByUserID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -67,7 +68,7 @@ func TestUserTokenRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42)).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindByUserID(42)
+		_, err := repo.FindByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -84,7 +85,7 @@ func TestUserTokenRepository_FindActiveTokensByUserID(t *testing.T) {
 			WithArgs(int64(42), sqlmock.AnyArg()).
 			WillReturnRows(rows)
 
-		result, err := repo.FindActiveTokensByUserID(42)
+		result, err := repo.FindActiveTokensByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -97,7 +98,7 @@ func TestUserTokenRepository_FindActiveTokensByUserID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_token_id"}))
 
-		result, err := repo.FindActiveTokensByUserID(99)
+		result, err := repo.FindActiveTokensByUserID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -115,7 +116,7 @@ func TestUserTokenRepository_FindByUserIDAndTokenType(t *testing.T) {
 			WithArgs(int64(42), shared.TokenTypeEmailVerification).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserIDAndTokenType(42, shared.TokenTypeEmailVerification)
+		result, err := repo.FindByUserIDAndTokenType(context.Background(), 42, shared.TokenTypeEmailVerification)
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -128,7 +129,7 @@ func TestUserTokenRepository_FindByUserIDAndTokenType(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_token_id"}))
 
-		result, err := repo.FindByUserIDAndTokenType(99, "unknown")
+		result, err := repo.FindByUserIDAndTokenType(context.Background(), 99, "unknown")
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -146,7 +147,7 @@ func TestUserTokenRepository_RevokeByUUID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.RevokeByUUID(tokenUUID)
+		err := repo.RevokeByUUID(context.Background(), tokenUUID)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -160,7 +161,7 @@ func TestUserTokenRepository_RevokeByUUID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.RevokeByUUID(uuid.New())
+		err := repo.RevokeByUUID(context.Background(), uuid.New())
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -181,7 +182,7 @@ func TestUserTokenRepository_ConsumeByUUID(t *testing.T) {
 				WillReturnResult(sqlmock.NewResult(0, tc.rows))
 			mock.ExpectCommit()
 
-			got, err := repo.ConsumeByUUID(uuid.New())
+			got, err := repo.ConsumeByUUID(context.Background(), uuid.New())
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 			assert.NoError(t, mock.ExpectationsWereMet())
@@ -199,7 +200,7 @@ func TestUserTokenRepository_RevokeAllByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 3))
 		mock.ExpectCommit()
 
-		err := repo.RevokeAllByUserID(42)
+		err := repo.RevokeAllByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -213,7 +214,7 @@ func TestUserTokenRepository_RevokeAllByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.RevokeAllByUserID(42)
+		err := repo.RevokeAllByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -230,7 +231,7 @@ func TestUserTokenRepository_DeleteByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -245,7 +246,7 @@ func TestUserTokenRepository_DeleteByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -264,7 +265,7 @@ func TestUserTokenRepository_DeleteExpiredTokens(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 
-		err := repo.DeleteExpiredTokens(before)
+		err := repo.DeleteExpiredTokens(context.Background(), before)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -278,7 +279,7 @@ func TestUserTokenRepository_DeleteExpiredTokens(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.DeleteExpiredTokens(time.Now())
+		err := repo.DeleteExpiredTokens(context.Background(), time.Now())
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -295,7 +296,7 @@ func TestUserTokenRepository_FindActiveSessions(t *testing.T) {
 			WithArgs(int64(42), shared.TokenTypeSession, sqlmock.AnyArg()).
 			WillReturnRows(rows)
 
-		result, err := repo.FindActiveSessions(42)
+		result, err := repo.FindActiveSessions(context.Background(), 42)
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -308,7 +309,7 @@ func TestUserTokenRepository_FindActiveSessions(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_token_id"}))
 
-		result, err := repo.FindActiveSessions(99)
+		result, err := repo.FindActiveSessions(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Len(t, result, 0)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -328,7 +329,7 @@ func TestUserTokenRepository_FindActiveSessionByUUID(t *testing.T) {
 			WithArgs(int64(42), sessionUUID, shared.TokenTypeSession, sqlmock.AnyArg(), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindActiveSessionByUUID(42, sessionUUID)
+		result, err := repo.FindActiveSessionByUUID(context.Background(), 42, sessionUUID)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, sessionUUID, result.UserTokenUUID)
@@ -342,7 +343,7 @@ func TestUserTokenRepository_FindActiveSessionByUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_token_id"}))
 
-		result, err := repo.FindActiveSessionByUUID(99, uuid.New())
+		result, err := repo.FindActiveSessionByUUID(context.Background(), 99, uuid.New())
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -355,7 +356,7 @@ func TestUserTokenRepository_FindActiveSessionByUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens" WHERE`).
 			WillReturnError(errors.New("db error"))
 
-		_, err := repo.FindActiveSessionByUUID(42, uuid.New())
+		_, err := repo.FindActiveSessionByUUID(context.Background(), 42, uuid.New())
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -370,7 +371,7 @@ func TestUserTokenRepository_CountActiveSessions(t *testing.T) {
 			WithArgs(int64(42), shared.TokenTypeSession, sqlmock.AnyArg()).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
 
-		result, err := repo.CountActiveSessions(42)
+		result, err := repo.CountActiveSessions(context.Background(), 42)
 		require.NoError(t, err)
 		assert.Equal(t, int64(5), result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -383,7 +384,7 @@ func TestUserTokenRepository_CountActiveSessions(t *testing.T) {
 		mock.ExpectQuery(`SELECT count\(\*\) FROM "user_tokens" WHERE`).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 
-		result, err := repo.CountActiveSessions(99)
+		result, err := repo.CountActiveSessions(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Equal(t, int64(0), result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -404,7 +405,7 @@ func TestUserTokenRepository_TouchSession(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.TouchSession(userID, sessionUUID, now)
+		err := repo.TouchSession(context.Background(), userID, sessionUUID, now)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -418,7 +419,7 @@ func TestUserTokenRepository_TouchSession(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.TouchSession(int64(1), uuid.New(), time.Now())
+		err := repo.TouchSession(context.Background(), int64(1), uuid.New(), time.Now())
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -436,7 +437,7 @@ func TestUserTokenRepository_RevokeSessionByUUID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.RevokeSessionByUUID(42, sessionUUID)
+		err := repo.RevokeSessionByUUID(context.Background(), 42, sessionUUID)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -450,7 +451,7 @@ func TestUserTokenRepository_RevokeSessionByUUID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.RevokeSessionByUUID(42, uuid.New())
+		err := repo.RevokeSessionByUUID(context.Background(), 42, uuid.New())
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -466,7 +467,7 @@ func TestUserTokenRepository_RevokeAllSessionsByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 3))
 		mock.ExpectCommit()
 
-		err := repo.RevokeAllSessionsByUserID(42)
+		err := repo.RevokeAllSessionsByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -480,7 +481,7 @@ func TestUserTokenRepository_RevokeAllSessionsByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.RevokeAllSessionsByUserID(42)
+		err := repo.RevokeAllSessionsByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

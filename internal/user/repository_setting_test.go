@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestUserSettingRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42), 1).
 			WillReturnRows(rows)
 
-		result, err := repo.FindByUserID(42)
+		result, err := repo.FindByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.Equal(t, int64(1), result.UserSettingID)
@@ -50,7 +51,7 @@ func TestUserSettingRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(99), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"user_setting_id", "user_setting_uuid", "user_id"}))
 
-		result, err := repo.FindByUserID(99)
+		result, err := repo.FindByUserID(context.Background(), 99)
 		require.NoError(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -64,7 +65,7 @@ func TestUserSettingRepository_FindByUserID(t *testing.T) {
 			WithArgs(int64(42), 1).
 			WillReturnError(errors.New("db error"))
 
-		result, err := repo.FindByUserID(42)
+		result, err := repo.FindByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -82,7 +83,7 @@ func TestUserSettingRepository_UpdateByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.UpdateByUserID(42, &UserSetting{Timezone: strPtr("UTC")})
+		err := repo.UpdateByUserID(context.Background(), 42, &UserSetting{Timezone: strPtr("UTC")})
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -97,7 +98,7 @@ func TestUserSettingRepository_UpdateByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.UpdateByUserID(42, &UserSetting{})
+		err := repo.UpdateByUserID(context.Background(), 42, &UserSetting{})
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -114,7 +115,7 @@ func TestUserSettingRepository_DeleteByUserID(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -129,7 +130,7 @@ func TestUserSettingRepository_DeleteByUserID(t *testing.T) {
 			WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
-		err := repo.DeleteByUserID(42)
+		err := repo.DeleteByUserID(context.Background(), 42)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

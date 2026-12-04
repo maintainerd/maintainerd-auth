@@ -134,12 +134,12 @@ func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponse
 			isSetupComplete = setupLocked(defaultTenant)
 
 			// Check if super-admin user exists
-			superAdmin, err := s.userRepo.FindSuperAdmin()
+			superAdmin, err := s.userRepo.FindSuperAdmin(ctx)
 			if err == nil && superAdmin != nil {
 				isAdminSetup = true
 
 				// Check if profile exists for admin user
-				existingProfile, err := s.profileRepo.FindByUserID(superAdmin.UserID)
+				existingProfile, err := s.profileRepo.FindByUserID(ctx, superAdmin.UserID)
 				if err == nil && existingProfile != nil {
 					isProfileSetup = true
 				}
@@ -274,7 +274,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 	}
 
 	// Check if admin already exists
-	superAdmin, err := s.userRepo.FindSuperAdmin()
+	superAdmin, err := s.userRepo.FindSuperAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +311,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		txTenantRepo := s.tenantRepo.WithTx(tx)
 
 		// Check if user already exists (scoped to the system tenant)
-		existingUser, err := txUserRepo.FindByEmailAndTenantID(req.Email, defaultTenant.TenantID)
+		existingUser, err := txUserRepo.FindByEmailAndTenantID(ctx, req.Email, defaultTenant.TenantID)
 		if err != nil {
 			return err
 		}

@@ -100,7 +100,7 @@ func (h *AccountHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 
 	var profiles []AccountProfileDTO
 	if h.profileRepo != nil {
-		if result, err := h.profileRepo.FindAllByUserID(ProfileRepositoryGetFilter{UserID: auth.User.UserID}); err == nil {
+		if result, err := h.profileRepo.FindAllByUserID(r.Context(), ProfileRepositoryGetFilter{UserID: auth.User.UserID}); err == nil {
 			for _, p := range result.Data {
 				profiles = append(profiles, AccountProfileDTO{
 					ProfileID:   p.ProfileUUID.String(),

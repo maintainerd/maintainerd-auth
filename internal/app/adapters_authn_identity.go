@@ -72,25 +72,25 @@ func (a *authnUserIdentityRepoAdapter) Paginate(c map[string]any, page, limit in
 }
 
 func (a *authnUserIdentityRepoAdapter) FindByUserIDAndClientReachable(userID, clientID int64) (*authn.UserIdentity, error) {
-	r, err := a.repo.FindByUserIDAndClientReachable(userID, clientID)
+	r, err := a.repo.FindByUserIDAndClientReachable(context.TODO(), userID, clientID)
 	return toAuthnUserIdentity(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) FindByUserID(userID int64) ([]authn.UserIdentity, error) {
-	r, err := a.repo.FindByUserID(userID)
+	r, err := a.repo.FindByUserID(context.TODO(), userID)
 	return mapAuthnUserIdentities(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) FindByUserIDAndProvider(userID int64, provider string) (*authn.UserIdentity, error) {
-	r, err := a.repo.FindByUserIDAndProvider(userID, provider)
+	r, err := a.repo.FindByUserIDAndProvider(context.TODO(), userID, provider)
 	return toAuthnUserIdentity(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) FindByIdentityProviderID(idpID int64) ([]authn.UserIdentity, error) {
-	r, err := a.repo.FindByIdentityProviderID(idpID)
+	r, err := a.repo.FindByIdentityProviderID(context.TODO(), idpID)
 	return mapAuthnUserIdentities(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) DeleteByUserID(userID int64) error {
-	return a.repo.DeleteByUserID(userID)
+	return a.repo.DeleteByUserID(context.TODO(), userID)
 }

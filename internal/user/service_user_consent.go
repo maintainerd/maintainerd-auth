@@ -38,7 +38,7 @@ func (s *userConsentService) Record(ctx context.Context, tx *gorm.DB, userID, te
 	if tx != nil {
 		err = tx.WithContext(ctx).Create(consent).Error
 	} else {
-		err = s.repo.CreateConsent(consent)
+		err = s.repo.CreateConsent(ctx, consent)
 	}
 
 	if err != nil {
@@ -59,7 +59,7 @@ func (s *userConsentService) Record(ctx context.Context, tx *gorm.DB, userID, te
 }
 
 func (s *userConsentService) FindByUserID(ctx context.Context, userID int64) ([]UserConsent, error) {
-	return s.repo.FindByUserID(userID)
+	return s.repo.FindByUserID(ctx, userID)
 }
 
 // Withdraw records a withdrawal of a previously-granted consent. Per GDPR
@@ -71,7 +71,7 @@ func (s *userConsentService) Withdraw(ctx context.Context, userID, tenantID int6
 	// FindByUserID is newest first, so the first grant of this type is the
 	// latest one. The loop used to keep overwriting and recorded the OLDEST
 	// version (IDP-031).
-	if existing, err := s.repo.FindByUserID(userID); err == nil {
+	if existing, err := s.repo.FindByUserID(ctx, userID); err == nil {
 		for _, c := range existing {
 			if c.ConsentType == consentType && c.Accepted && c.PolicyVersion != "" {
 				version = c.PolicyVersion
@@ -90,7 +90,7 @@ func (s *userConsentService) Withdraw(ctx context.Context, userID, tenantID int6
 		UserAgent:     &userAgent,
 		ActorUserID:   actorUserID,
 	}
-	if err := s.repo.CreateConsent(consent); err != nil {
+	if err := s.repo.CreateConsent(ctx, consent); err != nil {
 		slog.ErrorContext(ctx, "failed to withdraw user consent",
 			"user_id", userID, "consent_type", consentType, "error", err)
 		return err

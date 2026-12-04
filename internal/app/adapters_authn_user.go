@@ -73,27 +73,27 @@ func (a *authnUserRepoAdapter) Paginate(c map[string]any, page, limit int, p ...
 }
 
 func (a *authnUserRepoAdapter) FindByEmailAndTenantID(email string, tenantID int64) (*authn.User, error) {
-	r, err := a.repo.FindByEmailAndTenantID(email, tenantID)
+	r, err := a.repo.FindByEmailAndTenantID(context.TODO(), email, tenantID)
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) FindByUsernameAndTenantID(username string, tenantID int64) (*authn.User, error) {
-	r, err := a.repo.FindByUsernameAndTenantID(username, tenantID)
+	r, err := a.repo.FindByUsernameAndTenantID(context.TODO(), username, tenantID)
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) FindByPhoneAndTenantID(phone string, tenantID int64) (*authn.User, error) {
-	r, err := a.repo.FindByPhoneAndTenantID(phone, tenantID)
+	r, err := a.repo.FindByPhoneAndTenantID(context.TODO(), phone, tenantID)
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) FindSuperAdmin() (*authn.User, error) {
-	r, err := a.repo.FindSuperAdmin()
+	r, err := a.repo.FindSuperAdmin(context.TODO())
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) FindRoles(userID int64) ([]authn.Role, error) {
-	r, err := a.repo.FindRoles(userID)
+	r, err := a.repo.FindRoles(context.TODO(), userID)
 	out := make([]authn.Role, len(r))
 	for i := range r {
 		out[i] = authn.Role{
@@ -106,7 +106,7 @@ func (a *authnUserRepoAdapter) FindRoles(userID int64) ([]authn.Role, error) {
 }
 
 func (a *authnUserRepoAdapter) FindBySubAndClientID(sub, clientID string) (*authn.User, error) {
-	r, err := a.repo.FindBySubAndClientID(sub, clientID)
+	r, err := a.repo.FindBySubAndClientID(context.TODO(), sub, clientID)
 	return toAuthnUser(r), err
 }
 
@@ -118,7 +118,7 @@ func (a *authnUserRepoAdapter) FindPaginated(f authn.UserRepositoryGetFilter) (*
 	if f.Status != nil {
 		uf.Status = []string{*f.Status}
 	}
-	r, err := a.repo.FindPaginated(uf)
+	r, err := a.repo.FindPaginated(context.TODO(), uf)
 	if err != nil || r == nil {
 		return nil, err
 	}
@@ -126,21 +126,21 @@ func (a *authnUserRepoAdapter) FindPaginated(f authn.UserRepositoryGetFilter) (*
 }
 
 func (a *authnUserRepoAdapter) SetEmailVerified(id uuid.UUID, v bool) error {
-	return a.repo.SetEmailVerified(id, v)
+	return a.repo.SetEmailVerified(context.TODO(), id, v)
 }
 
 func (a *authnUserRepoAdapter) SetStatus(id uuid.UUID, s string) error {
-	return a.repo.SetStatus(id, s)
+	return a.repo.SetStatus(context.TODO(), id, s)
 }
 
 func (a *authnUserRepoAdapter) SetForcePasswordChange(id uuid.UUID, f bool) error {
-	return a.repo.SetForcePasswordChange(id, f)
+	return a.repo.SetForcePasswordChange(context.TODO(), id, f)
 }
 
 func (a *authnUserRepoAdapter) UpdateEmail(id uuid.UUID, email string) error {
-	return a.repo.UpdateEmail(id, email)
+	return a.repo.UpdateEmail(context.TODO(), id, email)
 }
 
 func (a *authnUserRepoAdapter) UpdateUsername(id uuid.UUID, username string) error {
-	return a.repo.UpdateUsername(id, username)
+	return a.repo.UpdateUsername(context.TODO(), id, username)
 }

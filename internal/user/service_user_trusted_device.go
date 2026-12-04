@@ -25,7 +25,7 @@ func NewUserTrustedDeviceService(repo UserTrustedDeviceRepository) UserTrustedDe
 // the opposite of the truth about the user's own security posture, and revoking
 // an already-expired entry was the only action it offered.
 func (s *userTrustedDeviceService) ListDevices(ctx context.Context, userID int64) ([]UserTrustedDevice, error) {
-	return s.repo.FindActiveByUserID(userID)
+	return s.repo.FindActiveByUserID(ctx, userID)
 }
 
 func (s *userTrustedDeviceService) DeleteDevice(ctx context.Context, deviceUUID string) error {

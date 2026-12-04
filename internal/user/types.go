@@ -189,6 +189,8 @@ type UserResponseDTO struct {
 	Tenant          *TenantResponseDTO `json:"tenant,omitempty"`
 	CreatedAt       time.Time          `json:"created_at"`
 	UpdatedAt       time.Time          `json:"updated_at"`
+	// DeletedAt is set only on a soft-deleted user (listed with deleted=true).
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 }
 
 type UserIdentityResponseDTO struct {
@@ -291,6 +293,7 @@ type UserFilterDTO struct {
 	TenantUUID *string  `json:"tenant_id,omitempty"`
 	RoleUUID   *string  `json:"role_id,omitempty"`
 	ClientUUID *string  `json:"client_id,omitempty"`
+	Deleted    bool     `json:"deleted,omitempty"`
 
 	// Pagination and sorting
 	PaginationRequestDTO

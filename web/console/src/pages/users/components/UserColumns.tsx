@@ -43,7 +43,7 @@ export const userColumns: ColumnDef<User>[] = [
       const user = row.original
       return (
         <div className="px-3 py-1">
-          <StatusBadge status={user.status} />
+          {user.deleted_at ? <StatusBadge status="deleted" /> : <StatusBadge status={user.status} />}
         </div>
       )
     },

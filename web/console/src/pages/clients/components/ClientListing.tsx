@@ -13,6 +13,7 @@ const FILTER_GROUPS: readonly FilterGroup[] = [
   { key: "status", label: "Status", options: ["active", "inactive"] },
   { key: "client_type", label: "Client Type", options: ["traditional", "spa", "mobile", "m2m"] },
   { key: "is_system", label: "Type", options: ["system", "regular"] },
+  { key: "registration", label: "Registration", options: ["self-registered", "operator"] },
 ]
 
 export function ClientListing({ tableInCard }: { tableInCard?: boolean } = {}) {

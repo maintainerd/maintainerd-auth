@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom"
-import { Eye, Edit, Trash2, Play, Pause, Ban, type LucideIcon } from "lucide-react"
+import { Eye, Edit, Trash2, Play, Pause, Ban, Eraser, type LucideIcon } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
-import { useUpdateUserStatus, useDeleteUser } from "@/hooks/useUsers"
+import { useUpdateUserStatus, useDeleteUser, useCreateErasureRequest } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
 import type { User, UserStatus } from "@/services/api/users/types"
 
@@ -72,6 +72,7 @@ export function UserActions({ user }: UserActionsProps) {
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateUserStatus()
   const deleteUserMutation = useDeleteUser()
+  const erasureRequestMutation = useCreateErasureRequest()
 
   const changeStatus = async (status: UserStatus) => {
     try {
@@ -80,6 +81,39 @@ export function UserActions({ user }: UserActionsProps) {
     } catch (error) {
       showError(error)
     }
+  }
+
+  // A soft-deleted account can only be erased (GDPR Art. 17, UIX-021); the
+  // server asks for step-up through the shared interceptor.
+  if (user.deleted_at) {
+    return (
+      <RowActions
+        items={[
+          {
+            key: "erasure",
+            label: "Request Erasure",
+            icon: Eraser,
+            destructive: true,
+            onSelect: async () => {
+              try {
+                await erasureRequestMutation.mutateAsync(user.user_id)
+                showSuccess("Data erasure request submitted")
+              } catch (error) {
+                showError(error)
+              }
+            },
+            confirm: {
+              title: "Request Data Erasure",
+              description:
+                "This schedules irreversible anonymization of all personal data for this deleted user in 30 days.",
+              confirmText: "Schedule Erasure",
+              destructive: true,
+              itemName: user.fullname || user.username,
+            },
+          },
+        ]}
+      />
+    )
   }
 
   const items: RowActionItem[] = [

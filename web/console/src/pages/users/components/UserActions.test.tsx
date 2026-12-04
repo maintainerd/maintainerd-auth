@@ -9,12 +9,14 @@ const {
   navigateMock,
   updateStatusMutateAsync,
   deleteMutateAsync,
+  erasureMutateAsync,
   showSuccessMock,
   showErrorMock,
 } = vi.hoisted(() => ({
   navigateMock: vi.fn(),
   updateStatusMutateAsync: vi.fn(),
   deleteMutateAsync: vi.fn(),
+  erasureMutateAsync: vi.fn(),
   showSuccessMock: vi.fn(),
   showErrorMock: vi.fn(),
 }))
@@ -30,6 +32,7 @@ vi.mock("react-router-dom", async () => {
 vi.mock("@/hooks/useUsers", () => ({
   useUpdateUserStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
   useDeleteUser: () => ({ mutateAsync: deleteMutateAsync, isPending: false }),
+  useCreateErasureRequest: () => ({ mutateAsync: erasureMutateAsync, isPending: false }),
 }))
 
 vi.mock("@/hooks/useToast", () => ({
@@ -158,5 +161,23 @@ describe("UserActions", () => {
 
     await waitFor(() => expect(deleteMutateAsync).toHaveBeenCalledWith("u1"))
     expect(showErrorMock).toHaveBeenCalledWith(err)
+  })
+
+  // UIX-021: a soft-deleted user's row offers erasure and nothing else.
+  it("offers only erasure for a deleted user", async () => {
+    const u = user()
+    erasureMutateAsync.mockResolvedValueOnce(undefined)
+    renderWithProviders(<UserActions user={makeUser({ deleted_at: "2026-11-01T00:00:00Z" })} />)
+    await openMenu(u)
+    expect(screen.queryByText("View Details")).not.toBeInTheDocument()
+    expect(screen.queryByText("Delete User")).not.toBeInTheDocument()
+    await u.click(await screen.findByText("Request Erasure"))
+
+    const dialog = await screen.findByRole("dialog")
+    await u.type(within(dialog).getByRole("textbox"), "John Doe")
+    await u.click(within(dialog).getByRole("button", { name: /Delete|Schedule Erasure/ }))
+
+    await waitFor(() => expect(erasureMutateAsync).toHaveBeenCalledWith("u1"))
+    expect(showSuccessMock).toHaveBeenCalledWith("Data erasure request submitted")
   })
 })

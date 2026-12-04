@@ -50,6 +50,8 @@ message Client {
   // it the caller cannot tell a bound credential from an unbound one and would
   // re-bind (or duplicate) on every reconcile pass.
   optional string service_id = 15;
+  // "console" (an operator) or "dcr" (RFC 7591 dynamic registration).
+  string registered_via = 16;
 }
 
 message ClientIdentityProvider {
@@ -116,6 +118,8 @@ message ListClientsRequest {
   optional bool is_default = 7;
   optional bool is_system = 8;
   Pagination pagination = 9;
+  // "console" or "dcr" (RFC 7591 dynamic registration); empty lists both.
+  string registered_via = 10;
 }
 
 message ListClientsResponse {

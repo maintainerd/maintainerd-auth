@@ -71,12 +71,12 @@ export function useClients(params?: ClientQueryParams) {
 }
 
 /**
- * Hook to fetch clients for the standard listing page.
- * The shared listing filter uses human labels for system/regular, while the
- * API expects an `is_system` boolean.
+ * The listing's filter values in API terms. The shared listing filter uses
+ * human labels (system/regular, self-registered/operator), while the API
+ * expects `is_system` and `registered_via` (UIX-021).
  */
-export function useClientsList(params: Record<string, unknown>) {
-  const { is_system, ...rest } = params
+export function clientListQuery(params: Record<string, unknown>): ClientQueryParams {
+  const { is_system, registration, ...rest } = params
   const queryParams: ClientQueryParams = {
     ...rest as ClientQueryParams,
   }
@@ -85,8 +85,15 @@ export function useClientsList(params: Record<string, unknown>) {
     if (is_system === 'system') queryParams.is_system = true
     else if (is_system === 'regular') queryParams.is_system = false
   }
+  if (registration === 'self-registered') queryParams.registered_via = 'dcr'
+  else if (registration === 'operator') queryParams.registered_via = 'console'
 
-  return useClients(queryParams)
+  return queryParams
+}
+
+/** Hook to fetch clients for the standard listing page. */
+export function useClientsList(params: Record<string, unknown>) {
+  return useClients(clientListQuery(params))
 }
 
 /**

@@ -52,6 +52,7 @@ type UserServiceDataResult struct {
 	Roles           *[]RoleServiceDataResult
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	DeletedAt       *time.Time
 }
 
 type UserIdentityServiceDataResult struct {
@@ -78,6 +79,7 @@ type UserServiceGetFilter struct {
 	TenantID   int64
 	RoleUUID   *string
 	ClientUUID *string
+	Deleted    bool
 	Page       int
 	Limit      int
 	SortBy     string
@@ -328,6 +330,7 @@ func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*Us
 		TenantID:  &filter.TenantID,
 		RoleID:    roleID,
 		ClientID:  clientID,
+		Deleted:   filter.Deleted,
 		Page:      filter.Page,
 		Limit:     filter.Limit,
 		SortBy:    filter.SortBy,
@@ -1767,6 +1770,9 @@ func toUserServiceDataResult(user *User) *UserServiceDataResult {
 		UpdatedBy:       user.UpdatedBy,
 		CreatedAt:       user.CreatedAt,
 		UpdatedAt:       user.UpdatedAt,
+	}
+	if user.DeletedAt.Valid {
+		result.DeletedAt = &user.DeletedAt.Time
 	}
 
 	// Map Tenant if present - get from UserIdentities

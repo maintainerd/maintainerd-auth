@@ -14,6 +14,7 @@ vi.mock("react-router-dom", async () => {
 vi.mock("@/hooks/useUsers", () => ({
   useUpdateUserStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteUser: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateErasureRequest: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 vi.mock("@/hooks/useToast", () => ({

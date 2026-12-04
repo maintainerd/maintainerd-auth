@@ -12,15 +12,17 @@ import (
 )
 
 type UserRepositoryGetFilter struct {
-	Search    *string
-	Username  *string
-	Email     *string
-	Phone     *string
-	Fullname  *string
-	Status    []string
-	TenantID  *int64
-	RoleID    *int64
-	ClientID  *int64
+	Search   *string
+	Username *string
+	Email    *string
+	Phone    *string
+	Fullname *string
+	Status   []string
+	TenantID *int64
+	RoleID   *int64
+	ClientID *int64
+	// Deleted lists only soft-deleted users instead of live ones.
+	Deleted   bool
 	Page      int
 	Limit     int
 	SortBy    string
@@ -405,6 +407,10 @@ func (r *userRepository) FindPaginated(filter UserRepositoryGetFilter) (*Paginat
 	}
 	if len(filter.Status) > 0 {
 		query = query.Where("users.status IN ?", filter.Status)
+	}
+	if filter.Deleted {
+		// A soft-deleted account still holds data until erased (UIX-021).
+		query = query.Unscoped().Where("users.deleted_at IS NOT NULL")
 	}
 	if filter.RoleID != nil {
 		query = query.Joins("JOIN user_roles ON users.user_id = user_roles.user_id").Where("user_roles.role_id = ?", *filter.RoleID)

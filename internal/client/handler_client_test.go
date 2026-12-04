@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
 )
 
@@ -74,6 +75,28 @@ func TestClientHandler_Get_WithFilters(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.Get(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
+}
+
+// UIX-021: the clients list filters self-registered (RFC 7591) clients.
+func TestClientHandler_Get_RegisteredViaFilter(t *testing.T) {
+	var got ClientServiceGetFilter
+	svc := &mockClientService{
+		getFn: func(f ClientServiceGetFilter) (*ClientServiceGetResult, error) {
+			got = f
+			return &ClientServiceGetResult{}, nil
+		},
+	}
+	h := NewClientHandler(svc)
+
+	w := httptest.NewRecorder()
+	h.Get(w, withTenant(httptest.NewRequest(http.MethodGet, "/clients?page=1&limit=10&registered_via=dcr", nil)))
+	require.Equal(t, http.StatusOK, w.Code)
+	require.NotNil(t, got.RegisteredVia)
+	assert.Equal(t, "dcr", *got.RegisteredVia)
+
+	w = httptest.NewRecorder()
+	h.Get(w, withTenant(httptest.NewRequest(http.MethodGet, "/clients?page=1&limit=10&registered_via=api", nil)))
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestClientHandler_GetByUUID_WithRelations(t *testing.T) {

@@ -43,7 +43,9 @@ type Client struct {
 	// Exposed so a get-or-create caller can converge on the existing client: without
 	// it the caller cannot tell a bound credential from an unbound one and would
 	// re-bind (or duplicate) on every reconcile pass.
-	ServiceId     *string `protobuf:"bytes,15,opt,name=service_id,json=serviceId,proto3,oneof" json:"service_id,omitempty"`
+	ServiceId *string `protobuf:"bytes,15,opt,name=service_id,json=serviceId,proto3,oneof" json:"service_id,omitempty"`
+	// "console" (an operator) or "dcr" (RFC 7591 dynamic registration).
+	RegisteredVia string `protobuf:"bytes,16,opt,name=registered_via,json=registeredVia,proto3" json:"registered_via,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -179,6 +181,13 @@ func (x *Client) GetAllowRegistration() bool {
 func (x *Client) GetServiceId() string {
 	if x != nil && x.ServiceId != nil {
 		return *x.ServiceId
+	}
+	return ""
+}
+
+func (x *Client) GetRegisteredVia() string {
+	if x != nil {
+		return x.RegisteredVia
 	}
 	return ""
 }
@@ -664,8 +673,10 @@ type ListClientsRequest struct {
 	IsDefault          *bool                  `protobuf:"varint,7,opt,name=is_default,json=isDefault,proto3,oneof" json:"is_default,omitempty"`
 	IsSystem           *bool                  `protobuf:"varint,8,opt,name=is_system,json=isSystem,proto3,oneof" json:"is_system,omitempty"`
 	Pagination         *Pagination            `protobuf:"bytes,9,opt,name=pagination,proto3" json:"pagination,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// "console" or "dcr" (RFC 7591 dynamic registration); empty lists both.
+	RegisteredVia string `protobuf:"bytes,10,opt,name=registered_via,json=registeredVia,proto3" json:"registered_via,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListClientsRequest) Reset() {
@@ -759,6 +770,13 @@ func (x *ListClientsRequest) GetPagination() *Pagination {
 		return x.Pagination
 	}
 	return nil
+}
+
+func (x *ListClientsRequest) GetRegisteredVia() string {
+	if x != nil {
+		return x.RegisteredVia
+	}
+	return ""
 }
 
 type ListClientsResponse struct {
@@ -2999,7 +3017,7 @@ var File_maintainerd_auth_v1_client_proto protoreflect.FileDescriptor
 
 const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"\n" +
-	" maintainerd/auth/v1/client.proto\x12\x13maintainerd.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a maintainerd/auth/v1/tenant.proto\"\xf0\x04\n" +
+	" maintainerd/auth/v1/client.proto\x12\x13maintainerd.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a maintainerd/auth/v1/tenant.proto\"\x97\x05\n" +
 	"\x06Client\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -3022,7 +3040,8 @@ const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"brandingId\x12-\n" +
 	"\x12allow_registration\x18\x0e \x01(\bR\x11allowRegistration\x12\"\n" +
 	"\n" +
-	"service_id\x18\x0f \x01(\tH\x00R\tserviceId\x88\x01\x01B\r\n" +
+	"service_id\x18\x0f \x01(\tH\x00R\tserviceId\x88\x01\x01\x12%\n" +
+	"\x0eregistered_via\x18\x10 \x01(\tR\rregisteredViaB\r\n" +
 	"\v_service_id\"\xde\x03\n" +
 	"\x16ClientIdentityProvider\x120\n" +
 	"\x14identity_provider_id\x18\x01 \x01(\tR\x12identityProviderId\x12\x12\n" +
@@ -3077,7 +3096,7 @@ const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtJ\x04\b\x05\x10\x06\"\xf7\x02\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtJ\x04\b\x05\x10\x06\"\x9e\x03\n" +
 	"\x12ListClientsRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -3091,7 +3110,9 @@ const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"\tis_system\x18\b \x01(\bH\x01R\bisSystem\x88\x01\x01\x12?\n" +
 	"\n" +
 	"pagination\x18\t \x01(\v2\x1f.maintainerd.auth.v1.PaginationR\n" +
-	"paginationB\r\n" +
+	"pagination\x12%\n" +
+	"\x0eregistered_via\x18\n" +
+	" \x01(\tR\rregisteredViaB\r\n" +
 	"\v_is_defaultB\f\n" +
 	"\n" +
 	"_is_system\"\x83\x01\n" +

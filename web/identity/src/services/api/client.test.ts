@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
-import { ApiError, get, setLimitRedirectHandler } from './client'
+import { ApiError, axiosInstance, get, setLimitRedirectHandler } from './client'
+import { registerStepUpHandler } from './stepUp'
 
 function failWith(status: number, data: unknown, headers: Record<string, string> = {}): AxiosAdapter {
   return async (config: InternalAxiosRequestConfig) => {
@@ -76,5 +77,48 @@ describe('API error model', () => {
     const handler = vi.fn()
     setLimitRedirectHandler(handler)
     expect(handler).toHaveBeenCalledWith('tenant_unavailable')
+  })
+
+  // UIX-118: an expired session refreshes once and the request is retried.
+  it('401 refreshes once and retries the request', async () => {
+    const seen: string[] = []
+    let accountCalls = 0
+    const original = axiosInstance.defaults.adapter
+    axiosInstance.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      seen.push(config.url ?? '')
+      if (config.url === '/account' && accountCalls++ === 0) {
+        throw new AxiosError('expired', 'ERR_BAD_RESPONSE', config, null, { status: 401, statusText: '', data: { success: false, error: 'expired' }, headers: {}, config })
+      }
+      return { status: 200, statusText: 'OK', data: { success: true, data: { ok: true } }, headers: {}, config }
+    }
+    try {
+      await expect(get('/account')).resolves.toEqual({ success: true, data: { ok: true } })
+      expect(seen).toEqual(['/account', '/refresh-token', '/account'])
+    } finally {
+      axiosInstance.defaults.adapter = original
+    }
+  })
+
+  // UIX-118: a step_up_required refusal runs the step-up once and retries with
+  // the elevated token.
+  it('403 step_up_required steps up and retries with the elevated token', async () => {
+    const unregister = registerStepUpHandler(async () => 'elevated')
+    const auth: (string | undefined)[] = []
+    const original = axiosInstance.defaults.adapter
+    axiosInstance.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      const header = config.headers?.Authorization as string | undefined
+      auth.push(header)
+      if (!header) {
+        throw new AxiosError('step up', 'ERR_BAD_RESPONSE', config, null, { status: 403, statusText: '', data: { success: false, error: 'Step-up required', code: 'step_up_required' }, headers: {}, config })
+      }
+      return { status: 200, statusText: 'OK', data: { success: true }, headers: {}, config }
+    }
+    try {
+      await expect(get('/account/sessions')).resolves.toEqual({ success: true })
+      expect(auth).toEqual([undefined, 'Bearer elevated'])
+    } finally {
+      axiosInstance.defaults.adapter = original
+      unregister()
+    }
   })
 })

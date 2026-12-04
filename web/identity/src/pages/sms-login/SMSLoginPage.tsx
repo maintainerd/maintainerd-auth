@@ -176,7 +176,6 @@ export default function SMSLoginPage() {
               placeholder="000000"
               maxLength={6}
               autoComplete="one-time-code"
-              autoFocus
             />
           )}
 

@@ -7,10 +7,10 @@ import (
 )
 
 type UserMFAEmailRepository interface {
-	FindByUserID(userID int64) (*UserMFAEmail, error)
+	FindByUserID(ctx context.Context, userID int64) (*UserMFAEmail, error)
 	Create(ctx context.Context, record *UserMFAEmail) (*UserMFAEmail, error)
-	Save(record *UserMFAEmail) error
-	DeleteByUserID(userID int64) error
+	Save(ctx context.Context, record *UserMFAEmail) error
+	DeleteByUserID(ctx context.Context, userID int64) error
 }
 
 type userMFAEmailRepository struct {
@@ -21,9 +21,9 @@ func NewUserMFAEmailRepository(db *gorm.DB) UserMFAEmailRepository {
 	return &userMFAEmailRepository{db: db}
 }
 
-func (r *userMFAEmailRepository) FindByUserID(userID int64) (*UserMFAEmail, error) {
+func (r *userMFAEmailRepository) FindByUserID(ctx context.Context, userID int64) (*UserMFAEmail, error) {
 	var record UserMFAEmail
-	err := r.db.Where("user_id = ?", userID).First(&record).Error
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&record).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -40,10 +40,10 @@ func (r *userMFAEmailRepository) Create(ctx context.Context, record *UserMFAEmai
 	return record, nil
 }
 
-func (r *userMFAEmailRepository) Save(record *UserMFAEmail) error {
-	return r.db.Save(record).Error
+func (r *userMFAEmailRepository) Save(ctx context.Context, record *UserMFAEmail) error {
+	return r.db.WithContext(ctx).Save(record).Error
 }
 
-func (r *userMFAEmailRepository) DeleteByUserID(userID int64) error {
-	return r.db.Where("user_id = ?", userID).Delete(&UserMFAEmail{}).Error
+func (r *userMFAEmailRepository) DeleteByUserID(ctx context.Context, userID int64) error {
+	return r.db.WithContext(ctx).Where("user_id = ?", userID).Delete(&UserMFAEmail{}).Error
 }

@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -16,7 +17,7 @@ func TestWebAuthnChallengeRepository_DeleteExpired_Batched(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 
-	n, err := NewWebAuthnChallengeRepository(db).DeleteExpired()
+	n, err := NewWebAuthnChallengeRepository(db).DeleteExpired(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)
 	assertExpectationsMet(t, mock)

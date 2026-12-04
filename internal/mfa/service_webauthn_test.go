@@ -80,11 +80,11 @@ func TestWebAuthnService_waForOrigin(t *testing.T) {
 
 	t.Run("accepts the RP ID and any subdomain (system + tenants)", func(t *testing.T) {
 		for _, origin := range []string{
-			"https://auth.example.com",                  // the RP ID itself
-			"https://console.auth.example.com",          // system console
-			"https://identity.auth.example.com",         // system identity
-			"https://acme.console.auth.example.com",     // regular tenant, console
-			"https://acme.identity.auth.example.com",    // regular tenant, identity
+			"https://auth.example.com",               // the RP ID itself
+			"https://console.auth.example.com",       // system console
+			"https://identity.auth.example.com",      // system identity
+			"https://acme.console.auth.example.com",  // regular tenant, console
+			"https://acme.identity.auth.example.com", // regular tenant, identity
 			"https://any-tenant.console.auth.example.com",
 		} {
 			wa, err := svc.waForOrigin(origin)
@@ -556,7 +556,7 @@ func (m *sequencedWebAuthnCredentialRepo) WithTx(*gorm.DB) UserMFAWebAuthnCreden
 	return m
 }
 
-func (m *sequencedWebAuthnCredentialRepo) FindByUserID(int64) ([]UserMFAWebAuthnCredential, error) {
+func (m *sequencedWebAuthnCredentialRepo) FindByUserID(context.Context, int64) ([]UserMFAWebAuthnCredential, error) {
 	m.calls++
 	if m.errAt == m.calls {
 		return nil, errors.New("db down")
@@ -569,15 +569,17 @@ func (m *sequencedWebAuthnCredentialRepo) FindByUserID(int64) ([]UserMFAWebAuthn
 	return result, nil
 }
 
-func (m *sequencedWebAuthnCredentialRepo) FindByCredentialKeyID(string) (*UserMFAWebAuthnCredential, error) {
+func (m *sequencedWebAuthnCredentialRepo) FindByCredentialKeyID(context.Context, string) (*UserMFAWebAuthnCredential, error) {
 	return nil, nil
 }
-func (m *sequencedWebAuthnCredentialRepo) CreateCredential(*UserMFAWebAuthnCredential) error {
+func (m *sequencedWebAuthnCredentialRepo) CreateCredential(context.Context, *UserMFAWebAuthnCredential) error {
 	return nil
 }
-func (m *sequencedWebAuthnCredentialRepo) UpdateSignCount(int64, int64) error { return nil }
-func (m *sequencedWebAuthnCredentialRepo) UpdateLastUsed(int64) error         { return nil }
-func (m *sequencedWebAuthnCredentialRepo) DeleteCredentialByID(int64, int64) error {
+func (m *sequencedWebAuthnCredentialRepo) UpdateSignCount(context.Context, int64, int64) error {
 	return nil
 }
-func (m *sequencedWebAuthnCredentialRepo) DeleteAllByUserID(int64) error { return nil }
+func (m *sequencedWebAuthnCredentialRepo) UpdateLastUsed(context.Context, int64) error { return nil }
+func (m *sequencedWebAuthnCredentialRepo) DeleteCredentialByID(context.Context, int64, int64) error {
+	return nil
+}
+func (m *sequencedWebAuthnCredentialRepo) DeleteAllByUserID(context.Context, int64) error { return nil }

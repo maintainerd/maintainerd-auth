@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -11,16 +12,16 @@ import (
 type UserMFABackupCodeRepository interface {
 	BaseRepositoryMethods[UserMFABackupCode]
 	WithTx(tx *gorm.DB) UserMFABackupCodeRepository
-	CreateBulk(codes []*UserMFABackupCode) error
-	FindUnusedByUserID(userID int64) ([]UserMFABackupCode, error)
+	CreateBulk(ctx context.Context, codes []*UserMFABackupCode) error
+	FindUnusedByUserID(ctx context.Context, userID int64) ([]UserMFABackupCode, error)
 	// FindByUserIDAndCodeHash is gone. Backup codes are stored bcrypt-hashed, so
 	// an equality lookup on a digest can never match a row — the only correct
 	// redemption path is FindUnusedByUserID + bcrypt.CompareHashAndPassword.
 	// Keeping the method invited a caller to hash the submitted code with
 	// SHA-256 and look it up, which is exactly the split-hash bug that made
 	// account recovery permanently impossible.
-	MarkUsed(id int64) error
-	DeleteAllByUserID(userID int64) error
+	MarkUsed(ctx context.Context, id int64) error
+	DeleteAllByUserID(ctx context.Context, userID int64) error
 }
 
 type userMFABackupCodeRepository struct {
@@ -39,21 +40,21 @@ func (r *userMFABackupCodeRepository) WithTx(tx *gorm.DB) UserMFABackupCodeRepos
 	}
 }
 
-func (r *userMFABackupCodeRepository) CreateBulk(codes []*UserMFABackupCode) error {
-	return r.DB().Create(&codes).Error
+func (r *userMFABackupCodeRepository) CreateBulk(ctx context.Context, codes []*UserMFABackupCode) error {
+	return r.DB().WithContext(ctx).Create(&codes).Error
 }
 
-func (r *userMFABackupCodeRepository) FindUnusedByUserID(userID int64) ([]UserMFABackupCode, error) {
+func (r *userMFABackupCodeRepository) FindUnusedByUserID(ctx context.Context, userID int64) ([]UserMFABackupCode, error) {
 	var codes []UserMFABackupCode
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("user_id = ? AND used = false", userID).
 		Find(&codes).Error
 	return codes, err
 }
 
-func (r *userMFABackupCodeRepository) MarkUsed(id int64) error {
+func (r *userMFABackupCodeRepository) MarkUsed(ctx context.Context, id int64) error {
 	now := time.Now()
-	result := r.DB().Model(&UserMFABackupCode{}).
+	result := r.DB().WithContext(ctx).Model(&UserMFABackupCode{}).
 		Where("backup_code_id = ? AND used = false", id).
 		Updates(map[string]interface{}{
 			"used":    true,
@@ -68,8 +69,8 @@ func (r *userMFABackupCodeRepository) MarkUsed(id int64) error {
 	return nil
 }
 
-func (r *userMFABackupCodeRepository) DeleteAllByUserID(userID int64) error {
-	return r.DB().
+func (r *userMFABackupCodeRepository) DeleteAllByUserID(ctx context.Context, userID int64) error {
+	return r.DB().WithContext(ctx).
 		Where("user_id = ?", userID).
 		Delete(&UserMFABackupCode{}).Error
 }

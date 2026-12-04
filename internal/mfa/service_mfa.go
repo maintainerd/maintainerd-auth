@@ -315,7 +315,7 @@ func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TO
 		return nil, apperror.NewInternal("failed to encrypt TOTP secret", encErr)
 	}
 	secret.Secret = enc
-	if err := s.mfaTotpRepo.Upsert(secret); err != nil {
+	if err := s.mfaTotpRepo.Upsert(ctx, secret); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "totp secret store failed")
 		return nil, apperror.NewInternal("failed to store TOTP secret", err)
@@ -340,7 +340,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	record, err := s.mfaTotpRepo.FindByUserID(userID)
+	record, err := s.mfaTotpRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("TOTP secret lookup failed", err)
@@ -370,7 +370,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 		return nil, apperror.NewValidation("invalid TOTP code")
 	}
 
-	if err := s.mfaTotpRepo.Enable(userID); err != nil {
+	if err := s.mfaTotpRepo.Enable(ctx, userID); err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("failed to enable TOTP", err)
 	}
@@ -419,11 +419,11 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 
 // VerifyTOTP validates a TOTP code for an already-enrolled user.
 func (s *mfaService) VerifyTOTP(ctx context.Context, userID int64, code string) (bool, error) {
-	_, span := tracer.Start(ctx, "mfa.verify_totp")
+	ctx, span := tracer.Start(ctx, "mfa.verify_totp")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	record, err := s.mfaTotpRepo.FindByUserID(userID)
+	record, err := s.mfaTotpRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		span.RecordError(err)
 		return false, apperror.NewInternal("TOTP lookup failed", err)
@@ -450,7 +450,7 @@ func (s *mfaService) VerifyTOTP(ctx context.Context, userID int64, code string) 
 		return false, apperror.NewValidation("invalid TOTP code")
 	}
 	if valid {
-		accepted, err := s.mfaTotpRepo.MarkStepUsed(userID, step)
+		accepted, err := s.mfaTotpRepo.MarkStepUsed(ctx, userID, step)
 		if err != nil {
 			span.RecordError(err)
 			return false, apperror.NewInternal("failed to update TOTP last-used step", err)
@@ -500,11 +500,11 @@ func (s *mfaService) DisableTOTP(ctx context.Context, userID int64) error {
 	ctx, span := tracer.Start(ctx, "mfa.disable_totp")
 	defer span.End()
 
-	if err := s.mfaTotpRepo.Disable(userID); err != nil {
+	if err := s.mfaTotpRepo.Disable(ctx, userID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to disable TOTP", err)
 	}
-	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(userID); err != nil {
+	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(ctx, userID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete backup codes", err)
 	}
@@ -551,7 +551,7 @@ func (s *mfaService) DisableTOTP(ctx context.Context, userID int64) error {
 // reported as "remaining" — the SPA showed "10 codes left" for a recovery path
 // that could not succeed.
 func (s *mfaService) GetBackupCodesCount(ctx context.Context, userID int64) (int, error) {
-	codes, err := s.mfaBackupCodeRepo.FindUnusedByUserID(userID)
+	codes, err := s.mfaBackupCodeRepo.FindUnusedByUserID(ctx, userID)
 	if err != nil {
 		return 0, apperror.NewInternal("backup code lookup failed", err)
 	}
@@ -602,7 +602,7 @@ func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([
 // replaces all existing codes for the user, and returns the plaintexts.
 // When count <= 0, deletes all existing codes and returns nil.
 func (s *mfaService) generateAndStoreBackupCodes(userID int64, count int) ([]string, error) {
-	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(userID); err != nil {
+	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(context.TODO(), userID); err != nil {
 		return nil, apperror.NewInternal("failed to delete existing backup codes", err)
 	}
 	if count <= 0 {
@@ -626,7 +626,7 @@ func (s *mfaService) generateAndStoreBackupCodes(userID int64, count int) ([]str
 			CodeHash: string(hash),
 		}
 	}
-	if err := s.mfaBackupCodeRepo.CreateBulk(models); err != nil {
+	if err := s.mfaBackupCodeRepo.CreateBulk(context.TODO(), models); err != nil {
 		return nil, apperror.NewInternal("backup code storage failed", err)
 	}
 	return plainCodes, nil
@@ -645,7 +645,7 @@ func (s *mfaService) GetMFAStatus(ctx context.Context, userID int64) (*MFAStatus
 
 	backupCount, _ := s.GetBackupCodesCount(ctx, userID)
 
-	webAuthnCreds, err := s.mfaWebAuthnCredRepo.FindByUserID(userID)
+	webAuthnCreds, err := s.mfaWebAuthnCredRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, apperror.NewInternal("credential lookup failed", err)
 	}
@@ -806,7 +806,7 @@ func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error)
 		return true, nil
 	}
 
-	phone, err := s.mfaPhoneRepo.FindByUserID(userID)
+	phone, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return false, apperror.NewInternal("MFA phone lookup failed", err)
 	}
@@ -814,7 +814,7 @@ func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error)
 		return true, nil
 	}
 
-	emailRecord, err := s.emailOTPRepo.FindByUserID(userID)
+	emailRecord, err := s.emailOTPRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return false, apperror.NewInternal("MFA email lookup failed", err)
 	}
@@ -877,23 +877,23 @@ func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, a
 		return apperror.NewNotFound("target user not found")
 	}
 
-	if err := s.mfaTotpRepo.Disable(targetUserID); err != nil {
+	if err := s.mfaTotpRepo.Disable(ctx, targetUserID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to disable target TOTP", err)
 	}
-	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(targetUserID); err != nil {
+	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(ctx, targetUserID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete target backup codes", err)
 	}
-	if err := s.mfaWebAuthnCredRepo.DeleteAllByUserID(targetUserID); err != nil {
+	if err := s.mfaWebAuthnCredRepo.DeleteAllByUserID(ctx, targetUserID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete target WebAuthn credentials", err)
 	}
-	if err := s.mfaPhoneRepo.DeleteByUserID(targetUserID); err != nil {
+	if err := s.mfaPhoneRepo.DeleteByUserID(ctx, targetUserID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete target SMS phone", err)
 	}
-	if err := s.emailOTPRepo.DeleteByUserID(targetUserID); err != nil {
+	if err := s.emailOTPRepo.DeleteByUserID(ctx, targetUserID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete target email OTP", err)
 	}
@@ -969,7 +969,7 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 
 	switch method {
 	case mfaMethodTOTP:
-		if err := s.mfaTotpRepo.Disable(targetUserID); err != nil {
+		if err := s.mfaTotpRepo.Disable(ctx, targetUserID); err != nil {
 			span.RecordError(err)
 			return apperror.NewInternal("failed to disable target TOTP", err)
 		}
@@ -979,7 +979,7 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 			return apperror.NewInternal("failed to update target TOTP state", err)
 		}
 	case mfaMethodWebAuthn:
-		if err := s.mfaWebAuthnCredRepo.DeleteAllByUserID(targetUserID); err != nil {
+		if err := s.mfaWebAuthnCredRepo.DeleteAllByUserID(ctx, targetUserID); err != nil {
 			span.RecordError(err)
 			return apperror.NewInternal("failed to delete target WebAuthn credentials", err)
 		}
@@ -989,15 +989,15 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 			return apperror.NewInternal("failed to update target WebAuthn state", err)
 		}
 	case mfaMethodSMS:
-		if err := s.mfaPhoneRepo.DeleteByUserID(targetUserID); err != nil {
+		if err := s.mfaPhoneRepo.DeleteByUserID(ctx, targetUserID); err != nil {
 			return apperror.NewInternal("failed to delete target SMS phone", err)
 		}
 	case mfaMethodEmailOTP:
-		if err := s.emailOTPRepo.DeleteByUserID(targetUserID); err != nil {
+		if err := s.emailOTPRepo.DeleteByUserID(ctx, targetUserID); err != nil {
 			return apperror.NewInternal("failed to reset email OTP MFA", err)
 		}
 	case mfaMethodBackupCode:
-		if err := s.mfaBackupCodeRepo.DeleteAllByUserID(targetUserID); err != nil {
+		if err := s.mfaBackupCodeRepo.DeleteAllByUserID(ctx, targetUserID); err != nil {
 			span.RecordError(err)
 			return apperror.NewInternal("failed to delete target backup codes", err)
 		}
@@ -1041,23 +1041,23 @@ func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	if err := s.mfaTotpRepo.Disable(userID); err != nil {
+	if err := s.mfaTotpRepo.Disable(ctx, userID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to disable TOTP", err)
 	}
-	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(userID); err != nil {
+	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(ctx, userID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete backup codes", err)
 	}
-	if err := s.mfaWebAuthnCredRepo.DeleteAllByUserID(userID); err != nil {
+	if err := s.mfaWebAuthnCredRepo.DeleteAllByUserID(ctx, userID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete WebAuthn credentials", err)
 	}
-	if err := s.mfaPhoneRepo.DeleteByUserID(userID); err != nil {
+	if err := s.mfaPhoneRepo.DeleteByUserID(ctx, userID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete SMS phone", err)
 	}
-	if err := s.emailOTPRepo.DeleteByUserID(userID); err != nil {
+	if err := s.emailOTPRepo.DeleteByUserID(ctx, userID); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to delete email OTP", err)
 	}
@@ -1138,7 +1138,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
 	}
 
-	phoneRecord, err := s.mfaPhoneRepo.FindByUserID(userID)
+	phoneRecord, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return apperror.NewInternal("failed to look up MFA phone", err)
 	}
@@ -1201,7 +1201,7 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
 	}
 
-	record, err := s.mfaPhoneRepo.FindByUserID(userID)
+	record, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return apperror.NewInternal("failed to check existing MFA phone", err)
 	}
@@ -1278,7 +1278,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 	ctx, span := tracer.Start(ctx, "mfa.verify_sms")
 	defer span.End()
 
-	record, err := s.mfaPhoneRepo.FindByUserID(userID)
+	record, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return apperror.NewInternal("failed to look up MFA phone", err)
 	}
@@ -1317,7 +1317,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 }
 
 func (s *mfaService) DisableSMS(ctx context.Context, userID int64) error {
-	if err := s.mfaPhoneRepo.DeleteByUserID(userID); err != nil {
+	if err := s.mfaPhoneRepo.DeleteByUserID(ctx, userID); err != nil {
 		return apperror.NewInternal("failed to disable SMS MFA", err)
 	}
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
@@ -1332,7 +1332,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
 	}
 
-	emailRecord, err := s.emailOTPRepo.FindByUserID(userID)
+	emailRecord, err := s.emailOTPRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return apperror.NewInternal("failed to look up MFA email", err)
 	}
@@ -1405,7 +1405,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
 	}
 
-	existing, err := s.emailOTPRepo.FindByUserID(userID)
+	existing, err := s.emailOTPRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return apperror.NewInternal("failed to check existing MFA email", err)
 	}
@@ -1461,7 +1461,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		existing.Email = emailAddr
 		existing.IsVerified = false
 		existing.VerifiedAt = nil
-		if err := s.emailOTPRepo.Save(existing); err != nil {
+		if err := s.emailOTPRepo.Save(ctx, existing); err != nil {
 			return apperror.NewInternal("failed to save MFA email", err)
 		}
 	} else {
@@ -1478,7 +1478,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 	ctx, span := tracer.Start(ctx, "mfa.verify_email_otp")
 	defer span.End()
 
-	record, err := s.emailOTPRepo.FindByUserID(userID)
+	record, err := s.emailOTPRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return apperror.NewInternal("failed to look up MFA email", err)
 	}
@@ -1505,7 +1505,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 	now := time.Now()
 	record.IsVerified = true
 	record.VerifiedAt = &now
-	if err := s.emailOTPRepo.Save(record); err != nil {
+	if err := s.emailOTPRepo.Save(ctx, record); err != nil {
 		return apperror.NewInternal("failed to verify MFA email", err)
 	}
 
@@ -1517,7 +1517,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 }
 
 func (s *mfaService) DisableEmailOTP(ctx context.Context, userID int64) error {
-	if err := s.emailOTPRepo.DeleteByUserID(userID); err != nil {
+	if err := s.emailOTPRepo.DeleteByUserID(ctx, userID); err != nil {
 		return apperror.NewInternal("failed to disable email OTP MFA", err)
 	}
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
@@ -1708,13 +1708,13 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		if err := checkMFARateLimit(backupRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}
-		bCodes, lerr := s.mfaBackupCodeRepo.FindUnusedByUserID(userID)
+		bCodes, lerr := s.mfaBackupCodeRepo.FindUnusedByUserID(ctx, userID)
 		if lerr != nil {
 			return nil, apperror.NewInternal("backup code lookup failed", lerr)
 		}
 		for _, bc := range bCodes {
 			if bcrypt.CompareHashAndPassword([]byte(bc.CodeHash), []byte(code)) == nil {
-				if err := s.mfaBackupCodeRepo.MarkUsed(bc.BackupCodeID); err != nil {
+				if err := s.mfaBackupCodeRepo.MarkUsed(ctx, bc.BackupCodeID); err != nil {
 					return nil, apperror.NewInternal("failed to mark backup code used", err)
 				}
 				return []string{"pwd", "mfa"}, nil
@@ -1731,7 +1731,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		// SMS MFA uses the dedicated user_mfa_phones record, NOT users.phone
 		// (which is profile-only). The OTP was sent to and stored against this
 		// MFA phone, so verification must look it up the same way.
-		phone, perr := s.mfaPhoneRepo.FindByUserID(userID)
+		phone, perr := s.mfaPhoneRepo.FindByUserID(ctx, userID)
 		if perr != nil || phone == nil || !phone.IsVerified || phone.Phone == "" {
 			return nil, apperror.NewUnauthorized("no verified phone on file")
 		}
@@ -1758,7 +1758,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		if err := checkMFARateLimit(emailRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
 		}
-		emailRecord, perr := s.emailOTPRepo.FindByUserID(userID)
+		emailRecord, perr := s.emailOTPRepo.FindByUserID(ctx, userID)
 		if perr != nil || emailRecord == nil || !emailRecord.IsVerified || emailRecord.Email == "" {
 			return nil, apperror.NewUnauthorized("no verified email OTP on file")
 		}
@@ -2057,7 +2057,7 @@ func mfaUserTenantID(ctx context.Context, db *gorm.DB, userID int64) int64 {
 }
 
 func (s *mfaService) isSMSEnabled(ctx context.Context, userID int64) bool {
-	phone, err := s.mfaPhoneRepo.FindByUserID(userID)
+	phone, err := s.mfaPhoneRepo.FindByUserID(ctx, userID)
 	if err != nil || phone == nil {
 		return false
 	}
@@ -2065,7 +2065,7 @@ func (s *mfaService) isSMSEnabled(ctx context.Context, userID int64) bool {
 }
 
 func (s *mfaService) isEmailOTPEnabled(ctx context.Context, userID int64) bool {
-	rec, err := s.emailOTPRepo.FindByUserID(userID)
+	rec, err := s.emailOTPRepo.FindByUserID(ctx, userID)
 	if err != nil || rec == nil {
 		return false
 	}
@@ -2182,7 +2182,7 @@ func (s *mfaService) SyncMFAState(ctx context.Context, userID int64) error {
 	if user.IsTOTPEnabled || user.IsWebAuthnEnabled || s.isSMSEnabled(ctx, userID) || s.isEmailOTPEnabled(ctx, userID) {
 		return nil
 	}
-	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(userID); err != nil {
+	if err := s.mfaBackupCodeRepo.DeleteAllByUserID(ctx, userID); err != nil {
 		return apperror.NewInternal("failed to delete backup codes", err)
 	}
 	return nil

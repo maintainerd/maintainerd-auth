@@ -94,11 +94,11 @@ func TestWebAuthnChallenge_ConsumeOnce(t *testing.T) {
 	later := time.Now().Add(5 * time.Minute)
 
 	c := insert("authentication", later)
-	assert.ErrorIs(t, repo.Consume(c, "registration"), gorm.ErrRecordNotFound, "another ceremony cannot spend it")
-	require.NoError(t, repo.Consume(c, "authentication"))
-	assert.ErrorIs(t, repo.Consume(c, "authentication"), gorm.ErrRecordNotFound, "second use")
+	assert.ErrorIs(t, repo.Consume(context.Background(), c, "registration"), gorm.ErrRecordNotFound, "another ceremony cannot spend it")
+	require.NoError(t, repo.Consume(context.Background(), c, "authentication"))
+	assert.ErrorIs(t, repo.Consume(context.Background(), c, "authentication"), gorm.ErrRecordNotFound, "second use")
 
 	expired := insert("authentication", time.Now().Add(-time.Second))
-	assert.ErrorIs(t, repo.Consume(expired, "authentication"), gorm.ErrRecordNotFound, "expired")
-	assert.ErrorIs(t, repo.Consume(uuid.NewString(), "authentication"), gorm.ErrRecordNotFound, "unknown")
+	assert.ErrorIs(t, repo.Consume(context.Background(), expired, "authentication"), gorm.ErrRecordNotFound, "expired")
+	assert.ErrorIs(t, repo.Consume(context.Background(), uuid.NewString(), "authentication"), gorm.ErrRecordNotFound, "unknown")
 }

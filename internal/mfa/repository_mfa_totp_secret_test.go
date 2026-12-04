@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -25,13 +26,13 @@ func TestUserMFATOTPSecretRepository(t *testing.T) {
 		expectMFASelect(mock, "user_mfa_totp_secrets").WillReturnError(errors.New("db error"))
 		repo := NewUserMFATOTPSecretRepository(db)
 
-		got, err := repo.FindByUserID(mfaTestUserID)
+		got, err := repo.FindByUserID(context.Background(), mfaTestUserID)
 		require.NoError(t, err)
 		require.NotNil(t, got)
-		got, err = repo.FindByUserID(mfaTestUserID)
+		got, err = repo.FindByUserID(context.Background(), mfaTestUserID)
 		require.NoError(t, err)
 		assert.Nil(t, got)
-		got, err = repo.FindByUserID(mfaTestUserID)
+		got, err = repo.FindByUserID(context.Background(), mfaTestUserID)
 		require.Error(t, err)
 		assert.Nil(t, got)
 		assertExpectationsMet(t, mock)
@@ -50,9 +51,9 @@ func TestUserMFATOTPSecretRepository(t *testing.T) {
 		expectMFASelect(mock, "user_mfa_totp_secrets").WillReturnError(errors.New("db error"))
 		repo := NewUserMFATOTPSecretRepository(db)
 
-		require.NoError(t, repo.Upsert(&UserMFATOTPSecret{UserID: mfaTestUserID, Secret: "secret"}))
-		require.NoError(t, repo.Upsert(&UserMFATOTPSecret{UserID: mfaTestUserID, Secret: "secret"}))
-		require.Error(t, repo.Upsert(&UserMFATOTPSecret{UserID: mfaTestUserID, Secret: "secret"}))
+		require.NoError(t, repo.Upsert(context.Background(), &UserMFATOTPSecret{UserID: mfaTestUserID, Secret: "secret"}))
+		require.NoError(t, repo.Upsert(context.Background(), &UserMFATOTPSecret{UserID: mfaTestUserID, Secret: "secret"}))
+		require.Error(t, repo.Upsert(context.Background(), &UserMFATOTPSecret{UserID: mfaTestUserID, Secret: "secret"}))
 		assertExpectationsMet(t, mock)
 	})
 
@@ -69,13 +70,13 @@ func TestUserMFATOTPSecretRepository(t *testing.T) {
 		}
 		repo := NewUserMFATOTPSecretRepository(db)
 
-		require.NoError(t, repo.Enable(mfaTestUserID))
-		require.NoError(t, repo.Disable(mfaTestUserID))
-		require.NoError(t, repo.UpdateLastUsed(mfaTestUserID))
-		accepted, err := repo.MarkStepUsed(mfaTestUserID, 123)
+		require.NoError(t, repo.Enable(context.Background(), mfaTestUserID))
+		require.NoError(t, repo.Disable(context.Background(), mfaTestUserID))
+		require.NoError(t, repo.UpdateLastUsed(context.Background(), mfaTestUserID))
+		accepted, err := repo.MarkStepUsed(context.Background(), mfaTestUserID, 123)
 		require.NoError(t, err)
 		assert.True(t, accepted)
-		require.NoError(t, repo.DeleteByUserID(mfaTestUserID))
+		require.NoError(t, repo.DeleteByUserID(context.Background(), mfaTestUserID))
 		assertExpectationsMet(t, mock)
 	})
 
@@ -85,7 +86,7 @@ func TestUserMFATOTPSecretRepository(t *testing.T) {
 		expectMFAUpdate(mock, "user_mfa_totp_secrets").WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
 
-		accepted, err := NewUserMFATOTPSecretRepository(db).MarkStepUsed(mfaTestUserID, 123)
+		accepted, err := NewUserMFATOTPSecretRepository(db).MarkStepUsed(context.Background(), mfaTestUserID, 123)
 
 		require.NoError(t, err)
 		assert.False(t, accepted)

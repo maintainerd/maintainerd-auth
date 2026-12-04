@@ -42,7 +42,7 @@ type UserRepository interface {
 }
 
 type WebAuthnChallengeRepository interface {
-	Store(challenge *WebAuthnChallenge) error
-	Consume(challenge string, operation string) error
-	DeleteExpired() (int64, error)
+	Store(ctx context.Context, challenge *WebAuthnChallenge) error
+	Consume(ctx context.Context, challenge string, operation string) error
+	DeleteExpired(ctx context.Context) (int64, error)
 }

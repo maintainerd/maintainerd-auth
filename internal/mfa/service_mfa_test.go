@@ -1602,12 +1602,16 @@ type mockMFABackupCodeRepo struct {
 }
 
 func (m *mockMFABackupCodeRepo) WithTx(*gorm.DB) UserMFABackupCodeRepository { return m }
-func (m *mockMFABackupCodeRepo) CreateBulk([]*UserMFABackupCode) error       { return m.createBulkErr }
-func (m *mockMFABackupCodeRepo) FindUnusedByUserID(int64) ([]UserMFABackupCode, error) {
+func (m *mockMFABackupCodeRepo) CreateBulk(context.Context, []*UserMFABackupCode) error {
+	return m.createBulkErr
+}
+func (m *mockMFABackupCodeRepo) FindUnusedByUserID(context.Context, int64) ([]UserMFABackupCode, error) {
 	return m.findUnused, m.findUnusedErr
 }
-func (m *mockMFABackupCodeRepo) MarkUsed(int64) error          { return m.markUsedErr }
-func (m *mockMFABackupCodeRepo) DeleteAllByUserID(int64) error { return m.deleteAllErr }
+func (m *mockMFABackupCodeRepo) MarkUsed(context.Context, int64) error { return m.markUsedErr }
+func (m *mockMFABackupCodeRepo) DeleteAllByUserID(context.Context, int64) error {
+	return m.deleteAllErr
+}
 
 type mockMFAWebAuthnCredentialRepo struct {
 	mockBaseRepositoryMethods[UserMFAWebAuthnCredential]
@@ -1625,19 +1629,27 @@ type mockMFAWebAuthnCredentialRepo struct {
 func (m *mockMFAWebAuthnCredentialRepo) WithTx(*gorm.DB) UserMFAWebAuthnCredentialRepository {
 	return m
 }
-func (m *mockMFAWebAuthnCredentialRepo) FindByUserID(int64) ([]UserMFAWebAuthnCredential, error) {
+func (m *mockMFAWebAuthnCredentialRepo) FindByUserID(context.Context, int64) ([]UserMFAWebAuthnCredential, error) {
 	return m.findByUserID, m.findByUserIDErr
 }
-func (m *mockMFAWebAuthnCredentialRepo) FindByCredentialKeyID(string) (*UserMFAWebAuthnCredential, error) {
+func (m *mockMFAWebAuthnCredentialRepo) FindByCredentialKeyID(context.Context, string) (*UserMFAWebAuthnCredential, error) {
 	return m.findByKeyID, m.findByKeyIDErr
 }
-func (m *mockMFAWebAuthnCredentialRepo) CreateCredential(*UserMFAWebAuthnCredential) error {
+func (m *mockMFAWebAuthnCredentialRepo) CreateCredential(context.Context, *UserMFAWebAuthnCredential) error {
 	return m.createErr
 }
-func (m *mockMFAWebAuthnCredentialRepo) UpdateSignCount(int64, int64) error      { return m.signCountErr }
-func (m *mockMFAWebAuthnCredentialRepo) UpdateLastUsed(int64) error              { return m.lastUsedErr }
-func (m *mockMFAWebAuthnCredentialRepo) DeleteCredentialByID(int64, int64) error { return m.deleteErr }
-func (m *mockMFAWebAuthnCredentialRepo) DeleteAllByUserID(int64) error           { return m.deleteAllErr }
+func (m *mockMFAWebAuthnCredentialRepo) UpdateSignCount(context.Context, int64, int64) error {
+	return m.signCountErr
+}
+func (m *mockMFAWebAuthnCredentialRepo) UpdateLastUsed(context.Context, int64) error {
+	return m.lastUsedErr
+}
+func (m *mockMFAWebAuthnCredentialRepo) DeleteCredentialByID(context.Context, int64, int64) error {
+	return m.deleteErr
+}
+func (m *mockMFAWebAuthnCredentialRepo) DeleteAllByUserID(context.Context, int64) error {
+	return m.deleteAllErr
+}
 
 type mockSecuritySettingRepo struct {
 	mockBaseRepositoryMethods[secpolicy.SecuritySetting]
@@ -1670,17 +1682,17 @@ type mockMFATOTPSecretRepo struct {
 }
 
 func (m *mockMFATOTPSecretRepo) WithTx(*gorm.DB) UserMFATOTPSecretRepository { return m }
-func (m *mockMFATOTPSecretRepo) FindByUserID(int64) (*UserMFATOTPSecret, error) {
+func (m *mockMFATOTPSecretRepo) FindByUserID(context.Context, int64) (*UserMFATOTPSecret, error) {
 	return m.findByUserID, m.findByUserIDErr
 }
-func (m *mockMFATOTPSecretRepo) Upsert(*UserMFATOTPSecret) error { return m.upsertErr }
-func (m *mockMFATOTPSecretRepo) Enable(int64) error              { return m.enableErr }
-func (m *mockMFATOTPSecretRepo) Disable(int64) error             { return m.disableErr }
-func (m *mockMFATOTPSecretRepo) UpdateLastUsed(int64) error      { return nil }
-func (m *mockMFATOTPSecretRepo) MarkStepUsed(int64, int64) (bool, error) {
+func (m *mockMFATOTPSecretRepo) Upsert(context.Context, *UserMFATOTPSecret) error { return m.upsertErr }
+func (m *mockMFATOTPSecretRepo) Enable(context.Context, int64) error              { return m.enableErr }
+func (m *mockMFATOTPSecretRepo) Disable(context.Context, int64) error             { return m.disableErr }
+func (m *mockMFATOTPSecretRepo) UpdateLastUsed(context.Context, int64) error      { return nil }
+func (m *mockMFATOTPSecretRepo) MarkStepUsed(context.Context, int64, int64) (bool, error) {
 	return m.markAccepted, m.markStepErr
 }
-func (m *mockMFATOTPSecretRepo) DeleteByUserID(int64) error { return nil }
+func (m *mockMFATOTPSecretRepo) DeleteByUserID(context.Context, int64) error { return nil }
 
 type mockSMSOtpRepo struct {
 	mockBaseRepositoryMethods[notifier.UserOTP]
@@ -1713,10 +1725,10 @@ type mockMFAPhoneRepo struct {
 }
 
 func (m *mockMFAPhoneRepo) WithTx(*gorm.DB) UserMFAPhoneRepository { return m }
-func (m *mockMFAPhoneRepo) FindByUserID(int64) (*UserMFAPhone, error) {
+func (m *mockMFAPhoneRepo) FindByUserID(context.Context, int64) (*UserMFAPhone, error) {
 	return m.findByUserID, m.findByUserIDErr
 }
-func (m *mockMFAPhoneRepo) DeleteByUserID(int64) error { return m.deleteErr }
+func (m *mockMFAPhoneRepo) DeleteByUserID(context.Context, int64) error { return m.deleteErr }
 
 type mockMFAEmailRepo struct {
 	findByUserID    *UserMFAEmail
@@ -1724,14 +1736,14 @@ type mockMFAEmailRepo struct {
 	deleteErr       error
 }
 
-func (m *mockMFAEmailRepo) FindByUserID(int64) (*UserMFAEmail, error) {
+func (m *mockMFAEmailRepo) FindByUserID(context.Context, int64) (*UserMFAEmail, error) {
 	return m.findByUserID, m.findByUserIDErr
 }
 func (m *mockMFAEmailRepo) Create(_ context.Context, r *UserMFAEmail) (*UserMFAEmail, error) {
 	return r, nil
 }
-func (m *mockMFAEmailRepo) Save(*UserMFAEmail) error   { return nil }
-func (m *mockMFAEmailRepo) DeleteByUserID(int64) error { return m.deleteErr }
+func (m *mockMFAEmailRepo) Save(context.Context, *UserMFAEmail) error   { return nil }
+func (m *mockMFAEmailRepo) DeleteByUserID(context.Context, int64) error { return m.deleteErr }
 
 // ARC-022: the elevated step-up token, minted for real, keeps the session's
 // subject, client, realm, scope and sid, is addressed to the client and is

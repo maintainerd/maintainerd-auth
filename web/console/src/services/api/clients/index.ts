@@ -28,6 +28,7 @@ import type {
   AddClientApiPermissionsRequest,
   AddClientIdentityProviderRequest,
 } from './types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 /**
  * Fetch clients with optional filters and pagination
@@ -46,11 +47,7 @@ export async function fetchClients(params?: ClientQueryParams): Promise<ClientLi
   const endpoint = `${API_ENDPOINTS.CLIENT}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<ClientListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch clients')
+  return unwrap(response, 'fetch clients')
 }
 
 /**
@@ -60,11 +57,7 @@ export async function fetchClientById(clientId: string): Promise<ClientResponse>
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}`
   const response = await get<ApiResponse<ClientResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch client')
+  return unwrap(response, 'fetch client')
 }
 
 /**
@@ -74,11 +67,7 @@ export async function createClient(data: CreateClientRequest): Promise<ClientCre
   const endpoint = API_ENDPOINTS.CLIENT
   const response = await post<ApiResponse<ClientCreateResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create client')
+  return unwrap(response, 'create client')
 }
 
 /**
@@ -88,11 +77,7 @@ export async function updateClient(clientId: string, data: UpdateClientRequest):
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}`
   const response = await put<ApiResponse<ClientResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update client')
+  return unwrap(response, 'update client')
 }
 
 /**
@@ -102,9 +87,7 @@ export async function deleteClient(clientId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete client')
-  }
+  assertSuccess(response, 'delete client')
 }
 
 /**
@@ -117,11 +100,7 @@ export async function addClientIdentityProvider(
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/identity_providers`
   const response = await post<ApiResponse<ClientResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to connect identity provider')
+  return unwrap(response, 'connect identity provider')
 }
 
 /**
@@ -134,11 +113,7 @@ export async function removeClientIdentityProvider(
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/identity_providers/${connectionId}`
   const response = await deleteRequest<ApiResponse<ClientResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to disconnect identity provider')
+  return unwrap(response, 'disconnect identity provider')
 }
 
 export interface UpdateClientIdentityProviderRequest {
@@ -155,8 +130,7 @@ export async function updateClientIdentityProvider(
 ): Promise<ClientResponse> {
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/identity_providers/${connectionId}`
   const response = await put<ApiResponse<ClientResponse>>(endpoint, data)
-  if (response.success && response.data) return response.data
-  throw new Error(response.message || 'Failed to update identity provider connection')
+  return unwrap(response, 'update identity provider connection')
 }
 
 /**
@@ -166,11 +140,7 @@ export async function updateClientStatus(clientId: string, data: UpdateClientSta
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/status`
   const response = await put<ApiResponse<ClientResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update client status')
+  return unwrap(response, 'update client status')
 }
 
 /**
@@ -183,11 +153,7 @@ export async function rotateClientSecret(
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/rotate-secret`
   const response = await post<ApiResponse<RotateClientSecretResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to rotate client secret')
+  return unwrap(response, 'rotate client secret')
 }
 
 /**
@@ -197,11 +163,7 @@ export async function fetchClientConfig(clientId: string): Promise<ClientConfig>
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/config`
   const response = await get<ApiResponse<ClientConfig>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch client config')
+  return unwrap(response, 'fetch client config')
 }
 
 /**
@@ -211,11 +173,7 @@ export async function fetchClientUris(clientId: string): Promise<ClientUrisRespo
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/uris`
   const response = await get<ApiResponse<ClientUrisResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch client URIs')
+  return unwrap(response, 'fetch client URIs')
 }
 
 /**
@@ -225,11 +183,7 @@ export async function createClientUri(clientId: string, data: CreateClientUriReq
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/uris`
   const response = await post<ApiResponse<ClientUri>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create client URI')
+  return unwrap(response, 'create client URI')
 }
 
 /**
@@ -239,11 +193,7 @@ export async function updateClientUri(clientId: string, clientUriId: string, dat
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/uris/${clientUriId}`
   const response = await put<ApiResponse<ClientUri>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update client URI')
+  return unwrap(response, 'update client URI')
 }
 
 /**
@@ -252,11 +202,7 @@ export async function updateClientUri(clientId: string, clientUriId: string, dat
 export async function replaceClientUris(clientId: string, data: ReplaceClientUrisRequest): Promise<ClientUrisResponse> {
   const response = await put<ApiResponse<ClientUrisResponse>>(`${API_ENDPOINTS.CLIENT}/${clientId}/uris`, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to save client URIs')
+  return unwrap(response, 'save client URIs')
 }
 
 /**
@@ -266,9 +212,7 @@ export async function deleteClientUri(clientId: string, clientUriId: string): Pr
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/uris/${clientUriId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete client URI')
-  }
+  assertSuccess(response, 'delete client URI')
 }
 
 /**
@@ -279,11 +223,7 @@ export async function fetchClientApis(clientId: string): Promise<ClientApisRespo
     `${API_ENDPOINTS.CLIENT}/${clientId}/apis`
   )
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch client APIs')
+  return unwrap(response, 'fetch client APIs')
 }
 
 /**
@@ -295,9 +235,7 @@ export async function addClientApis(clientId: string, data: AddClientApisRequest
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to add APIs to client')
-  }
+  assertSuccess(response, 'add APIs to client')
 }
 
 /**
@@ -308,9 +246,7 @@ export async function removeClientApi(clientId: string, apiId: string): Promise<
     `${API_ENDPOINTS.CLIENT}/${clientId}/apis/${apiId}`
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to remove API from client')
-  }
+  assertSuccess(response, 'remove API from client')
 }
 
 /**
@@ -326,9 +262,7 @@ export async function addClientApiPermissions(
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to add permissions to client API')
-  }
+  assertSuccess(response, 'add permissions to client API')
 }
 
 /**
@@ -343,9 +277,7 @@ export async function removeClientApiPermission(
     `${API_ENDPOINTS.CLIENT}/${clientId}/apis/${apiId}/permissions/${permissionId}`
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to remove permission from client API')
-  }
+  assertSuccess(response, 'remove permission from client API')
 }
 
 /**
@@ -353,8 +285,7 @@ export async function removeClientApiPermission(
  */
 export async function fetchClientRoles(clientId: string): Promise<Role[]> {
   const response = await get<ApiResponse<Role[]>>(API_ENDPOINTS.CLIENT_ROLES(clientId))
-  if (response.success && response.data) return response.data
-  throw new Error(response.message || 'Failed to fetch client roles')
+  return unwrap(response, 'fetch client roles')
 }
 
 /**
@@ -365,7 +296,7 @@ export async function addClientRole(clientId: string, roleUuid: string): Promise
     API_ENDPOINTS.CLIENT_ROLES(clientId),
     { role_id: roleUuid },
   )
-  if (!response.success) throw new Error(response.message || 'Failed to add client role')
+  assertSuccess(response, 'add client role')
 }
 
 /**
@@ -375,5 +306,5 @@ export async function removeClientRole(clientId: string, roleUuid: string): Prom
   const response = await deleteRequest<ApiResponse<void>>(
     `${API_ENDPOINTS.CLIENT_ROLES(clientId)}/${roleUuid}`,
   )
-  if (!response.success) throw new Error(response.message || 'Failed to remove client role')
+  assertSuccess(response, 'remove client role')
 }

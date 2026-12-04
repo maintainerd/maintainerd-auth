@@ -14,6 +14,7 @@ import type {
   UpdateServiceRequest,
   UpdateServiceStatusRequest
 } from './types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 /**
  * Fetch services with optional filters and pagination
@@ -32,11 +33,7 @@ export async function fetchServices(params?: ServiceQueryParams): Promise<Servic
   const endpoint = `${API_ENDPOINTS.SERVICE}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<ServiceListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch services')
+  return unwrap(response, 'fetch services')
 }
 
 /**
@@ -46,11 +43,7 @@ export async function fetchServiceById(serviceId: string): Promise<ServiceRespon
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
   const response = await get<ApiResponse<ServiceResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch service')
+  return unwrap(response, 'fetch service')
 }
 
 /**
@@ -60,11 +53,7 @@ export async function createService(data: CreateServiceRequest): Promise<Service
   const endpoint = API_ENDPOINTS.SERVICE
   const response = await post<ApiResponse<ServiceResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create service')
+  return unwrap(response, 'create service')
 }
 
 /**
@@ -74,11 +63,7 @@ export async function updateService(serviceId: string, data: UpdateServiceReques
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
   const response = await put<ApiResponse<ServiceResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update service')
+  return unwrap(response, 'update service')
 }
 
 /**
@@ -88,9 +73,7 @@ export async function deleteService(serviceId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete service')
-  }
+  assertSuccess(response, 'delete service')
 }
 
 /**
@@ -100,11 +83,7 @@ export async function updateServiceStatus(serviceId: string, data: UpdateService
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}/status`
   const response = await put<ApiResponse<ServiceResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update service status')
+  return unwrap(response, 'update service status')
 }
 
 /**
@@ -114,9 +93,7 @@ export async function assignPolicyToService(serviceId: string, policyId: string)
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}/policies/${policyId}`
   const response = await post<ApiResponse>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to assign policy to service')
-  }
+  assertSuccess(response, 'assign policy to service')
 }
 
 /**
@@ -126,7 +103,5 @@ export async function removePolicyFromService(serviceId: string, policyId: strin
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}/policies/${policyId}`
   const response = await deleteRequest<ApiResponse>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to remove policy from service')
-  }
+  assertSuccess(response, 'remove policy from service')
 }

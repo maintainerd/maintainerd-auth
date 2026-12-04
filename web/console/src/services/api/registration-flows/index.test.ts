@@ -16,6 +16,9 @@ vi.mock("../client", () => ({
   deleteRequest: deleteMock,
   ApiError: class ApiError extends Error {
     status = 0
+    constructor({ message }: { message: string }) {
+      super(message)
+    }
   },
 }))
 

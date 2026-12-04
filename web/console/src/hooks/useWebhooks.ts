@@ -14,6 +14,8 @@ import {
   fetchWebhookSubscriptions,
   addWebhookSubscription,
   removeWebhookSubscription,
+  fetchDeliveryHistory,
+  replayDelivery,
 } from '@/services/api/webhooks'
 import type {
   WebhookQueryParams,
@@ -166,6 +168,32 @@ export function useRemoveWebhookSubscription() {
       removeWebhookSubscription(webhookId, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: webhookKeys.subscriptions(variables.webhookId) })
+    },
+  })
+}
+
+const deliveriesKey = (webhookId: string) => ['webhook-deliveries', webhookId] as const
+
+/**
+ * Hook to fetch a webhook's recent delivery attempts, refreshed every 15s.
+ */
+export function useWebhookDeliveries(webhookId: string) {
+  return useQuery({
+    queryKey: deliveriesKey(webhookId),
+    queryFn: () => fetchDeliveryHistory(webhookId),
+    refetchInterval: 15_000,
+  })
+}
+
+/**
+ * Hook to replay one delivery (by its event id) of a webhook.
+ */
+export function useReplayWebhookDelivery(webhookId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (uuid: string) => replayDelivery(uuid),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: deliveriesKey(webhookId) })
     },
   })
 }

@@ -13,6 +13,7 @@ import type {
   UpdateEmailTemplateRequest,
   UpdateEmailTemplateStatusRequest,
 } from './types'
+import { unwrap } from '../_lib/unwrap'
 
 /**
  * Transform backend payload to frontend EmailTemplate
@@ -62,17 +63,14 @@ export async function fetchEmailTemplates(
     }>
   >(endpoint)
 
-  if (response.success && response.data) {
-    return {
-      rows: (response.data.rows ?? []).map(transformPayloadToEmailTemplate),
-      total: response.data.total,
-      page: response.data.page,
-      limit: response.data.limit,
-      total_pages: response.data.total_pages,
-    }
+  const result = unwrap(response, 'fetch email templates')
+  return {
+    rows: (result.rows ?? []).map(transformPayloadToEmailTemplate),
+    total: result.total,
+    page: result.page,
+    limit: result.limit,
+    total_pages: result.total_pages,
   }
-
-  throw new Error(response.message || 'Failed to fetch email templates')
 }
 
 /**
@@ -82,11 +80,7 @@ export async function fetchEmailTemplateById(id: string): Promise<EmailTemplate>
   const endpoint = `${API_ENDPOINTS.EMAIL_TEMPLATE}/${id}`
   const response = await get<ApiResponse<EmailTemplatePayload>>(endpoint)
 
-  if (response.success && response.data) {
-    return transformPayloadToEmailTemplate(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to fetch email template')
+  return transformPayloadToEmailTemplate(unwrap(response, 'fetch email template'))
 }
 
 /**
@@ -99,11 +93,7 @@ export async function updateEmailTemplate(
   const endpoint = `${API_ENDPOINTS.EMAIL_TEMPLATE}/${id}`
   const response = await put<ApiResponse<EmailTemplatePayload>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return transformPayloadToEmailTemplate(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to update email template')
+  return transformPayloadToEmailTemplate(unwrap(response, 'update email template'))
 }
 
 /**
@@ -116,9 +106,5 @@ export async function updateEmailTemplateStatus(
   const endpoint = `${API_ENDPOINTS.EMAIL_TEMPLATE}/${id}/status`
   const response = await patch<ApiResponse<EmailTemplatePayload>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return transformPayloadToEmailTemplate(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to update email template status')
+  return transformPayloadToEmailTemplate(unwrap(response, 'update email template status'))
 }

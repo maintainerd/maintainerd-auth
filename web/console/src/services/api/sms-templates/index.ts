@@ -13,6 +13,7 @@ import type {
   UpdateSmsTemplateRequest,
   UpdateSmsTemplateStatusRequest,
 } from './types'
+import { unwrap } from '../_lib/unwrap'
 
 /**
  * Transform backend payload to frontend SmsTemplate
@@ -57,17 +58,14 @@ export async function fetchSmsTemplates(
     total_pages: number
   }>>(endpoint)
 
-  if (response.success && response.data) {
-    return {
-      rows: (response.data.rows ?? []).map(transformPayloadToSmsTemplate),
-      total: response.data.total,
-      page: response.data.page,
-      limit: response.data.limit,
-      total_pages: response.data.total_pages,
-    }
+  const result = unwrap(response, 'fetch SMS templates')
+  return {
+    rows: (result.rows ?? []).map(transformPayloadToSmsTemplate),
+    total: result.total,
+    page: result.page,
+    limit: result.limit,
+    total_pages: result.total_pages,
   }
-
-  throw new Error(response.message || 'Failed to fetch SMS templates')
 }
 
 /**
@@ -77,11 +75,7 @@ export async function fetchSmsTemplateById(id: string): Promise<SmsTemplate> {
   const endpoint = `${API_ENDPOINTS.SMS_TEMPLATE}/${id}`
   const response = await get<ApiResponse<SmsTemplatePayload>>(endpoint)
 
-  if (response.success && response.data) {
-    return transformPayloadToSmsTemplate(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to fetch SMS template')
+  return transformPayloadToSmsTemplate(unwrap(response, 'fetch SMS template'))
 }
 
 /**
@@ -94,11 +88,7 @@ export async function updateSmsTemplate(
   const endpoint = `${API_ENDPOINTS.SMS_TEMPLATE}/${id}`
   const response = await put<ApiResponse<SmsTemplatePayload>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return transformPayloadToSmsTemplate(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to update SMS template')
+  return transformPayloadToSmsTemplate(unwrap(response, 'update SMS template'))
 }
 
 /**
@@ -111,9 +101,5 @@ export async function updateSmsTemplateStatus(
   const endpoint = `${API_ENDPOINTS.SMS_TEMPLATE}/${id}/status`
   const response = await patch<ApiResponse<SmsTemplatePayload>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return transformPayloadToSmsTemplate(response.data)
-  }
-
-  throw new Error(response.message || 'Failed to update SMS template status')
+  return transformPayloadToSmsTemplate(unwrap(response, 'update SMS template status'))
 }

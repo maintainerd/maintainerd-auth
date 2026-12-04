@@ -24,8 +24,7 @@ import {
 import { useNavigate } from "react-router-dom"
 import { useAppSelector } from "@/store/hooks"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"
-import { useQuery } from "@tanstack/react-query"
-import { fetchMFAStatus } from "@/services/api/mfa"
+import { useMfaStatus } from "@/hooks/useMfaStatus"
 import { DetailsContainer } from "@/components/container"
 import { RecentActivityCard } from "./components/RecentActivityCard"
 import { useDashboardSummary } from "@/hooks/useDashboard"
@@ -89,7 +88,7 @@ function NavRow({
 // green confirmation rather than a loud banner, so the "secure" state stays calm
 // and the prompt only shouts when action is actually needed.
 function MfaStatusBanner({ onSetup }: { onSetup: () => void }) {
-  const { data, isLoading, isError } = useQuery({ queryKey: ["mfa", "status"], queryFn: fetchMFAStatus, retry: false })
+  const { data, isLoading, isError } = useMfaStatus()
   if (isLoading || isError || !data) return null
 
   const active = (data.is_totp_enabled ? 1 : 0) + (data.is_sms_available ? 1 : 0) + ((data.webauthn_keys?.length ?? 0) > 0 ? 1 : 0)

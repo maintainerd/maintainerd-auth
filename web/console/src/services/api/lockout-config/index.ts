@@ -4,6 +4,7 @@ import type {
   LockoutConfigPayload,
   LockoutConfigResponse,
 } from './types'
+import { assertSuccess } from '../_lib/unwrap'
 
 const API_ENDPOINTS = {
   LOCKOUT_CONFIG: '/security-settings/lockout',
@@ -12,9 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchLockoutConfig(): Promise<LockoutConfig> {
   const response = await get<LockoutConfigResponse>(API_ENDPOINTS.LOCKOUT_CONFIG)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to fetch lockout config')
-  }
+  assertSuccess(response, 'fetch lockout config')
 
   return response.data
 }
@@ -27,9 +26,7 @@ export async function updateLockoutConfig(
     data
   )
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to update lockout config')
-  }
+  assertSuccess(response, 'update lockout config')
 
   return response.data
 }

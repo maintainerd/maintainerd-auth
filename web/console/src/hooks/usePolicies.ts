@@ -4,7 +4,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { fetchPolicies, fetchPolicyById, createPolicy, updatePolicy, deletePolicy, updatePolicyStatus, fetchPolicyHistory } from '@/services/api/policies'
+import { fetchPolicies, fetchPolicyById, createPolicy, updatePolicy, deletePolicy, updatePolicyStatus, fetchPolicyHistory, fetchPolicyHistoryVersion } from '@/services/api/policies'
 import type {
   PolicyQueryParams,
   CreatePolicyRequest,
@@ -122,6 +122,18 @@ export function usePolicyHistory(policyId: string) {
     queryKey: policyKeys.history(policyId),
     queryFn: () => fetchPolicyHistory(policyId),
     enabled: !!policyId,
+  })
+}
+
+/**
+ * Hook to fetch one version of a policy, with its document (the history list
+ * carries metadata only). Idle until a version is picked.
+ */
+export function usePolicyHistoryVersion(policyId: string, versionNumber: number | undefined) {
+  return useQuery({
+    queryKey: ['policies', policyId, 'history', versionNumber],
+    queryFn: () => fetchPolicyHistoryVersion(policyId, versionNumber!),
+    enabled: versionNumber !== undefined,
   })
 }
 

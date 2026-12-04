@@ -14,6 +14,7 @@ import type {
   UpdateApiRequest,
   UpdateApiStatusRequest
 } from './types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 /**
  * Fetch APIs with optional filters and pagination
@@ -32,11 +33,7 @@ export async function fetchApis(params?: ApiQueryParams): Promise<ApiListRespons
   const endpoint = `${API_ENDPOINTS.API}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<ApiListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch APIs')
+  return unwrap(response, 'fetch APIs')
 }
 
 /**
@@ -46,11 +43,7 @@ export async function fetchApiById(apiId: string): Promise<Api> {
   const endpoint = `${API_ENDPOINTS.API}/${apiId}`
   const response = await get<ApiResponse<Api>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch API')
+  return unwrap(response, 'fetch API')
 }
 
 /**
@@ -60,11 +53,7 @@ export async function createApi(data: CreateApiRequest): Promise<Api> {
   const endpoint = API_ENDPOINTS.API
   const response = await post<ApiResponse<Api>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create API')
+  return unwrap(response, 'create API')
 }
 
 /**
@@ -74,11 +63,7 @@ export async function updateApi(apiId: string, data: UpdateApiRequest): Promise<
   const endpoint = `${API_ENDPOINTS.API}/${apiId}`
   const response = await put<ApiResponse<Api>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update API')
+  return unwrap(response, 'update API')
 }
 
 /**
@@ -88,9 +73,7 @@ export async function deleteApi(apiId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.API}/${apiId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete API')
-  }
+  assertSuccess(response, 'delete API')
 }
 
 /**
@@ -100,9 +83,5 @@ export async function updateApiStatus(apiId: string, data: UpdateApiStatusReques
   const endpoint = `${API_ENDPOINTS.API}/${apiId}/status`
   const response = await put<ApiResponse<Api>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update API status')
+  return unwrap(response, 'update API status')
 }

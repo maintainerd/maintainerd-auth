@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom"
-import { MembersSettings } from "@/pages/settings/components/MembersSettings"
+import { MembersSettings } from "@/pages/tenants/details/members/MembersSettings"
 
 interface TenantMembersProps {
   isSystemTenant?: boolean

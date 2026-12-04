@@ -19,8 +19,8 @@ import { FormEmailField, FormUrlField, FormSwitchSubContainer } from "@/componen
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
-import { fetchEmailConfig, updateEmailConfig, type EmailConfigUpdate } from "@/services/api/notifier"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import type { EmailConfigUpdate } from "@/services/api/notifier"
+import { useEmailConfig, useUpdateEmailConfig } from "@/hooks/useNotifier"
 
 // maintainerd delivers email over SMTP only. Every provider (Amazon SES, Mailgun,
 // SendGrid, Postmark, Gmail, …) is reached through its SMTP relay, so a single
@@ -60,14 +60,9 @@ type FormData = yup.InferType<typeof schema>
 export default function EmailConfigPage() {
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
-  const queryClient = useQueryClient()
   const backTo = `/messaging?tab=email`
 
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["email-config"],
-    queryFn: fetchEmailConfig,
-    retry: false,
-  })
+  const { data, isLoading, isError, error } = useEmailConfig()
 
   const {
     register,
@@ -102,9 +97,7 @@ export default function EmailConfigPage() {
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
 
-  const mutation = useMutation({
-    mutationFn: updateEmailConfig,
-  })
+  const mutation = useUpdateEmailConfig()
 
   const onSubmit: SubmitHandler<FormData> = async (formData) => {
     const payload: EmailConfigUpdate = {
@@ -123,7 +116,6 @@ export default function EmailConfigPage() {
     try {
       await mutation.mutateAsync(payload)
       showSuccess("Email delivery settings saved")
-      queryClient.invalidateQueries({ queryKey: ["email-config"] })
       navigate(backTo)
     } catch (e) {
       showError(e)

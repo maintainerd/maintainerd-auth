@@ -16,6 +16,7 @@ import type {
   RolePermissionsListResponse,
   AddRolePermissionsRequest
 } from './types'
+import { unwrap, assertSuccess } from '../_lib/unwrap'
 
 /**
  * Fetch Roles with optional filters and pagination
@@ -34,11 +35,7 @@ export async function fetchRoles(params?: RoleQueryParams): Promise<RoleListResp
   const endpoint = `${API_ENDPOINTS.ROLE}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<RoleListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch Roles')
+  return unwrap(response, 'fetch Roles')
 }
 
 /**
@@ -48,11 +45,7 @@ export async function fetchRoleById(roleId: string): Promise<RoleResponse> {
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
   const response = await get<ApiResponse<RoleResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch Role')
+  return unwrap(response, 'fetch Role')
 }
 
 /**
@@ -61,11 +54,7 @@ export async function fetchRoleById(roleId: string): Promise<RoleResponse> {
 export async function createRole(data: CreateRoleRequest): Promise<RoleResponse> {
   const response = await post<ApiResponse<RoleResponse>>(API_ENDPOINTS.ROLE, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to create Role')
+  return unwrap(response, 'create Role')
 }
 
 /**
@@ -78,11 +67,7 @@ export async function updateRole(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
   const response = await put<ApiResponse<RoleResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update Role')
+  return unwrap(response, 'update Role')
 }
 
 /**
@@ -92,9 +77,7 @@ export async function deleteRole(roleId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete Role')
-  }
+  assertSuccess(response, 'delete Role')
 }
 
 /**
@@ -107,11 +90,7 @@ export async function updateRoleStatus(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}/status`
   const response = await put<ApiResponse<RoleResponse>>(endpoint, data)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to update Role status')
+  return unwrap(response, 'update Role status')
 }
 
 /**
@@ -140,11 +119,7 @@ export async function fetchRolePermissions(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}/permissions${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<RolePermissionsListResponse>>(endpoint)
 
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(response.message || 'Failed to fetch role permissions')
+  return unwrap(response, 'fetch role permissions')
 }
 
 /**
@@ -157,9 +132,7 @@ export async function addRolePermissions(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}/permissions`
   const response = await post<ApiResponse<void>>(endpoint, data)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to add permissions to role')
-  }
+  assertSuccess(response, 'add permissions to role')
 }
 
 /**
@@ -172,7 +145,5 @@ export async function removeRolePermission(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}/permissions/${permissionId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to remove permission from role')
-  }
+  assertSuccess(response, 'remove permission from role')
 }

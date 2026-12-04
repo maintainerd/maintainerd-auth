@@ -11,7 +11,7 @@ import {
 import { useCan } from "@/hooks/useAccess"
 import { useTenant } from "@/hooks/useTenant"
 import { TenantUrls } from "@/pages/tenants/details/components/TenantUrls"
-import { MembersSettings } from "@/pages/settings/components/MembersSettings"
+import { MembersSettings } from "@/pages/tenants/details/members/MembersSettings"
 
 const SETTINGS_TABS = [
   {

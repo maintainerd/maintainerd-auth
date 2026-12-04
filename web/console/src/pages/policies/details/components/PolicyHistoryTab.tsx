@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
 import { History, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
@@ -10,8 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { usePolicyHistory } from "@/hooks/usePolicies"
-import { fetchPolicyHistoryVersion } from "@/services/api/policies"
+import { usePolicyHistory, usePolicyHistoryVersion } from "@/hooks/usePolicies"
 import { safeFormat } from "@/lib/formatDate"
 import type { PolicyVersionHistory } from "@/services/api/policies/types"
 
@@ -32,11 +30,7 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
     data: version,
     isLoading: isVersionLoading,
     isError: isVersionError,
-  } = useQuery({
-    queryKey: ["policies", policyId, "history", selected?.version_number],
-    queryFn: () => fetchPolicyHistoryVersion(policyId, selected!.version_number),
-    enabled: !!selected,
-  })
+  } = usePolicyHistoryVersion(policyId, selected?.version_number)
 
   return (
     <>

@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"testing"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -28,11 +29,11 @@ type emailChangeOTPRepo struct {
 	markUsed bool
 }
 
-func (r *emailChangeOTPRepo) FindValidByUserAndChannel(int64, string) (*notifier.UserOTP, error) {
+func (r *emailChangeOTPRepo) FindValidByUserAndChannel(context.Context, int64, string) (*notifier.UserOTP, error) {
 	return r.record, nil
 }
 
-func (r *emailChangeOTPRepo) MarkUsed(int64) error {
+func (r *emailChangeOTPRepo) MarkUsed(context.Context, int64) error {
 	r.markUsed = true
 	return nil
 }

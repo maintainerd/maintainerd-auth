@@ -1,6 +1,7 @@
 package notifier
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ func TestUserOTPRepository_DeleteExpired_DeletesInBatches(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 4))
 	mock.ExpectCommit()
 
-	n, err := NewUserOTPRepository(db).DeleteExpired(time.Now())
+	n, err := NewUserOTPRepository(db).DeleteExpired(context.Background(), time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, int64(4), n)
 	assert.NoError(t, mock.ExpectationsWereMet())

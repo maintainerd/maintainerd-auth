@@ -1,6 +1,7 @@
 package notifier
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -12,7 +13,7 @@ import (
 type EmailConfigRepository interface {
 	BaseRepositoryMethods[EmailConfig]
 	WithTx(tx *gorm.DB) EmailConfigRepository
-	FindByTenantID(tenantID int64) (*EmailConfig, error)
+	FindByTenantID(ctx context.Context, tenantID int64) (*EmailConfig, error)
 }
 
 type emailConfigRepository struct {
@@ -36,9 +37,9 @@ func (r *emailConfigRepository) WithTx(tx *gorm.DB) EmailConfigRepository {
 
 // FindByTenantID retrieves the single email_config record for a tenant.
 // Returns nil, nil when no record exists.
-func (r *emailConfigRepository) FindByTenantID(tenantID int64) (*EmailConfig, error) {
+func (r *emailConfigRepository) FindByTenantID(ctx context.Context, tenantID int64) (*EmailConfig, error) {
 	var config EmailConfig
-	err := r.DB().Scopes(database.TenantScope(tenantID)).First(&config).Error
+	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).First(&config).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

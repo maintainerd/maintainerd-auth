@@ -80,11 +80,11 @@ func toEmailConfigServiceDataResult(ec *EmailConfig) *EmailConfigServiceDataResu
 // Get retrieves the email config for a tenant, returning not-found if none
 // exists.
 func (s *emailConfigService) Get(ctx context.Context, tenantID int64) (*EmailConfigServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "emailConfig.get")
+	ctx, span := tracer.Start(ctx, "emailConfig.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	config, err := s.emailConfigRepo.FindByTenantID(tenantID)
+	config, err := s.emailConfigRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get email config failed")
@@ -104,11 +104,11 @@ func (s *emailConfigService) Get(ctx context.Context, tenantID int64) (*EmailCon
 // GetStatus reports whether email delivery is configured well enough to send:
 // a record exists, is active, has a sender address, and has the SMTP host.
 func (s *emailConfigService) GetStatus(ctx context.Context, tenantID int64) (*ConfigStatusResult, error) {
-	_, span := tracer.Start(ctx, "emailConfig.getStatus")
+	ctx, span := tracer.Start(ctx, "emailConfig.getStatus")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	config, err := s.emailConfigRepo.FindByTenantID(tenantID)
+	config, err := s.emailConfigRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -136,7 +136,7 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	config, err := s.emailConfigRepo.FindByTenantID(tenantID)
+	config, err := s.emailConfigRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find email config for update failed")

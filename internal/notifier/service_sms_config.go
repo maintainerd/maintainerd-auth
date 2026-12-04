@@ -61,11 +61,11 @@ func toSMSConfigServiceDataResult(sc *SMSConfig) *SMSConfigServiceDataResult {
 // Get retrieves the SMS config for a tenant, returning not-found if none
 // exists.
 func (s *smsConfigService) Get(ctx context.Context, tenantID int64) (*SMSConfigServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "smsConfig.get")
+	ctx, span := tracer.Start(ctx, "smsConfig.get")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	config, err := s.smsConfigRepo.FindByTenantID(tenantID)
+	config, err := s.smsConfigRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get sms config failed")
@@ -86,11 +86,11 @@ func (s *smsConfigService) Get(ctx context.Context, tenantID int64) (*SMSConfigS
 // a record exists, is active, has a provider, a sender (from number or sender
 // id), and credentials.
 func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*ConfigStatusResult, error) {
-	_, span := tracer.Start(ctx, "smsConfig.getStatus")
+	ctx, span := tracer.Start(ctx, "smsConfig.getStatus")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	config, err := s.smsConfigRepo.FindByTenantID(tenantID)
+	config, err := s.smsConfigRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, err
@@ -118,7 +118,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	config, err := s.smsConfigRepo.FindByTenantID(tenantID)
+	config, err := s.smsConfigRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find sms config for update failed")

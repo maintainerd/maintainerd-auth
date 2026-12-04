@@ -61,7 +61,7 @@ type mockEmailConfigRepo struct {
 }
 
 func (m *mockEmailConfigRepo) WithTx(_ *gorm.DB) EmailConfigRepository { return m }
-func (m *mockEmailConfigRepo) FindByTenantID(tenantID int64) (*EmailConfig, error) {
+func (m *mockEmailConfigRepo) FindByTenantID(_ context.Context, tenantID int64) (*EmailConfig, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
 	}
@@ -100,7 +100,7 @@ type mockSMSConfigRepo struct {
 }
 
 func (m *mockSMSConfigRepo) WithTx(_ *gorm.DB) SMSConfigRepository { return m }
-func (m *mockSMSConfigRepo) FindByTenantID(tenantID int64) (*SMSConfig, error) {
+func (m *mockSMSConfigRepo) FindByTenantID(_ context.Context, tenantID int64) (*SMSConfig, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
 	}

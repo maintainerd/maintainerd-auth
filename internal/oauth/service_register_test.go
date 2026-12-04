@@ -707,6 +707,7 @@ func TestRegister_ClientIsUsableByHostedLogin(t *testing.T) {
 			require.NotNil(t, created.Domain)
 			assert.Equal(t, tc.domain, *created.Domain)
 			assert.True(t, created.RequireConsent)
+			assert.Equal(t, "dcr", created.RegisteredVia, "operators can tell self-registered clients apart (UIX-021)")
 			assert.NoError(t, mock.ExpectationsWereMet(), "the built-in identity provider is connected")
 		})
 	}

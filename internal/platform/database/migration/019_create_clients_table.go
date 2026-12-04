@@ -63,6 +63,11 @@ CREATE TABLE IF NOT EXISTS clients (
     -- DPoP (RFC 9449): require tokens bound to client key pair
     dpop_required                       BOOLEAN NOT NULL DEFAULT FALSE,
 
+    -- How the client was created: by an operator, or by RFC 7591 dynamic
+    -- registration (DCR clients are reviewed separately, UIX-021).
+    registered_via                      VARCHAR(16) NOT NULL DEFAULT 'console'
+        CHECK (registered_via IN ('console', 'dcr')),
+
     -- OAuth 2.0 core
     token_endpoint_auth_method   VARCHAR(30) NOT NULL DEFAULT 'client_secret_basic',
     grant_types                  TEXT[]      NOT NULL DEFAULT '{authorization_code}',

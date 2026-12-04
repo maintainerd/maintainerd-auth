@@ -4,7 +4,7 @@ import { AppWindow, Monitor, Smartphone, Globe, Cog, type LucideIcon } from "luc
 import { formatDistanceToNow } from "date-fns"
 import { ClientActions } from "./ClientActions"
 import { DataTableColumnHeader } from "@/components/data-table"
-import { SystemBadge } from "@/components/badges"
+import { DcrBadge, SystemBadge } from "@/components/badges"
 import { StatusBadge } from "@/components/details/StatusBadge"
 import type { Client, ClientType } from "@/services/api/clients/types"
 
@@ -45,6 +45,7 @@ export const clientColumns: ColumnDef<Client>[] = [
             <div className="flex items-center gap-2">
               <span className="font-medium truncate">{client.display_name}</span>
               <SystemBadge isSystem={client.is_system} />
+              <DcrBadge registeredVia={client.registered_via} />
             </div>
             <span className="text-sm text-muted-foreground truncate">{client.name}</span>
           </div>

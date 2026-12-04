@@ -89,6 +89,8 @@ type ClientResponseDTO struct {
 	FrontchannelLogoutURI            *string `json:"frontchannel_logout_uri,omitempty"`
 	BackchannelLogoutSessionRequired bool    `json:"backchannel_logout_session_required"`
 	DPoPRequired                     bool    `json:"dpop_required"`
+	// RegisteredVia is "console" or "dcr" (RFC 7591 dynamic registration).
+	RegisteredVia string `json:"registered_via"`
 
 	// OAuth metadata as ENFORCED by the runtime. These live in real columns; the
 	// config blob is only mirrored into them on write, so reading the blob shows

@@ -106,6 +106,10 @@ type Client struct {
 	// DPoP (RFC 9449): require tokens bound to client key pair
 	DPoPRequired bool `gorm:"column:dpop_required;not null;default:false"`
 
+	// RegisteredVia is "console" (an operator) or "dcr" (RFC 7591 dynamic
+	// registration). Set by the database default and the DCR path only.
+	RegisteredVia string `gorm:"column:registered_via;->"`
+
 	// OAuth 2.0 core
 	TokenEndpointAuthMethod string         `gorm:"column:token_endpoint_auth_method;default:'client_secret_basic'"`
 	GrantTypes              pq.StringArray `gorm:"column:grant_types;type:text[];default:'{authorization_code}'"`

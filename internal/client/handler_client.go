@@ -1114,6 +1114,7 @@ func toClientResponseDTO(r ClientServiceDataResult) ClientResponseDTO {
 		FrontchannelLogoutURI:            r.FrontchannelLogoutURI,
 		BackchannelLogoutSessionRequired: r.BackchannelLogoutSessionRequired,
 		DPoPRequired:                     r.DPoPRequired,
+		RegisteredVia:                    r.RegisteredVia,
 		TokenEndpointAuthMethod:          r.TokenEndpointAuthMethod,
 		GrantTypes:                       r.GrantTypes,
 		ResponseTypes:                    r.ResponseTypes,

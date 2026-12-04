@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSelectField, FormCheckboxField, FormSubmitButton } from '@/components/form'
+import { FormInputField, FormSelectField, FormCheckboxField, FormSubmitButton, applyServerErrors } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useMfaConfig, useUpdateMfaConfig } from '@/hooks/useMfaConfig'
 import { useToast } from '@/hooks/useToast'
@@ -53,7 +53,7 @@ const mfaConfigSchema = yup.object({
 
 type MfaConfigFormData = yup.InferType<typeof mfaConfigSchema>
 
-const BACKEND_FIELD_MAP: Record<string, string> = {
+const BACKEND_FIELD_MAP: Record<string, keyof MfaConfigFormData> = {
   mode: 'mode',
   allowed_methods: 'allowed_methods',
   preferred_method: 'preferred_method',
@@ -152,39 +152,21 @@ export default function MfaConfigPage() {
       showSuccess('MFA configuration saved successfully')
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField as never, { type: 'server', message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, string]> = [
-          ['require_mfa_for_sensitive_actions', 'require_mfa_for_sensitive_actions'],
-          ['step_up_ttl', 'step_up_ttl_minutes'],
-          ['trusted_device_period', 'trusted_device_period_days'],
-          ['recovery_codes_count', 'recovery_codes_count'],
-          ['grace_period', 'grace_period_days'],
-          ['totp_period', 'totp_period_seconds'],
-          ['totp_digits', 'totp_digits'],
-          ['totp_issuer', 'totp_issuer'],
-          ['preferred_method', 'preferred_method'],
-          ['allow_email_otp', 'allow_email_otp'],
-          ['allow_sms', 'allow_sms'],
-          ['allowed_methods', 'allowed_methods'],
-          ['mode', 'mode'],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1] as never, { type: 'server', message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ['require_mfa_for_sensitive_actions', 'require_mfa_for_sensitive_actions'],
+        ['step_up_ttl', 'step_up_ttl_minutes'],
+        ['trusted_device_period', 'trusted_device_period_days'],
+        ['recovery_codes_count', 'recovery_codes_count'],
+        ['grace_period', 'grace_period_days'],
+        ['totp_period', 'totp_period_seconds'],
+        ['totp_digits', 'totp_digits'],
+        ['totp_issuer', 'totp_issuer'],
+        ['preferred_method', 'preferred_method'],
+        ['allow_email_otp', 'allow_email_otp'],
+        ['allow_sms', 'allow_sms'],
+        ['allowed_methods', 'allowed_methods'],
+        ['mode', 'mode'],
+      ])
       showError(error)
     }
   }

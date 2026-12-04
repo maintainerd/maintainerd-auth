@@ -14,7 +14,8 @@ import {
   FormSelectField,
   FormTextareaField,
   FormSubmitButton,
-  type SelectOption
+  type SelectOption,
+  applyServerErrors,
 } from "@/components/form"
 import { TemplateParametersCard } from "@/pages/branding/components/TemplateParametersCard"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -113,31 +114,13 @@ export default function EmailTemplateForm() {
       showSuccess("Email template updated successfully")
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField, { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, keyof EmailTemplateFormData]> = [
-          ["subject", "subject"],
-          ["body_html", "body_html"],
-          ["body_plain", "body_plain"],
-          ["status", "status"],
-          ["name", "name"],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1], { type: "server", message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ["subject", "subject"],
+        ["body_html", "body_html"],
+        ["body_plain", "body_plain"],
+        ["status", "status"],
+        ["name", "name"],
+      ])
       showError(error)
     }
   }

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSelectField, FormSubmitButton } from '@/components/form'
+import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors, hintsFromFieldMap } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { ConfirmationDialog } from '@/components/dialog'
@@ -149,27 +149,9 @@ export default function PasswordPoliciesFormPage() {
       showSuccess('Password policy saved successfully')
       navigate(backTo)
     } catch (error) {
-      // Pin the message to the offending field where the backend named one.
-      const parsed = parseError(error)
-      const fieldErrors = parsed.fieldErrors ?? {}
-      let mapped = false
-      for (const [backendField, formField] of Object.entries(BACKEND_FIELD_MAP)) {
-        const message = fieldErrors[backendField]
-        if (message) {
-          setError(formField, { message })
-          mapped = true
-        }
-      }
-      if (!mapped && parsed.message) {
-        // Fall back to a keyword match: the API also returns bare validation strings
-        // that name the field inline rather than as a structured key.
-        for (const [backendField, formField] of Object.entries(BACKEND_FIELD_MAP)) {
-          if (parsed.message.includes(backendField)) {
-            setError(formField, { message: parsed.message })
-            break
-          }
-        }
-      }
+      // Pin the message to the offending field where the backend named one; the
+      // API also returns bare validation strings that name the field inline.
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, hintsFromFieldMap(BACKEND_FIELD_MAP))
       showError(error)
     }
   }

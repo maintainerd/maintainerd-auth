@@ -14,6 +14,7 @@ import {
   FormSelectField,
   FormSubmitButton,
   type SelectOption,
+  applyServerErrors,
 } from "@/components/form"
 import { FormSlugField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -159,25 +160,7 @@ export default function TenantAddOrUpdateForm() {
 
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField, { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const hit = SERVER_ERROR_FIELD_HINTS.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          const [, field, override] = hit
-          setError(field, { type: "server", message: override ?? parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, SERVER_ERROR_FIELD_HINTS)
       showError(error)
     }
   }

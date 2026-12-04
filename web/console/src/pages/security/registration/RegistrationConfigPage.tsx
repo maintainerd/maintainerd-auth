@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormTextareaField, FormSubmitButton } from '@/components/form'
+import { FormInputField, FormTextareaField, FormSubmitButton, applyServerErrors } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useRegistrationConfig, useUpdateRegistrationConfig } from '@/hooks/useRegistrationConfig'
 import { useToast } from '@/hooks/useToast'
@@ -15,7 +15,7 @@ import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { registrationConfigSchema, type RegistrationConfigFormData } from '@/lib/validations'
 
-const BACKEND_FIELD_MAP: Record<string, string> = {
+const BACKEND_FIELD_MAP: Record<string, keyof RegistrationConfigFormData> = {
   self_registration_enabled: 'self_registration_enabled',
   require_email_verification: 'require_email_verification',
   require_phone_verification: 'require_phone_verification',
@@ -87,35 +87,17 @@ export default function RegistrationConfigPage() {
       showSuccess('Registration configuration saved successfully')
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField as never, { type: 'server', message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, string]> = [
-          ['registration_rate_limit_per_ip_per_hour', 'registration_rate_limit_per_ip_per_hour'],
-          ['verification_token_ttl_hours', 'verification_token_ttl_hours'],
-          ['self_registration_enabled', 'self_registration_enabled'],
-          ['require_phone_verification', 'require_phone_verification'],
-          ['require_email_verification', 'require_email_verification'],
-          ['auto_confirm_enabled', 'auto_confirm_enabled'],
-          ['captcha_on_signup', 'captcha_on_signup'],
-          ['blocked_email_domains', 'blocked_email_domains'],
-          ['allowed_email_domains', 'allowed_email_domains'],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1] as never, { type: 'server', message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ['registration_rate_limit_per_ip_per_hour', 'registration_rate_limit_per_ip_per_hour'],
+        ['verification_token_ttl_hours', 'verification_token_ttl_hours'],
+        ['self_registration_enabled', 'self_registration_enabled'],
+        ['require_phone_verification', 'require_phone_verification'],
+        ['require_email_verification', 'require_email_verification'],
+        ['auto_confirm_enabled', 'auto_confirm_enabled'],
+        ['captcha_on_signup', 'captcha_on_signup'],
+        ['blocked_email_domains', 'blocked_email_domains'],
+        ['allowed_email_domains', 'allowed_email_domains'],
+      ])
       showError(error)
     }
   }

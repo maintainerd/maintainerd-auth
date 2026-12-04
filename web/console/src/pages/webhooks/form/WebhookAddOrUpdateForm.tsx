@@ -16,6 +16,7 @@ import {
   FormSwitchField,
   FormSubmitButton,
   type SelectOption,
+  applyServerErrors,
 } from "@/components/form"
 import { FormUrlField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -152,32 +153,14 @@ export default function WebhookAddOrUpdateForm() {
         navigate(backTo)
       }
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField, { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, keyof WebhookFormData]> = [
-          ["timeout", "timeoutSeconds"],
-          ["retry", "maxRetries"],
-          ["subscribe", "subscribeAll"],
-          ["description", "description"],
-          ["status", "status"],
-          ["url", "url"],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1], { type: "server", message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ["timeout", "timeoutSeconds"],
+        ["retry", "maxRetries"],
+        ["subscribe", "subscribeAll"],
+        ["description", "description"],
+        ["status", "status"],
+        ["url", "url"],
+      ])
       showError(error, "Failed to save webhook")
     }
   }

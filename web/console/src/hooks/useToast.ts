@@ -18,6 +18,17 @@ export interface ParsedError {
   isValidationError: boolean
 }
 
+/** "redirect_uris: must not be blank" → "Redirect uris must not be blank". */
+export function describeFieldErrors(details: object): string {
+  return Object.entries(details)
+    .map(([field, message]) => {
+      const label = field.replace(/[_.]+/g, ' ').trim()
+      const text = message && typeof message === 'object' ? Object.values(message).join(', ') : String(message)
+      return `${label.charAt(0).toUpperCase()}${label.slice(1)} ${text}`
+    })
+    .join('; ')
+}
+
 export function useToast(options: UseToastOptions = {}) {
   const {
     defaultErrorDescription = "An unexpected error occurred"
@@ -45,11 +56,9 @@ export function useToast(options: UseToastOptions = {}) {
             // Simple string details
             errorMessage = `${apiErrorMessage}: ${details}`
           } else if (typeof details === 'object' && details !== null) {
-            // Object with field-specific errors
-            const fieldErrors = Object.entries(details)
-              .map(([field, message]) => `${field}: ${message}`)
-              .join(', ')
-            errorMessage = `${apiErrorMessage} - ${fieldErrors}`
+            // Field errors, labelled for a person rather than by backend key
+            // (UIX-004); forms also place them on the fields.
+            errorMessage = `${apiErrorMessage}: ${describeFieldErrors(details)}`
           }
         } else {
           errorMessage = apiErrorMessage

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSelectField, FormCheckboxField, FormSubmitButton } from '@/components/form'
+import { FormInputField, FormSelectField, FormCheckboxField, FormSubmitButton, applyServerErrors } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useTokenConfig, useUpdateTokenConfig } from '@/hooks/useTokenConfig'
 import { useToast } from '@/hooks/useToast'
@@ -15,7 +15,7 @@ import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { tokenConfigSchema, type TokenConfigFormData } from '@/lib/validations'
 
-const BACKEND_FIELD_MAP: Record<string, string> = {
+const BACKEND_FIELD_MAP: Record<string, keyof TokenConfigFormData> = {
   clock_skew_leeway_seconds: 'clock_skew_leeway_seconds',
   signing_algorithm: 'signing_algorithm',
   require_pkce: 'require_pkce',
@@ -92,31 +92,13 @@ export default function TokenConfigPage() {
       showSuccess('Token configuration saved successfully')
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField as never, { type: 'server', message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, string]> = [
-          ['additional_access_token_claims', 'additional_access_token_claims'],
-          ['additional_id_token_claims', 'additional_id_token_claims'],
-          ['clock_skew_leeway_seconds', 'clock_skew_leeway_seconds'],
-          ['signing_algorithm', 'signing_algorithm'],
-          ['require_pkce', 'require_pkce'],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1] as never, { type: 'server', message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ['additional_access_token_claims', 'additional_access_token_claims'],
+        ['additional_id_token_claims', 'additional_id_token_claims'],
+        ['clock_skew_leeway_seconds', 'clock_skew_leeway_seconds'],
+        ['signing_algorithm', 'signing_algorithm'],
+        ['require_pkce', 'require_pkce'],
+      ])
       showError(error)
     }
   }

@@ -14,7 +14,8 @@ import {
   FormSelectField,
   FormSubmitButton,
   FormSwitchField,
-  type SelectOption
+  type SelectOption,
+  applyServerErrors,
 } from "@/components/form"
 import { FormSlugField, FormSearchableSelectField, type SearchableSelectOption } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -173,33 +174,15 @@ export default function ApiAddOrUpdateForm() {
       // Route backend errors onto the offending field where we can: structured
       // field errors first, otherwise keyword-match the message. Anything
       // unmapped still shows via the toast.
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField, { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        // Most specific first, so "display name" doesn't land on "name".
-        const keywordOrder: Array<[string, keyof ApiFormData]> = [
-          ["display name", "displayName"],
-          ["display_name", "displayName"],
-          ["description", "description"],
-          ["service", "serviceId"],
-          ["status", "status"],
-          ["name", "name"],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1], { type: "server", message: parsed.message })
-        }
-      }
+      // Most specific first, so "display name" doesn't land on "name".
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ["display name", "displayName"],
+        ["display_name", "displayName"],
+        ["description", "description"],
+        ["service", "serviceId"],
+        ["status", "status"],
+        ["name", "name"],
+      ])
       showError(error)
     }
   }

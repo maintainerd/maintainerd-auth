@@ -12,7 +12,9 @@ import {
   FormTextareaField,
   FormSelectField,
   FormSubmitButton,
-  type SelectOption
+  type SelectOption,
+  applyServerErrors,
+  hintsFromFieldMap,
 } from "@/components/form"
 import { FormSlugField } from "@/components/inputs"
 import { roleSchema, type RoleFormData } from "@/lib/validations"
@@ -80,24 +82,8 @@ export default function RoleAddOrUpdateForm() {
       }
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      const known = ["name", "description", "status"] as const
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          if ((known as readonly string[]).includes(field)) {
-            setError(field as (typeof known)[number], { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const field = known.find((f) => lower.includes(f))
-        if (field) {
-          setError(field, { type: "server", message: parsed.message })
-        }
-      }
+      const fields = { name: "name", description: "description", status: "status" } as const
+      applyServerErrors(parseError(error), setError, fields, hintsFromFieldMap(fields))
       showError(error)
     }
   }

@@ -43,7 +43,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
-import { FormCheckboxField, FormInputField, FormSelectField, FormSubmitButton, FormTextareaField } from "@/components/form"
+import { FormCheckboxField, FormInputField, FormSelectField, FormSubmitButton, FormTextareaField, applyServerErrors } from "@/components/form"
 import { FormFileUploadField, FormUrlField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
 import { cn } from "@/lib/utils"
@@ -661,42 +661,24 @@ export default function BrandingForm() {
       }
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField, { type: "server", message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, keyof BrandingFormData]> = [
-          ["logo url", "logo_url"],
-          ["logo_url", "logo_url"],
-          ["favicon url", "favicon_url"],
-          ["favicon_url", "favicon_url"],
-          ["support url", "support_url"],
-          ["support_url", "support_url"],
-          ["privacy policy", "privacy_policy_url"],
-          ["privacy_policy_url", "privacy_policy_url"],
-          ["terms of service", "terms_of_service_url"],
-          ["terms_of_service_url", "terms_of_service_url"],
-          ["company name", "company_name"],
-          ["company_name", "company_name"],
-          ["logo label", "logo_label"],
-          ["logo_label", "logo_label"],
-          ["layout", "layout"],
-          ["name", "name"],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1], { type: "server", message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ["logo url", "logo_url"],
+        ["logo_url", "logo_url"],
+        ["favicon url", "favicon_url"],
+        ["favicon_url", "favicon_url"],
+        ["support url", "support_url"],
+        ["support_url", "support_url"],
+        ["privacy policy", "privacy_policy_url"],
+        ["privacy_policy_url", "privacy_policy_url"],
+        ["terms of service", "terms_of_service_url"],
+        ["terms_of_service_url", "terms_of_service_url"],
+        ["company name", "company_name"],
+        ["company_name", "company_name"],
+        ["logo label", "logo_label"],
+        ["logo_label", "logo_label"],
+        ["layout", "layout"],
+        ["name", "name"],
+      ])
       showError(error)
     }
   }

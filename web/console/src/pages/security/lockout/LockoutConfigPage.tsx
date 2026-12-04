@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
-import { FormInputField, FormSubmitButton } from '@/components/form'
+import { FormInputField, FormSubmitButton, applyServerErrors } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
 import { useLockoutConfig, useUpdateLockoutConfig } from '@/hooks/useLockoutConfig'
 import { useToast } from '@/hooks/useToast'
@@ -15,7 +15,7 @@ import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { lockoutConfigSchema, type LockoutConfigFormData } from '@/lib/validations'
 
-const BACKEND_FIELD_MAP: Record<string, string> = {
+const BACKEND_FIELD_MAP: Record<string, keyof LockoutConfigFormData> = {
   enabled: 'enabled',
   max_failed_attempts: 'max_failed_attempts',
   lockout_duration_minutes: 'lockout_duration_minutes',
@@ -84,36 +84,18 @@ export default function LockoutConfigPage() {
       showSuccess('Lockout configuration saved successfully')
       navigate(backTo)
     } catch (error) {
-      const parsed = parseError(error)
-      let mappedToField = false
-      if (parsed.fieldErrors) {
-        for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-          const formField = BACKEND_FIELD_MAP[field]
-          if (formField) {
-            setError(formField as never, { type: 'server', message })
-            mappedToField = true
-          }
-        }
-      }
-      if (!mappedToField) {
-        const lower = parsed.message.toLowerCase()
-        const keywordOrder: Array<[string, string]> = [
-          ['max_lockout_duration_minutes', 'max_lockout_duration_minutes'],
-          ['lockout_duration_minutes', 'lockout_duration_minutes'],
-          ['observation_window_minutes', 'observation_window_minutes'],
-          ['progression_reset_hours', 'progression_reset_hours'],
-          ['notify_user_on_lockout', 'notify_user_on_lockout'],
-          ['reset_count_on_success', 'reset_count_on_success'],
-          ['max_failed_attempts', 'max_failed_attempts'],
-          ['progressive_lockout', 'progressive_lockout'],
-          ['auto_unlock', 'auto_unlock'],
-          ['enabled', 'enabled'],
-        ]
-        const hit = keywordOrder.find(([keyword]) => lower.includes(keyword))
-        if (hit) {
-          setError(hit[1] as never, { type: 'server', message: parsed.message })
-        }
-      }
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+        ['max_lockout_duration_minutes', 'max_lockout_duration_minutes'],
+        ['lockout_duration_minutes', 'lockout_duration_minutes'],
+        ['observation_window_minutes', 'observation_window_minutes'],
+        ['progression_reset_hours', 'progression_reset_hours'],
+        ['notify_user_on_lockout', 'notify_user_on_lockout'],
+        ['reset_count_on_success', 'reset_count_on_success'],
+        ['max_failed_attempts', 'max_failed_attempts'],
+        ['progressive_lockout', 'progressive_lockout'],
+        ['auto_unlock', 'auto_unlock'],
+        ['enabled', 'enabled'],
+      ])
       showError(error)
     }
   }

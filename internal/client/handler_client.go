@@ -551,6 +551,10 @@ func (h *ClientHandler) ReplaceURIs(w http.ResponseWriter, r *http.Request) {
 		resp.BadRequestBody(w)
 		return
 	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
 
 	client, err := h.ClientService.ReplaceURIs(r.Context(), clientUUID, tenant.TenantID, req.byType(), user.UserUUID)
 	if err != nil {

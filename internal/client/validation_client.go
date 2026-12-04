@@ -150,6 +150,24 @@ func (r ClientURICreateOrUpdateRequestDTO) Validate() error {
 	)
 }
 
+// maxClientURIsPerType bounds one replace request; real clients have a handful.
+const maxClientURIsPerType = 100
+
+func (r ClientURIsReplaceRequestDTO) Validate() error {
+	uriRules := []validation.Rule{
+		validation.Length(0, maxClientURIsPerType).Error("At most 100 URIs per type"),
+		validation.Each(
+			validation.Required.Error("URI must not be empty"),
+			validation.Length(5, 2048).Error("URI must be between 5 and 2048 characters"),
+		),
+	}
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.RedirectURIs, uriRules...),
+		validation.Field(&r.LogoutURIs, uriRules...),
+		validation.Field(&r.CORSOrigins, uriRules...),
+	)
+}
+
 func (r AddClientIdentityProviderRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.IdentityProviderUUID,

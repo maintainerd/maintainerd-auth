@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/response/resptest"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -63,7 +65,10 @@ func TestInviteHandler_Send_ValidationError(t *testing.T) {
 func TestInviteHandler_Send_Success(t *testing.T) {
 	svc := &mockInviteService{
 		sendInviteFn: func(tid int64, email string, uid int64, registrationFlowUUID *string, callbackURL *string) (*Invite, error) {
-			return &Invite{}, nil
+			assert.Equal(t, testTenantID, tid)
+			assert.Equal(t, "user@example.com", email)
+			assert.Equal(t, int64(2), uid, "the inviter is the authenticated user")
+			return &Invite{InviteUUID: uuid.New(), InviteTokenHash: "stored-token-digest", InvitedEmail: email}, nil
 		},
 	}
 	h := NewInviteHandler(svc)
@@ -72,7 +77,10 @@ func TestInviteHandler_Send_Success(t *testing.T) {
 	}))
 	w := httptest.NewRecorder()
 	h.Send(w, r)
-	assert.Equal(t, http.StatusOK, w.Code)
+	// TST-027 case 7: status, headers and body; the invite (and its token digest) is
+	// never echoed to the inviter.
+	resptest.AssertEnvelope(t, w, http.StatusOK, nil)
+	assert.NotContains(t, w.Body.String(), "stored-token-digest")
 }
 
 // GetInviteContext must return the RAW token the caller supplied, never the

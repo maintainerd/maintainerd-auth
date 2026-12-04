@@ -5,7 +5,7 @@
 
 import { QueryCache, QueryClient, MutationCache } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
-import { isSilentError } from '@/services/api/client'
+import { isSilentError } from '@/services/api/errors'
 
 // Statuses that represent a definitive client-side outcome — retrying them just
 // wastes a round-trip and delays the error the user needs to see.

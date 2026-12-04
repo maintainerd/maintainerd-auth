@@ -59,6 +59,18 @@ export function errorKind(error: unknown): ErrorKind {
   return (e?.code && CODE_KINDS[e.code]) || statusKind(e?.status)
 }
 
+// Error code for a step-up the user cancelled. Nothing was changed and the
+// user knows why, so no toast is shown for it.
+export const STEP_UP_CANCELLED = 'step_up_cancelled'
+
+/**
+ * True for errors that need no toast: a step-up the user cancelled, and an
+ * unavailable tenant, which the boot layer shows as one screen instead.
+ */
+export function isSilentError(error: unknown): boolean {
+  return (error as { code?: string } | null | undefined)?.code === STEP_UP_CANCELLED || errorKind(error) === 'tenant-unavailable'
+}
+
 // The deployment-wide request body ceiling (PLT-022); the upload route allows more.
 export const REQUEST_BODY_LIMIT = '1 MiB'
 

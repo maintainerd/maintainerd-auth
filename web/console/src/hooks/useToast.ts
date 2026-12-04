@@ -5,7 +5,7 @@
 
 import { useCallback } from "react"
 import { toast } from "react-toastify"
-import { isSilentError } from "@/services/api/client"
+import { isSilentError } from "@/services/api/errors"
 
 export interface UseToastOptions {
   defaultErrorTitle?: string

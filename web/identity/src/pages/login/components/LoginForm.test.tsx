@@ -171,4 +171,34 @@ describe('LoginForm passwordless sign-in', () => {
     renderWithProviders(<LoginForm />, { route: '/login?login_hint=alice%40example.com', path: '/login' })
     expect(screen.getByRole('textbox', { name: /email/i })).toHaveValue('alice@example.com')
   })
+
+  // UIX-104: routing follows the typed code, not the backend sentence.
+  it('routes email_not_verified by code whatever the wording', async () => {
+    const user = userEvent.setup()
+    loginMock.mockRejectedValueOnce({ message: 'Please confirm your address first', code: 'email_not_verified' })
+    renderWithProviders(<LoginForm />, { route: '/login', path: '/login' })
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'user@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/email-verification', { replace: true }))
+  })
+
+  // UIX-107: a lockout stays on the form with the ways out and a countdown.
+  it('shows a lockout inline with recovery links and a countdown', async () => {
+    const user = userEvent.setup()
+    loginMock.mockRejectedValueOnce({ message: 'account is temporarily locked', code: 'account_locked', retryAfter: 30 })
+    renderWithProviders(<LoginForm />, { route: '/login?request_id=req-1', path: '/login' })
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'user@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('account is temporarily locked')
+    expect(screen.getByRole('link', { name: 'use a backup code' })).toHaveAttribute('href', '/recovery?request_id=req-1')
+    expect(screen.getByRole('status')).toHaveTextContent('30 seconds')
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
+    expect(navigateMock).not.toHaveBeenCalled()
+  })
 })

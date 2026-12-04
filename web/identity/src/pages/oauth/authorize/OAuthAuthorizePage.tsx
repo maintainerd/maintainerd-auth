@@ -12,7 +12,7 @@ import type { OAuthAuthorizeResult } from '@/services/api/oauth/types'
 import { brokerHintFromParams, normalizeOAuthAuthorizeSearch, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
 import { buildFirstPartyBrokerAuthorizeUrl } from '@/utils/oauthFlow'
 import { ApiError } from '@/services/api/client'
-import { oauthErrorCode } from '@/services/api/errors'
+import { errorCode as codeOf, errorCopy as copyFor } from '@/services/api/errors'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 
@@ -128,7 +128,7 @@ export default function OAuthAuthorizePage() {
               return
             }
           } catch (probeErr) {
-            if (oauthErrorCode(probeErr) !== 'login_required') throw probeErr
+            if (codeOf(probeErr) !== 'login_required') throw probeErr
             const authorizeURL = await buildFirstPartyBrokerAuthorizeUrl({
               clientId: surfaceClient,
               idpHint: brokerHint,
@@ -158,7 +158,7 @@ export default function OAuthAuthorizePage() {
         } catch (err) {
           // acr_values / a step-up client: prove a second factor in place, then
           // present the elevated token once (UIX-103). Never for a silent check.
-          if (isSilent || oauthErrorCode(err) !== 'step_up_required') throw err
+          if (isSilent || codeOf(err) !== 'step_up_required') throw err
           let elevated: string
           try {
             elevated = await requestStepUp()
@@ -169,7 +169,7 @@ export default function OAuthAuthorizePage() {
           finish(await authorizeOAuth(query, elevated))
         }
       } catch (err) {
-        const errorCode = oauthErrorCode(err) ?? 'authorization_failed'
+        const errorCode = codeOf(err) ?? 'authorization_failed'
         if (postSilentResult({ error: errorCode })) return
         if (errorCode === 'login_required') {
           // Industry-standard server-handle continuation: the backend persists
@@ -193,7 +193,12 @@ export default function OAuthAuthorizePage() {
           navigate(withRequestId(isAuthenticated ? withForcedLogin(loginRoute) : loginRoute, requestId), { replace: true })
           return
         }
-        setError(err instanceof Error ? err.message : 'Authorization failed.')
+        // Never a bare code: the copy for the code, the server's explanation,
+        // and a reference support can look up.
+        const reference = err instanceof ApiError && err.requestId ? ` Reference: ${err.requestId}` : ''
+        const copy = copyFor(codeOf(err))
+        const detail = err instanceof Error && err.message && err.message !== copy ? err.message : ''
+        setError(`${[copy, detail].filter(Boolean).join(' ') || 'Authorization failed.'}${reference}`)
       }
     }
 

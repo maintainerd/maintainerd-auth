@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
+import { AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { FormCodeField } from "@/components/inputs"
 import { cn } from "@/lib/utils"
 import { getAssertion } from "@/lib/webauthn"
 import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods"
-import { useToast } from "@/hooks/useToast"
+import { useCooldown } from "@/hooks/useCooldown"
+import { errorCode, errorMessage } from "@/services/api/errors"
 import { useAuth } from "@/hooks/useAuth"
 import { sendMFALoginSMS, sendMFALoginEmailOtp, beginMFALoginWebAuthn } from "@/services/api/auth"
 import type { AccountEntity, ResetPasswordQueryParams } from "@/services/api/auth/types"
@@ -39,8 +41,15 @@ interface LoginMFAStepProps {
  * acr=2 session so every step-up-gated action works for the whole session.
  */
 export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientId, onVerified, onCancel, totpDigits = 6 }: LoginMFAStepProps) {
-  const { showError } = useToast()
   const { completeMFALogin } = useAuth()
+  // Errors stay in the step, not in a 5-second toast; a throttle counts down
+  // and keeps the challenge on screen (UIX-107, UIX-112).
+  const [error, setError] = useState<string | null>(null)
+  const { secondsLeft, start: startCooldown } = useCooldown()
+  const onError = (e: unknown) => {
+    setError(errorMessage(e, "Verification failed. Please try again."))
+    if (errorCode(e) === "rate_limited") startCooldown((e as { retryAfter?: number }).retryAfter)
+  }
 
   const methods = allowedMethods.filter((m) => METHOD_META[m])
   const [method, setMethod] = useState(methods[0] ?? "")
@@ -56,14 +65,16 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
 
   const smsMutation = useMutation({
     mutationFn: () => sendMFALoginSMS(challengeToken, { tenantId, clientId }),
+    onMutate: () => setError(null),
     onSuccess: () => setSmsSent(true),
-    onError: (e) => showError(e),
+    onError,
   })
 
   const emailOtpMutation = useMutation({
     mutationFn: () => sendMFALoginEmailOtp(challengeToken, { tenantId, clientId }),
+    onMutate: () => setError(null),
     onSuccess: () => setEmailOtpSent(true),
-    onError: (e) => showError(e),
+    onError,
   })
 
   const verifyMutation = useMutation({
@@ -75,8 +86,9 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
       }
       return completeMFALogin(challengeToken, method, { code: extractMFACode(method, code) }, tenantId, clientId, rememberDevice)
     },
+    onMutate: () => setError(null),
     onSuccess: (result) => onVerified(result),
-    onError: (e) => showError(e),
+    onError,
   })
 
   // Only the authenticator honours the tenant's digit policy; SMS and email OTP
@@ -100,8 +112,27 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
     )
   }
 
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (canSubmit && secondsLeft === 0) verifyMutation.mutate()
+  }
+
   return (
-    <div className="flex flex-col gap-4">
+    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+      {secondsLeft > 0 && (
+        <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+          You can try again in {secondsLeft} {secondsLeft === 1 ? "second" : "seconds"}.
+        </p>
+      )}
       {methods.length > 1 && (
         <div className="space-y-2">
           <Label>Verification method</Label>
@@ -138,12 +169,12 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
       ) : (
         <>
           {method === "sms" && (
-            <Button variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending}>
+            <Button type="button" variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending || secondsLeft > 0}>
               {smsMutation.isPending ? "Sending…" : smsSent ? "Resend code" : "Send code to my phone"}
             </Button>
           )}
           {method === "email_otp" && (
-            <Button variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending}>
+            <Button type="button" variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending || secondsLeft > 0}>
               {emailOtpMutation.isPending ? "Sending…" : emailOtpSent ? "Resend code" : "Send code to my email"}
             </Button>
           )}
@@ -178,13 +209,13 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
       </label>
 
       <div className="flex items-center gap-2">
-        <Button onClick={() => verifyMutation.mutate()} disabled={!canSubmit} className="flex-1">
+        <Button type="submit" disabled={!canSubmit || secondsLeft > 0} className="flex-1">
           {verifyMutation.isPending
             ? (isWebAuthn ? "Waiting for device…" : "Verifying…")
             : (isWebAuthn ? "Use passkey" : "Verify")}
         </Button>
-        <Button variant="ghost" onClick={onCancel} disabled={verifyMutation.isPending}>Cancel</Button>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={verifyMutation.isPending}>Cancel</Button>
       </div>
-    </div>
+    </form>
   )
 }

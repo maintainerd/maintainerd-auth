@@ -6,6 +6,7 @@
 import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { API_CONFIG, API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from './config'
 import { requestStepUp } from './stepUp'
+import { errorCopy } from './errorCopy'
 
 // Debug utilities are development-only. Dynamically importing them behind the
 // DEV flag keeps the debug helper out of the production bundle entirely.
@@ -103,16 +104,6 @@ const NO_REFRESH_ENDPOINTS = [
   API_ENDPOINTS.AUTH.RESET_PASSWORD,
 ]
 
-// Signed-in, in-page surfaces whose 429 must NOT navigate away.
-//
-// The /account endpoints share a per-account password-verification throttle
-// (checkAccountPasswordThrottle, internal/user/handler_account.go). Sending the
-// user to the full-screen /too-many-requests page for one of those throws away
-// the form they were half-way through and offers them a "Back to Login" button
-// while they are already signed in. The page still owns login-flow 429s, where
-// there is no form state to lose and signing in IS the next step.
-const NO_LIMIT_REDIRECT_ENDPOINTS = ['/account', '/profile', '/me/', '/recovery/']
-
 // Single-flight refresh: concurrent 401s share one refresh request instead of
 // stampeding the refresh endpoint.
 let refreshPromise: Promise<void> | null = null
@@ -137,25 +128,38 @@ function refreshSession(): Promise<void> {
   return refreshPromise
 }
 
-// D5: lockout / rate-limit redirect. The axios interceptor lives outside the
-// React tree, so it can't call useNavigate() directly. A component (AppBootstrap)
-// registers a navigation callback here; the interceptor invokes it when the
-// backend returns 423 (account locked) or 429 (rate limited) so the user is
-// taken to the matching screen instead of only seeing a toast.
-export type LimitRedirectKind = 'locked' | 'rate_limited' | 'maintenance'
-type LimitRedirectHandler = (kind: LimitRedirectKind, retryAfterSeconds?: number) => void
+// Service-level states only: the tenant's maintenance window and a suspended
+// or inactive tenant. The interceptor lives outside the React tree, so
+// AppBootstrap registers the navigation. Request-level throttles (429) and
+// lockouts are NOT here: they reject with a code and the form on screen shows
+// them inline with a countdown, so a resend in the MFA step no longer throws
+// the step away (UIX-107).
+export type LimitRedirectKind = 'maintenance' | 'tenant_unavailable'
+type LimitRedirectHandler = (kind: LimitRedirectKind) => void
 let limitRedirectHandler: LimitRedirectHandler | null = null
+// A state seen before the handler was registered (during boot) is replayed on
+// registration, so an existing session of a suspended tenant lands on the page.
+let pendingLimitRedirect: LimitRedirectKind | null = null
 
 export function setLimitRedirectHandler(handler: LimitRedirectHandler | null): void {
   limitRedirectHandler = handler
+  if (handler && pendingLimitRedirect) {
+    const kind = pendingLimitRedirect
+    pendingLimitRedirect = null
+    handler(kind)
+  }
+}
+
+function limitRedirect(kind: LimitRedirectKind): void {
+  if (limitRedirectHandler) limitRedirectHandler(kind)
+  else pendingLimitRedirect = kind
 }
 
 type RetriableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean; _stepUpRetry?: boolean }
 
 // User-facing fallback messages by HTTP status. Used only when the backend does
 // not supply its own `error` message, so we never surface a raw `HTTP <status>`
-// string to end users. 429/423 are handled ahead of this map with dedicated
-// lockout/rate-limit flows.
+// string to end users.
 function defaultMessageForStatus(status: number): string {
   switch (status) {
     case 400:
@@ -219,25 +223,22 @@ axiosInstance.interceptors.response.use(
     if (error.response) {
       if (error.response.status === 429) {
         const retryAfter = parseRetryAfter(error.response.headers?.['retry-after'])
-        if (!NO_LIMIT_REDIRECT_ENDPOINTS.some((endpoint) => requestUrl.includes(endpoint))) {
-          limitRedirectHandler?.('rate_limited', retryAfter)
-        }
         return Promise.reject(new ApiError({
           message: retryAfter !== undefined
-            ? `Too many requests — please wait ${retryAfter}s and try again`
-            : "Too many requests — please wait and try again",
+            ? `Too many attempts. Wait ${retryAfter} seconds and try again.`
+            : 'Too many attempts. Wait a short while and try again.',
           status: 429,
-          code: "rate_limited",
+          code: 'rate_limited',
           retryAfter,
         }))
       }
 
       if (error.response.status === 423) {
-        limitRedirectHandler?.('locked')
         return Promise.reject(new ApiError({
-          message: "Account temporarily locked due to too many attempts",
+          message: 'Your account is temporarily locked after too many attempts.',
           status: 423,
-          code: "account_locked",
+          code: 'account_locked',
+          retryAfter: parseRetryAfter(error.response.headers?.['retry-after']),
         }))
       }
 
@@ -247,7 +248,7 @@ axiosInstance.interceptors.response.use(
       if (error.response.status === 503) {
         const body = error.response.data as { code?: string; error?: string; message?: string } | undefined
         if (body?.code === 'maintenance_mode') {
-          limitRedirectHandler?.('maintenance')
+          limitRedirect('maintenance')
           return Promise.reject(new ApiError({
             message: body.error ?? body.message ?? 'The system is currently undergoing maintenance.',
             status: 503,
@@ -256,21 +257,33 @@ axiosInstance.interceptors.response.use(
         }
       }
 
-      // Server responded with error status
+      // Server responded with error status. Two shapes: the app envelope
+      // {success:false, error:<sentence>, code?} and the RFC 6749 protocol error
+      // {error:<code>, error_description?} (no `success`). The code is what
+      // callers branch on; the message is always a sentence a person can read,
+      // never a bare code (UIX-104).
       const data = error.response.data as {
         error?: string
+        error_description?: string
         details?: string | object
         success?: boolean
         code?: string
         request_id?: string
       } | undefined
-      const errorMessage = data?.error || defaultMessageForStatus(error.response.status)
+      const isProtocolError = data?.success === undefined && typeof data?.error === 'string'
+      const code = isProtocolError ? data?.error : data?.code
+      const errorMessage = (isProtocolError ? data?.error_description || errorCopy(code) : data?.error)
+        || defaultMessageForStatus(error.response.status)
       const errorDetails = data?.details || undefined
+
+      if (error.response.status === 403 && code === 'tenant_unavailable') {
+        limitRedirect('tenant_unavailable')
+      }
 
       const apiError = new ApiError({
         message: errorMessage,
         status: error.response.status,
-        code: data?.code,
+        code,
         requestId: data?.request_id,
       })
 

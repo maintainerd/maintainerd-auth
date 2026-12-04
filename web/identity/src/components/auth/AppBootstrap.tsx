@@ -43,26 +43,14 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
     return applyBranding(currentTenant?.branding)
   }, [currentTenant?.branding])
 
-  // D5: send the user to the lockout / rate-limit screen when the backend
-  // returns 423 / 429 on any request. Registered here (inside the router) so the
-  // module-level axios interceptor can trigger a navigation.
-  // Registered only once boot has settled. While the splash is up a transient
-  // 429/423/503 on a bootstrap request must not navigate anywhere — the gate
-  // owns that decision, and a limit page flashing before login was exactly the
-  // glitch this avoids.
+  // Service-level states only (maintenance, suspended tenant): the module-level
+  // axios interceptor cannot navigate, so it calls this. Request throttles and
+  // lockouts are shown inline by the form (UIX-107). Registered once boot has
+  // settled; a state seen during boot is replayed on registration.
   useEffect(() => {
     if (!bootSettled) return
-    setLimitRedirectHandler((kind, retryAfterSeconds) => {
-      const path =
-        kind === 'locked'
-          ? '/account-locked'
-          : kind === 'maintenance'
-            ? '/service-unavailable'
-            : '/too-many-requests'
-      navigate(path, {
-        replace: true,
-        state: retryAfterSeconds !== undefined ? { retryAfter: retryAfterSeconds } : undefined,
-      })
+    setLimitRedirectHandler((kind) => {
+      navigate(kind === 'tenant_unavailable' ? '/tenant-unavailable' : '/service-unavailable', { replace: true })
     })
     return () => setLimitRedirectHandler(null)
   }, [navigate, bootSettled])

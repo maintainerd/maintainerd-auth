@@ -35,7 +35,7 @@ const originalLocation = window.location
 let assignMock: ReturnType<typeof vi.fn>
 
 function oauthError(code: string, status: number, requestId?: string) {
-  return new ApiError({ message: code, status, requestId })
+  return new ApiError({ message: 'server sentence', code, status, requestId })
 }
 
 beforeEach(() => {

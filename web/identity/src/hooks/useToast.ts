@@ -48,11 +48,10 @@ export function useToast(options: UseToastOptions = {}) {
             // Simple string details
             errorMessage = `${apiErrorMessage}: ${details}`
           } else if (typeof details === 'object' && details !== null) {
-            // Object with field-specific errors
-            const fieldErrors = Object.entries(details)
-              .map(([field, message]) => `${field}: ${message}`)
-              .join(', ')
-            errorMessage = `${apiErrorMessage} - ${fieldErrors}`
+            // Field errors: the sentences only. Backend field keys
+            // ("password: …") are not words a user should read (UIX-104).
+            const fieldErrors = Object.values(details).map(String).join(' ')
+            errorMessage = fieldErrors || String(apiErrorMessage)
           }
         } else {
           errorMessage = apiErrorMessage

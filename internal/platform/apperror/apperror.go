@@ -61,6 +61,9 @@ func (e *NotFoundError) Error() string {
 // was violated. For example: "tenant with this name already exists".
 type ConflictError struct {
 	Reason string
+	// Code is an optional stable machine-readable code clients branch on
+	// instead of matching Reason (UIX-104).
+	Code string
 }
 
 func (e *ConflictError) Error() string {
@@ -89,6 +92,9 @@ func (e *ForbiddenError) Error() string {
 // When Reason is empty the default message "authentication failed" is used.
 type UnauthorizedError struct {
 	Reason string
+	// Code is an optional stable machine-readable code clients branch on
+	// instead of matching Reason (UIX-104).
+	Code string
 }
 
 func (e *UnauthorizedError) Error() string {
@@ -194,6 +200,13 @@ func NewConflict(reason string) *ConflictError {
 	return &ConflictError{Reason: reason}
 }
 
+// NewConflictWithCode creates a [ConflictError] that also carries a stable code.
+//
+//	apperror.NewConflictWithCode("phone_in_use", "another account already uses this phone number")
+func NewConflictWithCode(code, reason string) *ConflictError {
+	return &ConflictError{Reason: reason, Code: code}
+}
+
 // NewForbidden creates a [ForbiddenError] with the given reason.
 //
 //	apperror.NewForbidden("profile does not belong to user")
@@ -207,6 +220,12 @@ func NewForbidden(reason string) *ForbiddenError {
 //	apperror.NewUnauthorized("invalid credentials")
 func NewUnauthorized(reason string) *UnauthorizedError {
 	return &UnauthorizedError{Reason: reason}
+}
+
+// NewUnauthorizedWithCode creates an [UnauthorizedError] that also carries a
+// stable code, for refusals a client must route on (email_not_verified, …).
+func NewUnauthorizedWithCode(code, reason string) *UnauthorizedError {
+	return &UnauthorizedError{Reason: reason, Code: code}
 }
 
 // NewValidation creates a [ValidationError] with the given reason.

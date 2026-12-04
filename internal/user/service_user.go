@@ -1017,7 +1017,7 @@ func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenan
 		"phone_verified_at": time.Now(),
 	})
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return nil, apperror.NewConflict("another account in this tenant already uses this phone number")
+		return nil, apperror.NewConflictWithCode("phone_in_use", "another account in this tenant already uses this phone number")
 	}
 	if err != nil {
 		return nil, err

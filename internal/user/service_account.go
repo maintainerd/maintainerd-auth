@@ -1192,7 +1192,7 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 		// uq_users_tenant_verified_phone: SMS sign-in finds the account by phone,
 		// so two accounts must never share a verified one (IDP-022).
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return apperror.NewConflict("another account already uses this phone number")
+			return apperror.NewConflictWithCode("phone_in_use", "another account already uses this phone number")
 		}
 		return apperror.NewInternal("failed to update phone", err)
 	}

@@ -7,6 +7,7 @@ import { useTenant } from "@/hooks/useTenant"
 import LoginLayout from "@/components/layout/LoginLayout"
 import AppLoadingScreen from "@/components/layout/AppLoadingScreen"
 import { LoginMFAStep } from "@/pages/login/components/LoginMFAStep"
+import { errorCode } from "@/services/api/errors"
 import type { AccountEntity } from "@/services/api/auth/types"
 
 export default function MagicLinkPage() {
@@ -69,7 +70,7 @@ export default function MagicLinkPage() {
         // Magic-link proves email but not phone. When the tenant requires phone
         // verification, route to SMS login (the verification path) instead of a
         // dead-end error, preserving the auth context.
-        if (msg === "phone is not verified") {
+        if (errorCode(err) === "phone_not_verified") {
           sessionStorage.setItem("phone_verification_required", "1")
           navigate({ pathname: "/sms-login", search: searchParams.toString() }, { replace: true })
           return

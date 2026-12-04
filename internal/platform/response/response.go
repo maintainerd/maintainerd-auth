@@ -191,11 +191,11 @@ func HandleServiceError(w http.ResponseWriter, r *http.Request, fallbackMsg stri
 	case errors.As(err, &notFound):
 		Error(w, http.StatusNotFound, notFound.Error())
 	case errors.As(err, &conflict):
-		Error(w, http.StatusConflict, conflict.Error())
+		ErrorWithCode(w, http.StatusConflict, conflict.Code, conflict.Error())
 	case errors.As(err, &forbidden):
 		Error(w, http.StatusForbidden, forbidden.Error())
 	case errors.As(err, &unauthorized):
-		Error(w, http.StatusUnauthorized, unauthorized.Error())
+		ErrorWithCode(w, http.StatusUnauthorized, unauthorized.Code, unauthorized.Error())
 	case errors.As(err, &validationErr):
 		Error(w, http.StatusBadRequest, validationErr.Error())
 	case errors.As(err, &unavailable):

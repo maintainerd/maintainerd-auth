@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // UIX-211 against real Postgres (jsonb reorders keys): an unedited system theme
@@ -50,7 +50,7 @@ func TestRefreshSystemBranding_KeepsEditsAndCustomThemes(t *testing.T) {
 
 	var got, want any
 	require.NoError(t, json.Unmarshal([]byte(metadataOf("default")), &got))
-	for _, theme := range shared.SystemBrandingThemeDefaults() {
+	for _, theme := range branding.SystemBrandingThemeDefaults() {
 		if theme.Name == "default" {
 			require.NoError(t, json.Unmarshal([]byte(theme.Metadata), &want))
 		}

@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 	model "github.com/maintainerd/maintainerd-auth/internal/branding"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -36,7 +35,7 @@ type legacySystemBrandingTheme struct {
 }
 
 func systemBrandingThemes() []systemBrandingTheme {
-	defaults := shared.SystemBrandingThemeDefaults()
+	defaults := model.SystemBrandingThemeDefaults()
 	themes := make([]systemBrandingTheme, 0, len(defaults))
 	for _, theme := range defaults {
 		themes = append(themes, systemBrandingTheme{
@@ -69,9 +68,9 @@ func legacySystemBrandingThemes() []legacySystemBrandingTheme {
 }
 
 // systemBrandingMetadata is the current shared default for a system theme name;
-// shared.SystemBrandingThemeDefaults is the only palette definition (UIX-211).
+// model.SystemBrandingThemeDefaults is the only palette definition (UIX-211).
 func systemBrandingMetadata(name string) string {
-	for _, theme := range shared.SystemBrandingThemeDefaults() {
+	for _, theme := range model.SystemBrandingThemeDefaults() {
 		if theme.Name == name {
 			return theme.Metadata
 		}
@@ -81,7 +80,7 @@ func systemBrandingMetadata(name string) string {
 
 // RefreshSystemBranding moves every tenant's unedited system themes to the
 // current defaults. A system theme an admin edited, and every tenant-created
-// theme, is left byte-identical (see shared.OutdatedSystemBrandingDefault).
+// theme, is left byte-identical (see model.OutdatedSystemBrandingDefault).
 // It is idempotent and runs at startup, so a palette change reaches existing
 // tenants, not only new ones.
 func RefreshSystemBranding(db *gorm.DB) error {
@@ -104,7 +103,7 @@ func RefreshSystemBranding(db *gorm.DB) error {
 }
 
 func refreshSystemBrandingRow(db *gorm.DB, row *Branding) (bool, error) {
-	current, ok := shared.OutdatedSystemBrandingDefault(row.Name, row.Metadata)
+	current, ok := model.OutdatedSystemBrandingDefault(row.Name, row.Metadata)
 	if !row.IsSystem || !ok {
 		return false, nil
 	}

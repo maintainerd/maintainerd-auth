@@ -15,6 +15,7 @@ import {
   type SelectOption,
   applyServerErrors,
   hintsFromFieldMap,
+  FormErrorSummary,
 } from "@/components/form"
 import { FormSlugField } from "@/components/inputs"
 import { roleSchema, type RoleFormData } from "@/lib/validations"
@@ -216,6 +217,7 @@ export default function RoleAddOrUpdateForm() {
             </CardContent>
           </Card>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button
               type="button"

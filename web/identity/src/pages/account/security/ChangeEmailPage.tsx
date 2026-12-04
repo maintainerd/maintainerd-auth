@@ -8,7 +8,6 @@ import { useToast } from '@/hooks/useToast'
 import { initiateEmailChange, verifyEmailChange } from '@/services/api/account'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { SecurityFormPage, SECURITY_ROUTE } from './components/SecurityFormPage'
-import { isAlreadyTakenError } from './serverErrors'
 
 interface EmailForm {
   new_email: string
@@ -47,16 +46,14 @@ export default function ChangeEmailPage() {
         setFormError('Verify your identity with a second factor, then try again.')
         return
       }
-      if (isAlreadyTakenError(err, /already in use/i)) {
-        form.setError('new_email', { message: 'That email address is already in use.' })
-        return
-      }
       if (status === 401) {
         form.setError('current_password', { message: 'Current password is incorrect.' })
         return
       }
-      const parsed = parseError(err)
-      if (applyServerErrors(parsed, form.setError, { new_email: 'new_email', current_password: 'current_password' })) return
+      // The uniqueness check answers 400 with "already in use"; it belongs on
+      // the field the user can fix, like any validation detail.
+      const fields = { new_email: 'new_email', current_password: 'current_password' } as const
+      if (applyServerErrors(parseError(err), form.setError, fields, [['already in use', 'new_email', 'That email address is already in use.']])) return
       setFormError(err instanceof Error && err.message ? err.message : 'Could not initiate email change')
     },
   })

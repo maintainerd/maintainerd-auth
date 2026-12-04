@@ -14,7 +14,7 @@ describe("applyServerErrors (UIX-104, UIX-113)", () => {
     )
     expect(placed).toBe(true)
     expect(setError).toHaveBeenCalledTimes(1)
-    expect(setError).toHaveBeenCalledWith("name", { type: "server", message: "cannot be blank" })
+    expect(setError).toHaveBeenCalledWith("name", { type: "server", message: "cannot be blank" }, { shouldFocus: true })
   })
 
   it("falls back to the first matching hint, with its override copy", () => {
@@ -26,7 +26,7 @@ describe("applyServerErrors (UIX-104, UIX-113)", () => {
       [["display name", "displayName"], ["already exists", "name", "That name is taken."]],
     )
     expect(placed).toBe(true)
-    expect(setError).toHaveBeenCalledWith("name", { type: "server", message: "That name is taken." })
+    expect(setError).toHaveBeenCalledWith("name", { type: "server", message: "That name is taken." }, { shouldFocus: true })
   })
 
   it("reports nothing placed when no field matches", () => {

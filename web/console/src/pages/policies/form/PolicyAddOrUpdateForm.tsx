@@ -15,6 +15,7 @@ import {
   FormSubmitButton,
   type SelectOption,
   applyServerErrors,
+  FormErrorSummary,
 } from "@/components/form"
 import { ConfirmationDialog } from "@/components/dialog"
 import { policySchema, type PolicyFormData } from "@/lib/validations"
@@ -350,6 +351,7 @@ export default function PolicyAddOrUpdateForm() {
             </CardContent>
           </Card>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button
               type="button"

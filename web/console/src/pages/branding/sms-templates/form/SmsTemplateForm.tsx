@@ -16,6 +16,7 @@ import {
   FormSubmitButton,
   type SelectOption,
   applyServerErrors,
+  FormErrorSummary,
 } from "@/components/form"
 import { TemplateParametersCard } from "@/pages/branding/components/TemplateParametersCard"
 import { ConfirmationDialog } from "@/components/dialog"
@@ -238,6 +239,7 @@ export default function SmsTemplateForm() {
             description="Use these variables in the message content. They will be replaced with actual values when the SMS is sent."
           />
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               Cancel

@@ -3,6 +3,7 @@
 package repository_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -39,7 +40,7 @@ func TestEmailVerified_ClearsUnverifiedPhone(t *testing.T) {
 
 	// The update map the verification flows pass (magic link, email OTP, admin verify).
 	verify := func(id uuid.UUID) error {
-		_, err := repo.UpdateByUUID(id, map[string]any{
+		_, err := repo.UpdateByUUID(context.Background(), id, map[string]any{
 			"is_email_verified": true,
 			"email_verified_at": time.Now(),
 			"phone":             gorm.Expr(shared.ClearUnverifiedPhoneSQL),

@@ -18,7 +18,7 @@ type recordingRepo struct {
 	rows []ManagementAuditLog
 }
 
-func (r *recordingRepo) Create(rec *ManagementAuditLog) error {
+func (r *recordingRepo) Create(_ context.Context, rec *ManagementAuditLog) error {
 	r.rows = append(r.rows, *rec)
 	return nil
 }

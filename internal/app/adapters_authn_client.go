@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/client"
@@ -20,45 +22,45 @@ func (a *authnClientRepoAdapter) WithTx(tx *gorm.DB) authn.ClientRepository {
 }
 
 func (a *authnClientRepoAdapter) FindAll(p ...string) ([]authn.Client, error) {
-	r, err := a.repo.FindAll(p...)
+	r, err := a.repo.FindAll(context.TODO(), p...)
 	return mapAuthnClients(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByUUID(id any, p ...string) (*authn.Client, error) {
-	r, err := a.repo.FindByUUID(id, p...)
+	r, err := a.repo.FindByUUID(context.TODO(), id, p...)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByUUIDs(ids []string, p ...string) ([]authn.Client, error) {
-	r, err := a.repo.FindByUUIDs(ids, p...)
+	r, err := a.repo.FindByUUIDs(context.TODO(), ids, p...)
 	return mapAuthnClients(r), err
 }
 
 func (a *authnClientRepoAdapter) FindByID(id any, p ...string) (*authn.Client, error) {
-	r, err := a.repo.FindByID(id, p...)
+	r, err := a.repo.FindByID(context.TODO(), id, p...)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) UpdateByUUID(id, data any) (*authn.Client, error) {
-	r, err := a.repo.UpdateByUUID(id, data)
+	r, err := a.repo.UpdateByUUID(context.TODO(), id, data)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) UpdateByID(id, data any) (*authn.Client, error) {
-	r, err := a.repo.UpdateByID(id, data)
+	r, err := a.repo.UpdateByID(context.TODO(), id, data)
 	return toAuthnClient(r), err
 }
 
 func (a *authnClientRepoAdapter) DeleteByUUID(id any) error {
-	return a.repo.DeleteByUUID(id)
+	return a.repo.DeleteByUUID(context.TODO(), id)
 }
 
 func (a *authnClientRepoAdapter) DeleteByID(id any) error {
-	return a.repo.DeleteByID(id)
+	return a.repo.DeleteByID(context.TODO(), id)
 }
 
 func (a *authnClientRepoAdapter) Paginate(c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.Client], error) {
-	r, err := a.repo.Paginate(c, page, limit, p...)
+	r, err := a.repo.Paginate(context.TODO(), c, page, limit, p...)
 	if err != nil || r == nil {
 		return nil, err
 	}

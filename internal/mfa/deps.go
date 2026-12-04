@@ -36,8 +36,8 @@ type AccessTokenMinter interface {
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
-	FindByID(id any, preloads ...string) (*User, error)
-	FindByUUID(uuid any, preloads ...string) (*User, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
 	WithTx(tx *gorm.DB) UserRepository
 }
 

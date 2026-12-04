@@ -1,6 +1,7 @@
 package authevent
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -36,10 +37,10 @@ type AuthEventRepositoryGetFilter struct {
 // AuthEventRepository defines persistence operations for auth events.
 type AuthEventRepository interface {
 	BaseRepositoryMethods[AuthEvent]
-	UpdateByUUID(uuid any, updatedData any) (*AuthEvent, error)
-	UpdateByID(id any, updatedData any) (*AuthEvent, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*AuthEvent, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*AuthEvent, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
 	WithTx(tx *gorm.DB) AuthEventRepository
 	FindPaginated(filter AuthEventRepositoryGetFilter) (*PaginationResult[AuthEvent], error)
 	FindByUUIDAndTenantID(uuid string, tenantID int64) (*AuthEvent, error)
@@ -67,23 +68,23 @@ func (r *authEventRepository) WithTx(tx *gorm.DB) AuthEventRepository {
 	}
 }
 
-func (r *authEventRepository) CreateOrUpdate(_ *AuthEvent) (*AuthEvent, error) {
+func (r *authEventRepository) CreateOrUpdate(ctx context.Context, _ *AuthEvent) (*AuthEvent, error) {
 	return nil, errors.New("auth events are append-only; use Create")
 }
 
-func (r *authEventRepository) UpdateByUUID(_ any, _ any) (*AuthEvent, error) {
+func (r *authEventRepository) UpdateByUUID(ctx context.Context, _ any, _ any) (*AuthEvent, error) {
 	return nil, errors.New("auth events are immutable and cannot be updated")
 }
 
-func (r *authEventRepository) UpdateByID(_ any, _ any) (*AuthEvent, error) {
+func (r *authEventRepository) UpdateByID(ctx context.Context, _ any, _ any) (*AuthEvent, error) {
 	return nil, errors.New("auth events are immutable and cannot be updated")
 }
 
-func (r *authEventRepository) DeleteByUUID(_ any) error {
+func (r *authEventRepository) DeleteByUUID(ctx context.Context, _ any) error {
 	return errors.New("auth events can only be deleted by retention or tenant deletion")
 }
 
-func (r *authEventRepository) DeleteByID(_ any) error {
+func (r *authEventRepository) DeleteByID(ctx context.Context, _ any) error {
 	return errors.New("auth events can only be deleted by retention or tenant deletion")
 }
 

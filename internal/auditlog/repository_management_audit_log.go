@@ -1,6 +1,7 @@
 package auditlog
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 
 // ManagementAuditLogRepository is the persistence layer for management audit log entries.
 type ManagementAuditLogRepository interface {
-	Create(record *ManagementAuditLog) error
+	Create(ctx context.Context, record *ManagementAuditLog) error
 	FindPaginated(tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error)
 	FindByUUIDAndTenantID(auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error)
 }
@@ -26,8 +27,8 @@ func NewManagementAuditLogRepository(db *gorm.DB) ManagementAuditLogRepository {
 	}
 }
 
-func (r *managementAuditLogRepository) Create(record *ManagementAuditLog) error {
-	return r.DB().Create(record).Error
+func (r *managementAuditLogRepository) Create(ctx context.Context, record *ManagementAuditLog) error {
+	return r.DB().WithContext(ctx).Create(record).Error
 }
 
 func withActorLabels(query *gorm.DB) *gorm.DB {

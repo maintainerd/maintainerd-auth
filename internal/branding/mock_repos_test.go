@@ -1,6 +1,8 @@
 package branding
 
 import (
+	"context"
+
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -36,7 +38,7 @@ func (m *mockBrandingRepo) FindAllByTenantID(tenantID int64) ([]Branding, error)
 	}
 	return nil, nil
 }
-func (m *mockBrandingRepo) Create(e *Branding) (*Branding, error) {
+func (m *mockBrandingRepo) Create(_ context.Context, e *Branding) (*Branding, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
@@ -63,14 +65,14 @@ func (m *mockBrandingRepo) DeactivateAll(tenantID int64) error {
 	}
 	return nil
 }
-func (m *mockBrandingRepo) CreateOrUpdate(e *Branding) (*Branding, error) {
+func (m *mockBrandingRepo) CreateOrUpdate(_ context.Context, e *Branding) (*Branding, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
 	}
 	return e, nil
 }
 func (m *mockBrandingRepo) FindAll(p ...string) ([]Branding, error) { return nil, nil }
-func (m *mockBrandingRepo) FindByUUID(id any, p ...string) (*Branding, error) {
+func (m *mockBrandingRepo) FindByUUID(_ context.Context, id any, p ...string) (*Branding, error) {
 	if m.findByUUIDFn != nil {
 		brandingUUID, _ := id.(uuid.UUID)
 		return m.findByUUIDFn(brandingUUID)
@@ -80,7 +82,7 @@ func (m *mockBrandingRepo) FindByUUID(id any, p ...string) (*Branding, error) {
 func (m *mockBrandingRepo) FindByUUIDs(ids []string, p ...string) ([]Branding, error) {
 	return nil, nil
 }
-func (m *mockBrandingRepo) FindByID(id any, p ...string) (*Branding, error) {
+func (m *mockBrandingRepo) FindByID(_ context.Context, id any, p ...string) (*Branding, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id)
 	}
@@ -97,14 +99,14 @@ func (m *mockBrandingRepo) FindPublicByID(id int64) (*Branding, error) {
 	return nil, nil
 }
 func (m *mockBrandingRepo) UpdateByUUID(id, data any) (*Branding, error) { return nil, nil }
-func (m *mockBrandingRepo) UpdateByID(id, data any) (*Branding, error) {
+func (m *mockBrandingRepo) UpdateByID(_ context.Context, id, data any) (*Branding, error) {
 	if m.updateByIDFn != nil {
 		return m.updateByIDFn(id, data)
 	}
 	return nil, nil
 }
-func (m *mockBrandingRepo) DeleteByUUID(id any) error { return nil }
-func (m *mockBrandingRepo) DeleteByID(id any) error   { return nil }
+func (m *mockBrandingRepo) DeleteByUUID(_ context.Context, id any) error { return nil }
+func (m *mockBrandingRepo) DeleteByID(id any) error                      { return nil }
 func (m *mockBrandingRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[Branding], error) {
 	return nil, nil
 }
@@ -134,13 +136,13 @@ func (m *mockEmailTemplateRepo) FindPaginated(f EmailTemplateRepositoryGetFilter
 	}
 	return &PaginationResult[EmailTemplate]{}, nil
 }
-func (m *mockEmailTemplateRepo) Create(e *EmailTemplate) (*EmailTemplate, error) {
+func (m *mockEmailTemplateRepo) Create(_ context.Context, e *EmailTemplate) (*EmailTemplate, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockEmailTemplateRepo) CreateOrUpdate(e *EmailTemplate) (*EmailTemplate, error) {
+func (m *mockEmailTemplateRepo) CreateOrUpdate(_ context.Context, e *EmailTemplate) (*EmailTemplate, error) {
 	return e, nil
 }
 func (m *mockEmailTemplateRepo) FindAll(p ...string) ([]EmailTemplate, error) { return nil, nil }
@@ -153,14 +155,14 @@ func (m *mockEmailTemplateRepo) FindByUUIDs(ids []string, p ...string) ([]EmailT
 func (m *mockEmailTemplateRepo) FindByID(id any, p ...string) (*EmailTemplate, error) {
 	return nil, nil
 }
-func (m *mockEmailTemplateRepo) UpdateByUUID(id, data any) (*EmailTemplate, error) {
+func (m *mockEmailTemplateRepo) UpdateByUUID(_ context.Context, id, data any) (*EmailTemplate, error) {
 	if m.updateByUUIDFn != nil {
 		return m.updateByUUIDFn(id, data)
 	}
 	return nil, nil
 }
 func (m *mockEmailTemplateRepo) UpdateByID(id, data any) (*EmailTemplate, error) { return nil, nil }
-func (m *mockEmailTemplateRepo) DeleteByUUID(id any) error {
+func (m *mockEmailTemplateRepo) DeleteByUUID(_ context.Context, id any) error {
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(id)
 	}
@@ -204,14 +206,16 @@ func (m *mockSMSTemplateRepo) FindPaginated(f SMSTemplateRepositoryGetFilter) (*
 	}
 	return &PaginationResult[SMSTemplate]{}, nil
 }
-func (m *mockSMSTemplateRepo) Create(e *SMSTemplate) (*SMSTemplate, error) {
+func (m *mockSMSTemplateRepo) Create(_ context.Context, e *SMSTemplate) (*SMSTemplate, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockSMSTemplateRepo) CreateOrUpdate(e *SMSTemplate) (*SMSTemplate, error) { return e, nil }
-func (m *mockSMSTemplateRepo) FindAll(p ...string) ([]SMSTemplate, error)          { return nil, nil }
+func (m *mockSMSTemplateRepo) CreateOrUpdate(_ context.Context, e *SMSTemplate) (*SMSTemplate, error) {
+	return e, nil
+}
+func (m *mockSMSTemplateRepo) FindAll(p ...string) ([]SMSTemplate, error) { return nil, nil }
 func (m *mockSMSTemplateRepo) FindByUUID(id any, p ...string) (*SMSTemplate, error) {
 	return nil, nil
 }
@@ -219,14 +223,14 @@ func (m *mockSMSTemplateRepo) FindByUUIDs(ids []string, p ...string) ([]SMSTempl
 	return nil, nil
 }
 func (m *mockSMSTemplateRepo) FindByID(id any, p ...string) (*SMSTemplate, error) { return nil, nil }
-func (m *mockSMSTemplateRepo) UpdateByUUID(id, data any) (*SMSTemplate, error) {
+func (m *mockSMSTemplateRepo) UpdateByUUID(_ context.Context, id, data any) (*SMSTemplate, error) {
 	if m.updateByUUIDFn != nil {
 		return m.updateByUUIDFn(id, data)
 	}
 	return nil, nil
 }
 func (m *mockSMSTemplateRepo) UpdateByID(id, data any) (*SMSTemplate, error) { return nil, nil }
-func (m *mockSMSTemplateRepo) DeleteByUUID(id any) error {
+func (m *mockSMSTemplateRepo) DeleteByUUID(_ context.Context, id any) error {
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(id)
 	}

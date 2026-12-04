@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -23,8 +24,8 @@ type SMSTemplateRepositoryGetFilter struct {
 
 type SMSTemplateRepository interface {
 	BaseRepositoryMethods[SMSTemplate]
-	UpdateByUUID(uuid any, updatedData any) (*SMSTemplate, error)
-	DeleteByUUID(uuid any) error
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*SMSTemplate, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	FindByUUIDAndTenantID(uuid string, tenantID int64) (*SMSTemplate, error)
 	FindPaginated(filter SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error)
 }

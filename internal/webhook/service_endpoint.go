@@ -137,7 +137,7 @@ func (s *webhookEndpointService) GetByUUID(ctx context.Context, tenantID int64, 
 // Create creates a new webhook endpoint for a tenant.
 // The signing secret is generated server-side and returned in the result.
 func (s *webhookEndpointService) Create(ctx context.Context, tenantID int64, url string, subscribeAll bool, maxRetries, timeoutSeconds *int, description, status string) (*WebhookEndpointServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "webhookEndpoint.create")
+	ctx, span := tracer.Start(ctx, "webhookEndpoint.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -171,7 +171,7 @@ func (s *webhookEndpointService) Create(ctx context.Context, tenantID int64, url
 		ep.TimeoutSeconds = *timeoutSeconds
 	}
 
-	created, err := s.webhookEndpointRepo.Create(ep)
+	created, err := s.webhookEndpointRepo.Create(ctx, ep)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create webhook endpoint failed")
@@ -188,7 +188,7 @@ func (s *webhookEndpointService) Create(ctx context.Context, tenantID int64, url
 // Update updates an existing webhook endpoint, verifying tenant ownership.
 // When rotateSecret is true, a new signing secret is generated server-side.
 func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, webhookEndpointUUID uuid.UUID, url string, rotateSecret bool, subscribeAll bool, maxRetries, timeoutSeconds *int, description, status string) (*WebhookEndpointServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "webhookEndpoint.update")
+	ctx, span := tracer.Start(ctx, "webhookEndpoint.update")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("webhook.uuid", webhookEndpointUUID.String()),
@@ -236,7 +236,7 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 		ep.TimeoutSeconds = *timeoutSeconds
 	}
 
-	updated, err := s.webhookEndpointRepo.UpdateByUUID(webhookEndpointUUID, ep)
+	updated, err := s.webhookEndpointRepo.UpdateByUUID(ctx, webhookEndpointUUID, ep)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update webhook endpoint failed")
@@ -255,7 +255,7 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 
 // UpdateStatus updates only the status field of a webhook endpoint.
 func (s *webhookEndpointService) UpdateStatus(ctx context.Context, tenantID int64, webhookEndpointUUID uuid.UUID, status string) (*WebhookEndpointServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "webhookEndpoint.updateStatus")
+	ctx, span := tracer.Start(ctx, "webhookEndpoint.updateStatus")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("webhook.uuid", webhookEndpointUUID.String()),
@@ -276,7 +276,7 @@ func (s *webhookEndpointService) UpdateStatus(ctx context.Context, tenantID int6
 	reactivating := status == shared.StatusActive && ep.Status != shared.StatusActive
 	ep.Status = status
 
-	updated, err := s.webhookEndpointRepo.UpdateByUUID(webhookEndpointUUID, ep)
+	updated, err := s.webhookEndpointRepo.UpdateByUUID(ctx, webhookEndpointUUID, ep)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update webhook endpoint status failed")
@@ -297,7 +297,7 @@ func (s *webhookEndpointService) UpdateStatus(ctx context.Context, tenantID int6
 
 // Delete deletes a webhook endpoint, verifying tenant ownership first.
 func (s *webhookEndpointService) Delete(ctx context.Context, tenantID int64, webhookEndpointUUID uuid.UUID) (*WebhookEndpointServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "webhookEndpoint.delete")
+	ctx, span := tracer.Start(ctx, "webhookEndpoint.delete")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("webhook.uuid", webhookEndpointUUID.String()),
@@ -315,7 +315,7 @@ func (s *webhookEndpointService) Delete(ctx context.Context, tenantID int64, web
 		return nil, apperror.NewNotFoundWithReason("webhook endpoint not found")
 	}
 
-	if err := s.webhookEndpointRepo.DeleteByUUID(webhookEndpointUUID); err != nil {
+	if err := s.webhookEndpointRepo.DeleteByUUID(ctx, webhookEndpointUUID); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete webhook endpoint failed")
 		return nil, err

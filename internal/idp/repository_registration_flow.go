@@ -1,6 +1,7 @@
 package idp
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -35,10 +36,10 @@ type RegistrationFlowRepositoryGetFilter struct {
 
 type RegistrationFlowRepository interface {
 	BaseRepositoryMethods[RegistrationFlow]
-	DeleteByUUID(uuid any) error
-	FindByID(id any, preloads ...string) (*RegistrationFlow, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	FindByID(ctx context.Context, id any, preloads ...string) (*RegistrationFlow, error)
 	WithTx(tx *gorm.DB) RegistrationFlowRepository
-	UpdateByID(id any, updatedData any) (*RegistrationFlow, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*RegistrationFlow, error)
 	FindPaginated(filter RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error)
 	FindByUUIDAndTenantID(registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
 	// FindByNameAndClientTenant resolves the public registration-link selector

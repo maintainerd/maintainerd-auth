@@ -1,6 +1,7 @@
 package authn
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -14,7 +15,7 @@ type UserSessionRepository interface {
 	FindActiveByUserID(userID int64) ([]UserSession, error)
 	FindActiveByUUID(userID int64, sessionUUID uuid.UUID) (*UserSession, error)
 	CountActive(userID int64) (int64, error)
-	Create(session *UserSession) error
+	Create(ctx context.Context, session *UserSession) error
 	Touch(sessionID int64, now time.Time) error
 	RevokeByUUID(userID int64, sessionUUID uuid.UUID, reason string) error
 	RevokeAllByUserID(userID int64, reason string) error
@@ -70,8 +71,8 @@ func (r *userSessionRepository) CountActive(userID int64) (int64, error) {
 	return count, err
 }
 
-func (r *userSessionRepository) Create(session *UserSession) error {
-	return r.DB().Create(session).Error
+func (r *userSessionRepository) Create(ctx context.Context, session *UserSession) error {
+	return r.DB().WithContext(ctx).Create(session).Error
 }
 
 func (r *userSessionRepository) Touch(sessionID int64, now time.Time) error {

@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -16,7 +17,7 @@ type OAuthBrokerSessionRepository interface {
 	BaseRepositoryMethods[OAuthBrokerSession]
 	WithTx(tx *gorm.DB) OAuthBrokerSessionRepository
 	FindByIdpState(idpState string) (*OAuthBrokerSession, error)
-	FindByUUID(sessionUUID uuid.UUID) (*OAuthBrokerSession, error)
+	FindByUUID(ctx context.Context, sessionUUID uuid.UUID) (*OAuthBrokerSession, error)
 	Consume(id int64, at time.Time) error
 	DeleteExpired(before time.Time) (int64, error)
 }
@@ -56,9 +57,9 @@ func (r *oauthBrokerSessionRepository) FindByIdpState(idpState string) (*OAuthBr
 
 // FindByUUID looks up a broker session by its stable UUID. Returns nil, nil
 // when no row matches.
-func (r *oauthBrokerSessionRepository) FindByUUID(sessionUUID uuid.UUID) (*OAuthBrokerSession, error) {
+func (r *oauthBrokerSessionRepository) FindByUUID(ctx context.Context, sessionUUID uuid.UUID) (*OAuthBrokerSession, error) {
 	var session OAuthBrokerSession
-	err := r.DB().Where("oauth_broker_session_uuid = ?", sessionUUID).First(&session).Error
+	err := r.DB().WithContext(ctx).Where("oauth_broker_session_uuid = ?", sessionUUID).First(&session).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

@@ -403,7 +403,7 @@ func (s *workloadIdentityFederationService) Create(ctx context.Context, tenantID
 		UpdatedBy:        in.ActorUserID,
 	}
 
-	created, err := s.repo.Create(f)
+	created, err := s.repo.Create(ctx, f)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create failed")
@@ -475,7 +475,7 @@ func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID
 		updates["is_active"] = *in.IsActive
 	}
 
-	updated, err := s.repo.UpdateByUUID(federationUUID, updates)
+	updated, err := s.repo.UpdateByUUID(ctx, federationUUID, updates)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update failed")
@@ -498,7 +498,7 @@ func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID
 
 // Delete soft-deletes a federation, verifying tenant ownership.
 func (s *workloadIdentityFederationService) Delete(ctx context.Context, tenantID int64, federationUUID uuid.UUID) (*WorkloadIdentityFederationServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "workloadIdentityFederation.delete")
+	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.delete")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
@@ -512,7 +512,7 @@ func (s *workloadIdentityFederationService) Delete(ctx context.Context, tenantID
 		return nil, apperror.NewNotFoundWithReason("workload identity federation not found")
 	}
 
-	if err := s.repo.DeleteByUUID(federationUUID); err != nil {
+	if err := s.repo.DeleteByUUID(ctx, federationUUID); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete failed")
 		return nil, err

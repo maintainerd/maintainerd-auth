@@ -1550,17 +1550,27 @@ func TestMFAService_StepUp(t *testing.T) {
 
 type mockBaseRepositoryMethods[T any] struct{}
 
-func (mockBaseRepositoryMethods[T]) Create(*T) (*T, error)                        { return nil, nil }
-func (mockBaseRepositoryMethods[T]) CreateOrUpdate(*T) (*T, error)                { return nil, nil }
-func (mockBaseRepositoryMethods[T]) FindAll(...string) ([]T, error)               { return nil, nil }
-func (mockBaseRepositoryMethods[T]) FindByUUID(any, ...string) (*T, error)        { return nil, nil }
-func (mockBaseRepositoryMethods[T]) FindByUUIDs([]string, ...string) ([]T, error) { return nil, nil }
-func (mockBaseRepositoryMethods[T]) FindByID(any, ...string) (*T, error)          { return nil, nil }
-func (mockBaseRepositoryMethods[T]) UpdateByUUID(any, any) (*T, error)            { return nil, nil }
-func (mockBaseRepositoryMethods[T]) UpdateByID(any, any) (*T, error)              { return nil, nil }
-func (mockBaseRepositoryMethods[T]) DeleteByUUID(any) error                       { return nil }
-func (mockBaseRepositoryMethods[T]) DeleteByID(any) error                         { return nil }
-func (mockBaseRepositoryMethods[T]) Paginate(map[string]any, int, int, ...string) (*PaginationResult[T], error) {
+func (mockBaseRepositoryMethods[T]) Create(context.Context, *T) (*T, error)          { return nil, nil }
+func (mockBaseRepositoryMethods[T]) CreateOrUpdate(context.Context, *T) (*T, error)  { return nil, nil }
+func (mockBaseRepositoryMethods[T]) FindAll(context.Context, ...string) ([]T, error) { return nil, nil }
+func (mockBaseRepositoryMethods[T]) FindByUUID(context.Context, any, ...string) (*T, error) {
+	return nil, nil
+}
+func (mockBaseRepositoryMethods[T]) FindByUUIDs(context.Context, []string, ...string) ([]T, error) {
+	return nil, nil
+}
+func (mockBaseRepositoryMethods[T]) FindByID(context.Context, any, ...string) (*T, error) {
+	return nil, nil
+}
+func (mockBaseRepositoryMethods[T]) UpdateByUUID(context.Context, any, any) (*T, error) {
+	return nil, nil
+}
+func (mockBaseRepositoryMethods[T]) UpdateByID(context.Context, any, any) (*T, error) {
+	return nil, nil
+}
+func (mockBaseRepositoryMethods[T]) DeleteByUUID(context.Context, any) error { return nil }
+func (mockBaseRepositoryMethods[T]) DeleteByID(context.Context, any) error   { return nil }
+func (mockBaseRepositoryMethods[T]) Paginate(context.Context, map[string]any, int, int, ...string) (*PaginationResult[T], error) {
 	return nil, nil
 }
 
@@ -1574,11 +1584,11 @@ type mockUserRepo struct {
 
 func (m *mockUserRepo) WithTx(*gorm.DB) UserRepository { return m }
 
-func (m *mockUserRepo) FindByID(any, ...string) (*User, error) {
+func (m *mockUserRepo) FindByID(context.Context, any, ...string) (*User, error) {
 	return m.findByID, m.findByIDErr
 }
 
-func (m *mockUserRepo) FindByUUID(any, ...string) (*User, error) {
+func (m *mockUserRepo) FindByUUID(context.Context, any, ...string) (*User, error) {
 	return m.findByUUID, m.findUUIDErr
 }
 
@@ -1717,9 +1727,11 @@ type mockMFAEmailRepo struct {
 func (m *mockMFAEmailRepo) FindByUserID(int64) (*UserMFAEmail, error) {
 	return m.findByUserID, m.findByUserIDErr
 }
-func (m *mockMFAEmailRepo) Create(r *UserMFAEmail) (*UserMFAEmail, error) { return r, nil }
-func (m *mockMFAEmailRepo) Save(*UserMFAEmail) error                      { return nil }
-func (m *mockMFAEmailRepo) DeleteByUserID(int64) error                    { return m.deleteErr }
+func (m *mockMFAEmailRepo) Create(_ context.Context, r *UserMFAEmail) (*UserMFAEmail, error) {
+	return r, nil
+}
+func (m *mockMFAEmailRepo) Save(*UserMFAEmail) error   { return nil }
+func (m *mockMFAEmailRepo) DeleteByUserID(int64) error { return m.deleteErr }
 
 // ARC-022: the elevated step-up token, minted for real, keeps the session's
 // subject, client, realm, scope and sid, is addressed to the client and is

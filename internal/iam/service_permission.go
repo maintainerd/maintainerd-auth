@@ -241,7 +241,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 			IsSystem:    isSystem,
 		}
 
-		_, err = txPermissionRepo.CreateOrUpdate(newPermission)
+		_, err = txPermissionRepo.CreateOrUpdate(ctx, newPermission)
 		if err != nil {
 			return err
 		}
@@ -328,7 +328,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 		permission.Status = status
 
 		// Update
-		_, err = txPermissionRepo.CreateOrUpdate(permission)
+		_, err = txPermissionRepo.CreateOrUpdate(ctx, permission)
 		if err != nil {
 			return err
 		}
@@ -390,7 +390,7 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 		permission.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
-		_, err = txPermissionRepo.UpdateByID(permission.PermissionID, map[string]any{"status": status})
+		_, err = txPermissionRepo.UpdateByID(ctx, permission.PermissionID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}

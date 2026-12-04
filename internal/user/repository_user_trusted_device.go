@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -12,8 +13,8 @@ type UserTrustedDeviceRepository interface {
 	WithTx(tx *gorm.DB) UserTrustedDeviceRepository
 	FindByUserID(userID int64) ([]UserTrustedDevice, error)
 	FindActiveByUserID(userID int64) ([]UserTrustedDevice, error)
-	FindByUUID(uuid any, preloads ...string) (*UserTrustedDevice, error)
-	DeleteByUUID(uuid any) error
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserTrustedDevice, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	CreateDevice(device *UserTrustedDevice) error
 	DeleteExpired() (int64, error)
 	UpdateLastSeen(deviceID int64, seenAt time.Time) error

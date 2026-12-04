@@ -114,14 +114,14 @@ func (m *mockFederationUserIdentityRepo) DeleteByUserID(_ int64) error {
 	return nil
 }
 
-func (m *mockFederationUserIdentityRepo) DeleteByID(id any) error {
+func (m *mockFederationUserIdentityRepo) DeleteByID(_ context.Context, id any) error {
 	if m.deleteByIDFn != nil {
 		return m.deleteByIDFn(id)
 	}
 	return nil
 }
 
-func (m *mockFederationUserIdentityRepo) Create(identity *UserIdentity) (*UserIdentity, error) {
+func (m *mockFederationUserIdentityRepo) Create(_ context.Context, identity *UserIdentity) (*UserIdentity, error) {
 	if m.createFn != nil {
 		return m.createFn(identity)
 	}

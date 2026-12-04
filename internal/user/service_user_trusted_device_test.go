@@ -30,13 +30,13 @@ func (r *recordingTrustedDeviceRepo) FindActiveByUserID(int64) ([]UserTrustedDev
 	return r.active, nil
 }
 
-func (r *recordingTrustedDeviceRepo) FindByUUID(any, ...string) (*UserTrustedDevice, error) {
+func (r *recordingTrustedDeviceRepo) FindByUUID(context.Context, any, ...string) (*UserTrustedDevice, error) {
 	return nil, nil
 }
-func (r *recordingTrustedDeviceRepo) DeleteByUUID(any) error                { return nil }
-func (r *recordingTrustedDeviceRepo) CreateDevice(*UserTrustedDevice) error { return nil }
-func (r *recordingTrustedDeviceRepo) DeleteExpired() (int64, error)         { return 0, nil }
-func (r *recordingTrustedDeviceRepo) UpdateLastSeen(int64, time.Time) error { return nil }
+func (r *recordingTrustedDeviceRepo) DeleteByUUID(context.Context, any) error { return nil }
+func (r *recordingTrustedDeviceRepo) CreateDevice(*UserTrustedDevice) error   { return nil }
+func (r *recordingTrustedDeviceRepo) DeleteExpired() (int64, error)           { return 0, nil }
+func (r *recordingTrustedDeviceRepo) UpdateLastSeen(int64, time.Time) error   { return nil }
 
 // The "devices that skip MFA" screen used to call FindByUserID, which has no
 // expiry predicate — so it listed devices that no longer skip MFA. The page said

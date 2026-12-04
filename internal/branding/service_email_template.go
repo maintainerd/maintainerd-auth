@@ -117,7 +117,7 @@ func (s *emailTemplateService) GetByUUID(ctx context.Context, emailTemplateUUID 
 }
 
 func (s *emailTemplateService) Create(ctx context.Context, tenantID int64, name, subject, bodyHTML string, bodyPlain *string, status string, isDefault bool) (*EmailTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "emailTemplate.create")
+	ctx, span := tracer.Start(ctx, "emailTemplate.create")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", tenantID),
@@ -135,7 +135,7 @@ func (s *emailTemplateService) Create(ctx context.Context, tenantID int64, name,
 		IsSystem:  false,
 	}
 
-	createdTemplate, err := s.emailTemplateRepo.Create(template)
+	createdTemplate, err := s.emailTemplateRepo.Create(ctx, template)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to create email template")
@@ -148,7 +148,7 @@ func (s *emailTemplateService) Create(ctx context.Context, tenantID int64, name,
 }
 
 func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64, subject, bodyHTML string, bodyPlain *string, status string) (*EmailTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "emailTemplate.update")
+	ctx, span := tracer.Start(ctx, "emailTemplate.update")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("email_template.uuid", emailTemplateUUID.String()),
@@ -178,7 +178,7 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 	template.BodyPlain = bodyPlain
 	template.Status = status
 
-	updatedTemplate, err := s.emailTemplateRepo.UpdateByUUID(emailTemplateUUID, template)
+	updatedTemplate, err := s.emailTemplateRepo.UpdateByUUID(ctx, emailTemplateUUID, template)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update email template")
@@ -193,7 +193,7 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 }
 
 func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64, status string) (*EmailTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "emailTemplate.updateStatus")
+	ctx, span := tracer.Start(ctx, "emailTemplate.updateStatus")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("email_template.uuid", emailTemplateUUID.String()),
@@ -220,7 +220,7 @@ func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUU
 
 	template.Status = status
 
-	updatedTemplate, err := s.emailTemplateRepo.UpdateByUUID(emailTemplateUUID, template)
+	updatedTemplate, err := s.emailTemplateRepo.UpdateByUUID(ctx, emailTemplateUUID, template)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update email template status")
@@ -235,7 +235,7 @@ func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUU
 }
 
 func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64) (*EmailTemplateServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "emailTemplate.delete")
+	ctx, span := tracer.Start(ctx, "emailTemplate.delete")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("email_template.uuid", emailTemplateUUID.String()),
@@ -260,7 +260,7 @@ func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uui
 		return nil, apperror.NewValidation("cannot delete system email template")
 	}
 
-	err = s.emailTemplateRepo.DeleteByUUID(emailTemplateUUID)
+	err = s.emailTemplateRepo.DeleteByUUID(ctx, emailTemplateUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to delete email template")

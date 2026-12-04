@@ -62,16 +62,16 @@ func (m *mockSecuritySettingRepo) FindPaginated(f secpolicy.SecuritySettingRepos
 }
 func (m *mockSecuritySettingRepo) IncrementVersion(id int64) error { return nil }
 func (m *mockSecuritySettingRepo) LockByTenantID(int64) error      { return nil }
-func (m *mockSecuritySettingRepo) Create(e *secpolicy.SecuritySetting) (*secpolicy.SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) Create(_ context.Context, e *secpolicy.SecuritySetting) (*secpolicy.SecuritySetting, error) {
 	return e, nil
 }
-func (m *mockSecuritySettingRepo) CreateOrUpdate(e *secpolicy.SecuritySetting) (*secpolicy.SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) CreateOrUpdate(_ context.Context, e *secpolicy.SecuritySetting) (*secpolicy.SecuritySetting, error) {
 	return e, nil
 }
 func (m *mockSecuritySettingRepo) FindAll(...string) ([]secpolicy.SecuritySetting, error) {
 	return nil, nil
 }
-func (m *mockSecuritySettingRepo) FindByUUID(any, ...string) (*secpolicy.SecuritySetting, error) {
+func (m *mockSecuritySettingRepo) FindByUUID(context.Context, any, ...string) (*secpolicy.SecuritySetting, error) {
 	return nil, nil
 }
 func (m *mockSecuritySettingRepo) FindByUUIDs([]string, ...string) ([]secpolicy.SecuritySetting, error) {

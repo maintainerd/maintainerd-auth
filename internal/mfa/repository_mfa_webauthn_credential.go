@@ -1,6 +1,7 @@
 package mfa
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -11,7 +12,7 @@ import (
 
 type UserMFAWebAuthnCredentialRepository interface {
 	BaseRepositoryMethods[UserMFAWebAuthnCredential]
-	FindByUUID(uuid any, preloads ...string) (*UserMFAWebAuthnCredential, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserMFAWebAuthnCredential, error)
 	WithTx(tx *gorm.DB) UserMFAWebAuthnCredentialRepository
 	FindByUserID(userID int64) ([]UserMFAWebAuthnCredential, error)
 	FindByCredentialKeyID(credentialKeyID string) (*UserMFAWebAuthnCredential, error)

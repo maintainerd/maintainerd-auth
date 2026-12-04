@@ -168,7 +168,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 		OTPHash:   otpHash,
 		ExpiresAt: expiresAt,
 	}
-	if _, err := s.smsOtpRepo.Create(record); err != nil {
+	if _, err := s.smsOtpRepo.Create(ctx, record); err != nil {
 		return apperror.NewInternal("failed to store SMS OTP", err)
 	}
 

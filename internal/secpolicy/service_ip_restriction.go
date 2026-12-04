@@ -100,14 +100,14 @@ func (s *ipRestrictionRuleService) GetAll(ctx context.Context, tenantID int64, r
 }
 
 func (s *ipRestrictionRuleService) GetByUUID(ctx context.Context, tenantID int64, ipRestrictionRuleUUID uuid.UUID) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "ipRestrictionRule.get")
+	ctx, span := tracer.Start(ctx, "ipRestrictionRule.get")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("ip_rule.uuid", ipRestrictionRuleUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	rule, err := s.ipRestrictionRuleRepo.FindByUUID(ipRestrictionRuleUUID)
+	rule, err := s.ipRestrictionRuleRepo.FindByUUID(ctx, ipRestrictionRuleUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch ip restriction rule")
@@ -131,7 +131,7 @@ func (s *ipRestrictionRuleService) GetByUUID(ctx context.Context, tenantID int64
 }
 
 func (s *ipRestrictionRuleService) Create(ctx context.Context, tenantID int64, description, ruleType, ipAddress, status string, createdBy int64) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "ipRestrictionRule.create")
+	ctx, span := tracer.Start(ctx, "ipRestrictionRule.create")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int64("tenant.id", tenantID),
@@ -147,7 +147,7 @@ func (s *ipRestrictionRuleService) Create(ctx context.Context, tenantID int64, d
 		CreatedBy:   &createdBy,
 	}
 
-	createdRule, err := s.ipRestrictionRuleRepo.Create(rule)
+	createdRule, err := s.ipRestrictionRuleRepo.Create(ctx, rule)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to create ip restriction rule")
@@ -160,14 +160,14 @@ func (s *ipRestrictionRuleService) Create(ctx context.Context, tenantID int64, d
 }
 
 func (s *ipRestrictionRuleService) Update(ctx context.Context, tenantID int64, ipRestrictionRuleUUID uuid.UUID, description, ruleType, ipAddress, status string, updatedBy int64) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "ipRestrictionRule.update")
+	ctx, span := tracer.Start(ctx, "ipRestrictionRule.update")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("ip_rule.uuid", ipRestrictionRuleUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	rule, err := s.ipRestrictionRuleRepo.FindByUUID(ipRestrictionRuleUUID)
+	rule, err := s.ipRestrictionRuleRepo.FindByUUID(ctx, ipRestrictionRuleUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch ip restriction rule")
@@ -191,7 +191,7 @@ func (s *ipRestrictionRuleService) Update(ctx context.Context, tenantID int64, i
 	rule.Status = status
 	rule.UpdatedBy = &updatedBy
 
-	updatedRule, err := s.ipRestrictionRuleRepo.UpdateByUUID(ipRestrictionRuleUUID, rule)
+	updatedRule, err := s.ipRestrictionRuleRepo.UpdateByUUID(ctx, ipRestrictionRuleUUID, rule)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update ip restriction rule")
@@ -204,7 +204,7 @@ func (s *ipRestrictionRuleService) Update(ctx context.Context, tenantID int64, i
 }
 
 func (s *ipRestrictionRuleService) UpdateStatus(ctx context.Context, tenantID int64, ipRestrictionRuleUUID uuid.UUID, status string, updatedBy int64) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "ipRestrictionRule.updateStatus")
+	ctx, span := tracer.Start(ctx, "ipRestrictionRule.updateStatus")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("ip_rule.uuid", ipRestrictionRuleUUID.String()),
@@ -212,7 +212,7 @@ func (s *ipRestrictionRuleService) UpdateStatus(ctx context.Context, tenantID in
 		attribute.String("ip_rule.status", status),
 	)
 
-	rule, err := s.ipRestrictionRuleRepo.FindByUUID(ipRestrictionRuleUUID)
+	rule, err := s.ipRestrictionRuleRepo.FindByUUID(ctx, ipRestrictionRuleUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch ip restriction rule")
@@ -233,7 +233,7 @@ func (s *ipRestrictionRuleService) UpdateStatus(ctx context.Context, tenantID in
 	rule.Status = status
 	rule.UpdatedBy = &updatedBy
 
-	updatedRule, err := s.ipRestrictionRuleRepo.UpdateByUUID(ipRestrictionRuleUUID, rule)
+	updatedRule, err := s.ipRestrictionRuleRepo.UpdateByUUID(ctx, ipRestrictionRuleUUID, rule)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update ip restriction rule status")
@@ -246,14 +246,14 @@ func (s *ipRestrictionRuleService) UpdateStatus(ctx context.Context, tenantID in
 }
 
 func (s *ipRestrictionRuleService) Delete(ctx context.Context, tenantID int64, ipRestrictionRuleUUID uuid.UUID) (*IPRestrictionRuleServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "ipRestrictionRule.delete")
+	ctx, span := tracer.Start(ctx, "ipRestrictionRule.delete")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("ip_rule.uuid", ipRestrictionRuleUUID.String()),
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	rule, err := s.ipRestrictionRuleRepo.FindByUUID(ipRestrictionRuleUUID)
+	rule, err := s.ipRestrictionRuleRepo.FindByUUID(ctx, ipRestrictionRuleUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch ip restriction rule")
@@ -271,7 +271,7 @@ func (s *ipRestrictionRuleService) Delete(ctx context.Context, tenantID int64, i
 		return nil, apperror.NewNotFoundWithReason("ip restriction rule not found")
 	}
 
-	if err := s.ipRestrictionRuleRepo.DeleteByUUID(ipRestrictionRuleUUID); err != nil {
+	if err := s.ipRestrictionRuleRepo.DeleteByUUID(ctx, ipRestrictionRuleUUID); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to delete ip restriction rule")
 		return nil, err

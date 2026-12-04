@@ -770,7 +770,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 
 	// The client may have been disabled during the consent window (OAU-035),
 	// the same re-check ContinueAuthorize makes.
-	client, err := s.clientRepo.FindByID(challenge.ClientID)
+	client, err := s.clientRepo.FindByID(ctx, challenge.ClientID)
 	if err != nil || client == nil || client.Status != shared.StatusActive {
 		span.SetStatus(codes.Error, "client inactive")
 		return nil, apperror.NewOAuthInvalidRequest("client is inactive")
@@ -822,7 +822,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 			ExpiresAt:       time.Now().Add(authorizationCodeTTL),
 			UserSessionUUID: callerSessionUUID(ctx),
 		}
-		if _, err := txAuthCodeRepo.Create(authCode); err != nil {
+		if _, err := txAuthCodeRepo.Create(ctx, authCode); err != nil {
 			return err
 		}
 
@@ -977,7 +977,7 @@ func (s *oauthAuthorizeService) createConsentChallenge(ctx context.Context, clie
 		challenge.Nonce = &req.Nonce
 	}
 
-	if _, err := s.consentChallRepo.Create(challenge); err != nil {
+	if _, err := s.consentChallRepo.Create(ctx, challenge); err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
@@ -1052,7 +1052,7 @@ func (s *oauthAuthorizeService) issueAuthorizationCode(ctx context.Context, clie
 		authCode.Nonce = &req.Nonce
 	}
 
-	if _, err := s.authCodeRepo.Create(authCode); err != nil {
+	if _, err := s.authCodeRepo.Create(ctx, authCode); err != nil {
 		return "", apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
@@ -1123,7 +1123,7 @@ func splitScopes(scope string) []string {
 const authorizeRequestTTL = 10 * time.Minute
 
 func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req OAuthAuthorizeRequestDTO) (string, string, *apperror.OAuthError) {
-	_, span := tracer.Start(ctx, "oauth_authorize.prepare_authorize_signup")
+	ctx, span := tracer.Start(ctx, "oauth_authorize.prepare_authorize_signup")
 	defer span.End()
 
 	client, err := s.resolveAuthorizeClient(req)
@@ -1190,7 +1190,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		maxAge := req.MaxAgeSeconds
 		authReq.MaxAge = &maxAge
 	}
-	if _, err := s.authReqRepo.Create(authReq); err != nil {
+	if _, err := s.authReqRepo.Create(ctx, authReq); err != nil {
 		span.RecordError(err)
 		return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
 	}
@@ -1207,7 +1207,7 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 		return nil, apperror.NewOAuthInvalidRequest("invalid request_id")
 	}
 
-	savedReq, err := s.authReqRepo.FindByUUID(requestUUID)
+	savedReq, err := s.authReqRepo.FindByUUID(ctx, requestUUID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -1235,7 +1235,7 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 		return nil, apperror.NewOAuthInvalidRequest("authorize request binding mismatch")
 	}
 
-	client, err := s.clientRepo.FindByID(savedReq.ClientID)
+	client, err := s.clientRepo.FindByID(ctx, savedReq.ClientID)
 	if err != nil || client == nil {
 		return nil, apperror.NewOAuthInvalidRequest("unknown client context")
 	}

@@ -18,7 +18,7 @@ type mockHistoryRepo struct {
 }
 
 func (m *mockHistoryRepo) WithTx(_ *gorm.DB) PolicyVersionHistoryRepository { return m }
-func (m *mockHistoryRepo) Create(e *PolicyVersionHistory) (*PolicyVersionHistory, error) {
+func (m *mockHistoryRepo) Create(_ context.Context, e *PolicyVersionHistory) (*PolicyVersionHistory, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}

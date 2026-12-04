@@ -1,6 +1,8 @@
 package event
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -8,7 +10,7 @@ import (
 // TenantEventTypeRepository defines persistence operations for tenant_event_types.
 type TenantEventTypeRepository interface {
 	BaseRepositoryMethods[TenantEventType]
-	UpdateByID(id any, updatedData any) (*TenantEventType, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*TenantEventType, error)
 	FindByTenantID(tenantID int64) ([]TenantEventType, error)
 	FindByTenantIDAndEventTypeID(tenantID, eventTypeID int64) (*TenantEventType, error)
 	FindDisabledByTenantID(tenantID int64) ([]TenantEventType, error)

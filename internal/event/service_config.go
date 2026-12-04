@@ -99,7 +99,7 @@ func NewTenantEventTypeConfigService(
 }
 
 func (s *tenantEventTypeConfigService) GetByTenant(ctx context.Context, tenantID int64, tenantUUID string) ([]TenantEventTypeConfigResult, error) {
-	_, span := tracer.Start(ctx, "tenantEventTypeConfig.list")
+	ctx, span := tracer.Start(ctx, "tenantEventTypeConfig.list")
 	defer span.End()
 
 	types, err := s.tenantEventTypeRepo.FindByTenantID(tenantID)
@@ -113,7 +113,7 @@ func (s *tenantEventTypeConfigService) GetByTenant(ctx context.Context, tenantID
 	for i, t := range types {
 		key := ""
 		eventTypeUUID := ""
-		if et, _ := s.eventTypeRepo.FindByID(t.EventTypeID); et != nil {
+		if et, _ := s.eventTypeRepo.FindByID(ctx, t.EventTypeID); et != nil {
 			key = et.Key
 			eventTypeUUID = et.EventTypeUUID.String()
 		}
@@ -139,7 +139,7 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 		attribute.Bool("enabled", enabled),
 	)
 
-	et, err := s.eventTypeRepo.FindByUUID(eventTypeUUID)
+	et, err := s.eventTypeRepo.FindByUUID(ctx, eventTypeUUID)
 	if err != nil || et == nil {
 		span.SetStatus(codes.Error, "event type not found")
 		return nil, apperror.NewNotFound("event type")
@@ -162,7 +162,7 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 	var result *TenantEventType
 
 	if existing != nil {
-		updated, err := s.tenantEventTypeRepo.UpdateByID(existing.TenantEventTypeID, map[string]any{"enabled": enabled})
+		updated, err := s.tenantEventTypeRepo.UpdateByID(ctx, existing.TenantEventTypeID, map[string]any{"enabled": enabled})
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "update tenant config failed")
@@ -175,7 +175,7 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 			EventTypeID: eventTypeID,
 			Enabled:     enabled,
 		}
-		created, err := s.tenantEventTypeRepo.Create(tet)
+		created, err := s.tenantEventTypeRepo.Create(ctx, tet)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "create tenant config failed")

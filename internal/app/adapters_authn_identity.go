@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/gorm"
@@ -19,50 +21,50 @@ func (a *authnUserIdentityRepoAdapter) WithTx(tx *gorm.DB) authn.UserIdentityRep
 }
 
 func (a *authnUserIdentityRepoAdapter) Create(e *authn.UserIdentity) (*authn.UserIdentity, error) {
-	r, err := a.repo.Create(toUserUserIdentity(e))
+	r, err := a.repo.Create(context.TODO(), toUserUserIdentity(e))
 	return toAuthnUserIdentity(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) FindAll(p ...string) ([]authn.UserIdentity, error) {
-	r, err := a.repo.FindAll(p...)
+	r, err := a.repo.FindAll(context.TODO(), p...)
 	return mapAuthnUserIdentities(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) FindByUUID(id any, p ...string) (*authn.UserIdentity, error) {
-	r, err := a.repo.FindByUUID(id, p...)
+	r, err := a.repo.FindByUUID(context.TODO(), id, p...)
 	return toAuthnUserIdentity(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) FindByUUIDs(ids []string, p ...string) ([]authn.UserIdentity, error) {
-	r, err := a.repo.FindByUUIDs(ids, p...)
+	r, err := a.repo.FindByUUIDs(context.TODO(), ids, p...)
 	return mapAuthnUserIdentities(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) FindByID(id any, p ...string) (*authn.UserIdentity, error) {
-	r, err := a.repo.FindByID(id, p...)
+	r, err := a.repo.FindByID(context.TODO(), id, p...)
 	return toAuthnUserIdentity(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) UpdateByUUID(id, data any) (*authn.UserIdentity, error) {
-	r, err := a.repo.UpdateByUUID(id, data)
+	r, err := a.repo.UpdateByUUID(context.TODO(), id, data)
 	return toAuthnUserIdentity(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) UpdateByID(id, data any) (*authn.UserIdentity, error) {
-	r, err := a.repo.UpdateByID(id, data)
+	r, err := a.repo.UpdateByID(context.TODO(), id, data)
 	return toAuthnUserIdentity(r), err
 }
 
 func (a *authnUserIdentityRepoAdapter) DeleteByUUID(id any) error {
-	return a.repo.DeleteByUUID(id)
+	return a.repo.DeleteByUUID(context.TODO(), id)
 }
 
 func (a *authnUserIdentityRepoAdapter) DeleteByID(id any) error {
-	return a.repo.DeleteByID(id)
+	return a.repo.DeleteByID(context.TODO(), id)
 }
 
 func (a *authnUserIdentityRepoAdapter) Paginate(c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.UserIdentity], error) {
-	r, err := a.repo.Paginate(c, page, limit, p...)
+	r, err := a.repo.Paginate(context.TODO(), c, page, limit, p...)
 	if err != nil || r == nil {
 		return nil, err
 	}

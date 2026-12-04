@@ -25,20 +25,20 @@ type mockClientRepo struct {
 }
 
 func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
-func (m *mockClientRepo) Create(e *Client) (*Client, error) {
+func (m *mockClientRepo) Create(_ context.Context, e *Client) (*Client, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockClientRepo) CreateOrUpdate(e *Client) (*Client, error) { return e, nil }
+func (m *mockClientRepo) CreateOrUpdate(_ context.Context, e *Client) (*Client, error) { return e, nil }
 func (m *mockClientRepo) FindSystem() (*Client, error) {
 	if m.findSystemFn != nil {
 		return m.findSystemFn()
 	}
 	return nil, nil
 }
-func (m *mockClientRepo) FindByID(id any, p ...string) (*Client, error) {
+func (m *mockClientRepo) FindByID(_ context.Context, id any, p ...string) (*Client, error) {
 	if m.findByIDFn != nil {
 		return m.findByIDFn(id, p...)
 	}
@@ -77,13 +77,15 @@ type mockClientURIRepo struct {
 }
 
 func (m *mockClientURIRepo) WithTx(_ *gorm.DB) ClientURIRepository { return m }
-func (m *mockClientURIRepo) Create(e *ClientURI) (*ClientURI, error) {
+func (m *mockClientURIRepo) Create(_ context.Context, e *ClientURI) (*ClientURI, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockClientURIRepo) CreateOrUpdate(e *ClientURI) (*ClientURI, error)    { return e, nil }
+func (m *mockClientURIRepo) CreateOrUpdate(_ context.Context, e *ClientURI) (*ClientURI, error) {
+	return e, nil
+}
 func (m *mockClientURIRepo) FindAll(p ...string) ([]ClientURI, error)           { return nil, nil }
 func (m *mockClientURIRepo) FindByUUID(id any, p ...string) (*ClientURI, error) { return nil, nil }
 func (m *mockClientURIRepo) FindByUUIDs(ids []string, p ...string) ([]ClientURI, error) {
@@ -109,7 +111,7 @@ type mockOAuthAuthCodeRepo struct {
 }
 
 func (m *mockOAuthAuthCodeRepo) WithTx(_ *gorm.DB) OAuthAuthorizationCodeRepository { return m }
-func (m *mockOAuthAuthCodeRepo) Create(e *OAuthAuthorizationCode) (*OAuthAuthorizationCode, error) {
+func (m *mockOAuthAuthCodeRepo) Create(_ context.Context, e *OAuthAuthorizationCode) (*OAuthAuthorizationCode, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
@@ -128,7 +130,7 @@ func (m *mockOAuthAuthCodeRepo) MarkUsed(id int64) error {
 	return nil
 }
 func (m *mockOAuthAuthCodeRepo) DeleteExpired(before time.Time) (int64, error) { return 0, nil }
-func (m *mockOAuthAuthCodeRepo) CreateOrUpdate(e *OAuthAuthorizationCode) (*OAuthAuthorizationCode, error) {
+func (m *mockOAuthAuthCodeRepo) CreateOrUpdate(_ context.Context, e *OAuthAuthorizationCode) (*OAuthAuthorizationCode, error) {
 	return e, nil
 }
 func (m *mockOAuthAuthCodeRepo) FindAll(p ...string) ([]OAuthAuthorizationCode, error) {
@@ -166,7 +168,7 @@ type mockOAuthConsentChallRepo struct {
 }
 
 func (m *mockOAuthConsentChallRepo) WithTx(_ *gorm.DB) OAuthConsentChallengeRepository { return m }
-func (m *mockOAuthConsentChallRepo) Create(e *OAuthConsentChallenge) (*OAuthConsentChallenge, error) {
+func (m *mockOAuthConsentChallRepo) Create(_ context.Context, e *OAuthConsentChallenge) (*OAuthConsentChallenge, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
@@ -185,7 +187,7 @@ func (m *mockOAuthConsentChallRepo) DeleteChallengeByUUID(id uuid.UUID) error {
 	return nil
 }
 func (m *mockOAuthConsentChallRepo) DeleteExpired(before time.Time) (int64, error) { return 0, nil }
-func (m *mockOAuthConsentChallRepo) CreateOrUpdate(e *OAuthConsentChallenge) (*OAuthConsentChallenge, error) {
+func (m *mockOAuthConsentChallRepo) CreateOrUpdate(_ context.Context, e *OAuthConsentChallenge) (*OAuthConsentChallenge, error) {
 	return e, nil
 }
 func (m *mockOAuthConsentChallRepo) FindAll(p ...string) ([]OAuthConsentChallenge, error) {
@@ -248,10 +250,10 @@ func (m *mockOAuthConsentGrantRepo) FindByUserID(userID int64) ([]OAuthConsentGr
 	}
 	return nil, nil
 }
-func (m *mockOAuthConsentGrantRepo) Create(e *OAuthConsentGrant) (*OAuthConsentGrant, error) {
+func (m *mockOAuthConsentGrantRepo) Create(_ context.Context, e *OAuthConsentGrant) (*OAuthConsentGrant, error) {
 	return e, nil
 }
-func (m *mockOAuthConsentGrantRepo) CreateOrUpdate(e *OAuthConsentGrant) (*OAuthConsentGrant, error) {
+func (m *mockOAuthConsentGrantRepo) CreateOrUpdate(_ context.Context, e *OAuthConsentGrant) (*OAuthConsentGrant, error) {
 	return e, nil
 }
 func (m *mockOAuthConsentGrantRepo) FindAll(p ...string) ([]OAuthConsentGrant, error) {
@@ -327,13 +329,13 @@ func (m *mockOAuthRefreshTokenRepo) DeleteExpired(before time.Time) (int64, erro
 func (m *mockOAuthRefreshTokenRepo) CountByUserAndClient(userID, clientID int64) (int64, error) {
 	return 0, nil
 }
-func (m *mockOAuthRefreshTokenRepo) Create(e *OAuthRefreshToken) (*OAuthRefreshToken, error) {
+func (m *mockOAuthRefreshTokenRepo) Create(_ context.Context, e *OAuthRefreshToken) (*OAuthRefreshToken, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockOAuthRefreshTokenRepo) CreateOrUpdate(e *OAuthRefreshToken) (*OAuthRefreshToken, error) {
+func (m *mockOAuthRefreshTokenRepo) CreateOrUpdate(_ context.Context, e *OAuthRefreshToken) (*OAuthRefreshToken, error) {
 	return e, nil
 }
 func (m *mockOAuthRefreshTokenRepo) FindAll(p ...string) ([]OAuthRefreshToken, error) {
@@ -395,10 +397,10 @@ func (m *mockUserRepo) FindByID(id any, p ...string) (*User, error) {
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) Create(e *User) (*User, error)                 { return e, nil }
-func (m *mockUserRepo) CreateOrUpdate(e *User) (*User, error)         { return e, nil }
-func (m *mockUserRepo) FindAll(p ...string) ([]User, error)           { return nil, nil }
-func (m *mockUserRepo) FindByUUID(id any, p ...string) (*User, error) { return nil, nil }
+func (m *mockUserRepo) Create(_ context.Context, e *User) (*User, error)         { return e, nil }
+func (m *mockUserRepo) CreateOrUpdate(_ context.Context, e *User) (*User, error) { return e, nil }
+func (m *mockUserRepo) FindAll(p ...string) ([]User, error)                      { return nil, nil }
+func (m *mockUserRepo) FindByUUID(id any, p ...string) (*User, error)            { return nil, nil }
 func (m *mockUserRepo) FindByUUIDs(ids []string, p ...string) ([]User, error) {
 	return nil, nil
 }
@@ -425,9 +427,13 @@ func (m *mockUserIdentityRepo) FindByUserIDAndClientReachable(userID, clientID i
 	}
 	return nil, nil
 }
-func (m *mockUserIdentityRepo) Create(e *UserIdentity) (*UserIdentity, error)         { return e, nil }
-func (m *mockUserIdentityRepo) CreateOrUpdate(e *UserIdentity) (*UserIdentity, error) { return e, nil }
-func (m *mockUserIdentityRepo) FindAll(p ...string) ([]UserIdentity, error)           { return nil, nil }
+func (m *mockUserIdentityRepo) Create(_ context.Context, e *UserIdentity) (*UserIdentity, error) {
+	return e, nil
+}
+func (m *mockUserIdentityRepo) CreateOrUpdate(_ context.Context, e *UserIdentity) (*UserIdentity, error) {
+	return e, nil
+}
+func (m *mockUserIdentityRepo) FindAll(p ...string) ([]UserIdentity, error) { return nil, nil }
 func (m *mockUserIdentityRepo) FindByUUID(id any, p ...string) (*UserIdentity, error) {
 	return nil, nil
 }

@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -25,10 +26,10 @@ type ServiceRepositoryGetFilter struct {
 
 type ServiceRepository interface {
 	BaseRepositoryMethods[Service]
-	FindByUUID(uuid any, preloads ...string) (*Service, error)
-	DeleteByUUID(uuid any) error
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Service, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) ServiceRepository
-	UpdateByID(id any, updatedData any) (*Service, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*Service, error)
 	FindByName(serviceName string) (*Service, error)
 	FindByNameAndTenantID(serviceName string, tenantID int64) (*Service, error)
 	FindByTenantID(tenantID int64) ([]Service, error)

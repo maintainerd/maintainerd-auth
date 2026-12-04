@@ -1,6 +1,7 @@
 package auditlog
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -23,7 +24,7 @@ type mockManagementAuditLogRepo struct {
 	findByUUIDAndTenantIDFn func(auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error)
 }
 
-func (m *mockManagementAuditLogRepo) Create(record *ManagementAuditLog) error {
+func (m *mockManagementAuditLogRepo) Create(_ context.Context, record *ManagementAuditLog) error {
 	if m.createFn != nil {
 		return m.createFn(record)
 	}

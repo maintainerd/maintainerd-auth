@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -42,15 +43,15 @@ type GetUserRolesFilter struct {
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
-	FindByID(id any, preloads ...string) (*User, error)
-	FindByUUID(uuid any, preloads ...string) (*User, error)
-	FindByUUIDs(uuids []string, preloads ...string) ([]User, error)
-	FindAll(preloads ...string) ([]User, error)
-	UpdateByID(id any, updatedData any) (*User, error)
-	UpdateByUUID(uuid any, updatedData any) (*User, error)
-	DeleteByUUID(uuid any) error
-	DeleteByID(id any) error
-	Paginate(conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[User], error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
+	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]User, error)
+	FindAll(ctx context.Context, preloads ...string) ([]User, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*User, error)
+	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*User, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
+	DeleteByID(ctx context.Context, id any) error
+	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[User], error)
 	WithTx(tx *gorm.DB) UserRepository
 	// Tenant-scoped lookups. Users are isolated per tenant (email/username are
 	// unique per tenant), so unscoped variants are deliberately not exposed.

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
@@ -20,50 +22,50 @@ func (a *authnUserRepoAdapter) WithTx(tx *gorm.DB) authn.UserRepository {
 }
 
 func (a *authnUserRepoAdapter) Create(e *authn.User) (*authn.User, error) {
-	r, err := a.repo.Create(toUserUser(e))
+	r, err := a.repo.Create(context.TODO(), toUserUser(e))
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) FindAll(p ...string) ([]authn.User, error) {
-	r, err := a.repo.FindAll(p...)
+	r, err := a.repo.FindAll(context.TODO(), p...)
 	return mapAuthnUsers(r), err
 }
 
 func (a *authnUserRepoAdapter) FindByUUID(id any, p ...string) (*authn.User, error) {
-	r, err := a.repo.FindByUUID(id, p...)
+	r, err := a.repo.FindByUUID(context.TODO(), id, p...)
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) FindByUUIDs(ids []string, p ...string) ([]authn.User, error) {
-	r, err := a.repo.FindByUUIDs(ids, p...)
+	r, err := a.repo.FindByUUIDs(context.TODO(), ids, p...)
 	return mapAuthnUsers(r), err
 }
 
 func (a *authnUserRepoAdapter) FindByID(id any, p ...string) (*authn.User, error) {
-	r, err := a.repo.FindByID(id, p...)
+	r, err := a.repo.FindByID(context.TODO(), id, p...)
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) UpdateByUUID(id, data any) (*authn.User, error) {
-	r, err := a.repo.UpdateByUUID(id, data)
+	r, err := a.repo.UpdateByUUID(context.TODO(), id, data)
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) UpdateByID(id, data any) (*authn.User, error) {
-	r, err := a.repo.UpdateByID(id, data)
+	r, err := a.repo.UpdateByID(context.TODO(), id, data)
 	return toAuthnUser(r), err
 }
 
 func (a *authnUserRepoAdapter) DeleteByUUID(id any) error {
-	return a.repo.DeleteByUUID(id)
+	return a.repo.DeleteByUUID(context.TODO(), id)
 }
 
 func (a *authnUserRepoAdapter) DeleteByID(id any) error {
-	return a.repo.DeleteByID(id)
+	return a.repo.DeleteByID(context.TODO(), id)
 }
 
 func (a *authnUserRepoAdapter) Paginate(c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.User], error) {
-	r, err := a.repo.Paginate(c, page, limit, p...)
+	r, err := a.repo.Paginate(context.TODO(), c, page, limit, p...)
 	if err != nil || r == nil {
 		return nil, err
 	}

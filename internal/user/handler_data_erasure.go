@@ -108,7 +108,7 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	actor, err := h.userRepo.FindByID(auth.User.UserID)
+	actor, err := h.userRepo.FindByID(r.Context(), auth.User.UserID)
 	if err != nil || actor == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return

@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -22,8 +23,8 @@ type ProfileRepositoryGetFilter struct {
 
 type ProfileRepository interface {
 	BaseRepositoryMethods[Profile]
-	FindByUUID(uuid any, preloads ...string) (*Profile, error)
-	DeleteByUUID(uuid any) error
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Profile, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) ProfileRepository
 	FindByUserID(userID int64) (*Profile, error)
 	FindDefaultByUserID(userID int64) (*Profile, error)

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -31,7 +32,7 @@ func (a *authnRegistrationFlowRoleRepoAdapter) WithTx(tx *gorm.DB) authn.Registr
 }
 
 func (a *authnRegistrationFlowRoleRepoAdapter) FindByID(registrationFlowID int64) (*authn.RegistrationFlow, error) {
-	flow, err := a.flowRepo.FindByID(registrationFlowID)
+	flow, err := a.flowRepo.FindByID(context.TODO(), registrationFlowID)
 	if err != nil {
 		return nil, err
 	}
@@ -128,45 +129,45 @@ func (a *authnInviteRepoAdapter) WithTx(tx *gorm.DB) authn.InviteRepository {
 }
 
 func (a *authnInviteRepoAdapter) FindAll(p ...string) ([]authn.Invite, error) {
-	r, err := a.repo.FindAll(p...)
+	r, err := a.repo.FindAll(context.TODO(), p...)
 	return mapAuthnInvites(r), err
 }
 
 func (a *authnInviteRepoAdapter) FindByUUID(id any, p ...string) (*authn.Invite, error) {
-	r, err := a.repo.FindByUUID(id, p...)
+	r, err := a.repo.FindByUUID(context.TODO(), id, p...)
 	return toAuthnInvite(r), err
 }
 
 func (a *authnInviteRepoAdapter) FindByUUIDs(ids []string, p ...string) ([]authn.Invite, error) {
-	r, err := a.repo.FindByUUIDs(ids, p...)
+	r, err := a.repo.FindByUUIDs(context.TODO(), ids, p...)
 	return mapAuthnInvites(r), err
 }
 
 func (a *authnInviteRepoAdapter) FindByID(id any, p ...string) (*authn.Invite, error) {
-	r, err := a.repo.FindByID(id, p...)
+	r, err := a.repo.FindByID(context.TODO(), id, p...)
 	return toAuthnInvite(r), err
 }
 
 func (a *authnInviteRepoAdapter) UpdateByUUID(id, data any) (*authn.Invite, error) {
-	r, err := a.repo.UpdateByUUID(id, data)
+	r, err := a.repo.UpdateByUUID(context.TODO(), id, data)
 	return toAuthnInvite(r), err
 }
 
 func (a *authnInviteRepoAdapter) UpdateByID(id, data any) (*authn.Invite, error) {
-	r, err := a.repo.UpdateByID(id, data)
+	r, err := a.repo.UpdateByID(context.TODO(), id, data)
 	return toAuthnInvite(r), err
 }
 
 func (a *authnInviteRepoAdapter) DeleteByUUID(id any) error {
-	return a.repo.DeleteByUUID(id)
+	return a.repo.DeleteByUUID(context.TODO(), id)
 }
 
 func (a *authnInviteRepoAdapter) DeleteByID(id any) error {
-	return a.repo.DeleteByID(id)
+	return a.repo.DeleteByID(context.TODO(), id)
 }
 
 func (a *authnInviteRepoAdapter) Paginate(c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.Invite], error) {
-	r, err := a.repo.Paginate(c, page, limit, p...)
+	r, err := a.repo.Paginate(context.TODO(), c, page, limit, p...)
 	if err != nil || r == nil {
 		return nil, err
 	}

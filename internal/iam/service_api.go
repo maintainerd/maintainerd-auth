@@ -149,11 +149,11 @@ func (s *apiService) GetByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID 
 }
 
 func (s *apiService) GetServiceIDByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (int64, error) {
-	_, span := tracer.Start(ctx, "api.getServiceID")
+	ctx, span := tracer.Start(ctx, "api.getServiceID")
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()))
 
-	service, err := s.serviceRepo.FindByUUID(serviceUUID)
+	service, err := s.serviceRepo.FindByUUID(ctx, serviceUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch service")
@@ -196,7 +196,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 		}
 
 		// Check if service exist
-		service, err := txServiceRepo.FindByUUID(serviceUUID)
+		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service not found")
 		}
@@ -238,13 +238,13 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 			IsSystem:    isSystem,
 		}
 
-		_, err = txAPIRepo.CreateOrUpdate(newAPI)
+		_, err = txAPIRepo.CreateOrUpdate(ctx, newAPI)
 		if err != nil {
 			return err
 		}
 
 		// Fetch API with Service preloaded
-		createdAPI, err = txAPIRepo.FindByUUID(newAPI.APIUUID, "Service")
+		createdAPI, err = txAPIRepo.FindByUUID(ctx, newAPI.APIUUID, "Service")
 		if err != nil {
 			return err
 		}
@@ -305,7 +305,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 			return apperror.NewValidation("invalid service UUID format")
 		}
 
-		service, err := txServiceRepo.FindByUUID(serviceUUIDParsed)
+		service, err := txServiceRepo.FindByUUID(ctx, serviceUUIDParsed)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service not found")
 		}
@@ -352,7 +352,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		api.Service = service
 
 		// Update
-		_, err = txAPIRepo.CreateOrUpdate(api)
+		_, err = txAPIRepo.CreateOrUpdate(ctx, api)
 		if err != nil {
 			return err
 		}
@@ -410,7 +410,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 		api.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
-		_, err = txAPIRepo.UpdateByID(api.APIID, map[string]any{"status": status})
+		_, err = txAPIRepo.UpdateByID(ctx, api.APIID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}

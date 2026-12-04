@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 type OAuthAuthorizeRequestRepository interface {
 	BaseRepositoryMethods[OAuthAuthorizeRequest]
 	WithTx(tx *gorm.DB) OAuthAuthorizeRequestRepository
-	FindByUUID(uuid uuid.UUID) (*OAuthAuthorizeRequest, error)
+	FindByUUID(ctx context.Context, uuid uuid.UUID) (*OAuthAuthorizeRequest, error)
 	Consume(id int64, tenantID int64, at time.Time) error
 	DeleteExpired(before time.Time) (int64, error)
 }
@@ -33,9 +34,9 @@ func (r *oauthAuthorizeRequestRepository) WithTx(tx *gorm.DB) OAuthAuthorizeRequ
 	}
 }
 
-func (r *oauthAuthorizeRequestRepository) FindByUUID(id uuid.UUID) (*OAuthAuthorizeRequest, error) {
+func (r *oauthAuthorizeRequestRepository) FindByUUID(ctx context.Context, id uuid.UUID) (*OAuthAuthorizeRequest, error) {
 	var req OAuthAuthorizeRequest
-	err := r.DB().
+	err := r.DB().WithContext(ctx).
 		Where("oauth_authorize_request_uuid = ? AND status = ? AND consumed_at IS NULL", id, "pending").
 		First(&req).Error
 	if err != nil {

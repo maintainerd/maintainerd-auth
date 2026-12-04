@@ -27,19 +27,19 @@ type TenantRepositoryGetFilter struct {
 
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
-	FindByUUID(uuid any, preloads ...string) (*Tenant, error)
-	FindByID(id any, preloads ...string) (*Tenant, error)
-	FindAll(preloads ...string) ([]Tenant, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*Tenant, error)
+	FindAll(ctx context.Context, preloads ...string) ([]Tenant, error)
 	// AnyExists reports whether any live tenant exists without loading rows.
 	AnyExists() (bool, error)
-	DeleteByUUID(uuid any) error
+	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) TenantRepository
 	FindByName(name string) (*Tenant, error)
 	FindSystem() (*Tenant, error)
 	FindPaginated(filter TenantRepositoryGetFilter) (*PaginationResult[Tenant], error)
 	SetStatusByUUID(tenantUUID uuid.UUID, status string) error
 	// UpdateByID writes only the given columns (DAT-013).
-	UpdateByID(id any, updatedData any) (*Tenant, error)
+	UpdateByID(ctx context.Context, id any, updatedData any) (*Tenant, error)
 	DeleteCascade(ctx context.Context, tx *gorm.DB, tenantID int64, cascadeModels []any) error
 	// PolicyReferencesSlug reports whether any live policy names slug as the
 	// tenant segment of an MRN resource (IAM-015).

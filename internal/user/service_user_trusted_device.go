@@ -29,7 +29,7 @@ func (s *userTrustedDeviceService) ListDevices(ctx context.Context, userID int64
 }
 
 func (s *userTrustedDeviceService) DeleteDevice(ctx context.Context, deviceUUID string) error {
-	if err := s.repo.DeleteByUUID(deviceUUID); err != nil {
+	if err := s.repo.DeleteByUUID(ctx, deviceUUID); err != nil {
 		slog.ErrorContext(ctx, "failed to delete trusted device", "uuid", deviceUUID, "error", err)
 		return err
 	}

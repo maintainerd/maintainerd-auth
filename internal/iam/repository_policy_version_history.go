@@ -1,6 +1,8 @@
 package iam
 
 import (
+	"context"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -11,7 +13,7 @@ import (
 type PolicyVersionHistoryRepository interface {
 	WithTx(tx *gorm.DB) PolicyVersionHistoryRepository
 	// Create appends a snapshot row.
-	Create(entry *PolicyVersionHistory) (*PolicyVersionHistory, error)
+	Create(ctx context.Context, entry *PolicyVersionHistory) (*PolicyVersionHistory, error)
 	// NextVersionNumber returns MAX(version_number)+1 for a policy (1 when none).
 	NextVersionNumber(policyID int64) (int, error)
 	// FindByPolicyIDPaginated lists snapshots for a policy, newest first.
@@ -35,8 +37,8 @@ func (r *policyVersionHistoryRepository) WithTx(tx *gorm.DB) PolicyVersionHistor
 	return &policyVersionHistoryRepository{db: tx}
 }
 
-func (r *policyVersionHistoryRepository) Create(entry *PolicyVersionHistory) (*PolicyVersionHistory, error) {
-	if err := r.db.Create(entry).Error; err != nil {
+func (r *policyVersionHistoryRepository) Create(ctx context.Context, entry *PolicyVersionHistory) (*PolicyVersionHistory, error) {
+	if err := r.db.WithContext(ctx).Create(entry).Error; err != nil {
 		return nil, err
 	}
 	return entry, nil

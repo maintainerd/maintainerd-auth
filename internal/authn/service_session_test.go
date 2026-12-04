@@ -51,7 +51,7 @@ func (m *mockUserSessionRepo) CountActive(id int64) (int64, error) {
 	}
 	return 0, nil
 }
-func (m *mockUserSessionRepo) Create(s *UserSession) error {
+func (m *mockUserSessionRepo) Create(_ context.Context, s *UserSession) error {
 	if m.createFn != nil {
 		return m.createFn(s)
 	}

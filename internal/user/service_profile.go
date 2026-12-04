@@ -220,7 +220,7 @@ func (s *profileService) CreateOrUpdateProfile(
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Step 2: Find user by UUID to get userID
-		user, err := txUserRepo.FindByUUID(userUUID)
+		user, err := txUserRepo.FindByUUID(ctx, userUUID)
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user not found")
 		}
@@ -252,7 +252,7 @@ func (s *profileService) CreateOrUpdateProfile(
 		// Step 4: Create or update using transaction-aware repository
 		if profile.ProfileID == 0 {
 			// Create new profile
-			createdProfile, err := txProfileRepo.Create(&profile)
+			createdProfile, err := txProfileRepo.Create(ctx, &profile)
 			if err != nil {
 				return err
 			}
@@ -303,13 +303,13 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Step 2: Find user by UUID to get userID
-		user, err := txUserRepo.FindByUUID(userUUID)
+		user, err := txUserRepo.FindByUUID(ctx, userUUID)
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user not found")
 		}
 
 		// Step 3: Try to find existing profile by UUID
-		existingProfile, err := txProfileRepo.FindByUUID(profileUUID)
+		existingProfile, err := txProfileRepo.FindByUUID(ctx, profileUUID)
 		var profile Profile
 
 		if err != nil {
@@ -347,14 +347,14 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 		// Create or update profile
 		if profile.ProfileID == 0 {
 			// Create new profile
-			createdProfile, err := txProfileRepo.Create(&profile)
+			createdProfile, err := txProfileRepo.Create(ctx, &profile)
 			if err != nil {
 				return err
 			}
 			updatedProfile = createdProfile
 		} else {
 			// Update existing profile using CreateOrUpdate
-			updated, err := txProfileRepo.CreateOrUpdate(&profile)
+			updated, err := txProfileRepo.CreateOrUpdate(ctx, &profile)
 			if err != nil {
 				return err
 			}
@@ -375,18 +375,18 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 }
 
 func (s *profileService) GetByUUID(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "profile.get")
+	ctx, span := tracer.Start(ctx, "profile.get")
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 	// Find user by UUID to get userID
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "get profile failed")
 		return nil, apperror.NewNotFound("user not found")
 	}
 
 	// Get profile by UUID
-	profile, err := s.profileRepo.FindByUUID(profileUUID)
+	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil || profile == nil {
 		span.SetStatus(codes.Error, "get profile failed")
 		return nil, apperror.NewNotFound("profile not found")
@@ -407,12 +407,12 @@ func (s *profileService) GetByUUID(ctx context.Context, profileUUID uuid.UUID, u
 }
 
 func (s *profileService) GetByUserUUID(ctx context.Context, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "profile.getByUser")
+	ctx, span := tracer.Start(ctx, "profile.getByUser")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
 	// Find user by UUID to get userID
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "get profile failed")
 		return nil, apperror.NewNotFound("user not found")
@@ -439,12 +439,12 @@ func (s *profileService) GetAll(
 	page, limit int,
 	sortBy, sortOrder string,
 ) (*ProfileServiceListResult, error) {
-	_, span := tracer.Start(ctx, "profile.list")
+	ctx, span := tracer.Start(ctx, "profile.list")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 
 	// Find user by UUID to get userID
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "list profiles failed")
 		return nil, apperror.NewNotFound("user not found")
@@ -496,14 +496,14 @@ func (s *profileService) DeleteByUUID(ctx context.Context, profileUUID uuid.UUID
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 
 	// Find user by UUID to get userID
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "delete profile failed")
 		return nil, apperror.NewNotFound("user not found")
 	}
 
 	// Get the profile to verify ownership and return it
-	profile, err := s.profileRepo.FindByUUID(profileUUID)
+	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil || profile == nil {
 		span.SetStatus(codes.Error, "delete profile failed")
 		return nil, apperror.NewNotFound("profile not found")
@@ -521,7 +521,7 @@ func (s *profileService) DeleteByUUID(ctx context.Context, profileUUID uuid.UUID
 	// profile can safely take the default slot. All in one transaction.
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txProfileRepo := s.profileRepo.WithTx(tx)
-		if err := txProfileRepo.DeleteByUUID(profileUUID); err != nil {
+		if err := txProfileRepo.DeleteByUUID(ctx, profileUUID); err != nil {
 			return err
 		}
 		if profile.IsDefault {
@@ -603,12 +603,12 @@ func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, 
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user not found")
 	}
 
-	profile, err := s.profileRepo.FindByUUID(profileUUID)
+	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil || profile == nil {
 		return nil, apperror.NewNotFound("profile not found")
 	}
@@ -629,7 +629,7 @@ func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, 
 		return nil, err
 	}
 
-	updated, err := s.profileRepo.FindByUUID(profileUUID)
+	updated, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil || updated == nil {
 		return nil, apperror.NewNotFound("profile not found after update")
 	}

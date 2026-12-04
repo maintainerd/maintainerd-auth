@@ -179,7 +179,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 			record.Config = datatypes.JSON([]byte(fmt.Sprintf(`{"audience":%q}`, aud)))
 		}
 
-		created, err := txClientRepo.Create(record)
+		created, err := txClientRepo.Create(ctx, record)
 		if err != nil {
 			return err
 		}
@@ -266,7 +266,7 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 			return err
 		}
 		if service == nil {
-			service, err = txServiceRepo.Create(&iammodel.Service{
+			service, err = txServiceRepo.Create(ctx, &iammodel.Service{
 				ServiceUUID: uuid.New(),
 				TenantID:    sysTenant.TenantID,
 				Name:        serviceName,
@@ -297,7 +297,7 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 			}
 			out.AlreadyExisted = true
 		} else {
-			api, err = txAPIRepo.Create(&iammodel.API{
+			api, err = txAPIRepo.Create(ctx, &iammodel.API{
 				APIUUID:     uuid.New(),
 				TenantID:    sysTenant.TenantID,
 				ServiceID:   service.ServiceID,
@@ -328,7 +328,7 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 				return err
 			}
 			if existing == nil {
-				if _, err := txPermissionRepo.Create(&iammodel.Permission{
+				if _, err := txPermissionRepo.Create(ctx, &iammodel.Permission{
 					PermissionUUID: uuid.New(),
 					TenantID:       sysTenant.TenantID,
 					APIID:          api.APIID,
@@ -412,7 +412,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 		if role != nil {
 			out.AlreadyExisted = true
 		} else {
-			role, err = txRoleRepo.Create(newSetupRole(sysTenant.TenantID, name, req.Description))
+			role, err = txRoleRepo.Create(ctx, newSetupRole(sysTenant.TenantID, name, req.Description))
 			if err != nil {
 				return err
 			}
@@ -454,7 +454,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 			if err != nil {
 				return apperror.NewValidation("assign_to_user_uuid is not a valid UUID")
 			}
-			target, err := txUserRepo.FindByUUID(userUUID)
+			target, err := txUserRepo.FindByUUID(ctx, userUUID)
 			if err != nil {
 				return err
 			}
@@ -472,7 +472,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 				return err
 			}
 			if link == nil {
-				if _, err := txUserRoleRepo.Create(&UserRole{
+				if _, err := txUserRoleRepo.Create(ctx, &UserRole{
 					UserRoleUUID: uuid.New(),
 					UserID:       target.UserID,
 					RoleID:       role.RoleID,
@@ -606,7 +606,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 			// publish it in runtime config without hand-copying a random value out of
 			// Auth after first boot.
 			identifier := consoleClientIdentifier(name)
-			record, err = txClientRepo.Create(
+			record, err = txClientRepo.Create(ctx,
 				newConsoleClientRecord(sysTenant.TenantID, name, req.DisplayName, req.Domain, identifier),
 			)
 			if err != nil {
@@ -674,7 +674,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 					return err
 				}
 				if existing == nil {
-					if _, err := txClientURIRepo.Create(&clientmodel.ClientURI{
+					if _, err := txClientURIRepo.Create(ctx, &clientmodel.ClientURI{
 						ClientURIUUID: uuid.New(),
 						TenantID:      sysTenant.TenantID,
 						ClientID:      record.ClientID,
@@ -975,7 +975,7 @@ func (s *setupService) ensureControlPolicy(repo PolicyRepository, tenantID int64
 		return nil, apperror.NewInternal("encode control policy document", err)
 	}
 
-	return repo.Create(&Policy{
+	return repo.Create(context.TODO(), &Policy{
 		PolicyUUID:  uuid.New(),
 		TenantID:    tenantID,
 		Name:        name,

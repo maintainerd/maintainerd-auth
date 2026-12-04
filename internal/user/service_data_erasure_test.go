@@ -21,13 +21,13 @@ type mockErasureRepo struct {
 	markPendingFn    func(int64) error
 }
 
-func (m *mockErasureRepo) Create(e *DataErasureRequest) (*DataErasureRequest, error) {
+func (m *mockErasureRepo) Create(_ context.Context, e *DataErasureRequest) (*DataErasureRequest, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
 	}
 	return e, nil
 }
-func (m *mockErasureRepo) CreateOrUpdate(e *DataErasureRequest) (*DataErasureRequest, error) {
+func (m *mockErasureRepo) CreateOrUpdate(_ context.Context, e *DataErasureRequest) (*DataErasureRequest, error) {
 	return e, nil
 }
 func (m *mockErasureRepo) WithTx(*gorm.DB) DataErasureRequestRepository { return m }

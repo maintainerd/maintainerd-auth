@@ -158,7 +158,7 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		cibaReq.BindingMessage = &req.BindingMessage
 	}
 
-	if _, err := s.cibaRepo.Create(cibaReq); err != nil {
+	if _, err := s.cibaRepo.Create(ctx, cibaReq); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "ciba request creation failed")
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")

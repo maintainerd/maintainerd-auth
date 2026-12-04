@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -9,8 +10,8 @@ import (
 
 type UserSettingRepository interface {
 	BaseRepositoryMethods[UserSetting]
-	FindByUUID(uuid any, preloads ...string) (*UserSetting, error)
-	DeleteByUUID(uuid any) error
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserSetting, error)
+	DeleteByUUID(ctx context.Context, uuid any) error
 	WithTx(tx *gorm.DB) UserSettingRepository
 	FindByUserID(userID int64) (*UserSetting, error)
 	UpdateByUserID(userID int64, updatedUserSetting *UserSetting) error

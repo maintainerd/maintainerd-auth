@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -65,7 +66,7 @@ func (r *oauthConsentGrantRepository) Upsert(grant *OAuthConsentGrant) (*OAuthCo
 		}
 		return existing, nil
 	}
-	return r.Create(grant)
+	return r.Create(context.TODO(), grant)
 }
 
 // DeleteByUserAndClient removes the consent grant for a user-client pair.

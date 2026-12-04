@@ -2,9 +2,10 @@ package server
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
@@ -457,7 +458,7 @@ func buildMultiIssuerMiddleware(app *Application) func(http.Handler) http.Handle
 			return result, nil
 		},
 		func(ctx context.Context, rawToken string, idpID int64, audAllowed func(aud string) bool) (*securityMiddleware.FederatedPrincipal, error) {
-			found, err := app.IDPRepo.FindByID(idpID)
+			found, err := app.IDPRepo.FindByID(ctx, idpID)
 			if err != nil || found == nil {
 				return nil, err
 			}

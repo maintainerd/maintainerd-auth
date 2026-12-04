@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"strconv"
 	"strings"
 
@@ -180,7 +181,7 @@ func (s *clientService) isBuiltInConnection(tx *gorm.DB, connection *ClientIdent
 	if connection.IdentityProvider != nil {
 		return connection.IdentityProvider.IsSystem, nil
 	}
-	provider, err := s.idpRepo.WithTx(tx).FindByID(connection.IdentityProviderID)
+	provider, err := s.idpRepo.WithTx(tx).FindByID(context.TODO(), connection.IdentityProviderID)
 	if err != nil {
 		// Fail closed: treat an unresolvable provider as protected.
 		return true, err

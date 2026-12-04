@@ -271,7 +271,7 @@ func (s *securitySettingService) getOrCreateSecuritySetting(tenantID int64) (*Se
 	if setting == nil {
 		defaultSetting := NewDefaultSecuritySetting(tenantID)
 		setting = &defaultSetting
-		created, err := s.securitySettingRepo.Create(setting)
+		created, err := s.securitySettingRepo.Create(context.TODO(), setting)
 		if err != nil {
 			return nil, err
 		}
@@ -333,9 +333,9 @@ func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int6
 		// Save setting
 		var saved *SecuritySetting
 		if isNew {
-			saved, err = txSecuritySettingRepo.Create(setting)
+			saved, err = txSecuritySettingRepo.Create(ctx, setting)
 		} else {
-			saved, err = txSecuritySettingRepo.CreateOrUpdate(setting)
+			saved, err = txSecuritySettingRepo.CreateOrUpdate(ctx, setting)
 		}
 		if err != nil {
 			return err
@@ -357,7 +357,7 @@ func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int6
 			UserAgent:         ptr.PtrOrNil(userAgent),
 			CreatedBy:         &updatedBy,
 		}
-		if _, err := txAuditRepo.Create(audit); err != nil {
+		if _, err := txAuditRepo.Create(ctx, audit); err != nil {
 			return err
 		}
 
@@ -370,7 +370,7 @@ func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int6
 	}
 
 	// Refresh to get updated version
-	refreshed, err := s.securitySettingRepo.FindByUUID(updatedSetting.SecuritySettingUUID)
+	refreshed, err := s.securitySettingRepo.FindByUUID(ctx, updatedSetting.SecuritySettingUUID)
 	if err != nil {
 		return nil, err
 	}

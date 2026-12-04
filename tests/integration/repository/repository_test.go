@@ -102,7 +102,7 @@ func TestTenantFK_CrossTenantReferencesRejected(t *testing.T) {
 
 	// Through the production repository and GORM's TranslateError: binding
 	// tenant A's new client to tenant B's service is refused by the database.
-	_, err := client.NewClientRepository(env.DB).Create(&client.Client{
+	_, err := client.NewClientRepository(env.DB).Create(context.Background(), &client.Client{
 		TenantID: a.tenant, ServiceID: &b.service, Name: "cross", DisplayName: "cross",
 		ClientType: "m2m", Status: "active",
 	})

@@ -297,7 +297,7 @@ func (r *idpRoleRepo) FindPaginated(filter idp.RoleRepositoryGetFilter) (*idp.Pa
 	if filter.IsSystem != nil {
 		conditions["is_system"] = *filter.IsSystem
 	}
-	return r.Paginate(conditions, filter.Page, filter.Limit)
+	return r.Paginate(context.TODO(), conditions, filter.Page, filter.Limit)
 }
 
 // idpRegistrationFlowInviteCounter answers idp's read-only question "is this

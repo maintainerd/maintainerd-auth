@@ -60,7 +60,7 @@ func (r *fakeSigningKeyRepo) setStatus(kid, status string) {
 		}
 	}
 }
-func (r *fakeSigningKeyRepo) Create(k *SigningKey) error {
+func (r *fakeSigningKeyRepo) Create(_ context.Context, k *SigningKey) error {
 	if r.createErr != nil {
 		return r.createErr
 	}

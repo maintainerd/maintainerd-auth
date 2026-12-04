@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -21,7 +22,7 @@ type SecuritySettingRepositoryGetFilter struct {
 
 type SecuritySettingRepository interface {
 	BaseRepositoryMethods[SecuritySetting]
-	FindByUUID(uuid any, preloads ...string) (*SecuritySetting, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*SecuritySetting, error)
 	WithTx(tx *gorm.DB) SecuritySettingRepository
 	// FindByTenantID returns the tenant's security setting, or nil when not found.
 	FindByTenantID(tenantID int64) (*SecuritySetting, error)

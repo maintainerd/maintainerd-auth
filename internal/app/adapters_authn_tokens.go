@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,7 +25,7 @@ func (a *authnUserTokenRepoAdapter) WithTx(tx *gorm.DB) authn.UserTokenRepositor
 }
 
 func (a *authnUserTokenRepoAdapter) Create(token *authn.UserToken) (*authn.UserToken, error) {
-	created, err := a.repo.Create(toUserUserToken(token))
+	created, err := a.repo.Create(context.TODO(), toUserUserToken(token))
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +33,7 @@ func (a *authnUserTokenRepoAdapter) Create(token *authn.UserToken) (*authn.UserT
 }
 
 func (a *authnUserTokenRepoAdapter) FindAll(preloads ...string) ([]authn.UserToken, error) {
-	items, err := a.repo.FindAll(preloads...)
+	items, err := a.repo.FindAll(context.TODO(), preloads...)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +41,7 @@ func (a *authnUserTokenRepoAdapter) FindAll(preloads ...string) ([]authn.UserTok
 }
 
 func (a *authnUserTokenRepoAdapter) FindByUUID(id any, preloads ...string) (*authn.UserToken, error) {
-	item, err := a.repo.FindByUUID(id, preloads...)
+	item, err := a.repo.FindByUUID(context.TODO(), id, preloads...)
 	if err != nil || item == nil {
 		return nil, err
 	}
@@ -48,7 +49,7 @@ func (a *authnUserTokenRepoAdapter) FindByUUID(id any, preloads ...string) (*aut
 }
 
 func (a *authnUserTokenRepoAdapter) FindByUUIDs(ids []string, preloads ...string) ([]authn.UserToken, error) {
-	items, err := a.repo.FindByUUIDs(ids, preloads...)
+	items, err := a.repo.FindByUUIDs(context.TODO(), ids, preloads...)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +57,7 @@ func (a *authnUserTokenRepoAdapter) FindByUUIDs(ids []string, preloads ...string
 }
 
 func (a *authnUserTokenRepoAdapter) FindByID(id any, preloads ...string) (*authn.UserToken, error) {
-	item, err := a.repo.FindByID(id, preloads...)
+	item, err := a.repo.FindByID(context.TODO(), id, preloads...)
 	if err != nil || item == nil {
 		return nil, err
 	}
@@ -65,13 +66,13 @@ func (a *authnUserTokenRepoAdapter) FindByID(id any, preloads ...string) (*authn
 
 func (a *authnUserTokenRepoAdapter) UpdateByUUID(id, data any) (*authn.UserToken, error) {
 	if token, ok := data.(*authn.UserToken); ok {
-		updated, err := a.repo.UpdateByUUID(id, toUserUserToken(token))
+		updated, err := a.repo.UpdateByUUID(context.TODO(), id, toUserUserToken(token))
 		if err != nil || updated == nil {
 			return nil, err
 		}
 		return toAuthnUserToken(updated), nil
 	}
-	updated, err := a.repo.UpdateByUUID(id, data)
+	updated, err := a.repo.UpdateByUUID(context.TODO(), id, data)
 	if err != nil || updated == nil {
 		return nil, err
 	}
@@ -80,24 +81,28 @@ func (a *authnUserTokenRepoAdapter) UpdateByUUID(id, data any) (*authn.UserToken
 
 func (a *authnUserTokenRepoAdapter) UpdateByID(id, data any) (*authn.UserToken, error) {
 	if token, ok := data.(*authn.UserToken); ok {
-		updated, err := a.repo.UpdateByID(id, toUserUserToken(token))
+		updated, err := a.repo.UpdateByID(context.TODO(), id, toUserUserToken(token))
 		if err != nil || updated == nil {
 			return nil, err
 		}
 		return toAuthnUserToken(updated), nil
 	}
-	updated, err := a.repo.UpdateByID(id, data)
+	updated, err := a.repo.UpdateByID(context.TODO(), id, data)
 	if err != nil || updated == nil {
 		return nil, err
 	}
 	return toAuthnUserToken(updated), nil
 }
 
-func (a *authnUserTokenRepoAdapter) DeleteByUUID(id any) error { return a.repo.DeleteByUUID(id) }
-func (a *authnUserTokenRepoAdapter) DeleteByID(id any) error   { return a.repo.DeleteByID(id) }
+func (a *authnUserTokenRepoAdapter) DeleteByUUID(id any) error {
+	return a.repo.DeleteByUUID(context.TODO(), id)
+}
+func (a *authnUserTokenRepoAdapter) DeleteByID(id any) error {
+	return a.repo.DeleteByID(context.TODO(), id)
+}
 
 func (a *authnUserTokenRepoAdapter) Paginate(c map[string]any, page, limit int, preloads ...string) (*authn.PaginationResult[authn.UserToken], error) {
-	result, err := a.repo.Paginate(c, page, limit, preloads...)
+	result, err := a.repo.Paginate(context.TODO(), c, page, limit, preloads...)
 	if err != nil || result == nil {
 		return nil, err
 	}

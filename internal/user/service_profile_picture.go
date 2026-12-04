@@ -200,14 +200,14 @@ func (s *profileService) EnsureProfileOwnedBy(ctx context.Context, profileUUID u
 // tenantID. user:read is a tenant-scoped grant; without this a tenant admin
 // could fetch any tenant's avatars by profile UUID (TEN-018).
 func (s *profileService) EnsureProfileInTenant(ctx context.Context, profileUUID uuid.UUID, tenantID int64) error {
-	profile, err := s.profileRepo.FindByUUID(profileUUID)
+	profile, err := s.profileRepo.FindByUUID(ctx, profileUUID)
 	if err != nil {
 		return apperror.NewInternal("could not load the profile", err)
 	}
 	if profile == nil {
 		return apperror.NewNotFound("profile")
 	}
-	owner, err := s.userRepo.FindByID(profile.UserID)
+	owner, err := s.userRepo.FindByID(ctx, profile.UserID)
 	if err != nil {
 		return apperror.NewInternal("could not load the profile's user", err)
 	}
@@ -240,7 +240,7 @@ func (s *profileService) loadPictureRecord(profileUUID uuid.UUID, metaOnly bool)
 	if s.profilePictureRepo == nil {
 		return nil, apperror.NewNotFound("profile picture")
 	}
-	profile, err := s.profileRepo.FindByUUID(profileUUID)
+	profile, err := s.profileRepo.FindByUUID(context.TODO(), profileUUID)
 	if err != nil {
 		return nil, apperror.NewInternal("could not load the profile", err)
 	}
@@ -266,7 +266,7 @@ func (s *profileService) loadPictureRecord(profileUUID uuid.UUID, metaOnly bool)
 // requireOwnedProfile loads a profile and refuses one belonging to somebody
 // else, so a UUID alone is not authority to change another user's picture.
 func (s *profileService) requireOwnedProfile(profileUUID uuid.UUID, userID int64) (*Profile, error) {
-	profile, err := s.profileRepo.FindByUUID(profileUUID)
+	profile, err := s.profileRepo.FindByUUID(context.TODO(), profileUUID)
 	if err != nil {
 		return nil, apperror.NewInternal("could not load the profile", err)
 	}

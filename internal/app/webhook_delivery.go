@@ -8,13 +8,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"log/slog"
 	"math/rand/v2" // nosemgrep
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
@@ -77,7 +78,7 @@ func deliverToWebhooks(
 		if !endpointMatchesEvent(ep, endpointEventRepo, outbox.EventType) {
 			continue
 		}
-		created, err := historyRepo.Create(&webhook.DeliveryHistory{
+		created, err := historyRepo.Create(ctx, &webhook.DeliveryHistory{
 			WebhookEndpointID: ep.WebhookEndpointID,
 			EventID:           outbox.EventID,
 			EventType:         outbox.EventType,
@@ -371,7 +372,7 @@ func newReplayFn(
 		if err != nil {
 			return err
 		}
-		history, err := historyRepo.Create(&webhook.DeliveryHistory{
+		history, err := historyRepo.Create(ctx, &webhook.DeliveryHistory{
 			WebhookEndpointID: ep.WebhookEndpointID,
 			EventID:           outbox.EventID,
 			EventType:         outbox.EventType,
@@ -439,7 +440,7 @@ func (a *deliveryRetrierAdapter) FindPendingRetries() ([]event.DeliveryRetryReco
 	}
 	records := make([]event.DeliveryRetryRecord, 0, len(histories))
 	for _, h := range histories {
-		ep, err := a.endpointRepo.FindByID(h.WebhookEndpointID)
+		ep, err := a.endpointRepo.FindByID(context.TODO(), h.WebhookEndpointID)
 		if err != nil || ep == nil {
 			continue
 		}

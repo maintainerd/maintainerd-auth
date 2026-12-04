@@ -86,7 +86,7 @@ func NewAccountLinkRequestService(repo AccountLinkRequestRepository, userRepo Us
 
 // Initiate implements AccountLinkRequestService.
 func (s *accountLinkRequestService) Initiate(ctx context.Context, in InitiateAccountLinkInput) (*AccountLinkRequest, error) {
-	_, span := tracer.Start(ctx, "accountLink.initiate")
+	ctx, span := tracer.Start(ctx, "accountLink.initiate")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", in.TenantID), attribute.Int64("user.id", in.ExistingUserID))
 
@@ -117,7 +117,7 @@ func (s *accountLinkRequestService) Initiate(ctx context.Context, in InitiateAcc
 		IPAddress:         strPtrOrNil(in.IPAddress),
 		ExpiresAt:         time.Now().Add(accountLinkTTL),
 	}
-	created, err := s.repo.Create(req)
+	created, err := s.repo.Create(ctx, req)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create failed")

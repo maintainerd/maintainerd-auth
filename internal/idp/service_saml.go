@@ -5,11 +5,12 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	crewsaml "github.com/crewjam/saml"
 	"github.com/google/uuid"
@@ -265,7 +266,7 @@ func (s *federationService) finishSAMLSSO(ctx context.Context, idp *IdentityProv
 		}
 
 		if existing != nil {
-			user, txErr = txUserRepo.FindByID(existing.UserID)
+			user, txErr = txUserRepo.FindByID(ctx, existing.UserID)
 			if txErr != nil || user == nil {
 				return apperror.NewInternal("user lookup failed", txErr)
 			}
@@ -451,7 +452,7 @@ func (s *federationService) ExchangeSAMLCode(ctx context.Context, in SAMLExchang
 	if err != nil || client == nil {
 		return nil, apperror.NewNotFound("client not found for this provider")
 	}
-	user, err := s.userRepo.FindByID(grant.UserID)
+	user, err := s.userRepo.FindByID(ctx, grant.UserID)
 	if err != nil || user == nil {
 		return nil, apperror.NewUnauthorized("SAML exchange code not found or expired")
 	}

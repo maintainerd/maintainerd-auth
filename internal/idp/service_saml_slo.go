@@ -156,7 +156,7 @@ func (s *federationService) resolveSAMLLogoutSubject(ctx context.Context, idp *I
 		return nil, nil, "", apperror.NewUnauthorized("no identity for this provider")
 	}
 
-	user, err := s.userRepo.FindByID(identity.UserID)
+	user, err := s.userRepo.FindByID(ctx, identity.UserID)
 	if err != nil || user == nil {
 		return nil, nil, "", apperror.NewInternal("user lookup failed", err)
 	}

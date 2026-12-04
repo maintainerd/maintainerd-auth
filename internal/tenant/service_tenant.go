@@ -136,11 +136,11 @@ func (s *tenantService) Get(ctx context.Context, filter TenantServiceGetFilter) 
 }
 
 func (s *tenantService) GetByUUID(ctx context.Context, tenantUUID uuid.UUID) (*TenantServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "tenant.getByUUID")
+	ctx, span := tracer.Start(ctx, "tenant.getByUUID")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))
 
-	tenant, err := s.tenantRepo.FindByUUID(tenantUUID)
+	tenant, err := s.tenantRepo.FindByUUID(ctx, tenantUUID)
 	if err != nil || tenant == nil {
 		if err != nil {
 			span.RecordError(err)
@@ -231,13 +231,13 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 			Status:      shared.StatusPending,
 		}
 
-		_, err = txTenantRepo.CreateOrUpdate(newTenant)
+		_, err = txTenantRepo.CreateOrUpdate(ctx, newTenant)
 		if err != nil {
 			return err
 		}
 
 		// Fetch Tenant with relationships preloaded
-		createdTenant, err = txTenantRepo.FindByUUID(newTenant.TenantUUID)
+		createdTenant, err = txTenantRepo.FindByUUID(ctx, newTenant.TenantUUID)
 		if err != nil {
 			return err
 		}
@@ -286,7 +286,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 	err := s.uow.Do(ctx, func(tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 		// Find existing tenant
-		tenant, err := txTenantRepo.FindByUUID(tenantUUID)
+		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
 		if err != nil {
 			return err
 		}
@@ -362,7 +362,7 @@ func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name s
 
 		// Only the edited columns: a full-row save wrote back the status read
 		// above and could undo a concurrent suspension (DAT-013).
-		if _, err = txTenantRepo.UpdateByID(tenant.TenantID, map[string]any{
+		if _, err = txTenantRepo.UpdateByID(ctx, tenant.TenantID, map[string]any{
 			"name": name, "display_name": displayName, "description": description,
 		}); err != nil {
 			return err
@@ -423,7 +423,7 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 	err := s.uow.Do(ctx, func(tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 
-		tenant, err := txTenantRepo.FindByUUID(tenantUUID)
+		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
 		if err != nil {
 			return err
 		}
@@ -443,7 +443,7 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 			}
 		}
 
-		updatedTenant, err = txTenantRepo.FindByUUID(tenantUUID)
+		updatedTenant, err = txTenantRepo.FindByUUID(ctx, tenantUUID)
 		if err != nil {
 			return err
 		}
@@ -477,7 +477,7 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 
 	err := s.uow.Do(ctx, func(tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
-		tenant, err := txTenantRepo.FindByUUID(tenantUUID)
+		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
 		if err != nil {
 			return err
 		}
@@ -512,7 +512,7 @@ func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 			return err
 		}
 
-		if err := txTenantRepo.DeleteByUUID(tenantUUID); err != nil {
+		if err := txTenantRepo.DeleteByUUID(ctx, tenantUUID); err != nil {
 			return err
 		}
 
@@ -541,7 +541,7 @@ func emitTenantEvent(ctx context.Context, es event.EventService, tx Transaction,
 	if _, err := es.Emit(ctx, tx.Tx(), build(tenantID)); err != nil {
 		return err
 	}
-	t, err := tx.TenantRepository().FindByID(tenantID)
+	t, err := tx.TenantRepository().FindByID(ctx, tenantID)
 	if err != nil || t == nil || t.IsSystem {
 		return err
 	}

@@ -117,7 +117,7 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 		Reason:             in.Reason,
 		ScheduledAt:        time.Now().Add(erasureRetentionDays * 24 * time.Hour),
 	}
-	created, err := s.repo.Create(req)
+	created, err := s.repo.Create(ctx, req)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create failed")

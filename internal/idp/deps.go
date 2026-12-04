@@ -203,14 +203,14 @@ type SAMLSessionStore interface {
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
 	WithTx(tx *gorm.DB) TenantRepository
-	FindByUUID(uuid any, preloads ...string) (*Tenant, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
 }
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
 	WithTx(tx *gorm.DB) UserRepository
-	FindByUUID(uuid any, preloads ...string) (*User, error)
-	FindByID(id any, preloads ...string) (*User, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
 	FindByEmailAndTenantID(email string, tenantID int64) (*User, error)
 	// FindByUsernameAndTenantID returns the user holding username in the
 	// tenant, or nil.
@@ -219,7 +219,7 @@ type UserRepository interface {
 
 type UserIdentityRepository interface {
 	BaseRepositoryMethods[UserIdentity]
-	DeleteByID(id any) error
+	DeleteByID(ctx context.Context, id any) error
 	WithTx(tx *gorm.DB) UserIdentityRepository
 	FindByUserID(userID int64) ([]UserIdentity, error)
 	// FindByIdentityProviderAndSub resolves an external identity by the
@@ -268,8 +268,8 @@ type AccessTokenMinter interface {
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
 	WithTx(tx *gorm.DB) ClientRepository
-	FindByUUID(uuid any, preloads ...string) (*Client, error)
-	FindByID(id any, preloads ...string) (*Client, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Client, error)
+	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
 	FindByClientIDAndIdentityProvider(clientID, identityProviderIdentifier string) (*Client, error)
 	// FindTokenExchangeGrant reports whether the client may exchange the
 	// provider's tokens at /federation/token, and how it authenticates (IDP-015).
@@ -292,7 +292,7 @@ type UserRoleRepository interface {
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
 	WithTx(tx *gorm.DB) RoleRepository
-	FindByUUID(uuid any, preloads ...string) (*Role, error)
+	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
 	FindByNameAndTenantID(name string, tenantID int64) (*Role, error)
 	FindPaginated(filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
 }

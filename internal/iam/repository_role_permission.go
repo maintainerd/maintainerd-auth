@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"context"
 	"errors"
 
 	"github.com/google/uuid"
@@ -37,7 +38,7 @@ func (r *rolePermissionRepository) WithTx(tx *gorm.DB) RolePermissionRepository 
 
 // Assign a role-permission pair and return the created record
 func (r *rolePermissionRepository) Assign(rolePermission *RolePermission) (*RolePermission, error) {
-	return r.Create(rolePermission)
+	return r.Create(context.TODO(), rolePermission)
 }
 
 func (r *rolePermissionRepository) FindByRoleAndPermission(roleID int64, permissionID int64) (*RolePermission, error) {

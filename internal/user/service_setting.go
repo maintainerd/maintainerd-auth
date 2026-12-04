@@ -66,7 +66,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Step 2: Find user by UUID to get userID
-		user, err := txUserRepo.FindByUUID(userUUID)
+		user, err := txUserRepo.FindByUUID(ctx, userUUID)
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user not found")
 		}
@@ -103,7 +103,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 		// Step 4: Create or update using transaction-aware repository
 		if userSetting.UserSettingID == 0 {
 			// Create new user setting
-			createdUserSetting, err := txUserSettingRepo.Create(&userSetting)
+			createdUserSetting, err := txUserSettingRepo.Create(ctx, &userSetting)
 			if err != nil {
 				return err
 			}
@@ -131,11 +131,11 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 }
 
 func (s *userSettingService) GetByUUID(ctx context.Context, userSettingUUID uuid.UUID, userID int64) (*UserSettingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "user_setting.get_by_uuid")
+	ctx, span := tracer.Start(ctx, "user_setting.get_by_uuid")
 	defer span.End()
 	span.SetAttributes(attribute.String("user_setting_uuid", userSettingUUID.String()))
 
-	userSetting, err := s.userSettingRepo.FindByUUID(userSettingUUID)
+	userSetting, err := s.userSettingRepo.FindByUUID(ctx, userSettingUUID)
 	if err != nil || userSetting == nil {
 		span.SetStatus(codes.Error, "user setting not found")
 		return nil, apperror.NewNotFoundWithReason("user setting not found")
@@ -151,12 +151,12 @@ func (s *userSettingService) GetByUUID(ctx context.Context, userSettingUUID uuid
 }
 
 func (s *userSettingService) GetByUserUUID(ctx context.Context, userUUID uuid.UUID) (*UserSettingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "user_setting.get_by_user_uuid")
+	ctx, span := tracer.Start(ctx, "user_setting.get_by_user_uuid")
 	defer span.End()
 	span.SetAttributes(attribute.String("user_uuid", userUUID.String()))
 
 	// Find user by UUID to get userID
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		span.SetStatus(codes.Error, "user not found")
 		return nil, apperror.NewNotFound("user not found")
@@ -173,12 +173,12 @@ func (s *userSettingService) GetByUserUUID(ctx context.Context, userUUID uuid.UU
 }
 
 func (s *userSettingService) DeleteByUUID(ctx context.Context, userSettingUUID uuid.UUID, userID int64) (*UserSettingServiceDataResult, error) {
-	_, span := tracer.Start(ctx, "user_setting.delete_by_uuid")
+	ctx, span := tracer.Start(ctx, "user_setting.delete_by_uuid")
 	defer span.End()
 	span.SetAttributes(attribute.String("user_setting_uuid", userSettingUUID.String()))
 
 	// First get the user setting to return it
-	userSetting, err := s.userSettingRepo.FindByUUID(userSettingUUID)
+	userSetting, err := s.userSettingRepo.FindByUUID(ctx, userSettingUUID)
 	if err != nil || userSetting == nil {
 		span.SetStatus(codes.Error, "user setting not found")
 		return nil, apperror.NewNotFoundWithReason("user setting not found")
@@ -190,7 +190,7 @@ func (s *userSettingService) DeleteByUUID(ctx context.Context, userSettingUUID u
 	}
 
 	// Delete the user setting
-	err = s.userSettingRepo.DeleteByUUID(userSettingUUID)
+	err = s.userSettingRepo.DeleteByUUID(ctx, userSettingUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete user setting failed")

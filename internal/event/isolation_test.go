@@ -1,6 +1,7 @@
 package event
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -16,7 +17,9 @@ type stubEventTypeRepo struct {
 	et *EventType
 }
 
-func (s stubEventTypeRepo) FindByUUID(any, ...string) (*EventType, error) { return s.et, nil }
+func (s stubEventTypeRepo) FindByUUID(context.Context, any, ...string) (*EventType, error) {
+	return s.et, nil
+}
 
 // MTN-020: an event type of another tenant answers exactly like one that does
 // not exist. It was a 403 "does not belong to your tenant", which confirmed the

@@ -256,7 +256,7 @@ func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TO
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user not found")
 	}
@@ -638,7 +638,7 @@ func (s *mfaService) generateAndStoreBackupCodes(userID int64, count int) ([]str
 
 // GetMFAStatus returns a summary of all MFA factors enabled for a user.
 func (s *mfaService) GetMFAStatus(ctx context.Context, userID int64) (*MFAStatusResponseDTO, error) {
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user not found")
 	}
@@ -795,7 +795,7 @@ func normalizeMFAPolicyMethods(methods []string) []string {
 // caller that treats false as "unprotected" must not be handed a false that only
 // means "the database did not answer".
 func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error) {
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil {
 		return false, apperror.NewInternal("user lookup failed", err)
 	}
@@ -864,7 +864,7 @@ func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, a
 		attribute.Int64("actor_user.id", actorUserID),
 	)
 
-	target, err := s.userRepo.FindByUUID(targetUserUUID)
+	target, err := s.userRepo.FindByUUID(ctx, targetUserUUID)
 	if err != nil || target == nil {
 		return apperror.NewNotFound("target user not found")
 	}
@@ -954,7 +954,7 @@ func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, me
 		attribute.Int64("actor_user.id", actorUserID),
 	)
 
-	target, err := s.userRepo.FindByUUID(targetUserUUID)
+	target, err := s.userRepo.FindByUUID(ctx, targetUserUUID)
 	if err != nil || target == nil {
 		return apperror.NewNotFound("target user not found")
 	}
@@ -1104,7 +1104,7 @@ func (s *mfaService) IssueStepUpChallenge(ctx context.Context, userUUID string, 
 	ctx, span := tracer.Start(ctx, "mfa.issue_step_up_challenge")
 	defer span.End()
 
-	user, err := s.userRepo.FindByUUID(userUUID)
+	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		return nil, apperror.NewUnauthorized("step-up challenge subject not found")
 	}
@@ -1165,7 +1165,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 		OTPHash:   otpHash,
 		ExpiresAt: time.Now().Add(smsStepUpTTL),
 	}
-	if _, err := s.smsOtpRepo.Create(record); err != nil {
+	if _, err := s.smsOtpRepo.Create(ctx, record); err != nil {
 		return apperror.NewInternal("failed to store SMS OTP", err)
 	}
 
@@ -1232,7 +1232,7 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 		OTPHash:   otpHash,
 		ExpiresAt: time.Now().Add(smsStepUpTTL),
 	}
-	if _, err := s.smsOtpRepo.Create(otpRecord); err != nil {
+	if _, err := s.smsOtpRepo.Create(ctx, otpRecord); err != nil {
 		return apperror.NewInternal("failed to store SMS OTP", err)
 	}
 
@@ -1243,11 +1243,11 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 		record.Phone = phone
 		record.IsVerified = false
 		record.VerifiedAt = nil
-		if _, err := s.mfaPhoneRepo.CreateOrUpdate(record); err != nil {
+		if _, err := s.mfaPhoneRepo.CreateOrUpdate(ctx, record); err != nil {
 			return apperror.NewInternal("failed to save MFA phone", err)
 		}
 	} else {
-		if _, err := s.mfaPhoneRepo.CreateOrUpdate(&UserMFAPhone{UserID: userID, Phone: phone}); err != nil {
+		if _, err := s.mfaPhoneRepo.CreateOrUpdate(ctx, &UserMFAPhone{UserID: userID, Phone: phone}); err != nil {
 			return apperror.NewInternal("failed to save MFA phone", err)
 		}
 	}
@@ -1305,7 +1305,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 	now := time.Now()
 	record.IsVerified = true
 	record.VerifiedAt = &now
-	if _, err := s.mfaPhoneRepo.CreateOrUpdate(record); err != nil {
+	if _, err := s.mfaPhoneRepo.CreateOrUpdate(ctx, record); err != nil {
 		return apperror.NewInternal("failed to verify MFA phone", err)
 	}
 
@@ -1359,7 +1359,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		OTPHash:   otpHash,
 		ExpiresAt: time.Now().Add(smsStepUpTTL),
 	}
-	if _, err := s.smsOtpRepo.Create(record); err != nil {
+	if _, err := s.smsOtpRepo.Create(ctx, record); err != nil {
 		return apperror.NewInternal("failed to store email OTP", err)
 	}
 
@@ -1427,7 +1427,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		OTPHash:   otpHash,
 		ExpiresAt: time.Now().Add(smsStepUpTTL),
 	}
-	if _, err := s.smsOtpRepo.Create(otpRecord); err != nil {
+	if _, err := s.smsOtpRepo.Create(ctx, otpRecord); err != nil {
 		return apperror.NewInternal("failed to store email OTP", err)
 	}
 
@@ -1465,7 +1465,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 			return apperror.NewInternal("failed to save MFA email", err)
 		}
 	} else {
-		if _, err := s.emailOTPRepo.Create(&UserMFAEmail{UserID: userID, Email: emailAddr}); err != nil {
+		if _, err := s.emailOTPRepo.Create(ctx, &UserMFAEmail{UserID: userID, Email: emailAddr}); err != nil {
 			return apperror.NewInternal("failed to save MFA email", err)
 		}
 	}
@@ -1531,7 +1531,7 @@ func notifyMFAChange(ctx context.Context, db *gorm.DB, users UserRepository, use
 	if users == nil {
 		return
 	}
-	user, err := users.FindByID(userID)
+	user, err := users.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return
 	}
@@ -1566,7 +1566,7 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 		return nil, apperror.NewUnauthorized("step-up challenge token missing sub")
 	}
 
-	tokenUser, err := s.userRepo.FindByUUID(userUUID)
+	tokenUser, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil || tokenUser == nil {
 		return nil, apperror.NewUnauthorized("step-up challenge token references unknown user")
 	}
@@ -1585,7 +1585,7 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 	}
 
 	// Fetch user for token generation.
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewInternal("user lookup failed", err)
 	}
@@ -2079,7 +2079,7 @@ func (s *mfaService) isEmailOTPEnabled(ctx context.Context, userID int64) bool {
 // exist, since codes are generated on enrollment and purged on full removal).
 // Tenant policy can suppress methods (e.g. when allow_sms=false, sms is omitted).
 func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]string, error) {
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user not found")
 	}
@@ -2175,7 +2175,7 @@ func preferMethodFirst(methods []string, preferred string) []string {
 // first_mfa_enrolled_at is intentionally NOT cleared here: it records the
 // first-ever enrollment and is set once for the life of the account.
 func (s *mfaService) SyncMFAState(ctx context.Context, userID int64) error {
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return apperror.NewInternal("user lookup failed", err)
 	}

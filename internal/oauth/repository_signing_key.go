@@ -1,8 +1,10 @@
 package oauth
 
 import (
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"context"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
@@ -36,8 +38,8 @@ func (r *signingKeyRepository) FindByKID(kid string) (*SigningKey, error) {
 	return &key, nil
 }
 
-func (r *signingKeyRepository) Create(key *SigningKey) error {
-	return r.DB().Create(key).Error
+func (r *signingKeyRepository) Create(ctx context.Context, key *SigningKey) error {
+	return r.DB().WithContext(ctx).Create(key).Error
 }
 
 func (r *signingKeyRepository) RetireByKID(kid string) error {

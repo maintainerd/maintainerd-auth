@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -70,7 +71,7 @@ func (r *userRoleRepo) FindPaginated(filter user.RoleRepositoryGetFilter) (*user
 	if filter.IsSystem != nil {
 		conditions["is_system"] = *filter.IsSystem
 	}
-	return r.Paginate(conditions, filter.Page, filter.Limit)
+	return r.Paginate(context.TODO(), conditions, filter.Page, filter.Limit)
 }
 
 type userClientRepo struct {

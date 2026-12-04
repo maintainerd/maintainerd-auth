@@ -192,7 +192,7 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 	var tenantRecord *Tenant
 	if role == shared.TenantRoleOwner {
 		var err error
-		if tenantRecord, err = tx.TenantRepository().FindByID(tenantID); err != nil {
+		if tenantRecord, err = tx.TenantRepository().FindByID(ctx, tenantID); err != nil {
 			return nil, err
 		}
 		if tenantRecord == nil {
@@ -209,7 +209,7 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 			return nil, apperror.NewConflict("tenant already has an owner — transfer ownership instead")
 		}
 	}
-	created, err := repo.Create(&TenantMember{TenantID: tenantID, UserID: userID, Role: role})
+	created, err := repo.Create(ctx, &TenantMember{TenantID: tenantID, UserID: userID, Role: role})
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +221,7 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 		}
 		if tenantRecord.Status == shared.StatusPending {
 			tenantRecord.Status = shared.StatusActive
-			if _, err = tx.TenantRepository().CreateOrUpdate(tenantRecord); err != nil {
+			if _, err = tx.TenantRepository().CreateOrUpdate(ctx, tenantRecord); err != nil {
 				return nil, err
 			}
 		}
@@ -258,7 +258,7 @@ func (s *tenantMemberService) InviteMember(ctx context.Context, tenantID int64, 
 		return uuid.Nil, err
 	}
 	if role == shared.TenantRoleOwner {
-		t, err := s.tenantRepo.FindByID(tenantID)
+		t, err := s.tenantRepo.FindByID(ctx, tenantID)
 		if err != nil {
 			return uuid.Nil, err
 		}
@@ -504,7 +504,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			if reassigned && strings.TrimSpace(reason) == "" {
 				return apperror.NewValidation("a reason is required to reassign the tenant owner")
 			}
-			tenantRecord, tErr := tx.TenantRepository().FindByID(tenantID)
+			tenantRecord, tErr := tx.TenantRepository().FindByID(ctx, tenantID)
 			if tErr != nil {
 				return tErr
 			}
@@ -526,7 +526,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 			// (MTN-009): that wrote a customer-controlled account into platform IT.
 			if existingOwner != nil {
 				existingOwner.Role = shared.TenantRoleMember
-				if _, oErr = repo.CreateOrUpdate(existingOwner); oErr != nil {
+				if _, oErr = repo.CreateOrUpdate(ctx, existingOwner); oErr != nil {
 					return oErr
 				}
 				if s.userProvisioner != nil {
@@ -552,7 +552,7 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 		}
 
 		tu.Role = role
-		updated, err = repo.CreateOrUpdate(tu)
+		updated, err = repo.CreateOrUpdate(ctx, tu)
 		if err != nil {
 			return err
 		}
@@ -637,7 +637,7 @@ func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, 
 
 	err = s.uow.Do(ctx, func(tx Transaction) error {
 		repo := tx.TenantMemberRepository()
-		if err := repo.DeleteByUUID(tenantMemberUUID); err != nil {
+		if err := repo.DeleteByUUID(ctx, tenantMemberUUID); err != nil {
 			return err
 		}
 		if db := tx.Tx(); db != nil {
@@ -811,12 +811,12 @@ func (s *tenantMemberService) IsTenantOwner(_ context.Context, userID int64, ten
 
 // IsUserInTenant checks if a user is a member of the specified tenant
 func (s *tenantMemberService) IsUserInTenant(ctx context.Context, userID int64, tenantUUID uuid.UUID) (bool, error) {
-	_, span := tracer.Start(ctx, "tenantMember.isUserInTenant")
+	ctx, span := tracer.Start(ctx, "tenantMember.isUserInTenant")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID), attribute.String("tenant.uuid", tenantUUID.String()))
 
 	// First get the tenant to retrieve tenant_id
-	tenant, err := s.tenantRepo.FindByUUID(tenantUUID)
+	tenant, err := s.tenantRepo.FindByUUID(ctx, tenantUUID)
 	if err != nil || tenant == nil {
 		if err != nil {
 			span.RecordError(err)
@@ -841,11 +841,11 @@ func (s *tenantMemberService) IsUserInTenant(ctx context.Context, userID int64, 
 // the same-tenant half of authorizeTenantManagement. Root IT reaches another
 // tenant only through the cross-tenant rule, never through this.
 func (s *tenantMemberService) CanManageTenant(ctx context.Context, userID int64, tenantUUID uuid.UUID) (bool, error) {
-	_, span := tracer.Start(ctx, "tenantMember.canManageTenant")
+	ctx, span := tracer.Start(ctx, "tenantMember.canManageTenant")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID), attribute.String("tenant.uuid", tenantUUID.String()))
 
-	target, err := s.tenantRepo.FindByUUID(tenantUUID)
+	target, err := s.tenantRepo.FindByUUID(ctx, tenantUUID)
 	if err != nil || target == nil {
 		if err != nil {
 			span.RecordError(err)

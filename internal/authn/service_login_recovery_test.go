@@ -35,16 +35,22 @@ func TestIssueRecoveryCodeSession_UsesTenantPolicyAndACR2(t *testing.T) {
 		},
 	}
 	user := &User{UserID: 42, UserUUID: uuid.New(), TenantID: 1, Status: shared.StatusActive}
-	svc := NewLoginService(nil,
-		&mockClientRepo{findByIdentifierFn: func(string) (*Client, error) {
+	// No host-to-tenant resolver: recovery is keyed on client_id.
+	svc := &loginService{
+		clientRepo: &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) {
 			c := buildActiveClient()
 			c.Tenant = &Tenant{TenantID: 1, Name: "acme"}
 			return c, nil
 		}},
-		nil, // no host-to-tenant resolver: recovery is keyed on client_id
-		&mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return user, nil }},
-		&mockUserTokenRepo{}, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{},
-		&mockAuthEventService{}, sessions, secRepo, jwt.Minter{})
+		userRepo:             &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return user, nil }},
+		userTokenRepo:        &mockUserTokenRepo{},
+		userIdentityRepo:     &mockUserIdentityRepo{},
+		identityProviderRepo: &mockIdentityProviderRepo{},
+		authEventService:     &mockAuthEventService{},
+		sessionService:       sessions,
+		securitySettingRepo:  secRepo,
+		minter:               jwt.Minter{},
+	}
 
 	res, err := svc.IssueRecoveryCodeSession(context.Background(), "sub-1", 42, "test-client")
 	require.NoError(t, err)

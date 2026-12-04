@@ -72,12 +72,10 @@ type dataErasureService struct {
 	mailDB *gorm.DB
 }
 
-// SetMailer lets the service email the subject of an admin-requested erasure.
-func (s *dataErasureService) SetMailer(db *gorm.DB) { s.mailDB = db }
-
-// NewDataErasureService creates a new DataErasureService.
-func NewDataErasureService(repo DataErasureRequestRepository, anonymizer UserAnonymizer) DataErasureService {
-	return &dataErasureService{repo: repo, anonymizer: anonymizer}
+// NewDataErasureService creates a new DataErasureService. mailDB lets it email
+// the subject of an admin-requested erasure (IDP-019).
+func NewDataErasureService(repo DataErasureRequestRepository, anonymizer UserAnonymizer, mailDB *gorm.DB) DataErasureService {
+	return &dataErasureService{repo: repo, anonymizer: anonymizer, mailDB: mailDB}
 }
 
 func toErasureResult(r *DataErasureRequest) *DataErasureRequestResult {

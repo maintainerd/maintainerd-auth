@@ -82,7 +82,7 @@ func TestDataErasureService_RequestErasure(t *testing.T) {
 			e.DataErasureRequestID = 1
 			return e, nil
 		}}
-		svc := NewDataErasureService(repo, &mockAnonymizer{})
+		svc := NewDataErasureService(repo, &mockAnonymizer{}, nil)
 		res, err := svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 9, Reason: "gdpr"})
 		assert.NoError(t, err)
 		assert.Equal(t, "pending", res.Status)
@@ -97,8 +97,7 @@ func TestDataErasureService_RequestErasure(t *testing.T) {
 	t.Run("an admin request emails the subject; a self request does not", func(t *testing.T) {
 		sent := captureSecurityNotices(t)
 		db, _ := newMockGormDB(t)
-		svc := NewDataErasureService(&mockErasureRepo{}, &mockAnonymizer{})
-		svc.(*dataErasureService).SetMailer(db)
+		svc := NewDataErasureService(&mockErasureRepo{}, &mockAnonymizer{}, db)
 		admin, self := int64(5), int64(10)
 
 		_, err := svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 9, RequestedByAdminID: &admin, NotifyEmail: "subject@example.com"})
@@ -121,7 +120,7 @@ func TestDataErasureService_RequestErasure(t *testing.T) {
 				return e, nil
 			},
 		}
-		svc := NewDataErasureService(repo, &mockAnonymizer{})
+		svc := NewDataErasureService(repo, &mockAnonymizer{}, nil)
 		res, err := svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 9})
 		assert.NoError(t, err)
 		assert.Equal(t, "pending", res.Status)
@@ -140,7 +139,7 @@ func TestDataErasureService_ProcessPendingErasureRequests(t *testing.T) {
 		}
 		anonymizedUser := int64(0)
 		anon := &mockAnonymizer{fn: func(userID int64) error { anonymizedUser = userID; return nil }}
-		svc := NewDataErasureService(repo, anon)
+		svc := NewDataErasureService(repo, anon, nil)
 		assert.NoError(t, svc.ProcessPendingErasureRequests(context.Background()))
 		assert.Equal(t, int64(42), anonymizedUser)
 		assert.True(t, completed)
@@ -155,7 +154,7 @@ func TestDataErasureService_ProcessPendingErasureRequests(t *testing.T) {
 			markInProgressFn: func(int64, time.Time) (int64, error) { return 0, nil },
 		}
 		anon := &mockAnonymizer{fn: func(int64) error { t.Fatal("must not anonymize an unclaimed request"); return nil }}
-		assert.NoError(t, NewDataErasureService(repo, anon).ProcessPendingErasureRequests(context.Background()))
+		assert.NoError(t, NewDataErasureService(repo, anon, nil).ProcessPendingErasureRequests(context.Background()))
 	})
 
 	t.Run("reverts to pending when anonymize fails (no 'failed' status)", func(t *testing.T) {
@@ -169,7 +168,7 @@ func TestDataErasureService_ProcessPendingErasureRequests(t *testing.T) {
 			markCompletedFn: func(int64, time.Time) error { completed = true; return nil },
 		}
 		anon := &mockAnonymizer{fn: func(int64) error { return assert.AnError }}
-		svc := NewDataErasureService(repo, anon)
+		svc := NewDataErasureService(repo, anon, nil)
 		assert.NoError(t, svc.ProcessPendingErasureRequests(context.Background()))
 		assert.True(t, reverted, "failed request must revert to pending for retry")
 		assert.False(t, completed, "failed request must not be marked completed")

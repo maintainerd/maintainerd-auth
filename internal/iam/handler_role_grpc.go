@@ -5,7 +5,6 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 type RoleGRPCHandler struct {
@@ -112,8 +111,8 @@ func (h *RoleGRPCHandler) SetRoleStatus(ctx context.Context, req *authv1.SetRole
 	if err != nil {
 		return nil, err
 	}
-	if req.GetStatus() != shared.StatusActive && req.GetStatus() != shared.StatusInactive {
-		return nil, apperror.ToGRPCError(apperror.NewValidation("Status must be 'active' or 'inactive'"))
+	if err := (RoleSetStatusRequestDTO{Status: req.GetStatus()}).Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
 	result, err := h.roleService.SetStatusByUUID(ctx, roleUUID, scope.TenantID, req.GetStatus(), actor)
 	if err != nil {

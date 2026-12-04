@@ -269,6 +269,10 @@ func (h *ClientGRPCHandler) SetClientStatus(ctx context.Context, req *authv1.Set
 	if err != nil {
 		return nil, err
 	}
+	// The REST status rule (active/inactive), not a raw proto string (ARC-006).
+	if err := (ClientSetStatusRequestDTO{Status: req.GetStatus()}).Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
 	result, err := h.clientService.SetStatusByUUID(ctx, clientUUID, tenant.TenantID, req.GetStatus(), actorUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)

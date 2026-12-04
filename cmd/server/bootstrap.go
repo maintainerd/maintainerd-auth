@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
 	appserver "github.com/maintainerd/maintainerd-auth/internal/server"
+	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 )
 
 // run executes the server bootstrap sequence in dependency order. Keep this as
@@ -87,7 +88,7 @@ func run(ctx context.Context) error {
 
 	// Existing tenants receive palette updates to the system themes they never
 	// edited (UIX-211). Not fatal: a failure leaves the stored themes as they were.
-	if err := runner.RefreshSystemBranding(db); err != nil {
+	if err := seeder.RefreshSystemBranding(db); err != nil {
 		slog.Warn("Refresh system branding", "error", err)
 	}
 

@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Status** | Implemented (branding themes, email templates, SMS templates). Partial: email/SMS `Create`+`Delete` exist in the service/handler layer but are **not routed**; `login_templates` has DTOs/constants only — **no table, model, service, handler, or route**. |
-| **Code** | `internal/branding` (models, services, handlers, routes, client resolver); `internal/platform/templates/emailtemplate` (seed HTML bodies); `internal/platform/email` + `internal/platform/sms` (`template.go` renderers); `internal/shared/branding_theme_defaults.go` (seeded theme palettes) |
+| **Code** | `internal/branding` (models, services, handlers, routes, client resolver); `internal/setup/seeder/emailtemplate` (seed HTML bodies); `internal/platform/email` + `internal/platform/sms` (`template.go` renderers); `internal/shared/branding_theme_defaults.go` (seeded theme palettes) |
 | **Endpoints** | Control API (`:8080`, VPN-only, base `/api/v1`): `GET/POST /branding`, `PUT/PATCH/DELETE /branding/{branding_uuid}...`, `GET/PUT/PATCH /email_templates...`, `GET/PUT/PATCH /sms_templates...`. Public API (`:8081`, base `/api/v1`, no auth): `GET /public/branding/{branding_id}/logo`. Public branding by tenant comes from the tenant bootstrap (`GET /tenant?domain=`) and `GET /tenant/{name}` |
 | **Storage** | Tables `branding` (migration `002_create_branding_table.go`), `email_templates` (`058_...`), `sms_templates` (`059_...`). Redis for logo + rendered-template caches |
 | **Config** | No dedicated env vars. Redis (`RedisClient` in the `email`/`sms` packages) enables template caching when present; degrades to direct DB reads when nil. All theming/template data is **per-tenant rows**, seeded on tenant creation |
@@ -105,7 +105,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | Routes | `internal/branding/routes.go` `EmailTemplateRoute` (mounted `router.go:93`) |
 | Validation | `internal/branding/validation_email_template.go` (name ≤100, subject ≤255, body required, status ∈ {active,inactive}) |
 | Renderer | `internal/platform/email/template.go` (`RenderTemplate`, `fetchTemplate`, `InvalidateTemplateCache`) |
-| Seed bodies | `internal/platform/templates/emailtemplate/*.go` + seeder `internal/setup/seeder/010_email_template.go` |
+| Seed bodies | `internal/setup/seeder/emailtemplate/*.go` + seeder `internal/setup/seeder/010_email_template.go` |
 | Migration | `internal/platform/database/migration/058_create_email_templates_table.go` |
 
 **Table columns:** `email_template_id` (BIGSERIAL PK), `email_template_uuid`, `tenant_id` (FK CASCADE), `name`, `subject`, `body_html`, `body_plain`, `parameters_doc`, `status` (CHECK `active|inactive`, default `active`), `is_default`, `is_system`, `created_by`/`updated_by`, timestamps, `deleted_at`.

@@ -1,4 +1,4 @@
-package app
+package webhook
 
 import (
 	"context"
@@ -7,12 +7,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"github.com/maintainerd/maintainerd-auth/internal/webhook"
 	"github.com/stretchr/testify/assert"
 )
 
 type recordingHistoryRepo struct {
-	webhook.DeliveryHistoryRepository
+	DeliveryHistoryRepository
 	deadLettered bool
 	attempted    bool
 }
@@ -28,7 +27,7 @@ func (r *recordingHistoryRepo) UpdateAttempt(context.Context, int64, int, *int, 
 }
 
 type recordingEndpointRepo struct {
-	webhook.WebhookEndpointRepository
+	WebhookEndpointRepository
 	failures int
 }
 
@@ -43,7 +42,7 @@ func (r *recordingEndpointRepo) IncrementConsecutiveFailures(context.Context, in
 // receiver did nothing wrong).
 func TestAttemptOnce_UndecryptableSecretIsNotDelivered(t *testing.T) {
 	assert.True(t, crypto.IsEncryptedAtRest("k1:missing-key:AAAA"), "fixture must look like a tagged ciphertext")
-	ep := &webhook.WebhookEndpoint{
+	ep := &WebhookEndpoint{
 		WebhookEndpointID: 1,
 		// A non-routable https URL: if the code tried to deliver, the attempt
 		// would be recorded via UpdateAttempt instead of dead-lettered.
@@ -52,7 +51,7 @@ func TestAttemptOnce_UndecryptableSecretIsNotDelivered(t *testing.T) {
 		MaxRetries:      3,
 		TimeoutSeconds:  1,
 	}
-	history := &webhook.DeliveryHistory{DeliveryHistoryID: 7, DeliveryHistoryUUID: uuid.New()}
+	history := &DeliveryHistory{DeliveryHistoryID: 7, DeliveryHistoryUUID: uuid.New()}
 	hist := &recordingHistoryRepo{}
 	eps := &recordingEndpointRepo{}
 

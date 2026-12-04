@@ -4,7 +4,7 @@
 | | |
 |---|---|
 | **Status** | Implemented. (Broker/RabbitMQ arm is structurally wired but inert unless an AMQP publisher is injected — see [Related](#related). This doc covers the webhook arm.) |
-| **Code** | `internal/webhook` (endpoints, subscriptions, delivery history, signing, SSRF guard); `internal/app/webhook_delivery.go` (dispatcher/attempt logic); `internal/event` (outbox relay, background retrier, retention) |
+| **Code** | `internal/webhook` (endpoints, subscriptions, delivery history, dispatcher/attempt logic in `deliver.go`, signing in `signer.go`, SSRF guard); `internal/event` (outbox relay, background retrier, retention) |
 | **Endpoints** | `internal/webhook/routes.go` — `/api/v1/webhook-endpoints*` and `/api/v1/webhook-replay` on the internal/control API (port 8080) |
 | **Storage** | `webhook_endpoints`, `webhook_endpoint_events`, `webhook_delivery_history`, `integration_event_outbox`, `event_types` (create migrations 074–077 and 080 in `internal/platform/database/migration/`) |
 | **Config** | Per-endpoint: `url`, `subscribe_all`, `max_retries`, `timeout_seconds`, `status`, `description`. No env vars govern webhook delivery. |
@@ -24,19 +24,19 @@ End-to-end path for one event:
 1. **Emit (transactional).** A service mutation calls `eventService.Emit(ctx, tx, IntegrationEvent)` inside its DB transaction, persisting an `integration_event_outbox` row (`internal/event/envelope.go:72`). The event either commits with the mutation or not at all.
 2. **Claim.** The `Relay` polls every 5s, claiming up to 50 unpublished rows with `FOR UPDATE SKIP LOCKED` so multiple replicas never process the same row (`internal/event/relay.go:87`). Rows are processed with concurrency 4.
 3. **Two independent arms.** Each outbox row carries per-arm state (`webhook_delivered_at`, `broker_published_at`). The webhook arm and broker arm each run at-most-once to completion; a row is marked fully published only when both are done, so a broker outage never re-fires the webhook fan-out on re-claim (`internal/event/relay.go:117`).
-4. **Fan-out.** `deliverToWebhooks` loads the tenant's **active** endpoints, filters by subscription (`subscribe_all` or an exact `event_types.key` match), and creates one `pending` `webhook_delivery_history` row per matching endpoint (`internal/app/webhook_delivery.go:47`). First attempts run with bounded concurrency (8) so one slow endpoint can't serialize the fan-out.
-5. **Attempt.** `attemptOnce` decrypts the endpoint secret, computes the signature, sets the delivery headers, validates the destination (SSRF), and POSTs with a per-endpoint `timeout_seconds` deadline (`internal/app/webhook_delivery.go:141`). A `2xx`/`3xx` **status < 300** is success.
+4. **Fan-out.** `DeliverToWebhooks` loads the tenant's **active** endpoints, filters by subscription (`subscribe_all` or an exact `event_types.key` match), and creates one `pending` `webhook_delivery_history` row per matching endpoint (`internal/webhook/deliver.go`). First attempts run with bounded concurrency (8) so one slow endpoint can't serialize the fan-out.
+5. **Attempt.** `attemptOnce` decrypts the endpoint secret, computes the signature, sets the delivery headers, validates the destination (SSRF), and POSTs with a per-endpoint `timeout_seconds` deadline (`internal/webhook/deliver.go`). A `2xx`/`3xx` **status < 300** is success.
 6. **Record outcome** (the sole place delivery state transitions):
    - **Success** → history `success`; endpoint `consecutive_failures` reset to 0.
    - **Retryable failure**, attempts remaining → history stays `pending` with a jittered `next_retry_time`.
    - **Attempts exhausted** (`attempt == max_retries + 1`) → history `dead_letter`; endpoint `consecutive_failures++`.
-7. **Retry.** The `BackgroundRetrier` polls every 30s, loads up to 100 due `pending` rows (`final_status='pending' AND next_retry_time <= now`), skips rows whose endpoint is no longer `active`, and re-runs `attemptOnce` (`internal/event/retrier.go:99`, `internal/app/webhook_delivery.go:283`). Backoff is exponential full-jitter (`internal/app/webhook_delivery.go:248`).
-8. **Quarantine.** When `consecutive_failures` reaches **10** (`quarantineThreshold`), the endpoint is set `quarantined` (inactive), and its still-`pending` deliveries are dead-lettered immediately so they aren't orphaned (`internal/app/webhook_delivery.go:185`).
+7. **Retry.** The `BackgroundRetrier` polls every 30s, loads up to 100 due `pending` rows (`final_status='pending' AND next_retry_time <= now`), skips rows whose endpoint is no longer `active`, and re-runs `attemptOnce` (`internal/event/retrier.go:99`, `internal/webhook/deliver.go`). Backoff is exponential full-jitter (`internal/webhook/deliver.go`).
+8. **Quarantine.** When `consecutive_failures` reaches **10** (`quarantineThreshold`), the endpoint is set `quarantined` (inactive), and its still-`pending` deliveries are dead-lettered immediately so they aren't orphaned (`internal/webhook/deliver.go`).
 9. **Retention.** A `RetentionRunner` runs every 6h: purges published outbox rows older than 7 days and terminal (`success`/`dead_letter`) delivery-history rows older than 90 days (`internal/event/retention_runner.go`).
 
 ### Signature & headers
 
-Each delivery carries (`internal/app/webhook_delivery.go:224`):
+Each delivery carries (`internal/webhook/deliver.go`):
 
 | Header | Value |
 |---|---|
@@ -47,7 +47,7 @@ Each delivery carries (`internal/app/webhook_delivery.go:224`):
 | `X-Maintainerd-Timestamp` | unix seconds at signing time |
 | `X-Maintainerd-Signature-256` | `sha256=<hex>` |
 
-Signature = `HMAC_SHA256(secret, "{timestamp}.{raw_body}")`, hex-encoded, prefixed `sha256=` (`computeWebhookSignature`, `internal/app/webhook_delivery.go:266`). Verify against the **raw** body bytes and reject stale timestamps to defeat replay.
+Signature = `HMAC_SHA256(secret, "{timestamp}.{raw_body}")`, hex-encoded, prefixed `sha256=` (`computeWebhookSignature`, `internal/webhook/signer.go`). Verify against the **raw** body bytes and reject stale timestamps to defeat replay.
 
 ### Payload envelope
 
@@ -93,24 +93,24 @@ Routes: `internal/webhook/routes.go`. All require `JWTAuthMiddleware` + `UserCon
 Notes:
 - Handlers: `handler_endpoint.go`, `handler_subscription.go`, `handler_delivery_history.go`, `handler_replay.go`. Permissions seeded in `internal/setup/seeder/004_permission.go:355`.
 - The subscription API takes **one `event_type_uuid` per call** (not an `event_types` array). Available types come from `GET /event-types`. Tenant isolation is enforced: the event type must belong to the caller's tenant (`handler_subscription.go:128`).
-- **Replay** (`handler_replay.go:86`): body `{ "event_id": "...", "webhook_endpoint_id": "<optional endpoint uuid>" }`. With an endpoint UUID it replays to that one endpoint; omit it to replay to all the tenant's active endpoints. Replays create fresh `is_replay=true` history rows with the same `event_id`. `newReplayFn` enforces that the outbox event's `tenant_id` matches the endpoint's tenant, preventing cross-tenant replay (`internal/app/webhook_delivery.go:329`). (The route is `/api/v1/webhook-replay`; a stale doc comment in the handler says `/webhook-endpoints/replay` — the router is authoritative.)
+- **Replay** (`handler_replay.go:86`): body `{ "event_id": "...", "webhook_endpoint_id": "<optional endpoint uuid>" }`. With an endpoint UUID it replays to that one endpoint; omit it to replay to all the tenant's active endpoints. Replays create fresh `is_replay=true` history rows with the same `event_id`. `NewReplayFn` enforces that the outbox event's `tenant_id` matches the endpoint's tenant, preventing cross-tenant replay (`internal/webhook/deliver.go`). (The route is `/api/v1/webhook-replay`; a stale doc comment in the handler says `/webhook-endpoints/replay` — the router is authoritative.)
 
 ### Dispatcher & background workers
 
-- `internal/app/webhook_delivery.go` — `deliverToWebhooks` (fan-out), `attemptOnce` (single attempt + all state transitions), `doDeliveryRequest` (HTTP + SSRF), `computeWebhookSignature`, `jitteredBackoff`, `newRetryDeliveryFn`, `newReplayFn`, `newBrokerDeliverFn`, `deliveryRetrierAdapter`.
+- `internal/webhook/deliver.go` — `DeliverToWebhooks` (fan-out), `attemptOnce` (single attempt + all state transitions), `doDeliveryRequest` (HTTP + SSRF), `jitteredBackoff`, `NewRetryDeliveryFn`, `NewReplayFn`, `NewDeliveryRetrier`; `signer.go` — `computeWebhookSignature`; the broker arm is `event.NewBrokerDeliverFn` (`internal/event/deliver_broker.go`).
 - `internal/event/relay.go` — `Relay` (5s poll, batch 50, concurrency 4; panic-restart loop).
 - `internal/event/retrier.go` — `BackgroundRetrier` (30s poll, concurrency 4).
 - `internal/event/retention_runner.go` — `RetentionRunner` (6h interval; outbox 7d, delivery history 90d).
-- Wiring: `internal/app/services.go:163` (`deliverToWebhooks` closure), `:178` (relay), `:187` (retrier), `:193` (retention).
+- Wiring: `internal/app/services.go:163` (`DeliverToWebhooks` closure), `:178` (relay), `:187` (retrier), `:193` (retention).
 
 ### Constants
 
 | Constant | Value | File |
 |---|---|---|
-| `quarantineThreshold` | 10 consecutive dead-letters | `webhook_delivery.go:30` |
-| `maxInlineDeliveryConcurrency` | 8 | `webhook_delivery.go:34` |
-| `webhookSuccessMaxStatus` | 300 (success = status < 300) | `webhook_delivery.go:25` |
-| `webhookMaxBackoff` | 60s (backoff cap) | `webhook_delivery.go:26` |
+| `quarantineThreshold` | 10 consecutive dead-letters | `deliver.go` |
+| `maxInlineDeliveryConcurrency` | 8 | `deliver.go` |
+| `webhookSuccessMaxStatus` | 300 (success = status < 300) | `deliver.go` |
+| `webhookMaxBackoff` | 60s (backoff cap) | `deliver.go` |
 | `relayPollInterval` / `relayBatchSize` / `relayMaxConcurrency` | 5s / 50 / 4 | `relay.go:10` |
 | `retryPollInterval` | 30s | `retrier.go:15` |
 | `retentionInterval` / `outboxRetentionDays` / `deliveryHistoryRetentionDays` | 6h / 7 / 90 | `retention_runner.go:15` |
@@ -145,7 +145,7 @@ Per-tenant cap: **50** endpoints, enforced by `RateLimitAndCapMiddleware` on cre
 
 - **SSRF hardening (defense in depth).** URLs must be HTTPS. At registration, literal-IP hosts are checked against a blocklist and hostnames get a best-effort DNS check (`validation_endpoint.go:12`). The authoritative guard is at **delivery time**: `SafeDeliveryClient` resolves the host **once inside `DialContext`**, rejects if *any* resolved address is loopback/private/link-local/unspecified/multicast or in the extra blocked ranges (RFC 6598 CGNAT, RFC 6890, RFC 2544, NAT64 prefixes), then dials the **pinned IP literal** — closing the DNS-rebinding/TOCTOU window (`deliver_client.go:44`, `security_url.go:105`). Redirects reuse the pinned transport and re-enforce HTTPS on every hop (`deliver_client.go:34`). TLS still verifies against the original hostname.
 - **Signing secret.** 48-char CSPRNG value (`crypto.GenerateRandomString`), stored **encrypted at rest** (`crypto.EncryptAtRest`), returned **once** on create and on `rotate_secret` — never again (`service_endpoint.go:145`). Excluded from all reads via `json:"-"` and omitted from the response DTO on non-create paths.
-- **Tenant isolation.** Every lookup is scoped by `FindByUUIDAndTenantID`; subscriptions and replays reject event types / outbox events belonging to another tenant (`handler_subscription.go:128`, `webhook_delivery.go:345`).
+- **Tenant isolation.** Every lookup is scoped by `FindByUUIDAndTenantID`; subscriptions and replays reject event types / outbox events belonging to another tenant (`handler_subscription.go:128`, `deliver.go`).
 - **Thin payloads.** Only IDs and changed-field names cross the wire; consumers must re-fetch. Keeps user data off third-party endpoints.
 - **At-least-once delivery.** Duplicates are possible (retries, replays, per-arm re-claim); consumers must dedup on `event_id`.
 - **Auto-quarantine** protects both sides: a dead endpoint stops being retried for every event after 10 consecutive dead-letters. Reactivating an endpoint (`Update`/`UpdateStatus` back to `active`) resets `consecutive_failures` so it doesn't immediately re-quarantine (`service_endpoint.go:210`).

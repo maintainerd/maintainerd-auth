@@ -14,8 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -23,7 +23,7 @@ import (
 )
 
 var setupHashPassword = security.HashPassword
-var setupRunSeeders = runner.RunSeeders
+var setupRunSeeders = seeder.RunAll
 
 type SetupService interface {
 	GetSetupStatus(ctx context.Context) (*SetupStatusResponseDTO, error)

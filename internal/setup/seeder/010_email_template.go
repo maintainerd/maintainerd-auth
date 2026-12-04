@@ -4,7 +4,7 @@ import (
 	"log/slog"
 
 	model "github.com/maintainerd/maintainerd-auth/internal/branding"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/templates/emailtemplate"
+	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder/emailtemplate"
 	"gorm.io/gorm"
 )
 

@@ -30,8 +30,6 @@ func TestNoGoroutineInConstructorsOrWiring(t *testing.T) {
 		}
 	}
 	ratchet(t, "R19 goroutine in constructor or wiring", got, []string{
-		// Per-delivery fan-out, joined before the function returns; not a worker.
-		"internal/app/webhook_delivery.go:deliverToWebhooks",
 		// Test support: serves a bufconn gRPC server for handler tests.
 		"internal/server/grpctest/harness.go:New",
 	})

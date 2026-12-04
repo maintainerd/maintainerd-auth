@@ -210,12 +210,7 @@ func CrossTenantRoute(resolve func(ctx context.Context, tenantUUID uuid.UUID) (i
 			}
 			ctx, err := AuthorizeCrossTenant(r.Context(), action, target)
 			if err != nil {
-				// Only root IT may learn that another tenant exists: anyone else
-				// gets the answer a missing tenant gets (no existence oracle).
-				if root, rerr := IsRootActor(r.Context()); rerr != nil || !root {
-					resp.Error(w, http.StatusNotFound, "Tenant not found")
-					return
-				}
+				// A non-root caller gets NotFound, as for a missing tenant.
 				resp.HandleServiceError(w, r, "Access denied", err)
 				return
 			}

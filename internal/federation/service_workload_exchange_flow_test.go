@@ -90,6 +90,7 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 		SubjectClaim: "sub", SubjectPattern: "repo:my-org/my-repo:*",
 	}
 
+	var audiences ClientAudienceVerifier = allowAudience{}
 	exchange := func(t *testing.T, clientTenant int64) (*WorkloadExchangeResult, string) {
 		t.Helper()
 		sqlDB, mock, err := sqlmock.New()
@@ -100,10 +101,10 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 			sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
 				AddRow(11, uuid.New(), clientTenant, "ci", "ci-client", "active"))
 
-		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, allowAudience{}, nil, minter)
+		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, audiences, nil, minter)
 		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{SubjectToken: subjectToken})
 		if oerr != nil {
-			return res, oerr.Description
+			return res, oerr.Code + ": " + oerr.Description
 		}
 		return res, ""
 	}
@@ -135,6 +136,18 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 		assert.Equal(t, "wif:"+fed.WorkloadIdentityFederationUUID.String(), claims["provider_id"])
 		assert.Equal(t, tenantUUID.String(), claims["tenant_id"])
 		assert.Equal(t, "service", claims["sub_type"])
+	})
+
+	// IAM-004: the audience is re-verified at mint time, so an API unlinked from
+	// the client (or disabled) after the federation was saved stops this path.
+	t.Run("an audience no longer linked to the client is invalid_target and nothing is minted", func(t *testing.T) {
+		minted = 0
+		audiences = &stubAudienceVerifier{tenantID: 1, clientID: 11, target: "https://other-api.example.com"}
+		t.Cleanup(func() { audiences = allowAudience{} })
+		res, desc := exchange(t, 1)
+		assert.Nil(t, res)
+		assert.Contains(t, desc, "invalid_target")
+		assert.Zero(t, minted)
 	})
 
 	t.Run("a client in another tenant is refused and nothing is minted", func(t *testing.T) {

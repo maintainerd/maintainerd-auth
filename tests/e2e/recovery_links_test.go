@@ -85,6 +85,9 @@ func secondTenantClient(t *testing.T, op string) string {
 	require.NotEmpty(t, id)
 	// Same registrable-domain placement as the system tenant's hosted login.
 	require.NoError(t, env.DB.Exec(`UPDATE clients SET domain = '127.0.0.1' WHERE identifier = ?`, id).Error)
+	// A tenant is created pending and an owner activates it (MTN-018); this
+	// fixture needs only a live login surface, so it activates it directly.
+	require.NoError(t, env.DB.Exec(`UPDATE tenants SET status = ? WHERE tenant_uuid = ?`, shared.StatusActive, tn.UUID).Error)
 	return id
 }
 

@@ -4,14 +4,17 @@ import { yupResolver } from "@hookform/resolvers/yup"
 import { FormSubmitButton } from "@/components/form"
 import { FormEmailField } from "@/components/inputs"
 import { FieldGroup } from "@/components/ui/field"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { forgotPasswordSchema, type ForgotPasswordFormData } from "@/lib/validations"
 import { useAuth } from "@/hooks/useAuth"
 import { useToast } from "@/hooks/useToast"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useFlowLink } from '@/utils/flowContext'
 
 const ForgotPasswordForm = () => {
+  const flowTo = useFlowLink()
+  const [searchParams] = useSearchParams()
   const { forgotPassword } = useAuth()
   const { showSuccess, showError, parseError } = useToast()
   const [forgotPasswordError, setForgotPasswordError] = useState<string | null>(null)
@@ -33,7 +36,7 @@ const ForgotPasswordForm = () => {
   const onSubmit = async (data: ForgotPasswordFormData) => {
     setForgotPasswordError(null)
     try {
-      await forgotPassword(data.email)
+      await forgotPassword(data.email, searchParams.get("request_id") || undefined)
       setEmailSent(true)
       showSuccess("Password reset instructions have been sent to your email")
     } catch (error: unknown) {
@@ -58,7 +61,7 @@ const ForgotPasswordForm = () => {
         </div>
 
         <Button asChild className="w-full">
-          <Link to="/login">Back to login</Link>
+          <Link to={flowTo('/login')}>Back to login</Link>
         </Button>
       </div>
     )
@@ -103,7 +106,7 @@ const ForgotPasswordForm = () => {
 
       <div className="text-center text-sm text-muted-foreground">
         Remember your password?{" "}
-        <Link to="/login" className="font-medium text-primary underline-offset-4 hover:underline">
+        <Link to={flowTo('/login')} className="font-medium text-primary underline-offset-4 hover:underline">
           Back to login
         </Link>
       </div>

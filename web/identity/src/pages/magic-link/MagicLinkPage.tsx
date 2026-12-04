@@ -9,10 +9,12 @@ import AppLoadingScreen from "@/components/layout/AppLoadingScreen"
 import { LoginMFAStep } from "@/pages/login/components/LoginMFAStep"
 import { errorCode } from "@/services/api/errors"
 import type { AccountEntity } from "@/services/api/auth/types"
+import { useFlowLink } from '@/utils/flowContext'
 
 export default function MagicLinkPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const flowTo = useFlowLink()
   const { currentTenant } = useTenant()
   const [status, setStatus] = useState<"verifying" | "mfa" | "success" | "error">("verifying")
   const [errorMessage, setErrorMessage] = useState("")
@@ -144,7 +146,7 @@ export default function MagicLinkPage() {
             clientId={searchParams.get("client_id") || undefined}
             tenantId={searchParams.get("tenant_id") || undefined}
             onVerified={(result) => finishAuthentication(result.account)}
-            onCancel={() => navigate("/login", { replace: true })}
+            onCancel={() => navigate(flowTo("/login"), { replace: true })}
           />
         </div>
       )}
@@ -159,7 +161,7 @@ export default function MagicLinkPage() {
             <p className="max-w-xs text-sm text-muted-foreground">{errorMessage}</p>
           </div>
 
-          <Button className="w-full" onClick={() => navigate("/login", { replace: true })}>
+          <Button className="w-full" onClick={() => navigate(flowTo("/login"), { replace: true })}>
             Back to sign in
           </Button>
         </div>

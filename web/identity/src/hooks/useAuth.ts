@@ -233,8 +233,10 @@ export function useAuth() {
     dispatch(setProfile(profileData))
   }, [dispatch])
 
-  const forgotPassword = useCallback(async (email: string) => {
-    await dispatch(forgotPasswordAsync({ email })).unwrap()
+  // requestId: the relying party's pending authorize request, carried in the
+  // emailed reset link so signing in afterwards returns to the app (UIX-106).
+  const forgotPassword = useCallback(async (email: string, requestId?: string) => {
+    await dispatch(forgotPasswordAsync(requestId ? { email, request_id: requestId } : { email })).unwrap()
   }, [dispatch])
 
   const resetPassword = useCallback(async (data: ResetPasswordAsyncRequest) => {

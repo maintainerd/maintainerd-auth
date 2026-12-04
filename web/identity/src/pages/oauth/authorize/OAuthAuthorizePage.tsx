@@ -15,6 +15,7 @@ import { ApiError } from '@/services/api/client'
 import { errorCode as codeOf, errorCopy as copyFor } from '@/services/api/errors'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
+import { useFlowLink } from '@/utils/flowContext'
 
 // prompt=login on the login URL makes the guard render the form over a live
 // session (utils/postAuthRoute loginMustRender).
@@ -32,6 +33,7 @@ const BROKER_HINT_PARAMS = ['idp_hint', 'provider_hint', 'identity_provider', 'c
 export default function OAuthAuthorizePage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const flowTo = useFlowLink()
   const { currentTenant, defaultClient, isLoading: tenantLoading } = useTenant()
   const { isAuthenticated } = useAuth()
   const [error, setError] = useState<string | null>(null)
@@ -250,7 +252,7 @@ export default function OAuthAuthorizePage() {
           </div>
 
           <div className="space-y-4">
-            <Button className="w-full" onClick={() => navigate('/login', { replace: true })}>
+            <Button className="w-full" onClick={() => navigate(flowTo('/login'), { replace: true })}>
               Back to sign in
             </Button>
           </div>

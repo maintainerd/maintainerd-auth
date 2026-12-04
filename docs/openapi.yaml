@@ -1121,6 +1121,13 @@ paths:
                 email:
                   type: string
                   format: email
+                request_id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    Pending authorize request the user left to reset the
+                    password; signed into the emailed link so signing in
+                    afterwards resumes it.
       responses:
         '200':
           $ref: '#/components/responses/Success'
@@ -1620,11 +1627,13 @@ paths:
             type: string
       responses:
         '302':
-          description: Redirect to post_logout_redirect_uri
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '500':
-          $ref: '#/components/responses/InternalError'
+          description: >-
+            Redirect to the validated post_logout_redirect_uri; without one, to
+            the hosted login's /logout page (client_id kept). A refused request
+            (bad hint, client mismatch, unregistered URI) also redirects to
+            /logout with ?error=<code> and does not end the session.
+        '200':
+          description: Front-channel logout page (HTML) that frames the RPs' logout URIs, then refreshes to the same destination.
     post:
       tags: [OAuth 2.0]
       summary: RP-Initiated Logout by form POST (same parameters as GET, form-encoded)
@@ -1632,7 +1641,7 @@ paths:
       security: []
       responses:
         '302':
-          description: Redirect to post_logout_redirect_uri
+          description: Same as GET.
         '400':
           $ref: '#/components/responses/BadRequest'
 

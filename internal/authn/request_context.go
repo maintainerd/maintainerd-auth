@@ -13,7 +13,22 @@ const (
 	loginRememberDeviceKey      requestContextKey = "login_remember_device"
 	loginDeviceIDKey            requestContextKey = "login_device_id"
 	publicAuthSurfaceKey        requestContextKey = "public_auth_surface"
+	resetLinkRequestIDKey       requestContextKey = "reset_link_request_id"
 )
+
+// contextWithResetLinkRequestID carries the pending authorize request_id into
+// the emailed reset link (UIX-106).
+func contextWithResetLinkRequestID(ctx context.Context, requestID string) context.Context {
+	if strings.TrimSpace(requestID) == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, resetLinkRequestIDKey, strings.TrimSpace(requestID))
+}
+
+func resetLinkRequestIDFromContext(ctx context.Context) string {
+	id, _ := ctx.Value(resetLinkRequestIDKey).(string)
+	return id
+}
 
 func contextWithRegistrationCaptchaToken(ctx context.Context, token string) context.Context {
 	if strings.TrimSpace(token) == "" {

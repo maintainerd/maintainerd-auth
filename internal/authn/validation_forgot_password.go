@@ -2,6 +2,7 @@ package authn
 
 import (
 	validation "github.com/go-ozzo/ozzo-validation/v4"
+	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 )
@@ -16,5 +17,6 @@ func (r *ForgotPasswordRequestDTO) Validate() error {
 			valid.Email.Error("Email must be a valid email address"),
 			validation.Length(1, 255).Error("Email must not exceed 255 characters"),
 		),
+		validation.Field(&r.RequestID, is.UUID.Error("request_id must be a UUID")),
 	)
 }

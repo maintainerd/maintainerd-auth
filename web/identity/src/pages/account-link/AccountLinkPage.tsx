@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
@@ -6,9 +6,11 @@ import { Button } from '@/components/ui/button'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { fetchAccount, fetchAccountLink, confirmAccountLink, resumeBrokerSession } from '@/services/api/auth'
 import { useToast } from '@/hooks/useToast'
+import { useFlowLink } from '@/utils/flowContext'
 
 export default function AccountLinkPage() {
   const [searchParams] = useSearchParams()
+  const flowTo = useFlowLink()
   const token = searchParams.get('token') ?? ''
   const brokerSession = searchParams.get('broker_session') ?? ''
 
@@ -66,9 +68,9 @@ export default function AccountLinkPage() {
             This account link has expired or was opened in a different browser. Open it in the browser where you signed in with the provider.
           </p>
           <Button variant="outline" asChild>
-            <a href="/login">
+            <Link to={flowTo('/login')}>
               <ArrowLeft className="h-4 w-4 mr-2" />Back to sign in
-            </a>
+            </Link>
           </Button>
         </div>
       </LoginLayout>
@@ -135,9 +137,9 @@ export default function AccountLinkPage() {
               </a>
             </Button>
             <div className="text-center">
-              <a href="/login" className="text-sm text-muted-foreground hover:text-foreground">
+              <Link to={flowTo('/login')} className="text-sm text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="h-3 w-3 inline mr-1" />Back to sign in
-              </a>
+              </Link>
             </div>
           </div>
         ) : (
@@ -156,9 +158,9 @@ export default function AccountLinkPage() {
               {linkMutation.isPending ? 'Linking accounts…' : `Link ${providerLabel} account`}
             </Button>
             <div className="text-center">
-              <a href="/login" className="text-sm text-muted-foreground hover:text-foreground">
+              <Link to={flowTo('/login')} className="text-sm text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="h-3 w-3 inline mr-1" />Cancel
-              </a>
+              </Link>
             </div>
           </div>
         )}

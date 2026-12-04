@@ -526,7 +526,7 @@ const LoginForm = () => {
               required
               labelAction={
                 <Link
-                  to="/forgot-password"
+                  to={{ pathname: '/forgot-password', search: searchParams.toString() }}
                   className="text-sm font-medium text-primary underline-offset-4 hover:underline"
                 >
                   Forgot password?

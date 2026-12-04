@@ -49,6 +49,10 @@ type VerifyEmailResponseDTO struct {
 // ForgotPasswordRequestDTO represents the request payload for forgot password
 type ForgotPasswordRequestDTO struct {
 	Email string `json:"email"`
+	// RequestID is the pending authorize request the user left to reset their
+	// password. It rides in the signed reset link so signing in afterwards
+	// resumes the relying party's request (UIX-106). Optional.
+	RequestID string `json:"request_id,omitempty"`
 }
 
 // ForgotPasswordResponseDTO represents the response for forgot password request

@@ -3,8 +3,10 @@ import { Link, useLocation } from "react-router-dom"
 import { AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import LoginLayout from "@/components/layout/LoginLayout"
+import { useFlowLink } from '@/utils/flowContext'
 
 export default function TooManyRequestsPage() {
+  const flowTo = useFlowLink()
   // The axios interceptor forwards the parsed `Retry-After` value (seconds) via
   // navigation state when the backend supplies one; we count it down so the user
   // knows exactly when they can try again.
@@ -36,7 +38,7 @@ export default function TooManyRequestsPage() {
           </p>
         </div>
         <Button variant="outline" asChild>
-          <Link to="/login">Back to Login</Link>
+          <Link to={flowTo('/login')}>Back to Login</Link>
         </Button>
       </div>
     </LoginLayout>

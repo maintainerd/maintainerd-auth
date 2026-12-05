@@ -61,4 +61,11 @@ describe('OAuthCallbackPage', () => {
     expect(await screen.findByText(/expired or was already used/i)).toBeInTheDocument()
     expect(exchange).toHaveBeenCalledTimes(1)
   })
+
+  // UIX-115: a provider sign-in started for re-authentication keeps its return path.
+  it('hands the re-auth return path through the provider round trip', async () => {
+    savePendingOAuthFlow({ state: 's1', codeVerifier: 'verifier', clientId: 'surface', redirectUri: 'https://id.test/callback', idpHint: 'idp', returnTo: '/account/delete' })
+    open('code=c1&state=s1')
+    await vi.waitFor(() => expect(finish).toHaveBeenCalledWith(expect.objectContaining({ returnTo: '/account/delete' })))
+  })
 })

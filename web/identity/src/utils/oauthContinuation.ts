@@ -27,6 +27,7 @@ import {
   consumeOAuthReturnTo,
   rememberOAuthReturnTo,
   safeAccountLinkReturnTo,
+  safeAccountReturnTo,
   safeOAuthReturnTo,
   withRequestId,
 } from '@/utils/oauthRedirect'
@@ -39,9 +40,10 @@ export interface FinishAuthStepInput {
   requestId?: string
   verificationRequired?: boolean
   /**
-   * The `return_to` on the CURRENT url, if any. Present exactly when the route
-   * guard bounced an OAuth interaction route here to authenticate, so it is the
-   * signal that this sign-in belongs to a pending authorize request. Without it
+   * The `return_to` on the CURRENT url, if any. Present when the route guard
+   * bounced an OAuth interaction route here to authenticate (the signal that
+   * this sign-in belongs to a pending authorize request), or when an account
+   * page asked for a fresh sign-in and wants the user back. Without it
    * we cannot tell "finish the flow I interrupted" from "a stale marker from an
    * abandoned flow", and must clear rather than resume.
    */
@@ -83,6 +85,16 @@ export function finishAuthStep(input: FinishAuthStepInput): AuthStepOutcome {
 
   if (requestId) {
     navigate(withRequestId(LOGIN_SUCCESS_ROUTE, requestId), { replace: true })
+    return 'continued'
+  }
+
+  // Re-authentication for an account action (UIX-115): the fresh sign-in
+  // returns to the page that asked for it rather than the account home.
+  const accountReturnTo = safeAccountReturnTo(returnTo)
+  if (accountReturnTo) {
+    clearOAuthReturnTo()
+    clearInviteCallback()
+    navigate(accountReturnTo, { replace: true })
     return 'continued'
   }
 

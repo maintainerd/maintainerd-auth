@@ -46,6 +46,9 @@ export interface PendingOAuthFlow {
    * page's safeOAuthReturnTo check) — never an absolute or external URL.
    */
   continueTo?: string
+  /** An account page's re-authentication return path (safeAccountReturnTo),
+   *  kept across the provider round trip so the callback lands back on it. */
+  returnTo?: string
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -112,6 +115,7 @@ export async function buildFirstPartyBrokerAuthorizeUrl(params: {
   /** Same-origin OAuth-interaction URL to resume after the identity session is
    *  established (downstream-app broker login). */
   continueTo?: string
+  returnTo?: string
 }): Promise<string> {
   const state = randomOAuthValue()
   const codeVerifier = randomOAuthValue(48)
@@ -125,6 +129,7 @@ export async function buildFirstPartyBrokerAuthorizeUrl(params: {
     redirectUri,
     idpHint: params.idpHint,
     continueTo: params.continueTo,
+    returnTo: params.returnTo,
   })
 
   const query = new URLSearchParams({

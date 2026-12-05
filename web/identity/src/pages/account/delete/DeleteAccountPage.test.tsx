@@ -89,6 +89,20 @@ describe('DeleteAccountPage', () => {
     expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
   })
 
+  // UIX-115: the fresh sign-in comes back here instead of the account home.
+  it('sends a stale sign-in to sign in again and back to this page', async () => {
+    const user = userEvent.setup()
+    deleteAccountMock.mockRejectedValueOnce(
+      new ApiError({ message: 'Sign in again to continue', status: 403, code: 'reauthentication_required' }),
+    )
+    render()
+    await submitTwice(user, '')
+    await user.click(await screen.findByRole('button', { name: 'Sign in again' }))
+    await vi.waitFor(() => expect(navigateMock).toHaveBeenCalled())
+    expect(logoutMock).toHaveBeenCalled()
+    expect(navigateMock).toHaveBeenCalledWith('/login?return_to=%2Faccount%2Fdelete', { replace: true })
+  })
+
   it('signs out and shows the scheduled state after the request', async () => {
     const user = userEvent.setup()
     deleteAccountMock.mockResolvedValueOnce({ scheduled_for: '2026-12-19T10:00:00Z', erased: false })

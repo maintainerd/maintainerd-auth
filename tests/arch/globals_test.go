@@ -42,7 +42,6 @@ func TestPackageSettersOnlyShrink(t *testing.T) {
 		"internal/platform/jwt.SetJTIChecker",
 		"internal/platform/jwt.SetKeyRefresher",
 		"internal/platform/middleware.SetStepUpTTLReader",
-		"internal/tenant.SetTenantCacheInvalidator",
 	})
 }
 

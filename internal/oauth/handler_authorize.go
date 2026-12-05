@@ -84,6 +84,24 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 		req = *pushed
 	}
 
+	// OIDC Core 3.1.2.6: a request object is refused with request_not_supported,
+	// returned to the client once its client_id and redirect_uri check out, not
+	// shown as an OP error page. Validate keeps refusing it for every other path.
+	if req.Request != "" && !isPushed {
+		req.Request = ""
+		if err := req.Validate(); err != nil {
+			writeOAuthValidationError(w, err)
+			return
+		}
+		if oerr := h.authorizeService.PrepareAuthorize(r.Context(), req); oerr != nil {
+			writeAuthorizeError(w, r, req, oerr)
+			return
+		}
+		notSupported := apperror.NewOAuthRequestNotSupported("request objects are not supported; use PAR (request_uri)")
+		writeAuthorizeError(w, r, req, rpError(notSupported, req))
+		return
+	}
+
 	if err := req.Validate(); err != nil {
 		writeOAuthValidationError(w, err)
 		return

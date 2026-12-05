@@ -204,6 +204,16 @@ func NewOAuthInteractionRequired(description string) *OAuthError {
 	}
 }
 
+// NewOAuthRequestNotSupported refuses a request object (the `request`
+// parameter) the OP does not support (OIDC Core 3.1.2.6, 6).
+func NewOAuthRequestNotSupported(description string) *OAuthError {
+	return &OAuthError{
+		Code:        "request_not_supported",
+		Description: description,
+		StatusCode:  http.StatusBadRequest,
+	}
+}
+
 // NewOAuthUseDPoPNonce creates the RFC 9449 §8 error instructing a DPoP client
 // to retry the request including the server-provided nonce (sent in the
 // DPoP-Nonce response header) in its DPoP proof.

@@ -4,7 +4,7 @@ PROTO_SRC := proto
 PROTO_OUT := internal/platform/gen/go
 PROTO_BREAKING_AGAINST ?= ../.git\#branch=origin/main,subdir=proto
 
-.PHONY: run build clean proto proto-lint proto-breaking proto-clean tidy test test-cover test-race test-integration test-e2e fuzz-smoke mutation mutation-operators vet staticcheck lint setup-hooks licenses
+.PHONY: run build clean proto proto-lint proto-breaking proto-clean tidy test test-cover test-race test-integration test-e2e fuzz-smoke mutation mutation-operators vet staticcheck lint setup-hooks licenses test-load-plans conformance
 
 # Run the main application
 run:
@@ -55,6 +55,17 @@ test-integration:
 # routers on the same Postgres + Redis harness (needs Docker).
 test-e2e:
 	go test -tags e2e -p 1 -count=1 -race -timeout=35m ./tests/e2e/...
+
+# Load tier: ~1M users on the real migrations; EXPLAIN (ANALYZE) of the hot
+# repository queries must use their indexes and never seq-scan a big table
+# (DAT-011). Needs Docker; LOAD_USERS overrides the size.
+test-load-plans:
+	go test -tags load -count=1 -timeout=60m -run TestHotPathPlans -v ./tests/load/
+
+# OpenID Foundation conformance suite against the release image (TST-016).
+# Needs Docker; see docs/operations/conformance.md.
+conformance:
+	./tests/conformance/run.sh
 
 # Fuzz every security parser briefly, one target at a time (TST-019). The
 # nightly workflow runs each for 10 minutes; FUZZTIME overrides the budget.

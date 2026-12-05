@@ -33,7 +33,7 @@ Attach evidence for each before tagging:
 - [ ] **Frontend green:** both apps `tsc -b` + `vite build` + `npm audit --audit-level=high`.
 - [ ] **J4 load run:** k6 summary + `EXPLAIN (ANALYZE)` plans from `./load-testing.md` — p95 targets met, no seq scans on hot paths at 1M+ rows.
 - [ ] **J5 manual abuse pass:** attempted enumeration (register generic message confirmed), brute-force → lockout/429, IDOR (cross-tenant UUID → 404), open-redirect (return_to/callback rejected), CSRF on cookie endpoints, refresh-token reuse → family revoked.
-- [ ] **J6 OIDC conformance:** `/.well-known/openid-configuration` matches actual capabilities; authorize/token/PKCE/refresh/revoke/introspect/userinfo/JWKS return spec-compliant responses (see `../features/oauth2-oidc.md`).
+- [ ] **J6 OIDC conformance:** the **OpenID conformance** job of the Nightly workflow (`.github/workflows/nightly.yml`) is green on the release commit (dispatch it on the tag if the night did not run it): no `FAILED` module and no `WARNING` outside `tests/conformance/warnings-allowlist.json`. Attach its `conformance-results` artifact and review every `REVIEW` module's screenshot (see `conformance.md`).
 
 ## K8 — Edge & runtime hardening
 

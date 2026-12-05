@@ -89,6 +89,7 @@ type svcs struct {
 	oauthRegisterService         oauth.OAuthRegisterService
 	accountService               user.AccountService
 	sessionService               authn.SessionService
+	userSessionService           user.SessionService
 	smsLoginService              authn.SMSLoginService
 	mfaService                   mfa.MFAService
 	webAuthnService              mfa.WebAuthnService
@@ -554,6 +555,23 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	profileSvc, err := user.NewProfileService(db, r.profileRepo, r.userRepo, auditRecorder, user.WithProfilePictureRepository(r.profilePictureRepo))
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	userSessions := newUserSessionServiceAdapter(sessionSvc)
+	accountSvc, err := user.NewAccountService(user.AccountServiceDeps{
+		DB: db, UserRepo: r.userRepo, UserTokenRepo: r.userTokenRepo, ProfileRepo: r.profileRepo,
+		UserSettingRepo: r.userSettingRepo, RoleRepo: userRoleRepo, ClientRepo: userClientRepo,
+		MFABackupCodeRepo: userBackupCodeRepo, UserIdentityRepo: r.userIdentityRepo, IdentityProviderRepo: userIDPRepo,
+		AuthEvents: authEventSvc, SecuritySettingRepo: r.securitySettingRepo, SMSOTPRepo: r.smsOtpRepo,
+		PasswordHistoryRepo: r.userPasswordHistoryRepo, Anonymizer: userSvc, ErasureRepo: r.dataErasureRequestRepo,
+		SessionRepo: sessionRevokerAdapter{sessions: userSessionRepo}, RefreshRevoker: refreshRevoker,
+		Sessions: userSessions, Audit: auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	userConsentSvc, err := user.NewUserConsentService(r.userConsentRepo, auditRecorder)
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
@@ -600,7 +618,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		),
 		loginService:             loginSvc,
 		sessionService:           sessionSvc,
-		profileService:           user.NewProfileService(db, r.profileRepo, r.userRepo, user.WithProfilePictureRepository(r.profilePictureRepo)),
+		profileService:           profileSvc,
 		profileRepo:              r.profileRepo,
 		userSettingService:       userSettingSvc,
 		userConsentService:       userConsentSvc,
@@ -679,7 +697,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			appCache),
 		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
-		accountService:               user.NewAccountService(db, r.userRepo, r.userTokenRepo, r.profileRepo, r.userSettingRepo, userRoleRepo, userClientRepo, userBackupCodeRepo, r.userIdentityRepo, userIDPRepo, authEventSvc, r.securitySettingRepo, r.smsOtpRepo, r.userPasswordHistoryRepo, userSvc, r.dataErasureRequestRepo, sessionRevokerAdapter{sessions: userSessionRepo}, refreshRevoker),
+		accountService:               accountSvc,
+		userSessionService:           userSessions,
 		smsLoginService:              authn.NewSMSLoginService(db, newAuthnUserRepoAdapter(r.userRepo), r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, tokenMinter, sessionSvc, r.securitySettingRepo),
 		mfaService:                   mfaSvc,
 		webAuthnService:              webAuthnSvc,

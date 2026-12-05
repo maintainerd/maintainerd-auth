@@ -119,6 +119,7 @@ func newChangePasswordSvc(
 	}
 
 	svc := &accountService{
+		audit:               discardAudit(),
 		db:                  db,
 		userRepo:            userRepo,
 		authEventService:    authevent.NoopService(),
@@ -236,6 +237,7 @@ func TestAccountService_ChangePassword_FailsClosedWhenHistoryIsUnreadable(t *tes
 // or a 500.
 func TestAccountService_ChangePassword_RejectsAccountWithNoPassword(t *testing.T) {
 	svc := &accountService{
+		audit:            discardAudit(),
 		authEventService: authevent.NoopService(),
 		userRepo: &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {

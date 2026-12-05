@@ -120,6 +120,9 @@ func TestUserProfileGRPCHandler_RPCS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if len(svc.ops) != 1 || svc.ops[0] != ProfileOpAdminCreate {
+			t.Fatalf("expected the admin create audit op, got %v", svc.ops)
+		}
 	})
 
 	t.Run("update success", func(t *testing.T) {
@@ -142,6 +145,9 @@ func TestUserProfileGRPCHandler_RPCS(t *testing.T) {
 
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(svc.ops) != 1 || svc.ops[0] != ProfileOpAdminUpdate {
+			t.Fatalf("expected the admin update audit op, got %v", svc.ops)
 		}
 	})
 
@@ -178,6 +184,9 @@ func TestUserProfileGRPCHandler_RPCS(t *testing.T) {
 
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(svc.ops) != 1 || svc.ops[0] != ProfileOpAdminDelete {
+			t.Fatalf("expected the admin delete audit op, got %v", svc.ops)
 		}
 	})
 

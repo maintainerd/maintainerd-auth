@@ -63,6 +63,7 @@ func (a *App) ServerApplication() *server.Application {
 		OAuthRegisterService:              a.OAuthRegisterService,
 		AccountService:                    a.AccountService,
 		SessionService:                    a.SessionService,
+		UserSessionService:                a.UserSessionService,
 		SMSLoginService:                   a.SMSLoginService,
 		MFAService:                        a.MFAService,
 		WebAuthnService:                   a.WebAuthnService,

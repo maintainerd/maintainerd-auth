@@ -149,8 +149,6 @@ var setterInjectionAllowList = []string{
 	"internal/tenant.TenantHandler.SetClientBrandingReader",
 	"internal/tenant.TenantHandler.SetSurfaceClientReader",
 	"internal/tenant.TenantHandler.SetSurfaceConnectionsReader",
-	"internal/user.AccountHandler.SetAuditLogger",
-	"internal/user.ProfileHandler.SetAuditLogger",
 	"internal/user.ProfileHandler.SetUserRepo",
 	"internal/user.UserHandler.SetAuditLogger",
 	"internal/user.UserHandler.SetLockoutClearer",
@@ -177,7 +175,6 @@ var variadicConstructorAllowList = []string{
 	"internal/oauth.NewOAuthTokenService",
 	"internal/setup.NewSetupService",
 	"internal/tenant.NewTenantSettingHandler",
-	"internal/user.NewAccountService",
 	"internal/user.NewProfileService",
 	"internal/user.NewUserHandler",
 }

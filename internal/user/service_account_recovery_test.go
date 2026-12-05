@@ -43,6 +43,7 @@ func recoveryFixture(t *testing.T, storedPassword *string, codeHash string) *acc
 	}
 
 	return &accountService{
+		audit:            discardAudit(),
 		db:               db,
 		recoveryLogin:    &stubRecoveryLogin{},
 		authEventService: authevent.NoopService(),
@@ -233,11 +234,20 @@ func TestAccountService_VerifyBackupCode_IssuesThroughLoginAndLogsEvent(t *testi
 		issuer := &stubRecoveryLogin{}
 		events := &recordingAuthEvents{}
 		svc.recoveryLogin, svc.authEventService = issuer, events
+		rec, log := testAudit(t)
+		svc.audit = rec
 
 		res, err := svc.VerifyBackupCode(context.Background(), req)
 
 		require.NoError(t, err)
 		require.NotNil(t, res.SessionID)
+		// ARC-002: the unauthenticated recovery names no tenant, actor or resource.
+		require.Len(t, log.entries, 1)
+		assert.Equal(t, "account.verify_backup_code", log.entries[0].Action)
+		assert.Zero(t, log.entries[0].TenantID)
+		assert.Nil(t, log.entries[0].ActorUserID)
+		assert.Empty(t, log.entries[0].ResourceID)
+		assert.JSONEq(t, `{"after":{"backup_code_used":true}}`, log.entries[0].Changes)
 		assert.Equal(t, "test-sub", issuer.sub)
 		assert.Equal(t, int64(42), issuer.userID)
 		assert.Equal(t, "test-client", issuer.clientID)
@@ -256,9 +266,13 @@ func TestAccountService_VerifyBackupCode_IssuesThroughLoginAndLogsEvent(t *testi
 		bad := req
 		bad.Code = "87654321"
 
+		rec, log := testAudit(t)
+		svc.audit = rec
+
 		_, err := svc.VerifyBackupCode(context.Background(), bad)
 
 		require.Error(t, err)
+		assert.Empty(t, log.entries)
 		assert.Empty(t, issuer.sub, "no session may be issued")
 		require.Len(t, events.events, 1)
 		assert.Equal(t, authevent.AuthEventTypeLoginFail, events.events[0].EventType)

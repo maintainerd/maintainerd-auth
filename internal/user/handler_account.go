@@ -6,12 +6,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // AccountHandler handles self-service account management operations.
@@ -19,15 +17,11 @@ type AccountHandler struct {
 	accountService AccountService
 	sessionService SessionService
 	profileRepo    ProfileRepository
-	auditLogger    auditlog.ManagementAuditLogger
 }
 
 func NewAccountHandler(accountService AccountService, sessionService SessionService, profileRepo ProfileRepository) *AccountHandler {
 	return &AccountHandler{accountService: accountService, sessionService: sessionService, profileRepo: profileRepo}
 }
-
-// SetAuditLogger injects the audit logger (called by the wiring layer).
-func (h *AccountHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) { h.auditLogger = l }
 
 // accountPasswordThrottleKey is the shared counter for every /account endpoint
 // that verifies current_password: change password, change email, change
@@ -56,10 +50,6 @@ func checkAccountPasswordThrottle(w http.ResponseWriter, userUUID uuid.UUID) boo
 		return false
 	}
 	return true
-}
-
-func (h *AccountHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 // GetAccount returns consolidated user information: profile, roles, permissions, tenant.
@@ -195,15 +185,6 @@ func (h *AccountHandler) InitiateEmailChange(w http.ResponseWriter, r *http.Requ
 	}
 	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
 
-	tenantIDIEC := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDIEC = t.TenantID
-	}
-	actorUserIDIEC := &user.UserID
-	changesJSONIEC, _ := json.Marshal(map[string]any{"update": map[string]any{"new_email": req.NewEmail}})
-	userUUIDIEC := user.UserUUID
-	h.logAudit(r, tenantIDIEC, actorUserIDIEC, "account.initiate_email_change", "account", userUUIDIEC.String(), &userUUIDIEC, string(changesJSONIEC), "success")
-
 	resp.Success(w, nil, "Verification code sent to new email address")
 }
 
@@ -231,15 +212,6 @@ func (h *AccountHandler) VerifyEmailChange(w http.ResponseWriter, r *http.Reques
 		resp.HandleServiceError(w, r, "Failed to verify email change", err)
 		return
 	}
-
-	tenantIDVEC := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDVEC = t.TenantID
-	}
-	actorUserIDVEC := &user.UserID
-	changesJSONVEC, _ := json.Marshal(map[string]any{"update": map[string]any{"email_changed": true}})
-	userUUIDVEC := user.UserUUID
-	h.logAudit(r, tenantIDVEC, actorUserIDVEC, "account.verify_email_change", "account", userUUIDVEC.String(), &userUUIDVEC, string(changesJSONVEC), "success")
 
 	resp.Success(w, nil, "Email address updated successfully")
 }
@@ -274,15 +246,6 @@ func (h *AccountHandler) ChangeUsername(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
-
-	tenantIDCU := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDCU = t.TenantID
-	}
-	actorUserIDCU := &user.UserID
-	changesJSONCU, _ := json.Marshal(map[string]any{"update": map[string]any{"new_username": req.NewUsername}})
-	userUUIDCU := user.UserUUID
-	h.logAudit(r, tenantIDCU, actorUserIDCU, "account.change_username", "account", userUUIDCU.String(), &userUUIDCU, string(changesJSONCU), "success")
 
 	resp.Success(w, nil, "Username updated successfully")
 }
@@ -333,17 +296,6 @@ func (h *AccountHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 	}
 	security.ResetFailedAttempts(throttleKey)
 
-	tenantIDCP := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDCP = t.TenantID
-	}
-	actorUserIDCP := &user.UserID
-	// The audit record carries no password material of any kind — not the value,
-	// not its length, not a prefix.
-	changesJSONCP, _ := json.Marshal(map[string]any{"update": map[string]any{"password_changed": true}})
-	userUUIDCP := user.UserUUID
-	h.logAudit(r, tenantIDCP, actorUserIDCP, "account.change_password", "account", userUUIDCP.String(), &userUUIDCP, string(changesJSONCP), "success")
-
 	message := "Password changed successfully"
 	if result.ReauthenticationRequired {
 		message = "Password changed successfully. Please sign in again."
@@ -383,17 +335,6 @@ func (h *AccountHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	security.ResetFailedAttempts(accountPasswordThrottleKey(user.UserUUID))
-
-	tenantIDDA := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDDA = t.TenantID
-	}
-	actorUserIDDA := &user.UserID
-	changesJSONDA, _ := json.Marshal(map[string]any{"update": map[string]any{
-		"deletion_scheduled_for": result.ScheduledFor, "erased": result.Erased,
-	}})
-	userUUIDDA := user.UserUUID
-	h.logAudit(r, tenantIDDA, actorUserIDDA, "account.delete", "account", userUUIDDA.String(), &userUUIDDA, string(changesJSONDA), "success")
 
 	message := "Account deletion scheduled"
 	if result.Erased {
@@ -447,8 +388,6 @@ func (h *AccountHandler) CancelAccountDeletionAdmin(w http.ResponseWriter, r *ht
 		resp.HandleServiceError(w, r, "Failed to cancel account deletion", err)
 		return
 	}
-	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"deletion": "cancelled"}})
-	h.logAudit(r, tenant.TenantID, &actor.UserID, "user.deletion_cancel", "user", userUUID.String(), &userUUID, string(changesJSON), "success")
 	resp.Success(w, nil, "Account deletion cancelled")
 }
 
@@ -495,9 +434,6 @@ func (h *AccountHandler) VerifyBackupCode(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	changesJSONVBC, _ := json.Marshal(map[string]any{"update": map[string]any{"backup_code_used": true}})
-	h.logAudit(r, 0, nil, "account.verify_backup_code", "account", "", nil, string(changesJSONVBC), "success")
-
 	// Cookie mode like every other sign-in (AUN-008, UIX-102).
 	resp.SuccessWithCookies(w, r, tokens, "Account recovered successfully")
 }
@@ -528,15 +464,6 @@ func (h *AccountHandler) SendPhoneVerification(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	tenantIDSPV := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDSPV = t.TenantID
-	}
-	actorUserIDSPV := &user.UserID
-	changesJSONSPV, _ := json.Marshal(map[string]any{"update": map[string]any{"phone": req.Phone}})
-	userUUIDSPV := user.UserUUID
-	h.logAudit(r, tenantIDSPV, actorUserIDSPV, "account.send_phone_verification", "account", userUUIDSPV.String(), &userUUIDSPV, string(changesJSONSPV), "success")
-
 	resp.Success(w, nil, "Verification code sent to phone number")
 }
 
@@ -564,15 +491,6 @@ func (h *AccountHandler) VerifyPhone(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Failed to verify phone number", err)
 		return
 	}
-
-	tenantIDVPh := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDVPh = t.TenantID
-	}
-	actorUserIDVPh := &user.UserID
-	changesJSONVPh, _ := json.Marshal(map[string]any{"update": map[string]any{"phone": req.Phone, "is_phone_verified": true}})
-	userUUIDVPh := user.UserUUID
-	h.logAudit(r, tenantIDVPh, actorUserIDVPh, "account.verify_phone", "account", userUUIDVPh.String(), &userUUIDVPh, string(changesJSONVPh), "success")
 
 	resp.Success(w, nil, "Phone number verified successfully")
 }
@@ -612,19 +530,10 @@ func (h *AccountHandler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.sessionService.RevokeSession(r.Context(), user.UserID, sessionUUID); err != nil {
+	if err := h.accountService.RevokeSession(r.Context(), user.UserID, sessionUUID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to revoke session", err)
 		return
 	}
-
-	tenantIDRS := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDRS = t.TenantID
-	}
-	actorUserIDRS := &user.UserID
-	changesJSONRS, _ := json.Marshal(map[string]any{"update": map[string]any{"session_id": sessionUUID.String()}})
-	sessionUUIDRef := sessionUUID
-	h.logAudit(r, tenantIDRS, actorUserIDRS, "account.revoke_session", "session", sessionUUID.String(), &sessionUUIDRef, string(changesJSONRS), "success")
 
 	resp.Success(w, nil, "Session revoked successfully")
 }
@@ -639,19 +548,10 @@ func (h *AccountHandler) RevokeAllSessions(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := h.sessionService.RevokeAllSessions(r.Context(), user.UserID, shared.SessionRevokeUserRevoke); err != nil {
+	if err := h.accountService.RevokeAllSessions(r.Context(), user.UserID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to revoke all sessions", err)
 		return
 	}
-
-	tenantIDRAS := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDRAS = t.TenantID
-	}
-	actorUserIDRAS := &user.UserID
-	changesJSONRAS, _ := json.Marshal(map[string]any{"update": map[string]any{"all_sessions_revoked": true}})
-	userUUIDRAS := user.UserUUID
-	h.logAudit(r, tenantIDRAS, actorUserIDRAS, "account.revoke_all_sessions", "account", userUUIDRAS.String(), &userUUIDRAS, string(changesJSONRAS), "success")
 
 	resp.Success(w, nil, "All sessions revoked successfully")
 }
@@ -688,15 +588,6 @@ func (h *AccountHandler) RevokeOtherSessions(w http.ResponseWriter, r *http.Requ
 		resp.HandleServiceError(w, r, "Failed to revoke other sessions", err)
 		return
 	}
-
-	tenantIDROS := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDROS = t.TenantID
-	}
-	actorUserIDROS := &user.UserID
-	changesJSONROS, _ := json.Marshal(map[string]any{"update": map[string]any{"other_sessions_revoked": true}})
-	userUUIDROS := user.UserUUID
-	h.logAudit(r, tenantIDROS, actorUserIDROS, "account.revoke_other_sessions", "account", userUUIDROS.String(), &userUUIDROS, string(changesJSONROS), "success")
 
 	resp.Success(w, nil, "Other sessions revoked successfully")
 }

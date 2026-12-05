@@ -32,6 +32,21 @@ type mockAccountService struct {
 	verifyBackupCodeFn    func(req VerifyBackupCodeDTO) (*LoginResponseDTO, error)
 	sendPhoneVerifyFn     func(userID int64, phone string) error
 	verifyPhoneFn         func(userID int64, phone, code string) error
+	revokeSessionFn       func(userID int64, sessionUUID uuid.UUID) error
+	revokeAllSessionsFn   func(userID int64) error
+}
+
+func (m *mockAccountService) RevokeSession(_ context.Context, userID int64, sessionUUID uuid.UUID) error {
+	if m.revokeSessionFn != nil {
+		return m.revokeSessionFn(userID, sessionUUID)
+	}
+	return nil
+}
+func (m *mockAccountService) RevokeAllSessions(_ context.Context, userID int64) error {
+	if m.revokeAllSessionsFn != nil {
+		return m.revokeAllSessionsFn(userID)
+	}
+	return nil
 }
 
 // The handler never calls it; wiring happens in internal/app.
@@ -495,12 +510,12 @@ func TestAccountHandler_RevokeSession(t *testing.T) {
 	})
 
 	t.Run("service error returns 500", func(t *testing.T) {
-		sessSvc := &mockSessionService{
+		svc := &mockAccountService{
 			revokeSessionFn: func(int64, uuid.UUID) error { return errors.New("db error") },
 		}
 		r := withAuthUser(withChiParam(httptest.NewRequest(http.MethodDelete, "/", nil), "session_uuid", sessionUUID.String()))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, sessSvc, nil).RevokeSession(w, r)
+		NewAccountHandler(svc, &mockSessionService{}, nil).RevokeSession(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
@@ -521,12 +536,12 @@ func TestAccountHandler_RevokeAllSessions(t *testing.T) {
 	})
 
 	t.Run("service error returns 500", func(t *testing.T) {
-		sessSvc := &mockSessionService{
+		svc := &mockAccountService{
 			revokeAllSessionsFn: func(int64) error { return errors.New("db error") },
 		}
 		r := withAuthUser(httptest.NewRequest(http.MethodDelete, "/account/sessions", nil))
 		w := httptest.NewRecorder()
-		NewAccountHandler(&mockAccountService{}, sessSvc, nil).RevokeAllSessions(w, r)
+		NewAccountHandler(svc, &mockSessionService{}, nil).RevokeAllSessions(w, r)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 

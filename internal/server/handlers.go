@@ -138,7 +138,7 @@ func initHandlers(application *Application) *handlers {
 		oauthCIBA:           oauth.NewOAuthCIBAHandler(application.OAuthCIBAService),
 		oauthRegister:       oauth.NewOAuthRegisterHandler(application.OAuthRegisterService),
 		oauthSigningKey:     oauth.NewOAuthSigningKeyHandler(application.KeyRotationService),
-		account:             user.NewAccountHandler(application.AccountService, newUserSessionServiceAdapter(application.SessionService), application.ProfileRepo),
+		account:             user.NewAccountHandler(application.AccountService, application.UserSessionService, application.ProfileRepo),
 		userConsent:         user.NewUserConsentHandler(application.UserConsentService, application.UserService, application.UserRepo),
 		userTrustedDevice:   user.NewUserTrustedDeviceHandler(application.UserTrustedDeviceService, application.UserService, application.UserRepo),
 		smsLogin:            authn.NewSMSLoginHandler(application.SMSLoginService),
@@ -163,9 +163,7 @@ func initHandlers(application *Application) *handlers {
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
 	h.user.SetAuditLogger(al)
 	h.user.SetLockoutClearer(application.UserLockoutClearer)
-	h.profile.SetAuditLogger(al)
 	h.profile.SetUserRepo(application.UserRepo)
-	h.account.SetAuditLogger(al)
 
 	// Resource-side DPoP enforcement (RFC 9449 §7.1): a token issued with a
 	// cnf.jkt binding is refused without a matching proof, or the binding would

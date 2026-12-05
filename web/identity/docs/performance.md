@@ -24,6 +24,8 @@ Measured from `npm run build` (production, no source maps). Largest chunks:
 | `index.esm-*.js` (vendor) | 118.6 KB | 42.3 KB |
 | `index-*.css` (styles) | 66.1 KB | — |
 | `react-vendor-*.js` | 48.1 KB | 17.5 KB |
+| `i18n-vendor-*.js` (i18next / react-i18next / ICU) | 118.4 KB | 38.8 KB |
+| `i18n-catalog-*.js` (en messages, UIX-117) | 61.2 KB | 17.1 KB |
 
 All other chunks are lazily-loaded route/component chunks under 10 KB each.
 

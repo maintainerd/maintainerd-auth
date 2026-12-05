@@ -37,7 +37,7 @@ func (h *APIHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -143,7 +143,7 @@ func (h *APIHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -169,7 +169,7 @@ func (h *APIHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -205,7 +205,7 @@ func (h *APIHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -247,7 +247,7 @@ func (h *APIHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -291,7 +291,7 @@ func (h *APIHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

@@ -2,9 +2,11 @@ package secpolicy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
@@ -170,7 +172,7 @@ func (h *SecuritySettingHandler) UpdateTokenConfig(w http.ResponseWriter, r *htt
 func (h *SecuritySettingHandler) getConfig(w http.ResponseWriter, r *http.Request, configType string) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -190,12 +192,19 @@ func (h *SecuritySettingHandler) updateConfig(w http.ResponseWriter, r *http.Req
 	user := middleware.AuthFromRequest(r).User
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
 	req, err := DecodeSecuritySettingUpdateConfig(configType, r.Body)
 	if err != nil {
+		// A broken rule says which one (it used to read "Invalid request body");
+		// a malformed body stays generic (ARC-007).
+		var ve *apperror.ValidationError
+		if errors.As(err, &ve) {
+			resp.HandleServiceError(w, r, "Invalid "+configDisplayLabels[configType]+" config", err)
+			return
+		}
 		resp.BadRequestBody(w)
 		return
 	}

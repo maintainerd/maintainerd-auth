@@ -43,7 +43,7 @@ func (h *RoleHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -137,7 +137,7 @@ func (h *RoleHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -165,14 +165,14 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -209,14 +209,14 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -260,14 +260,14 @@ func (h *RoleHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -309,14 +309,14 @@ func (h *RoleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -347,7 +347,7 @@ func (h *RoleHandler) GetPermissions(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -443,14 +443,14 @@ func (h *RoleHandler) AddPermissions(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -494,14 +494,14 @@ func (h *RoleHandler) RemovePermission(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
 	// Extract authenticated user from context (needed for audit tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -580,7 +580,7 @@ func (h *RoleHandler) changePolicy(w http.ResponseWriter, r *http.Request, attac
 func (h *RoleHandler) ListPolicies(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	roleUUID, err := uuid.Parse(chi.URLParam(r, "role_uuid"))
@@ -606,7 +606,7 @@ func (h *RoleHandler) ListPolicies(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) ListRolesByPolicy(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	policyUUID, err := uuid.Parse(chi.URLParam(r, "policy_uuid"))

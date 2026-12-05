@@ -2,8 +2,8 @@ package authn
 
 import (
 	"context"
-	"errors"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -20,7 +20,9 @@ type TenantResolver interface {
 // ErrClientTenantMismatch is returned when a public auth request carries an
 // authoritative subdomain tenant context and a client_id that resolves to a
 // DIFFERENT tenant. It is a hard reject with NO fallback to the system tenant.
-var ErrClientTenantMismatch = errors.New("client does not belong to tenant")
+// An apperror kind (ARC-007), so a caller that wraps it in NewInternal still
+// answers 401, not 500.
+var ErrClientTenantMismatch error = apperror.NewUnauthorized("client does not belong to tenant")
 
 // resolveClient resolves the auth client for register/login/invite operations.
 //

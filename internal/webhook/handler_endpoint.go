@@ -30,7 +30,7 @@ func NewWebhookEndpointHandler(webhookEndpointService WebhookEndpointService) *W
 func (h *WebhookEndpointHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -88,7 +88,7 @@ func (h *WebhookEndpointHandler) GetAll(w http.ResponseWriter, r *http.Request) 
 func (h *WebhookEndpointHandler) Get(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -114,7 +114,7 @@ func (h *WebhookEndpointHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *WebhookEndpointHandler) Create(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -154,7 +154,7 @@ func (h *WebhookEndpointHandler) Create(w http.ResponseWriter, r *http.Request) 
 func (h *WebhookEndpointHandler) Update(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -201,7 +201,7 @@ func (h *WebhookEndpointHandler) Update(w http.ResponseWriter, r *http.Request) 
 func (h *WebhookEndpointHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -227,7 +227,7 @@ func (h *WebhookEndpointHandler) Delete(w http.ResponseWriter, r *http.Request) 
 func (h *WebhookEndpointHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

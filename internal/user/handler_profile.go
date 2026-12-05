@@ -42,7 +42,7 @@ func (h *ProfileHandler) SetUserRepo(r UserRepository) { h.userRepo = r }
 func (h *ProfileHandler) assertAdminTenantAccess(w http.ResponseWriter, r *http.Request, userUUID string) bool {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil || h.userRepo == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return false
 	}
 	if _, ok := findTenantUser(r.Context(), h.userRepo, userUUID, tenant.TenantID); !ok {

@@ -283,6 +283,24 @@ func TestSecuritySettingHandler_UpdatePasswordConfig_ValidationError(t *testing.
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
+// ARC-007: a broken config rule used to answer "Invalid request body"; it now
+// names the rule, still as a 400. A malformed body stays generic.
+func TestSecuritySettingHandler_UpdatePasswordConfig_NamesTheBrokenRule(t *testing.T) {
+	h := NewSecuritySettingHandler(&mockSecuritySettingService{})
+	r := withTenantAndUser(jsonReq(t, http.MethodPut, "/security-settings/password", map[string]any{"min_length": 0}))
+	w := httptest.NewRecorder()
+	h.UpdatePasswordConfig(w, r)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "min_length must be at least 1")
+
+	r = withTenantAndUser(jsonReq(t, http.MethodPut, "/security-settings/password", map[string]any{"min_lenght": 12}))
+	w = httptest.NewRecorder()
+	h.UpdatePasswordConfig(w, r)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "Invalid request body")
+	assert.NotContains(t, w.Body.String(), "unknown field")
+}
+
 func TestSecuritySettingHandler_UpdatePasswordConfig_ServiceError(t *testing.T) {
 	svc := &mockSecuritySettingService{
 		updatePasswordConfigFn: func(tid int64, cfg map[string]any, by int64, ip, ua string) (*SecuritySettingServiceDataResult, error) {

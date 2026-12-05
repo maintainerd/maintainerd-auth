@@ -43,14 +43,14 @@ func (h *InviteHandler) Send(w http.ResponseWriter, r *http.Request) {
 	// Tenant is already validated by middleware - just extract from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
 	// Extract authenticated user from context (needed for inviter tracking)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -87,7 +87,7 @@ func (h *InviteHandler) Send(w http.ResponseWriter, r *http.Request) {
 func (h *InviteHandler) Resend(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -120,7 +120,7 @@ func (h *InviteHandler) Resend(w http.ResponseWriter, r *http.Request) {
 func (h *InviteHandler) List(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -143,7 +143,7 @@ func (h *InviteHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *InviteHandler) Revoke(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -174,7 +174,7 @@ func (h *InviteHandler) Revoke(w http.ResponseWriter, r *http.Request) {
 func (h *InviteHandler) Get(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

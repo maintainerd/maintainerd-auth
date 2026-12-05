@@ -163,7 +163,7 @@ func (h *UserTrustedDeviceHandler) GetUserDevices(w http.ResponseWriter, r *http
 
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -209,7 +209,7 @@ func (h *UserTrustedDeviceHandler) DeleteUserDevice(w http.ResponseWriter, r *ht
 
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

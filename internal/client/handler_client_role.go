@@ -46,7 +46,7 @@ type ClientRoleResponseDTO struct {
 func (h *ClientHandler) AssignRole(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -72,7 +72,7 @@ func (h *ClientHandler) AssignRole(w http.ResponseWriter, r *http.Request) {
 	// actor also becomes the created_by stamp, which used to be nil for every grant.
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -103,7 +103,7 @@ func (h *ClientHandler) AssignRole(w http.ResponseWriter, r *http.Request) {
 func (h *ClientHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -121,7 +121,7 @@ func (h *ClientHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -147,7 +147,7 @@ func (h *ClientHandler) RemoveRole(w http.ResponseWriter, r *http.Request) {
 func (h *ClientHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

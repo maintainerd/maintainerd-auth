@@ -112,9 +112,23 @@ func CreatedWithCookies(w http.ResponseWriter, r *http.Request, data interface{}
 // Messages for the request-context failures every authenticated handler
 // shares, so the wording cannot drift between handlers.
 const (
-	MsgTenantNotInContext = "Tenant not found in context"
-	MsgUserNotInContext   = "User not found in context"
+	msgTenantNotInContext = "Tenant not found in context"
+	msgUserNotInContext   = "User not found in context"
 )
+
+// TenantNotInContext and UserNotInContext are the one answer a handler gives
+// when the auth middleware left no tenant or user on the request (ARC-007).
+// Every route that reaches such a handler mounts that middleware, so this is a
+// wiring fault: it is logged so it surfaces. The status stays 401 as before.
+func TenantNotInContext(w http.ResponseWriter) { notInContext(w, msgTenantNotInContext) }
+
+// UserNotInContext: see TenantNotInContext.
+func UserNotInContext(w http.ResponseWriter) { notInContext(w, msgUserNotInContext) }
+
+func notInContext(w http.ResponseWriter, msg string) {
+	slog.Error("handler reached without its auth context; is the middleware mounted?", "missing", msg)
+	Error(w, http.StatusUnauthorized, msg)
+}
 
 // Error sends an error response with the specified status code
 func Error(w http.ResponseWriter, status int, err string, details ...any) {

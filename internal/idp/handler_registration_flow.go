@@ -50,7 +50,7 @@ func (h *RegistrationFlowHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context (middleware already validated access)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -129,7 +129,7 @@ func (h *RegistrationFlowHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *RegistrationFlowHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -159,12 +159,12 @@ func (h *RegistrationFlowHandler) Create(w http.ResponseWriter, r *http.Request)
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	user := auth.User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -223,12 +223,12 @@ func (h *RegistrationFlowHandler) Update(w http.ResponseWriter, r *http.Request)
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	user := auth.User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -282,12 +282,12 @@ func (h *RegistrationFlowHandler) Delete(w http.ResponseWriter, r *http.Request)
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	user := auth.User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -319,12 +319,12 @@ func (h *RegistrationFlowHandler) SetStatus(w http.ResponseWriter, r *http.Reque
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	user := auth.User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -367,12 +367,12 @@ func (h *RegistrationFlowHandler) AssignRoles(w http.ResponseWriter, r *http.Req
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	user := auth.User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 
@@ -417,7 +417,7 @@ func (h *RegistrationFlowHandler) AssignRoles(w http.ResponseWriter, r *http.Req
 func (h *RegistrationFlowHandler) GetRoles(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -457,12 +457,12 @@ func (h *RegistrationFlowHandler) RemoveRole(w http.ResponseWriter, r *http.Requ
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	user := auth.User
 	if user == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgUserNotInContext)
+		resp.UserNotInContext(w)
 		return
 	}
 

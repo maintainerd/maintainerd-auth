@@ -35,6 +35,7 @@ import (
 
 func newAccountSvc(repos ...interface{}) *accountService {
 	svc := &accountService{
+		audit:            discardAudit(),
 		authEventService: authevent.NoopService(),
 	}
 	for _, r := range repos {
@@ -68,10 +69,25 @@ func newAccountSvc(repos ...interface{}) *accountService {
 
 func TestNewAccountService(t *testing.T) {
 	db, _ := newMockGormDB(t)
-	svc := NewAccountService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockProfileRepo{},
-		&mockUserSettingRepo{}, &mockRoleRepo{}, &mockClientRepo{}, &mockUserMFABackupCodeRepo{},
-		&mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, authevent.NoopService(), nil, &mockUserOTPRepo{}, nil, nil, nil, nil)
+	deps := AccountServiceDeps{
+		DB: db, UserRepo: &mockUserRepo{}, UserTokenRepo: &mockUserTokenRepo{}, ProfileRepo: &mockProfileRepo{},
+		UserSettingRepo: &mockUserSettingRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{},
+		MFABackupCodeRepo: &mockUserMFABackupCodeRepo{}, UserIdentityRepo: &mockUserIdentityRepo{},
+		IdentityProviderRepo: &mockIdentityProviderRepo{}, AuthEvents: authevent.NoopService(), SMSOTPRepo: &mockUserOTPRepo{},
+		Sessions: &mockSessionService{}, Audit: discardAudit(),
+	}
+	svc, err := NewAccountService(deps)
+	require.NoError(t, err)
 	assert.NotNil(t, svc)
+
+	noAudit := deps
+	noAudit.Audit = nil
+	_, err = NewAccountService(noAudit)
+	assert.Error(t, err, "a missing audit recorder must fail at boot")
+	noSessions := deps
+	noSessions.Sessions = nil
+	_, err = NewAccountService(noSessions)
+	assert.Error(t, err, "a missing session service must fail at boot")
 }
 
 func TestAccountService_InitiateEmailChange(t *testing.T) {
@@ -704,6 +720,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		}
 
 		svc := &accountService{
+			audit:         discardAudit(),
 			db:            db,
 			recoveryLogin: &stubRecoveryLogin{},
 			userRepo: &mockUserRepo{
@@ -743,6 +760,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectRollback()
 
 		svc := &accountService{
+			audit:             discardAudit(),
 			db:                db,
 			userRepo:          &mockUserRepo{},
 			clientRepo:        &mockClientRepo{},
@@ -773,6 +791,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 
 		idp := &IdentityProvider{Identifier: identifier}
 		svc := &accountService{
+			audit:             discardAudit(),
 			db:                db,
 			userRepo:          &mockUserRepo{},
 			userIdentityRepo:  &mockUserIdentityRepo{},
@@ -816,6 +835,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			},
 		}
 		svc := &accountService{
+			audit:             discardAudit(),
 			db:                db,
 			userIdentityRepo:  &mockUserIdentityRepo{},
 			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{},
@@ -859,6 +879,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			},
 		}
 		svc := &accountService{
+			audit:             discardAudit(),
 			db:                db,
 			userIdentityRepo:  &mockUserIdentityRepo{},
 			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{},
@@ -902,6 +923,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			},
 		}
 		svc := &accountService{
+			audit:             discardAudit(),
 			db:                db,
 			userIdentityRepo:  &mockUserIdentityRepo{},
 			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{},
@@ -953,6 +975,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			Status:   shared.StatusActive,
 		}
 		svc := &accountService{
+			audit:            discardAudit(),
 			db:               db,
 			userIdentityRepo: &mockUserIdentityRepo{},
 			identityProviderRepo: &mockIdentityProviderRepo{
@@ -1006,6 +1029,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			Status:   shared.StatusActive,
 		}
 		svc := &accountService{
+			audit:            discardAudit(),
 			db:               db,
 			userIdentityRepo: &mockUserIdentityRepo{},
 			identityProviderRepo: &mockIdentityProviderRepo{
@@ -1063,6 +1087,7 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			CodeHash:     codeHash,
 		}
 		svc := &accountService{
+			audit:            discardAudit(),
 			db:               db,
 			userIdentityRepo: &mockUserIdentityRepo{},
 			identityProviderRepo: &mockIdentityProviderRepo{
@@ -1121,7 +1146,8 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			CodeHash:     codeHash,
 		}
 		svc := &accountService{
-			db: db,
+			audit: discardAudit(),
+			db:    db,
 			identityProviderRepo: &mockIdentityProviderRepo{
 				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
 			},

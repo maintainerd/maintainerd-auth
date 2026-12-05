@@ -3,9 +3,11 @@ package user
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -76,6 +78,7 @@ type ProfileService interface {
 	) (*ProfileServiceDataResult, error)
 	CreateOrUpdateSpecificProfile(
 		ctx context.Context,
+		op ProfileOp,
 		profileUUID uuid.UUID,
 		userUUID uuid.UUID,
 		firstName string,
@@ -91,8 +94,22 @@ type ProfileService interface {
 	GetByUserUUID(ctx context.Context, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
 	GetAll(ctx context.Context, userUUID uuid.UUID, firstName, lastName, email *string, page, limit int, sortBy, sortOrder string) (*ProfileServiceListResult, error)
 	SetDefault(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
-	DeleteByUUID(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
+	DeleteByUUID(ctx context.Context, op ProfileOp, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error)
 }
+
+// ProfileOp names a profile write in its audit row (ARC-002). One service call
+// serves the self-service and the admin routes, and only the transport knows
+// which one it is serving, so the caller says.
+type ProfileOp string
+
+const (
+	ProfileOpCreate      ProfileOp = "profile.create"
+	ProfileOpUpdate      ProfileOp = "profile.update"
+	ProfileOpDelete      ProfileOp = "profile.delete"
+	ProfileOpAdminCreate ProfileOp = "profile.admin_create"
+	ProfileOpAdminUpdate ProfileOp = "profile.admin_update"
+	ProfileOpAdminDelete ProfileOp = "profile.admin_delete"
+)
 
 type profileService struct {
 	db          *gorm.DB
@@ -102,23 +119,39 @@ type profileService struct {
 	// that does not serve avatars need not wire it; the picture methods refuse
 	// rather than panic when it is absent.
 	profilePictureRepo ProfilePictureRepository
+	audit              *auditlog.Recorder
 }
 
+// NewProfileService builds the profile service. The audit recorder is required
+// (ARC-002).
 func NewProfileService(
 	db *gorm.DB,
 	profileRepo ProfileRepository,
 	userRepo UserRepository,
+	audit *auditlog.Recorder,
 	opts ...ProfileServiceOption,
-) ProfileService {
+) (ProfileService, error) {
+	if audit == nil {
+		return nil, errors.New("user: profile service needs an audit recorder")
+	}
 	s := &profileService{
 		db:          db,
 		profileRepo: profileRepo,
 		userRepo:    userRepo,
+		audit:       audit,
 	}
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s
+	return s, nil
+}
+
+// record writes the audit row of a successful profile write.
+func (s *profileService) record(ctx context.Context, action string, id uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: requestTenantID(ctx), Action: action, ResourceType: "profile",
+		ResourceID: id.String(), ResourceUUID: &id, Change: change,
+	})
 }
 
 // ProfileServiceOption configures optional collaborators.
@@ -276,11 +309,16 @@ func (s *profileService) CreateOrUpdateProfile(
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return toProfileServiceDataResult(updatedProfile), nil
+	result := toProfileServiceDataResult(updatedProfile)
+	if result != nil {
+		s.record(ctx, "profile.create_or_update", result.ProfileUUID, auditlog.Change{After: result})
+	}
+	return result, nil
 }
 
 func (s *profileService) CreateOrUpdateSpecificProfile(
 	ctx context.Context,
+	op ProfileOp,
 	profileUUID uuid.UUID,
 	userUUID uuid.UUID,
 	firstName string,
@@ -371,7 +409,9 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return toProfileServiceDataResult(updatedProfile), nil
+	result := toProfileServiceDataResult(updatedProfile)
+	s.record(ctx, string(op), profileUUID, auditlog.Change{After: result})
+	return result, nil
 }
 
 func (s *profileService) GetByUUID(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
@@ -490,7 +530,7 @@ func (s *profileService) GetAll(
 	}, nil
 }
 
-func (s *profileService) DeleteByUUID(ctx context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
+func (s *profileService) DeleteByUUID(ctx context.Context, op ProfileOp, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "profile.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
@@ -552,6 +592,7 @@ func (s *profileService) DeleteByUUID(ctx context.Context, profileUUID uuid.UUID
 	}
 
 	span.SetStatus(codes.Ok, "")
+	s.record(ctx, string(op), profileUUID, auditlog.Change{Before: map[string]any{"id": profileUUID.String()}})
 	return toProfileServiceDataResult(profile), nil
 }
 

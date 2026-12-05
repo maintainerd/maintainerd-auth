@@ -37,57 +37,60 @@ type App struct {
 	RedisClient *redis.Client
 	Cache       *cache.Cache
 	// Services
-	ServiceService               iam.ServiceService
-	APIService                   iam.APIService
-	PermissionService            iam.PermissionService
-	PolicyService                iam.PolicyService
-	TenantService                tenant.TenantService
-	TenantMemberService          tenant.TenantMemberService
-	TenantClientBrandingReader   tenant.PublicClientBrandingReader
-	IdentityProviderService      idp.IdentityProviderService
-	ClientService                client.ClientService
-	RoleService                  iam.RoleService
-	UserService                  user.UserService
-	RegisterService              authn.RegisterService
-	RegistrationContextService   authn.RegistrationContextService
-	LoginService                 authn.LoginService
-	ProfileService               user.ProfileService
-	ProfileRepo                  user.ProfileRepository
-	UserSettingService           user.UserSettingService
-	UserConsentService           user.UserConsentService
-	UserTrustedDeviceService     user.UserTrustedDeviceService
-	UserLockoutClearer           user.UserLockoutClearer
-	UserRepo                     user.UserRepository
-	InviteService                invite.InviteService
-	ForgotPasswordService        authn.ForgotPasswordService
-	ResetPasswordService         authn.ResetPasswordService
-	EmailVerificationService     authn.EmailVerificationService
-	MagicLinkService             authn.MagicLinkService
-	SetupService                 setup.SetupService
-	RegistrationFlowService      idp.RegistrationFlowService
-	SecuritySettingService       secpolicy.SecuritySettingService
-	IPRestrictionRuleService     secpolicy.IPRestrictionRuleService
-	EmailTemplateService         branding.EmailTemplateService
-	SMSTemplateService           branding.SMSTemplateService
-	BrandingService              branding.BrandingService
-	TenantSettingService         tenant.TenantSettingService
-	EmailConfigService           notifier.EmailConfigService
-	SMSConfigService             notifier.SMSConfigService
-	WebhookEndpointService       webhook.WebhookEndpointService
-	AuthEventService             authevent.AuthEventService
-	AuthorizationService         iam.ServiceAuthorizationService
-	OAuthAuthorizeService        oauth.OAuthAuthorizeService
-	OAuthConnectionsService      oauth.OAuthConnectionsService
-	OAuthTokenService            oauth.OAuthTokenService
-	OAuthConsentService          oauth.OAuthConsentService
-	OAuthPARService              oauth.OAuthPARService
-	OAuthDeviceService           oauth.OAuthDeviceService
-	OAuthTokenExchangeService    oauth.OAuthTokenExchangeService
-	OAuthSessionService          oauth.OAuthSessionService
-	OAuthCIBAService             oauth.OAuthCIBAService
-	OAuthRegisterService         oauth.OAuthRegisterService
-	AccountService               user.AccountService
-	SessionService               authn.SessionService
+	ServiceService             iam.ServiceService
+	APIService                 iam.APIService
+	PermissionService          iam.PermissionService
+	PolicyService              iam.PolicyService
+	TenantService              tenant.TenantService
+	TenantMemberService        tenant.TenantMemberService
+	TenantClientBrandingReader tenant.PublicClientBrandingReader
+	IdentityProviderService    idp.IdentityProviderService
+	ClientService              client.ClientService
+	RoleService                iam.RoleService
+	UserService                user.UserService
+	RegisterService            authn.RegisterService
+	RegistrationContextService authn.RegistrationContextService
+	LoginService               authn.LoginService
+	ProfileService             user.ProfileService
+	ProfileRepo                user.ProfileRepository
+	UserSettingService         user.UserSettingService
+	UserConsentService         user.UserConsentService
+	UserTrustedDeviceService   user.UserTrustedDeviceService
+	UserLockoutClearer         user.UserLockoutClearer
+	UserRepo                   user.UserRepository
+	InviteService              invite.InviteService
+	ForgotPasswordService      authn.ForgotPasswordService
+	ResetPasswordService       authn.ResetPasswordService
+	EmailVerificationService   authn.EmailVerificationService
+	MagicLinkService           authn.MagicLinkService
+	SetupService               setup.SetupService
+	RegistrationFlowService    idp.RegistrationFlowService
+	SecuritySettingService     secpolicy.SecuritySettingService
+	IPRestrictionRuleService   secpolicy.IPRestrictionRuleService
+	EmailTemplateService       branding.EmailTemplateService
+	SMSTemplateService         branding.SMSTemplateService
+	BrandingService            branding.BrandingService
+	TenantSettingService       tenant.TenantSettingService
+	EmailConfigService         notifier.EmailConfigService
+	SMSConfigService           notifier.SMSConfigService
+	WebhookEndpointService     webhook.WebhookEndpointService
+	AuthEventService           authevent.AuthEventService
+	AuthorizationService       iam.ServiceAuthorizationService
+	OAuthAuthorizeService      oauth.OAuthAuthorizeService
+	OAuthConnectionsService    oauth.OAuthConnectionsService
+	OAuthTokenService          oauth.OAuthTokenService
+	OAuthConsentService        oauth.OAuthConsentService
+	OAuthPARService            oauth.OAuthPARService
+	OAuthDeviceService         oauth.OAuthDeviceService
+	OAuthTokenExchangeService  oauth.OAuthTokenExchangeService
+	OAuthSessionService        oauth.OAuthSessionService
+	OAuthCIBAService           oauth.OAuthCIBAService
+	OAuthRegisterService       oauth.OAuthRegisterService
+	AccountService             user.AccountService
+	SessionService             authn.SessionService
+	// UserSessionService is the session service seen through the user domain's
+	// port (the account handler lists sessions through it).
+	UserSessionService           user.SessionService
 	SMSLoginService              authn.SMSLoginService
 	MFAService                   mfa.MFAService
 	WebAuthnService              mfa.WebAuthnService
@@ -253,6 +256,7 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		OAuthRegisterService:              s.oauthRegisterService,
 		AccountService:                    s.accountService,
 		SessionService:                    s.sessionService,
+		UserSessionService:                s.userSessionService,
 		SMSLoginService:                   s.smsLoginService,
 		MFAService:                        s.mfaService,
 		WebAuthnService:                   s.webAuthnService,

@@ -76,7 +76,7 @@ func (h *UserProfileGRPCHandler) CreateUserProfile(ctx context.Context, req *aut
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.profileService.CreateOrUpdateSpecificProfile(ctx, uuid.New(), userUUID, dto.FirstName, dto.MiddleName, dto.LastName, dto.DisplayName, birthdate, dto.Gender, dto.Email, dto.Timezone, dto.Language, dto.ProfileURL, dto.Metadata)
+	result, err := h.profileService.CreateOrUpdateSpecificProfile(ctx, ProfileOpAdminCreate, uuid.New(), userUUID, dto.FirstName, dto.MiddleName, dto.LastName, dto.DisplayName, birthdate, dto.Gender, dto.Email, dto.Timezone, dto.Language, dto.ProfileURL, dto.Metadata)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -93,7 +93,7 @@ func (h *UserProfileGRPCHandler) UpdateUserProfile(ctx context.Context, req *aut
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.profileService.CreateOrUpdateSpecificProfile(ctx, profileUUID, userUUID, dto.FirstName, dto.MiddleName, dto.LastName, dto.DisplayName, birthdate, dto.Gender, dto.Email, dto.Timezone, dto.Language, dto.ProfileURL, dto.Metadata)
+	result, err := h.profileService.CreateOrUpdateSpecificProfile(ctx, ProfileOpAdminUpdate, profileUUID, userUUID, dto.FirstName, dto.MiddleName, dto.LastName, dto.DisplayName, birthdate, dto.Gender, dto.Email, dto.Timezone, dto.Language, dto.ProfileURL, dto.Metadata)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}
@@ -117,7 +117,7 @@ func (h *UserProfileGRPCHandler) DeleteUserProfile(ctx context.Context, req *aut
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.profileService.DeleteByUUID(ctx, profileUUID, userUUID)
+	result, err := h.profileService.DeleteByUUID(ctx, ProfileOpAdminDelete, profileUUID, userUUID)
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
 	}

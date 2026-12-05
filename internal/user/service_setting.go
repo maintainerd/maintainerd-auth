@@ -60,15 +60,19 @@ func NewUserSettingService(
 	}, nil
 }
 
-// record writes the audit row of a successful setting change. The tenant is
-// the request's, or 0 on a route without one, as the handler recorded it.
-func (s *userSettingService) record(ctx context.Context, action string, id uuid.UUID, change auditlog.Change) {
-	tenantID := int64(0)
+// requestTenantID is the request's tenant for an audit row, or 0 on a route
+// without one, as the handlers recorded it.
+func requestTenantID(ctx context.Context) int64 {
 	if t := tenancy.FromContext(ctx); t != nil {
-		tenantID = t.TenantID
+		return t.TenantID
 	}
+	return 0
+}
+
+// record writes the audit row of a successful setting change.
+func (s *userSettingService) record(ctx context.Context, action string, id uuid.UUID, change auditlog.Change) {
 	s.audit.Record(ctx, auditlog.Event{
-		TenantID: tenantID, Action: action, ResourceType: "user_setting",
+		TenantID: requestTenantID(ctx), Action: action, ResourceType: "user_setting",
 		ResourceID: id.String(), ResourceUUID: &id, Change: change,
 	})
 }

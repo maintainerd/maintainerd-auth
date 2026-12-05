@@ -2,10 +2,12 @@ package user
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
@@ -44,8 +46,10 @@ type DataErasureRequestResult struct {
 
 // RequestErasureInput carries the resolved parameters for creating a request.
 type RequestErasureInput struct {
-	TenantID           int64
-	UserID             int64
+	TenantID int64
+	UserID   int64
+	// UserUUID names the subject in the audit row.
+	UserUUID           uuid.UUID
 	RequestedByAdminID *int64
 	Reason             string
 	// NotifyEmail is the subject's address, told about an admin-requested
@@ -73,12 +77,38 @@ type dataErasureService struct {
 	mailDB *gorm.DB
 	// events records each erasure the worker runs (D9). Nil records nothing.
 	events authevent.AuthEventService
+	audit  *auditlog.Recorder
 }
 
-// NewDataErasureService creates a new DataErasureService. mailDB lets it email
-// the subject of an admin-requested erasure (IDP-019).
-func NewDataErasureService(repo DataErasureRequestRepository, anonymizer UserAnonymizer, mailDB *gorm.DB, events authevent.AuthEventService) DataErasureService {
-	return &dataErasureService{repo: repo, anonymizer: anonymizer, mailDB: mailDB, events: events}
+// DataErasureServiceDeps are the collaborators of NewDataErasureService.
+type DataErasureServiceDeps struct {
+	Repo       DataErasureRequestRepository
+	Anonymizer UserAnonymizer
+	// MailDB lets the service email the subject of an admin-requested erasure
+	// (IDP-019). Nil sends nothing.
+	MailDB *gorm.DB
+	// Events records each erasure the worker runs (D9). Nil records nothing.
+	Events authevent.AuthEventService
+	// Audit records each erasure request (ARC-002). Required.
+	Audit *auditlog.Recorder
+}
+
+// NewDataErasureService creates a new DataErasureService. It refuses a nil
+// audit recorder.
+func NewDataErasureService(d DataErasureServiceDeps) (DataErasureService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("user: data erasure service needs an audit recorder")
+	}
+	return &dataErasureService{repo: d.Repo, anonymizer: d.Anonymizer, mailDB: d.MailDB, events: d.Events, audit: d.Audit}, nil
+}
+
+// recordRequest writes the audit row of an erasure request, including an
+// idempotent repeat that returned the open request.
+func (s *dataErasureService) recordRequest(ctx context.Context, in RequestErasureInput) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: in.TenantID, Action: "erasure.request_create", ResourceType: "data_erasure_request",
+		Change: auditlog.Change{After: map[string]string{"target_user_id": in.UserUUID.String(), "reason": in.Reason}},
+	})
 }
 
 func toErasureResult(r *DataErasureRequest) *DataErasureRequestResult {
@@ -105,6 +135,7 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 		return nil, apperror.NewInternal("failed to check existing erasure requests", err)
 	}
 	if existing != nil {
+		s.recordRequest(ctx, in)
 		span.SetStatus(codes.Ok, "existing")
 		return toErasureResult(existing), nil
 	}
@@ -126,6 +157,7 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 	if s.mailDB != nil && in.RequestedByAdminID != nil {
 		email.SendSecurityNotice(ctx, s.mailDB, in.TenantID, in.NotifyEmail, email.NoticeErasureRequested)
 	}
+	s.recordRequest(ctx, in)
 
 	span.SetStatus(codes.Ok, "")
 	return toErasureResult(created), nil

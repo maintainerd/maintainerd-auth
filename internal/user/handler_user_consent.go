@@ -6,7 +6,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
@@ -16,7 +15,6 @@ type UserConsentHandler struct {
 	consentService UserConsentService
 	userService    UserService
 	userRepo       UserRepository
-	auditLogger    auditlog.ManagementAuditLogger
 }
 
 func NewUserConsentHandler(consentService UserConsentService, userService UserService, userRepo UserRepository) *UserConsentHandler {
@@ -25,13 +23,6 @@ func NewUserConsentHandler(consentService UserConsentService, userService UserSe
 		userService:    userService,
 		userRepo:       userRepo,
 	}
-}
-
-// SetAuditLogger injects the audit logger (called by the wiring layer).
-func (h *UserConsentHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) { h.auditLogger = l }
-
-func (h *UserConsentHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 type RecordConsentRequestDTO struct {
@@ -119,18 +110,10 @@ func (h *UserConsentHandler) RecordConsent(w http.ResponseWriter, r *http.Reques
 	clientIP := middleware.ClientIPFromContext(r.Context())
 	userAgent := r.UserAgent()
 
-	if err := h.consentService.Record(r.Context(), nil, auth.User.UserID, tenant.TenantID, req.ConsentType, req.PolicyVersion, clientIP, userAgent); err != nil {
+	if err := h.consentService.Grant(r.Context(), auth.User.UserID, tenant.TenantID, req.ConsentType, req.PolicyVersion, clientIP, userAgent); err != nil {
 		resp.Error(w, http.StatusInternalServerError, "Failed to record consent")
 		return
 	}
-
-	tenantIDRC := int64(0)
-	if tenant != nil {
-		tenantIDRC = tenant.TenantID
-	}
-	actorUserIDRC := &auth.User.UserID
-	changesJSONRC, _ := json.Marshal(map[string]any{"after": req})
-	h.logAudit(r, tenantIDRC, actorUserIDRC, "consent.record", "user_consent", "", nil, string(changesJSONRC), "success")
 
 	resp.Success(w, map[string]string{"status": "recorded"}, "Consent recorded successfully")
 }
@@ -222,13 +205,13 @@ func (h *UserConsentHandler) WithdrawUserConsent(w http.ResponseWriter, r *http.
 		actorUserID = &authUser.UserID
 	}
 	// The admin is recorded as the actor, so the ledger shows who withdrew.
-	if err := h.consentService.Withdraw(r.Context(), u.UserID, tenant.TenantID, actorUserID, req.ConsentType, clientIP, userAgent); err != nil {
+	if err := h.consentService.Withdraw(r.Context(), ConsentWithdrawal{
+		UserID: u.UserID, UserUUID: u.UserUUID, TenantID: tenant.TenantID, ActorUserID: actorUserID,
+		ConsentType: req.ConsentType, IPAddress: clientIP, UserAgent: userAgent,
+	}); err != nil {
 		resp.Error(w, http.StatusInternalServerError, "Failed to withdraw consent")
 		return
 	}
-	changesJSON, _ := json.Marshal(map[string]any{"withdraw": map[string]any{"consent_type": req.ConsentType}})
-	userUUIDRef := u.UserUUID
-	h.logAudit(r, tenant.TenantID, actorUserID, "consent.withdraw", "user_consent", userUUID, &userUUIDRef, string(changesJSON), "success")
 
 	resp.Success(w, nil, "Consent withdrawn successfully")
 }
@@ -272,11 +255,12 @@ func (h *UserConsentHandler) WithdrawMyConsent(w http.ResponseWriter, r *http.Re
 		return
 	}
 	clientIP := middleware.ClientIPFromContext(r.Context())
-	if err := h.consentService.Withdraw(r.Context(), auth.User.UserID, tenant.TenantID, nil, req.ConsentType, clientIP, r.UserAgent()); err != nil {
+	if err := h.consentService.Withdraw(r.Context(), ConsentWithdrawal{
+		UserID: auth.User.UserID, TenantID: tenant.TenantID,
+		ConsentType: req.ConsentType, IPAddress: clientIP, UserAgent: r.UserAgent(),
+	}); err != nil {
 		resp.Error(w, http.StatusInternalServerError, "Failed to withdraw consent")
 		return
 	}
-	changesJSON, _ := json.Marshal(map[string]any{"withdraw": map[string]any{"consent_type": req.ConsentType}})
-	h.logAudit(r, tenant.TenantID, &auth.User.UserID, "consent.withdraw", "user_consent", "", nil, string(changesJSON), "success")
 	resp.Success(w, nil, "Consent withdrawn successfully")
 }

@@ -8,8 +8,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-webauthn/webauthn/protocol"
-	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -21,38 +19,6 @@ import (
 type MFAHandler struct {
 	mfaSvc      MFAService
 	webAuthnSvc WebAuthnService
-	auditLogger auditlog.ManagementAuditLogger
-}
-
-// SetAuditLogger injects the management audit logger (called by the wiring layer).
-func (h *MFAHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) {
-	h.auditLogger = l
-}
-
-// logAdminReset records an admin MFA reset of another user (PLT-013).
-func (h *MFAHandler) logAdminReset(r *http.Request, tenantID, actorUserID int64, action, targetUUID, method string, err error) {
-	if h.auditLogger == nil {
-		return
-	}
-	outcome := "success"
-	if err != nil {
-		outcome = "failure"
-	}
-	var resourceUUID *uuid.UUID
-	if id, perr := uuid.Parse(targetUUID); perr == nil {
-		resourceUUID = &id
-	}
-	changes, _ := json.Marshal(map[string]string{"method": method})
-	_ = h.auditLogger.Log(r.Context(), auditlog.LogEntry{
-		TenantID:     tenantID,
-		ActorUserID:  &actorUserID,
-		Action:       action,
-		ResourceType: "user_mfa",
-		ResourceID:   targetUUID,
-		ResourceUUID: resourceUUID,
-		Changes:      string(changes),
-		Outcome:      outcome,
-	})
 }
 
 var (
@@ -624,9 +590,7 @@ func (h *MFAHandler) AdminResetMFA(w http.ResponseWriter, r *http.Request) {
 
 	targetUUID := chi.URLParam(r, "user_uuid")
 
-	err := h.mfaSvc.AdminResetMFA(r.Context(), targetUUID, actor.UserID, tenant.TenantID)
-	h.logAdminReset(r, tenant.TenantID, actor.UserID, "mfa.admin_reset", targetUUID, "all", err)
-	if err != nil {
+	if err := h.mfaSvc.AdminResetMFA(r.Context(), targetUUID, actor.UserID, tenant.TenantID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to reset MFA", err)
 		return
 	}
@@ -654,9 +618,7 @@ func (h *MFAHandler) AdminResetMFAMethod(w http.ResponseWriter, r *http.Request)
 	targetUUID := chi.URLParam(r, "user_uuid")
 	method := chi.URLParam(r, "method")
 
-	err := h.mfaSvc.AdminResetMFAMethod(r.Context(), targetUUID, method, actor.UserID, tenant.TenantID)
-	h.logAdminReset(r, tenant.TenantID, actor.UserID, "mfa.admin_reset_method", targetUUID, method, err)
-	if err != nil {
+	if err := h.mfaSvc.AdminResetMFAMethod(r.Context(), targetUUID, method, actor.UserID, tenant.TenantID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to reset MFA method", err)
 		return
 	}

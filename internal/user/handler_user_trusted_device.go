@@ -1,12 +1,10 @@
 package user
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -18,7 +16,6 @@ type UserTrustedDeviceHandler struct {
 	deviceService UserTrustedDeviceService
 	userService   UserService
 	userRepo      UserRepository
-	auditLogger   auditlog.ManagementAuditLogger
 }
 
 func NewUserTrustedDeviceHandler(deviceService UserTrustedDeviceService, userService UserService, userRepo UserRepository) *UserTrustedDeviceHandler {
@@ -27,15 +24,6 @@ func NewUserTrustedDeviceHandler(deviceService UserTrustedDeviceService, userSer
 		userService:   userService,
 		userRepo:      userRepo,
 	}
-}
-
-// SetAuditLogger injects the audit logger (called by the wiring layer).
-func (h *UserTrustedDeviceHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) {
-	h.auditLogger = l
-}
-
-func (h *UserTrustedDeviceHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 type UserTrustedDeviceResponseDTO struct {
@@ -92,7 +80,6 @@ func (h *UserTrustedDeviceHandler) ListMyDevices(w http.ResponseWriter, r *http.
 // DELETE /me/devices/{device_uuid}
 func (h *UserTrustedDeviceHandler) DeleteMyDevice(w http.ResponseWriter, r *http.Request) {
 	auth := middleware.AuthFromRequest(r)
-	tenant := tenancy.FromContext(r.Context())
 	if auth.User == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
@@ -134,14 +121,6 @@ func (h *UserTrustedDeviceHandler) DeleteMyDevice(w http.ResponseWriter, r *http
 		cookie.ClearTrustedDeviceCookie(w)
 		cookie.ClearDeviceIDCookie(w)
 	}
-
-	tenantIDDD := int64(0)
-	if tenant != nil {
-		tenantIDDD = tenant.TenantID
-	}
-	actorUserIDDD := &auth.User.UserID
-	changesJSONDD, _ := json.Marshal(map[string]any{"before": map[string]any{"device_id": deviceUUID}})
-	h.logAudit(r, tenantIDDD, actorUserIDDD, "device.delete", "trusted_device", deviceUUID, nil, string(changesJSONDD), "success")
 
 	resp.Success(w, nil, "Device removed successfully")
 }
@@ -239,17 +218,10 @@ func (h *UserTrustedDeviceHandler) DeleteUserDevice(w http.ResponseWriter, r *ht
 		return
 	}
 
-	if err := h.deviceService.DeleteDevice(r.Context(), deviceUUID); err != nil {
+	if err := h.deviceService.RevokeUserDevice(r.Context(), deviceUUID); err != nil {
 		resp.Error(w, http.StatusInternalServerError, "Failed to revoke device")
 		return
 	}
-
-	var actorUserID *int64
-	if authUser := middleware.AuthFromRequest(r).User; authUser != nil {
-		actorUserID = &authUser.UserID
-	}
-	changesJSON, _ := json.Marshal(map[string]any{"before": map[string]any{"device_id": deviceUUID}})
-	h.logAudit(r, tenant.TenantID, actorUserID, "device.admin_revoke", "trusted_device", deviceUUID, nil, string(changesJSON), "success")
 
 	resp.Success(w, nil, "Device revoked successfully")
 }

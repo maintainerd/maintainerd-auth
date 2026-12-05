@@ -105,7 +105,7 @@ func TestPolicyService_Update_EmitsPolicyUpdatedEvent(t *testing.T) {
 		updateByUUIDFn: func(any, any) (*Policy, error) {
 			return policy, nil
 		},
-	}, &mockServiceRepo{}, &mockAPIRepo{}, nil, events)
+	}, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil, events)
 	_, err := svc.Update(context.Background(), policyUUID, tenantID, "new", nil, policy.Document, "v1", "active", PolicyChangeContext{})
 	require.NoError(t, err)
 	require.Len(t, events.events, 1)
@@ -138,7 +138,7 @@ func TestPolicyService_SetStatusByUUID_EmitsEvents(t *testing.T) {
 				inactive.Status = "inactive"
 				return &inactive, nil
 			},
-		}, &mockServiceRepo{}, &mockAPIRepo{}, integration, events)
+		}, &mockServiceRepo{}, &mockAPIRepo{}, integration, nil, events)
 
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, "inactive", nil)
 
@@ -159,7 +159,7 @@ func TestPolicyService_SetStatusByUUID_EmitsEvents(t *testing.T) {
 
 		svc := NewPolicyService(db, &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return active, nil },
-		}, &mockServiceRepo{}, &mockAPIRepo{}, integration)
+		}, &mockServiceRepo{}, &mockAPIRepo{}, integration, nil)
 
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, "active", nil)
 

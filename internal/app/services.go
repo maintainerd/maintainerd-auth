@@ -391,7 +391,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			r.securitySettingRepo,
 		),
 		registrationFlowService:  idp.NewRegistrationFlowService(db, r.registrationFlowRepo, r.registrationFlowRoleRepo, idpRoleRepo, idpClientRepo, idpUserRepo, idpUserRoleRepo, newIDPRegistrationFlowInviteCounter(db), newIDPRolePermissionNameReader(db)),
-		policyService:            iam.NewPolicyService(db, r.policyRepo, r.serviceRepo, r.apiRepo, eventSvc, authEventSvc),
+		policyService:            iam.NewPolicyService(db, r.policyRepo, r.serviceRepo, r.apiRepo, eventSvc, authzInvalidator, authEventSvc),
 		securitySettingService:   secpolicy.NewSecuritySettingService(db, r.securitySettingRepo, r.securitySettingsAuditRepo),
 		ipRestrictionRuleService: secpolicy.NewIPRestrictionRuleService(db, r.ipRestrictionRuleRepo),
 		emailTemplateService:     branding.NewEmailTemplateService(r.emailTemplateRepo),
@@ -465,7 +465,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Inject event service into ServiceService (uses setter to avoid breaking test constructors)
 	iam.SetServiceEventService(s.serviceService, eventSvc)
 	iam.SetServiceAuthzInvalidator(s.serviceService, authzInvalidator)
-	iam.SetPolicyAuthzInvalidator(s.policyService, authzInvalidator)
 	iam.SetAPIAuthzInvalidator(s.apiService, authzInvalidator)
 	tenant.SetMemberAccessInvalidator(s.tenantMemberService, authzInvalidator)
 	tenant.SetMemberInviter(s.tenantMemberService, tenantMemberInviter{s.inviteService})

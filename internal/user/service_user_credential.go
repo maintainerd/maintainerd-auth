@@ -21,7 +21,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
+func (s *userService) forceUserPasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
 	ctx, span := tracer.Start(ctx, "user.forcePasswordChange")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
@@ -72,7 +72,7 @@ func (s *userService) ForcePasswordChange(ctx context.Context, userUUID uuid.UUI
 //
 // temporary=true marks the credential as one-time — the user is forced to
 // choose their own on next login and the temp-password expiry clock starts.
-func (s *userService) SetPassword(ctx context.Context, userUUID uuid.UUID, tenantID int64, newPassword string, temporary bool, actorUserUUID uuid.UUID) error {
+func (s *userService) setUserPassword(ctx context.Context, userUUID uuid.UUID, tenantID int64, newPassword string, temporary bool, actorUserUUID uuid.UUID) error {
 	ctx, span := tracer.Start(ctx, "user.setPassword")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID), attribute.Bool("password.temporary", temporary))

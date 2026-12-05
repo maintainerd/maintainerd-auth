@@ -446,7 +446,8 @@ func TestUserService_GrantRoleByName_PropagatesTheGrant(t *testing.T) {
 		}
 
 		return &userService{
-			db: db,
+			audit: discardAudit(),
+			db:    db,
 			userRepo: &mockUserRepo{
 				findByUUIDFn: func(any, ...string) (*User, error) {
 					return &User{

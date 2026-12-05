@@ -53,7 +53,7 @@ func (s *userService) GetUserSessions(ctx context.Context, userUUID uuid.UUID, t
 
 // RevokeUserSession revokes a single active session for a user (admin action).
 // The user must belong to the requesting tenant; revoke is idempotent.
-func (s *userService) RevokeUserSession(ctx context.Context, userUUID uuid.UUID, tenantID int64, sessionUUID uuid.UUID) error {
+func (s *userService) revokeUserSession(ctx context.Context, userUUID uuid.UUID, tenantID int64, sessionUUID uuid.UUID) error {
 	ctx, span := tracer.Start(ctx, "user.revokeUserSession")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
@@ -81,7 +81,7 @@ func (s *userService) RevokeUserSession(ctx context.Context, userUUID uuid.UUID,
 // RevokeAllUserSessions revokes every active session for a user (admin action —
 // force global sign-out). The user must belong to the requesting tenant; the
 // operation is idempotent.
-func (s *userService) RevokeAllUserSessions(ctx context.Context, userUUID uuid.UUID, tenantID int64) error {
+func (s *userService) revokeAllUserSessions(ctx context.Context, userUUID uuid.UUID, tenantID int64) error {
 	ctx, span := tracer.Start(ctx, "user.revokeAllUserSessions")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))

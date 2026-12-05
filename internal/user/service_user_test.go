@@ -33,7 +33,7 @@ func fullUserSvc(
 ) (*gorm.DB, UserService) {
 	t.Helper()
 	db, _ := newMockGormDB(t)
-	svc := NewUserService(db, userRepo, uiRepo, urRepo, roleRepo, tenantRepo, idpRepo, clientRepo, cache.NopInvalidator{}, nil, nil, nil, nil, nil)
+	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: urRepo, RoleRepo: roleRepo, TenantRepo: tenantRepo, IdentityProviderRepo: idpRepo, ClientRepo: clientRepo, CacheInvalidator: cache.NopInvalidator{}})
 	return db, svc
 }
 
@@ -49,7 +49,7 @@ func fullUserSvcWithMock(
 ) (*gorm.DB, sqlmock.Sqlmock, UserService) {
 	t.Helper()
 	db, mock := newMockGormDB(t)
-	svc := NewUserService(db, userRepo, uiRepo, urRepo, roleRepo, tenantRepo, idpRepo, clientRepo, cache.NopInvalidator{}, nil, nil, nil, nil, nil)
+	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: urRepo, RoleRepo: roleRepo, TenantRepo: tenantRepo, IdentityProviderRepo: idpRepo, ClientRepo: clientRepo, CacheInvalidator: cache.NopInvalidator{}})
 	return db, mock, svc
 }
 

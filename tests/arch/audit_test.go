@@ -8,9 +8,8 @@ import (
 )
 
 // R17 / ARC-002: the management audit trail belongs to the service that makes
-// the change (inside its unit of work), not to a transport. Today 19 REST
-// handlers still write it through auditlog.Record; no new handler may, and the
-// list may only shrink as each domain moves its audit into the service.
+// the change (inside its unit of work), not to a transport. No handler may
+// import auditlog to write it.
 func TestHandlersDoNotWriteAudit(t *testing.T) {
 	got := map[string]bool{}
 	for _, f := range parseInternal(t) {
@@ -22,7 +21,5 @@ func TestHandlersDoNotWriteAudit(t *testing.T) {
 			got[f.path] = true
 		}
 	}
-	ratchet(t, "R17 handler writes audit", got, []string{
-		"internal/user/handler_user.go",
-	})
+	ratchet(t, "R17 handler writes audit", got, nil)
 }

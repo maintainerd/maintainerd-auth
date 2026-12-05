@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (all cases) |
+| Status | 🟨 Partial (9, 10; 2: flow age; 4: `return_to` on error; 6: server 403 surfaced; 12: identity thresholds, Codecov upload; 13: state tamper) |
 | Type | Test gap · CI gate |
 | Severity | Medium |
 | Tier | Unit (Vitest) · E2E (Playwright) |
@@ -34,19 +34,19 @@ The two apps also behave differently on a state mismatch, untested in both:
 ## Test cases
 | # | Case (given / when / then) | Asserts | Status |
 |---|---|---|---|
-| 1 | identity and console `consumePendingOAuthFlow` with a wrong `state` | returns null; **storage cleared** (fix the console to match, or pin and document why it keeps the flow) | ⬜ Todo |
-| 2 | Missing pending flow, malformed JSON, or a flow older than N minutes | null; storage cleared; the callback page shows an error and never calls `/token` | ⬜ Todo |
-| 3 | PKCE: real WebCrypto (jsdom + `@peculiar/webcrypto` or Node `crypto.webcrypto`) with the RFC 7636 Appendix B vector | `challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"` | ⬜ Todo |
-| 4 | Callback page with `error=access_denied` / `error=login_required` | no `/token` call; correct UI; `return_to` honoured only if valid | ⬜ Todo |
-| 5 | Callback page replay: the same `code` + `state` URL loaded twice (back button) | the second load does not POST `/token` | ⬜ Todo |
-| 6 | CSRF wiring (MSW): an unsafe method with a `__Host-csrf` cookie | `X-CSRF-Token` equals the cookie value; a safe method sends no header; a missing cookie sends no header (and the server 403 is surfaced) | ⬜ Todo |
-| 7 | CSRF wiring with a cross-origin `baseURL` | the token header is not leaked to another origin | ⬜ Todo |
-| 8 | Consent page: the scopes rendered are exactly those from the consent challenge; Deny sends a deny; double-submit of Approve sends one request | — | ⬜ Todo |
+| 1 | identity and console `consumePendingOAuthFlow` with a wrong `state` | returns null; **storage cleared** (fix the console to match, or pin and document why it keeps the flow) | ✅ Done |
+| 2 | Missing pending flow, malformed JSON, or a flow older than N minutes | null; storage cleared; the callback page shows an error and never calls `/token` | 🟨 Partial |
+| 3 | PKCE: real WebCrypto (jsdom + `@peculiar/webcrypto` or Node `crypto.webcrypto`) with the RFC 7636 Appendix B vector | `challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"` | ✅ Done |
+| 4 | Callback page with `error=access_denied` / `error=login_required` | no `/token` call; correct UI; `return_to` honoured only if valid | 🟨 Partial |
+| 5 | Callback page replay: the same `code` + `state` URL loaded twice (back button) | the second load does not POST `/token` | ✅ Done |
+| 6 | CSRF wiring (MSW): an unsafe method with a `__Host-csrf` cookie | `X-CSRF-Token` equals the cookie value; a safe method sends no header; a missing cookie sends no header (and the server 403 is surfaced) | 🟨 Partial |
+| 7 | CSRF wiring with a cross-origin `baseURL` | the token header is not leaked to another origin | ✅ Done |
+| 8 | Consent page: the scopes rendered are exactly those from the consent challenge; Deny sends a deny; double-submit of Approve sends one request | — | ✅ Done |
 | 9 | End-session page: `post_logout_redirect_uri` is used only from the server response, never from the query string | — | ⬜ Todo |
 | 10 | Tokens are never written to `localStorage` (console `oauth-session.ts` stores a **marker**: assert no secret material) | — | ⬜ Todo |
-| 11 | Replace the source-regex tests in `client.reauth.test.ts` with behavioural MSW tests (401 → reauth once → retry; a second 401 → logout; no infinite loop) | — | ⬜ Todo |
-| 12 | Coverage thresholds in both `vite.config.ts`: lines 70 / branches 60 globally, 90 on `src/utils/oauth*` and `src/services/api/client.ts`; upload to Codecov with flags `console` / `identity` | CI fails below the thresholds | ⬜ Todo |
-| 13 | Playwright (TST-014): full hosted-login happy path plus a state-tamper test (edit `state` in the callback URL) → error page, no session | — | ⬜ Todo |
+| 11 | Replace the source-regex tests in `client.reauth.test.ts` with behavioural MSW tests (401 → reauth once → retry; a second 401 → logout; no infinite loop) | — | ✅ Done |
+| 12 | Coverage thresholds in both `vite.config.ts`: lines 70 / branches 60 globally, 90 on `src/utils/oauth*` and `src/services/api/client.ts`; upload to Codecov with flags `console` / `identity` | CI fails below the thresholds | 🟨 Partial |
+| 13 | Playwright (TST-014): full hosted-login happy path plus a state-tamper test (edit `state` in the callback URL) → error page, no session | — | 🟨 Partial |
 
 ## Harness / tooling needed
 - `msw` v2 for the axios clients; a real WebCrypto in the Vitest environment; Playwright (H5).
@@ -64,3 +64,15 @@ Not started: frontend tests need `npm` (vitest, msw, WebCrypto), which this envi
 
 ## Fix 2026-12-03
 Not advanced: every case is in `maintainerd-auth-console` / `maintainerd-auth-identity` and needs `npm` (vitest, msw, WebCrypto) and, for case 13, Playwright — none available here. The server-side contracts those tests rely on are pinned in this repo: CSRF double-submit (`TestHostedLogin_CookiesCSRFAndLogout`), cookie attributes and the cross-site stance (`TestCrossSiteSPA_CookieStance`), redirect handling (`TestCrossSiteSPA_RedirectURIVariantsNeverRedirect`).
+
+## Fix 2026-12-05
+- The four identity tests from `wip/tst-022-identity-tests` are merged and run (that branch is deleted):
+  - `utils/oauthFlow.security.test.ts` (cases 1–3): the flow is returned once for its state, a wrong state returns null and clears it, missing or malformed storage is null and cleared, and `pkceChallenge` with Node's real WebCrypto matches the RFC 7636 Appendix B vector. The WIP verifier had a typo and could never have passed; it is the RFC's now.
+  - `pages/oauth/callback/OAuthCallbackPage.test.tsx` (cases 4, 5): `error=access_denied|login_required` never calls `/token` and never renders the provider's `error_description`; a forged state and a replayed callback URL never reach `/token`.
+  - `pages/oauth/consent/OAuthConsentPage.decision.test.tsx` (case 8): only the challenge's scopes, Deny sends a deny, a double click on Allow sends one request.
+  - `services/api/client.csrf.test.ts` (cases 6, 7): the header on unsafe methods only and only with the cookie. Case 7 failed: the token went to any host given as an absolute URL. Fixed in both apps' `client.ts` (`isSameHost`; cookies ignore ports, so another port on this host still gets it), with the test in both apps.
+- Case 1 for the console too: `utils/oauthFlow.test.ts` pins that a wrong state returns null and spends the stored flow.
+- Not covered yet: a flow older than N minutes (case 2), `return_to` on the error paths (case 4), the server's CSRF 403 surfaced (case 6).
+- Case 11: the console's `client.reauth.test.ts` is behavioural MSW tests now (UIX-019 Fix 2026-12-05).
+- Case 12: console `coverage.thresholds` at today's numbers, enforced by `npm run test:cov` in CI. Identity thresholds and the Codecov upload are still open.
+- Case 13: the Playwright hosted-login happy path runs in CI (`web/e2e`, UIX-118); the state-tamper browser test is still open.

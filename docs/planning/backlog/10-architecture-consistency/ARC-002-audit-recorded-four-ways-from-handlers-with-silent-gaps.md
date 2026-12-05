@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation and invite services. Open: rows 1–4, 6, 11–17 still audit from handlers or not at all, the in-transaction write, and the gRPC interceptor as a backstop only) |
+| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation, invite, tenant (tenant, member, setting) and idp (provider, registration flow, federation) services. Open: rows 1, 2, 6, 11–17 still audit from handlers or not at all, the in-transaction write, and the gRPC interceptor as a backstop only) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -47,12 +47,12 @@ TARGET-ARCHITECTURE R17. Use one `Auditor` port (kernel interface in `auditlog`)
 |---|---|---|---|
 | 1 | `internal/iam/handler_{api,permission,policy,role,service}.go` | handler `logAudit` copy + `SetAuditLogger` | ⬜ Todo |
 | 2 | `internal/client/handler_client.go:32`, `handler_client_role.go` | handler `logAudit` copy (15 hand-built `changes` JSON) | ⬜ Todo |
-| 3 | `internal/tenant/handler_tenant.go`, `handler_member.go`, `handler_setting.go` | handler `logAudit` copy | ⬜ Todo |
-| 4 | `internal/idp/handler_provider.go`, `handler_registration_flow.go`, `handler_federation.go` | handler `logAudit` copy | ⬜ Todo |
-| 5 | `internal/invite/handler_invite.go` | handler `logAudit` copy | ⬜ Todo |
+| 3 | `internal/tenant/handler_tenant.go`, `handler_member.go`, `handler_setting.go` | handler `logAudit` copy | ✅ Done |
+| 4 | `internal/idp/handler_provider.go`, `handler_registration_flow.go`, `handler_federation.go` | handler `logAudit` copy | ✅ Done |
+| 5 | `internal/invite/handler_invite.go` | handler `logAudit` copy | ✅ Done |
 | 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | ⬜ Todo |
-| 7 | `internal/federation/handler_workload_identity_federation.go` | handler `logAudit` copy (was unwired until recently) | ⬜ Todo |
-| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | ⬜ Todo |
+| 7 | `internal/federation/handler_workload_identity_federation.go` | handler `logAudit` copy (was unwired until recently) | ✅ Done |
+| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | 🟨 Partial (13 left) |
 | 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | 🟨 Partial |
 | 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial |
 | 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ⬜ Todo |
@@ -104,5 +104,40 @@ Commits 752c00ad, dfa50c4e, e5455d5d (branch `arc-group-1`). This is the first s
 - Left: iam ×5, client, tenant ×2, user ×7, idp ×3 and mfa handlers (the `TestHandlersDoNotWriteAudit` allow-list, now 19); rows 11–16 detailed rows (the backstop still writes a floor row); row 17 `LogSecurityEvent`; the interceptor becoming a pure backstop. Each domain follows the same recipe: add `Audit *auditlog.Recorder` to its deps, record in the service, and delete the handler's `logAudit`.
 
 **Tests:** `TestNewRecorder_RequiresALogger` and `TestRecorder_Record` (auditlog): change encoding, one-sided change, failure without payload or user, unencodable snapshot, failed write. `TestWorkloadFederation_ServiceRecordsAudit` (federation): before/after on update, delete, a failed delete, and the nil-recorder refusal. The failed-create case is added to `TestWorkloadFederation_IssuedAudienceMustBeALinkedAPI`. `TestInviteService_RevokeInvite_AllowsPending` now asserts the row; `…_LosesRaceToAcceptance` asserts that none is written. New `TestNewInviteService_RequiresAnAuditRecorder`. `tests/arch`: `TestHandlersDoNotWriteAudit` allow-list −2; the setter-injection allow-list −2 (`WorkloadIdentityFederationHandler.SetAuditLogger`, `InviteHandler.SetAuditLogger`). Unit: auditlog, federation, invite, app, server, tests/arch.
+
+**DB:** none
+
+## Fix 2026-12-05
+Commits f6e7763, 6f5ba33 (branch `arc-group-1-part2`). Rows 3 and 4 done, with the recipe of the previous pass: the service takes a required `*auditlog.Recorder`, records after a successful write, and the handler's `logAudit` is deleted.
+- Row 4 (idp):
+  - `NewIdentityProviderService(IdentityProviderServiceDeps)` records `identity_provider.create|update|set_status|delete`.
+  - `NewRegistrationFlowService(RegistrationFlowServiceDeps)` records `registration_flow.create|update|set_status|delete|assign_roles|remove_role`.
+  - `NewFederationService(FederationServiceDeps)` records `federated_identity.link` for `LinkIdentity` and `CompleteIdentityLink`, and `federated_identity.unlink`. The link-by-redirect and unlink rows keep tenant 0, as the handler wrote them.
+  - The positional constructors became deps structs, so the variadic `cacheInvalidator` and `sessionService` arguments are gone.
+- Row 3 (tenant):
+  - `NewTenantService` records `tenant.create|update|set_status|delete`.
+  - `NewTenantMemberService` records `tenant_member.create|invite|update_role|delete`. The member endpoints are `TenantHandler` methods, so this was needed before `TenantHandler.SetAuditLogger` could go.
+  - `NewTenantSettingService(repo, audit)` records `tenant_setting.update_rate_limit|update_audit|update_maintenance`.
+  - All three now return an error when the recorder is nil.
+- Row 8: the `h.tenant`, `h.tenantSetting`, `h.identityProvider`, `h.registrationFlow` and `h.federation` `SetAuditLogger` calls are gone. The recorder is built once at the top of `initServices`.
+- **Audit content changes.** Same actions, resource types, ids and tenants. Only the `changes` JSON changes:
+  - An update row carries `{"after":…}`. It used to carry `{"update":<request>,"after":…}`. This applies to identity provider, registration flow and tenant updates, and to tenant set-status. The after-state is the same response DTO as before, so it still holds every field the request could set. For identity providers this also drops the redacted request copy: the DTO never carries the client secret, so the redaction helper (`redactUpdateSecret`) is deleted.
+  - A set-status, role-assignment or link row carries `{"after":{…}}`. It used to carry `{"update":{…}}`. The keys inside are the same.
+  - A member role change carries the member DTO plus `reason`. It used to carry the request and the DTO.
+  - A tenant-setting row carries the changed section before and after: `{"before":{…},"after":{…}}`. It used to carry the posted keys and the after-section.
+  - Tenant, member and tenant-setting writes over **gRPC** now also get this detailed row, next to the interceptor's floor row. This is additive, as for WIF. The idp services have no gRPC surface.
+- Unchanged: a refused or failed call writes no detailed row, so only the route backstop's floor row records it, as before. The MTN-013 cross-tenant twin still comes from the logger, which reads the scope the handler's management gate put on the request.
+- shortcut: the row is still written after the write, not inside its transaction (same limit as the previous pass).
+- Left: iam ×5, client, user ×7 and mfa (the `TestHandlersDoNotWriteAudit` allow-list, now 14); rows 11–17; the interceptor as a pure backstop.
+
+**Tests:**
+- `TestIdentityProviderService_RecordsAudit`: the update row has no client secret, the set-status payload, and a failed write records nothing. It replaces the handler-level `TestIdentityProviderHandler_Update_RedactsSecretInAuditLog`.
+- `TestNewIdentityProviderService_RequiresAnAuditRecorder` and `TestNewRegistrationFlowService` (refuses a nil recorder).
+- Registration-flow create, delete and assign-roles success cases assert the row; a failed create asserts none. These replace the handler-level create-audit case.
+- Federation: the unlink success and idempotent-link cases assert the row. `TestNewFederationService` covers the required recorder.
+- Tenant: `TestTenantService_RecordsAudit` (including a refused system-tenant change), `TestNewTenantService_RequiresAnAuditRecorder`, `TestTenantSettingService_RecordsAudit` (before/after, failed merge, nil recorder), the owner-reassignment case asserts the row with its reason, and `TestNewTenantMemberService_RequiresAnAuditRecorder`.
+- `TestRootITAction_AuditedInBothTenants` (MTN-013) now runs the handler over the real tenant service.
+- `tests/arch`: `TestHandlersDoNotWriteAudit` allow-list −5; setter-injection allow-list −5; `TestConstructorsTakeNoVariadicDeps` allow-list −2 (`NewIdentityProviderService`, `NewFederationService`).
+- Unit: idp, tenant, auditlog, invite, federation, app, server, cmd/server, tests/arch. The route golden is unchanged.
 
 **DB:** none

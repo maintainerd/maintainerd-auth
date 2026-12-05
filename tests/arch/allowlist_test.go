@@ -152,7 +152,6 @@ var setterInjectionAllowList = []string{
 	"internal/idp.federationService.SetAccountLinkService",
 	"internal/idp.federationService.SetIdentityLinkStore",
 	"internal/idp.federationService.SetTokenAudienceResolver",
-	"internal/invite.InviteHandler.SetAuditLogger",
 	"internal/mfa.MFAHandler.SetAuditLogger",
 	"internal/mfa.mfaService.SetGeoResolver",
 	"internal/oauth.oauthTokenService.SetClientPermissionResolver",

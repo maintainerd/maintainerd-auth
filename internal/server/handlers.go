@@ -180,7 +180,6 @@ func initHandlers(application *Application) *handlers {
 	h.userConsent.SetAuditLogger(al)
 	h.userTrustedDevice.SetAuditLogger(al)
 	h.account.SetAuditLogger(al)
-	h.invite.SetAuditLogger(al)
 	h.dataErasure.SetAuditLogger(al)
 	// Admin MFA resets of another user (PLT-013).
 	h.mfa.SetAuditLogger(al)

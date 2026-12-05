@@ -11,7 +11,8 @@ import (
 
 func TestIncludeTotal(t *testing.T) {
 	assert.True(t, IncludeTotal(context.Background()), "totals are on by default")
-	assert.True(t, IncludeTotal(nil)) //nolint:staticcheck // a nil context must not panic
+	var nilCtx context.Context // a nil context must not panic
+	assert.True(t, IncludeTotal(nilCtx))
 	assert.False(t, IncludeTotal(WithoutTotal(context.Background())))
 }
 

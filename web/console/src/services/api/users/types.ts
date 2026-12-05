@@ -76,6 +76,9 @@ export type User = {
   external_id?: string | null
   /** Set only on a soft-deleted user (listed with `deleted: true`). */
   deleted_at?: string | null
+  /** Set while a self-service deletion is pending; erased then unless cancelled (D1). */
+  deletion_requested_at?: string | null
+  deletion_scheduled_for?: string | null
   created_by?: string | null
   updated_by?: string | null
 }

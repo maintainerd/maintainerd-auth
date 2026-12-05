@@ -188,6 +188,12 @@ export const createErasureRequest = (userId: string): Promise<void> =>
     assertSuccess(r, 'create erasure request'),
   )
 
+// Admin: cancel a user's pending self-service deletion and re-enable the account (D1).
+export const cancelUserDeletion = (userId: string): Promise<void> =>
+  post<ApiResponse<void>>(`${base}/${userId}/deletion/cancel`).then((r) =>
+    assertSuccess(r, 'cancel account deletion'),
+  )
+
 // Admin: revoke a user's trusted device.
 export const revokeUserDevice = (userId: string, deviceId: string): Promise<void> =>
   deleteRequest<ApiResponse<void>>(`${base}/${userId}/devices/${deviceId}`).then((r) =>

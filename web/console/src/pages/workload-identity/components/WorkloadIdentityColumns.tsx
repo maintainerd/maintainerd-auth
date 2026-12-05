@@ -1,7 +1,8 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/components/ui/badge"
 import { Network } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details/StatusBadge"
 import { WorkloadIdentityActions } from "./WorkloadIdentityActions"
@@ -23,7 +24,7 @@ export const workloadIdentityColumns: ColumnDef<WorkloadIdentityFederation>[] = 
   {
     id: "Federation",
     accessorKey: "name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Federation" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("workloadIdentity.columns.federation")} />,
     cell: ({ row }) => {
       const federation = row.original
       return (
@@ -47,7 +48,7 @@ export const workloadIdentityColumns: ColumnDef<WorkloadIdentityFederation>[] = 
     id: "Subject Pattern",
     accessorKey: "subject_pattern",
     enableSorting: false,
-    header: "Subject Pattern",
+    header: () => i18n.t("workloadIdentity.columns.subjectPattern"),
     cell: ({ row }) => (
       <div className="px-3 py-1 max-w-xs">
         <code className="text-xs font-mono text-muted-foreground break-all">
@@ -60,11 +61,11 @@ export const workloadIdentityColumns: ColumnDef<WorkloadIdentityFederation>[] = 
     id: "Scopes",
     accessorKey: "allowed_scopes",
     enableSorting: false,
-    header: "Scopes",
+    header: () => i18n.t("workloadIdentity.columns.scopes"),
     cell: ({ row }) => {
       const scopes = row.original.allowed_scopes ?? []
       if (scopes.length === 0) {
-        return <span className="px-3 py-1 text-sm text-muted-foreground">None</span>
+        return <span className="px-3 py-1 text-sm text-muted-foreground">{i18n.t("workloadIdentity.columns.noScopes")}</span>
       }
       return (
         <div className="flex flex-wrap gap-1 px-3 py-1 max-w-xs">
@@ -85,7 +86,7 @@ export const workloadIdentityColumns: ColumnDef<WorkloadIdentityFederation>[] = 
   {
     id: "Status",
     accessorKey: "is_active",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("workloadIdentity.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.is_active ? "active" : "inactive"} />
@@ -95,16 +96,17 @@ export const workloadIdentityColumns: ColumnDef<WorkloadIdentityFederation>[] = 
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("workloadIdentity.columns.created")} />,
     cell: ({ row }) => {
       const federation = row.original
+      const createdDate = formatDateTime(federation.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(federation.created_at), { addSuffix: true })}
+            {formatRelative(new Date(federation.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(federation.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

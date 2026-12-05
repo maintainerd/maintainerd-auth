@@ -13,6 +13,7 @@
 import { QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
 import { isSilentError } from '@/services/api/errors'
+import i18n from '@/i18n'
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -32,7 +33,7 @@ function messageOf(error: unknown): string {
   if (error instanceof Error && error.message) return error.message
   if (typeof error === 'string' && error) return error
   if (error && typeof error === 'object' && 'message' in error) return String((error as { message: unknown }).message)
-  return 'Something went wrong. Please try again.'
+  return i18n.t('errors.status.other')
 }
 
 // Retry policy: never retry a definitive client error, otherwise allow a single

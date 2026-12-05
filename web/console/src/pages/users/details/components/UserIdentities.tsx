@@ -1,8 +1,9 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Key, Calendar, Globe, Unlink } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { getProviderBrand } from "@/components/provider-config/providerBrand"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { DataTablePagination, RowActions, usePaginationTable, type RowActionItem } from "@/components/data-table"
@@ -15,7 +16,10 @@ interface UserIdentitiesProps {
   userId: string
 }
 
+const formatConnected = (value: string) => formatDateTime(value, "dateLong")
+
 export function UserIdentities({ userId }: UserIdentitiesProps) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -34,7 +38,7 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
   const handleUnlink = async (identityId: string) => {
     try {
       await unlinkMutation.mutateAsync({ userId, identityId })
-      showSuccess("Identity unlinked")
+      showSuccess(t("users.identities.unlinked"))
     } catch (error) {
       showError(error)
     }
@@ -54,15 +58,14 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
       ? [
           {
             key: "unlink",
-            label: "Unlink identity",
+            label: t("users.identities.unlink"),
             icon: Unlink,
             destructive: true,
             onSelect: () => handleUnlink(identity.user_identity_id),
             confirm: {
-              title: "Unlink identity",
-              description:
-                "This removes this authentication method from the user. They will no longer be able to sign in with it. Continue?",
-              confirmText: "Unlink",
+              title: t("users.identities.unlink"),
+              description: t("users.identities.unlinkDescription"),
+              confirmText: t("users.identities.unlinkConfirm"),
             },
           },
         ]
@@ -70,22 +73,22 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
 
   return (
     <InformationCard
-      title="User Identities"
-      description="How this user can authenticate — provider, subject, and the client each identity is linked to."
+      title={t("users.identities.title")}
+      description={t("users.identities.description")}
       icon={Key}
     >
       <div className="space-y-4">
         {isLoading && <ListSkeleton />}
 
         {isError && (
-          <p className="py-8 text-center text-sm text-destructive">Failed to load identities</p>
+          <p className="py-8 text-center text-sm text-destructive">{t("users.identities.loadFailed")}</p>
         )}
 
         {data && data.rows.length === 0 && (
           <EmptyState
             icon={Key}
-            title="No identities"
-            description="This user has no linked authentication identities yet."
+            title={t("users.identities.emptyTitle")}
+            description={t("users.identities.emptyDescription")}
           />
         )}
 
@@ -107,13 +110,13 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="space-y-0.5">
                             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                              Provider
+                              {t("users.identities.provider")}
                             </p>
                             <p className="text-sm font-medium capitalize">{identity.provider}</p>
                           </div>
                           <div className="min-w-0 space-y-0.5">
                             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                              Subject
+                              {t("users.identities.subject")}
                             </p>
                             <p className="break-all font-mono text-sm">{identity.sub}</p>
                           </div>
@@ -126,7 +129,7 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
                           <div data-md-listing-nested className="space-y-2 rounded-md border bg-muted/30 p-3">
                             <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                               <Globe className="size-3.5" />
-                              Identity provider
+                              {t("users.identities.identityProvider")}
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-medium">{identity.identity_provider_name}</span>
@@ -137,7 +140,7 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
                         {/* Footer */}
                         <div data-md-listing-meta className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Calendar className="size-3" />
-                          Connected {safeFormat(identity.created_at, "PPP")}
+                          {t("users.identities.connected", { date: formatConnected(identity.created_at) })}
                         </div>
                       </div>
                     </div>

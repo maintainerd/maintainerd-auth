@@ -4,6 +4,7 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 /**
  * Policy statement schema
@@ -12,22 +13,22 @@ export const policyStatementSchema = yup.object({
   // Optional statement id (internal/iam/validation_policy.go policySidPattern).
   sid: yup
     .string()
-    .max(128, 'Statement ID must be at most 128 characters')
-    .matches(/^[A-Za-z0-9_.-]*$/, "Statement ID may contain only letters, digits, '_', '-' and '.'"),
+    .max(128, lazyT('validation.policy.sidMax', { max: 128 }))
+    .matches(/^[A-Za-z0-9_.-]*$/, lazyT('validation.policy.sidPattern')),
   effect: yup
     .string()
-    .oneOf(['allow', 'deny'], 'Effect must be either allow or deny')
-    .required('Effect is required'),
+    .oneOf(['allow', 'deny'], lazyT('validation.policy.effectInvalid'))
+    .required(lazyT('validation.policy.effectRequired')),
   action: yup
     .array()
-    .of(yup.string().required('Action cannot be empty'))
-    .min(1, 'At least one action is required')
-    .required('Actions are required'),
+    .of(yup.string().required(lazyT('validation.policy.actionEmpty')))
+    .min(1, lazyT('validation.policy.actionMin'))
+    .required(lazyT('validation.policy.actionRequired')),
   resource: yup
     .array()
-    .of(yup.string().required('Resource cannot be empty'))
-    .min(1, 'At least one resource is required')
-    .required('Resources are required'),
+    .of(yup.string().required(lazyT('validation.policy.resourceEmpty')))
+    .min(1, lazyT('validation.policy.resourceMin'))
+    .required(lazyT('validation.policy.resourceRequired')),
 })
 
 /**
@@ -38,8 +39,8 @@ export const policyDocumentSchema = yup.object({
   statement: yup
     .array()
     .of(policyStatementSchema)
-    .min(1, 'At least one statement is required')
-    .required('Statements are required'),
+    .min(1, lazyT('validation.policy.statementMin'))
+    .required(lazyT('validation.policy.statementRequired')),
 })
 
 /**
@@ -60,34 +61,34 @@ const POLICY_NAME_PATTERN = /^[a-z0-9_:/\\-]+$/
 export const policySchema = yup.object({
   name: yup
     .string()
-    .required('Policy name is required')
-    .min(3, 'Policy name must be at least 3 characters')
-    .max(150, 'Policy name must not exceed 150 characters')
+    .required(lazyT('validation.policy.nameRequired'))
+    .min(3, lazyT('validation.policy.nameMin', { min: 3 }))
+    .max(150, lazyT('validation.policy.nameMax', { max: 150 }))
     .matches(
       POLICY_NAME_PATTERN,
-      'Policy name can only contain lowercase letters, numbers, underscores, colons, forward slashes, backslashes, and hyphens'
+      lazyT('validation.policy.namePattern')
     ),
   // Optional server-side (`*string`, Length(0, 500)) and stored as TEXT NOT NULL
   // DEFAULT '' — so an empty description is valid, not a validation failure.
   description: yup
     .string()
     .defined()
-    .max(500, 'Description must not exceed 500 characters'),
+    .max(500, lazyT('validation.policy.descriptionMax', { max: 500 })),
   // The server accepts any 1-20 char string, not semver. The backend's own
   // seeder writes "v1" (internal/setup/seeder/013_control_policy.go), which a
   // semver rule rejects — making seeded policies uneditable in the console.
   version: yup
     .string()
-    .required('Version is required')
-    .max(20, 'Version must not exceed 20 characters')
+    .required(lazyT('validation.policy.versionRequired'))
+    .max(20, lazyT('validation.policy.versionMax', { max: 20 }))
     // The policies table has CHECK (btrim(version) <> ''), so a whitespace-only
     // version passes `required` here but fails at insert time.
-    .matches(/\S/, 'Version is required'),
+    .matches(/\S/, lazyT('validation.policy.versionRequired')),
   status: yup
     .string()
-    .oneOf(['active', 'inactive'], 'Status must be either active or inactive')
-    .required('Status is required'),
-  document: policyDocumentSchema.required('Policy document is required'),
+    .oneOf(['active', 'inactive'], lazyT('validation.policy.statusInvalid'))
+    .required(lazyT('validation.policy.statusRequired')),
+  document: policyDocumentSchema.required(lazyT('validation.policy.documentRequired')),
 })
 
 /**

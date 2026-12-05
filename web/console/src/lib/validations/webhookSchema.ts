@@ -4,16 +4,17 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 export const webhookSchema = yup.object({
   url: yup
     .string()
-    .required('URL is required')
-    .url('Must be a valid URL (e.g. https://example.com/webhook)')
-    .max(2048, 'URL must not exceed 2048 characters'),
+    .required(lazyT('validation.webhook.urlRequired'))
+    .url(lazyT('validation.webhook.urlInvalid'))
+    .max(2048, lazyT('validation.webhook.urlMax', { max: 2048 })),
   description: yup
     .string()
-    .max(500, 'Description must not exceed 500 characters')
+    .max(500, lazyT('validation.webhook.descriptionMax', { max: 500 }))
     .default(''),
   subscribeAll: yup
     .boolean()
@@ -21,22 +22,22 @@ export const webhookSchema = yup.object({
     .default(true),
   maxRetries: yup
     .number()
-    .typeError('Max retries must be a number')
-    .required('Max retries is required')
-    .integer('Max retries must be a whole number')
-    .min(0, 'Max retries must be at least 0')
-    .max(10, 'Max retries must not exceed 10'),
+    .typeError(lazyT('validation.webhook.maxRetriesType'))
+    .required(lazyT('validation.webhook.maxRetriesRequired'))
+    .integer(lazyT('validation.webhook.maxRetriesInteger'))
+    .min(0, lazyT('validation.webhook.maxRetriesMin', { min: 0 }))
+    .max(10, lazyT('validation.webhook.maxRetriesMax', { max: 10 })),
   timeoutSeconds: yup
     .number()
-    .typeError('Timeout must be a number')
-    .required('Timeout is required')
-    .integer('Timeout must be a whole number')
-    .min(1, 'Timeout must be at least 1 second')
-    .max(120, 'Timeout must not exceed 120 seconds'),
+    .typeError(lazyT('validation.webhook.timeoutType'))
+    .required(lazyT('validation.webhook.timeoutRequired'))
+    .integer(lazyT('validation.webhook.timeoutInteger'))
+    .min(1, lazyT('validation.webhook.timeoutMin', { min: 1 }))
+    .max(120, lazyT('validation.webhook.timeoutMax', { max: 120 })),
   status: yup
     .string()
-    .oneOf(['active', 'inactive'], 'Invalid status')
-    .required('Status is required'),
+    .oneOf(['active', 'inactive'], lazyT('validation.webhook.statusInvalid'))
+    .required(lazyT('validation.webhook.statusRequired')),
 })
 
 export type WebhookFormData = {

@@ -4,6 +4,7 @@ import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteRegistrationFlow, useUpdateRegistrationFlowStatus } from "@/hooks/useRegistrationFlows"
 import { useToast } from "@/hooks/useToast"
 import type { RegistrationFlow, RegistrationFlowStatus } from "@/services/api/registration-flows/types"
+import { useTranslation } from "react-i18next"
 
 interface RegistrationFlowActionsProps {
   registrationFlow: RegistrationFlow
@@ -11,6 +12,7 @@ interface RegistrationFlowActionsProps {
 
 export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowActionsProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateRegistrationFlowStatus()
   const deleteMutation = useDeleteRegistrationFlow()
@@ -18,7 +20,7 @@ export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowAc
   const changeStatus = async (status: RegistrationFlowStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ registrationFlowId: registrationFlow.registration_flow_id, data: { status } })
-      showSuccess(`Registration flow ${status === "active" ? "activated" : "deactivated"} successfully`)
+      showSuccess(status === "active" ? t("registrationFlows.actions.activated") : t("registrationFlows.actions.deactivated"))
     } catch (error) {
       showError(error)
     }
@@ -33,13 +35,13 @@ export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowAc
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("registrationFlows.actions.view"),
       icon: Eye,
       onSelect: () => navigate(`/registration-flows/${registrationFlow.registration_flow_id}`),
     },
     {
       key: "edit",
-      label: "Edit Registration Flow",
+      label: t("registrationFlows.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/registration-flows/${registrationFlow.registration_flow_id}/edit`),
     },
@@ -47,13 +49,13 @@ export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowAc
       ? [
           {
             key: "activate",
-            label: "Activate Registration Flow",
+            label: t("registrationFlows.actions.activate"),
             icon: Play,
             onSelect: () => changeStatus("active"),
             confirm: {
-              title: "Activate Registration Flow",
-              description: "Are you sure you want to activate this registration flow?",
-              confirmText: "Activate",
+              title: t("registrationFlows.actions.activate"),
+              description: t("registrationFlows.actions.activateDescription"),
+              confirmText: t("registrationFlows.actions.activateConfirm"),
             },
           } satisfies RowActionItem,
         ]
@@ -62,14 +64,14 @@ export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowAc
       ? [
           {
             key: "deactivate",
-            label: "Deactivate Registration Flow",
+            label: t("registrationFlows.actions.deactivate"),
             icon: Pause,
             destructive: true,
             onSelect: () => changeStatus("inactive"),
             confirm: {
-              title: "Deactivate Registration Flow",
-              description: "Are you sure you want to deactivate this registration flow?",
-              confirmText: "Deactivate",
+              title: t("registrationFlows.actions.deactivate"),
+              description: t("registrationFlows.actions.deactivateDescription"),
+              confirmText: t("registrationFlows.actions.deactivateConfirm"),
             },
           } satisfies RowActionItem,
         ]
@@ -78,21 +80,21 @@ export function RegistrationFlowActions({ registrationFlow }: RegistrationFlowAc
       ? [
           {
             key: "delete",
-            label: "Delete Registration Flow",
+            label: t("registrationFlows.actions.delete"),
             icon: Trash2,
             destructive: true,
             separatorBefore: true,
             onSelect: async () => {
               try {
                 await deleteMutation.mutateAsync(registrationFlow.registration_flow_id)
-                showSuccess("Registration flow deleted successfully")
+                showSuccess(t("registrationFlows.actions.deleted"))
               } catch (error) {
                 showError(error)
               }
             },
             confirm: {
-              title: "Delete Registration Flow",
-              description: "This action cannot be undone. This will permanently delete the registration flow.",
+              title: t("registrationFlows.actions.delete"),
+              description: t("registrationFlows.actions.deleteDescription"),
               destructive: true,
               itemName: registrationFlow.name,
             },

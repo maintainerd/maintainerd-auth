@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { safeFormat } from "@/lib/formatDate"
+import { useTranslation } from "react-i18next"
+import { formatDateTime } from "@/lib/format"
 import { Building2, Eye, Link2, Unlink, Settings, Check } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,11 +17,14 @@ import { useToast } from "@/hooks/useToast"
 import type { ClientResponse, ClientIdentityProviderConnection } from "@/services/api/clients/types"
 import { ConnectProviderDialog } from "./ConnectProviderDialog"
 
+const formatTimestamp = (value: string) => formatDateTime(value, "dateTimeSeconds")
+
 interface ClientIdentityProvidersProps {
   client: ClientResponse
 }
 
 export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps) {
+  const { t } = useTranslation()
   const { clientId } = useParams<{ clientId: string }>()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
@@ -40,7 +44,7 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
         clientId,
         connectionId: connection.client_identity_provider_id,
       })
-      showSuccess(`Disconnected ${connection.identity_provider.display_name} from ${client.display_name}`)
+      showSuccess(t("clients.identityProviders.disconnected", { provider: connection.identity_provider.display_name, client: client.display_name }))
     } catch (error) {
       showError(error)
     }
@@ -58,7 +62,7 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
         connectionId: connection.client_identity_provider_id,
         data,
       })
-      showSuccess("Connection updated")
+      showSuccess(t("clients.identityProviders.connectionUpdated"))
     } catch (error) {
       showError(error)
     }
@@ -66,13 +70,13 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
 
   return (
     <InformationCard
-      title="Identity Providers"
-      description="Identity sources this client can use during sign-in."
+      title={t("clients.identityProviders.title")}
+      description={t("clients.identityProviders.description")}
       icon={Building2}
       action={
         <Button onClick={() => setConnectDialogOpen(true)} size="sm">
           <Link2 className="mr-2 size-4" />
-          Connect provider
+          {t("clients.identityProviders.connect")}
         </Button>
       }
     >
@@ -80,8 +84,8 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
         {connections.length === 0 ? (
           <EmptyState
             icon={Building2}
-            title="No identity providers connected"
-            description="Connect an identity provider to make it available as a sign-in option for this client."
+            title={t("clients.identityProviders.emptyTitle")}
+            description={t("clients.identityProviders.emptyDescription")}
           />
         ) : (
           connections.map((connection) => {
@@ -89,13 +93,13 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
             const actions: RowActionItem[] = [
               {
                 key: "view",
-                label: "View Provider",
+                label: t("clients.identityProviders.viewProvider"),
                 icon: Eye,
                 onSelect: () => navigate(`/providers/identity/${provider.identity_provider_id}`),
               },
               {
                 key: "edit",
-                label: editingId === connection.client_identity_provider_id ? "Done" : "Edit Connection",
+                label: editingId === connection.client_identity_provider_id ? t("clients.identityProviders.done") : t("clients.identityProviders.editConnection"),
                 icon: editingId === connection.client_identity_provider_id ? Check : Settings,
                 onSelect: () => toggleEdit(connection.client_identity_provider_id),
               },
@@ -104,16 +108,16 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
             if (!provider.is_system) {
               actions.push({
                 key: "disconnect",
-                label: "Disconnect",
+                label: t("clients.identityProviders.disconnect"),
                 icon: Unlink,
                 destructive: true,
                 onSelect: () => disconnectProvider(connection),
                 confirm: {
-                  title: "Disconnect Identity Provider",
-                  description: `This will remove ${provider.display_name} as a sign-in option for this client. The provider itself will not be deleted.`,
+                  title: t("clients.identityProviders.disconnectTitle"),
+                  description: t("clients.identityProviders.disconnectDescription", { name: provider.display_name }),
                   destructive: true,
                   itemName: provider.name,
-                  confirmText: "Disconnect",
+                  confirmText: t("clients.identityProviders.disconnect"),
                 },
               })
             }
@@ -133,12 +137,12 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
                         <SystemBadge isSystem={provider.is_system} />
                         {connection.is_default && (
                           <Badge variant="outline" className="text-xs">
-                            Default
+                            {t("common.labels.default")}
                           </Badge>
                         )}
                         {!connection.enabled && (
                           <Badge variant="outline" className="text-xs">
-                            Disabled
+                            {t("clients.configValue.disabled")}
                           </Badge>
                         )}
                       </div>
@@ -151,30 +155,30 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
 
                 <div className="mt-4 grid gap-3 border-t pt-4 text-xs text-muted-foreground md:grid-cols-3">
                   <div>
-                    <span className="font-medium">Connection UUID</span>
+                    <span className="font-medium">{t("clients.identityProviders.connectionUuid")}</span>
                     <p className="break-all font-mono">{connection.client_identity_provider_id}</p>
                   </div>
                   <div>
-                    <span className="font-medium">Display order</span>
+                    <span className="font-medium">{t("clients.identityProviders.displayOrder")}</span>
                     <p>{connection.display_order}</p>
                   </div>
                   <div>
-                    <span className="font-medium">Connected</span>
-                    <p>{safeFormat(connection.created_at, "PPpp")}</p>
+                    <span className="font-medium">{t("clients.identityProviders.connected")}</span>
+                    <p>{formatTimestamp(connection.created_at)}</p>
                   </div>
                 </div>
 
                 {editingId === connection.client_identity_provider_id && (
                   <div className="mt-3 border-t pt-3 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">Default</span>
+                      <span className="text-xs font-medium">{t("common.labels.default")}</span>
                       <Switch
                         checked={connection.is_default}
                         onCheckedChange={(v) => updateConnection(connection, { is_default: v })}
                       />
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">Enabled</span>
+                      <span className="text-xs font-medium">{t("clients.configValue.enabled")}</span>
                       <Switch
                         checked={connection.enabled}
                         onCheckedChange={(v) => updateConnection(connection, { enabled: v })}
@@ -182,7 +186,7 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
                     </div>
                     {!connection.identity_provider.is_system && (
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium" title="This application may exchange this provider's tokens at /federation/token">Allow token exchange</span>
+                        <span className="text-xs font-medium" title={t("clients.identityProviders.tokenExchangeHint")}>{t("clients.identityProviders.tokenExchange")}</span>
                         <Switch
                           checked={!!connection.allow_token_exchange}
                           onCheckedChange={(v) => updateConnection(connection, { allow_token_exchange: v })}
@@ -190,7 +194,7 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
                       </div>
                     )}
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">Display Order</span>
+                      <span className="text-xs font-medium">{t("clients.identityProviders.displayOrderEdit")}</span>
                       <Input
                         type="number"
                         className="w-20 h-7 text-xs"

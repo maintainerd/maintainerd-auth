@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import type {
   ColumnDef,
   ColumnFiltersState,
@@ -144,6 +145,7 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
   filterGroups = EMPTY_FILTER_GROUPS,
   defaultPageSize = 10,
 }: UseServerDataTableOptions<TRow, TParams>): UseServerDataTableResult<TRow> {
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [search, setSearch] = React.useState(() => searchParams.get("search") || "")
@@ -231,10 +233,10 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
     const chips: string[] = []
     for (const group of filterGroups) {
       const values = filters[group.key]
-      if (values?.length) chips.push(`${group.label}: ${values.join(", ")}`)
+      if (values?.length) chips.push(t("components.dataTable.filterChip", { label: group.label, values: values.join(", ") }))
     }
     return chips
-  }, [filters, filterGroups])
+  }, [filters, filterGroups, t])
 
   // Every write to filter state goes through the clamp, so a single-select group
   // can never hold the two values that would serialize to an unmatchable "a,b".

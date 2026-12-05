@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ExternalLink } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,6 +12,7 @@ type Props = {
 }
 
 const LoginLayout = ({ children, branding }: Props) => {
+  const { t } = useTranslation()
   const companyName = branding?.company_name || 'Maintainerd'
   const logoLabel = branding?.logo_label || companyName
   const logoDetail = branding?.logo_detail
@@ -20,9 +22,9 @@ const LoginLayout = ({ children, branding }: Props) => {
   const year = new Date().getFullYear()
 
   const legalLinks = [
-    branding?.support_url && { label: 'Support', href: branding.support_url },
-    branding?.privacy_policy_url && { label: 'Privacy', href: branding.privacy_policy_url },
-    branding?.terms_of_service_url && { label: 'Terms', href: branding.terms_of_service_url },
+    branding?.support_url && { label: t('components.loginLayout.support'), href: branding.support_url },
+    branding?.privacy_policy_url && { label: t('components.loginLayout.privacy'), href: branding.privacy_policy_url },
+    branding?.terms_of_service_url && { label: t('components.loginLayout.terms'), href: branding.terms_of_service_url },
   ].filter(Boolean) as { label: string; href: string }[]
 
   useEffect(() => {
@@ -75,7 +77,7 @@ const LoginLayout = ({ children, branding }: Props) => {
               </div>
             )}
             {companyName && (
-              <span className="text-xs text-muted-foreground">© {year} {companyName}</span>
+              <span className="text-xs text-muted-foreground">{t('components.loginLayout.copyright', { year: String(year), companyName })}</span>
             )}
           </div>
         )}

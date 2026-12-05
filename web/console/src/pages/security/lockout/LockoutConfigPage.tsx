@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,6 +30,7 @@ const BACKEND_FIELD_MAP: Record<string, keyof LockoutConfigFormData> = {
 }
 
 export default function LockoutConfigPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError, parseError } = useToast()
   const backTo = `/security?tab=lockout`
@@ -81,7 +83,7 @@ export default function LockoutConfigPage() {
   const onSubmit = async (data: LockoutConfigFormData) => {
     try {
       await updateMutation.mutateAsync(data)
-      showSuccess('Lockout configuration saved successfully')
+      showSuccess(t('security.lockout.form.toast.saved'))
       navigate(backTo)
     } catch (error) {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
@@ -108,7 +110,7 @@ export default function LockoutConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel="Back to Account Lockout" title="Configure Account Lockout" description="Set lockout policies and behavior." />
+          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel={t('security.lockout.form.backLabel')} title={t('security.lockout.form.title')} description={t('security.lockout.form.loadingDescription')} />
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
@@ -128,10 +130,10 @@ export default function LockoutConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel="Back to Account Lockout" title="Configure Account Lockout" description="Set lockout policies and behavior." />
+          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel={t('security.lockout.form.backLabel')} title={t('security.lockout.form.title')} description={t('security.lockout.form.loadingDescription')} />
           <Card>
             <CardContent className="py-12 text-center text-sm text-destructive">
-              Failed to load lockout configuration.
+              {t('security.lockout.loadFailed')}
             </CardContent>
           </Card>
         </div>
@@ -145,58 +147,58 @@ export default function LockoutConfigPage() {
         <FormPageHeader
           backUrl={backTo}
           onBack={() => guard(() => navigate(backTo))}
-          backLabel="Back to Account Lockout"
-          title="Configure Account Lockout"
-          description="Configure failed-login lockout policies, progressive escalation, and auto-unlock behavior."
+          backLabel={t('security.lockout.form.backLabel')}
+          title={t('security.lockout.form.title')}
+          description={t('security.lockout.form.description')}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Lockout Policy</CardTitle>
-              <p className="text-sm text-muted-foreground">Set thresholds and duration for account lockouts.</p>
+              <CardTitle className="text-base">{t('security.lockout.form.policy.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.lockout.form.policy.description')}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormSwitchSubContainer
-                label="Enable Lockout"
-                description="Enable account lockout after repeated failed login attempts"
+                label={t('security.lockout.form.policy.enable')}
+                description={t('security.lockout.form.policy.enableDescription')}
                 checked={formValues.enabled}
                 onCheckedChange={(checked) => handleUpdate({ enabled: checked })}
                 error={errors.enabled?.message}
                 disabled={isBusy}
               />
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label="Max Failed Attempts" type="number" value={formValues.max_failed_attempts.toString()} onChange={(e) => handleUpdate({ max_failed_attempts: parseInt(e.target.value) || 1 })} error={errors.max_failed_attempts?.message} disabled={isBusy} />
-                <FormInputField label="Lockout Duration (minutes)" type="number" value={formValues.lockout_duration_minutes.toString()} onChange={(e) => handleUpdate({ lockout_duration_minutes: parseInt(e.target.value) || 1 })} error={errors.lockout_duration_minutes?.message} disabled={isBusy} />
-                <FormInputField label="Observation Window (minutes)" type="number" value={formValues.observation_window_minutes.toString()} onChange={(e) => handleUpdate({ observation_window_minutes: parseInt(e.target.value) || 1 })} error={errors.observation_window_minutes?.message} disabled={isBusy} />
-                <FormInputField label="Max Lockout Duration (minutes)" type="number" value={formValues.max_lockout_duration_minutes.toString()} onChange={(e) => handleUpdate({ max_lockout_duration_minutes: parseInt(e.target.value) || 1 })} error={errors.max_lockout_duration_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.policy.maxFailedAttempts')} type="number" value={formValues.max_failed_attempts.toString()} onChange={(e) => handleUpdate({ max_failed_attempts: parseInt(e.target.value) || 1 })} error={errors.max_failed_attempts?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.policy.lockoutDuration')} type="number" value={formValues.lockout_duration_minutes.toString()} onChange={(e) => handleUpdate({ lockout_duration_minutes: parseInt(e.target.value) || 1 })} error={errors.lockout_duration_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.policy.observationWindow')} type="number" value={formValues.observation_window_minutes.toString()} onChange={(e) => handleUpdate({ observation_window_minutes: parseInt(e.target.value) || 1 })} error={errors.observation_window_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.policy.maxLockoutDuration')} type="number" value={formValues.max_lockout_duration_minutes.toString()} onChange={(e) => handleUpdate({ max_lockout_duration_minutes: parseInt(e.target.value) || 1 })} error={errors.max_lockout_duration_minutes?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Progressive Lockout</CardTitle>
-              <p className="text-sm text-muted-foreground">Escalate lockout duration on repeated lockouts.</p>
+              <CardTitle className="text-base">{t('security.lockout.form.progressive.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.lockout.form.progressive.description')}</p>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FormSwitchSubContainer label="Progressive Lockout" description="Increase lockout duration with each successive lockout" checked={formValues.progressive_lockout} onCheckedChange={(checked) => handleUpdate({ progressive_lockout: checked })} disabled={isBusy} />
+              <FormSwitchSubContainer label={t('security.lockout.form.progressive.toggle')} description={t('security.lockout.form.progressive.toggleDescription')} checked={formValues.progressive_lockout} onCheckedChange={(checked) => handleUpdate({ progressive_lockout: checked })} disabled={isBusy} />
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label="Progression Reset (hours)" type="number" value={formValues.progression_reset_hours.toString()} onChange={(e) => handleUpdate({ progression_reset_hours: parseInt(e.target.value) || 1 })} error={errors.progression_reset_hours?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.progressive.reset')} type="number" value={formValues.progression_reset_hours.toString()} onChange={(e) => handleUpdate({ progression_reset_hours: parseInt(e.target.value) || 1 })} error={errors.progression_reset_hours?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Behavior</CardTitle>
-              <p className="text-sm text-muted-foreground">Additional lockout behavior settings.</p>
+              <CardTitle className="text-base">{t('security.lockout.form.behavior.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.lockout.form.behavior.description')}</p>
             </CardHeader>
             <CardContent>
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormSwitchSubContainer label="Auto Unlock After Duration" description="Automatically unlock after the lockout duration expires" checked={formValues.auto_unlock} onCheckedChange={(checked) => handleUpdate({ auto_unlock: checked })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Reset Count On Success" description="Reset failed attempt counter on successful login" checked={formValues.reset_count_on_success} onCheckedChange={(checked) => handleUpdate({ reset_count_on_success: checked })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Notify User On Lockout" description="Send notification to the user when their account is locked" checked={formValues.notify_user_on_lockout} onCheckedChange={(checked) => handleUpdate({ notify_user_on_lockout: checked })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.lockout.form.behavior.autoUnlock')} description={t('security.lockout.form.behavior.autoUnlockDescription')} checked={formValues.auto_unlock} onCheckedChange={(checked) => handleUpdate({ auto_unlock: checked })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.lockout.form.behavior.resetCount')} description={t('security.lockout.form.behavior.resetCountDescription')} checked={formValues.reset_count_on_success} onCheckedChange={(checked) => handleUpdate({ reset_count_on_success: checked })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.lockout.form.behavior.notify')} description={t('security.lockout.form.behavior.notifyDescription')} checked={formValues.notify_user_on_lockout} onCheckedChange={(checked) => handleUpdate({ notify_user_on_lockout: checked })} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
@@ -204,9 +206,9 @@ export default function LockoutConfigPage() {
           <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
-            <FormSubmitButton isSubmitting={isBusy} submitText="Save Changes" />
+            <FormSubmitButton isSubmitting={isBusy} submitText={t('security.common.saveChanges')} />
           </div>
         </form>
 
@@ -214,10 +216,10 @@ export default function LockoutConfigPage() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t('security.common.discard.title')}
+          description={t('security.common.discard.description')}
+          confirmText={t('security.common.discard.confirm')}
+          cancelText={t('security.common.discard.cancel')}
           variant="destructive"
         />
       </div>

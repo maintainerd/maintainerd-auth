@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { ServerCrash } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 import { Button } from "@/components/ui/button"
@@ -8,6 +9,7 @@ import SetupTenantForm from "./components/SetupTenantForm"
 import { useSetupStatus } from "@/hooks/useSetup"
 
 const SetupTenantPage = () => {
+  const { t } = useTranslation()
   const { status, checkStatus, isLoading, isError } = useSetupStatus()
 
   useEffect(() => {
@@ -24,8 +26,8 @@ const SetupTenantPage = () => {
   if (isError) {
     return (
       <LoginLayout>
-        <StatusMessage alert icon={ServerCrash} tone="danger" title="Setup status unavailable" description="Could not reach the server to check setup status.">
-          <Button onClick={() => void checkStatus()}>Try again</Button>
+        <StatusMessage alert icon={ServerCrash} tone="danger" title={t("setup.status.unavailableTitle")} description={t("setup.status.unavailableDescription")}>
+          <Button onClick={() => void checkStatus()}>{t("common.actions.tryAgain")}</Button>
         </StatusMessage>
       </LoginLayout>
     )

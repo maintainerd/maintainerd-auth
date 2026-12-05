@@ -15,11 +15,11 @@ export async function fetchAuditLog(params?: AuditLogQueryParams): Promise<Audit
   }
   const endpoint = `${API_ENDPOINTS.MANAGEMENT_AUDIT_LOG}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<AuditLogListResponse>>(endpoint)
-  return unwrap(response, 'fetch audit log')
+  return unwrap(response, 'components.services.failed.fetchAuditLog')
 }
 
 export async function fetchAuditLogEntry(uuid: string): Promise<AuditLogEntry> {
   const endpoint = `${API_ENDPOINTS.MANAGEMENT_AUDIT_LOG}/${uuid}`
   const response = await get<ApiResponse<AuditLogEntry>>(endpoint)
-  return unwrap(response, 'fetch audit log entry')
+  return unwrap(response, 'components.services.failed.fetchAuditLogEntry')
 }

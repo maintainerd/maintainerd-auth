@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PasswordRequirements } from '@/components/inputs'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,12 +24,14 @@ import {
   type PasswordPoliciesFormData,
 } from '@/lib/validations'
 
-const HASH_OPTIONS = [
-  { value: 'argon2id', label: 'Argon2id' },
-  { value: 'bcrypt', label: 'Bcrypt' },
-  { value: 'scrypt', label: 'Scrypt' },
-  { value: 'pbkdf2', label: 'PBKDF2' },
-]
+// Algorithm names are product names, the same in every language.
+const HASH_NAMES: Record<string, string> = {
+  argon2id: 'Argon2id',
+  bcrypt: 'Bcrypt',
+  scrypt: 'Scrypt',
+  pbkdf2: 'PBKDF2',
+}
+const HASH_OPTIONS = Object.entries(HASH_NAMES).map(([value, label]) => ({ value, label }))
 
 /**
  * Maps a backend validation message onto the field it belongs to. The API returns
@@ -53,6 +56,7 @@ const BACKEND_FIELD_MAP: Record<string, keyof PasswordPoliciesFormData> = {
 }
 
 export default function PasswordPoliciesFormPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError, parseError } = useToast()
   const backTo = `/security?tab=password`
@@ -146,7 +150,7 @@ export default function PasswordPoliciesFormPage() {
   const onSubmit = async (data: PasswordPoliciesFormData) => {
     try {
       await updateMutation.mutateAsync(data)
-      showSuccess('Password policy saved successfully')
+      showSuccess(t('security.passwordPolicy.form.toast.saved'))
       navigate(backTo)
     } catch (error) {
       // Pin the message to the offending field where the backend named one; the
@@ -164,7 +168,7 @@ export default function PasswordPoliciesFormPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} backLabel="Back to Password Policy" onBack={() => navigate(backTo)} title="Configure Password Policy" description="Set password requirements for your tenant." />
+          <FormPageHeader backUrl={backTo} backLabel={t('security.passwordPolicy.form.backLabel')} onBack={() => navigate(backTo)} title={t('security.passwordPolicy.form.title')} description={t('security.passwordPolicy.form.loadingDescription')} />
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
@@ -185,10 +189,10 @@ export default function PasswordPoliciesFormPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} backLabel="Back to Password Policy" onBack={() => guard(() => navigate(backTo))} title="Configure Password Policy" description="Set password requirements for your tenant." />
+          <FormPageHeader backUrl={backTo} backLabel={t('security.passwordPolicy.form.backLabel')} onBack={() => guard(() => navigate(backTo))} title={t('security.passwordPolicy.form.title')} description={t('security.passwordPolicy.form.loadingDescription')} />
           <Card>
             <CardContent className="py-12 text-center text-sm text-destructive">
-              Failed to load password policy.
+              {t('security.passwordPolicy.loadFailed')}
             </CardContent>
           </Card>
         </div>
@@ -201,23 +205,23 @@ export default function PasswordPoliciesFormPage() {
       <div className="flex flex-col gap-6">
         <FormPageHeader
           backUrl={backTo}
-          backLabel="Back to Password Policy"
+          backLabel={t('security.passwordPolicy.form.backLabel')}
           onBack={() => guard(() => navigate(backTo))}
-          title="Configure Password Policy"
-          description="Configure password length, complexity, breach screening, history, expiry, and hashing algorithm."
+          title={t('security.passwordPolicy.form.title')}
+          description={t('security.passwordPolicy.form.description')}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Complexity Requirements</CardTitle>
-              <p className="text-sm text-muted-foreground">Set the minimum character types each password must contain.</p>
+              <CardTitle className="text-base">{t('security.passwordPolicy.form.complexity.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.passwordPolicy.form.complexity.description')}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Minimum Length"
-                  description={`${PASSWORD_POLICY_DEFAULTS.min_length} or more is recommended. Length matters far more than character rules.`}
+                  label={t('security.passwordPolicy.form.complexity.minLength')}
+                  description={t('security.passwordPolicy.form.complexity.minLengthDescription', { min: PASSWORD_POLICY_DEFAULTS.min_length })}
                   type="number"
                   min={PASSWORD_POLICY_LIMITS.minLength}
                   max={PASSWORD_POLICY_LIMITS.maxLength}
@@ -230,7 +234,7 @@ export default function PasswordPoliciesFormPage() {
                   required
                 />
                 <FormInputField
-                  label="Maximum Length"
+                  label={t('security.passwordPolicy.form.complexity.maxLength')}
                   type="number"
                   min={64}
                   max={PASSWORD_POLICY_LIMITS.maxLength}
@@ -242,28 +246,28 @@ export default function PasswordPoliciesFormPage() {
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormSwitchSubContainer label="Require Uppercase" description="At least one A–Z character" checked={formValues.require_uppercase} onCheckedChange={(v) => handleUpdate({ require_uppercase: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Require Lowercase" description="At least one a–z character" checked={formValues.require_lowercase} onCheckedChange={(v) => handleUpdate({ require_lowercase: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Require Number" description="At least one 0–9 digit" checked={formValues.require_number} onCheckedChange={(v) => handleUpdate({ require_number: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Require Symbol" description="At least one special character" checked={formValues.require_symbol} onCheckedChange={(v) => handleUpdate({ require_symbol: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.passwordPolicy.form.complexity.requireUppercase')} description={t('security.passwordPolicy.form.complexity.requireUppercaseDescription')} checked={formValues.require_uppercase} onCheckedChange={(v) => handleUpdate({ require_uppercase: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.passwordPolicy.form.complexity.requireLowercase')} description={t('security.passwordPolicy.form.complexity.requireLowercaseDescription')} checked={formValues.require_lowercase} onCheckedChange={(v) => handleUpdate({ require_lowercase: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.passwordPolicy.form.complexity.requireNumber')} description={t('security.passwordPolicy.form.complexity.requireNumberDescription')} checked={formValues.require_number} onCheckedChange={(v) => handleUpdate({ require_number: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.passwordPolicy.form.complexity.requireSymbol')} description={t('security.passwordPolicy.form.complexity.requireSymbolDescription')} checked={formValues.require_symbol} onCheckedChange={(v) => handleUpdate({ require_symbol: v })} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Breach & History</CardTitle>
-              <p className="text-sm text-muted-foreground">Block commonly used passwords, check breach databases, and enforce password history.</p>
+              <CardTitle className="text-base">{t('security.passwordPolicy.form.breach.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.passwordPolicy.form.breach.description')}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormSwitchSubContainer label="Reject Common Passwords" description="Block passwords from known common-password lists" checked={formValues.reject_common_passwords} onCheckedChange={(v) => handleUpdate({ reject_common_passwords: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Check HIBP" description="Screen against Have I Been Pwned breach database" checked={formValues.check_hibp} onCheckedChange={(v) => handleUpdate({ check_hibp: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.passwordPolicy.form.breach.rejectCommon')} description={t('security.passwordPolicy.form.breach.rejectCommonDescription')} checked={formValues.reject_common_passwords} onCheckedChange={(v) => handleUpdate({ reject_common_passwords: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.passwordPolicy.form.breach.checkHibp')} description={t('security.passwordPolicy.form.breach.checkHibpDescription')} checked={formValues.check_hibp} onCheckedChange={(v) => handleUpdate({ check_hibp: v })} disabled={isBusy} />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Password History Count"
-                  description="Number of previous passwords to remember (0 = disabled)"
+                  label={t('security.passwordPolicy.form.breach.historyCount')}
+                  description={t('security.passwordPolicy.form.breach.historyCountDescription')}
                   type="number"
                   min={0}
                   max={PASSWORD_POLICY_LIMITS.maxHistoryCount}
@@ -273,8 +277,8 @@ export default function PasswordPoliciesFormPage() {
                   disabled={isBusy}
                 />
                 <FormInputField
-                  label="Minimum Strength Score"
-                  description="0–4 guessability threshold (0 = off, 2 = recommended). Scores how hard the password is to guess; character classes carry no weight."
+                  label={t('security.passwordPolicy.form.breach.minStrength')}
+                  description={t('security.passwordPolicy.form.breach.minStrengthDescription')}
                   type="number"
                   min={0}
                   max={4}
@@ -289,14 +293,14 @@ export default function PasswordPoliciesFormPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Expiry & Hashing</CardTitle>
-              <p className="text-sm text-muted-foreground">Configure password expiration, temporary password validity, and hashing algorithm.</p>
+              <CardTitle className="text-base">{t('security.passwordPolicy.form.expiry.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.passwordPolicy.form.expiry.description')}</p>
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Max Age (days)"
-                  description="Days until password expires (0 = never)"
+                  label={t('security.passwordPolicy.form.expiry.maxAge')}
+                  description={t('security.passwordPolicy.form.expiry.maxAgeDescription')}
                   type="number"
                   min={0}
                   max={PASSWORD_POLICY_LIMITS.maxAgeDays}
@@ -306,7 +310,7 @@ export default function PasswordPoliciesFormPage() {
                   disabled={isBusy}
                 />
                 <FormInputField
-                  label="Temporary Password Validity (hours)"
+                  label={t('security.passwordPolicy.form.expiry.tempValidity')}
                   type="number"
                   min={1}
                   max={PASSWORD_POLICY_LIMITS.maxTemporaryPasswordValidityHours}
@@ -316,7 +320,7 @@ export default function PasswordPoliciesFormPage() {
                   disabled={isBusy}
                 />
                 <FormSelectField
-                  label="Hashing Algorithm"
+                  label={t('security.passwordPolicy.form.expiry.hashAlgorithm')}
                   options={HASH_OPTIONS}
                   value={formValues.hash_algorithm}
                   onValueChange={(v) => handleUpdate({ hash_algorithm: v as PasswordPoliciesFormData['hash_algorithm'] })}
@@ -334,15 +338,14 @@ export default function PasswordPoliciesFormPage() {
                 <Alert className="mt-4">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-text" aria-hidden="true" />
                   <AlertTitle>
-                    Applies to new passwords only
+                    {t('security.passwordPolicy.form.expiry.hashChangeTitle')}
                   </AlertTitle>
                   <AlertDescription>
-                    Existing users keep signing in normally — stored passwords are verified with
-                    the algorithm they were hashed with. They are only re-hashed with{' '}
-                    {HASH_OPTIONS.find((o) => o.value === formValues.hash_algorithm)?.label ??
-                      formValues.hash_algorithm}{' '}
-                    the next time each user changes their password, so both algorithms will be in
-                    use until then.
+                    {t('security.passwordPolicy.form.expiry.hashChangeDescription', {
+                      algorithm:
+                        HASH_OPTIONS.find((o) => o.value === formValues.hash_algorithm)?.label ??
+                        formValues.hash_algorithm,
+                    })}
                   </AlertDescription>
                 </Alert>
               )}
@@ -354,9 +357,9 @@ export default function PasswordPoliciesFormPage() {
               is editing rules that appear somewhere else, so show them here. */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Preview</CardTitle>
+              <CardTitle className="text-base">{t('security.passwordPolicy.form.preview.title')}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                How these requirements appear to a user setting their password.
+                {t('security.passwordPolicy.form.preview.description')}
               </p>
             </CardHeader>
             <CardContent>
@@ -370,14 +373,14 @@ export default function PasswordPoliciesFormPage() {
                 values to undo it. */}
             <Button type="button" variant="ghost" onClick={restoreDefaults} disabled={isBusy}>
               <RotateCcw className="size-4" />
-              Restore recommended defaults
+              {t('security.passwordPolicy.form.restoreDefaults')}
             </Button>
             <FormErrorSummary errors={errors} />
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
-                Cancel
+                {t('common.actions.cancel')}
               </Button>
-              <FormSubmitButton isSubmitting={isBusy} submitText="Save Changes" />
+              <FormSubmitButton isSubmitting={isBusy} submitText={t('security.common.saveChanges')} />
             </div>
           </div>
         </form>
@@ -386,10 +389,10 @@ export default function PasswordPoliciesFormPage() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t('security.common.discard.title')}
+          description={t('security.common.discard.description')}
+          confirmText={t('security.common.discard.confirm')}
+          cancelText={t('security.common.discard.cancel')}
           variant="destructive"
         />
       </div>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import type { ColumnDef, SortingState } from "@tanstack/react-table"
 import { DataTable } from "./DataTable"
@@ -56,11 +57,12 @@ export function ResourceListing<TRow, TParams = Record<string, unknown>>({
   onCreate,
   createLabel,
   defaultPageSize,
-  emptyTitle = "Nothing here yet",
+  emptyTitle,
   emptyDescription,
   tableInCard = false,
   extraActions,
 }: ResourceListingProps<TRow, TParams>) {
+  const { t } = useTranslation()
   const { table, isLoading, error, search, setSearch, filters, setFilters, activeFilters, clearFilters } =
     useServerDataTable<TRow, TParams>({
       columns,
@@ -77,8 +79,8 @@ export function ResourceListing<TRow, TParams = Record<string, unknown>>({
   const emptyState = isFiltered ? (
     <DataTableEmpty
       variant="no-results"
-      title="No results found"
-      description="No records match your current search and filters."
+      title={t("components.dataTable.noResultsFound")}
+      description={t("components.dataTable.noResultsDescription")}
     >
       <Button
         variant="outline"
@@ -89,12 +91,12 @@ export function ResourceListing<TRow, TParams = Record<string, unknown>>({
           clearFilters()
         }}
       >
-        Clear search & filters
+        {t("components.dataTable.clearSearchAndFilters")}
       </Button>
     </DataTableEmpty>
   ) : (
     <DataTableEmpty
-      title={emptyTitle}
+      title={emptyTitle ?? t("components.dataTable.emptyTitle")}
       description={emptyDescription}
       onAction={onCreate}
       actionLabel={createLabel}

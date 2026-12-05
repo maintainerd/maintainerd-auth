@@ -1,7 +1,9 @@
 import { Braces } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { useClientConfig } from "@/hooks/useClients"
+import { EMPTY_VALUE } from "@/lib/format"
 import { formatClientConfigValue, getClientMetadataEntries } from "../../clientConfig"
 
 interface ClientMetadataProps {
@@ -9,20 +11,21 @@ interface ClientMetadataProps {
 }
 
 export function ClientMetadata({ clientId }: ClientMetadataProps) {
+  const { t } = useTranslation()
   const { data: configData, isLoading, isError } = useClientConfig(clientId)
 
   const metadataEntries = getClientMetadataEntries(configData ?? {})
 
   return (
     <InformationCard
-      title="Client Metadata"
-      description="Provider-specific and application-specific fields beyond common client configuration."
+      title={t("clients.metadata.title")}
+      description={t("clients.metadata.description")}
       icon={Braces}
     >
       {isLoading && <ListSkeleton />}
 
       {isError && (
-        <p className="py-8 text-center text-sm text-destructive">Failed to load metadata</p>
+        <p className="py-8 text-center text-sm text-destructive">{t("clients.metadata.loadError")}</p>
       )}
 
       {configData && metadataEntries.length > 0 && (
@@ -31,7 +34,7 @@ export function ClientMetadata({ clientId }: ClientMetadataProps) {
             <div key={key} className="space-y-1">
               <p className="font-mono text-sm font-medium text-muted-foreground">{key}</p>
               <p className="break-all rounded bg-muted px-2 py-1.5 font-mono text-sm">
-                {formatClientConfigValue(value) || "—"}
+                {formatClientConfigValue(value) || EMPTY_VALUE}
               </p>
             </div>
           ))}
@@ -41,8 +44,8 @@ export function ClientMetadata({ clientId }: ClientMetadataProps) {
       {configData && metadataEntries.length === 0 && (
         <EmptyState
           icon={Braces}
-          title="No metadata"
-          description="This client has no non-common provider or application metadata."
+          title={t("clients.metadata.emptyTitle")}
+          description={t("clients.metadata.emptyDescription")}
         />
       )}
     </InformationCard>

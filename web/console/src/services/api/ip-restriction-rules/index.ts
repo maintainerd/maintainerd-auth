@@ -41,7 +41,7 @@ export const fetchIpRestrictionRules = async (
   const url = `/ip-restriction-rules${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<IpRestrictionRulesResponse>(url)
 
-  assertSuccess(response, 'fetch IP restriction rules')
+  assertSuccess(response, 'components.services.failed.fetchIPRestrictionRules')
 
   return {
     rows: response.data.rows.map(transformPayloadToRule),
@@ -60,7 +60,7 @@ export const createIpRestrictionRule = async (
     data
   )
 
-  assertSuccess(response, 'create IP restriction rule')
+  assertSuccess(response, 'components.services.failed.createIPRestrictionRule')
 
   return transformPayloadToRule(response.data)
 }
@@ -74,7 +74,7 @@ export const updateIpRestrictionRule = async (
     data
   )
 
-  assertSuccess(response, 'update IP restriction rule')
+  assertSuccess(response, 'components.services.failed.updateIPRestrictionRule')
 
   return transformPayloadToRule(response.data)
 }
@@ -84,7 +84,7 @@ export const deleteIpRestrictionRule = async (id: string): Promise<void> => {
     `/ip-restriction-rules/${id}`
   )
 
-  assertSuccess(response, 'delete IP restriction rule')
+  assertSuccess(response, 'components.services.failed.deleteIPRestrictionRule')
 }
 
 export const updateIpRestrictionRuleStatus = async (
@@ -96,7 +96,7 @@ export const updateIpRestrictionRuleStatus = async (
     data
   )
 
-  assertSuccess(response, 'update IP restriction rule status')
+  assertSuccess(response, 'components.services.failed.updateIPRestrictionRuleStatus')
 
   return transformPayloadToRule(response.data)
 }

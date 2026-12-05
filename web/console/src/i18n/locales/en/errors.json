@@ -1,0 +1,24 @@
+{
+  "status": {
+    "badRequest": "The request was invalid. Please check your input and try again.",
+    "unauthorized": "Your session has expired. Please sign in again.",
+    "forbidden": "You do not have permission to perform this action.",
+    "notFound": "The requested resource could not be found.",
+    "conflict": "This action conflicts with the current state. Please refresh and try again.",
+    "tooLarge": "The request is too large. The limit is {limit}.",
+    "unprocessable": "Some of the information provided was invalid. Please review and try again.",
+    "tooManyRequests": "Too many requests. Please wait a moment and try again.",
+    "server": "The server ran into a problem. Please try again in a moment.",
+    "other": "Something went wrong. Please try again."
+  },
+  "api": {
+    "tooManyRequestsRetry": "Too many requests. Please try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "stepUpCancelled": "Verification was cancelled. Nothing was changed.",
+    "timeout": "Request timeout",
+    "network": "Network error",
+    "unknown": "Unknown error occurred"
+  },
+  "unexpected": "An unexpected error occurred",
+  "withDetail": "{message}: {detail}",
+  "fieldError": "{field} {message}"
+}

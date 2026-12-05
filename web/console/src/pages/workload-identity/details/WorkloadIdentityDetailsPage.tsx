@@ -9,13 +9,14 @@ import {
   WorkloadIdentityTrust,
   WorkloadIdentityIssuedToken,
 } from "./components"
+import { useTranslation } from "react-i18next"
 
 // The two halves of a federation: what it ACCEPTS and what it ISSUES. This mirrors
 // the two cards on the form. A federation owns no sub-resources — allowed_scopes and
 // attribute_mapping are attributes of the row — so there is no third tab to add.
 const TABS = [
-  { value: "trust", label: "Trust", icon: ShieldCheck },
-  { value: "issued-token", label: "Issued Token", icon: KeyRound },
+  { value: "trust", labelKey: "workloadIdentity.details.tabs.trust", icon: ShieldCheck },
+  { value: "issued-token", labelKey: "workloadIdentity.details.tabs.issuedToken", icon: KeyRound },
 ] as const
 
 type WorkloadIdentityDetailsTab = (typeof TABS)[number]["value"]
@@ -25,6 +26,7 @@ const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 export default function WorkloadIdentityDetailsPage() {
   const { federationId } = useParams<{ federationId: string }>()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const requestedTab = searchParams.get("tab")
@@ -40,13 +42,13 @@ export default function WorkloadIdentityDetailsPage() {
 
   return (
     <DetailLayout
-      backLabel="Back to Workload Identity"
+      backLabel={t("workloadIdentity.details.back")}
       onBack={() => navigate(`/workload-identity`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !federation}
-      notFoundTitle="Federation not found"
-      notFoundDescription="The workload identity federation you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("workloadIdentity.details.notFoundTitle")}
+      notFoundDescription={t("workloadIdentity.details.notFoundDescription")}
     >
       {federation && (
         <>
@@ -54,10 +56,10 @@ export default function WorkloadIdentityDetailsPage() {
 
           <DetailTabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList>
-              {TABS.map(({ value, label, icon: Icon }) => (
+              {TABS.map(({ value, labelKey, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className="gap-2">
                   <Icon className="size-4" />
-                  {label}
+                  {t(labelKey)}
                 </TabsTrigger>
               ))}
             </TabsList>

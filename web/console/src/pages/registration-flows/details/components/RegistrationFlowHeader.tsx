@@ -14,7 +14,8 @@ import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/component
 import { SystemBadge } from "@/components/badges"
 import { useDeleteRegistrationFlow, useUpdateRegistrationFlowStatus } from "@/hooks/useRegistrationFlows"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
+import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
+import { useTranslation } from "react-i18next"
 import type { RegistrationFlowDetail, RegistrationFlowStatus } from "@/services/api/registration-flows/types"
 
 interface RegistrationFlowHeaderProps {
@@ -25,16 +26,17 @@ interface RegistrationFlowHeaderProps {
 
 export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }: RegistrationFlowHeaderProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const deleteMutation = useDeleteRegistrationFlow()
   const updateStatusMutation = useUpdateRegistrationFlowStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [statusAction, setStatusAction] = useState<{ status: RegistrationFlowStatus; title: string; description: string } | null>(null)
+  const [statusAction, setStatusAction] = useState<RegistrationFlowStatus | null>(null)
 
   const handleDelete = async () => {
     try {
       await deleteMutation.mutateAsync(registrationFlowId)
-      showSuccess("Registration flow deleted successfully")
+      showSuccess(t("registrationFlows.actions.deleted"))
       navigate(`/registration-flows`)
     } catch (error) {
       showError(error)
@@ -44,8 +46,8 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
   const handleStatusChange = async () => {
     if (!statusAction) return
     try {
-      await updateStatusMutation.mutateAsync({ registrationFlowId, data: { status: statusAction.status } })
-      showSuccess(`Registration flow ${statusAction.status === "active" ? "activated" : "deactivated"} successfully`)
+      await updateStatusMutation.mutateAsync({ registrationFlowId, data: { status: statusAction } })
+      showSuccess(statusAction === "active" ? t("registrationFlows.actions.activated") : t("registrationFlows.actions.deactivated"))
     } catch (error) {
       showError(error)
     } finally {
@@ -69,7 +71,7 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
   const attributes: DetailAttribute[] = [
     {
       icon: Box,
-      label: "Client",
+      label: t("registrationFlows.header.client"),
       value: client ? (
         <div className="flex min-w-0 flex-col gap-0.5">
           <Link
@@ -81,11 +83,11 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
           <span className="break-all font-mono text-xs text-muted-foreground">{client.identifier}</span>
         </div>
       ) : (
-        <span className="text-muted-foreground">—</span>
+        <span className="text-muted-foreground">{EMPTY_VALUE}</span>
       ),
     },
-    { icon: CalendarDays, label: "Created", value: safeFormat(registrationFlow.created_at, "PP") },
-    { icon: CalendarDays, label: "Last updated", value: safeFormat(registrationFlow.updated_at, "PP") },
+    { icon: CalendarDays, label: t("registrationFlows.columns.created"), value: formatDateTime(registrationFlow.created_at, "date") },
+    { icon: CalendarDays, label: t("registrationFlows.header.lastUpdated"), value: formatDateTime(registrationFlow.updated_at, "date") },
   ]
 
   return (
@@ -114,49 +116,37 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
               className="h-9 gap-2"
               onClick={() =>
                 navigate(`/registration-flows/${registrationFlowId}/edit`, {
-                  state: { from: `/registration-flows/${registrationFlowId}`, backLabel: "Back to Registration Flow Details" },
+                  state: { from: `/registration-flows/${registrationFlowId}`, backLabel: t("registrationFlows.header.backToDetails") },
                 })
               }
             >
               <Edit className="size-4" />
-              Edit
+              {t("registrationFlows.header.edit")}
             </Button>
             {hasMenu && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">Open actions</span>
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
                     <MoreVertical className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {canActivate && (
                     <DropdownMenuItem
-                      onClick={() =>
-                        setStatusAction({
-                          status: "active",
-                          title: "Activate Registration Flow",
-                          description: "Are you sure you want to activate this registration flow?",
-                        })
-                      }
+                      onClick={() => setStatusAction("active")}
                     >
                       <Play className="mr-2 size-4" />
-                      Activate Registration Flow
+                      {t("registrationFlows.actions.activate")}
                     </DropdownMenuItem>
                   )}
                   {canDeactivate && (
                     <DropdownMenuItem
-                      onClick={() =>
-                        setStatusAction({
-                          status: "inactive",
-                          title: "Deactivate Registration Flow",
-                          description: "Are you sure you want to deactivate this registration flow?",
-                        })
-                      }
+                      onClick={() => setStatusAction("inactive")}
                       className="text-destructive focus:text-destructive"
                     >
                       <Pause className="mr-2 size-4" />
-                      Deactivate Registration Flow
+                      {t("registrationFlows.actions.deactivate")}
                     </DropdownMenuItem>
                   )}
                   {canDelete && (
@@ -167,7 +157,7 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
                         className="text-destructive focus:text-destructive"
                       >
                         <Trash2 className="mr-2 size-4" />
-                        Delete Registration Flow
+                        {t("registrationFlows.actions.delete")}
                       </DropdownMenuItem>
                     </>
                   )}
@@ -182,10 +172,14 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
         open={!!statusAction}
         onOpenChange={(open) => { if (!open) setStatusAction(null) }}
         onConfirm={handleStatusChange}
-        title={statusAction?.title ?? ""}
-        description={statusAction?.description ?? ""}
-        variant={statusAction?.status === "inactive" ? "destructive" : "default"}
-        confirmText={statusAction?.status === "active" ? "Activate" : "Deactivate"}
+        title={statusAction === "active"
+          ? t("registrationFlows.actions.activate")
+          : statusAction === "inactive" ? t("registrationFlows.actions.deactivate") : ""}
+        description={statusAction === "active"
+          ? t("registrationFlows.actions.activateDescription")
+          : statusAction === "inactive" ? t("registrationFlows.actions.deactivateDescription") : ""}
+        variant={statusAction === "inactive" ? "destructive" : "default"}
+        confirmText={statusAction === "active" ? t("registrationFlows.actions.activateConfirm") : t("registrationFlows.actions.deactivateConfirm")}
         isLoading={updateStatusMutation.isPending}
       />
 
@@ -193,8 +187,8 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete Registration Flow"
-        description="This action cannot be undone. This will permanently delete the registration flow and all associated data."
+        title={t("registrationFlows.actions.delete")}
+        description={t("registrationFlows.header.deleteDescription")}
         itemName={registrationFlow.name}
         isDeleting={deleteMutation.isPending}
       />

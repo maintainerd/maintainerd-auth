@@ -25,13 +25,15 @@ import { useService, useCreateService, useUpdateService } from "@/hooks/useServi
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { useTranslation } from "react-i18next"
+import type { TFunction } from "i18next"
 
 // Status options for the select field
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "maintenance", label: "Maintenance" },
-  { value: "deprecated", label: "Deprecated" },
-  { value: "inactive", label: "Inactive" },
+const statusOptions = (t: TFunction): SelectOption[] => [
+  { value: "active", label: t("services.form.status.active") },
+  { value: "maintenance", label: t("services.form.status.maintenance") },
+  { value: "deprecated", label: t("services.form.status.deprecated") },
+  { value: "inactive", label: t("services.form.status.inactive") },
 ]
 
 // Backend snake_case field keys → form field names, for routing structured
@@ -39,7 +41,7 @@ const STATUS_OPTIONS: SelectOption[] = [
 const BACKEND_FIELD_MAP: Record<string, keyof ServiceFormData> = {
   name: "name",
   display_name: "displayName",
-  description: "description",
+  "description": "description",
   version: "version",
   status: "status",
 }
@@ -49,6 +51,7 @@ export default function ServiceAddOrUpdateForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { showSuccess, showError, parseError } = useToast()
+  const { t } = useTranslation()
 
   const isEditing = Boolean(serviceId)
   const isCreating = !isEditing
@@ -57,7 +60,7 @@ export default function ServiceAddOrUpdateForm() {
   // navigation return there. Falls back to the listing.
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/services`
-  const backLabel = navState?.backLabel ?? (backTo === `/services` ? "Back to Services" : "Back")
+  const backLabel = navState?.backLabel ?? (backTo === `/services` ? t("services.details.back") : t("common.actions.back"))
 
   // Fetch existing service if editing
   const { data: serviceData, isLoading: isFetchingService } = useService(serviceId || '')
@@ -116,13 +119,13 @@ export default function ServiceAddOrUpdateForm() {
 
       if (isCreating) {
         await createServiceMutation.mutateAsync(requestData)
-        showSuccess("Service created successfully")
+        showSuccess(t("services.form.created"))
       } else {
         await updateServiceMutation.mutateAsync({
           serviceId: serviceId!,
           data: requestData
         })
-        showSuccess("Service updated successfully")
+        showSuccess(t("services.form.updated"))
       }
 
       navigate(backTo)
@@ -143,8 +146,10 @@ export default function ServiceAddOrUpdateForm() {
     }
   }
 
-  const pageTitle = isCreating ? "Create Service" : `Edit ${existingService?.display_name || "Service"}`
-  const submitButtonText = isCreating ? "Create Service" : "Update Service"
+  const pageTitle = isCreating
+    ? t("services.form.createTitle")
+    : t("services.form.editTitle", { name: existingService?.display_name || t("services.form.serviceFallback") })
+  const submitButtonText = isCreating ? t("services.form.createTitle") : t("services.form.update")
 
   // Show loading state while fetching service data
   if (isEditing && isFetchingService) {
@@ -154,8 +159,8 @@ export default function ServiceAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Service"
-            description="Update service settings and configuration"
+            title={t("services.form.editService")}
+            description={t("services.form.editDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -181,10 +186,10 @@ export default function ServiceAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Service"
-            description="Update service settings and configuration"
+            title={t("services.form.editService")}
+            description={t("services.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Service not found" description="The service you're looking for doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("services.details.notFoundTitle")} description={t("services.details.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -205,28 +210,28 @@ export default function ServiceAddOrUpdateForm() {
           title={pageTitle}
           description={
             isCreating
-              ? "Create a new microservice to manage APIs, permissions, and policies"
-              : "Update service settings and configuration"
+              ? t("services.form.createDescription")
+              : t("services.form.editDescription")
           }
           showSystemBadge={existingService?.is_system}
           showWarning={existingService?.is_system}
-          warningMessage="This is a system service. Some settings may be restricted to prevent system instability."
+          warningMessage={t("services.form.systemWarning")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={serviceId || "create"}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("services.form.basicInfo.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The service name, status, and description.
+                {t("services.form.basicInfo.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormSlugField
-                  label="Service Name"
-                  placeholder="e.g., core, auth, payment"
-                  description="Used for communications and events (lowercase, numbers, hyphens only)"
+                  label={t("services.header.serviceName")}
+                  placeholder={t("services.form.fields.namePlaceholder")}
+                  description={t("services.form.fields.nameHint")}
                   sanitize={sanitizeName}
                   disabled={existingService?.is_system || isLoading}
                   error={errors.name?.message}
@@ -235,9 +240,9 @@ export default function ServiceAddOrUpdateForm() {
                 />
 
                 <FormInputField
-                  label="Display Name"
-                  placeholder="e.g., Core Service, Authentication Service"
-                  description="Human-readable name shown in the interface"
+                  label={t("services.form.fields.displayName")}
+                  placeholder={t("services.form.fields.displayNamePlaceholder")}
+                  description={t("services.form.fields.displayNameHint")}
                   disabled={isLoading}
                   error={errors.displayName?.message}
                   required
@@ -250,8 +255,8 @@ export default function ServiceAddOrUpdateForm() {
                   with no Required rule. The asterisk promised a validation error the
                   form never raises and the server never returns. */}
               <FormTextareaField
-                label="Description"
-                placeholder="Enter service description"
+                label={t("services.form.fields.description")}
+                placeholder={t("services.form.fields.descriptionPlaceholder")}
                 rows={3}
                 disabled={isLoading}
                 error={errors.description?.message}
@@ -260,9 +265,9 @@ export default function ServiceAddOrUpdateForm() {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Version"
-                  placeholder="e.g., v0.1.0, v1.0.0"
-                  description="Service version number"
+                  label={t("services.columns.version")}
+                  placeholder={t("services.form.fields.versionPlaceholder")}
+                  description={t("services.form.fields.versionHint")}
                   disabled={isLoading}
                   error={errors.version?.message}
                   required
@@ -274,9 +279,9 @@ export default function ServiceAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      label="Status"
-                      placeholder="Select status"
-                      options={STATUS_OPTIONS}
+                      label={t("services.columns.status")}
+                      placeholder={t("services.form.fields.statusPlaceholder")}
+                      options={statusOptions(t)}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={isLoading}
@@ -297,7 +302,7 @@ export default function ServiceAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isLoading}
@@ -311,10 +316,10 @@ export default function ServiceAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("services.form.discard.title")}
+          description={t("services.form.discard.description")}
+          confirmText={t("services.form.discard.confirm")}
+          cancelText={t("services.form.discard.cancel")}
           variant="destructive"
         />
       </div>

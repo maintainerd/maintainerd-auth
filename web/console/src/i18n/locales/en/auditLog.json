@@ -1,0 +1,43 @@
+{
+  "page": {
+    "title": "Audit Log",
+    "description": "Track all administrative actions across your tenant."
+  },
+  "actor": {
+    "user": "User",
+    "client": "Client",
+    "system": "System",
+    "noActor": "No actor"
+  },
+  "list": {
+    "searchPlaceholder": "Search audit entries by action or resource type…",
+    "filters": {
+      "resource": "Resource",
+      "outcome": "Outcome"
+    },
+    "emptyTitle": "No audit entries yet",
+    "emptyDescription": "Administrative actions will appear here as changes are made."
+  },
+  "columns": {
+    "action": "Action",
+    "outcome": "Outcome",
+    "actor": "Actor",
+    "resourceId": "Resource ID",
+    "ipAddress": "IP Address",
+    "timestamp": "Timestamp"
+  },
+  "details": {
+    "action": "Action",
+    "outcome": "Outcome",
+    "ipAddress": "IP Address",
+    "timestamp": "Timestamp",
+    "backLabel": "Back to Audit Log",
+    "notFoundTitle": "Audit entry not found",
+    "notFoundDescription": "The audit log entry you're looking for doesn't exist or may have been removed.",
+    "detailsCard": "Details",
+    "resourceType": "Resource Type",
+    "resourceId": "Resource ID",
+    "actor": "Actor",
+    "changesCard": "Changes"
+  }
+}

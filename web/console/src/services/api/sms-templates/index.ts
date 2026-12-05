@@ -58,7 +58,7 @@ export async function fetchSmsTemplates(
     total_pages: number
   }>>(endpoint)
 
-  const result = unwrap(response, 'fetch SMS templates')
+  const result = unwrap(response, 'components.services.failed.fetchSMSTemplates')
   return {
     rows: (result.rows ?? []).map(transformPayloadToSmsTemplate),
     total: result.total,
@@ -75,7 +75,7 @@ export async function fetchSmsTemplateById(id: string): Promise<SmsTemplate> {
   const endpoint = `${API_ENDPOINTS.SMS_TEMPLATE}/${id}`
   const response = await get<ApiResponse<SmsTemplatePayload>>(endpoint)
 
-  return transformPayloadToSmsTemplate(unwrap(response, 'fetch SMS template'))
+  return transformPayloadToSmsTemplate(unwrap(response, 'components.services.failed.fetchSMSTemplate'))
 }
 
 /**
@@ -88,7 +88,7 @@ export async function updateSmsTemplate(
   const endpoint = `${API_ENDPOINTS.SMS_TEMPLATE}/${id}`
   const response = await put<ApiResponse<SmsTemplatePayload>>(endpoint, data)
 
-  return transformPayloadToSmsTemplate(unwrap(response, 'update SMS template'))
+  return transformPayloadToSmsTemplate(unwrap(response, 'components.services.failed.updateSMSTemplate'))
 }
 
 /**
@@ -101,5 +101,5 @@ export async function updateSmsTemplateStatus(
   const endpoint = `${API_ENDPOINTS.SMS_TEMPLATE}/${id}/status`
   const response = await patch<ApiResponse<SmsTemplatePayload>>(endpoint, data)
 
-  return transformPayloadToSmsTemplate(unwrap(response, 'update SMS template status'))
+  return transformPayloadToSmsTemplate(unwrap(response, 'components.services.failed.updateSMSTemplateStatus'))
 }

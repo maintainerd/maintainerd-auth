@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Table,
@@ -14,6 +15,7 @@ interface TemplateParametersCardProps {
 }
 
 export function TemplateParametersCard({ description, parametersDoc }: TemplateParametersCardProps) {
+  const { t } = useTranslation()
   const rows = parseParameterRows(parametersDoc)
 
   if (rows.length === 0) return null
@@ -21,7 +23,7 @@ export function TemplateParametersCard({ description, parametersDoc }: TemplateP
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Template Parameters</CardTitle>
+        <CardTitle>{t("branding.parameters.title")}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -29,8 +31,8 @@ export function TemplateParametersCard({ description, parametersDoc }: TemplateP
           <Table>
             <TableHeader className="[&_tr]:border-b [&_tr]:bg-muted">
               <TableRow>
-                <TableHead className="h-9 text-xs">Parameter</TableHead>
-                <TableHead className="h-9 text-xs">Description</TableHead>
+                <TableHead className="h-9 text-xs">{t("branding.parameters.parameter")}</TableHead>
+                <TableHead className="h-9 text-xs">{t("branding.parameters.description")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

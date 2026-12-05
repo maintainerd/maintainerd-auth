@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Clock, Hash, Shield, Settings, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -27,6 +28,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 export default function SessionViewPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isLoading, isError } = useSessionSettings()
   const configureUrl = `/security/session/configure`
@@ -38,7 +40,7 @@ export default function SessionViewPage({ standalone = true }: { standalone?: bo
       {isError && !isLoading && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-destructive">
-            Failed to load session settings.
+            {t("security.sessions.loadFailed")}
           </CardContent>
         </Card>
       )}
@@ -52,7 +54,7 @@ export default function SessionViewPage({ standalone = true }: { standalone?: bo
                   <Clock className="size-6" />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <h1 className="text-lg font-semibold tracking-tight">Session Management</h1>
+                  <h1 className="text-lg font-semibold tracking-tight">{t("security.sessions.heading")}</h1>
                 </div>
               </div>
               <Button
@@ -62,39 +64,39 @@ export default function SessionViewPage({ standalone = true }: { standalone?: bo
                 onClick={() => navigate(configureUrl)}
               >
                 <Settings className="size-4" />
-                Configure
+                {t("security.common.configure")}
               </Button>
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Token Lifetimes</SectionLabel>
+            <SectionLabel>{t("security.sessions.sections.lifetimes")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={Clock} label="Access Token TTL" value={`${data.access_token_ttl_minutes} minutes`} />
-              <Attr icon={Clock} label="Refresh Token TTL" value={`${data.refresh_token_ttl_days} days`} />
+              <Attr icon={Clock} label={t("security.sessions.attrs.accessTtl")} value={t("security.common.units.minutes", { count: data.access_token_ttl_minutes })} />
+              <Attr icon={Clock} label={t("security.sessions.attrs.refreshTtl")} value={t("security.common.units.days", { count: data.refresh_token_ttl_days })} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Timeouts & Concurrency</SectionLabel>
+            <SectionLabel>{t("security.sessions.sections.timeouts")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={Clock} label="Idle Timeout" value={`${data.idle_timeout_minutes} minutes`} />
-              <Attr icon={Clock} label="Absolute Timeout" value={`${data.absolute_timeout_hours} hours`} />
-              <Attr icon={Hash} label="Max Concurrent" value={data.max_concurrent_sessions > 0 ? String(data.max_concurrent_sessions) : "Unlimited"} />
+              <Attr icon={Clock} label={t("security.sessions.attrs.idleTimeout")} value={t("security.common.units.minutes", { count: data.idle_timeout_minutes })} />
+              <Attr icon={Clock} label={t("security.sessions.attrs.absoluteTimeout")} value={t("security.common.units.hours", { count: data.absolute_timeout_hours })} />
+              <Attr icon={Hash} label={t("security.sessions.attrs.maxConcurrent")} value={data.max_concurrent_sessions > 0 ? String(data.max_concurrent_sessions) : t("security.sessions.values.unlimited")} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Refresh Rotation</SectionLabel>
+            <SectionLabel>{t("security.sessions.sections.rotation")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={data.rotate_refresh_tokens ? Check : X} label="Rotate Tokens" value={data.rotate_refresh_tokens ? "Enabled" : "Disabled"} />
-              <Attr icon={Clock} label="Reuse Grace" value={data.refresh_token_reuse_interval_seconds > 0 ? `${data.refresh_token_reuse_interval_seconds} seconds` : "Instant revocation"} />
+              <Attr icon={data.rotate_refresh_tokens ? Check : X} label={t("security.sessions.attrs.rotateTokens")} value={data.rotate_refresh_tokens ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={Clock} label={t("security.sessions.attrs.reuseGrace")} value={data.refresh_token_reuse_interval_seconds > 0 ? t("security.common.units.seconds", { count: data.refresh_token_reuse_interval_seconds }) : t("security.sessions.values.instantRevocation")} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Cookie Settings</SectionLabel>
+            <SectionLabel>{t("security.sessions.sections.cookies")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={data.cookie_secure ? Check : X} label="Secure" value={data.cookie_secure ? "HTTPS only" : "Disabled"} />
-              <Attr icon={data.cookie_http_only ? Check : X} label="HttpOnly" value={data.cookie_http_only ? "Enabled" : "Disabled"} />
-              <Attr icon={Shield} label="SameSite" value={data.cookie_same_site} />
-              <Attr icon={data.revoke_sessions_on_password_change ? Check : X} label="Revoke on Password Change" value={data.revoke_sessions_on_password_change ? "Enabled" : "Disabled"} />
+              <Attr icon={data.cookie_secure ? Check : X} label={t("security.sessions.attrs.secure")} value={data.cookie_secure ? t("security.sessions.values.httpsOnly") : t("security.common.disabled")} />
+              <Attr icon={data.cookie_http_only ? Check : X} label={t("security.sessions.attrs.httpOnly")} value={data.cookie_http_only ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={Shield} label={t("security.sessions.attrs.sameSite")} value={data.cookie_same_site} />
+              <Attr icon={data.revoke_sessions_on_password_change ? Check : X} label={t("security.sessions.attrs.revokeOnPasswordChange")} value={data.revoke_sessions_on_password_change ? t("security.common.enabled") : t("security.common.disabled")} />
             </div>
           </CardContent>
         </Card>
@@ -108,8 +110,8 @@ export default function SessionViewPage({ standalone = true }: { standalone?: bo
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Sessions"
-          description="Token lifetimes, idle/absolute timeouts, concurrency, refresh rotation, and cookie flags."
+          title={t("security.sessions.title")}
+          description={t("security.sessions.description")}
         />
         {content}
       </div>

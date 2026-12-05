@@ -1,0 +1,24 @@
+{
+  "actions": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "tryAgain": "Try again",
+    "adding": "Adding…",
+    "assigning": "Assigning…",
+    "openActions": "Open actions",
+    "openMenu": "Open menu",
+    "close": "Close",
+    "delete": "Delete",
+    "remove": "Remove",
+    "back": "Back"
+  },
+  "labels": {
+    "default": "Default",
+    "system": "System"
+  },
+  "status": {
+    "loadingPage": "Loading page",
+    "splash": "{message}…",
+    "loadingDefault": "Loading"
+  }
+}

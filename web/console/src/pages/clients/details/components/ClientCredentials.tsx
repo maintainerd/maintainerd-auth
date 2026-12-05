@@ -1,9 +1,10 @@
 import { useState } from "react"
+import { Trans, useTranslation } from "react-i18next"
 import { Copy, KeyRound, RotateCcw, ShieldAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { InformationCard } from "@/components/card"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { ConfirmationDialog } from "@/components/dialog"
 import { useToast } from "@/hooks/useToast"
 import { CopyableCode } from "@/components/inputs"
@@ -18,6 +19,7 @@ interface ClientCredentialsProps {
 }
 
 export function ClientCredentials({ client }: ClientCredentialsProps) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const rotateSecretMutation = useRotateClientSecret()
   const [showRotateDialog, setShowRotateDialog] = useState(false)
@@ -35,7 +37,7 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
   // Rotating a system client's secret breaks the console or hosted login UI, which
   // are configured with the seeded value — the backend refuses it outright.
   const canRotate = shouldUseSecret && !client.is_system
-  const credentialModel = shouldUseSecret ? "Confidential client" : "Public client"
+  const credentialModel = shouldUseSecret ? t("clients.credentials.confidential") : t("clients.credentials.public")
 
   // ECO-002: one issuer serves every tenant, but each tenant logs in on its own
   // host. The tenant bootstrap knows that host; the env origin is the fallback.
@@ -46,9 +48,9 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
       ? `${identityUrl}/oauth/authorize?client_id=${encodeURIComponent(client.identifier)}`
       : null
 
-  const copy = async (value: string, label: string) => {
+  const copy = async (value: string, successMessage: string) => {
     await navigator.clipboard.writeText(value)
-    showSuccess(`${label} copied to clipboard`)
+    showSuccess(successMessage)
   }
 
   const rotateSecret = async () => {
@@ -59,7 +61,7 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
       })
       setRotatedSecret(result.client_secret)
       setPreviousSecretExpiresAt(result.previous_secret_expires_at ?? null)
-      showSuccess("Client secret rotated successfully")
+      showSuccess(t("clients.credentials.rotated"))
     } catch (error) {
       showError(error)
     }
@@ -68,14 +70,14 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
   return (
     <>
       <InformationCard
-        title="Client Credentials"
-        description="Secrets are never retrievable after creation. Rotate the secret to issue a new plaintext value."
+        title={t("clients.credentials.title")}
+        description={t("clients.credentials.description")}
         icon={KeyRound}
         action={
           canRotate ? (
             <Button size="sm" className="h-9 gap-2" onClick={() => setShowRotateDialog(true)}>
               <RotateCcw className="size-4" />
-              Rotate Secret
+              {t("clients.credentials.rotate")}
             </Button>
           ) : undefined
         }
@@ -84,22 +86,22 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
           {loginUrl && (
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted-foreground">
-                Login URL <span className="font-normal">(this tenant's authorization endpoint; use it, not the global discovery one, for this application)</span>
+                <Trans i18nKey="clients.credentials.loginUrlHeading" components={{ hint: <span className="font-normal" /> }} />
               </p>
-              <CopyableCode value={loginUrl} label="Login URL" variant="block" />
+              <CopyableCode value={loginUrl} label={t("clients.credentials.loginUrl")} variant="block" />
             </div>
           )}
           <div className="grid gap-4 md:grid-cols-2">
             {client.identifier && (
               <div className="space-y-1">
                 <p className="text-sm font-medium text-muted-foreground">
-                  Client ID <span className="font-normal">(use this in your application)</span>
+                  <Trans i18nKey="clients.credentials.clientIdHeading" components={{ hint: <span className="font-normal" /> }} />
                 </p>
-                <CopyableCode value={client.identifier} label="Client ID" variant="block" />
+                <CopyableCode value={client.identifier} label={t("clients.credentials.clientId")} variant="block" />
               </div>
             )}
             <div className="space-y-1">
-              <p className="text-sm font-medium text-muted-foreground">Client UUID</p>
+              <p className="text-sm font-medium text-muted-foreground">{t("clients.header.clientUuid")}</p>
               <div className="flex min-w-0 items-center gap-2">
                 <code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1.5 font-mono text-sm">
                   {client.client_id}
@@ -108,15 +110,15 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
                   variant="outline"
                   size="sm"
                   className="h-8 w-8 shrink-0 p-0"
-                  onClick={() => copy(client.client_id, "Client UUID")}
+                  onClick={() => copy(client.client_id, t("clients.credentials.clientUuidCopied"))}
                 >
-                  <span className="sr-only">Copy client UUID</span>
+                  <span className="sr-only">{t("clients.credentials.copyClientUuid")}</span>
                   <Copy className="size-4" />
                 </Button>
               </div>
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-medium text-muted-foreground">Credential Model</p>
+              <p className="text-sm font-medium text-muted-foreground">{t("clients.credentials.credentialModel")}</p>
               <p className="rounded bg-muted px-2 py-1.5 text-sm">{credentialModel}</p>
             </div>
           </div>
@@ -125,14 +127,14 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
             <Alert>
               <ShieldAlert className="size-4" />
               <AlertDescription>
-                The client secret is hashed at rest and cannot be viewed. Use rotation when you need a new secret, then store the returned value immediately.
+                {t("clients.credentials.secretHashed")}
               </AlertDescription>
             </Alert>
           ) : (
             <Alert>
               <ShieldAlert className="size-4" />
               <AlertDescription>
-                This public client type does not use a client secret. Configure PKCE-capable authorization flows for this application.
+                {t("clients.credentials.publicNoSecret")}
               </AlertDescription>
             </Alert>
           )}
@@ -141,14 +143,14 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
             <div className="space-y-2 rounded-md border border-warning/30 bg-warning-subtle p-4 text-warning-text">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-sm font-semibold">New Client Secret</p>
+                  <p className="text-sm font-semibold">{t("clients.credentials.newSecret")}</p>
                   {previousSecretExpiresAt && (
-                    <p className="text-xs">Previous secret expires {safeFormat(previousSecretExpiresAt, "PPpp")}.</p>
+                    <p className="text-xs">{t("clients.credentials.previousExpires", { date: formatDateTime(previousSecretExpiresAt, "dateTimeSeconds") })}</p>
                   )}
                 </div>
-                <Button variant="outline" size="sm" className="h-8 gap-2 bg-background" onClick={() => copy(rotatedSecret, "Client secret")}>
+                <Button variant="outline" size="sm" className="h-8 gap-2 bg-background" onClick={() => copy(rotatedSecret, t("clients.credentials.clientSecretCopied"))}>
                   <Copy className="size-4" />
-                  Copy
+                  {t("clients.credentials.copy")}
                 </Button>
               </div>
               <code className="block rounded-md bg-background px-3 py-2 font-mono text-sm break-all">
@@ -163,12 +165,12 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
         open={showRotateDialog}
         onOpenChange={setShowRotateDialog}
         onConfirm={rotateSecret}
-        title="Rotate Client Secret"
-        description="This will issue a new client secret. The current secret remains valid for 24 hours, then expires."
-        confirmText="Rotate Secret"
+        title={t("clients.credentials.rotateDialog.title")}
+        description={t("clients.credentials.rotateDialog.description")}
+        confirmText={t("clients.credentials.rotate")}
         isLoading={rotateSecretMutation.isPending}
         showWarning
-        warningMessage="The new secret is shown only once. Store it before leaving this page."
+        warningMessage={t("clients.credentials.rotateDialog.warning")}
       />
     </>
   )

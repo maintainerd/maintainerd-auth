@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import type { LucideIcon } from "lucide-react"
 import { MoreHorizontal, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -51,6 +52,7 @@ export function RowActions({
    */
   variant?: "row" | "header"
 }) {
+  const { t } = useTranslation()
   const [activeConfirm, setActiveConfirm] = useState<RowActionItem | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -75,12 +77,12 @@ export function RowActions({
         <DropdownMenuTrigger asChild>
           {variant === "header" ? (
             <Button data-md-action-button variant="outline" size="sm" className="h-9 gap-1.5">
-              Actions
+              {t("components.rowActions.actions")}
               <ChevronDown className="size-4 opacity-70" />
             </Button>
           ) : (
             <Button data-md-icon-action-button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
+              <span className="sr-only">{t("common.actions.openMenu")}</span>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           )}

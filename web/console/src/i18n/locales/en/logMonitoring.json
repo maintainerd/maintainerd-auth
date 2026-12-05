@@ -1,0 +1,43 @@
+{
+  "page": {
+    "title": "Sign-in Logs",
+    "description": "Monitor authentication, authorization, and security events across your tenant. Filter by category, severity, result, or search by event type and IP."
+  },
+  "list": {
+    "searchPlaceholder": "Search events by type or IP…",
+    "filters": {
+      "category": "Category",
+      "severity": "Severity",
+      "result": "Result"
+    },
+    "emptyTitle": "No auth events yet",
+    "emptyDescription": "Authentication and authorization events will appear here as users interact with the system.",
+    "export": "Export"
+  },
+  "columns": {
+    "event": "Event",
+    "severity": "Severity",
+    "result": "Result",
+    "ipAddress": "IP Address",
+    "timestamp": "Timestamp"
+  },
+  "details": {
+    "category": "Category",
+    "severity": "Severity",
+    "result": "Result",
+    "ipAddress": "IP Address",
+    "timestamp": "Timestamp",
+    "backLabel": "Back to Monitoring",
+    "notFoundTitle": "Event not found",
+    "notFoundDescription": "The auth event you're looking for doesn't exist or may have been removed.",
+    "card": {
+      "title": "Event Details",
+      "description": "Full information about this authentication event."
+    },
+    "eventId": "Event ID",
+    "errorReason": "Error reason",
+    "userAgent": "User agent",
+    "traceId": "Trace ID",
+    "metadata": "Metadata"
+  }
+}

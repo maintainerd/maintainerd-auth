@@ -1,0 +1,175 @@
+{
+  "actions": {
+    "viewDetails": "View Details",
+    "edit": "Edit Role",
+    "activate": "Activate Role",
+    "deactivate": "Deactivate Role",
+    "delete": "Delete Role"
+  },
+  "toasts": {
+    "statusUpdated": "Role status updated to {status}",
+    "deleted": "Role deleted successfully",
+    "created": "Role created successfully",
+    "updated": "Role updated successfully"
+  },
+  "activateDialog": {
+    "title": "Activate Role",
+    "description": "Are you sure you want to activate this role?",
+    "descriptionAgain": "Are you sure you want to activate this role? It can be assigned to users again.",
+    "confirm": "Activate"
+  },
+  "deactivateDialog": {
+    "title": "Deactivate Role",
+    "description": "Are you sure you want to deactivate this role? It can no longer be assigned to users.",
+    "confirm": "Deactivate"
+  },
+  "deleteDialog": {
+    "title": "Delete Role",
+    "description": "This action cannot be undone. This will permanently delete the role and all associated data."
+  },
+  "columns": {
+    "role": "Role",
+    "default": "Default",
+    "status": "Status",
+    "created": "Created"
+  },
+  "listing": {
+    "filters": { "status": "Status" },
+    "searchPlaceholder": "Search roles by name or description…",
+    "createLabel": "New Role",
+    "emptyTitle": "No roles yet",
+    "emptyDescription": "Add your first role to define permission groups and control what users can access."
+  },
+  "details": {
+    "backLabel": "Back to Roles",
+    "backToRoleDetails": "Back to Role Details",
+    "notFoundTitle": "Role not found",
+    "notFoundDescription": "The role you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "permissions": "Permissions",
+      "users": "Users",
+      "policies": "Policies"
+    }
+  },
+  "header": {
+    "type": "Type",
+    "systemRole": "System Role",
+    "customRole": "Custom Role",
+    "default": "Default",
+    "defaultValue": "Default role assigned to new users",
+    "created": "Created",
+    "lastUpdated": "Last updated",
+    "edit": "Edit"
+  },
+  "addPermissionsDialog": {
+    "title": "Add Permissions to Role",
+    "description": "Select an API and choose which permissions to grant to this role.",
+    "selectApiLabel": "Select API",
+    "selectApiPlaceholder": "Select an API",
+    "searchApis": "Search APIs…",
+    "loadingApis": "Loading APIs…",
+    "noApis": "No APIs found.",
+    "moreApis": "Showing the first {shown} of {total} APIs. Refine your search to narrow the list.",
+    "selectRequired": "Please select at least one permission",
+    "added": "{count, plural, one {# permission added successfully} other {# permissions added successfully}}",
+    "submit": "Add Permissions",
+    "selectPermissions": "Select Permissions",
+    "selectAll": "Select all",
+    "searchPermissions": "Search permissions…",
+    "loadingPermissions": "Loading permissions…",
+    "noMatches": "No permissions found matching your search",
+    "allAdded": "All permissions for this API have already been added to the role",
+    "morePermissions": "Showing the first {shown} of {total} permissions. Refine your search to narrow the list.",
+    "selected": "{count, plural, one {# permission selected} other {# permissions selected}}"
+  },
+  "assignUsersDialog": {
+    "title": "Assign Users to Role",
+    "description": "Select users to assign this role to. Users already assigned are not shown.",
+    "selectUsers": "Select Users",
+    "selectAll": "Select All",
+    "deselectAll": "Deselect All",
+    "searchPlaceholder": "Search users…",
+    "loading": "Loading users…",
+    "noMatches": "No users found matching your search",
+    "allAssigned": "All users are already assigned to this role",
+    "selectRequired": "Please select at least one user",
+    "assigned": "{count, plural, one {# user assigned to role} other {# users assigned to role}}",
+    "selected": "{count, plural, one {# user selected} other {# users selected}}",
+    "assign": "Assign"
+  },
+  "permissionsTab": {
+    "title": "Permissions",
+    "description": "Permissions assigned to this role",
+    "add": "Add Permission",
+    "loadFailed": "Failed to load permissions",
+    "emptyTitle": "No permissions",
+    "emptyDescription": "This role has no permissions assigned yet. Add some to control what users with this role can access.",
+    "remove": "Remove Permission",
+    "removeDescription": "This will permanently remove the permission \"{name}\" from this role.",
+    "removed": "Permission removed from role successfully",
+    "api": "API: {name}",
+    "created": "Created {date}"
+  },
+  "policiesTab": {
+    "title": "Policies",
+    "description": "Every active user holding this role is a principal of these policies.",
+    "systemNote": "System roles are managed by the platform; their policies cannot be changed.",
+    "attach": "Attach policy",
+    "loadFailedTitle": "Couldn't load the policies",
+    "loadFailedDescription": "Try again in a moment.",
+    "emptyTitle": "No policies",
+    "emptyDescription": "No policy is attached to this role.",
+    "detach": "Detach",
+    "attached": "Policy attached",
+    "detached": "Policy detached",
+    "attachDialogTitle": "Attach a policy",
+    "attachDialogDescription": "Its statements then apply to every active user holding this role.",
+    "policyLabel": "Policy",
+    "policyPlaceholder": "Select a policy",
+    "attachConfirm": "Attach",
+    "detachDialogTitle": "Detach policy",
+    "detachDialogDescription": "Users holding this role stop being principals of \"{name}\"."
+  },
+  "usersTab": {
+    "title": "Users",
+    "description": "Users assigned to this role",
+    "add": "Add Users",
+    "loadFailed": "Failed to load users",
+    "emptyTitle": "No users",
+    "emptyDescription": "No users are currently assigned to this role.",
+    "remove": "Remove from Role",
+    "removeDescription": "Remove {name} from this role? They will lose all permissions granted by it.",
+    "removed": "Removed {name} from role"
+  },
+  "form": {
+    "backLabel": "Back to Roles",
+    "createTitle": "Create Role",
+    "editTitle": "Edit {name}",
+    "roleFallback": "Role",
+    "editRole": "Edit Role",
+    "createDescription": "Create a new role to manage user permissions and access control",
+    "editDescription": "Update role settings and configuration",
+    "submitCreate": "Create Role",
+    "submitUpdate": "Update Role",
+    "notFoundTitle": "Role not found",
+    "notFoundDescription": "The role you're looking for doesn't exist or may have been removed.",
+    "systemWarning": "This is a system role. Some settings may be restricted to prevent system instability.",
+    "basicInfo": "Basic Information",
+    "basicInfoDescription": "The role name, status, and description.",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g., admin, developer, viewer",
+    "nameDescription": "Unique identifier for the role (lowercase, numbers, hyphens, and colons only)",
+    "statusLabel": "Status",
+    "statusPlaceholder": "Select status",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Describe the role's purpose and permissions"
+  },
+  "discardDialog": {
+    "title": "Discard changes?",
+    "description": "You have unsaved changes. If you leave now, they will be lost.",
+    "confirm": "Discard changes",
+    "cancel": "Keep editing"
+  }
+}

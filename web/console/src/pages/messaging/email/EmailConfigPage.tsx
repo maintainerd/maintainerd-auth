@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller, type Resolver, type SubmitHandler } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
@@ -21,43 +22,46 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import type { EmailConfigUpdate } from "@/services/api/notifier"
 import { useEmailConfig, useUpdateEmailConfig } from "@/hooks/useNotifier"
+import { lazyT } from "@/i18n"
 
 // maintainerd delivers email over SMTP only. Every provider (Amazon SES, Mailgun,
 // SendGrid, Postmark, Gmail, …) is reached through its SMTP relay, so a single
 // SMTP form covers them all.
-const ENCRYPTION_OPTIONS: SelectOption[] = [
-  { value: "tls", label: "TLS" },
-  { value: "ssl", label: "SSL" },
-  { value: "none", label: "None" },
-]
+const ENCRYPTION_OPTIONS = [
+  { value: "tls", labelKey: "messaging.emailConfig.encryptionTls" },
+  { value: "ssl", labelKey: "messaging.emailConfig.encryptionSsl" },
+  { value: "none", labelKey: "messaging.emailConfig.encryptionNone" },
+] as const
 
-const optionalUrl = (label: string) =>
-  yup
-    .string()
-    .trim()
-    .max(2048, `${label} must not exceed 2048 characters`)
-    .matches(/^https?:\/\//, {
-      excludeEmptyString: true,
-      message: `${label} must start with http:// or https://`,
-    })
-    .default("")
+// Sample addresses shown as placeholders: values, not copy.
+const SAMPLE_FROM_ADDRESS = "noreply@example.com"
+const SAMPLE_REPLY_TO = "support@example.com"
 
 const schema = yup.object({
   host: yup.string(),
-  port: yup.number().transform((v) => (isNaN(v) ? undefined : v)).min(1, "Port must be between 1 and 65535").max(65535, "Port must be between 1 and 65535"),
+  port: yup.number().transform((v) => (isNaN(v) ? undefined : v)).min(1, lazyT("messaging.emailConfig.validation.portRange")).max(65535, lazyT("messaging.emailConfig.validation.portRange")),
   username: yup.string(),
   password: yup.string(),
-  from_address: yup.string().email("Enter a valid email address").required("From address is required"),
+  from_address: yup.string().email(lazyT("messaging.emailConfig.validation.email")).required(lazyT("messaging.emailConfig.validation.fromAddressRequired")),
   from_name: yup.string(),
-  reply_to: yup.string().email("Enter a valid email address"),
+  reply_to: yup.string().email(lazyT("messaging.emailConfig.validation.email")),
   encryption: yup.string(),
-  logo_url: optionalUrl("Logo URL"),
+  logo_url: yup
+    .string()
+    .trim()
+    .max(2048, lazyT("messaging.emailConfig.validation.logoUrlMax", { max: 2048 }))
+    .matches(/^https?:\/\//, {
+      excludeEmptyString: true,
+      message: lazyT("messaging.emailConfig.validation.logoUrlProtocol"),
+    })
+    .default(""),
   test_mode: yup.boolean(),
 })
 
 type FormData = yup.InferType<typeof schema>
 
 export default function EmailConfigPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const backTo = `/messaging?tab=email`
@@ -93,6 +97,8 @@ export default function EmailConfigPage() {
     })
   }, [data, reset])
 
+  const encryptionOptions: SelectOption[] = ENCRYPTION_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))
+
   const isConfigured = Boolean(data?.provider && data?.from_address)
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
@@ -115,7 +121,7 @@ export default function EmailConfigPage() {
     }
     try {
       await mutation.mutateAsync(payload)
-      showSuccess("Email delivery settings saved")
+      showSuccess(t("messaging.emailConfig.saved"))
       navigate(backTo)
     } catch (e) {
       showError(e)
@@ -123,8 +129,8 @@ export default function EmailConfigPage() {
   }
 
   const secretDescription = isConfigured
-    ? "Leave blank to keep the stored value, or enter a new value to replace it."
-    : "Stored encrypted at rest and never shown again after saving."
+    ? t("messaging.shared.secretKeep")
+    : t("messaging.shared.secretNew")
 
   const isBusy = isSubmitting || mutation.isPending
 
@@ -132,7 +138,7 @@ export default function EmailConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} backLabel="Back to Email Delivery" onBack={() => guard(() => navigate(backTo))} title="Configure Email Delivery" description="Connect an SMTP relay to send platform emails." />
+          <FormPageHeader backUrl={backTo} backLabel={t("messaging.emailConfig.back")} onBack={() => guard(() => navigate(backTo))} title={t("messaging.emailConfig.title")} description={t("messaging.emailConfig.shortDescription")} />
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
@@ -152,10 +158,10 @@ export default function EmailConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} backLabel="Back to Email Delivery" onBack={() => guard(() => navigate(backTo))} title="Configure Email Delivery" description="Connect an SMTP relay to send platform emails." />
+          <FormPageHeader backUrl={backTo} backLabel={t("messaging.emailConfig.back")} onBack={() => guard(() => navigate(backTo))} title={t("messaging.emailConfig.title")} description={t("messaging.emailConfig.shortDescription")} />
           <Card>
             <CardContent className="py-12 text-center text-sm text-destructive">
-              Failed to load email configuration. {(error as Error)?.message || ""}
+              {t("messaging.emailConfig.loadError", { message: (error as Error)?.message || "" })}
             </CardContent>
           </Card>
         </div>
@@ -168,33 +174,31 @@ export default function EmailConfigPage() {
       <div className="flex flex-col gap-6">
         <FormPageHeader
           backUrl={backTo}
-          backLabel="Back to Email Delivery"
+          backLabel={t("messaging.emailConfig.back")}
           onBack={() => guard(() => navigate(backTo))}
-          title="Configure Email Delivery"
-          description="Connect an SMTP relay so the platform can send verification, security, and notification emails."
+          title={t("messaging.emailConfig.title")}
+          description={t("messaging.emailConfig.description")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">SMTP Connection</CardTitle>
+              <CardTitle className="text-base">{t("messaging.emailConfig.smtpTitle")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Enter your SMTP relay's connection details. Any provider — Amazon SES, Mailgun,
-                SendGrid, Postmark, or Gmail — works through its SMTP endpoint (use its SMTP
-                credentials, not an API key).
+                {t("messaging.emailConfig.smtpDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-3">
-                <FormInputField label="Host" placeholder="smtp.example.com" disabled={isBusy} error={errors.host?.message} {...register("host")} />
-                <FormInputField label="Port" type="number" placeholder="587" disabled={isBusy} error={errors.port?.message} {...register("port")} />
+                <FormInputField label={t("messaging.emailConfig.host")} placeholder="smtp.example.com" disabled={isBusy} error={errors.host?.message} {...register("host")} />
+                <FormInputField label={t("messaging.emailConfig.port")} type="number" placeholder="587" disabled={isBusy} error={errors.port?.message} {...register("port")} />
                 <Controller
                   name="encryption"
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      label="Encryption"
-                      options={ENCRYPTION_OPTIONS}
+                      label={t("messaging.emailConfig.encryption")}
+                      options={encryptionOptions}
                       value={field.value || ""}
                       onValueChange={field.onChange}
                       disabled={isBusy}
@@ -206,15 +210,15 @@ export default function EmailConfigPage() {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Username"
-                  placeholder="Username"
+                  label={t("messaging.emailConfig.username")}
+                  placeholder={t("messaging.emailConfig.username")}
                   disabled={isBusy}
                   error={errors.username?.message}
                   {...register("username")}
                 />
                 <FormPasswordField
-                  label="Password"
-                  placeholder={isConfigured ? "••••••••  (unchanged)" : "Enter password"}
+                  label={t("messaging.emailConfig.password")}
+                  placeholder={isConfigured ? t("messaging.shared.secretUnchanged") : t("messaging.emailConfig.passwordPlaceholder")}
                   description={secretDescription}
                   disabled={isBusy}
                   error={errors.password?.message}
@@ -226,17 +230,17 @@ export default function EmailConfigPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Sender Identity</CardTitle>
+              <CardTitle className="text-base">{t("messaging.emailConfig.senderTitle")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                How recipients see messages from your platform.
+                {t("messaging.emailConfig.senderDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
-                <FormEmailField label="From Address" placeholder="noreply@example.com" disabled={isBusy} error={errors.from_address?.message} required {...register("from_address")} />
-                <FormInputField label="From Name" placeholder="Your App" disabled={isBusy} error={errors.from_name?.message} {...register("from_name")} />
-                <FormEmailField label="Reply-To" placeholder="support@example.com" disabled={isBusy} error={errors.reply_to?.message} {...register("reply_to")} />
-                <FormUrlField label="Logo URL" placeholder="https://example.com/logo.png" disabled={isBusy} error={errors.logo_url?.message} {...register("logo_url")} />
+                <FormEmailField label={t("messaging.emailConfig.fromAddress")} placeholder={SAMPLE_FROM_ADDRESS} disabled={isBusy} error={errors.from_address?.message} required {...register("from_address")} />
+                <FormInputField label={t("messaging.emailConfig.fromName")} placeholder={t("messaging.emailConfig.fromNamePlaceholder")} disabled={isBusy} error={errors.from_name?.message} {...register("from_name")} />
+                <FormEmailField label={t("messaging.emailConfig.replyTo")} placeholder={SAMPLE_REPLY_TO} disabled={isBusy} error={errors.reply_to?.message} {...register("reply_to")} />
+                <FormUrlField label={t("messaging.emailConfig.logoUrl")} placeholder="https://example.com/logo.png" disabled={isBusy} error={errors.logo_url?.message} {...register("logo_url")} />
               </div>
 
               <Controller
@@ -244,8 +248,8 @@ export default function EmailConfigPage() {
                 control={control}
                 render={({ field }) => (
                   <FormSwitchSubContainer
-                    label="Test mode"
-                    description="Keep the provider in test mode while you verify the setup. Turn off to deliver to real recipients."
+                    label={t("messaging.shared.testMode")}
+                    description={t("messaging.shared.testModeDescription")}
                     checked={field.value}
                     onCheckedChange={field.onChange}
                     disabled={isBusy}
@@ -257,9 +261,9 @@ export default function EmailConfigPage() {
 
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
-            <FormSubmitButton isSubmitting={isBusy} submitText="Save Changes" disabled={!isDirty} />
+            <FormSubmitButton isSubmitting={isBusy} submitText={t("messaging.shared.saveChanges")} disabled={!isDirty} />
           </div>
         </form>
 
@@ -267,10 +271,10 @@ export default function EmailConfigPage() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("messaging.shared.discard.title")}
+          description={t("messaging.shared.discard.description")}
+          confirmText={t("messaging.shared.discard.confirm")}
+          cancelText={t("messaging.shared.discard.cancel")}
           variant="destructive"
         />
       </div>

@@ -1,12 +1,14 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Card } from "@/components/ui/card"
+import { EMPTY_VALUE } from "@/lib/format"
 import { StatusBadge } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
 import { BrandingActions } from "./BrandingActions"
 import { tokensFromMetadata, isHex } from "../themeTokens"
 import type { Branding } from "@/services/api/branding/types"
 import { authUiTemplateIdFromMetadata, getAuthUiTemplate } from "@/lib/branding/authUiTemplates"
-import { BRANDING_THEMES_BACK_STATE } from "../brandingNavigation"
+import { brandingThemesBackState } from "../brandingNavigation"
 
 // The swatches shown in the card's preview band — a representative slice of the
 // theme's palette.
@@ -20,12 +22,13 @@ const PREVIEW_KEYS = [
 ] as const
 
 export function BrandingCard({ branding }: { branding: Branding }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   const tokens = tokensFromMetadata(branding.metadata)
   const uiTemplate = getAuthUiTemplate(authUiTemplateIdFromMetadata(branding.metadata, branding.layout))
   const palette = PREVIEW_KEYS.map((k) => tokens[k]).filter(isHex)
-  const open = () => navigate(`/branding/templates/${branding.branding_id}`, { state: BRANDING_THEMES_BACK_STATE })
+  const open = () => navigate(`/branding/templates/${branding.branding_id}`, { state: brandingThemesBackState() })
 
   return (
     <Card
@@ -54,10 +57,10 @@ export function BrandingCard({ branding }: { branding: Branding }) {
       <div className="flex items-start justify-between gap-3 p-4">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
-            <span className="truncate font-medium">{branding.name || "Untitled"}</span>
+            <span className="truncate font-medium">{branding.name || t("branding.themes.card.untitled")}</span>
             <SystemBadge isSystem={branding.is_system} />
           </div>
-          <p className="truncate text-sm text-muted-foreground">{branding.company_name || "—"}</p>
+          <p className="truncate text-sm text-muted-foreground">{branding.company_name || EMPTY_VALUE}</p>
           <p className="truncate text-xs text-muted-foreground">{uiTemplate.label}</p>
           <div className="pt-1">
             <StatusBadge status={branding.is_active ? "active" : "inactive"} />

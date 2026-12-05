@@ -1,4 +1,5 @@
 import { AlertCircle } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -28,6 +29,7 @@ export function ClientCredentialsPanel({
   onBack: () => void
   onDone: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <DetailsContainer>
       <div className="flex flex-col gap-6">
@@ -35,32 +37,31 @@ export function ClientCredentialsPanel({
           backUrl={backTo}
           backLabel={backLabel}
           onBack={onBack}
-          title="Client created"
-          description="Store these credentials now — the secret cannot be retrieved again."
+          title={t("clients.credentialsPanel.title")}
+          description={t("clients.credentialsPanel.description")}
         />
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Client credentials</CardTitle>
+            <CardTitle className="text-base">{t("clients.credentialsPanel.cardTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
             <Alert variant="destructive">
               <AlertCircle className="size-4" />
               <AlertDescription>
-                This is the only time the client secret is shown. If you lose it you must rotate
-                the secret, which invalidates the old one.
+                {t("clients.credentialsPanel.onlyOnce")}
               </AlertDescription>
             </Alert>
 
             <div className="space-y-1">
-              <Label>Client ID</Label>
-              <CopyableCode value={credentials.oauth_client_id} label="Client ID" variant="block" />
+              <Label>{t("clients.credentials.clientId")}</Label>
+              <CopyableCode value={credentials.oauth_client_id} label={t("clients.credentials.clientId")} variant="block" />
             </div>
             <div className="space-y-1">
-              <Label>Client secret</Label>
+              <Label>{t("clients.credentialsPanel.clientSecret")}</Label>
               <CopyableCode
                 value={credentials.client_secret}
-                label="Client secret"
+                label={t("clients.credentialsPanel.clientSecret")}
                 variant="block"
               />
             </div>
@@ -69,8 +70,7 @@ export function ClientCredentialsPanel({
               <Alert variant="destructive" role="alert">
                 <AlertCircle className="size-4" />
                 <AlertDescription>
-                  The client was created, but its URIs were not saved: {uriSaveError}. Edit the
-                  client to add them.
+                  {t("clients.credentialsPanel.uriSaveError", { error: uriSaveError })}
                 </AlertDescription>
               </Alert>
             )}
@@ -80,7 +80,7 @@ export function ClientCredentialsPanel({
                 type="button"
                 onClick={onDone}
               >
-                I have stored these credentials
+                {t("clients.credentialsPanel.done")}
               </Button>
             </div>
           </CardContent>

@@ -33,7 +33,7 @@ export async function fetchServices(params?: ServiceQueryParams): Promise<Servic
   const endpoint = `${API_ENDPOINTS.SERVICE}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<ServiceListResponse>>(endpoint)
 
-  return unwrap(response, 'fetch services')
+  return unwrap(response, 'components.services.failed.fetchServices')
 }
 
 /**
@@ -43,7 +43,7 @@ export async function fetchServiceById(serviceId: string): Promise<ServiceRespon
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
   const response = await get<ApiResponse<ServiceResponse>>(endpoint)
 
-  return unwrap(response, 'fetch service')
+  return unwrap(response, 'components.services.failed.fetchService')
 }
 
 /**
@@ -53,7 +53,7 @@ export async function createService(data: CreateServiceRequest): Promise<Service
   const endpoint = API_ENDPOINTS.SERVICE
   const response = await post<ApiResponse<ServiceResponse>>(endpoint, data)
 
-  return unwrap(response, 'create service')
+  return unwrap(response, 'components.services.failed.createService')
 }
 
 /**
@@ -63,7 +63,7 @@ export async function updateService(serviceId: string, data: UpdateServiceReques
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
   const response = await put<ApiResponse<ServiceResponse>>(endpoint, data)
 
-  return unwrap(response, 'update service')
+  return unwrap(response, 'components.services.failed.updateService')
 }
 
 /**
@@ -73,7 +73,7 @@ export async function deleteService(serviceId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'delete service')
+  assertSuccess(response, 'components.services.failed.deleteService')
 }
 
 /**
@@ -83,7 +83,7 @@ export async function updateServiceStatus(serviceId: string, data: UpdateService
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}/status`
   const response = await put<ApiResponse<ServiceResponse>>(endpoint, data)
 
-  return unwrap(response, 'update service status')
+  return unwrap(response, 'components.services.failed.updateServiceStatus')
 }
 
 /**
@@ -93,7 +93,7 @@ export async function assignPolicyToService(serviceId: string, policyId: string)
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}/policies/${policyId}`
   const response = await post<ApiResponse>(endpoint)
 
-  assertSuccess(response, 'assign policy to service')
+  assertSuccess(response, 'components.services.failed.assignPolicyToService')
 }
 
 /**
@@ -103,5 +103,5 @@ export async function removePolicyFromService(serviceId: string, policyId: strin
   const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}/policies/${policyId}`
   const response = await deleteRequest<ApiResponse>(endpoint)
 
-  assertSuccess(response, 'remove policy from service')
+  assertSuccess(response, 'components.services.failed.removePolicyFromService')
 }

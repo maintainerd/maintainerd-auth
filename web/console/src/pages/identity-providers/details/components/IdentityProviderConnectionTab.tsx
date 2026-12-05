@@ -5,6 +5,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { getProviderConnectionSchema, PROVIDER_LABELS } from "@/components/provider-config"
 import type { IdentityProviderDetail } from "@/services/api/identity-providers/types"
 import { SamlServiceProviderCard } from "./SamlServiceProviderCard"
+import { useTranslation } from "react-i18next"
+import i18n from "@/i18n"
+import { EMPTY_VALUE } from "@/lib/format"
 
 interface IdentityProviderConnectionTabProps {
   provider: IdentityProviderDetail
@@ -24,7 +27,9 @@ function connectionValue(provider: IdentityProviderDetail, key: string): unknown
     case "provider_client_id":
       return provider.provider_client_id
     case "allow_jit_provisioning":
-      return provider.allow_jit_provisioning ? "Enabled" : "Off"
+      return provider.allow_jit_provisioning
+        ? i18n.t("identityProviders.connection.jitEnabled")
+        : i18n.t("identityProviders.connection.jitOff")
     case "email_domains":
       return provider.email_domains
     default:
@@ -48,6 +53,7 @@ function isSamlProvider(provider: IdentityProviderDetail): boolean {
  * upstream IdP needs from Maintainerd to complete the connection.
  */
 export function IdentityProviderConnectionTab({ provider }: IdentityProviderConnectionTabProps) {
+  const { t } = useTranslation()
   const isSaml = isSamlProvider(provider)
   const connectionSchema = provider.is_system || provider.provider_type === "system"
     ? undefined
@@ -57,13 +63,13 @@ export function IdentityProviderConnectionTab({ provider }: IdentityProviderConn
   return (
     <div className="space-y-6">
       <InformationCard
-        title="Connection"
+        title={t("identityProviders.connection.title")}
         description={
           connectionSchema
-            ? `${providerLabel} broker connection fields stored on the provider record.`
+            ? t("identityProviders.connection.brokerDescription", { provider: providerLabel })
             : isSaml
-              ? `${providerLabel} federates over signed assertions rather than an OIDC broker connection.`
-              : "Built-in Maintainerd authentication does not use an upstream provider connection."
+              ? t("identityProviders.connection.samlDescription", { provider: providerLabel })
+              : t("identityProviders.connection.builtInDescription")
         }
         icon={KeyRound}
       >
@@ -71,20 +77,19 @@ export function IdentityProviderConnectionTab({ provider }: IdentityProviderConn
           {connectionSchema && provider.callback_url && (
             <div className="space-y-2">
               <div className="space-y-0.5">
-                <h4 className="text-sm font-semibold">Redirect / Callback URL</h4>
+                <h4 className="text-sm font-semibold">{t("identityProviders.connection.callbackTitle")}</h4>
                 <p className="text-sm text-muted-foreground">
-                  Register this exact URL as an allowed callback (redirect) URL in {providerLabel}.
-                  After a user authenticates there, the brokered sign-in returns them here.
+                  {t("identityProviders.connection.callbackDescription", { provider: providerLabel })}
                 </p>
               </div>
-              <CopyableCode value={provider.callback_url} label="callback URL" variant="block" />
+              <CopyableCode value={provider.callback_url} label={t("identityProviders.connection.callbackCopyLabel")} variant="block" />
             </div>
           )}
 
           {connectionSchema && (
             <div className="space-y-4">
               <div className="space-y-0.5">
-                <h4 className="text-sm font-semibold">Broker Connection</h4>
+                <h4 className="text-sm font-semibold">{t("identityProviders.connection.brokerTitle")}</h4>
                 <p className="text-sm text-muted-foreground">{connectionSchema.summary}</p>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -101,7 +106,7 @@ export function IdentityProviderConnectionTab({ provider }: IdentityProviderConn
                             {value}
                           </p>
                         ) : (
-                          <p className="text-sm text-muted-foreground">—</p>
+                          <p className="text-sm text-muted-foreground">{EMPTY_VALUE}</p>
                         )}
                       </div>
                     )
@@ -118,8 +123,7 @@ export function IdentityProviderConnectionTab({ provider }: IdentityProviderConn
             <Alert>
               <Info className="h-4 w-4" />
               <AlertDescription>
-                The IdP side of this connection — SSO URL, IdP entity ID and signing certificate —
-                is on the Configuration tab. The values your IdP needs from Maintainerd are below.
+                {t("identityProviders.connection.samlNote")}
               </AlertDescription>
             </Alert>
           )}
@@ -128,8 +132,7 @@ export function IdentityProviderConnectionTab({ provider }: IdentityProviderConn
             <Alert>
               <Info className="h-4 w-4" />
               <AlertDescription>
-                This system provider is managed by Maintainerd and has no issuer, upstream client ID,
-                client secret, or email-domain routing.
+                {t("identityProviders.connection.systemNote")}
               </AlertDescription>
             </Alert>
           )}

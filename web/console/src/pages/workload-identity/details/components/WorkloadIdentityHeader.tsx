@@ -1,10 +1,11 @@
+import { formatRelative } from "@/lib/format"
 import { useNavigate } from "react-router-dom"
 import { Edit, Network, CalendarDays, Building2, Fingerprint } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { WorkloadIdentityActions } from "../../components/WorkloadIdentityActions"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"
+import { useTranslation } from "react-i18next"
 
 interface WorkloadIdentityHeaderProps {
   federation: WorkloadIdentityFederation
@@ -25,14 +26,15 @@ export function WorkloadIdentityHeader({
   federationId,
 }: WorkloadIdentityHeaderProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
 
   const attributes: DetailAttribute[] = [
-    { icon: Building2, label: "Issuer", value: issuerHost(federation.issuer_url) },
-    { icon: Fingerprint, label: "Subject claim", value: federation.subject_claim || "sub" },
+    { icon: Building2, label: t("workloadIdentity.trust.issuer"), value: issuerHost(federation.issuer_url) },
+    { icon: Fingerprint, label: t("workloadIdentity.trust.subjectClaim"), value: federation.subject_claim || "sub" },
     {
       icon: CalendarDays,
-      label: "Created",
-      value: formatDistanceToNow(new Date(federation.created_at), { addSuffix: true }),
+      label: t("workloadIdentity.columns.created"),
+      value: formatRelative(new Date(federation.created_at)),
     },
   ]
 
@@ -55,7 +57,7 @@ export function WorkloadIdentityHeader({
             onClick={() => navigate(`/workload-identity/${federationId}/edit`)}
           >
             <Edit className="mr-2 size-4" />
-            Edit
+            {t("workloadIdentity.header.edit")}
           </Button>
           <WorkloadIdentityActions federation={federation} />
         </div>

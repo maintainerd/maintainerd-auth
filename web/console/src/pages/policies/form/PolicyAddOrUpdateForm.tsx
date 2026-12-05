@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller, useFieldArray } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle, ArrowLeft, Plus } from "lucide-react"
@@ -25,22 +26,21 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { StatementField } from "./components"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
-// Status options for the select field
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-]
 
 // Backend snake_case field keys → form field names, for routing structured
 // server validation errors onto the offending inputs.
-const BACKEND_FIELD_MAP: Record<string, keyof PolicyFormData> = {
-  name: "name",
-  description: "description",
-  version: "version",
-  status: "status",
-}
+const BACKEND_FIELDS = ["name", "description", "version", "status"] as const satisfies readonly (keyof PolicyFormData)[]
+const BACKEND_FIELD_MAP: Record<string, keyof PolicyFormData> = Object.fromEntries(
+  BACKEND_FIELDS.map((field) => [field, field]),
+)
 
 export default function PolicyAddOrUpdateForm() {
+  const { t } = useTranslation()
+  // Status options for the select field
+  const statusOptions: SelectOption[] = [
+    { value: "active", label: t("policies.form.statusActive") },
+    { value: "inactive", label: t("policies.form.statusInactive") },
+  ]
   const { policyId } = useParams<{ policyId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -52,7 +52,7 @@ export default function PolicyAddOrUpdateForm() {
   // Honour where the user came from so back/cancel/save return there.
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/policies`
-  const backLabel = navState?.backLabel ?? (backTo === `/policies` ? "Back to Policies" : "Back")
+  const backLabel = navState?.backLabel ?? (backTo === `/policies` ? t("policies.form.backLabel") : t("common.actions.back"))
 
   // Fetch existing policy if editing
   const { data: policyData, isLoading: isFetchingPolicy } = usePolicy(policyId || '')
@@ -141,7 +141,7 @@ export default function PolicyAddOrUpdateForm() {
 
       if (isCreating) {
         await createPolicyMutation.mutateAsync(requestData)
-        showSuccess("Policy created successfully")
+        showSuccess(t("policies.toasts.created"))
       } else {
         await updatePolicyMutation.mutateAsync({
           policyId: policyId!,
@@ -150,7 +150,7 @@ export default function PolicyAddOrUpdateForm() {
             change_reason: changeReason.trim() || undefined,
           },
         })
-        showSuccess("Policy updated successfully")
+        showSuccess(t("policies.toasts.updated"))
       }
 
       navigate(backTo)
@@ -169,8 +169,8 @@ export default function PolicyAddOrUpdateForm() {
     }
   }
 
-  const pageTitle = isCreating ? "Create Policy" : `Edit ${existingPolicy?.name || "Policy"}`
-  const submitButtonText = isCreating ? "Create Policy" : "Update Policy"
+  const pageTitle = isCreating ? t("policies.form.createTitle") : t("policies.form.editTitle", { name: existingPolicy?.name || t("policies.form.policyFallback") })
+  const submitButtonText = isCreating ? t("policies.form.submitCreate") : t("policies.form.submitUpdate")
 
   // Show loading state while fetching policy data
   if (isEditing && isFetchingPolicy) {
@@ -180,8 +180,8 @@ export default function PolicyAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Policy"
-            description="Update policy settings and configuration"
+            title={t("policies.form.editPolicy")}
+            description={t("policies.form.editDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -208,10 +208,10 @@ export default function PolicyAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Policy"
-            description="Update policy settings and configuration"
+            title={t("policies.form.editPolicy")}
+            description={t("policies.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Policy not found" description="The policy you're looking for doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("policies.form.notFoundTitle")} description={t("policies.form.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -232,28 +232,28 @@ export default function PolicyAddOrUpdateForm() {
           title={pageTitle}
           description={
             isCreating
-              ? "Create a new AWS-style policy to control access to services and resources"
-              : "Update policy settings and configuration"
+              ? t("policies.form.createDescription")
+              : t("policies.form.editDescription")
           }
           showSystemBadge={existingPolicy?.is_system}
           showWarning={existingPolicy?.is_system}
-          warningMessage="This is a system policy. Some settings may be restricted to prevent system instability."
+          warningMessage={t("policies.form.systemWarning")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={policyId || "create"}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("policies.form.basicInfo")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The policy name, version, status, and description.
+                {t("policies.form.basicInfoDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Policy Name"
-                  placeholder="e.g., user:policy, admin:policy"
-                  description="Used for identification (lowercase, numbers, hyphens, colons, underscores only)"
+                  label={t("policies.form.nameLabel")}
+                  placeholder={t("policies.form.namePlaceholder")}
+                  description={t("policies.form.nameDescription")}
                   disabled={existingPolicy?.is_system || isLoading}
                   error={errors.name?.message}
                   required
@@ -261,9 +261,9 @@ export default function PolicyAddOrUpdateForm() {
                 />
 
                 <FormInputField
-                  label="Version"
-                  placeholder="e.g., 1.0.0"
-                  description="Semantic version for the policy"
+                  label={t("policies.form.versionLabel")}
+                  placeholder={t("policies.form.versionPlaceholder")}
+                  description={t("policies.form.versionDescription")}
                   disabled={isLoading}
                   error={errors.version?.message}
                   required
@@ -272,8 +272,8 @@ export default function PolicyAddOrUpdateForm() {
               </div>
 
               <FormTextareaField
-                label="Description"
-                placeholder="Enter policy description"
+                label={t("policies.form.descriptionLabel")}
+                placeholder={t("policies.form.descriptionPlaceholder")}
                 rows={3}
                 disabled={isLoading}
                 error={errors.description?.message}
@@ -287,9 +287,9 @@ export default function PolicyAddOrUpdateForm() {
                 render={({ field }) => (
                   <FormSelectField
                     key={`status-${field.value || 'empty'}`}
-                    label="Status"
-                    placeholder="Select status"
-                    options={STATUS_OPTIONS}
+                    label={t("policies.form.statusLabel")}
+                    placeholder={t("policies.form.statusPlaceholder")}
+                    options={statusOptions}
                     value={field.value}
                     onValueChange={field.onChange}
                     disabled={isLoading}
@@ -305,9 +305,9 @@ export default function PolicyAddOrUpdateForm() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-base">Policy Statements</CardTitle>
+                  <CardTitle className="text-base">{t("policies.form.statementsTitle")}</CardTitle>
                   <p className="mt-1.5 text-sm text-muted-foreground">
-                    Define allow or deny rules. Each statement applies only when both resource and action patterns match.
+                    {t("policies.form.statementsDescription")}
                   </p>
                 </div>
                 <Button
@@ -319,7 +319,7 @@ export default function PolicyAddOrUpdateForm() {
                   disabled={isLoading}
                 >
                   <Plus className="h-4 w-4" />
-                  Add Statement
+                  {t("policies.form.addStatement")}
                 </Button>
               </div>
             </CardHeader>
@@ -349,7 +349,7 @@ export default function PolicyAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isLoading}
@@ -360,18 +360,16 @@ export default function PolicyAddOrUpdateForm() {
           {!isCreating && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Change Reason</CardTitle>
+                <CardTitle className="text-base">{t("policies.form.changeReasonTitle")}</CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Recorded against this edit in the policy&apos;s version history, alongside the
-                  previous document. Optional, but it is what lets a reviewer tell why the
-                  policy changed rather than only what changed.
+                  {t("policies.form.changeReasonDescription")}
                 </p>
               </CardHeader>
               <CardContent>
                 <FormTextareaField
-                  label="Reason for this change"
+                  label={t("policies.form.changeReasonLabel")}
                   rows={2}
-                  placeholder="Tightened the billing scope after the access review"
+                  placeholder={t("policies.form.changeReasonPlaceholder")}
                   value={changeReason}
                   onChange={(e) => setChangeReason(e.target.value)}
                   disabled={isLoading}
@@ -386,10 +384,10 @@ export default function PolicyAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("policies.discardDialog.title")}
+          description={t("policies.discardDialog.description")}
+          confirmText={t("policies.discardDialog.confirm")}
+          cancelText={t("policies.discardDialog.cancel")}
           variant="destructive"
         />
       </div>

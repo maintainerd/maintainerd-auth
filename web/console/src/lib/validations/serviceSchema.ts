@@ -8,6 +8,7 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 /** Backend limits: validation_service.go + migration 006 column widths. */
 export const SERVICE_LIMITS = {
@@ -25,23 +26,23 @@ export const SERVICE_STATUSES = ['active', 'maintenance', 'deprecated', 'inactiv
 export const serviceSchema = yup.object({
   name: yup
     .string()
-    .required('Service name is required')
-    .min(SERVICE_LIMITS.nameMin, `Service name must be at least ${SERVICE_LIMITS.nameMin} characters`)
-    .max(SERVICE_LIMITS.nameMax, `Service name must not exceed ${SERVICE_LIMITS.nameMax} characters`)
+    .required(lazyT('validation.service.nameRequired'))
+    .min(SERVICE_LIMITS.nameMin, lazyT('validation.service.nameMin', { min: SERVICE_LIMITS.nameMin }))
+    .max(SERVICE_LIMITS.nameMax, lazyT('validation.service.nameMax', { max: SERVICE_LIMITS.nameMax }))
     .matches(
       /^[a-z0-9-]+$/,
-      'Service name must contain only lowercase letters, numbers, and hyphens'
+      lazyT('validation.service.namePattern')
     ),
   displayName: yup
     .string()
-    .required('Display name is required')
+    .required(lazyT('validation.service.displayNameRequired'))
     .min(
       SERVICE_LIMITS.displayNameMin,
-      `Display name must be at least ${SERVICE_LIMITS.displayNameMin} characters`,
+      lazyT('validation.service.displayNameMin', { min: SERVICE_LIMITS.displayNameMin }),
     )
     .max(
       SERVICE_LIMITS.displayNameMax,
-      `Display name must not exceed ${SERVICE_LIMITS.displayNameMax} characters`,
+      lazyT('validation.service.displayNameMax', { max: SERVICE_LIMITS.displayNameMax }),
     ),
   // Optional, matching the backend (Length(0, 255)) and the NOT NULL DEFAULT ''
   // column. The form used to require 10+ characters, blocking a create the server
@@ -51,18 +52,18 @@ export const serviceSchema = yup.object({
     .default('')
     .max(
       SERVICE_LIMITS.descriptionMax,
-      `Description must not exceed ${SERVICE_LIMITS.descriptionMax} characters`,
+      lazyT('validation.service.descriptionMax', { max: SERVICE_LIMITS.descriptionMax }),
     ),
   // The column is VARCHAR(20); the form allowed 50, so a longer value reached
   // Postgres as a truncation error and surfaced as a 500.
   version: yup
     .string()
-    .required('Version is required')
-    .max(SERVICE_LIMITS.versionMax, `Version must not exceed ${SERVICE_LIMITS.versionMax} characters`),
+    .required(lazyT('validation.service.versionRequired'))
+    .max(SERVICE_LIMITS.versionMax, lazyT('validation.service.versionMax', { max: SERVICE_LIMITS.versionMax })),
   status: yup
     .string()
-    .oneOf(SERVICE_STATUSES, 'Invalid status')
-    .required('Status is required')
+    .oneOf(SERVICE_STATUSES, lazyT('validation.service.statusInvalid'))
+    .required(lazyT('validation.service.statusRequired'))
 })
 
 export type ServiceFormData = yup.InferType<typeof serviceSchema>

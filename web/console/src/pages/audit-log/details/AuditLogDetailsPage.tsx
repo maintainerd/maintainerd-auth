@@ -1,14 +1,16 @@
 import { useParams, useNavigate } from "react-router-dom"
-import { format } from "date-fns"
+import { useTranslation } from "react-i18next"
 import { ShieldCheck, ShieldAlert, MapPin, Clock, FileText, Activity } from "lucide-react"
 import { DetailLayout, type DetailAttribute } from "@/components/details"
 import { DetailHeaderCard } from "@/components/details"
 import { InformationCard } from "@/components/card/InformationCard"
 import { Badge } from "@/components/ui/badge"
 import { useAuditLogEntry } from "@/hooks/useAuditLog"
+import { formatDateTime } from "@/lib/format"
 import { formatAuditActor } from "../formatActor"
 
 export default function AuditLogDetailsPage() {
+  const { t } = useTranslation()
   const { uuid } = useParams<{ uuid: string }>()
   const navigate = useNavigate()
 
@@ -17,26 +19,26 @@ export default function AuditLogDetailsPage() {
 
   const attributes: DetailAttribute[] = entry
     ? [
-        { icon: Activity, label: "Action", value: entry.action },
+        { icon: Activity, label: t("auditLog.details.action"), value: entry.action },
         {
           icon: entry.outcome === "success" ? ShieldCheck : ShieldAlert,
-          label: "Outcome",
+          label: t("auditLog.details.outcome"),
           value: <OutcomeBadge outcome={entry.outcome} />,
         },
-        { icon: MapPin, label: "IP Address", value: entry.ip_address || "—" },
-        { icon: Clock, label: "Timestamp", value: format(new Date(entry.created_at), "PPpp") },
+        { icon: MapPin, label: t("auditLog.details.ipAddress"), value: entry.ip_address || "—" },
+        { icon: Clock, label: t("auditLog.details.timestamp"), value: formatDateTime(entry.created_at, "dateTimeSeconds") },
       ]
     : []
 
   return (
     <DetailLayout
-      backLabel="Back to Audit Log"
+      backLabel={t("auditLog.details.backLabel")}
       onBack={() => navigate(`/monitoring?tab=audit`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !entry}
-      notFoundTitle="Audit entry not found"
-      notFoundDescription="The audit log entry you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("auditLog.details.notFoundTitle")}
+      notFoundDescription={t("auditLog.details.notFoundDescription")}
     >
       {entry && (
         <>
@@ -52,19 +54,19 @@ export default function AuditLogDetailsPage() {
             attributes={attributes}
           />
 
-          <InformationCard title="Details" icon={FileText}>
+          <InformationCard title={t("auditLog.details.detailsCard")} icon={FileText}>
             <dl className="space-y-4">
-              <InfoRow label="Resource Type" value={entry.resource_type} />
+              <InfoRow label={t("auditLog.details.resourceType")} value={entry.resource_type} />
               <InfoRow
-                label="Resource ID"
+                label={t("auditLog.details.resourceId")}
                 value={<span className="font-mono text-xs break-all">{entry.resource_id || "—"}</span>}
               />
               <InfoRow
-                label="Actor"
+                label={t("auditLog.details.actor")}
                 value={
                   <span>
                     {actor?.label}
-                    {actor?.context && actor.context !== "No actor" && (
+                    {actor && actor.kind !== "system" && (
                       <span className="ml-2 text-xs text-muted-foreground">{actor.context}</span>
                     )}
                   </span>
@@ -74,7 +76,7 @@ export default function AuditLogDetailsPage() {
           </InformationCard>
 
           {entry.changes && (
-            <InformationCard title="Changes" icon={FileText}>
+            <InformationCard title={t("auditLog.details.changesCard")} icon={FileText}>
               <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
                 {formatChangesJson(entry.changes)}
               </pre>

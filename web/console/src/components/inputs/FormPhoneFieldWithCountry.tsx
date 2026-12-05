@@ -1,5 +1,6 @@
 import { forwardRef, useState, useCallback, useEffect, useRef, useMemo } from "react"
 import { Check, ChevronsUpDown } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -74,6 +75,7 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
     },
     ref
   ) => {
+    const { t } = useTranslation()
     const [countryCode, setCountryCode] = useState('US')
     const [localDigits, setLocalDigits] = useState('')
     const [open, setOpen] = useState(false)
@@ -163,9 +165,9 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
             </PopoverTrigger>
             <PopoverContent className="p-0 w-[200px]" align="start">
               <Command>
-                <CommandInput placeholder="Search countries…" />
+                <CommandInput placeholder={t("components.phoneField.searchCountries")} />
                 <CommandList>
-                  <CommandEmpty>No country found</CommandEmpty>
+                  <CommandEmpty>{t("components.phoneField.noCountry")}</CommandEmpty>
                   <CommandGroup>
                     {COUNTRY_CODES.map((c) => (
                       <CommandItem
@@ -195,7 +197,7 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
             value={localFormatted}
             onChange={handlePhoneChange}
             onBlur={onBlur}
-            placeholder="Phone number"
+            placeholder={t("components.phoneField.placeholder")}
             autoComplete="tel-national"
             inputMode="numeric"
             disabled={disabled}

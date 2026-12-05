@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useToast } from '@/hooks/useToast'
+import i18n from '@/i18n'
 import {
   createTenantWithDefaults,
   createAdmin,
@@ -65,16 +66,16 @@ export function useSetupTenant() {
       setIsLoading(true)
       try {
         const response = await createTenantWithDefaults(name, display_name, description || '')
-        showSuccess('Tenant created successfully!')
+        showSuccess(i18n.t('components.hooks.setup.tenantCreated'))
         navigate('/setup/admin')
         return { success: true, data: response }
       } catch (error: unknown) {
         if (error instanceof Error) {
-          showError(error, 'Failed to create tenant')
+          showError(error, i18n.t('components.hooks.setup.createTenantFailed'))
           return { success: false, message: error.message }
         }
-        showError('Unknown error', 'Failed to create tenant')
-        return { success: false, message: 'Unknown error' }
+        showError(i18n.t('components.services.unknownError'), i18n.t('components.hooks.setup.createTenantFailed'))
+        return { success: false, message: i18n.t('components.services.unknownError') }
       } finally {
         setIsLoading(false)
       }
@@ -116,11 +117,11 @@ export function useSetupAdmin() {
         return { success: true }
       } catch (error: unknown) {
         if (error instanceof Error) {
-          showError(error, 'Failed to complete setup')
+          showError(error, i18n.t('components.hooks.setup.completeSetupFailed'))
           return { success: false, message: error.message }
         }
-        showError('Unknown error', 'Failed to complete setup')
-        return { success: false, message: 'Unknown error' }
+        showError(i18n.t('components.services.unknownError'), i18n.t('components.hooks.setup.completeSetupFailed'))
+        return { success: false, message: i18n.t('components.services.unknownError') }
       } finally {
         setIsLoading(false)
       }

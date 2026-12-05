@@ -1,0 +1,516 @@
+{
+  "applicationsPage": {
+    "title": "Applications",
+    "description": "Manage OAuth clients and workload identity federations for applications and services.",
+    "tabs": {
+      "clients": "Clients",
+      "workloadIdentity": "Workload Identity"
+    }
+  },
+  "configSections": {
+    "authorizationFlow": {
+      "title": "Authorization Flow",
+      "description": "OAuth and OIDC behavior supported by this client."
+    },
+    "tokenSettings": {
+      "title": "Token Settings",
+      "description": "Token lifetimes, rotation, and related security behavior."
+    },
+    "stepUpSession": {
+      "title": "Step-up & Session Security",
+      "description": "Per-client authentication-assurance and session-lifetime overrides. Blank values inherit the tenant security policy."
+    },
+    "uriCors": {
+      "title": "Application URI & CORS Settings",
+      "description": "Legacy URI lists and cross-origin authentication behavior stored in client config."
+    },
+    "advancedSecurity": {
+      "title": "Advanced Client Security",
+      "description": "JWT client authentication, mTLS, and claim mapping settings."
+    }
+  },
+  "configValue": {
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "listing": {
+    "searchPlaceholder": "Search clients by name or display name…",
+    "createLabel": "New Client",
+    "emptyTitle": "No clients yet",
+    "emptyDescription": "Register your first client application, then connect the identity providers it can use for sign-in.",
+    "filters": {
+      "status": "Status",
+      "clientType": "Client Type",
+      "type": "Type",
+      "registration": "Registration"
+    }
+  },
+  "columns": {
+    "client": "Client",
+    "type": "Type",
+    "status": "Status",
+    "created": "Created",
+    "types": {
+      "traditional": "Traditional Web",
+      "mobile": "Native Mobile",
+      "spa": "Single Page App",
+      "m2m": "Machine to Machine"
+    }
+  },
+  "actions": {
+    "statusUpdated": "Client status updated to {status}",
+    "viewDetails": "View Details",
+    "edit": "Edit Client",
+    "activate": {
+      "label": "Activate Client",
+      "description": "Are you sure you want to activate this client? Users will be able to authenticate using this client.",
+      "confirm": "Activate"
+    },
+    "deactivate": {
+      "label": "Deactivate Client",
+      "description": "Are you sure you want to deactivate this client? Users will not be able to authenticate using this client.",
+      "confirm": "Deactivate"
+    },
+    "delete": {
+      "label": "Delete Client",
+      "success": "Client deleted successfully",
+      "description": "This action cannot be undone. This will permanently delete the client and all associated data."
+    }
+  },
+  "details": {
+    "backToClients": "Back to Clients",
+    "notFoundTitle": "Client not found",
+    "notFoundDescription": "The client you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "overview": "Overview",
+      "identityProviders": "Identity Providers",
+      "credentials": "Credentials",
+      "config": "OAuth & Tokens",
+      "uris": "URIs & Origins",
+      "apis": "API Permissions",
+      "roles": "Roles",
+      "metadata": "Metadata"
+    }
+  },
+  "header": {
+    "clientUuid": "Client UUID",
+    "clientType": "Client Type",
+    "domain": "Domain",
+    "branding": "Branding",
+    "tenantBranding": "Tenant's active branding",
+    "allowRegistration": "Allow registration",
+    "created": "Created",
+    "lastUpdated": "Last updated",
+    "backToDetails": "Back to Client Details",
+    "edit": "Edit"
+  },
+  "information": {
+    "inherit": "Inherits tenant default",
+    "acr1": "Password / single factor (ACR 1)",
+    "acr2": "Step-up — MFA (ACR 2)",
+    "required": "Required",
+    "secondsDays": "{value}s · {count, plural, one {# day} other {# days}}",
+    "secondsHours": "{value}s · {count, plural, one {# hour} other {# hours}}",
+    "secondsMinutes": "{value}s · {count} min",
+    "seconds": "{value}s",
+    "security": {
+      "title": "Security & Sessions",
+      "description": "Authentication assurance and session-lifetime overrides. Unset values inherit the tenant security policy."
+    },
+    "requirePkce": "Require PKCE",
+    "requiredAcr": "Required Auth Level (ACR)",
+    "sessionIdleTimeout": "Session Idle Timeout",
+    "sessionAbsoluteTimeout": "Session Absolute Timeout",
+    "registration": {
+      "title": "Registration metadata",
+      "description": "This app registered itself (RFC 7591) and manages its registration at the configuration endpoint with its registration access token (RFC 7592).",
+      "registeredVia": "Registered via",
+      "dcr": "Dynamic client registration",
+      "registeredAt": "Registered at",
+      "clientId": "OAuth client_id",
+      "configurationEndpoint": "Configuration endpoint",
+      "logo": "Logo",
+      "logoAlt": "{name} logo",
+      "privacyPolicy": "Privacy policy",
+      "termsOfService": "Terms of service"
+    }
+  },
+  "metadata": {
+    "title": "Client Metadata",
+    "description": "Provider-specific and application-specific fields beyond common client configuration.",
+    "loadError": "Failed to load metadata",
+    "emptyTitle": "No metadata",
+    "emptyDescription": "This client has no non-common provider or application metadata."
+  },
+  "config": {
+    "title": "OAuth & Token Configuration",
+    "description": "Standard OAuth, OIDC, token, URI, CORS, and client security settings.",
+    "loadError": "Failed to load configuration",
+    "emptyTitle": "No configuration",
+    "emptyDescription": "This client has no standard OAuth, token, URI, CORS, or security configuration stored yet."
+  },
+  "credentials": {
+    "confidential": "Confidential client",
+    "public": "Public client",
+    "rotated": "Client secret rotated successfully",
+    "title": "Client Credentials",
+    "description": "Secrets are never retrievable after creation. Rotate the secret to issue a new plaintext value.",
+    "rotate": "Rotate Secret",
+    "loginUrlHeading": "Login URL <hint>(this tenant's authorization endpoint; use it, not the global discovery one, for this application)</hint>",
+    "loginUrl": "Login URL",
+    "clientIdHeading": "Client ID <hint>(use this in your application)</hint>",
+    "clientId": "Client ID",
+    "clientUuidCopied": "Client UUID copied to clipboard",
+    "clientSecretCopied": "Client secret copied to clipboard",
+    "copyClientUuid": "Copy client UUID",
+    "credentialModel": "Credential Model",
+    "secretHashed": "The client secret is hashed at rest and cannot be viewed. Use rotation when you need a new secret, then store the returned value immediately.",
+    "publicNoSecret": "This public client type does not use a client secret. Configure PKCE-capable authorization flows for this application.",
+    "newSecret": "New Client Secret",
+    "previousExpires": "Previous secret expires {date}.",
+    "copy": "Copy",
+    "rotateDialog": {
+      "title": "Rotate Client Secret",
+      "description": "This will issue a new client secret. The current secret remains valid for 24 hours, then expires.",
+      "warning": "The new secret is shown only once. Store it before leaving this page."
+    }
+  },
+  "uris": {
+    "title": "URIs & Origins",
+    "description": "Application redirects, logout targets, and extra web origins returned by the backend.",
+    "fallbackDescription": "Configured client URI.",
+    "uriUuid": "URI UUID",
+    "created": "Created",
+    "lastUpdated": "Last Updated",
+    "emptyTitle": "No URIs or origins",
+    "emptyDescription": "This client has no application URI records configured.",
+    "types": {
+      "loginUri": {
+        "label": "Login URI (unused)",
+        "description": "Not used by the server. Safe to remove."
+      },
+      "redirectUri": {
+        "label": "Redirect URIs",
+        "description": "Where users return after authentication. Their origins are allowed for cross-origin calls automatically."
+      },
+      "originUri": {
+        "label": "Allowed Origins (legacy)",
+        "description": "Still honoured as extra web origins. Saving the client moves them to Allowed Web Origins."
+      },
+      "logoutUri": {
+        "label": "Allowed Logout URLs",
+        "description": "Where users can return after logout."
+      },
+      "corsOriginUri": {
+        "label": "Allowed Web Origins",
+        "description": "Extra browser origins allowed to call the API, in addition to the redirect URI origins."
+      }
+    }
+  },
+  "roles": {
+    "removed": "Role \"{name}\" removed successfully",
+    "removeLabel": "Remove from Client",
+    "removeTitle": "Remove Role from Client",
+    "removeDescription": "This removes the role from this client. The role itself isn't deleted.",
+    "title": "Client Roles",
+    "description": "Roles and permissions assigned to this client",
+    "assign": "Assign Role",
+    "loadError": "Failed to load roles",
+    "emptyTitle": "No roles assigned",
+    "emptyDescription": "This client has no roles yet. Assign a role to grant permissions.",
+    "added": "Added {date}"
+  },
+  "assignRoles": {
+    "selectAtLeastOne": "Please select at least one role",
+    "assigned": "{count, plural, one {# role assigned successfully} other {# roles assigned successfully}}",
+    "title": "Assign Roles to Client",
+    "description": "Select roles to assign to this client. Already assigned roles are not shown.",
+    "selectRoles": "Select Roles",
+    "deselectAll": "Deselect All",
+    "selectAll": "Select All",
+    "searchPlaceholder": "Search roles…",
+    "loading": "Loading roles…",
+    "noMatch": "No roles found matching your search",
+    "allAssigned": "All available roles are already assigned",
+    "selected": "{count, plural, one {# role selected} other {# roles selected}}",
+    "submit": "Assign Roles"
+  },
+  "apis": {
+    "apiRemoved": "API removed from client successfully",
+    "permissionRemoved": "Permission removed from client API successfully",
+    "title": "API Permissions",
+    "description": "Manage API access and assigned permissions for this client.",
+    "addApi": "Add API",
+    "loadError": "Failed to load APIs",
+    "emptyTitle": "No API permissions",
+    "emptyDescription": "This client has no APIs assigned yet. Add an API to grant access and permissions.",
+    "addPermission": "Add Permission",
+    "removeApi": "Remove API",
+    "removeApiTitle": "Remove API from Client",
+    "removeApiDescription": "This will remove the API and all of its permissions from this client. The API itself will not be deleted.",
+    "permissionCount": "{count, plural, one {# permission} other {# permissions}}",
+    "collapse": "Collapse permissions",
+    "expand": "Expand permissions",
+    "permissionsHeading": "Permissions",
+    "permissionsDescription": "Permissions granted for this API.",
+    "noPermissionsTitle": "No permissions",
+    "noPermissionsDescription": "This API is assigned to the client, but no permissions are granted yet.",
+    "removePermission": "Remove Permission",
+    "removePermissionDescription": "This will remove \"{permission}\" from this client's access to {api}."
+  },
+  "addApi": {
+    "selectApiError": "Please select an API",
+    "addedWithPermissions": "{count, plural, one {API \"{name}\" with # permission added successfully} other {API \"{name}\" with # permissions added successfully}}",
+    "added": "API \"{name}\" added successfully",
+    "title": "Add API to Client",
+    "description": "Select an API and choose which permissions to grant to this client.",
+    "selectApiLabel": "Select API <req>*</req>",
+    "selectApiPlaceholder": "Select an API",
+    "searchApis": "Search APIs…",
+    "loadingApis": "Loading APIs…",
+    "noApis": "No APIs found.",
+    "selectPermissions": "Select Permissions",
+    "searchPermissions": "Search permissions…",
+    "loadingPermissions": "Loading permissions…",
+    "noPermissionMatch": "No permissions found matching your search",
+    "noPermissions": "No permissions available for this API",
+    "permissionsSelected": "{count, plural, one {# permission selected} other {# permissions selected}}"
+  },
+  "addPermissions": {
+    "selectAtLeastOne": "Please select at least one permission",
+    "added": "{count, plural, one {# permission added successfully} other {# permissions added successfully}}",
+    "title": "Add Permissions to {name}",
+    "description": "Select permissions to grant to this client for the selected API.",
+    "allAdded": "All permissions for this API have already been added to the client",
+    "submit": "Add Permissions"
+  },
+  "identityProviders": {
+    "disconnected": "Disconnected {provider} from {client}",
+    "connectionUpdated": "Connection updated",
+    "title": "Identity Providers",
+    "description": "Identity sources this client can use during sign-in.",
+    "connect": "Connect provider",
+    "emptyTitle": "No identity providers connected",
+    "emptyDescription": "Connect an identity provider to make it available as a sign-in option for this client.",
+    "viewProvider": "View Provider",
+    "done": "Done",
+    "editConnection": "Edit Connection",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect Identity Provider",
+    "disconnectDescription": "This will remove {name} as a sign-in option for this client. The provider itself will not be deleted.",
+    "connectionUuid": "Connection UUID",
+    "displayOrder": "Display order",
+    "connected": "Connected",
+    "tokenExchangeHint": "This application may exchange this provider's tokens at /federation/token",
+    "tokenExchange": "Allow token exchange",
+    "displayOrderEdit": "Display Order"
+  },
+  "connectProvider": {
+    "selectAtLeastOne": "Please select at least one identity provider",
+    "connected": "{count, plural, one {# identity provider connected to {name}} other {# identity providers connected to {name}}}",
+    "title": "Connect identity providers",
+    "description": "Select identity providers this client can use for sign-in. Already connected providers are not shown.",
+    "selectLabel": "Select Identity Providers",
+    "searchPlaceholder": "Search identity providers…",
+    "loading": "Loading identity providers…",
+    "noMatch": "No identity providers found matching your search",
+    "allConnected": "All identity providers are already connected",
+    "selected": "{count, plural, one {# identity provider selected} other {# identity providers selected}}",
+    "connecting": "Connecting…",
+    "submit": "Connect"
+  },
+  "clientTypes": {
+    "grants": {
+      "authorizationCode": "Authorization Code",
+      "refreshToken": "Refresh Token",
+      "clientCredentials": "Client Credentials"
+    },
+    "authMethods": {
+      "none": "None (public client)",
+      "clientSecretBasic": "Client Secret Basic",
+      "clientSecretPost": "Client Secret Post",
+      "privateKeyJwt": "Private Key JWT",
+      "clientSecretJwt": "Client Secret JWT",
+      "tlsClientAuth": "TLS Client Auth",
+      "selfSignedTlsClientAuth": "Self-Signed TLS Client Auth"
+    },
+    "summaries": {
+      "spa": "Browser-based single-page app. Public client — no client secret; PKCE is required and tokens are returned via the authorization code flow.",
+      "traditional": "Server-side web application. Confidential client — holds a client secret and authenticates at the token endpoint.",
+      "mobile": "Native mobile or desktop app. Public client — no client secret; PKCE is required and redirects use the app's custom scheme or app links.",
+      "m2m": "Machine-to-machine service. Confidential client using the client credentials grant — no interactive login, redirects, or browser origins."
+    },
+    "options": {
+      "spa": "Single Page Application",
+      "traditional": "Traditional Web Application",
+      "mobile": "Native Mobile Application"
+    }
+  },
+  "credentialsPanel": {
+    "title": "Client created",
+    "description": "Store these credentials now — the secret cannot be retrieved again.",
+    "cardTitle": "Client credentials",
+    "onlyOnce": "This is the only time the client secret is shown. If you lose it you must rotate the secret, which invalidates the old one.",
+    "clientSecret": "Client secret",
+    "uriSaveError": "The client was created, but its URIs were not saved: {error}. Edit the client to add them.",
+    "done": "I have stored these credentials"
+  },
+  "form": {
+    "uriItemLabel": "{label} {index}",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "errors": {
+      "noTenant": "Tenant information not available",
+      "responseType": "Select at least one response type",
+      "idleTimeout": "Session idle timeout must be a number of seconds",
+      "absoluteTimeout": "Session absolute timeout must be a number of seconds",
+      "urisNotSaved": "Client created, but its URIs were not saved: {reason}"
+    },
+    "created": "Client created successfully",
+    "updated": "Client updated successfully",
+    "createTitle": "Create Client",
+    "editTitle": "Edit Client",
+    "editNamedTitle": "Edit {name}",
+    "update": "Update Client",
+    "saving": "Saving…",
+    "createDescription": "Configure a new OAuth client for your application",
+    "editDescription": "Update client configuration and settings",
+    "notFoundDescription": "The client you're trying to edit doesn't exist or may have been removed.",
+    "systemWarning": "This is a system client. Some settings may be restricted and cannot be modified.",
+    "basicInfo": {
+      "title": "Basic Information",
+      "description": "Name, application type, domain, and status for this client."
+    },
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g., medlexer-public",
+    "nameDescription": "Lowercase letters, numbers, hyphens, and underscores only",
+    "displayNameLabel": "Display Name",
+    "displayNamePlaceholder": "e.g., Medlexer Public",
+    "displayNameDescription": "This will be the display name shown to users",
+    "clientTypePlaceholder": "Select client type",
+    "clientTypeDescription": "Determines the OAuth flow, credentials, and URIs below",
+    "statusLabel": "Status",
+    "statusPlaceholder": "Select status",
+    "domainPlaceholder": "e.g., au102931.api.maintainerd.auth",
+    "domainDescription": "Optional. The application's host.",
+    "brandingDefault": "Use tenant's active branding",
+    "brandingActive": "{name} (active)",
+    "inheritTenantDefault": "Inherit tenant default",
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
+    "uris": {
+      "title": "Application URIs",
+      "description": "Configure application URLs and endpoints.",
+      "redirect": {
+        "label": "Redirect URIs",
+        "description": "URLs where users will be redirected after authentication. Their origins are allowed for cross-origin calls automatically.",
+        "placeholder": "https://your-app.com/callback",
+        "add": "Add Redirect URI"
+      },
+      "logout": {
+        "label": "Allowed Logout URLs",
+        "description": "URLs where users can be redirected after logout",
+        "placeholder": "https://your-app.com/logout",
+        "add": "Add Logout URL"
+      }
+    },
+    "origins": {
+      "title": "Allowed Web Origins",
+      "description": "The origins of your redirect URIs are allowed automatically. Add other origins only if the app calls the API from them.",
+      "label": "Additional Web Origins",
+      "fieldDescription": "Origins only, such as https://your-app.com (no path)",
+      "placeholder": "https://your-app.com",
+      "add": "Add Origin"
+    },
+    "metadata": {
+      "title": "Metadata",
+      "description": "Add non-common provider or application fields that should be available to integrations.",
+      "add": "Add Field",
+      "reservedKeys": "Move standard client configuration to its own controls"
+    },
+    "oauth": {
+      "title": "OAuth Flow Configuration",
+      "description": "Configure the standard OAuth and OIDC behavior for this client.",
+      "grantTypes": "Grant Types",
+      "grantTypesDescription": "Select the OAuth grant types this client can use.",
+      "responseTypes": "Response Types",
+      "responseTypesDescription": "Select the authorization response types this client supports.",
+      "code": "Code",
+      "authMethod": "Token Endpoint Auth Method",
+      "authMethodPlaceholder": "Select auth method",
+      "authMethodPublic": "Public clients do not authenticate with a secret at the token endpoint",
+      "authMethodConfidential": "How this client authenticates when calling the token endpoint",
+      "scopes": "Allowed Scopes",
+      "scopesPlaceholder": "openid, profile, email",
+      "scopesDescription": "Comma-separated scopes this client can request. Use Browse to pick common scopes.",
+      "requireConsent": "Require Consent",
+      "requireConsentDescription": "Require user consent before issuing tokens for this client",
+      "branding": "Branding template",
+      "brandingPlaceholder": "Select branding",
+      "brandingDescription": "Optional — the branding applied to this client's login and registration pages. Defaults to the tenant's active branding.",
+      "allowRegistrationDescription": "Allow self-service registration for this client. Does not affect login for existing users or invite acceptance.",
+      "magicLink": "Allow magic-link sign-in",
+      "magicLinkDescription": "Offer passwordless sign-in by emailed link on this client's login page. Possession of the inbox becomes sufficient to authenticate, so this is off unless you enable it.",
+      "pkceForced": "Required for this client type and cannot be disabled",
+      "pkceOptional": "Require proof key verification for authorization code flows"
+    },
+    "tokens": {
+      "title": "Token Configuration",
+      "description": "Configure token lifetimes and security settings.",
+      "accessLifetime": "Access Token Lifetime (seconds)",
+      "accessLifetimeCurrent": "Current: {hours} hours (300-86400 seconds)",
+      "refreshLifetime": "Refresh Token Lifetime (seconds)",
+      "refreshLifetimeCurrent": "Current: {days} days",
+      "rotation": "Refresh Token Rotation",
+      "rotationDescription": "Issue a new refresh token with each access token refresh",
+      "mrrt": "Multi-Resource Refresh Token (MRRT)",
+      "mrrtDescription": "Allow one refresh token to receive access tokens for multiple APIs"
+    },
+    "keys": {
+      "title": "Client Keys",
+      "description": "The client's <strong>public</strong> keys, used to verify the signed client assertion. Provide either a JWKS URL or an inline JWK Set — not both.",
+      "jwksUrl": "JWKS URL",
+      "jwksUrlPlaceholder": "https://your-app.com/.well-known/jwks.json",
+      "jwksUrlDescription": "Fetched over https when a client assertion is verified. Preferred, because rotating a key needs no change here.",
+      "inlineJwks": "Inline JWK Set",
+      "inlineJwksDescription": "Paste the public JWK Set. Never paste a private key — the server rejects any JWK containing a private component."
+    },
+    "serviceIdentity": {
+      "title": "Service Identity",
+      "description": "Bind this client to a service to make it that service's credential. Tokens it receives then carry the service as their principal, and the policies attached to that service decide what it may call.",
+      "label": "Acts as service",
+      "none": "Not a service credential",
+      "fieldDescription": "Only machine-to-machine clients can act as a service: a public client cannot keep a credential."
+    },
+    "logout": {
+      "title": "Token Binding & Logout",
+      "description": "Sender-constrained tokens and the OIDC logout endpoints this client exposes.",
+      "dpop": "Require DPoP (sender-constrained tokens)",
+      "dpopDescription": "Binds this client's tokens to a key it holds, so a stolen token is useless without the private key. The client must send a DPoP proof on every token and API request.",
+      "backchannel": "Back-channel Logout URI",
+      "backchannelPlaceholder": "https://your-app.com/logout/backchannel",
+      "backchannelDescription": "Server-to-server endpoint notified when the user's session ends. Called without a browser, so it must be reachable from this server.",
+      "sessionRequired": "Include the session ID in back-channel logout",
+      "sessionRequiredDescription": "Sends the sid claim in the logout token so the client can end one session instead of all of the user's sessions.",
+      "frontchannel": "Front-channel Logout URI",
+      "frontchannelPlaceholder": "https://your-app.com/logout/frontchannel",
+      "frontchannelDescription": "Loaded in a hidden iframe during logout so the client can clear its own browser session."
+    },
+    "stepUp": {
+      "description": "Per-client overrides for authentication assurance and session lifetimes. Leave blank to inherit the tenant security policy.",
+      "acr": "Required Authentication Level (ACR)",
+      "acr2Option": "Require step-up — MFA (ACR 2)",
+      "acrDescription": "Minimum assurance required to access this client. Step-up forces MFA at sign-in even when the tenant default does not.",
+      "idTokenAlg": "ID Token Signature Algorithm",
+      "idTokenAlgDescription": "Algorithm for this application's ID tokens (id_token_signed_response_alg). Pick PS256 only if the application's OIDC library accepts it.",
+      "idleTimeout": "Session Idle Timeout (seconds)",
+      "idleTimeoutDescription": "Sliding window of inactivity before the session expires.",
+      "absoluteTimeout": "Session Absolute Timeout (seconds)",
+      "absoluteTimeoutDescription": "Hard cap on total session lifetime regardless of activity."
+    }
+  }
+}

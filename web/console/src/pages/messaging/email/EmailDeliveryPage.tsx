@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Mail, Server, UserRound, CalendarDays, Settings, FlaskConical } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -6,7 +7,7 @@ import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
 import { Badge } from "@/components/ui/badge"
 import { DetailsContainer } from "@/components/container"
 import { DetailHeaderCard, StatusBadge, EmptyState, type DetailAttribute } from "@/components/details"
-import { safeFormat } from "@/lib/formatDate"
+import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import { PageHeader } from "@/components/layout"
 import { useEmailConfig } from "@/hooks/useNotifier"
 
@@ -16,6 +17,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 }
 
 export default function EmailDeliveryPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   const { data, isLoading, isError } = useEmailConfig()
@@ -28,22 +30,22 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
 
   const attributes: DetailAttribute[] = data && isConfigured
     ? [
-        { icon: Server, label: "Provider", value: providerLabel },
+        { icon: Server, label: t("messaging.emailDelivery.provider"), value: providerLabel },
         ...(isSmtp
           ? [
-              { icon: Server, label: "Host", value: <span className="font-mono text-xs">{data.host || "—"}</span> },
-              { icon: Server, label: "Port", value: <span className="font-mono text-xs">{data.port || "—"}</span> },
-              { icon: Server, label: "Encryption", value: (data.encryption || "none").toUpperCase() },
+              { icon: Server, label: t("messaging.emailDelivery.host"), value: <span className="font-mono text-xs">{data.host || EMPTY_VALUE}</span> },
+              { icon: Server, label: t("messaging.emailDelivery.port"), value: <span className="font-mono text-xs">{data.port || EMPTY_VALUE}</span> },
+              { icon: Server, label: t("messaging.emailDelivery.encryption"), value: (data.encryption || "none").toUpperCase() },
             ]
           : []),
         ...(data.username
-          ? [{ icon: UserRound, label: isSmtp ? "Username" : "Key ID", value: <span className="font-mono text-xs">{data.username}</span> }]
+          ? [{ icon: UserRound, label: isSmtp ? t("messaging.emailDelivery.username") : t("messaging.emailDelivery.keyId"), value: <span className="font-mono text-xs">{data.username}</span> }]
           : []),
-        { icon: Mail, label: "From Address", value: data.from_address || "—" },
-        ...(data.from_name ? [{ icon: UserRound, label: "From Name", value: data.from_name }] : []),
-        ...(data.reply_to ? [{ icon: Mail, label: "Reply-To", value: data.reply_to }] : []),
-        { icon: CalendarDays, label: "Created", value: safeFormat(data.created_at, "PPp") },
-        { icon: CalendarDays, label: "Last updated", value: safeFormat(data.updated_at, "PPp") },
+        { icon: Mail, label: t("messaging.emailDelivery.fromAddress"), value: data.from_address || EMPTY_VALUE },
+        ...(data.from_name ? [{ icon: UserRound, label: t("messaging.emailDelivery.fromName"), value: data.from_name }] : []),
+        ...(data.reply_to ? [{ icon: Mail, label: t("messaging.emailDelivery.replyTo"), value: data.reply_to }] : []),
+        { icon: CalendarDays, label: t("messaging.emailDelivery.created"), value: formatDateTime(data.created_at, "dateTime") },
+        { icon: CalendarDays, label: t("messaging.emailDelivery.lastUpdated"), value: formatDateTime(data.updated_at, "dateTime") },
       ]
     : []
 
@@ -56,12 +58,12 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
           <CardContent>
             <EmptyState
               icon={Mail}
-              title="Email delivery is not configured"
-              description="Connect an email provider so the platform can send verification, password reset, and notification emails."
+              title={t("messaging.emailDelivery.emptyTitle")}
+              description={t("messaging.emailDelivery.emptyDescription")}
               action={
                 <Button className="gap-2" onClick={() => navigate(configureUrl)}>
                   <Settings className="size-4" />
-                  Configure
+                  {t("messaging.emailDelivery.configure")}
                 </Button>
               }
             />
@@ -83,7 +85,7 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
               {data.test_mode && (
                 <Badge variant="secondary" className="gap-1 border-warning/30 bg-warning-subtle font-normal text-warning-text">
                   <FlaskConical className="size-3" />
-                  Test mode
+                  {t("messaging.emailDelivery.testMode")}
                 </Badge>
               )}
             </div>
@@ -98,7 +100,7 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
               onClick={() => navigate(configureUrl)}
             >
               <Settings className="size-4" />
-              Configure
+              {t("messaging.emailDelivery.configure")}
             </Button>
           }
         />
@@ -112,8 +114,8 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Email Delivery"
-          description="Configure how the platform sends verification, security, and notification emails."
+          title={t("messaging.emailDelivery.title")}
+          description={t("messaging.emailDelivery.description")}
         />
         {content}
       </div>

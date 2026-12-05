@@ -4,6 +4,7 @@
  */
 
 import axios from 'axios'
+import i18n from '@/i18n'
 import { get, post, put, deleteRequest } from '../client'
 import { API_CONFIG, API_ENDPOINTS } from '../config'
 import {
@@ -57,7 +58,7 @@ export async function fetchIdentityProviders(params?: IdentityProviderQueryParam
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<IdentityProviderListResponse>>(endpoint)
 
-  const result = unwrap(response, 'fetch identity providers')
+  const result = unwrap(response, 'components.services.failed.fetchIdentityProviders')
   return {
     ...result,
     rows: result.rows ?? [],
@@ -71,7 +72,7 @@ export async function fetchIdentityProviderById(identityProviderId: string): Pro
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}/${identityProviderId}`
   const response = await get<ApiResponse<IdentityProviderDetailResponse>>(endpoint)
 
-  return normalizeIdentityProviderDetail(unwrap(response, 'fetch identity provider'))
+  return normalizeIdentityProviderDetail(unwrap(response, 'components.services.failed.fetchIdentityProvider'))
 }
 
 /**
@@ -81,7 +82,7 @@ export async function createIdentityProvider(data: CreateIdentityProviderRequest
   const endpoint = API_ENDPOINTS.IDENTITY_PROVIDER
   const response = await post<ApiResponse<IdentityProviderResponse>>(endpoint, data)
 
-  return unwrap(response, 'create identity provider')
+  return unwrap(response, 'components.services.failed.createIdentityProvider')
 }
 
 /**
@@ -91,7 +92,7 @@ export async function updateIdentityProvider(identityProviderId: string, data: U
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}/${identityProviderId}`
   const response = await put<ApiResponse<IdentityProviderResponse>>(endpoint, data)
 
-  return unwrap(response, 'update identity provider')
+  return unwrap(response, 'components.services.failed.updateIdentityProvider')
 }
 
 /**
@@ -101,7 +102,7 @@ export async function deleteIdentityProvider(identityProviderId: string): Promis
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}/${identityProviderId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'delete identity provider')
+  assertSuccess(response, 'components.services.failed.deleteIdentityProvider')
 }
 
 /**
@@ -111,7 +112,7 @@ export async function updateIdentityProviderStatus(identityProviderId: string, d
   const endpoint = `${API_ENDPOINTS.IDENTITY_PROVIDER}/${identityProviderId}/status`
   const response = await put<ApiResponse<IdentityProviderResponse>>(endpoint, data)
 
-  return unwrap(response, 'update identity provider status')
+  return unwrap(response, 'components.services.failed.updateIdentityProviderStatus')
 }
 
 // Mirrors the backend TestConnectionResultDTO / TestCheckDTO
@@ -132,7 +133,7 @@ export interface TestConnectionResult {
 
 export async function testIdentityProviderConnection(data: Record<string, unknown>): Promise<TestConnectionResult> {
   const response = await post<ApiResponse<TestConnectionResult>>(API_ENDPOINTS.IDENTITY_PROVIDER_TEST, data)
-  return (response.data ?? { success: false, message: response.message ?? "Unknown error" }) as TestConnectionResult
+  return (response.data ?? { success: false, message: response.message ?? i18n.t("components.services.unknownError") }) as TestConnectionResult
 }
 
 export interface SamlServiceProviderDetails extends SamlServiceProviderMetadata {

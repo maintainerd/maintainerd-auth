@@ -13,11 +13,11 @@ import type { Policy } from '../policies/types'
 import type { Role } from '../roles/types'
 
 export async function fetchRolePolicies(roleId: string): Promise<Policy[]> {
-  return unwrap(await get<ApiResponse<Policy[]>>(`${API_ENDPOINTS.ROLE}/${roleId}/policies`), 'list role policies')
+  return unwrap(await get<ApiResponse<Policy[]>>(`${API_ENDPOINTS.ROLE}/${roleId}/policies`), 'components.services.failed.listRolePolicies')
 }
 
 export async function fetchPolicyRoles(policyId: string): Promise<Role[]> {
-  return unwrap(await get<ApiResponse<Role[]>>(`${API_ENDPOINTS.POLICY}/${policyId}/roles`), 'list policy roles')
+  return unwrap(await get<ApiResponse<Role[]>>(`${API_ENDPOINTS.POLICY}/${policyId}/roles`), 'components.services.failed.listPolicyRoles')
 }
 
 export async function attachRolePolicy(roleId: string, policyId: string): Promise<void> {

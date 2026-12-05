@@ -1,4 +1,5 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { FileText, Server, History, Shield } from "lucide-react"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
@@ -8,10 +9,10 @@ import { useServicesByPolicy } from "./hooks/useServicesByPolicy"
 import { PolicyHeader, PolicyStatementsTab, PolicyServicesTab, PolicyRolesTab, PolicyHistoryTab } from "./components"
 
 const TABS = [
-  { value: "statements", label: "Statements", icon: FileText },
-  { value: "services", label: "Services", icon: Server },
-  { value: "roles", label: "Roles", icon: Shield },
-  { value: "history", label: "History", icon: History },
+  { value: "statements", labelKey: "policies.details.tabs.statements", icon: FileText },
+  { value: "services", labelKey: "policies.details.tabs.services", icon: Server },
+  { value: "roles", labelKey: "policies.details.tabs.roles", icon: Shield },
+  { value: "history", labelKey: "policies.details.tabs.history", icon: History },
 ] as const
 
 type PolicyDetailsTab = typeof TABS[number]["value"]
@@ -19,6 +20,7 @@ type PolicyDetailsTab = typeof TABS[number]["value"]
 const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 
 export default function PolicyDetailsPage() {
+  const { t } = useTranslation()
   const { policyId } = useParams<{ policyId: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -26,7 +28,7 @@ export default function PolicyDetailsPage() {
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/policies`
-  const backLabel = navState?.backLabel ?? (backTo === `/policies` ? "Back to Policies" : "Back")
+  const backLabel = navState?.backLabel ?? (backTo === `/policies` ? t("policies.details.backLabel") : t("common.actions.back"))
 
   const requestedTab = searchParams.get("tab")
   const activeTab: PolicyDetailsTab = TAB_VALUES.has(requestedTab || "")
@@ -49,8 +51,8 @@ export default function PolicyDetailsPage() {
       isLoading={isLoading}
       error={error}
       isError={isError || !policy}
-      notFoundTitle="Policy not found"
-      notFoundDescription="The policy you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("policies.details.notFoundTitle")}
+      notFoundDescription={t("policies.details.notFoundDescription")}
     >
       {policy && (
         <>
@@ -58,11 +60,12 @@ export default function PolicyDetailsPage() {
 
           <DetailTabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList>
-              {TABS.map(({ value, label, icon: Icon }) => (
+              {TABS.map(({ value, labelKey, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className="gap-2">
                   <Icon className="size-4" />
-                  {label}
-                  {value === "services" && servicesData?.total ? ` (${servicesData.total})` : ""}
+                  {value === "services" && servicesData?.total
+                    ? t("policies.details.tabs.servicesWithCount", { count: servicesData.total })
+                    : t(labelKey)}
                 </TabsTrigger>
               ))}
             </TabsList>

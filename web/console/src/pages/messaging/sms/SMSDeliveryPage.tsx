@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { MessageSquare, Server, Phone, Hash, CalendarDays, Settings, FlaskConical } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -6,42 +7,38 @@ import { SettingsViewSkeleton } from "@/components/details/SettingsViewSkeleton"
 import { Badge } from "@/components/ui/badge"
 import { DetailsContainer } from "@/components/container"
 import { DetailHeaderCard, StatusBadge, EmptyState, type DetailAttribute } from "@/components/details"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { PageHeader } from "@/components/layout"
 import { useSMSConfig } from "@/hooks/useNotifier"
+import { smsProviderLabel } from "./smsProviders"
 
-const PROVIDER_LABELS: Record<string, string> = {
-  twilio: "Twilio",
-  sns: "AWS SNS",
-  vonage: "Vonage",
-  log: "Log (testing)",
-}
 
 export default function SMSDeliveryPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   const { data, isLoading, isError } = useSMSConfig()
 
   const isConfigured = Boolean(data?.provider)
   const notConfigured = (!data && !isLoading && !isError) || (data && !isConfigured) || isError
-  const providerLabel = PROVIDER_LABELS[data?.provider ?? ""] ?? data?.provider
+  const providerLabel = data?.provider ? smsProviderLabel(data.provider) : data?.provider
   const configureUrl = `/messaging/sms/configure`
 
   const attributes: DetailAttribute[] = data && isConfigured
     ? [
-        { icon: Server, label: "Provider", value: providerLabel },
+        { icon: Server, label: t("messaging.smsDelivery.provider"), value: providerLabel },
         ...(data.account_sid
-          ? [{ icon: Hash, label: "Account / Key ID", value: <span className="font-mono text-xs">{data.account_sid}</span> }]
+          ? [{ icon: Hash, label: t("messaging.smsDelivery.accountId"), value: <span className="font-mono text-xs">{data.account_sid}</span> }]
           : []),
         ...(data.from_number
-          ? [{ icon: Phone, label: "From Number", value: <span className="font-mono text-xs">{data.from_number}</span> }]
+          ? [{ icon: Phone, label: t("messaging.smsDelivery.fromNumber"), value: <span className="font-mono text-xs">{data.from_number}</span> }]
           : []),
         ...(data.sender_id
-          ? [{ icon: Hash, label: "Sender ID", value: data.sender_id }]
+          ? [{ icon: Hash, label: t("messaging.smsDelivery.senderId"), value: data.sender_id }]
           : []),
-        { icon: Hash, label: "Daily Send Limit", value: String(data.daily_send_limit ?? 1000) },
-        { icon: CalendarDays, label: "Created", value: safeFormat(data.created_at, "PPp") },
-        { icon: CalendarDays, label: "Last updated", value: safeFormat(data.updated_at, "PPp") },
+        { icon: Hash, label: t("messaging.smsDelivery.dailySendLimit"), value: String(data.daily_send_limit ?? 1000) },
+        { icon: CalendarDays, label: t("messaging.smsDelivery.created"), value: formatDateTime(data.created_at, "dateTime") },
+        { icon: CalendarDays, label: t("messaging.smsDelivery.lastUpdated"), value: formatDateTime(data.updated_at, "dateTime") },
       ]
     : []
 
@@ -54,12 +51,12 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
           <CardContent>
             <EmptyState
               icon={MessageSquare}
-              title="SMS delivery is not configured"
-              description="Connect an SMS provider so the platform can send one-time codes, phone verification, and security alerts."
+              title={t("messaging.smsDelivery.emptyTitle")}
+              description={t("messaging.smsDelivery.emptyDescription")}
               action={
                 <Button className="gap-2" onClick={() => navigate(configureUrl)}>
                   <Settings className="size-4" />
-                  Configure
+                  {t("messaging.smsDelivery.configure")}
                 </Button>
               }
             />
@@ -81,12 +78,12 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
               {data.test_mode && (
                 <Badge variant="secondary" className="gap-1 border-warning/30 bg-warning-subtle font-normal text-warning-text">
                   <FlaskConical className="size-3" />
-                  Test mode
+                  {t("messaging.smsDelivery.testMode")}
                 </Badge>
               )}
             </div>
           }
-          subtitle={data.from_number || data.sender_id || "No sender configured"}
+          subtitle={data.from_number || data.sender_id || t("messaging.smsDelivery.noSender")}
           attributes={attributes}
           actions={
             <Button
@@ -96,7 +93,7 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
               onClick={() => navigate(configureUrl)}
             >
               <Settings className="size-4" />
-              Configure
+              {t("messaging.smsDelivery.configure")}
             </Button>
           }
         />
@@ -110,8 +107,8 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="SMS Delivery"
-          description="Configure how the platform sends one-time codes and security alerts by text message."
+          title={t("messaging.smsDelivery.title")}
+          description={t("messaging.smsDelivery.description")}
         />
         {content}
       </div>

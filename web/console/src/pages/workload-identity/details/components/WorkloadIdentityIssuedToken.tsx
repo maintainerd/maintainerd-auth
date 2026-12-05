@@ -3,28 +3,30 @@ import { Badge } from "@/components/ui/badge"
 import { InformationCard } from "@/components/card"
 import { InfoRow } from "./InfoRow"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"
+import { useTranslation } from "react-i18next"
 
 interface WorkloadIdentityIssuedTokenProps {
   federation: WorkloadIdentityFederation
 }
 
 export function WorkloadIdentityIssuedToken({ federation }: WorkloadIdentityIssuedTokenProps) {
+  const { t } = useTranslation()
   const mappingEntries = Object.entries(federation.attribute_mapping ?? {})
   const scopes = federation.allowed_scopes ?? []
 
   return (
     <InformationCard
-      title="Issued token"
+      title={t("workloadIdentity.issuedToken.title")}
       icon={KeyRound}
-      description="What a matching workload receives once its token is accepted."
+      description={t("workloadIdentity.issuedToken.description")}
     >
       <dl className="space-y-4">
         <InfoRow
-          label="Allowed scopes"
+          label={t("workloadIdentity.issuedToken.allowedScopes")}
           value={
             scopes.length === 0 ? (
               <span className="text-muted-foreground">
-                None — the issued token carries no scopes.
+                {t("workloadIdentity.issuedToken.noScopes")}
               </span>
             ) : (
               <div className="flex flex-wrap gap-1">
@@ -38,11 +40,11 @@ export function WorkloadIdentityIssuedToken({ federation }: WorkloadIdentityIssu
           }
         />
         <InfoRow
-          label="Attribute mapping"
+          label={t("workloadIdentity.mapping.label")}
           value={
             mappingEntries.length === 0 ? (
               <span className="text-muted-foreground">
-                No claims are copied from the workload&apos;s token.
+                {t("workloadIdentity.issuedToken.noMapping")}
               </span>
             ) : (
               <div className="space-y-1">

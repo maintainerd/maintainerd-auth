@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { AppSplash } from '@/components/ui/app-splash'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { useTenant } from '@/hooks/useTenant'
@@ -11,13 +12,14 @@ import { resolveBrandingLogoUrl } from '@/utils/branding'
  * mark is the bare icon the pre-JS page paints (index.html), never a default
  * label that then flips to the tenant's brand (UIX-013).
  */
-const AppLoadingScreen = ({ message = 'Loading' }: { message?: string }) => {
+const AppLoadingScreen = ({ message }: { message?: string }) => {
+  const { t } = useTranslation()
   const branding = useTenant().currentTenant?.branding
   const companyName = branding?.company_name || 'Maintainerd'
 
   return (
     <AppSplash
-      message={message}
+      message={message ?? t('components.loadingScreen.loading')}
       lockup={
         <BrandLockup
           logoLabel={branding?.logo_label || companyName}

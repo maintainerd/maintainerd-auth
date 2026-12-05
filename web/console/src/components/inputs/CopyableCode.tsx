@@ -1,4 +1,5 @@
 import { Copy } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/useToast"
 import { cn } from "@/lib/utils"
@@ -42,12 +43,13 @@ export function CopyableCode({
   className,
 }: CopyableCodeProps) {
   const { showSuccess, showError } = useToast()
+  const { t } = useTranslation()
 
   const copy = async (event: React.MouseEvent) => {
     if (stopPropagation) event.stopPropagation()
     try {
       await navigator.clipboard.writeText(value)
-      showSuccess(`${label} copied to clipboard`)
+      showSuccess(t("components.copyableCode.copied", { label }))
     } catch (error) {
       // Clipboard access can be denied (insecure context, permissions policy).
       // Surface it rather than silently appearing to succeed.
@@ -74,7 +76,7 @@ export function CopyableCode({
         className={cn("shrink-0 p-0", isBlock ? "h-8 w-8" : "h-7 w-7")}
         onClick={copy}
       >
-        <span className="sr-only">Copy {label.toLowerCase()}</span>
+        <span className="sr-only">{t("components.copyableCode.copy", { label: label.toLowerCase() })}</span>
         <Copy className={isBlock ? "size-4" : "size-3.5"} />
       </Button>
     </div>

@@ -1,5 +1,6 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom"
 import { AppWindow, Radio, History } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
@@ -9,9 +10,9 @@ import { WebhookDeliveries } from "./components/WebhookDeliveries"
 import { WEBHOOKS_LIST_URL } from "../webhookNavigation"
 
 const TABS = [
-  { value: "overview", label: "Overview", icon: AppWindow },
-  { value: "events", label: "Events", icon: Radio },
-  { value: "deliveries", label: "Deliveries", icon: History },
+  { value: "overview", labelKey: "webhooks.details.tabs.overview", icon: AppWindow },
+  { value: "events", labelKey: "webhooks.details.tabs.events", icon: Radio },
+  { value: "deliveries", labelKey: "webhooks.details.tabs.deliveries", icon: History },
 ] as const
 
 type WebhookDetailsTab = typeof TABS[number]["value"]
@@ -19,6 +20,7 @@ type WebhookDetailsTab = typeof TABS[number]["value"]
 const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 
 export default function WebhookDetailsPage() {
+  const { t } = useTranslation()
   const { webhookId } = useParams<{ webhookId: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -26,7 +28,7 @@ export default function WebhookDetailsPage() {
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? WEBHOOKS_LIST_URL
-  const backLabel = navState?.backLabel ?? "Back to Webhooks"
+  const backLabel = navState?.backLabel ?? t("webhooks.navigation.backToList")
 
   const requestedTab = searchParams.get("tab")
   const activeTab: WebhookDetailsTab = TAB_VALUES.has(requestedTab || "")
@@ -46,8 +48,8 @@ export default function WebhookDetailsPage() {
       isLoading={isLoading}
       error={error}
       isError={isError || !webhook}
-      notFoundTitle="Webhook not found"
-      notFoundDescription="The webhook you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("webhooks.details.notFoundTitle")}
+      notFoundDescription={t("webhooks.details.notFoundDescription")}
     >
       {webhook && (
         <>
@@ -55,10 +57,10 @@ export default function WebhookDetailsPage() {
 
           <DetailTabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList>
-              {TABS.map(({ value, label, icon: Icon }) => (
+              {TABS.map(({ value, labelKey, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className="gap-2">
                   <Icon className="size-4" />
-                  {label}
+                  {t(labelKey)}
                 </TabsTrigger>
               ))}
             </TabsList>

@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Building2 } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { TenantActions } from "./TenantActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details/StatusBadge"
@@ -10,7 +11,7 @@ export const tenantColumns: ColumnDef<TenantEntity>[] = [
   {
     id: "Tenant",
     accessorKey: "display_name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Tenant" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("tenants.columns.tenant")} />,
     cell: ({ row }) => {
       const tenant = row.original
       return (
@@ -29,7 +30,7 @@ export const tenantColumns: ColumnDef<TenantEntity>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("tenants.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.status} />
@@ -39,16 +40,17 @@ export const tenantColumns: ColumnDef<TenantEntity>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("tenants.columns.created")} />,
     cell: ({ row }) => {
       const tenant = row.original
+      const createdDate = formatDateTime(tenant.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(tenant.created_at), { addSuffix: true })}
+            {formatRelative(new Date(tenant.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(tenant.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

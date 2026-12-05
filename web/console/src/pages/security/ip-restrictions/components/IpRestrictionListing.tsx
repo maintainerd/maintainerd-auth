@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo } from "react"
+import { useTranslation } from "react-i18next"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { IpRuleDialog } from "./IpRuleDialog"
@@ -14,13 +15,17 @@ import type { IpRestrictionRule } from "@/services/api/ip-restriction-rules/type
 // Backend field name; the camelCase API key is not in the sort allow-list.
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
 const SEARCH_FIELDS = ["ip_address", "description"]
-const FILTER_GROUPS: readonly FilterGroup[] = [
-  { key: "type", label: "Type", options: ["allow", "deny"] },
-  { key: "status", label: "Status", options: ["active", "inactive"] },
-]
 
 export function IpRestrictionListing({ tableInCard }: { tableInCard?: boolean } = {}) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
+  const filterGroups: readonly FilterGroup[] = useMemo(
+    () => [
+      { key: "type", label: t("security.ipRestrictions.list.filters.type"), options: ["allow", "deny"] },
+      { key: "status", label: t("security.ipRestrictions.list.filters.status"), options: ["active", "inactive"] },
+    ],
+    [t],
+  )
   const createMutation = useCreateIpRestrictionRule()
   const updateMutation = useUpdateIpRestrictionRule()
 
@@ -66,10 +71,10 @@ export function IpRestrictionListing({ tableInCard }: { tableInCard?: boolean } 
           id: selectedRule.ipRestrictionRuleId,
           data: payload,
         })
-        showSuccess("IP rule updated successfully")
+        showSuccess(t("security.ipRestrictions.list.toast.updated"))
       } else {
         await createMutation.mutateAsync(payload)
-        showSuccess("IP rule created successfully")
+        showSuccess(t("security.ipRestrictions.list.toast.created"))
       }
       handleDialogClose()
     } catch (error) {
@@ -84,13 +89,13 @@ export function IpRestrictionListing({ tableInCard }: { tableInCard?: boolean } 
         columns={columns}
         defaultSort={DEFAULT_SORT}
         searchFields={SEARCH_FIELDS}
-        searchPlaceholder="Search IP rules by address or description…"
+        searchPlaceholder={t("security.ipRestrictions.list.searchPlaceholder")}
         useData={useIpRestrictionRules}
-        filterGroups={FILTER_GROUPS}
+        filterGroups={filterGroups}
         onCreate={handleCreate}
-        createLabel="Add IP Rule"
-        emptyTitle="No IP rules yet"
-        emptyDescription="Add your first IP restriction rule to control access based on IP address."
+        createLabel={t("security.ipRestrictions.list.createLabel")}
+        emptyTitle={t("security.ipRestrictions.list.emptyTitle")}
+        emptyDescription={t("security.ipRestrictions.list.emptyDescription")}
       />
       <IpRuleDialog
         open={dialogOpen}

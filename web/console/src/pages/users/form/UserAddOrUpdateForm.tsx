@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
@@ -33,15 +34,15 @@ import { useAppSelector } from "@/store/hooks"
 import type { UserStatus } from "@/services/api/users/types"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
-// Status options for the select field
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-  { value: "pending", label: "Pending" },
-  { value: "suspended", label: "Suspended" },
-]
-
 export default function UserAddOrUpdateForm() {
+  const { t } = useTranslation()
+  // Status options for the select field
+  const statusOptions: SelectOption[] = [
+    { value: "active", label: t("users.form.statusActive") },
+    { value: "inactive", label: t("users.form.statusInactive") },
+    { value: "pending", label: t("users.form.statusPending") },
+    { value: "suspended", label: t("users.form.statusSuspended") },
+  ]
   const { userId } = useParams<{ userId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -75,7 +76,7 @@ export default function UserAddOrUpdateForm() {
   // Cancel, and post-submit navigation return there. Falls back to the listing.
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/users`
-  const backLabel = navState?.backLabel ?? (backTo === `/users` ? "Back to Users" : "Back")
+  const backLabel = navState?.backLabel ?? (backTo === `/users` ? t("users.form.backLabel") : t("common.actions.back"))
 
   // Build schema dynamically from tenant password config
   const schema = useMemo(() => buildUserSchema(passwordConfig), [passwordConfig])
@@ -139,7 +140,7 @@ export default function UserAddOrUpdateForm() {
           status: data.status as UserStatus,
           metadata: metadataPayload,
         })
-        showSuccess("User created successfully")
+        showSuccess(t("users.form.created"))
       } else {
         await updateUserMutation.mutateAsync({
           userId: userId!,
@@ -151,7 +152,7 @@ export default function UserAddOrUpdateForm() {
             metadata: metadataPayload,
           },
         })
-        showSuccess("User updated successfully")
+        showSuccess(t("users.form.updated"))
       }
 
       navigate(backTo)
@@ -171,8 +172,8 @@ export default function UserAddOrUpdateForm() {
     }
   }
 
-  const pageTitle = isCreating ? "Create User" : `Edit ${userData?.fullname || userData?.username}`
-  const submitButtonText = isCreating ? "Create User" : "Update User"
+  const pageTitle = isCreating ? t("users.form.createTitle") : t("users.form.editTitle", { name: userData?.fullname || userData?.username || "" })
+  const submitButtonText = isCreating ? t("users.form.submitCreate") : t("users.form.submitUpdate")
 
   // Loading state while fetching the user to edit
   if (isEditing && isFetchingUser) {
@@ -182,8 +183,8 @@ export default function UserAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit User"
-            description="Update user account information and settings"
+            title={t("users.form.editUser")}
+            description={t("users.form.editDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -208,10 +209,10 @@ export default function UserAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit User"
-            description="Update user account information and settings"
+            title={t("users.form.editUser")}
+            description={t("users.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="User not found" description="The user you're trying to edit doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("users.form.notFoundTitle")} description={t("users.form.notFoundDescription")}>
             <Button variant="outline" onClick={() => navigate(backTo)}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -232,8 +233,8 @@ export default function UserAddOrUpdateForm() {
           title={pageTitle}
           description={
             isCreating
-              ? "Create a new user account with credentials and basic information"
-              : "Update user account information and settings"
+              ? t("users.form.createDescription")
+              : t("users.form.editDescription")
           }
         />
 
@@ -241,18 +242,18 @@ export default function UserAddOrUpdateForm() {
           {/* Account */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Account</CardTitle>
+              <CardTitle className="text-base">{t("users.form.account")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Sign-in credentials and contact details for this user.
+                {t("users.form.accountDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 {/* Username */}
                 <FormInputField
-                  label="Username"
-                  placeholder="e.g., john.doe"
-                  description="Unique username for login"
+                  label={t("users.form.usernameLabel")}
+                  placeholder={t("users.form.usernamePlaceholder")}
+                  description={t("users.form.usernameDescription")}
                   disabled={isLoading}
                   error={errors.username?.message}
                   required
@@ -261,8 +262,8 @@ export default function UserAddOrUpdateForm() {
 
                 {/* Email */}
                 <FormEmailField
-                  label="Email"
-                  description="User's email address"
+                  label={t("users.form.emailLabel")}
+                  description={t("users.form.emailDescription")}
                   disabled={isLoading}
                   error={errors.email?.message}
                   required
@@ -275,8 +276,8 @@ export default function UserAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormPhoneFieldWithCountry
-                      label="Phone"
-                      description="Optional — select country code and enter local number"
+                      label={t("users.form.phoneLabel")}
+                      description={t("users.form.phoneDescription")}
                       disabled={isLoading}
                       error={errors.phone?.message}
                       value={field.value}
@@ -292,9 +293,9 @@ export default function UserAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      label="Status"
-                      placeholder="Select status"
-                      options={STATUS_OPTIONS}
+                      label={t("users.form.statusLabel")}
+                      placeholder={t("users.form.statusPlaceholder")}
+                      options={statusOptions}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={isLoading}
@@ -311,8 +312,8 @@ export default function UserAddOrUpdateForm() {
               {/* Password (only for create) */}
               {isCreating && (
                 <FormPasswordFieldWithPolicy
-                  label="Password"
-                  placeholder="Enter a strong password"
+                  label={t("users.form.passwordLabel")}
+                  placeholder={t("users.form.passwordPlaceholder")}
                   disabled={isLoading}
                   error={errors.password?.message}
                   required
@@ -328,9 +329,9 @@ export default function UserAddOrUpdateForm() {
             <CardHeader>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <CardTitle className="text-base">Custom Metadata</CardTitle>
+                  <CardTitle className="text-base">{t("users.form.customMetadata")}</CardTitle>
                   <p className="text-sm text-muted-foreground mt-1.5">
-                    Optional key-value pairs stored alongside the user.
+                    {t("users.form.customMetadataDescription")}
                   </p>
                 </div>
                 <Button
@@ -342,7 +343,7 @@ export default function UserAddOrUpdateForm() {
                   className="h-9 shrink-0 gap-2"
                 >
                   <Plus className="size-4" />
-                  Add Field
+                  {t("users.form.addField")}
                 </Button>
               </div>
             </CardHeader>
@@ -367,7 +368,7 @@ export default function UserAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton isSubmitting={isLoading} submitText={submitButtonText} />
           </div>
@@ -377,10 +378,10 @@ export default function UserAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("users.discardDialog.title")}
+          description={t("users.discardDialog.description")}
+          confirmText={t("users.discardDialog.confirm")}
+          cancelText={t("users.discardDialog.cancel")}
           variant="destructive"
         />
       </div>

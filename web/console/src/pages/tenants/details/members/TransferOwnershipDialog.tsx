@@ -17,6 +17,7 @@ import {
 import { useTransferTenantOwnership, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useToast } from "@/hooks/useToast"
 import type { TenantMember } from "@/services/api/tenants/members"
+import { Trans, useTranslation } from "react-i18next"
 
 interface TransferOwnershipDialogProps {
   open: boolean
@@ -28,6 +29,7 @@ interface TransferOwnershipDialogProps {
 }
 
 export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentOwner, requireReason = false }: TransferOwnershipDialogProps) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const [selectedMemberId, setSelectedMemberId] = useState<string>("")
   const [searchQuery, setSearchQuery] = useState("")
@@ -50,13 +52,13 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
 
   const handleSubmit = async () => {
     if (!selectedMemberId) {
-      showError("Please select a member to transfer ownership to")
+      showError(t("tenants.members.transfer.selectMemberError"))
       return
     }
 
     try {
       await transferMutation.mutateAsync({ memberId: selectedMemberId, reason: requireReason ? reason.trim() : undefined })
-      showSuccess("Ownership transferred successfully")
+      showSuccess(t("tenants.members.transfer.success"))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -86,31 +88,34 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Transfer Ownership</DialogTitle>
+          <DialogTitle>{t("tenants.members.item.transferOwnership")}</DialogTitle>
           <DialogDescription>
-            Transfer ownership of this tenant to another member. The current owner will be demoted to a regular member.
+            {t("tenants.members.transfer.description")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6 py-4">
           <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>This action cannot be easily undone</AlertTitle>
+            <AlertTitle>{t("tenants.members.transfer.warningTitle")}</AlertTitle>
             <AlertDescription>
-              <strong>{currentOwner.user.fullname}</strong> will lose owner privileges and become a regular member.
-              The new owner will receive full administrative access including the super-admin role.
+              <Trans
+                i18nKey="tenants.members.transfer.warningDescription"
+                values={{ name: currentOwner.user.fullname }}
+                components={{ strong: <strong /> }}
+              />
             </AlertDescription>
           </Alert>
 
           <div className="space-y-3">
             <Label>
-              Select New Owner <span className="text-destructive">*</span>
+              {t("tenants.members.transfer.selectNewOwner")} <span className="text-destructive">*</span>
             </Label>
 
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search members by name or email…"
+                placeholder={t("tenants.members.transfer.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
@@ -120,13 +125,13 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             <div data-md-checkbox-sub-container className="border rounded-lg max-h-[300px] overflow-y-auto">
               {eligibleMembers.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  No other active members. Add an active member to the tenant before transferring ownership.
+                  {t("tenants.members.transfer.noEligible")}
                 </div>
               )}
 
               {eligibleMembers.length > 0 && filteredMembers.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  No members found matching your search
+                  {t("tenants.members.transfer.noResults")}
                 </div>
               )}
 
@@ -177,11 +182,11 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             {requireReason && (
               <div className="space-y-2">
                 <Label htmlFor="transfer-reason">
-                  Reason <span className="text-destructive">*</span>
+                  {t("tenants.members.transfer.reason")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="transfer-reason"
-                  placeholder="Why root IT is reassigning this tenant's owner"
+                  placeholder={t("tenants.members.transfer.reasonPlaceholder")}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />
@@ -190,7 +195,11 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
 
             {selectedMember && (
               <p className="text-sm text-muted-foreground">
-                Ownership will be transferred to <strong>{selectedMember.user.fullname}</strong>
+                <Trans
+                  i18nKey="tenants.members.transfer.selectedSummary"
+                  values={{ name: selectedMember.user.fullname }}
+                  components={{ strong: <strong /> }}
+                />
               </p>
             )}
           </div>
@@ -203,7 +212,7 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             onClick={() => onOpenChange(false)}
             disabled={isLoading}
           >
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             type="button"
@@ -213,11 +222,11 @@ export function TransferOwnershipDialog({ open, onOpenChange, tenantId, currentO
             className="gap-2"
           >
             {isLoading ? (
-              <>Transferring…</>
+              <>{t("tenants.members.transfer.transferring")}</>
             ) : (
               <>
                 <ArrowRightLeft className="h-4 w-4" />
-                Transfer Ownership
+                {t("tenants.members.item.transferOwnership")}
               </>
             )}
           </Button>

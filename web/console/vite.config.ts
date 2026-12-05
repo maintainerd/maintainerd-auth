@@ -28,6 +28,10 @@ export default defineConfig({
         // shared libraries are cached independently of app code.
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          // The message layer (UIX-018, UIX-117): cached apart from app code.
+          'i18n-vendor': ['i18next', 'react-i18next', 'i18next-icu', 'intl-messageformat'],
+          // The English catalog: one cacheable chunk, so the entry stays under budget.
+          'i18n-catalog': ['./src/i18n/locales/en/index.ts'],
           'data-vendor': ['@tanstack/react-query', '@tanstack/react-table', '@reduxjs/toolkit', 'react-redux', 'axios'],
           'form-vendor': ['react-hook-form', '@hookform/resolvers', 'yup'],
           'ui-vendor': [

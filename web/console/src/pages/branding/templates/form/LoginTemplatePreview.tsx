@@ -1,4 +1,5 @@
 import { type CSSProperties, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { ChevronDown, Eye, Hash, LayoutTemplate, Lock, Mail, Maximize2, Phone, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { AuthUiTemplatePresentation, AuthUiTemplate, LoginFormLogoPlacement } from "@/lib/branding/authUiTemplates"
@@ -20,6 +21,7 @@ export function LoginTemplateThemePreview({
   page: LoginPagePreview
   presentation: AuthUiTemplatePresentation
 }) {
+  const { t } = useTranslation()
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false)
   const pageStyle: CSSProperties = {
     backgroundColor: tokens["colors.authPageBackground"],
@@ -48,7 +50,7 @@ export function LoginTemplateThemePreview({
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{template.label}</p>
             <p className="truncate text-xs" style={{ color: tokens["colors.textMuted"] }}>
-              {template.layout.replace("_", " ")} hosted-auth shell
+              {t("branding.themes.previews.login.shell", { layout: template.layout.replace("_", " ") })}
             </p>
           </div>
         </div>
@@ -61,7 +63,7 @@ export function LoginTemplateThemePreview({
             onClick={() => setIsFullscreenOpen(true)}
           >
             <Maximize2 className="size-3.5" />
-            Fullscreen
+            {t("branding.themes.previews.login.fullscreen")}
           </Button>
         </div>
       </div>
@@ -86,7 +88,7 @@ export function LoginTemplateThemePreview({
             size="icon"
             className="absolute right-4 top-4 z-20 size-10 shadow-sm"
             onClick={() => setIsFullscreenOpen(false)}
-            aria-label="Exit fullscreen preview"
+            aria-label={t("branding.themes.previews.login.exitFullscreen")}
           >
             <X className="size-4" />
           </Button>

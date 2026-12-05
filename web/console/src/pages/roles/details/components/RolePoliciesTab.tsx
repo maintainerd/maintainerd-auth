@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { FileText, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { InformationCard } from "@/components/card"
@@ -18,6 +19,7 @@ import type { Policy } from "@/services/api/policies/types"
  * the role is a principal of them. System roles are read-only on the backend.
  */
 export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const { data: policies, isLoading, isError } = useRolePolicies(roleId)
@@ -38,7 +40,7 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
   const doAttach = async () => {
     try {
       await attach.mutateAsync({ roleId, policyId: chosen })
-      showSuccess("Policy attached")
+      showSuccess(t("roles.policiesTab.attached"))
       setAttachOpen(false)
       setChosen("")
     } catch (error) {
@@ -51,7 +53,7 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
     if (!detaching) return
     try {
       await detach.mutateAsync({ roleId, policyId: detaching.policy_id })
-      showSuccess("Policy detached")
+      showSuccess(t("roles.policiesTab.detached"))
       setDetaching(null)
     } catch (error) {
       showError(error)
@@ -61,26 +63,26 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
   return (
     <>
       <InformationCard
-        title="Policies"
-        description="Every active user holding this role is a principal of these policies."
+        title={t("roles.policiesTab.title")}
+        description={t("roles.policiesTab.description")}
         icon={FileText}
       >
         <div className="space-y-4">
           {isSystem ? (
-            <p className="text-sm text-muted-foreground">System roles are managed by the platform; their policies cannot be changed.</p>
+            <p className="text-sm text-muted-foreground">{t("roles.policiesTab.systemNote")}</p>
           ) : (
             canAttach && (
               <div className="flex justify-end">
                 <Button size="sm" className="gap-2" onClick={() => setAttachOpen(true)}>
                   <Plus className="size-4" />
-                  Attach policy
+                  {t("roles.policiesTab.attach")}
                 </Button>
               </div>
             )
           )}
           {isLoading && <ListSkeleton />}
-          {isError && <EmptyState icon={FileText} title="Couldn't load the policies" description="Try again in a moment." />}
-          {policies?.length === 0 && <EmptyState icon={FileText} title="No policies" description="No policy is attached to this role." />}
+          {isError && <EmptyState icon={FileText} title={t("roles.policiesTab.loadFailedTitle")} description={t("roles.policiesTab.loadFailedDescription")} />}
+          {policies?.length === 0 && <EmptyState icon={FileText} title={t("roles.policiesTab.emptyTitle")} description={t("roles.policiesTab.emptyDescription")} />}
           <div className="space-y-2">
             {policies?.map((policy) => (
               <ListingItemCard
@@ -89,7 +91,7 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
                 action={
                   canDetach && (
                     <Button variant="outline" size="sm" onClick={() => setDetaching(policy)}>
-                      Detach
+                      {t("roles.policiesTab.detach")}
                     </Button>
                   )
                 }
@@ -97,7 +99,7 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
                 <button
                   type="button"
                   className="min-w-0 space-y-1 text-left"
-                  onClick={() => navigate(`/policies/${policy.policy_id}`, { state: { from: `/roles/${roleId}?tab=policies`, backLabel: "Back to Role Details" } })}
+                  onClick={() => navigate(`/policies/${policy.policy_id}`, { state: { from: `/roles/${roleId}?tab=policies`, backLabel: t("roles.details.backToRoleDetails") } })}
                 >
                   <p className="text-sm font-medium">{policy.name}</p>
                   {policy.description && <p className="text-sm text-muted-foreground">{policy.description}</p>}
@@ -111,13 +113,13 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
       <Dialog open={attachOpen} onOpenChange={setAttachOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Attach a policy</DialogTitle>
-            <DialogDescription>Its statements then apply to every active user holding this role.</DialogDescription>
+            <DialogTitle>{t("roles.policiesTab.attachDialogTitle")}</DialogTitle>
+            <DialogDescription>{t("roles.policiesTab.attachDialogDescription")}</DialogDescription>
           </DialogHeader>
-          <FormSelectField id="attach-policy" label="Policy" options={options} value={chosen} onValueChange={setChosen} placeholder="Select a policy" required />
+          <FormSelectField id="attach-policy" label={t("roles.policiesTab.policyLabel")} options={options} value={chosen} onValueChange={setChosen} placeholder={t("roles.policiesTab.policyPlaceholder")} required />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAttachOpen(false)} disabled={attach.isPending}>Cancel</Button>
-            <Button onClick={doAttach} disabled={!chosen || attach.isPending}>Attach</Button>
+            <Button variant="outline" onClick={() => setAttachOpen(false)} disabled={attach.isPending}>{t("common.actions.cancel")}</Button>
+            <Button onClick={doAttach} disabled={!chosen || attach.isPending}>{t("roles.policiesTab.attachConfirm")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -125,9 +127,9 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
       <ConfirmationDialog
         open={!!detaching}
         onOpenChange={(open) => { if (!open) setDetaching(null) }}
-        title="Detach policy"
-        description={`Users holding this role stop being principals of "${detaching?.name ?? ""}".`}
-        confirmText="Detach"
+        title={t("roles.policiesTab.detachDialogTitle")}
+        description={t("roles.policiesTab.detachDialogDescription", { name: detaching?.name ?? "" })}
+        confirmText={t("roles.policiesTab.detach")}
         variant="destructive"
         isLoading={detach.isPending}
         onConfirm={doDetach}

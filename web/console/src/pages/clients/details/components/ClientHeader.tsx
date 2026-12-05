@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { AppWindow, CalendarDays, Edit, Globe, KeyRound, MoreVertical, Palette, ShieldCheck, Trash2, Play, Pause } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -16,29 +17,32 @@ import { DcrBadge, SystemBadge } from "@/components/badges"
 import { useDeleteClient, useUpdateClientStatus } from "@/hooks/useClients"
 import { useBrandings } from "@/hooks/useBranding"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
-import type { ClientResponse, ClientStatus } from "@/services/api/clients/types"
+import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
+import type { ClientResponse, ClientStatus, ClientType } from "@/services/api/clients/types"
 
 interface ClientHeaderProps {
   client: ClientResponse
   clientId: string
 }
 
-const CLIENT_TYPE_LABELS: Record<string, string> = {
-  traditional: "Traditional Web",
-  mobile: "Native Mobile",
-  spa: "Single Page App",
-  m2m: "Machine to Machine",
+const CLIENT_TYPE_LABEL_KEYS: Record<string, `clients.columns.types.${ClientType}`> = {
+  traditional: "clients.columns.types.traditional",
+  mobile: "clients.columns.types.mobile",
+  spa: "clients.columns.types.spa",
+  m2m: "clients.columns.types.m2m",
 }
 
+type StatusActionKey = "activate" | "deactivate"
+
 export function ClientHeader({ client, clientId }: ClientHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deleteClientMutation = useDeleteClient()
   const updateStatusMutation = useUpdateClientStatus()
   const { data: brandings } = useBrandings()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [statusAction, setStatusAction] = useState<{ status: ClientStatus; title: string; description: string } | null>(null)
+  const [statusAction, setStatusAction] = useState<{ status: ClientStatus; key: StatusActionKey } | null>(null)
 
   const branding = client.branding_id
     ? brandings?.find((b) => b.branding_id === client.branding_id)
@@ -47,7 +51,7 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
   const handleDelete = async () => {
     try {
       await deleteClientMutation.mutateAsync(clientId)
-      showSuccess("Client deleted successfully")
+      showSuccess(t("clients.actions.delete.success"))
       navigate(`/clients`)
     } catch (error) {
       showError(error)
@@ -58,7 +62,7 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ clientId, data: { status: statusAction.status } })
-      showSuccess(`Client status updated to ${statusAction.status}`)
+      showSuccess(t("clients.actions.statusUpdated", { status: statusAction.status }))
     } catch (error) {
       showError(error)
     } finally {
@@ -77,42 +81,42 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
   const attributes: DetailAttribute[] = [
     {
       icon: KeyRound,
-      label: "Client UUID",
+      label: t("clients.header.clientUuid"),
       value: <span className="font-mono text-xs">{client.client_id}</span>,
     },
     {
       icon: AppWindow,
-      label: "Client Type",
-      value: CLIENT_TYPE_LABELS[client.client_type] ?? client.client_type,
+      label: t("clients.header.clientType"),
+      value: CLIENT_TYPE_LABEL_KEYS[client.client_type] ? t(CLIENT_TYPE_LABEL_KEYS[client.client_type]) : client.client_type,
     },
     {
       icon: Globe,
-      label: "Domain",
+      label: t("clients.header.domain"),
       value: client.domain ? (
         <span className="font-mono text-xs break-all">{client.domain}</span>
       ) : (
-        <span className="text-muted-foreground">—</span>
+        <span className="text-muted-foreground">{EMPTY_VALUE}</span>
       ),
     },
     {
       icon: Palette,
-      label: "Branding",
-      value: branding?.name ?? (client.branding_id ? "—" : "Tenant's active branding"),
+      label: t("clients.header.branding"),
+      value: branding?.name ?? (client.branding_id ? EMPTY_VALUE : t("clients.header.tenantBranding")),
     },
     {
       icon: ShieldCheck,
-      label: "Allow registration",
-      value: client.allow_registration !== false ? "Enabled" : "Disabled",
+      label: t("clients.header.allowRegistration"),
+      value: client.allow_registration !== false ? t("clients.configValue.enabled") : t("clients.configValue.disabled"),
     },
     {
       icon: CalendarDays,
-      label: "Created",
-      value: safeFormat(client.created_at, "PP"),
+      label: t("clients.header.created"),
+      value: formatDateTime(client.created_at, "date"),
     },
     {
       icon: CalendarDays,
-      label: "Last updated",
-      value: safeFormat(client.updated_at, "PP"),
+      label: t("clients.header.lastUpdated"),
+      value: formatDateTime(client.updated_at, "date"),
     },
   ]
 
@@ -132,7 +136,7 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
             <DcrBadge registeredVia={client.registered_via} />
             {client.is_default && (
               <Badge variant="outline" className="text-xs">
-                Default
+                {t("common.labels.default")}
               </Badge>
             )}
           </div>
@@ -148,18 +152,18 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
               className="h-9 gap-2"
               onClick={() =>
                 navigate(`/clients/${clientId}/edit`, {
-                  state: { from: `/clients/${clientId}`, backLabel: "Back to Client Details" },
+                  state: { from: `/clients/${clientId}`, backLabel: t("clients.header.backToDetails") },
                 })
               }
             >
               <Edit className="size-4" />
-              Edit
+              {t("clients.header.edit")}
             </Button>
             {hasMenu && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">Open actions</span>
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
                     <MoreVertical className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -167,30 +171,22 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
                   {canActivate && (
                     <DropdownMenuItem
                       onClick={() =>
-                        setStatusAction({
-                          status: "active",
-                          title: "Activate Client",
-                          description: "Are you sure you want to activate this client? Users will be able to authenticate using this client.",
-                        })
+                        setStatusAction({ status: "active", key: "activate" })
                       }
                     >
                       <Play className="mr-2 size-4" />
-                      Activate Client
+                      {t("clients.actions.activate.label")}
                     </DropdownMenuItem>
                   )}
                   {canDeactivate && (
                     <DropdownMenuItem
                       onClick={() =>
-                        setStatusAction({
-                          status: "inactive",
-                          title: "Deactivate Client",
-                          description: "Are you sure you want to deactivate this client? Users will not be able to authenticate using this client.",
-                        })
+                        setStatusAction({ status: "inactive", key: "deactivate" })
                       }
                       className="text-destructive focus:text-destructive"
                     >
                       <Pause className="mr-2 size-4" />
-                      Deactivate Client
+                      {t("clients.actions.deactivate.label")}
                     </DropdownMenuItem>
                   )}
                   {canDelete && (
@@ -201,7 +197,7 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
                         className="text-destructive focus:text-destructive"
                       >
                         <Trash2 className="mr-2 size-4" />
-                        Delete Client
+                        {t("clients.actions.delete.label")}
                       </DropdownMenuItem>
                     </>
                   )}
@@ -216,10 +212,10 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
         open={!!statusAction}
         onOpenChange={(open) => { if (!open) setStatusAction(null) }}
         onConfirm={handleStatusChange}
-        title={statusAction?.title ?? ""}
-        description={statusAction?.description ?? ""}
+        title={statusAction ? t(`clients.actions.${statusAction.key}.label`) : ""}
+        description={statusAction ? t(`clients.actions.${statusAction.key}.description`) : ""}
         variant={statusAction?.status === "inactive" ? "destructive" : "default"}
-        confirmText={statusAction?.status === "active" ? "Activate" : "Deactivate"}
+        confirmText={statusAction?.status === "active" ? t("clients.actions.activate.confirm") : t("clients.actions.deactivate.confirm")}
         isLoading={updateStatusMutation.isPending}
       />
 
@@ -227,8 +223,8 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete Client"
-        description="This action cannot be undone. This will permanently delete the client and all associated data."
+        title={t("clients.actions.delete.label")}
+        description={t("clients.actions.delete.description")}
         itemName={client.name}
         isDeleting={deleteClientMutation.isPending}
       />

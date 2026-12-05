@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 import {
   ChevronDown,
   ChevronsUpDown,
@@ -18,6 +19,12 @@ import type { LoginPagePreview } from "@/lib/branding/loginPageContent"
 import { TablePreview, IconContainersPreview } from "./ComponentPreviews"
 import { LoginTemplateThemePreview } from "./LoginTemplatePreview"
 import { styleForComponent, componentValue, type TopPanelPreviewBranding } from "./previewStyles"
+
+// Product name, sample initials and glyphs: not copy.
+const PRODUCT_NAME = "Maintainerd-Auth"
+const SAMPLE_INITIALS = "US"
+const SEARCH_SHORTCUT = "⌘K"
+const CHEVRON_GLYPH = "›"
 
 export function ThemeSectionPreview({
   sectionId,
@@ -45,15 +52,16 @@ export function ThemeSectionPreview({
 }
 
 function CorePalettePreview({ tokens }: { tokens: Record<string, string> }) {
+  const { t } = useTranslation()
   const palette = [
-    ["Primary", tokens["colors.primary"]],
-    ["Secondary", tokens["colors.secondary"]],
-    ["Accent", tokens["colors.accent"]],
-    ["App", tokens["colors.appBackground"]],
-    ["Top", tokens["colors.topPanelBackground"]],
-    ["Side", tokens["colors.sidePanelBackground"]],
-    ["Card", tokens["colors.cardBackground"]],
-    ["Border", tokens["colors.border"]],
+    [t("branding.themes.previews.palette.primary"), tokens["colors.primary"]],
+    [t("branding.themes.previews.palette.secondary"), tokens["colors.secondary"]],
+    [t("branding.themes.previews.palette.accent"), tokens["colors.accent"]],
+    [t("branding.themes.previews.palette.app"), tokens["colors.appBackground"]],
+    [t("branding.themes.previews.palette.top"), tokens["colors.topPanelBackground"]],
+    [t("branding.themes.previews.palette.side"), tokens["colors.sidePanelBackground"]],
+    [t("branding.themes.previews.palette.card"), tokens["colors.cardBackground"]],
+    [t("branding.themes.previews.palette.border"), tokens["colors.border"]],
   ]
 
   return (
@@ -73,9 +81,9 @@ function CorePalettePreview({ tokens }: { tokens: Record<string, string> }) {
           borderColor: tokens["colors.border"],
         }}
       >
-        <p className="text-sm font-semibold">Maintainerd-Auth</p>
+        <p className="text-sm font-semibold">{PRODUCT_NAME}</p>
         <p className="mt-1 text-xs" style={{ color: tokens["colors.textMuted"] }}>
-          Tenant administration console
+          {t("branding.themes.previews.palette.consoleTagline")}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -97,6 +105,7 @@ function TopPanelPreview({
   tokens: Record<string, string>
   branding: TopPanelPreviewBranding
 }) {
+  const { t } = useTranslation()
   const topPanelStyle: CSSProperties = {
     backgroundColor: tokens["colors.topPanelBackground"],
     borderColor: tokens["colors.topPanelBorder"],
@@ -109,7 +118,7 @@ function TopPanelPreview({
   const topProfileStyle = styleForComponent(tokens, "topPanelProfileTrigger")
   const topCreateStyle = styleForComponent(tokens, "topPanelCreateButton")
   const logoSrc = resolveBrandingLogoUrl(branding.logoUrl) ?? "/logo.png"
-  const logoLabel = branding.logoLabel || "Maintainerd-Auth"
+  const logoLabel = branding.logoLabel || PRODUCT_NAME
 
   return (
     <div className="overflow-x-auto rounded-md border" style={{ borderColor: tokens["colors.topPanelBorder"] }}>
@@ -132,22 +141,22 @@ function TopPanelPreview({
         )}
         <span className="ml-1 hidden h-10 min-w-32 items-center justify-between gap-2 px-2 text-sm sm:flex" style={topDropdownStyle}>
           <span className="min-w-0 flex-1 truncate text-left font-medium">
-            System
+            {t("branding.themes.previews.topPanel.tenant")}
           </span>
           <ChevronsUpDown className="size-4 shrink-0 opacity-75" />
         </span>
         <span className="hidden h-10 flex-1 items-center gap-2 px-3 text-sm sm:flex" style={topSearchStyle}>
           <Search className="size-4 shrink-0 opacity-60" />
           <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
-            Search features
+            {t("branding.themes.previews.topPanel.search")}
           </span>
           <span className="hidden h-5 items-center gap-0.5 rounded border bg-[var(--md-top-search-hover)] px-1.5 font-sans text-[10px] opacity-60 md:inline-flex">
-            ⌘K
+            {SEARCH_SHORTCUT}
           </span>
         </span>
         <span className="ml-auto flex h-10 items-center gap-2 px-5 text-sm font-medium" style={topCreateStyle}>
           <Plus className="size-4" />
-          Create
+          {t("branding.themes.previews.topPanel.create")}
           <ChevronDown className="size-4 opacity-80" />
         </span>
         <span className="flex size-10 items-center justify-center" style={topControlStyle}>
@@ -155,10 +164,10 @@ function TopPanelPreview({
         </span>
         <span className="flex h-10 items-center gap-2 px-2 text-sm" style={topProfileStyle}>
           <span className="flex size-8 items-center justify-center rounded-full text-xs text-white" style={{ backgroundColor: "#334155" }}>
-            US
+            {SAMPLE_INITIALS}
           </span>
           <span className="hidden max-w-28 truncate text-sm font-medium lg:inline">
-            User
+            {t("branding.themes.previews.topPanel.user")}
           </span>
           <ChevronDown className="size-4 opacity-70" />
         </span>
@@ -182,22 +191,22 @@ function TopPanelPreview({
         )}
         <span className="ml-1 hidden h-10 min-w-32 items-center justify-between gap-2 px-2 text-sm sm:flex" style={{ ...topDropdownStyle, backgroundColor: componentValue(tokens, "topPanelDropdownTrigger", "hoverColor") }}>
           <span className="min-w-0 flex-1 truncate text-left font-medium">
-            System
+            {t("branding.themes.previews.topPanel.tenant")}
           </span>
           <ChevronsUpDown className="size-4 shrink-0 opacity-75" />
         </span>
         <span className="hidden h-10 flex-1 items-center gap-2 px-3 text-sm sm:flex" style={{ ...topSearchStyle, backgroundColor: componentValue(tokens, "topPanelSearchTrigger", "hoverColor") }}>
           <Search className="size-4 shrink-0 opacity-60" />
           <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
-            Search features
+            {t("branding.themes.previews.topPanel.search")}
           </span>
           <span className="hidden h-5 items-center gap-0.5 rounded border bg-[var(--md-top-search-hover)] px-1.5 font-sans text-[10px] opacity-60 md:inline-flex">
-            ⌘K
+            {SEARCH_SHORTCUT}
           </span>
         </span>
         <span className="ml-auto flex h-10 items-center gap-2 px-5 text-sm font-medium" style={{ ...topCreateStyle, backgroundColor: componentValue(tokens, "topPanelCreateButton", "hoverColor") }}>
           <Plus className="size-4" />
-          Create
+          {t("branding.themes.previews.topPanel.create")}
           <ChevronDown className="size-4 opacity-80" />
         </span>
         <span className="flex size-10 items-center justify-center" style={{ ...topControlStyle, backgroundColor: componentValue(tokens, "topPanelControl", "hoverColor") }}>
@@ -205,10 +214,10 @@ function TopPanelPreview({
         </span>
         <span className="flex h-10 items-center gap-2 px-2 text-sm" style={{ ...topProfileStyle, backgroundColor: componentValue(tokens, "topPanelProfileTrigger", "hoverColor") }}>
           <span className="flex size-8 items-center justify-center rounded-full text-xs text-white" style={{ backgroundColor: "#334155" }}>
-            US
+            {SAMPLE_INITIALS}
           </span>
           <span className="hidden max-w-28 truncate text-sm font-medium lg:inline">
-            User
+            {t("branding.themes.previews.topPanel.user")}
           </span>
           <ChevronDown className="size-4 opacity-70" />
         </span>
@@ -218,6 +227,7 @@ function TopPanelPreview({
 }
 
 function SidePanelPreview({ tokens }: { tokens: Record<string, string> }) {
+  const { t } = useTranslation()
   const sidePanelStyle: CSSProperties = {
     backgroundColor: tokens["colors.sidePanelBackground"],
     borderColor: tokens["colors.sidePanelBorder"],
@@ -235,11 +245,11 @@ function SidePanelPreview({ tokens }: { tokens: Record<string, string> }) {
       <div className="space-y-3">
         <div className="space-y-1.5">
           <div className="flex h-7 items-center px-2 text-xs font-semibold" style={sideLabelStyle}>
-            Overview
+            {t("branding.themes.previews.sidePanel.overview")}
           </div>
           <SidePreviewItem
             icon={<LayoutDashboard className="size-[18px]" />}
-            label="Dashboard"
+            label={t("branding.themes.previews.sidePanel.dashboard")}
             style={sideItemStyle}
             iconColor={tokens["colors.sidePanelItemIcon"]}
           />
@@ -247,11 +257,11 @@ function SidePanelPreview({ tokens }: { tokens: Record<string, string> }) {
 
         <div className="space-y-1.5">
           <div className="flex h-7 items-center px-2 text-xs font-semibold" style={sideLabelStyle}>
-            Identity & Access
+            {t("branding.themes.previews.sidePanel.identityAccess")}
           </div>
           <SidePreviewItem
             icon={<Users className="size-[18px]" />}
-            label="User Management"
+            label={t("branding.themes.previews.sidePanel.userManagement")}
             style={sideActiveStyle}
             iconColor={tokens["colors.sidePanelItemActiveIcon"]}
             chevronColor={tokens["colors.sidePanelChevron"]}
@@ -260,15 +270,15 @@ function SidePanelPreview({ tokens }: { tokens: Record<string, string> }) {
           />
           <div className="space-y-0.5 py-1">
             <div className="flex h-8 items-center px-2 pl-[34px] text-sm font-semibold" style={sideSubActiveStyle}>
-              Users
+              {t("branding.themes.previews.sidePanel.users")}
             </div>
             <div className="flex h-8 items-center px-2 pl-[34px] text-sm font-medium" style={sideSubItemStyle}>
-              Roles
+              {t("branding.themes.previews.sidePanel.roles")}
             </div>
           </div>
           <SidePreviewItem
             icon={<KeyRound className="size-[18px]" />}
-            label="Authentication"
+            label={t("branding.themes.previews.sidePanel.authentication")}
             style={sideItemStyle}
             iconColor={tokens["colors.sidePanelItemIcon"]}
             chevronColor={tokens["colors.sidePanelChevron"]}
@@ -277,17 +287,17 @@ function SidePanelPreview({ tokens }: { tokens: Record<string, string> }) {
 
         <div className="space-y-1.5">
           <div className="flex h-7 items-center px-2 text-xs font-semibold" style={sideLabelStyle}>
-            Branding
+            {t("branding.themes.previews.sidePanel.brandingSection")}
           </div>
           <SidePreviewItem
             icon={<Palette className="size-[18px]" />}
-            label="Branding"
+            label={t("branding.themes.previews.sidePanel.branding")}
             style={sideItemStyle}
             iconColor={tokens["colors.sidePanelItemIcon"]}
           />
           <SidePreviewItem
             icon={<Shield className="size-[18px]" />}
-            label="Security"
+            label={t("branding.themes.previews.sidePanel.security")}
             style={{
               ...sideItemStyle,
               backgroundColor: componentValue(tokens, "sidePanelItem", "hoverColor"),
@@ -332,7 +342,7 @@ function SidePreviewItem({
             transform: open ? "rotate(90deg)" : undefined,
           }}
         >
-          ›
+          {CHEVRON_GLYPH}
         </span>
       )}
     </div>

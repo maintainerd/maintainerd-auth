@@ -1,4 +1,5 @@
 import { Check, Info, X } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import type { PasswordConfigPublic } from "@/services/api/tenants/types"
 import { cn } from "@/lib/utils"
 import { buildPasswordRules } from "./passwordRules"
@@ -10,6 +11,7 @@ export interface PasswordRequirementsProps {
 }
 
 export function PasswordRequirements({ password, config, className }: PasswordRequirementsProps) {
+  const { t } = useTranslation()
   const rules = buildPasswordRules(password, config)
 
   return (
@@ -32,10 +34,7 @@ export function PasswordRequirements({ password, config, className }: PasswordRe
       ))}
       <li className="mt-1 flex items-start gap-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-3.5 shrink-0" />
-        <span>
-          Additional tenant checks for password strength, common passwords, and known breaches may
-          run when you submit.
-        </span>
+        <span>{t("components.passwordRequirements.serverChecks")}</span>
       </li>
     </ul>
   )

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Edit, Trash2, MoreVertical, Shield, CalendarDays, Play, Pause } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,7 +14,7 @@ import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialo
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useDeleteRole, useUpdateRoleStatus } from "@/hooks/useRoles"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import type { Role, RoleStatus } from "@/services/api/roles/types"
 
 interface RoleHeaderProps {
@@ -22,6 +23,7 @@ interface RoleHeaderProps {
 }
 
 export function RoleHeader({ role, roleId }: RoleHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deleteRoleMutation = useDeleteRole()
@@ -32,7 +34,7 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
   const handleDelete = async () => {
     try {
       await deleteRoleMutation.mutateAsync(roleId)
-      showSuccess("Role deleted successfully")
+      showSuccess(t("roles.toasts.deleted"))
       navigate(`/roles`)
     } catch (error) {
       showError(error)
@@ -43,7 +45,7 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ roleId, data: { status: statusAction.status } })
-      showSuccess(`Role status updated to ${statusAction.status}`)
+      showSuccess(t("roles.toasts.statusUpdated", { status: statusAction.status }))
     } catch (error) {
       showError(error)
     } finally {
@@ -65,21 +67,21 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
   const attributes: DetailAttribute[] = [
     {
       icon: Shield,
-      label: "Type",
-      value: role.is_system ? "System Role" : "Custom Role",
+      label: t("roles.header.type"),
+      value: role.is_system ? t("roles.header.systemRole") : t("roles.header.customRole"),
     },
     ...(role.is_default
-      ? [{ icon: Shield, label: "Default", value: "Default role assigned to new users" } satisfies DetailAttribute]
+      ? [{ icon: Shield, label: t("roles.header.default"), value: t("roles.header.defaultValue") } satisfies DetailAttribute]
       : []),
     {
       icon: CalendarDays,
-      label: "Created",
-      value: safeFormat(role.created_at, "PP"),
+      label: t("roles.header.created"),
+      value: formatDateTime(role.created_at, "date"),
     },
     {
       icon: CalendarDays,
-      label: "Last updated",
-      value: safeFormat(role.updated_at, "PP"),
+      label: t("roles.header.lastUpdated"),
+      value: formatDateTime(role.updated_at, "date"),
     },
   ]
 
@@ -104,18 +106,18 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
                 className="h-9 gap-2"
                 onClick={() =>
                   navigate(`/roles/${roleId}/edit`, {
-                    state: { from: `/roles/${roleId}`, backLabel: "Back to Role Details" },
+                    state: { from: `/roles/${roleId}`, backLabel: t("roles.details.backToRoleDetails") },
                   })
                 }
               >
                 <Edit className="size-4" />
-                Edit
+                {t("roles.header.edit")}
               </Button>
               {hasMenu && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                      <span className="sr-only">Open actions</span>
+                      <span className="sr-only">{t("common.actions.openActions")}</span>
                       <MoreVertical className="size-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -125,13 +127,13 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
                         onClick={() =>
                           setStatusAction({
                             status: "active",
-                            title: "Activate Role",
-                            description: "Are you sure you want to activate this role? It can be assigned to users again.",
+                            title: t("roles.activateDialog.title"),
+                            description: t("roles.activateDialog.descriptionAgain"),
                           })
                         }
                       >
                         <Play className="mr-2 size-4" />
-                        Activate Role
+                        {t("roles.actions.activate")}
                       </DropdownMenuItem>
                     )}
                     {canDeactivate && (
@@ -139,14 +141,14 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
                         onClick={() =>
                           setStatusAction({
                             status: "inactive",
-                            title: "Deactivate Role",
-                            description: "Are you sure you want to deactivate this role? It can no longer be assigned to users.",
+                            title: t("roles.deactivateDialog.title"),
+                            description: t("roles.deactivateDialog.description"),
                           })
                         }
                         className="text-destructive focus:text-destructive"
                       >
                         <Pause className="mr-2 size-4" />
-                        Deactivate Role
+                        {t("roles.actions.deactivate")}
                       </DropdownMenuItem>
                     )}
                     {canDelete && (
@@ -157,7 +159,7 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
                           className="text-destructive focus:text-destructive"
                         >
                           <Trash2 className="mr-2 size-4" />
-                          Delete Role
+                          {t("roles.actions.delete")}
                         </DropdownMenuItem>
                       </>
                     )}
@@ -176,7 +178,7 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
         title={statusAction?.title ?? ""}
         description={statusAction?.description ?? ""}
         variant={statusAction?.status === "inactive" ? "destructive" : "default"}
-        confirmText={statusAction?.status === "active" ? "Activate" : "Deactivate"}
+        confirmText={statusAction?.status === "active" ? t("roles.activateDialog.confirm") : t("roles.deactivateDialog.confirm")}
         isLoading={updateStatusMutation.isPending}
       />
 
@@ -184,8 +186,8 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete Role"
-        description="This action cannot be undone. This will permanently delete the role and all associated data."
+        title={t("roles.deleteDialog.title")}
+        description={t("roles.deleteDialog.description")}
         itemName={role.name}
         isDeleting={deleteRoleMutation.isPending}
       />

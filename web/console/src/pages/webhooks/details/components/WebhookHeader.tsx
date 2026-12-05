@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import {
   type LucideIcon,
   Edit,
@@ -14,7 +15,6 @@ import {
   Activity,
   CalendarDays,
 } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -27,7 +27,7 @@ import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialo
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useDeleteWebhook, useUpdateWebhookStatus } from "@/hooks/useWebhooks"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import type { UpdateWebhookStatusRequest, Webhook } from "@/services/api/webhooks/types"
 import { webhookDetailState } from "../../webhookNavigation"
 
@@ -47,6 +47,7 @@ interface StatusAction {
 }
 
 export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deleteWebhookMutation = useDeleteWebhook()
@@ -59,10 +60,9 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
     ? [
         {
           status: "inactive",
-          label: "Deactivate Webhook",
-          title: "Deactivate Webhook",
-          description:
-            "Are you sure you want to deactivate this webhook? It will stop receiving event deliveries until reactivated.",
+          label: t("webhooks.actions.deactivate"),
+          title: t("webhooks.actions.deactivate"),
+          description: t("webhooks.actions.deactivateConfirm.description"),
           icon: Pause,
           destructive: true,
         },
@@ -70,10 +70,9 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
     : [
         {
           status: "active",
-          label: "Activate Webhook",
-          title: "Activate Webhook",
-          description:
-            "Are you sure you want to activate this webhook? It will start receiving event deliveries again.",
+          label: t("webhooks.actions.activate"),
+          title: t("webhooks.actions.activate"),
+          description: t("webhooks.header.activateConfirmDescription"),
           icon: Play,
         },
       ]
@@ -81,7 +80,7 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
   const handleDelete = async () => {
     try {
       await deleteWebhookMutation.mutateAsync(webhookId)
-      showSuccess("Webhook deleted successfully")
+      showSuccess(t("webhooks.actions.toast.deleted"))
       navigate(afterDeleteTo ?? `/events?tab=webhooks`)
     } catch (error) {
       showError(error)
@@ -92,7 +91,7 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ webhookId, data: { status: statusAction.status } })
-      showSuccess(`Webhook ${statusAction.status === "active" ? "activated" : "deactivated"}`)
+      showSuccess(statusAction.status === "active" ? t("webhooks.actions.toast.activated") : t("webhooks.actions.toast.deactivated"))
     } catch (error) {
       showError(error)
     } finally {
@@ -103,35 +102,35 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
   const attributes: DetailAttribute[] = [
     {
       icon: Radio,
-      label: "Events",
-      value: webhook.subscribe_all ? "All events" : "Selected events",
+      label: t("webhooks.header.events"),
+      value: webhook.subscribe_all ? t("webhooks.columns.allEvents") : t("webhooks.columns.selectedEvents"),
     },
     {
       icon: RefreshCw,
-      label: "Max retries",
+      label: t("webhooks.header.maxRetries"),
       value: String(webhook.max_retries),
     },
     {
       icon: Timer,
-      label: "Timeout",
-      value: `${webhook.timeout_seconds}s`,
+      label: t("webhooks.header.timeout"),
+      value: t("webhooks.header.timeoutValue", { seconds: webhook.timeout_seconds }),
     },
     {
       icon: Activity,
-      label: "Last triggered",
+      label: t("webhooks.header.lastTriggered"),
       value: webhook.last_triggered_at
-        ? formatDistanceToNow(new Date(webhook.last_triggered_at), { addSuffix: true })
-        : "Never",
+        ? formatRelative(new Date(webhook.last_triggered_at))
+        : t("webhooks.columns.never"),
     },
     {
       icon: CalendarDays,
-      label: "Created",
-      value: safeFormat(webhook.created_at, "PP"),
+      label: t("webhooks.header.created"),
+      value: formatDateTime(webhook.created_at, "date"),
     },
     {
       icon: CalendarDays,
-      label: "Last updated",
-      value: safeFormat(webhook.updated_at, "PP"),
+      label: t("webhooks.header.lastUpdated"),
+      value: formatDateTime(webhook.updated_at, "date"),
     },
   ]
 
@@ -161,12 +160,12 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
               }
             >
               <Edit className="size-4" />
-              Edit
+              {t("webhooks.header.edit")}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                  <span className="sr-only">Open actions</span>
+                  <span className="sr-only">{t("common.actions.openActions")}</span>
                   <MoreVertical className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -187,7 +186,7 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
                   className="text-destructive focus:text-destructive"
                 >
                   <Trash2 className="mr-2 size-4" />
-                  Delete Webhook
+                  {t("webhooks.actions.delete")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -210,8 +209,8 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete Webhook"
-        description="This action cannot be undone. This will permanently delete the webhook endpoint."
+        title={t("webhooks.actions.delete")}
+        description={t("webhooks.actions.deleteConfirm.description")}
         itemName={webhook.url}
         isDeleting={deleteWebhookMutation.isPending}
       />

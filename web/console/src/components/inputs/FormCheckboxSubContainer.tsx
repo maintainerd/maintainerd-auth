@@ -9,6 +9,7 @@
  * render through SelectableOptionRow so the whole row is one toggle target.
  */
 
+import { useTranslation } from "react-i18next"
 import { SelectableOptionRow } from "./SelectableOptionRow"
 import { cn } from "@/lib/utils"
 import { ListSkeleton } from "@/components/details"
@@ -38,17 +39,18 @@ export function FormCheckboxSubContainer({
   onToggle,
   disabled,
   loading,
-  emptyText = "No options available",
+  emptyText,
   maxHeightClassName = "max-h-64",
   containerClassName,
   footer,
 }: FormCheckboxSubContainerProps) {
+  const { t } = useTranslation()
   if (loading) {
-    return <ListSkeleton rows={3} label="Loading options…" />
+    return <ListSkeleton rows={3} label={t("components.checkboxList.loading")} />
   }
 
   if (options.length === 0) {
-    return <div className="py-6 text-center text-sm text-muted-foreground">{emptyText}</div>
+    return <div className="py-6 text-center text-sm text-muted-foreground">{emptyText ?? t("components.checkboxList.empty")}</div>
   }
 
   return (

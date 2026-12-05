@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Eye, Edit, Trash2, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteRole, useUpdateRoleStatus } from "@/hooks/useRoles"
@@ -10,6 +11,7 @@ interface RoleActionsProps {
 }
 
 export function RoleActions({ role }: RoleActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateRoleStatus()
@@ -18,7 +20,7 @@ export function RoleActions({ role }: RoleActionsProps) {
   const changeStatus = async (status: RoleStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ roleId: role.role_id, data: { status } })
-      showSuccess(`Role status updated to ${status}`)
+      showSuccess(t("roles.toasts.statusUpdated", { status }))
     } catch (error) {
       showError(error)
     }
@@ -34,13 +36,13 @@ export function RoleActions({ role }: RoleActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("roles.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/roles/${role.role_id}`),
     },
     {
       key: "edit",
-      label: "Edit Role",
+      label: t("roles.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/roles/${role.role_id}/edit`),
     },
@@ -48,13 +50,13 @@ export function RoleActions({ role }: RoleActionsProps) {
       ? [
           {
             key: "activate",
-            label: "Activate Role",
+            label: t("roles.actions.activate"),
             icon: Play,
             onSelect: () => changeStatus("active"),
             confirm: {
-              title: "Activate Role",
-              description: "Are you sure you want to activate this role?",
-              confirmText: "Activate",
+              title: t("roles.activateDialog.title"),
+              description: t("roles.activateDialog.description"),
+              confirmText: t("roles.activateDialog.confirm"),
             },
           } satisfies RowActionItem,
         ]
@@ -63,14 +65,14 @@ export function RoleActions({ role }: RoleActionsProps) {
       ? [
           {
             key: "deactivate",
-            label: "Deactivate Role",
+            label: t("roles.actions.deactivate"),
             icon: Pause,
             destructive: true,
             onSelect: () => changeStatus("inactive"),
             confirm: {
-              title: "Deactivate Role",
-              description: "Are you sure you want to deactivate this role? It can no longer be assigned to users.",
-              confirmText: "Deactivate",
+              title: t("roles.deactivateDialog.title"),
+              description: t("roles.deactivateDialog.description"),
+              confirmText: t("roles.deactivateDialog.confirm"),
             },
           } satisfies RowActionItem,
         ]
@@ -79,21 +81,21 @@ export function RoleActions({ role }: RoleActionsProps) {
       ? [
           {
             key: "delete",
-            label: "Delete Role",
+            label: t("roles.actions.delete"),
             icon: Trash2,
             destructive: true,
             separatorBefore: true,
             onSelect: async () => {
               try {
                 await deleteRoleMutation.mutateAsync(role.role_id)
-                showSuccess("Role deleted successfully")
+                showSuccess(t("roles.toasts.deleted"))
               } catch (error) {
                 showError(error)
               }
             },
             confirm: {
-              title: "Delete Role",
-              description: "This action cannot be undone. This will permanently delete the role and all associated data.",
+              title: t("roles.deleteDialog.title"),
+              description: t("roles.deleteDialog.description"),
               destructive: true,
               itemName: role.name,
             },

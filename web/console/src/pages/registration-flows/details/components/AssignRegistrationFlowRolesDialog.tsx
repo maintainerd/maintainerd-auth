@@ -16,6 +16,7 @@ import { useAssignRegistrationFlowRoles } from "@/hooks/useRegistrationFlows"
 import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"
 import { ListSkeleton } from "@/components/details"
+import { useTranslation } from "react-i18next"
 
 interface AssignRegistrationFlowRolesDialogProps {
   open: boolean
@@ -33,6 +34,7 @@ export function AssignRegistrationFlowRolesDialog({
   const [selectedRoles, setSelectedRoles] = useState<string[]>([])
   const [searchQuery, setSearchQuery] = useState("")
 
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const assignRolesMutation = useAssignRegistrationFlowRoles()
 
@@ -81,7 +83,7 @@ export function AssignRegistrationFlowRolesDialog({
 
   const handleSubmit = async () => {
     if (selectedRoles.length === 0) {
-      showError("Please select at least one role")
+      showError(t("registrationFlows.assignRoles.selectError"))
       return
     }
 
@@ -91,7 +93,7 @@ export function AssignRegistrationFlowRolesDialog({
         data: { role_ids: selectedRoles }
       })
 
-      showSuccess(`${selectedRoles.length} role${selectedRoles.length !== 1 ? 's' : ''} assigned successfully`)
+      showSuccess(t("registrationFlows.assignRoles.success", { count: selectedRoles.length }))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -121,11 +123,9 @@ export function AssignRegistrationFlowRolesDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Assign Roles to Registration Flow</DialogTitle>
+          <DialogTitle>{t("registrationFlows.assignRoles.title")}</DialogTitle>
           <DialogDescription>
-            Anyone who registers through this flow&apos;s public link receives these roles, so only
-            non-administrative roles can be assigned. To grant a privileged role, send an invite
-            instead. Already assigned, system and inactive roles are not shown.
+            {t("registrationFlows.assignRoles.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -133,7 +133,7 @@ export function AssignRegistrationFlowRolesDialog({
           {/* Search and Select All */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label>Select Roles</Label>
+              <Label>{t("registrationFlows.assignRoles.selectLabel")}</Label>
               {availableRolesCount > 0 && (
                 <Button
                   type="button"
@@ -143,8 +143,8 @@ export function AssignRegistrationFlowRolesDialog({
                   className="h-7 text-xs"
                 >
                   {selectedRoles.length === availableRolesCount
-                    ? "Deselect All"
-                    : "Select All"}
+                    ? t("registrationFlows.assignRoles.deselectAll")
+                    : t("registrationFlows.assignRoles.selectAll")}
                 </Button>
               )}
             </div>
@@ -153,7 +153,7 @@ export function AssignRegistrationFlowRolesDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search roles…"
+                placeholder={t("registrationFlows.assignRoles.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
@@ -164,14 +164,14 @@ export function AssignRegistrationFlowRolesDialog({
           {/* Roles List */}
           <div className="border rounded-md divide-y max-h-[400px] overflow-y-auto">
             {isLoadingRoles ? (
-              <ListSkeleton rows={3} label="Loading roles…" className="p-3" />
+              <ListSkeleton rows={3} label={t("registrationFlows.assignRoles.loading")} className="p-3" />
             ) : filteredRoles.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">
                 {searchQuery
-                  ? "No roles found matching your search"
+                  ? t("registrationFlows.assignRoles.noResults")
                   : availableRolesCount === 0
-                  ? "All available roles are already assigned"
-                  : "No roles available"}
+                  ? t("registrationFlows.assignRoles.allAssigned")
+                  : t("registrationFlows.assignRoles.noneAvailable")}
               </div>
             ) : (
               filteredRoles.map((role) => (
@@ -189,7 +189,7 @@ export function AssignRegistrationFlowRolesDialog({
           {/* Selected Count */}
           {selectedRoles.length > 0 && (
             <div className="text-sm text-muted-foreground">
-              {selectedRoles.length} role{selectedRoles.length !== 1 ? 's' : ''} selected
+              {t("registrationFlows.assignRoles.selected", { count: selectedRoles.length })}
             </div>
           )}
         </div>
@@ -200,16 +200,16 @@ export function AssignRegistrationFlowRolesDialog({
             onClick={() => onOpenChange(false)}
             disabled={isLoading}
           >
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             onClick={handleSubmit}
             disabled={selectedRoles.length === 0}
             loading={isLoading}
-            loadingText="Assigning…"
+            loadingText={t("common.actions.assigning")}
           >
             <Plus className="mr-2 h-4 w-4" />
-            Assign Roles
+            {t("registrationFlows.assignRoles.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

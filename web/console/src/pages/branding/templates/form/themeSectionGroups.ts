@@ -1,11 +1,12 @@
+import type { ParseKeys } from "i18next"
 import type { LucideIcon } from "lucide-react"
 
 // The token groups each theme section's editor shows (split out of BrandingForm, UIX-016).
 type ThemeSectionGroup = {
   component: string
-  label: string
-  title: string
-  description: string
+  labelKey: ParseKeys
+  titleKey: ParseKeys
+  descriptionKey: ParseKeys
   icon?: LucideIcon
   square?: boolean
 }
@@ -15,33 +16,33 @@ type ThemeSectionGroup = {
 const BUTTON_GROUPS: readonly ThemeSectionGroup[] = [
   {
     component: "primaryButton",
-    label: "Primary",
-    title: "Primary button",
-    description: "Primary actions, including the Create button in the top nav.",
+    labelKey: "branding.themes.groups.buttons.primaryButton.label",
+    titleKey: "branding.themes.groups.buttons.primaryButton.title",
+    descriptionKey: "branding.themes.groups.buttons.primaryButton.description",
   },
   {
     component: "secondaryButton",
-    label: "Secondary",
-    title: "Secondary button",
-    description: "Secondary action buttons.",
+    labelKey: "branding.themes.groups.buttons.secondaryButton.label",
+    titleKey: "branding.themes.groups.buttons.secondaryButton.title",
+    descriptionKey: "branding.themes.groups.buttons.secondaryButton.description",
   },
   {
     component: "outlineButton",
-    label: "Outline",
-    title: "Outline button",
-    description: "Bordered surface buttons used for secondary commands — Edit, Cancel, listing actions, filters, and detail-page header buttons.",
+    labelKey: "branding.themes.groups.buttons.outlineButton.label",
+    titleKey: "branding.themes.groups.buttons.outlineButton.title",
+    descriptionKey: "branding.themes.groups.buttons.outlineButton.description",
   },
   {
     component: "destructiveButton",
-    label: "Destructive",
-    title: "Destructive button",
-    description: "Danger and destructive action buttons.",
+    labelKey: "branding.themes.groups.buttons.destructiveButton.label",
+    titleKey: "branding.themes.groups.buttons.destructiveButton.title",
+    descriptionKey: "branding.themes.groups.buttons.destructiveButton.description",
   },
   {
     component: "ghostButton",
-    label: "Ghost",
-    title: "Ghost button",
-    description: "No background by default with a subtle hover tint — back links, icon row actions, and quiet text buttons.",
+    labelKey: "branding.themes.groups.buttons.ghostButton.label",
+    titleKey: "branding.themes.groups.buttons.ghostButton.title",
+    descriptionKey: "branding.themes.groups.buttons.ghostButton.description",
   },
 ] as const
 
@@ -50,27 +51,27 @@ const BUTTON_GROUPS: readonly ThemeSectionGroup[] = [
 const BADGE_GROUPS: readonly ThemeSectionGroup[] = [
   {
     component: "positive",
-    label: "Positive",
-    title: "Positive badges",
-    description: "Active, enabled, verified, and accepted states.",
+    labelKey: "branding.themes.groups.badges.positive.label",
+    titleKey: "branding.themes.groups.badges.positive.title",
+    descriptionKey: "branding.themes.groups.badges.positive.description",
   },
   {
     component: "in-progress",
-    label: "In progress",
-    title: "In-progress badges",
-    description: "Pending, draft, configuring, and maintenance states.",
+    labelKey: "branding.themes.groups.badges.inProgress.label",
+    titleKey: "branding.themes.groups.badges.inProgress.title",
+    descriptionKey: "branding.themes.groups.badges.inProgress.description",
   },
   {
     component: "neutral",
-    label: "Neutral",
-    title: "Neutral badges",
-    description: "Inactive, disabled, archived, and expired states.",
+    labelKey: "branding.themes.groups.badges.neutral.label",
+    titleKey: "branding.themes.groups.badges.neutral.title",
+    descriptionKey: "branding.themes.groups.badges.neutral.description",
   },
   {
     component: "negative",
-    label: "Negative",
-    title: "Negative badges",
-    description: "Suspended, blocked, revoked, quarantined, and deprecated states.",
+    labelKey: "branding.themes.groups.badges.negative.label",
+    titleKey: "branding.themes.groups.badges.negative.title",
+    descriptionKey: "branding.themes.groups.badges.negative.description",
   },
 ] as const
 
@@ -79,33 +80,33 @@ const BADGE_GROUPS: readonly ThemeSectionGroup[] = [
 const CARD_GROUPS: readonly ThemeSectionGroup[] = [
   {
     component: "card",
-    label: "Card",
-    title: "Card",
-    description: "Card surface defaults used by form panels, details, and repeated content.",
+    labelKey: "branding.themes.groups.card.card.label",
+    titleKey: "branding.themes.groups.card.card.title",
+    descriptionKey: "branding.themes.groups.card.card.description",
   },
   {
     component: "listing-card",
-    label: "Listing card",
-    title: "Listing card",
-    description: "Card-like list items used inside detail tabs such as roles, identities, MFA, sessions, activity, and trusted devices.",
+    labelKey: "branding.themes.groups.card.listingCard.label",
+    titleKey: "branding.themes.groups.card.listingCard.title",
+    descriptionKey: "branding.themes.groups.card.listingCard.description",
   },
   {
     component: "sub-container",
-    label: "Sub-container",
-    title: "Sub-container",
-    description: "Boxed content inside a listing card — metadata rows, key/value pairs, and nested surfaces. Every sub-container shares this one config.",
+    labelKey: "branding.themes.groups.card.subContainer.label",
+    titleKey: "branding.themes.groups.card.subContainer.title",
+    descriptionKey: "branding.themes.groups.card.subContainer.description",
   },
   {
     component: "option-card",
-    label: "Option card",
-    title: "Option card",
-    description: "Clickable option rows used for shortcuts and navigation — quick actions, security links, and integration options.",
+    labelKey: "branding.themes.groups.card.optionCard.label",
+    titleKey: "branding.themes.groups.card.optionCard.title",
+    descriptionKey: "branding.themes.groups.card.optionCard.description",
   },
   {
     component: "alert",
-    label: "Alert",
-    title: "Alert",
-    description: "Inline notice banners on forms and pages — system warnings, status notices, and rotation messages.",
+    labelKey: "branding.themes.groups.card.alert.label",
+    titleKey: "branding.themes.groups.card.alert.title",
+    descriptionKey: "branding.themes.groups.card.alert.description",
   },
 ] as const
 
@@ -114,99 +115,99 @@ const CARD_GROUPS: readonly ThemeSectionGroup[] = [
 const INPUT_GROUPS: readonly ThemeSectionGroup[] = [
   {
     component: "inputs",
-    label: "Inputs & selects",
-    title: "Inputs and selects",
-    description: "Text inputs, ordinary dropdown/select triggers, and date pickers outside the top panel.",
+    labelKey: "branding.themes.groups.inputs.inputs.label",
+    titleKey: "branding.themes.groups.inputs.inputs.title",
+    descriptionKey: "branding.themes.groups.inputs.inputs.description",
   },
   {
     component: "textarea",
-    label: "Textarea",
-    title: "Textarea",
-    description: "Multi-line text inputs with their own radius and surface.",
+    labelKey: "branding.themes.groups.inputs.textarea.label",
+    titleKey: "branding.themes.groups.inputs.textarea.title",
+    descriptionKey: "branding.themes.groups.inputs.textarea.description",
   },
   {
     component: "switch",
-    label: "Switch",
-    title: "Switch",
-    description: "Toggle control styling.",
+    labelKey: "branding.themes.groups.inputs.switch.label",
+    titleKey: "branding.themes.groups.inputs.switch.title",
+    descriptionKey: "branding.themes.groups.inputs.switch.description",
   },
   {
     component: "switch-sub-container",
-    label: "Switch box",
-    title: "Switch box",
-    description: "The bordered box that wraps a switch field — allow registration, token federation, and JIT provisioning.",
+    labelKey: "branding.themes.groups.inputs.switchSubContainer.label",
+    titleKey: "branding.themes.groups.inputs.switchSubContainer.title",
+    descriptionKey: "branding.themes.groups.inputs.switchSubContainer.description",
   },
   {
     component: "checkbox-sub-container",
-    label: "Checkbox list",
-    title: "Checkbox list",
-    description: "The bordered box that wraps a checkbox option list — roles and permissions pickers.",
+    labelKey: "branding.themes.groups.inputs.checkboxSubContainer.label",
+    titleKey: "branding.themes.groups.inputs.checkboxSubContainer.title",
+    descriptionKey: "branding.themes.groups.inputs.checkboxSubContainer.description",
   },
 ] as const
 
 const TOP_PANEL_GROUPS: readonly ThemeSectionGroup[] = [
   {
     component: "colors",
-    label: "Colors",
-    title: "Colors",
-    description: "Top panel surface, border and text.",
+    labelKey: "branding.themes.groups.topPanel.colors.label",
+    titleKey: "branding.themes.groups.topPanel.colors.title",
+    descriptionKey: "branding.themes.groups.topPanel.colors.description",
   },
   {
     component: "topPanelControl",
-    label: "Icon control",
-    title: "Icon control",
-    description: "Sidebar toggle, help, and other icon-only buttons.",
+    labelKey: "branding.themes.groups.topPanel.topPanelControl.label",
+    titleKey: "branding.themes.groups.topPanel.topPanelControl.title",
+    descriptionKey: "branding.themes.groups.topPanel.topPanelControl.description",
   },
   {
     component: "topPanelDropdownTrigger",
-    label: "Tenant dropdown",
-    title: "Tenant dropdown",
-    description: "The tenant switcher trigger.",
+    labelKey: "branding.themes.groups.topPanel.topPanelDropdownTrigger.label",
+    titleKey: "branding.themes.groups.topPanel.topPanelDropdownTrigger.title",
+    descriptionKey: "branding.themes.groups.topPanel.topPanelDropdownTrigger.description",
   },
   {
     component: "topPanelSearchTrigger",
-    label: "Search",
-    title: "Search",
-    description: "Feature search trigger beside the tenant dropdown.",
+    labelKey: "branding.themes.groups.topPanel.topPanelSearchTrigger.label",
+    titleKey: "branding.themes.groups.topPanel.topPanelSearchTrigger.title",
+    descriptionKey: "branding.themes.groups.topPanel.topPanelSearchTrigger.description",
   },
   {
     component: "topPanelProfileTrigger",
-    label: "Profile",
-    title: "Profile trigger",
-    description: "User avatar and name dropdown trigger.",
+    labelKey: "branding.themes.groups.topPanel.topPanelProfileTrigger.label",
+    titleKey: "branding.themes.groups.topPanel.topPanelProfileTrigger.title",
+    descriptionKey: "branding.themes.groups.topPanel.topPanelProfileTrigger.description",
   },
   {
     component: "topPanelCreateButton",
-    label: "Create",
-    title: "Create button",
-    description: "The primary create/resource button.",
+    labelKey: "branding.themes.groups.topPanel.topPanelCreateButton.label",
+    titleKey: "branding.themes.groups.topPanel.topPanelCreateButton.title",
+    descriptionKey: "branding.themes.groups.topPanel.topPanelCreateButton.description",
   },
 ] as const
 
 const SIDE_PANEL_GROUPS: readonly ThemeSectionGroup[] = [
   {
     component: "colors",
-    label: "Colors",
-    title: "Colors",
-    description: "Side panel surface, border, and decorative tokens.",
+    labelKey: "branding.themes.groups.sidePanel.colors.label",
+    titleKey: "branding.themes.groups.sidePanel.colors.title",
+    descriptionKey: "branding.themes.groups.sidePanel.colors.description",
   },
   {
     component: "sidePanelSectionLabel",
-    label: "Section label",
-    title: "Section label",
-    description: "Category headings in the side navigation.",
+    labelKey: "branding.themes.groups.sidePanel.sidePanelSectionLabel.label",
+    titleKey: "branding.themes.groups.sidePanel.sidePanelSectionLabel.title",
+    descriptionKey: "branding.themes.groups.sidePanel.sidePanelSectionLabel.description",
   },
   {
     component: "parent-item",
-    label: "Parent items",
-    title: "Parent items",
-    description: "Top-level navigation rows and their active state.",
+    labelKey: "branding.themes.groups.sidePanel.parentItem.label",
+    titleKey: "branding.themes.groups.sidePanel.parentItem.title",
+    descriptionKey: "branding.themes.groups.sidePanel.parentItem.description",
   },
   {
     component: "sub-item",
-    label: "Sub-items",
-    title: "Sub-items",
-    description: "Nested rows under a parent item and their active state.",
+    labelKey: "branding.themes.groups.sidePanel.subItem.label",
+    titleKey: "branding.themes.groups.sidePanel.subItem.title",
+    descriptionKey: "branding.themes.groups.sidePanel.subItem.description",
   },
 ] as const
 

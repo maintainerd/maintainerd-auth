@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
 import type { SelectOption } from "@/components/form"
 import { useBrandings } from "@/hooks/useBranding"
 import { useServices } from "@/hooks/useServices"
@@ -31,7 +32,6 @@ export const ID_TOKEN_ALG_INHERIT = "inherit"
 // standard config controls, and follows the shared metadata-editor rules.
 const METADATA_OPTIONS = {
   reservedKeys: COMMON_CLIENT_CONFIG_KEYS,
-  reservedKeysMessage: "Move standard client configuration to its own controls",
   allowUnderscore: true,
   maxKeyLength: 50,
 } as const
@@ -52,6 +52,7 @@ export function useClientFormState({
   clientConfigData: ClientConfig | undefined
   clientType: ClientType
 }) {
+  const { t } = useTranslation()
   // Application URIs state (with IDs for tracking existing URIs)
   const [redirectUris, setRedirectUris] = useState<UriEntry[]>([{ uri: "" }])
   // The one-time plaintext credentials from creation. Held so the operator can copy
@@ -80,10 +81,10 @@ export function useClientFormState({
   const [brandingId, setBrandingId] = useState<string>(NO_BRANDING)
   const { data: brandings } = useBrandings()
   const brandingOptions: SelectOption[] = [
-    { value: NO_BRANDING, label: "Use tenant's active branding" },
+    { value: NO_BRANDING, label: t("clients.form.brandingDefault") },
     ...(brandings ?? []).map((b) => ({
       value: b.branding_id,
-      label: b.is_active ? `${b.name} (active)` : b.name,
+      label: b.is_active ? t("clients.form.brandingActive", { name: b.name }) : b.name,
     })),
   ]
   const [refreshTokenRotation, setRefreshTokenRotation] = useState<boolean>(false)
@@ -96,7 +97,7 @@ export function useClientFormState({
   const [serviceId, setServiceId] = useState<string>(NO_SERVICE)
   const { data: servicesData } = useServices({ page: 1, limit: 100 })
   const serviceOptions: SelectOption[] = [
-    { value: NO_SERVICE, label: "Not a service credential" },
+    { value: NO_SERVICE, label: t("clients.form.serviceIdentity.none") },
     ...(servicesData?.rows ?? []).map((service: { service_id: string; name: string; display_name?: string }) => ({
       value: service.service_id,
       label: service.display_name || service.name,
@@ -144,7 +145,7 @@ export function useClientFormState({
     updateCustomField,
     buildPayload,
     resetFields,
-  } = useMetadataFields(METADATA_OPTIONS)
+  } = useMetadataFields({ ...METADATA_OPTIONS, reservedKeysMessage: t("clients.form.metadata.reservedKeys") })
 
   // When the operator switches client type, apply that type's OAuth defaults.
   // Guarded so it never clobbers values hydrated from an existing client (edit

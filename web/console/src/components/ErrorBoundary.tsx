@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertCircle, RefreshCw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
@@ -61,6 +62,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
 function ErrorState({ error, variant, onRetry }: { error: Error; variant: 'page' | 'shell'; onRetry: () => void }) {
   const { currentTenant } = useTenant()
+  const { t } = useTranslation()
   const chunk = isChunkLoadError(error)
   const message = (
     <StatusMessage
@@ -68,17 +70,17 @@ function ErrorState({ error, variant, onRetry }: { error: Error; variant: 'page'
       variant={variant}
       icon={chunk ? RefreshCw : AlertCircle}
       tone={chunk ? 'info' : 'danger'}
-      title={chunk ? 'A new version is available' : 'Something went wrong'}
+      title={chunk ? t('components.errorBoundary.newVersionTitle') : t('components.errorBoundary.errorTitle')}
       description={
         chunk
-          ? 'The console was updated while this tab was open. Reload to continue.'
-          : 'An unexpected error occurred. Try again, or reload the page if it keeps happening.'
+          ? t('components.errorBoundary.newVersionDescription')
+          : t('components.errorBoundary.errorDescription')
       }
     >
       {chunk || variant === 'page' ? (
-        <Button onClick={() => window.location.reload()}>Reload page</Button>
+        <Button onClick={() => window.location.reload()}>{t('components.errorBoundary.reloadPage')}</Button>
       ) : (
-        <Button variant="outline" onClick={onRetry}>Try again</Button>
+        <Button variant="outline" onClick={onRetry}>{t('common.actions.tryAgain')}</Button>
       )}
     </StatusMessage>
   )

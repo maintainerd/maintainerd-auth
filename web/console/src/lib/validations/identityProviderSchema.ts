@@ -9,6 +9,7 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 import { getProviderKind, isOAuth2OnlyProvider, isAllowedProviderHost } from '@/components/provider-config/providerConfigSchemas'
 import { isHttpsUrl } from './regex'
 
@@ -52,22 +53,22 @@ const DOMAIN_REGEX = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-
 export const identityProviderSchema = yup.object({
   name: yup
     .string()
-    .required('Provider name is required')
+    .required(lazyT('validation.identityProvider.nameRequired'))
     // Length 3–50 mirrors backend validation.Length(3, 50).
-    .min(3, 'Provider name must be at least 3 characters')
-    .max(50, 'Provider name must not exceed 50 characters')
+    .min(3, lazyT('validation.identityProvider.nameMin', { min: 3 }))
+    .max(50, lazyT('validation.identityProvider.nameMax', { max: 50 }))
     // Mirrors backend idpNamePattern: lowercase letters, digits and hyphens,
     // and cannot start or end with a hyphen.
     .matches(
       /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/,
-      'Provider name must contain only lowercase letters, numbers, and hyphens, and cannot start or end with a hyphen'
+      lazyT('validation.identityProvider.namePattern')
     ),
   displayName: yup
     .string()
-    .required('Display name is required')
+    .required(lazyT('validation.identityProvider.displayNameRequired'))
     // Length 2–100 mirrors backend validation.Length(2, 100).
-    .min(2, 'Display name must be at least 2 characters')
-    .max(100, 'Display name must not exceed 100 characters'),
+    .min(2, lazyT('validation.identityProvider.displayNameMin', { min: 2 }))
+    .max(100, lazyT('validation.identityProvider.displayNameMax', { max: 100 })),
   provider: yup
     .string()
     .oneOf(
@@ -84,13 +85,13 @@ export const identityProviderSchema = yup.object({
         'twitter',
         'saml',
       ],
-      'Invalid provider'
+      lazyT('validation.identityProvider.providerInvalid')
     )
-    .required('Provider is required'),
+    .required(lazyT('validation.identityProvider.providerRequired')),
   status: yup
     .string()
-    .oneOf(['active', 'inactive'], 'Invalid status')
-    .required('Status is required'),
+    .oneOf(['active', 'inactive'], lazyT('validation.identityProvider.statusInvalid'))
+    .required(lazyT('validation.identityProvider.statusRequired')),
   issuer: yup
     .string()
     .nullable()
@@ -102,7 +103,7 @@ export const identityProviderSchema = yup.object({
     // backend's isHttpsUrl rule; rejects http://provider.com.
     .test(
       'issuer-https',
-      'Issuer must be a valid https:// URL',
+      lazyT('validation.identityProvider.issuerHttps'),
       (value) => value == null || isHttpsUrl(value)
     )
     // Per-provider host binding (mirrors backend requireAllowedHost): for a
@@ -111,14 +112,14 @@ export const identityProviderSchema = yup.object({
     // pointed at a fake issuer. Variable-domain providers are unrestricted.
     .test(
       'issuer-host',
-      'Issuer host is not permitted for this provider',
+      lazyT('validation.identityProvider.issuerHost'),
       function (value) {
         return value == null || isAllowedProviderHost(this.parent.provider, value)
       }
     )
     .when(['provider', 'status', 'allowTokenFederation'], ([provider, status, allowTokenFederation], schema) =>
       activeDiscoveryProvider(provider, status) || activeTokenFederation(allowTokenFederation, status)
-        ? schema.required('Issuer URL is required for active OIDC or token-federation providers')
+        ? schema.required(lazyT('validation.identityProvider.issuerRequired'))
         : schema.notRequired()
     ),
   clientId: yup
@@ -126,7 +127,7 @@ export const identityProviderSchema = yup.object({
     .nullable()
     .when(['provider', 'status'], ([provider, status], schema) =>
       activeExternalProvider(provider, status)
-        ? schema.required('Client ID is required for active external providers')
+        ? schema.required(lazyT('validation.identityProvider.clientIdRequired'))
         : schema.notRequired()
     ),
   clientSecret: yup.string().nullable(),
@@ -139,7 +140,7 @@ export const identityProviderSchema = yup.object({
     .nullable()
     .when(['allowTokenFederation', 'status'], ([allowTokenFederation, status], schema) =>
       activeTokenFederation(allowTokenFederation, status)
-        ? schema.required('At least one allowed audience is required when token federation is enabled')
+        ? schema.required(lazyT('validation.identityProvider.allowedAudiencesRequired'))
         : schema.notRequired()
     ),
   emailDomains: yup
@@ -149,7 +150,7 @@ export const identityProviderSchema = yup.object({
     // newline-separated) must be a valid domain.
     .test(
       'valid-email-domains',
-      'Each email domain must be a valid domain (e.g. example.com)',
+      lazyT('validation.identityProvider.emailDomainsInvalid'),
       (value) => {
         if (!value) return true
         const domains = value.split(/[\s,\n]+/).map((d) => d.trim()).filter(Boolean)

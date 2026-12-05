@@ -36,18 +36,20 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import type { RegistrationFlowStatus } from "@/services/api/registration-flows/types"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { Trans, useTranslation } from "react-i18next"
+import type { TFunction } from "i18next"
 
 // 'active' and 'inactive' are the only statuses the backend accepts (see
 // validation_registration_flow.go). A 'draft' option produced a 400 on save.
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
+const statusOptions = (t: TFunction): SelectOption[] => [
+  { value: "active", label: t("registrationFlows.form.status.active") },
+  { value: "inactive", label: t("registrationFlows.form.status.inactive") },
 ]
 
 const REGISTRATION_FIELDS = [
-  { value: "email", label: "Email" },
-  { value: "fullname", label: "Full name" },
-  { value: "phone", label: "Phone" },
+  { value: "email", labelKey: "registrationFlows.config.fields.email" },
+  { value: "fullname", labelKey: "registrationFlows.config.fields.fullname" },
+  { value: "phone", labelKey: "registrationFlows.config.fields.phone" },
 ] as const
 
 export default function RegistrationFlowAddOrUpdateForm() {
@@ -55,6 +57,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { showSuccess, showError, parseError } = useToast()
+  const { t } = useTranslation()
 
   const isEditing = Boolean(registrationFlowId)
   const isCreating = !isEditing
@@ -62,7 +65,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
   const navState = location.state as { from?: string; backLabel?: string } | null
   const listingUrl = `/registration-flows`
   const backTo = navState?.from ?? listingUrl
-  const backLabel = navState?.backLabel ?? "Back to Registration Flows"
+  const backLabel = navState?.backLabel ?? t("registrationFlows.details.back")
 
   const { data: registrationFlow, isLoading: isFetchingRegistrationFlow } = useRegistrationFlow(registrationFlowId || "")
   const createRegistrationFlowMutation = useCreateRegistrationFlow()
@@ -152,8 +155,10 @@ export default function RegistrationFlowAddOrUpdateForm() {
   const existingFlow = registrationFlow
   // A rename changes the flow's public registration link.
   const isRenamed = Boolean(existingFlow && nameValue && nameValue !== existingFlow.name)
-  const pageTitle = isCreating ? "Create Registration Flow" : `Edit ${existingFlow?.name || "Registration Flow"}`
-  const submitButtonText = isCreating ? "Create Registration Flow" : "Update Registration Flow"
+  const pageTitle = isCreating
+    ? t("registrationFlows.form.createTitle")
+    : t("registrationFlows.form.editTitle", { name: existingFlow?.name || t("registrationFlows.form.flowFallback") })
+  const submitButtonText = isCreating ? t("registrationFlows.form.createTitle") : t("registrationFlows.form.update")
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
 
@@ -189,7 +194,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
         flowId = createdFlow.registration_flow_id
       }
 
-      showSuccess(isEditing ? "Registration flow updated successfully" : "Registration flow created successfully")
+      showSuccess(isEditing ? t("registrationFlows.form.updated") : t("registrationFlows.form.created"))
       navigate(`/registration-flows/${flowId}`)
     } catch (error) {
       // Route backend errors onto the offending field where we can: structured
@@ -198,7 +203,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
       // name field). The backend keys field errors by its snake_case JSON tag.
       const BACKEND_FIELD_MAP: Record<string, keyof RegistrationFlowFormData> = {
         name: "name",
-        description: "description",
+        "description": "description",
         status: "status",
         client_id: "clientId",
         verification_required: "verificationRequired",
@@ -220,8 +225,8 @@ export default function RegistrationFlowAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Registration Flow"
-            description="Update registration flow configuration and settings"
+            title={t("registrationFlows.form.editFlow")}
+            description={t("registrationFlows.form.editDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -246,10 +251,10 @@ export default function RegistrationFlowAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Registration Flow"
-            description="Update registration flow configuration and settings"
+            title={t("registrationFlows.form.editFlow")}
+            description={t("registrationFlows.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Registration flow not found" description="The registration flow you're looking for doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("registrationFlows.details.notFoundTitle")} description={t("registrationFlows.details.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -270,20 +275,20 @@ export default function RegistrationFlowAddOrUpdateForm() {
           title={pageTitle}
           description={
             isCreating
-              ? "Configure a new registration flow for user registration"
-              : "Update registration flow configuration and settings"
+              ? t("registrationFlows.form.createDescription")
+              : t("registrationFlows.form.editDescription")
           }
           showSystemBadge={existingFlow?.is_system}
           showWarning={existingFlow?.is_system}
-          warningMessage="This is a system registration flow. Some settings may be restricted to prevent system instability."
+          warningMessage={t("registrationFlows.form.systemWarning")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={registrationFlowId || "create"}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("registrationFlows.form.basicInfo.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The name, description, status, and associated client.
+                {t("registrationFlows.form.basicInfo.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -293,9 +298,9 @@ export default function RegistrationFlowAddOrUpdateForm() {
                     (and turns spaces into hyphens) so the input can never produce
                     a value validation would reject. */}
                 <FormSlugField
-                  label="Name"
-                  placeholder="e.g., partner-signup"
-                  description="Used in this flow's registration link. Lowercase letters, numbers, hyphens and underscores."
+                  label={t("registrationFlows.form.fields.name")}
+                  placeholder={t("registrationFlows.form.fields.namePlaceholder")}
+                  description={t("registrationFlows.form.fields.nameHint")}
                   sanitize={sanitizeFlowName}
                   disabled={isLoading || existingFlow?.is_system}
                   error={errors.name?.message}
@@ -309,14 +314,14 @@ export default function RegistrationFlowAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSelectField
                       key={`status-${field.value || 'empty'}`}
-                      label="Status"
-                      placeholder="Select status"
-                      options={STATUS_OPTIONS}
+                      label={t("registrationFlows.columns.status")}
+                      placeholder={t("registrationFlows.form.fields.statusPlaceholder")}
+                      options={statusOptions(t)}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={isLoading}
                       error={errors.status?.message}
-                      description="An inactive flow refuses every registration through its link."
+                      description={t("registrationFlows.form.fields.statusHint")}
                       required
                     />
                   )}
@@ -330,16 +335,18 @@ export default function RegistrationFlowAddOrUpdateForm() {
                 <Alert variant="destructive">
                   <TriangleAlert className="size-4" />
                   <AlertDescription>
-                    Renaming this flow changes its registration link. Any link already published by
-                    an external app will stop working until it is updated to use{" "}
-                    <code className="font-mono">{nameValue}</code>.
+                    <Trans
+                      i18nKey="registrationFlows.form.renameWarning"
+                      values={{ name: nameValue }}
+                      components={{ code: <code className="font-mono" /> }}
+                    />
                   </AlertDescription>
                 </Alert>
               )}
 
               <FormTextareaField
-                label="Description"
-                placeholder="Provide a detailed description of the registration flow"
+                label={t("registrationFlows.form.fields.description")}
+                placeholder={t("registrationFlows.form.fields.descriptionPlaceholder")}
                 rows={4}
                 disabled={isLoading}
                 error={errors.description?.message}
@@ -353,9 +360,9 @@ export default function RegistrationFlowAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSearchableSelectField
                       id="client"
-                      label="Client"
-                      placeholder="Select client…"
-                      emptyText="No client found."
+                      label={t("registrationFlows.header.client")}
+                      placeholder={t("registrationFlows.form.fields.clientPlaceholder")}
+                      emptyText={t("registrationFlows.form.fields.clientEmpty")}
                       value={field.value}
                       onValueChange={field.onChange}
                       options={(clientsData?.rows ?? []).map((client) => ({
@@ -370,8 +377,8 @@ export default function RegistrationFlowAddOrUpdateForm() {
                       required
                       description={
                         isEditing
-                          ? "The client is fixed after creation — the registration link is only valid for this client."
-                          : "The client that provides branding, context, and validated callback URIs for this flow. Selecting a client does not automatically activate this flow."
+                          ? t("registrationFlows.form.fields.clientFixedHint")
+                          : t("registrationFlows.form.fields.clientHint")
                       }
                     />
                   )}
@@ -382,9 +389,9 @@ export default function RegistrationFlowAddOrUpdateForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Configuration</CardTitle>
+              <CardTitle className="text-base">{t("registrationFlows.form.configuration.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Configure registration flow behavior and settings
+                {t("registrationFlows.form.configuration.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -394,8 +401,8 @@ export default function RegistrationFlowAddOrUpdateForm() {
                 render={({ field }) => (
                   <FormSwitchSubContainer
                     id="verification-required"
-                    label="Require email verification"
-                    description="Require users to verify their email before completing onboarding, even when the tenant-wide policy is less strict."
+                    label={t("registrationFlows.form.configuration.verificationLabel")}
+                    description={t("registrationFlows.form.configuration.verificationHint")}
                     checked={Boolean(field.value)}
                     onCheckedChange={field.onChange}
                     disabled={isLoading}
@@ -411,9 +418,9 @@ export default function RegistrationFlowAddOrUpdateForm() {
                   return (
                     <div data-md-listing-nested className="space-y-3 rounded-md border p-4">
                       <div>
-                        <Label>Required registration fields</Label>
+                        <Label>{t("registrationFlows.form.configuration.requiredFieldsLabel")}</Label>
                         <p className="text-xs text-muted-foreground">
-                          Username and password are always required. Select any additional fields this flow must collect.
+                          {t("registrationFlows.form.configuration.requiredFieldsHint")}
                         </p>
                       </div>
                       <div className="grid gap-3 md:grid-cols-3">
@@ -432,7 +439,7 @@ export default function RegistrationFlowAddOrUpdateForm() {
                               disabled={isLoading}
                             />
                             <Label htmlFor={`required-${option.value}`} className="cursor-pointer font-normal">
-                              {option.label}
+                              {t(option.labelKey)}
                             </Label>
                           </div>
                         ))}
@@ -449,9 +456,9 @@ export default function RegistrationFlowAddOrUpdateForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Roles</CardTitle>
+              <CardTitle className="text-base">{t("registrationFlows.roles.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Optional — roles automatically assigned to users who complete this registration flow.
+                {t("registrationFlows.form.rolesDescription")}
               </p>
             </CardHeader>
             <CardContent>
@@ -474,11 +481,11 @@ export default function RegistrationFlowAddOrUpdateForm() {
                       onToggle={toggleRole}
                       disabled={isLoading}
                       loading={isLoadingRoles}
-                      emptyText="No roles available"
+                      emptyText={t("registrationFlows.assignRoles.noneAvailable")}
                       footer={
                         value.length > 0 ? (
                           <p className="mt-2 text-xs text-muted-foreground">
-                            {value.length} role{value.length !== 1 ? "s" : ""} selected
+                            {t("registrationFlows.assignRoles.selected", { count: value.length })}
                           </p>
                         ) : undefined
                       }
@@ -497,11 +504,11 @@ export default function RegistrationFlowAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isLoading}
-              submittingText="Saving…"
+              submittingText={t("registrationFlows.form.saving")}
               submitText={submitButtonText}
               disabled={existingFlow?.is_system && isEditing}
             />
@@ -512,10 +519,10 @@ export default function RegistrationFlowAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("registrationFlows.form.discard.title")}
+          description={t("registrationFlows.form.discard.description")}
+          confirmText={t("registrationFlows.form.discard.confirm")}
+          cancelText={t("registrationFlows.form.discard.cancel")}
           variant="destructive"
         />
       </div>

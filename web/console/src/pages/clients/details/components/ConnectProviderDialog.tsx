@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Building2, Link2, Search } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -27,6 +28,7 @@ export function ConnectProviderDialog({
   clientName,
   existingProviderIds,
 }: ConnectProviderDialogProps) {
+  const { t } = useTranslation()
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedProviderIds, setSelectedProviderIds] = useState<string[]>([])
   const { showSuccess, showError } = useToast()
@@ -90,7 +92,7 @@ export function ConnectProviderDialog({
 
   const handleSubmit = async () => {
     if (selectedProviderIds.length === 0) {
-      showError("Please select at least one identity provider")
+      showError(t("clients.connectProvider.selectAtLeastOne"))
       return
     }
 
@@ -108,9 +110,7 @@ export function ConnectProviderDialog({
           }),
         ),
       )
-      showSuccess(
-        `${selectedProviderIds.length} identity provider${selectedProviderIds.length !== 1 ? "s" : ""} connected to ${clientName}`,
-      )
+      showSuccess(t("clients.connectProvider.connected", { count: selectedProviderIds.length, name: clientName }))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -121,19 +121,19 @@ export function ConnectProviderDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Connect identity providers</DialogTitle>
+          <DialogTitle>{t("clients.connectProvider.title")}</DialogTitle>
           <DialogDescription>
-            Select identity providers this client can use for sign-in. Already connected providers are not shown.
+            {t("clients.connectProvider.description")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label>Select Identity Providers</Label>
+              <Label>{t("clients.connectProvider.selectLabel")}</Label>
               {availableProviderIds.length > 0 && (
                 <Button type="button" variant="ghost" size="sm" onClick={toggleAll} className="h-7 text-xs">
-                  {selectedProviderIds.length === availableProviderIds.length ? "Deselect All" : "Select All"}
+                  {selectedProviderIds.length === availableProviderIds.length ? t("clients.assignRoles.deselectAll") : t("clients.assignRoles.selectAll")}
                 </Button>
               )}
             </div>
@@ -141,7 +141,7 @@ export function ConnectProviderDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
               <Input
-                placeholder="Search identity providers…"
+                placeholder={t("clients.connectProvider.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="pl-8"
@@ -151,11 +151,11 @@ export function ConnectProviderDialog({
 
           <div className="max-h-[400px] overflow-y-auto rounded-md border divide-y">
             {isLoading ? (
-              <ListSkeleton rows={3} label="Loading identity providers…" className="p-3" />
+              <ListSkeleton rows={3} label={t("clients.connectProvider.loading")} className="p-3" />
             ) : availableProviders.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
                 <Building2 className="size-5" />
-                {searchQuery ? "No identity providers found matching your search" : "All identity providers are already connected"}
+                {searchQuery ? t("clients.connectProvider.noMatch") : t("clients.connectProvider.allConnected")}
               </div>
             ) : (
               availableProviders.map((provider) => (
@@ -173,18 +173,18 @@ export function ConnectProviderDialog({
 
           {selectedProviderIds.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              {selectedProviderIds.length} identity provider{selectedProviderIds.length !== 1 ? "s" : ""} selected
+              {t("clients.connectProvider.selected", { count: selectedProviderIds.length })}
             </p>
           )}
         </div>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
-          <Button onClick={handleSubmit} disabled={selectedProviderIds.length === 0} loading={isSubmitting} loadingText="Connecting…">
+          <Button onClick={handleSubmit} disabled={selectedProviderIds.length === 0} loading={isSubmitting} loadingText={t("clients.connectProvider.connecting")}>
             <Link2 className="mr-2 size-4" />
-            Connect
+            {t("clients.connectProvider.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -11,6 +11,7 @@
  */
 
 import { ExternalLink, Info } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FormInputField, FormPasswordField, FormSwitchField, FormTextareaField } from "@/components/form"
@@ -19,6 +20,8 @@ import { PROVIDER_LABELS } from "./providerConfigSchemas"
 import { ProviderLogo } from "./ProviderLogo"
 import type { ProviderConfigController } from "./useProviderConfig"
 
+const SECRET_MASK = "••••••••"
+
 export interface ProviderConfigSectionProps {
   provider: string
   controller: ProviderConfigController
@@ -26,9 +29,10 @@ export interface ProviderConfigSectionProps {
 }
 
 export function ProviderConfigSection({ provider, controller, disabled }: ProviderConfigSectionProps) {
+  const { t } = useTranslation()
   const { schema, values, presetSecrets, errors, setFieldValue } = controller
 
-  const providerLabel = PROVIDER_LABELS[provider] ?? "Provider"
+  const providerLabel = PROVIDER_LABELS[provider] ?? t("components.providerConfig.provider")
   const hasFields = Boolean(schema && schema.groups.length > 0)
 
   return (
@@ -36,7 +40,7 @@ export function ProviderConfigSection({ provider, controller, disabled }: Provid
       <CardHeader>
         <div className="flex items-center gap-3">
           <ProviderLogo provider={provider} className="size-9" iconClassName="size-5" />
-          <CardTitle className="text-base">{providerLabel} Configuration</CardTitle>
+          <CardTitle className="text-base">{t("components.providerConfig.title", { provider: providerLabel })}</CardTitle>
         </div>
         {schema?.summary && (
           <p className="text-sm text-muted-foreground">{schema.summary}</p>
@@ -49,7 +53,7 @@ export function ProviderConfigSection({ provider, controller, disabled }: Provid
             className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-primary hover:underline"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            {schema.docsLabel ?? "Setup documentation"}
+            {schema.docsLabel ?? t("components.providerConfig.docs")}
           </a>
         )}
       </CardHeader>
@@ -100,10 +104,10 @@ export function ProviderConfigSection({ provider, controller, disabled }: Provid
                         required={field.required && !presetSecrets[field.key]}
                         description={
                           presetSecrets[field.key]
-                            ? "A secret is stored. Leave blank to keep it, or enter a new value to replace it."
+                            ? t("components.providerConfig.secretStored")
                             : field.description
                         }
-                        placeholder={presetSecrets[field.key] ? "••••••••" : field.placeholder}
+                        placeholder={presetSecrets[field.key] ? SECRET_MASK : field.placeholder}
                         onChange={(e) => setFieldValue(field.key, e.target.value)}
                       />
                     )
@@ -160,7 +164,7 @@ export function ProviderConfigSection({ provider, controller, disabled }: Provid
           <Alert>
             <Info className="h-4 w-4" />
             <AlertDescription>
-              {schema?.summary ?? "This provider has no configuration fields."}
+              {schema?.summary ?? t("components.providerConfig.noFields")}
             </AlertDescription>
           </Alert>
         )}

@@ -4,6 +4,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import i18n from '@/i18n'
 import {
   fetchSmsTemplates,
   fetchSmsTemplateById,
@@ -68,7 +69,7 @@ export function useUpdateSmsTemplate() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: smsTemplateKeys.lists() })
       queryClient.invalidateQueries({ queryKey: smsTemplateKeys.detail(variables.id) })
-      showSuccess('SMS template updated successfully')
+      showSuccess(i18n.t('components.hooks.smsTemplates.updated'))
     },
   })
 }
@@ -87,7 +88,7 @@ export function useUpdateSmsTemplateStatus() {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: smsTemplateKeys.lists() })
       queryClient.invalidateQueries({ queryKey: smsTemplateKeys.detail(result.smsTemplateId) })
-      showSuccess(`SMS template ${result.status === 'active' ? 'activated' : 'deactivated'} successfully`)
+      showSuccess(result.status === 'active' ? i18n.t('components.hooks.smsTemplates.activated') : i18n.t('components.hooks.smsTemplates.deactivated'))
     },
   })
 }

@@ -1,7 +1,8 @@
+import { formatRelative } from "@/lib/format"
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Edit, MoreVertical, Play, Pause, Mail, Activity, CalendarDays } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -27,6 +28,7 @@ interface PendingStatusAction {
 }
 
 export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const { showError } = useToast()
@@ -58,9 +60,9 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
   const detailPath = `${location.pathname}${location.search}`
 
   const attributes: DetailAttribute[] = [
-    { icon: Activity, label: "Subject", value: template.subject },
-    { icon: CalendarDays, label: "Created", value: formatDistanceToNow(new Date(template.createdAt), { addSuffix: true }) },
-    { icon: CalendarDays, label: "Updated", value: formatDistanceToNow(new Date(template.updatedAt), { addSuffix: true }) },
+    { icon: Activity, label: t("branding.emailTemplates.details.subject"), value: template.subject },
+    { icon: CalendarDays, label: t("branding.templateDetails.created"), value: formatRelative(new Date(template.createdAt)) },
+    { icon: CalendarDays, label: t("branding.templateDetails.updated"), value: formatRelative(new Date(template.updatedAt)) },
   ]
 
   return (
@@ -84,18 +86,18 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
               className="h-9 gap-2"
               onClick={() =>
                 navigate(`/branding/email-templates/${templateId}/edit`, {
-                  state: { from: detailPath, backLabel: "Back to Email Template Details" },
+                  state: { from: detailPath, backLabel: t("branding.emailTemplates.backToDetails") },
                 })
               }
             >
               <Edit className="size-4" />
-              Edit
+              {t("branding.templateDetails.edit")}
             </Button>
             {canEditStatus && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">Open actions</span>
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
                     <MoreVertical className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -105,27 +107,27 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
                       onClick={() =>
                         handleStatusChange(
                           'active',
-                          'Activate Email Template',
-                          'Are you sure you want to activate this email template? It will be used for email delivery.',
+                          t("branding.emailTemplates.status.activateTitle"),
+                          t("branding.emailTemplates.status.activateDescription"),
                         )
                       }
                     >
                       <Play className="mr-2 size-4" />
-                      Activate Template
+                      {t("branding.emailTemplates.actions.activate")}
                     </DropdownMenuItem>
                   ) : (
                     <DropdownMenuItem
                       onClick={() =>
                         handleStatusChange(
                           'inactive',
-                          'Deactivate Email Template',
-                          'Are you sure you want to deactivate this email template? It will no longer be used for email delivery.',
+                          t("branding.emailTemplates.status.deactivateTitle"),
+                          t("branding.emailTemplates.status.deactivateDescription"),
                         )
                       }
                       className="text-destructive focus:text-destructive"
                     >
                       <Pause className="mr-2 size-4" />
-                      Deactivate Template
+                      {t("branding.emailTemplates.actions.deactivate")}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
@@ -139,10 +141,10 @@ export function EmailTemplateHeader({ template, templateId }: EmailTemplateHeade
         open={showStatusDialog}
         onOpenChange={setShowStatusDialog}
         onConfirm={handleConfirmStatusChange}
-        title={pendingStatusAction?.title || "Change Status"}
-        description={pendingStatusAction?.description || "Are you sure you want to change the template status?"}
-        confirmText={pendingStatusAction?.status === "active" ? "Activate" : "Deactivate"}
-        cancelText="Cancel"
+        title={pendingStatusAction?.title || t("branding.templateDetails.changeStatusTitle")}
+        description={pendingStatusAction?.description || t("branding.templateDetails.changeStatusDescription")}
+        confirmText={pendingStatusAction?.status === "active" ? t("branding.templateDetails.activate") : t("branding.templateDetails.deactivate")}
+        cancelText={t("common.actions.cancel")}
         variant={pendingStatusAction?.status === "inactive" ? "destructive" : "default"}
         isLoading={updateStatusMutation.isPending}
       />

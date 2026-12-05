@@ -1,4 +1,5 @@
 import { Controller, type Control, type FieldErrors } from "react-hook-form"
+import { useTranslation } from "react-i18next"
 import { X, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -23,15 +24,16 @@ export function StatementField({
   canRemove,
   onRemove
 }: StatementFieldProps) {
+  const { t } = useTranslation()
   const statementErrors = errors.document?.statement?.[statementIndex]
 
   return (
     <div className="space-y-4 rounded-lg border bg-background p-4">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="text-sm font-medium">Statement {statementIndex + 1}</h4>
+          <h4 className="text-sm font-medium">{t("policies.statementField.title", { number: statementIndex + 1 })}</h4>
           <p className="text-sm text-muted-foreground">
-            Match resources first, then define which actions are allowed or denied.
+            {t("policies.statementField.description")}
           </p>
         </div>
         {canRemove && (
@@ -44,20 +46,20 @@ export function StatementField({
             disabled={isLoading}
           >
             <X className="h-4 w-4" />
-            Remove
+            {t("common.actions.remove")}
           </Button>
         )}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={`statement-${statementIndex}-sid`}>Statement ID</Label>
+        <Label htmlFor={`statement-${statementIndex}-sid`}>{t("policies.statementField.sidLabel")}</Label>
         <Controller
           name={`document.statement.${statementIndex}.sid` as const}
           control={control}
           render={({ field }) => (
             <Input
               id={`statement-${statementIndex}-sid`}
-              placeholder="e.g., AllowBillingRead (optional)"
+              placeholder={t("policies.statementField.sidPlaceholder")}
               value={field.value ?? ""}
               onChange={field.onChange}
               onBlur={field.onBlur}
@@ -68,12 +70,12 @@ export function StatementField({
         {statementErrors?.sid ? (
           <p className="text-sm text-destructive">{statementErrors.sid.message}</p>
         ) : (
-          <p className="text-xs text-muted-foreground">Names this statement in access decisions and the audit log.</p>
+          <p className="text-xs text-muted-foreground">{t("policies.statementField.sidHint")}</p>
         )}
       </div>
 
       <div className="space-y-2">
-        <Label>Effect *</Label>
+        <Label>{t("policies.statementField.effectLabel")} *</Label>
         <Controller
           name={`document.statement.${statementIndex}.effect` as const}
           control={control}
@@ -87,8 +89,8 @@ export function StatementField({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="allow">Allow</SelectItem>
-                <SelectItem value="deny">Deny</SelectItem>
+                <SelectItem value="allow">{t("policies.statementField.allow")}</SelectItem>
+                <SelectItem value="deny">{t("policies.statementField.deny")}</SelectItem>
               </SelectContent>
             </Select>
           )}
@@ -104,7 +106,7 @@ export function StatementField({
         render={({ field }) => (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>Resources *</Label>
+              <Label>{t("policies.statementField.resourcesLabel")} *</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -114,7 +116,7 @@ export function StatementField({
                 disabled={isLoading}
               >
                 <Plus className="h-3 w-3" />
-                Add Resource
+                {t("policies.statementField.addResource")}
               </Button>
             </div>
             <div className="space-y-2">
@@ -127,7 +129,7 @@ export function StatementField({
                       newResources[resourceIndex] = e.target.value
                       field.onChange(newResources)
                     }}
-                    placeholder="e.g., auth:users, auth:*, *"
+                    placeholder={t("policies.statementField.resourcePlaceholder")}
                     className="flex-1"
                     disabled={isLoading}
                   />
@@ -150,7 +152,7 @@ export function StatementField({
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              Format: service-name:api-name (e.g., "auth:users", "auth:*" for all APIs, or "*" for all resources)
+              {t("policies.statementField.resourceHint")}
             </p>
             {statementErrors?.resource && (
               <p className="text-sm text-destructive">{statementErrors.resource.message}</p>
@@ -165,7 +167,7 @@ export function StatementField({
         render={({ field }) => (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>Actions *</Label>
+              <Label>{t("policies.statementField.actionsLabel")} *</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -175,7 +177,7 @@ export function StatementField({
                 disabled={isLoading}
               >
                 <Plus className="h-3 w-3" />
-                Add Action
+                {t("policies.statementField.addAction")}
               </Button>
             </div>
             <div className="space-y-2">
@@ -188,7 +190,7 @@ export function StatementField({
                       newActions[actionIndex] = e.target.value
                       field.onChange(newActions)
                     }}
-                    placeholder="e.g., users:read, users:write, users:*"
+                    placeholder={t("policies.statementField.actionPlaceholder")}
                     className="flex-1"
                     disabled={isLoading}
                   />
@@ -211,7 +213,7 @@ export function StatementField({
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              Format: permission (e.g., "users:read", "users:write", "users:*")
+              {t("policies.statementField.actionHint")}
             </p>
             {statementErrors?.action && (
               <p className="text-sm text-destructive">{statementErrors.action.message}</p>

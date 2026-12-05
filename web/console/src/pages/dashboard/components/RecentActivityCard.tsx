@@ -1,5 +1,6 @@
+import { formatRelative } from "@/lib/format"
 import { Activity, ChevronRight, Globe } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -37,7 +38,7 @@ function ActivityRow({ event }: { event: AuthEvent }) {
           <p className="truncate font-medium">{humanizeEventType(event.event_type)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-          <span>{formatDistanceToNow(new Date(event.created_at), { addSuffix: true })}</span>
+          <span>{formatRelative(new Date(event.created_at))}</span>
           {event.ip_address && (
             <span className="inline-flex items-center gap-1 font-mono">
               <Globe className="size-3" />
@@ -51,6 +52,7 @@ function ActivityRow({ event }: { event: AuthEvent }) {
 }
 
 export function RecentActivityCard({ onViewAll }: { onViewAll: () => void }) {
+  const { t } = useTranslation()
   // Latest 5 events, newest first — the backend scopes to the caller's session.
   const { data, isLoading, isError } = useRecentActivity({
     page: 1,
@@ -65,12 +67,12 @@ export function RecentActivityCard({ onViewAll }: { onViewAll: () => void }) {
         <div className="space-y-1.5">
           <CardTitle className="flex items-center gap-2 text-base">
             <Activity className="h-4 w-4" />
-            Recent Activity
+            {t("dashboard.recentActivity.title")}
           </CardTitle>
-          <CardDescription>Latest authentication and security events</CardDescription>
+          <CardDescription>{t("dashboard.recentActivity.description")}</CardDescription>
         </div>
         <Button variant="ghost" size="sm" className="shrink-0" onClick={onViewAll}>
-          View all
+          {t("dashboard.recentActivity.viewAll")}
           <ChevronRight className="ml-1 size-4" />
         </Button>
       </CardHeader>
@@ -84,14 +86,14 @@ export function RecentActivityCard({ onViewAll }: { onViewAll: () => void }) {
         )}
 
         {isError && (
-          <p className="py-8 text-center text-sm text-destructive">Failed to load recent activity</p>
+          <p className="py-8 text-center text-sm text-destructive">{t("dashboard.recentActivity.loadFailed")}</p>
         )}
 
         {data && data.rows.length === 0 && (
           <EmptyState
             icon={Activity}
-            title="No activity yet"
-            description="Authentication and security events will appear here as they happen."
+            title={t("dashboard.recentActivity.emptyTitle")}
+            description={t("dashboard.recentActivity.emptyDescription")}
           />
         )}
 

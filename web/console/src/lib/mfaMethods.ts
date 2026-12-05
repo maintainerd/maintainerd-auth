@@ -1,5 +1,6 @@
 import { Smartphone, MessageSquare, KeyRound, Fingerprint, Mail } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
+import i18n from "@/i18n"
 
 /**
  * Presentation metadata for the MFA factors the step-up / login-MFA UIs drive.
@@ -9,18 +10,19 @@ import type { LucideIcon } from "lucide-react"
  * labels, and icons stay consistent.
  */
 export interface MFAMethodMeta {
-  label: string
+  readonly label: string
   icon: LucideIcon
   numeric: boolean
   webauthn?: boolean
 }
 
+// Labels are getters, so they are read in the current language (UIX-018).
 export const MFA_METHOD_META: Record<string, MFAMethodMeta> = {
-  totp: { label: "Authenticator app", icon: Smartphone, numeric: true },
-  webauthn: { label: "Passkey", icon: Fingerprint, numeric: false, webauthn: true },
-  sms: { label: "Text message", icon: MessageSquare, numeric: true },
-  email_otp: { label: "Email OTP", icon: Mail, numeric: true },
-  backup_code: { label: "Backup code", icon: KeyRound, numeric: false },
+  totp: { get label() { return i18n.t("components.mfaMethods.totp") }, icon: Smartphone, numeric: true },
+  webauthn: { get label() { return i18n.t("components.mfaMethods.webauthn") }, icon: Fingerprint, numeric: false, webauthn: true },
+  sms: { get label() { return i18n.t("components.mfaMethods.sms") }, icon: MessageSquare, numeric: true },
+  email_otp: { get label() { return i18n.t("components.mfaMethods.emailOtp") }, icon: Mail, numeric: true },
+  backup_code: { get label() { return i18n.t("components.mfaMethods.backupCode") }, icon: KeyRound, numeric: false },
 }
 
 /**

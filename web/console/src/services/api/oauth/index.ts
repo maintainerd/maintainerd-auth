@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from 'axios'
+import i18n from '@/i18n'
 import { ApiError } from '../client'
 import { API_CONFIG, TOKEN_DELIVERY_HEADER } from '../config'
 import { storeOAuthSession } from '../oauth-session'
@@ -158,7 +159,7 @@ export async function exchangeAuthorizationCode(params: {
     // error_description instead of a bare axios error (UIX-005).
     const response = (error as AxiosError<{ error?: string; error_description?: string }>).response
     throw new ApiError({
-      message: response?.data?.error_description || 'The sign-in could not be completed.',
+      message: response?.data?.error_description || i18n.t('components.services.signInIncomplete'),
       status: response?.status ?? 0,
       code: response?.data?.error ?? 'NETWORK_ERROR',
     })

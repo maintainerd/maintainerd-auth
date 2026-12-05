@@ -8,6 +8,7 @@ import { API_CONFIG, API_ENDPOINTS } from './config'
 import { clearOAuthSession } from './oauth-session'
 import { requestStepUp, StepUpCancelledError } from './stepUp'
 import { errorKind, isSilentError, REQUEST_BODY_LIMIT, reportTenantUnavailable, STEP_UP_CANCELLED } from './errors'
+import i18n from '@/i18n'
 
 // Debug helpers are development-only — never ship them in a production bundle.
 if (import.meta.env.DEV) {
@@ -42,24 +43,23 @@ export { STEP_UP_CANCELLED, isSilentError }
 function friendlyMessageForStatus(status: number): string {
   switch (status) {
     case 400:
-      return 'The request was invalid. Please check your input and try again.'
+      return i18n.t('errors.status.badRequest')
     case 401:
-      return 'Your session has expired. Please sign in again.'
+      return i18n.t('errors.status.unauthorized')
     case 403:
-      return 'You do not have permission to perform this action.'
+      return i18n.t('errors.status.forbidden')
     case 404:
-      return 'The requested resource could not be found.'
+      return i18n.t('errors.status.notFound')
     case 409:
-      return 'This action conflicts with the current state. Please refresh and try again.'
+      return i18n.t('errors.status.conflict')
     case 413:
-      return `The request is too large. The limit is ${REQUEST_BODY_LIMIT}.`
+      return i18n.t('errors.status.tooLarge', { limit: REQUEST_BODY_LIMIT })
     case 422:
-      return 'Some of the information provided was invalid. Please review and try again.'
+      return i18n.t('errors.status.unprocessable')
     case 429:
-      return 'Too many requests. Please wait a moment and try again.'
+      return i18n.t('errors.status.tooManyRequests')
     default:
-      if (status >= 500) return 'The server ran into a problem. Please try again in a moment.'
-      return 'Something went wrong. Please try again.'
+      return status >= 500 ? i18n.t('errors.status.server') : i18n.t('errors.status.other')
   }
 }
 
@@ -275,7 +275,7 @@ axiosInstance.interceptors.response.use(
       } catch (err) {
         // The user chose to cancel: fail quietly, the error layer shows nothing.
         if (err instanceof StepUpCancelledError) {
-          throw new ApiError({ message: 'Verification was cancelled. Nothing was changed.', status: 403, code: STEP_UP_CANCELLED })
+          throw new ApiError({ message: i18n.t('errors.api.stepUpCancelled'), status: 403, code: STEP_UP_CANCELLED })
         }
         // Step-up unavailable — fall through to error handling.
       }
@@ -306,7 +306,7 @@ axiosInstance.interceptors.response.use(
       const backendMessage = typeof backendSentence === 'string' && backendSentence.trim() !== '' ? backendSentence : undefined
       let errorMessage = backendMessage || friendlyMessageForStatus(status)
       if (status === 429 && !backendMessage && retryAfter && retryAfter > 0) {
-        errorMessage = `Too many requests. Please try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
+        errorMessage = i18n.t('errors.api.tooManyRequestsRetry', { seconds: retryAfter })
       }
       const errorDetails = data?.details || undefined
 
@@ -329,21 +329,21 @@ axiosInstance.interceptors.response.use(
     } else if (error.code === 'ECONNABORTED') {
       // Request timeout
       throw new ApiError({
-        message: 'Request timeout',
+        message: i18n.t('errors.api.timeout'),
         status: 408,
         code: 'TIMEOUT',
       })
     } else if (error.request) {
       // Request was made but no response received
       throw new ApiError({
-        message: error.message || 'Network error',
+        message: error.message || i18n.t('errors.api.network'),
         status: 0,
         code: 'NETWORK_ERROR',
       })
     } else {
       // Something else happened
       throw new ApiError({
-        message: error.message || 'Unknown error occurred',
+        message: error.message || i18n.t('errors.api.unknown'),
         status: 0,
         code: 'UNKNOWN_ERROR',
       })

@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
@@ -22,6 +23,7 @@ function logoutIncomplete(): boolean {
  */
 const LogoutPage = () => {
   const { currentTenant, identityUrl } = useTenant()
+  const { t } = useTranslation()
 
   if (!logoutIncomplete()) return <Navigate to={LOGIN_ROUTE} replace />
 
@@ -36,12 +38,12 @@ const LogoutPage = () => {
         alert
         icon={AlertTriangle}
         tone="warning"
-        title="Sign-out did not complete"
-        description="Your single sign-on session has ended, but the console could not end its own session. Try again, or close the browser before leaving this device."
+        title={t('status.logout.title')}
+        description={t('status.logout.description')}
       >
-        <Button onClick={() => void logout(identityUrl)}>Try again</Button>
+        <Button onClick={() => void logout(identityUrl)}>{t('common.actions.tryAgain')}</Button>
         <Button variant="outline" onClick={dismiss}>
-          Continue to sign in
+          {t('status.logout.continue')}
         </Button>
       </StatusMessage>
     </LoginLayout>

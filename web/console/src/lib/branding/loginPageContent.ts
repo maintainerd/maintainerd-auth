@@ -929,14 +929,19 @@ export function loginPageContentCollectionMetadata(
     ? existing as Record<string, unknown>
     : {}
 
-  const nextContent = pages.reduce<Record<string, { title: string; subtitle: string }>>(
-    (acc, page) => ({
-      ...acc,
-      [page.id]: {
-        title: page.title.trim(),
-        subtitle: page.subtitle.trim(),
-      },
-    }),
+  // Copy is per locale (UIX-117): the editor writes English and keeps the
+  // other locales a tenant set through the API.
+  const nextContent = pages.reduce<Record<string, { title: LocalizedCopy; subtitle: LocalizedCopy }>>(
+    (acc, page) => {
+      const existingPage = readRecord(existingContent[page.id])
+      return {
+        ...acc,
+        [page.id]: {
+          title: withEnglish(existingPage.title, page.title.trim()),
+          subtitle: withEnglish(existingPage.subtitle, page.subtitle.trim()),
+        },
+      }
+    },
     {},
   )
 
@@ -962,17 +967,32 @@ export function loginTemplateImageUrlFromMetadata(
   return typeof value === "string" ? value : ""
 }
 
+type LocalizedCopy = Record<string, string>
+
+function readRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? value as Record<string, unknown> : {}
+}
+
+// A plain string is copy saved before overrides had locales: it is the English copy.
+function withEnglish(existing: unknown, english: string): LocalizedCopy {
+  const locales = typeof existing === "string" ? {} : readRecord(existing)
+  const kept = Object.fromEntries(Object.entries(locales).filter(([, copy]) => typeof copy === "string")) as LocalizedCopy
+  return { ...kept, en: english }
+}
+
 function readPageOverrides(value: unknown): Partial<LoginPageCopy> {
-  if (!value || typeof value !== "object") return {}
-  const record = value as Record<string, unknown>
+  const record = readRecord(value)
   const overrides: Partial<LoginPageCopy> = {}
-  const title = readString(record.title)
-  const subtitle = readString(record.subtitle)
+  const title = readEnglish(record.title)
+  const subtitle = readEnglish(record.subtitle)
   if (title !== undefined) overrides.title = title
   if (subtitle !== undefined) overrides.subtitle = subtitle
   return overrides
 }
 
-function readString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined
+// The editor shows and edits the English copy.
+function readEnglish(value: unknown): string | undefined {
+  if (typeof value === "string") return value
+  const english = readRecord(value).en
+  return typeof english === "string" ? english : undefined
 }

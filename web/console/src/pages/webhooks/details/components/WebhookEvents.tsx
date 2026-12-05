@@ -1,4 +1,5 @@
 import { useMemo } from "react"
+import { useTranslation } from "react-i18next"
 import { Radio } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -17,16 +18,17 @@ interface WebhookEventsProps {
 
 function groupByCategory(types: EventType[]): [string, EventType[]][] {
   const groups = new Map<string, EventType[]>()
-  for (const t of types) {
-    const key = t.category || "OTHER"
+  for (const type of types) {
+    const key = type.category || "OTHER"
     const bucket = groups.get(key)
-    if (bucket) bucket.push(t)
-    else groups.set(key, [t])
+    if (bucket) bucket.push(type)
+    else groups.set(key, [type])
   }
   return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))
 }
 
 export function WebhookEvents({ webhookId }: WebhookEventsProps) {
+  const { t } = useTranslation()
   const { data: eventTypes, isLoading, isError } = useEventTypes()
   const { data: subscriptions } = useWebhookSubscriptions(webhookId)
   const addSubscription = useAddWebhookSubscription()
@@ -47,16 +49,16 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
       addSubscription.mutate(
         { webhookId, data },
         {
-          onSuccess: () => showSuccess(`Subscribed to ${eventType.key}`),
-          onError: (error) => showError(error, "Failed to subscribe"),
+          onSuccess: () => showSuccess(t("webhooks.events.toast.subscribed", { key: eventType.key })),
+          onError: (error) => showError(error, t("webhooks.events.toast.subscribeFailed")),
         },
       )
     } else {
       removeSubscription.mutate(
         { webhookId, data },
         {
-          onSuccess: () => showSuccess(`Unsubscribed from ${eventType.key}`),
-          onError: (error) => showError(error, "Failed to unsubscribe"),
+          onSuccess: () => showSuccess(t("webhooks.events.toast.unsubscribed", { key: eventType.key })),
+          onError: (error) => showError(error, t("webhooks.events.toast.unsubscribeFailed")),
         },
       )
     }
@@ -84,14 +86,14 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
       )}
 
       {isError && (
-        <p className="py-8 text-center text-sm text-destructive">Failed to load event types</p>
+        <p className="py-8 text-center text-sm text-destructive">{t("webhooks.events.loadFailed")}</p>
       )}
 
       {eventTypes && groups.length === 0 && (
         <EmptyState
           icon={Radio}
-          title="No event types"
-          description="No event types are available for this tenant."
+          title={t("webhooks.events.emptyTitle")}
+          description={t("webhooks.events.emptyDescription")}
         />
       )}
 
@@ -101,33 +103,33 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
             <InformationCard
               key={category}
               title={category}
-              description={`${types.length} event type${types.length === 1 ? "" : "s"}`}
+              description={t("webhooks.events.categoryCount", { count: types.length })}
             >
               <div className="divide-y divide-border/60">
-                {types.map((t) => {
-                  const enabled = isSubscribed(t.uuid)
+                {types.map((type) => {
+                  const enabled = isSubscribed(type.uuid)
                   return (
                     <div
-                      key={t.uuid}
+                      key={type.uuid}
                       className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
                     >
                       <div className={cn("min-w-0 space-y-1", !enabled && "opacity-50")}>
                         <div className="flex items-center gap-2">
                           <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm font-medium">
-                            {t.key}
+                            {type.key}
                           </code>
-                          {t.version > 1 && (
-                            <span className="text-xs text-muted-foreground">v{t.version}</span>
+                          {type.version > 1 && (
+                            <span className="text-xs text-muted-foreground">{t("webhooks.events.version", { version: type.version })}</span>
                           )}
                         </div>
-                        {t.description && (
-                          <p className="text-sm text-muted-foreground">{t.description}</p>
+                        {type.description && (
+                          <p className="text-sm text-muted-foreground">{type.description}</p>
                         )}
                       </div>
                       <Switch
                         checked={enabled}
-                        onCheckedChange={(checked) => handleToggle(t, checked)}
-                        aria-label={`${enabled ? "Unsubscribe from" : "Subscribe to"} ${t.key}`}
+                        onCheckedChange={(checked) => handleToggle(type, checked)}
+                        aria-label={t(enabled ? "webhooks.events.unsubscribeAria" : "webhooks.events.subscribeAria", { key: type.key })}
                       />
                     </div>
                   )

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { ShieldAlert, Hash, Clock, Settings, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -28,6 +29,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 export default function LockoutViewPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isLoading, isError } = useLockoutConfig()
   const configureUrl = `/security/lockout/configure`
@@ -39,7 +41,7 @@ export default function LockoutViewPage({ standalone = true }: { standalone?: bo
       {isError && !isLoading && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-destructive">
-            Failed to load lockout configuration.
+            {t("security.lockout.loadFailed")}
           </CardContent>
         </Card>
       )}
@@ -54,7 +56,7 @@ export default function LockoutViewPage({ standalone = true }: { standalone?: bo
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-lg font-semibold tracking-tight">Account Lockout</h1>
+                    <h1 className="text-lg font-semibold tracking-tight">{t("security.lockout.title")}</h1>
                     <Badge
                       variant="secondary"
                       className={data.enabled
@@ -62,7 +64,7 @@ export default function LockoutViewPage({ standalone = true }: { standalone?: bo
                         : "gap-1"
                       }
                     >
-                      {data.enabled ? "Enabled" : "Disabled"}
+                      {data.enabled ? t("security.common.enabled") : t("security.common.disabled")}
                     </Badge>
                   </div>
                 </div>
@@ -74,32 +76,32 @@ export default function LockoutViewPage({ standalone = true }: { standalone?: bo
                 onClick={() => navigate(configureUrl)}
               >
                 <Settings className="size-4" />
-                Configure
+                {t("security.common.configure")}
               </Button>
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Lockout Policy</SectionLabel>
+            <SectionLabel>{t("security.lockout.sections.policy")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={Hash} label="Max Failed Attempts" value={String(data.max_failed_attempts)} />
-              <Attr icon={Clock} label="Lockout Duration" value={`${data.lockout_duration_minutes} minutes`} />
-              <Attr icon={Clock} label="Observation Window" value={`${data.observation_window_minutes} minutes`} />
-              <Attr icon={Clock} label="Max Lockout Duration" value={`${data.max_lockout_duration_minutes} minutes`} />
+              <Attr icon={Hash} label={t("security.lockout.attrs.maxFailedAttempts")} value={String(data.max_failed_attempts)} />
+              <Attr icon={Clock} label={t("security.lockout.attrs.lockoutDuration")} value={t("security.common.units.minutes", { count: data.lockout_duration_minutes })} />
+              <Attr icon={Clock} label={t("security.lockout.attrs.observationWindow")} value={t("security.common.units.minutes", { count: data.observation_window_minutes })} />
+              <Attr icon={Clock} label={t("security.lockout.attrs.maxLockoutDuration")} value={t("security.common.units.minutes", { count: data.max_lockout_duration_minutes })} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Progressive Lockout</SectionLabel>
+            <SectionLabel>{t("security.lockout.sections.progressive")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={data.progressive_lockout ? Check : X} label="Progressive Lockout" value={data.progressive_lockout ? "Enabled" : "Disabled"} />
-              <Attr icon={Clock} label="Progression Reset" value={`${data.progression_reset_hours} hours`} />
+              <Attr icon={data.progressive_lockout ? Check : X} label={t("security.lockout.attrs.progressiveLockout")} value={data.progressive_lockout ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={Clock} label={t("security.lockout.attrs.progressionReset")} value={t("security.common.units.hours", { count: data.progression_reset_hours })} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Behavior</SectionLabel>
+            <SectionLabel>{t("security.lockout.sections.behavior")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={data.auto_unlock ? Check : X} label="Auto Unlock" value={data.auto_unlock ? "After duration expires" : "Manual only"} />
-              <Attr icon={data.reset_count_on_success ? Check : X} label="Reset on Success" value={data.reset_count_on_success ? "Enabled" : "Disabled"} />
-              <Attr icon={data.notify_user_on_lockout ? Check : X} label="Notify User" value={data.notify_user_on_lockout ? "Enabled" : "Disabled"} />
+              <Attr icon={data.auto_unlock ? Check : X} label={t("security.lockout.attrs.autoUnlock")} value={data.auto_unlock ? t("security.lockout.values.afterDuration") : t("security.lockout.values.manualOnly")} />
+              <Attr icon={data.reset_count_on_success ? Check : X} label={t("security.lockout.attrs.resetOnSuccess")} value={data.reset_count_on_success ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={data.notify_user_on_lockout ? Check : X} label={t("security.lockout.attrs.notifyUser")} value={data.notify_user_on_lockout ? t("security.common.enabled") : t("security.common.disabled")} />
             </div>
           </CardContent>
         </Card>
@@ -113,8 +115,8 @@ export default function LockoutViewPage({ standalone = true }: { standalone?: bo
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Account Lockout"
-          description="Failed-login lockout policies, progressive escalation, and auto-unlock behavior."
+          title={t("security.lockout.title")}
+          description={t("security.lockout.description")}
         />
         {content}
       </div>

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { ChevronDown, ChevronRight, Key, Plus, Server, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -17,6 +18,7 @@ interface ClientApisProps {
 }
 
 export function ClientApis({ clientId }: ClientApisProps) {
+  const { t } = useTranslation()
   const [expandedApis, setExpandedApis] = useState<Set<string>>(new Set())
   const [addApiDialogOpen, setAddApiDialogOpen] = useState(false)
   const [addPermissionsDialog, setAddPermissionsDialog] = useState<{
@@ -52,7 +54,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
         clientId,
         apiId: api.api.api_id
       })
-      showSuccess("API removed from client successfully")
+      showSuccess(t("clients.apis.apiRemoved"))
     } catch (error) {
       showError(error)
     }
@@ -65,7 +67,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
         apiId,
         permissionId
       })
-      showSuccess("Permission removed from client API successfully")
+      showSuccess(t("clients.apis.permissionRemoved"))
     } catch (error) {
       showError(error)
     }
@@ -74,13 +76,13 @@ export function ClientApis({ clientId }: ClientApisProps) {
   return (
     <>
       <InformationCard
-        title="API Permissions"
-        description="Manage API access and assigned permissions for this client."
+        title={t("clients.apis.title")}
+        description={t("clients.apis.description")}
         icon={Server}
         action={
           <Button size="sm" onClick={() => setAddApiDialogOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
-            Add API
+            {t("clients.apis.addApi")}
           </Button>
         }
       >
@@ -88,14 +90,14 @@ export function ClientApis({ clientId }: ClientApisProps) {
           {isLoading && <ListSkeleton />}
 
           {error && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load APIs</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("clients.apis.loadError")}</p>
           )}
 
           {data && data.apis.length === 0 && (
             <EmptyState
               icon={Server}
-              title="No API permissions"
-              description="This client has no APIs assigned yet. Add an API to grant access and permissions."
+              title={t("clients.apis.emptyTitle")}
+              description={t("clients.apis.emptyDescription")}
             />
           )}
 
@@ -107,7 +109,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                 const apiActions: RowActionItem[] = [
                   {
                     key: "add-permission",
-                    label: "Add Permission",
+                    label: t("clients.apis.addPermission"),
                     icon: Plus,
                     onSelect: () => setAddPermissionsDialog({
                       open: true,
@@ -118,14 +120,14 @@ export function ClientApis({ clientId }: ClientApisProps) {
                   },
                   {
                     key: "remove-api",
-                    label: "Remove API",
+                    label: t("clients.apis.removeApi"),
                     icon: Trash2,
                     destructive: true,
                     separatorBefore: true,
                     onSelect: () => removeApi(item),
                     confirm: {
-                      title: "Remove API from Client",
-                      description: "This will remove the API and all of its permissions from this client. The API itself will not be deleted.",
+                      title: t("clients.apis.removeApiTitle"),
+                      description: t("clients.apis.removeApiDescription"),
                       destructive: true,
                       itemName: item.api.display_name,
                     },
@@ -154,7 +156,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <Badge variant="secondary" className="text-xs">
-                          {permissions.length} {permissions.length === 1 ? "permission" : "permissions"}
+                          {t("clients.apis.permissionCount", { count: permissions.length })}
                         </Badge>
                         <Button
                           variant="ghost"
@@ -163,7 +165,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                           aria-expanded={isExpanded}
                           onClick={() => toggleApiExpanded(item.api.api_id)}
                         >
-                          <span className="sr-only">{isExpanded ? "Collapse permissions" : "Expand permissions"}</span>
+                          <span className="sr-only">{isExpanded ? t("clients.apis.collapse") : t("clients.apis.expand")}</span>
                           {isExpanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                         </Button>
                         <RowActions items={apiActions} />
@@ -174,8 +176,8 @@ export function ClientApis({ clientId }: ClientApisProps) {
                       <div className="mt-4 border-t pt-4">
                         <div className="mb-3 flex items-center justify-between gap-3">
                           <div>
-                            <h4 className="text-sm font-semibold">Permissions</h4>
-                            <p className="text-sm text-muted-foreground">Permissions granted for this API.</p>
+                            <h4 className="text-sm font-semibold">{t("clients.apis.permissionsHeading")}</h4>
+                            <p className="text-sm text-muted-foreground">{t("clients.apis.permissionsDescription")}</p>
                           </div>
                           <Button
                             size="sm"
@@ -189,15 +191,15 @@ export function ClientApis({ clientId }: ClientApisProps) {
                             })}
                           >
                             <Plus className="size-4" />
-                            Add Permission
+                            {t("clients.apis.addPermission")}
                           </Button>
                         </div>
 
                         {permissions.length === 0 ? (
                           <EmptyState
                             icon={Key}
-                            title="No permissions"
-                            description="This API is assigned to the client, but no permissions are granted yet."
+                            title={t("clients.apis.noPermissionsTitle")}
+                            description={t("clients.apis.noPermissionsDescription")}
                           />
                         ) : (
                           <div className="space-y-2">
@@ -205,14 +207,14 @@ export function ClientApis({ clientId }: ClientApisProps) {
                               const permissionActions: RowActionItem[] = [
                                 {
                                   key: "remove-permission",
-                                  label: "Remove Permission",
+                                  label: t("clients.apis.removePermission"),
                                   icon: Trash2,
                                   destructive: true,
                                   onSelect: () => removePermission(item.api.api_id, permission.permission_id),
                                   confirm: {
-                                    title: "Remove Permission",
-                                    description: `This will remove "${permission.name}" from this client's access to ${item.api.display_name}.`,
-                                    confirmText: "Remove",
+                                    title: t("clients.apis.removePermission"),
+                                    description: t("clients.apis.removePermissionDescription", { permission: permission.name, api: item.api.display_name }),
+                                    confirmText: t("common.actions.remove"),
                                   },
                                 },
                               ]

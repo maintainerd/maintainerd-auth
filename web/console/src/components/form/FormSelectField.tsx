@@ -6,6 +6,7 @@
  * component only supplies the control.
  */
 
+import { useTranslation } from "react-i18next"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { FieldShell } from "./FieldShell"
@@ -34,7 +35,7 @@ export interface FormSelectFieldProps extends FieldShellOwnProps {
 
 export function FormSelectField({
   label,
-  placeholder = "Select an option",
+  placeholder,
   options,
   value,
   onValueChange,
@@ -51,6 +52,7 @@ export function FormSelectField({
   className,
   id,
 }: FormSelectFieldProps) {
+  const { t } = useTranslation()
   const fieldId = resolveFieldId(id, label)
 
   return (
@@ -77,7 +79,7 @@ export function FormSelectField({
           className={cn("w-full", error && FIELD_INVALID_CONTROL_CLASS, className)}
           {...fieldControlProps(fieldId, error, description)}
         >
-          <SelectValue placeholder={placeholder} />
+          <SelectValue placeholder={placeholder ?? t("components.form.selectOption")} />
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (

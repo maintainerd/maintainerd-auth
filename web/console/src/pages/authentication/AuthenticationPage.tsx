@@ -1,5 +1,6 @@
 import { KeyRound, UserPlus } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { Trans, useTranslation } from "react-i18next"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { PageHeader } from "@/components/layout"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -7,8 +8,8 @@ import { IdentityProviderListing } from "@/pages/identity-providers/components/I
 import { RegistrationFlowListing } from "@/pages/registration-flows/components/RegistrationFlowListing"
 
 const TABS = [
-  { value: "identity-providers", label: "Identity Providers", icon: KeyRound },
-  { value: "registration-flows", label: "Registration Flows", icon: UserPlus },
+  { value: "identity-providers", labelKey: "authentication.page.tabs.identityProviders", icon: KeyRound },
+  { value: "registration-flows", labelKey: "authentication.page.tabs.registrationFlows", icon: UserPlus },
 ] as const
 
 export type AuthenticationTab = typeof TABS[number]["value"]
@@ -20,6 +21,7 @@ export default function AuthenticationPage({
 }: {
   defaultTab?: AuthenticationTab
 }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -35,16 +37,16 @@ export default function AuthenticationPage({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <PageHeader
-        title="Authentication"
-        description="Manage identity providers and registration flows for sign-in and user onboarding."
+        title={t("authentication.page.title")}
+        description={t("authentication.page.description")}
       />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -55,11 +57,10 @@ export default function AuthenticationPage({
         <TabsContent value="registration-flows">
           <div className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
-              These are per-application flows. The tenant-wide registration defaults they override live in{" "}
-              <Link to="/security?tab=registration" className="font-medium underline underline-offset-4">
-                Security - Registration
-              </Link>
-              .
+              <Trans
+                i18nKey="authentication.page.registrationFlowsNote"
+                components={{ anchor: <Link to="/security?tab=registration" className="font-medium underline underline-offset-4" /> }}
+              />
             </p>
             <RegistrationFlowListing tableInCard />
           </div>

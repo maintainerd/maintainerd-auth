@@ -1,4 +1,5 @@
 import { Ban } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
@@ -13,6 +14,7 @@ import { useTenant } from '@/hooks/useTenant'
  */
 const TenantUnavailablePage = ({ code }: { code?: string | null }) => {
   const { currentTenant } = useTenant()
+  const { t } = useTranslation()
   const maintenance = code === 'maintenance_mode'
 
   return (
@@ -20,15 +22,15 @@ const TenantUnavailablePage = ({ code }: { code?: string | null }) => {
       <StatusMessage
         alert
         icon={Ban}
-        title={maintenance ? 'Down for maintenance' : 'This tenant is unavailable'}
+        title={maintenance ? t('status.tenantUnavailable.maintenanceTitle') : t('status.tenantUnavailable.title')}
         description={
           maintenance
-            ? 'This console is in maintenance mode. Try again later.'
-            : 'Sign-in and management are turned off for this tenant. Platform administrators can change its status from the root tenant’s console.'
+            ? t('status.tenantUnavailable.maintenanceDescription')
+            : t('status.tenantUnavailable.description')
         }
       >
         <Button variant="outline" onClick={() => window.location.reload()}>
-          Try again
+          {t('common.actions.tryAgain')}
         </Button>
       </StatusMessage>
     </LoginLayout>

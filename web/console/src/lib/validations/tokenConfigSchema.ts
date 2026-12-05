@@ -1,11 +1,12 @@
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 export const tokenConfigSchema = yup.object({
   clock_skew_leeway_seconds: yup
     .number()
     .required()
-    .min(0, 'Cannot be negative')
-    .max(300, 'Cannot exceed 300'),
+    .min(0, lazyT('validation.number.cannotBeNegative'))
+    .max(300, lazyT('validation.number.cannotExceed', { max: 300 })),
   signing_algorithm: yup
     .string()
     .required()

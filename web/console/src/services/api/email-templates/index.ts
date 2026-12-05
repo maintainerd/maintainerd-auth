@@ -63,7 +63,7 @@ export async function fetchEmailTemplates(
     }>
   >(endpoint)
 
-  const result = unwrap(response, 'fetch email templates')
+  const result = unwrap(response, 'components.services.failed.fetchEmailTemplates')
   return {
     rows: (result.rows ?? []).map(transformPayloadToEmailTemplate),
     total: result.total,
@@ -80,7 +80,7 @@ export async function fetchEmailTemplateById(id: string): Promise<EmailTemplate>
   const endpoint = `${API_ENDPOINTS.EMAIL_TEMPLATE}/${id}`
   const response = await get<ApiResponse<EmailTemplatePayload>>(endpoint)
 
-  return transformPayloadToEmailTemplate(unwrap(response, 'fetch email template'))
+  return transformPayloadToEmailTemplate(unwrap(response, 'components.services.failed.fetchEmailTemplate'))
 }
 
 /**
@@ -93,7 +93,7 @@ export async function updateEmailTemplate(
   const endpoint = `${API_ENDPOINTS.EMAIL_TEMPLATE}/${id}`
   const response = await put<ApiResponse<EmailTemplatePayload>>(endpoint, data)
 
-  return transformPayloadToEmailTemplate(unwrap(response, 'update email template'))
+  return transformPayloadToEmailTemplate(unwrap(response, 'components.services.failed.updateEmailTemplate'))
 }
 
 /**
@@ -106,5 +106,5 @@ export async function updateEmailTemplateStatus(
   const endpoint = `${API_ENDPOINTS.EMAIL_TEMPLATE}/${id}/status`
   const response = await patch<ApiResponse<EmailTemplatePayload>>(endpoint, data)
 
-  return transformPayloadToEmailTemplate(unwrap(response, 'update email template status'))
+  return transformPayloadToEmailTemplate(unwrap(response, 'components.services.failed.updateEmailTemplateStatus'))
 }

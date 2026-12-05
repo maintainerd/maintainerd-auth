@@ -1,5 +1,6 @@
 import { ScrollText, Server, Waypoints } from "lucide-react"
 import { useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { PageHeader } from "@/components/layout"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -8,9 +9,9 @@ import { ApiListing } from "@/pages/apis/components/ApiListing"
 import { PolicyListing } from "@/pages/policies/components/PolicyListing"
 
 const TABS = [
-  { value: "services", label: "Services", icon: Server },
-  { value: "apis", label: "APIs", icon: Waypoints },
-  { value: "policies", label: "Policies", icon: ScrollText },
+  { value: "services", labelKey: "apis.resourcesPage.tabs.services", icon: Server },
+  { value: "apis", labelKey: "apis.resourcesPage.tabs.apis", icon: Waypoints },
+  { value: "policies", labelKey: "apis.resourcesPage.tabs.policies", icon: ScrollText },
 ] as const
 
 export type ApisResourcesTab = typeof TABS[number]["value"]
@@ -22,6 +23,7 @@ export default function ApisResourcesPage({
 }: {
   defaultTab?: ApisResourcesTab
 }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -37,16 +39,16 @@ export default function ApisResourcesPage({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <PageHeader
-        title="APIs & Resources"
-        description="Manage services, APIs, and IAM policies that define protected resources and access rules."
+        title={t("apis.resourcesPage.title")}
+        description={t("apis.resourcesPage.description")}
       />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

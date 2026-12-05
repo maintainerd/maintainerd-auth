@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useToast } from "@/hooks/useToast"
 import { useSamlServiceProviderMetadata } from "@/hooks/useIdentityProviders"
+import { useTranslation } from "react-i18next"
+import { EMPTY_VALUE } from "@/lib/format"
 
 interface SamlServiceProviderCardProps {
   /** The provider's `identifier` — the value the metadata route is keyed on. */
@@ -40,6 +42,7 @@ function Field({ label, value, hint }: { label: string; value: string; hint?: st
  * is an IdP that posts assertions nowhere.
  */
 export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardProps) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const { data, isLoading, isError, error, refetch, isFetching } = useSamlServiceProviderMetadata(
     identifier,
@@ -50,7 +53,7 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
     if (!data) return
     try {
       await navigator.clipboard.writeText(data.xml)
-      showSuccess("Service provider metadata copied to clipboard")
+      showSuccess(t("identityProviders.saml.copied"))
     } catch (clipboardError) {
       // Clipboard access can be denied (insecure context, permissions policy).
       // Surface it rather than silently appearing to succeed.
@@ -79,15 +82,15 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
 
   return (
     <InformationCard
-      title="Service Provider Details"
-      description="Maintainerd is the service provider in this connection. Give these values to your SAML identity provider so it can send assertions back."
+      title={t("identityProviders.saml.title")}
+      description={t("identityProviders.saml.description")}
       icon={Network}
       action={
         data ? (
           <div className="flex gap-2">
             <Button type="button" variant="outline" size="sm" className="h-9 gap-2" onClick={copyXml}>
               <Copy className="size-4" />
-              Copy XML
+              {t("identityProviders.saml.copyXml")}
             </Button>
             {canDownload && (
               <Button
@@ -98,7 +101,7 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
                 onClick={downloadXml}
               >
                 <Download className="size-4" />
-                Download
+                {t("identityProviders.saml.download")}
               </Button>
             )}
           </div>
@@ -122,10 +125,9 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
                     ID or ACS URL would be pasted straight into a production IdP
                     and fail only at the end of a user's login. */}
                 <p>
-                  Maintainerd could not publish its service provider details for this connection
-                  {error instanceof Error && error.message ? `: ${error.message}` : "."} Save the
-                  SSO URL, IdP entity ID and certificate first — the metadata document is only
-                  served once the SAML configuration is valid.
+                  {error instanceof Error && error.message
+                    ? t("identityProviders.saml.loadErrorWithReason", { reason: error.message })
+                    : t("identityProviders.saml.loadError")}
                 </p>
                 <Button
                   type="button"
@@ -134,7 +136,7 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
                   onClick={() => void refetch()}
                   disabled={isFetching}
                 >
-                  {isFetching ? "Retrying…" : "Try again"}
+                  {isFetching ? t("identityProviders.saml.retrying") : t("common.actions.tryAgain")}
                 </Button>
               </div>
             </AlertDescription>
@@ -145,41 +147,41 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
           <>
             <div className="grid gap-4 md:grid-cols-2">
               <Field
-                label="SP Entity ID"
+                label={t("identityProviders.saml.entityId")}
                 value={data.entityId}
-                hint="Also called Audience URI or Identifier."
+                hint={t("identityProviders.saml.entityIdHint")}
               />
               <Field
-                label="ACS URL"
+                label={t("identityProviders.saml.acsUrl")}
                 value={data.acsUrl}
-                hint="Also called Reply URL, Single Sign-On URL or Assertion Consumer Service. HTTP-POST binding."
+                hint={t("identityProviders.saml.acsUrlHint")}
               />
               {data.metadataUrl ? (
                 <Field
-                  label="SP Metadata URL"
+                  label={t("identityProviders.saml.metadataUrl")}
                   value={data.metadataUrl}
-                  hint="Import this URL if your IdP fetches service provider metadata."
+                  hint={t("identityProviders.saml.metadataUrlHint")}
                 />
               ) : (
                 <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">SP Metadata URL</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.saml.metadataUrl")}</p>
                   <p className="text-sm text-muted-foreground">
-                    Not published — use Copy XML or Download instead.
+                    {t("identityProviders.saml.metadataNotPublished")}
                   </p>
                 </div>
               )}
               {data.sloUrl && (
                 <Field
-                  label="Single Logout URL"
+                  label={t("identityProviders.saml.sloUrl")}
                   value={data.sloUrl}
-                  hint="Where the IdP sends logout requests and responses."
+                  hint={t("identityProviders.saml.sloUrlHint")}
                 />
               )}
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <p className="text-sm font-medium text-muted-foreground">NameID format</p>
+                <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.saml.nameIdFormat")}</p>
                 {data.nameIdFormats.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {data.nameIdFormats.map((format) => (
@@ -189,22 +191,22 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">—</p>
+                  <p className="text-sm text-muted-foreground">{EMPTY_VALUE}</p>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <p className="text-sm font-medium text-muted-foreground">Signature requirements</p>
+                <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.saml.signatureRequirements")}</p>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant={data.wantAssertionsSigned ? "default" : "secondary"}>
                     {data.wantAssertionsSigned
-                      ? "Signed assertions required"
-                      : "Assertion signature not required"}
+                      ? t("identityProviders.saml.assertionsSigned")
+                      : t("identityProviders.saml.assertionsUnsigned")}
                   </Badge>
                   <Badge variant={data.authnRequestsSigned ? "default" : "secondary"}>
                     {data.authnRequestsSigned
-                      ? "AuthnRequests are signed"
-                      : "AuthnRequests are unsigned"}
+                      ? t("identityProviders.saml.requestsSigned")
+                      : t("identityProviders.saml.requestsUnsigned")}
                   </Badge>
                 </div>
               </div>
@@ -218,7 +220,7 @@ export function SamlServiceProviderCard({ identifier }: SamlServiceProviderCardP
                 className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-primary hover:underline"
               >
                 <ExternalLink className="size-3.5" />
-                Open service provider metadata
+                {t("identityProviders.saml.openMetadata")}
               </a>
             )}
           </>

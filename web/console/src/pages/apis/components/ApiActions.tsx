@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Edit, Eye, Trash2, Play, XCircle, type LucideIcon } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteApi, useUpdateApiStatus } from "@/hooks/useApis"
@@ -11,30 +12,28 @@ interface ApiActionsProps {
 
 interface StatusAction {
   status: ApiStatus
-  label: string
-  title: string
-  description: string
+  labelKey: "apis.statusActions.activate.label" | "apis.statusActions.deactivate.label"
+  descriptionKey: "apis.statusActions.activate.description" | "apis.statusActions.deactivate.description"
   icon: LucideIcon
 }
 
 const STATUS_ACTIONS: Record<ApiStatus, StatusAction> = {
   active: {
     status: "active",
-    label: "Activate API",
-    title: "Activate API",
-    description: "Are you sure you want to activate this API? Its permissions will be available for use.",
+    labelKey: "apis.statusActions.activate.label",
+    descriptionKey: "apis.statusActions.activate.description",
     icon: Play,
   },
   inactive: {
     status: "inactive",
-    label: "Deactivate API",
-    title: "Deactivate API",
-    description: "Are you sure you want to deactivate this API? Its permissions will no longer be available.",
+    labelKey: "apis.statusActions.deactivate.label",
+    descriptionKey: "apis.statusActions.deactivate.description",
     icon: XCircle,
   },
 }
 
 export function ApiActions({ api }: ApiActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deleteApiMutation = useDeleteApi()
@@ -46,7 +45,7 @@ export function ApiActions({ api }: ApiActionsProps) {
         apiId: api.api_id,
         data: { status },
       })
-      showSuccess(`API status updated to ${status}`)
+      showSuccess(t("apis.actions.statusUpdated", { status }))
     } catch (error) {
       showError(error)
     }
@@ -60,23 +59,23 @@ export function ApiActions({ api }: ApiActionsProps) {
         .filter((action) => action.status !== api.status)
         .map((action) => ({
           key: `status-${action.status}`,
-          label: action.label,
+          label: t(action.labelKey),
           icon: action.icon,
           // Deactivate takes the API out of use → destructive (red confirm).
           // Activate is restorative → default.
           destructive: action.status !== "active",
           onSelect: () => changeStatus(action.status),
           confirm: {
-            title: action.title,
-            description: action.description,
-            confirmText: action.label,
+            title: t(action.labelKey),
+            description: t(action.descriptionKey),
+            confirmText: t(action.labelKey),
           },
         }) satisfies RowActionItem)
 
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("apis.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/apis/${api.api_id}`),
     },
@@ -84,7 +83,7 @@ export function ApiActions({ api }: ApiActionsProps) {
       ? [
           {
             key: "edit",
-            label: "Edit API",
+            label: t("apis.actions.edit"),
             icon: Edit,
             onSelect: () => navigate(`/apis/${api.api_id}/edit`),
           } satisfies RowActionItem,
@@ -95,22 +94,21 @@ export function ApiActions({ api }: ApiActionsProps) {
       ? [
           {
             key: "delete",
-            label: "Delete API",
+            label: t("apis.actions.delete"),
             icon: Trash2,
             destructive: true,
             separatorBefore: true,
             onSelect: async () => {
               try {
                 await deleteApiMutation.mutateAsync(api.api_id)
-                showSuccess("API deleted successfully")
+                showSuccess(t("apis.actions.deleted"))
               } catch (error) {
                 showError(error)
               }
             },
             confirm: {
-              title: "Delete API",
-              description:
-                "This will permanently delete this API and remove all associated permissions and configurations.",
+              title: t("apis.actions.delete"),
+              description: t("apis.actions.deleteDescription"),
               destructive: true,
               itemName: api.name,
             },

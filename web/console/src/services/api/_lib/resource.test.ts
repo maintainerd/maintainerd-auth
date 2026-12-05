@@ -24,7 +24,13 @@ interface Row {
 }
 
 describe("createResourceApi", () => {
-  const api = createResourceApi<Row, { n: string }, { n: string }, Row[]>("/things", "thing")
+  const api = createResourceApi<Row, { n: string }, { n: string }, Row[]>("/things", {
+    list: "components.services.failed.fetchUsers",
+    getById: "components.services.failed.fetchUser",
+    create: "components.services.failed.createUser",
+    update: "components.services.failed.updateUser",
+    remove: "components.services.failed.deleteUser",
+  })
 
   beforeEach(() => {
     vi.clearAllMocks()

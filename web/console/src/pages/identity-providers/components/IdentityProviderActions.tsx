@@ -4,6 +4,7 @@ import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteIdentityProvider, useUpdateIdentityProviderStatus } from "@/hooks/useIdentityProviders"
 import { useToast } from "@/hooks/useToast"
 import type { IdentityProvider, IdentityProviderStatus } from "@/services/api/identity-providers/types"
+import { useTranslation } from "react-i18next"
 
 interface IdentityProviderActionsProps {
   provider: IdentityProvider
@@ -11,6 +12,7 @@ interface IdentityProviderActionsProps {
 
 export function IdentityProviderActions({ provider }: IdentityProviderActionsProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateIdentityProviderStatus()
   const deleteProviderMutation = useDeleteIdentityProvider()
@@ -21,7 +23,7 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
         identityProviderId: provider.identity_provider_id,
         data: { status }
       })
-      showSuccess(`Identity provider status updated to ${status}`)
+      showSuccess(t("identityProviders.actions.statusUpdated", { status }))
     } catch (error) {
       showError(error)
     }
@@ -37,13 +39,13 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("identityProviders.actions.view"),
       icon: Eye,
       onSelect: () => navigate(`/providers/identity/${provider.identity_provider_id}`),
     },
     {
       key: "edit",
-      label: "Edit Provider",
+      label: t("identityProviders.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/providers/identity/${provider.identity_provider_id}/edit`),
     },
@@ -51,13 +53,13 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
       ? [
           {
             key: "activate",
-            label: "Activate Provider",
+            label: t("identityProviders.actions.activate"),
             icon: Play,
             onSelect: () => changeStatus("active"),
             confirm: {
-              title: "Activate Identity Provider",
-              description: "Are you sure you want to activate this identity provider? Users will be able to authenticate through it.",
-              confirmText: "Activate",
+              title: t("identityProviders.actions.activateTitle"),
+              description: t("identityProviders.actions.activateDescription"),
+              confirmText: t("identityProviders.actions.activateConfirm"),
             },
           } satisfies RowActionItem,
         ]
@@ -66,14 +68,14 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
       ? [
           {
             key: "deactivate",
-            label: "Deactivate Provider",
+            label: t("identityProviders.actions.deactivate"),
             icon: Pause,
             destructive: true,
             onSelect: () => changeStatus("inactive"),
             confirm: {
-              title: "Deactivate Identity Provider",
-              description: "Are you sure you want to deactivate this identity provider? Users will not be able to authenticate through it.",
-              confirmText: "Deactivate",
+              title: t("identityProviders.actions.deactivateTitle"),
+              description: t("identityProviders.actions.deactivateDescription"),
+              confirmText: t("identityProviders.actions.deactivateConfirm"),
             },
           } satisfies RowActionItem,
         ]
@@ -82,21 +84,21 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
       ? [
           {
             key: "delete",
-            label: "Delete Provider",
+            label: t("identityProviders.actions.delete"),
             icon: Trash2,
             destructive: true,
             separatorBefore: true,
             onSelect: async () => {
               try {
                 await deleteProviderMutation.mutateAsync(provider.identity_provider_id)
-                showSuccess("Identity provider deleted successfully")
+                showSuccess(t("identityProviders.actions.deleted"))
               } catch (error) {
                 showError(error)
               }
             },
             confirm: {
-              title: "Delete Identity Provider",
-              description: "This action cannot be undone. This will permanently delete the identity provider and all associated data.",
+              title: t("identityProviders.actions.deleteTitle"),
+              description: t("identityProviders.actions.deleteDescription"),
               destructive: true,
               itemName: provider.name,
             },

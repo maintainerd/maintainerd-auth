@@ -11,6 +11,7 @@
  */
 
 import * as yup from "yup"
+import i18n, { lazyT } from "@/i18n"
 
 /** Backend column limits (see migration 028). */
 export const WORKLOAD_LIMITS = {
@@ -65,22 +66,22 @@ export const MAX_ATTRIBUTE_MAPPING_ENTRIES = 16
  */
 export function validateIssuerUrl(raw: string): string | null {
   const value = raw.trim()
-  if (!value) return "Issuer URL is required"
+  if (!value) return i18n.t('validation.workloadIdentity.issuerUrlRequired')
   if (value.length > WORKLOAD_LIMITS.issuerUrl) {
-    return `Issuer URL must not exceed ${WORKLOAD_LIMITS.issuerUrl} characters`
+    return i18n.t('validation.workloadIdentity.issuerUrlMax', { max: WORKLOAD_LIMITS.issuerUrl })
   }
   let url: URL
   try {
     url = new URL(value)
   } catch {
-    return "Issuer URL must be an absolute URL, e.g. https://token.actions.githubusercontent.com"
+    return i18n.t('validation.workloadIdentity.issuerUrlAbsolute')
   }
   if (url.protocol !== "https:") {
-    return "Issuer URL must use https"
+    return i18n.t('validation.workloadIdentity.issuerUrlHttps')
   }
-  if (!url.host) return "Issuer URL must include a host"
+  if (!url.host) return i18n.t('validation.workloadIdentity.issuerUrlHost')
   if (value.endsWith("/")) {
-    return "Issuer URL must not end with a slash — OIDC discovery compares it exactly"
+    return i18n.t('validation.workloadIdentity.issuerUrlTrailingSlash')
   }
   return null
 }
@@ -96,19 +97,19 @@ export function validateIssuerUrl(raw: string): string | null {
  */
 export function validateSubjectPattern(raw: string): string | null {
   const pattern = raw.trim()
-  if (!pattern) return "Subject pattern is required"
+  if (!pattern) return i18n.t('validation.workloadIdentity.subjectPatternRequired')
   if (pattern.length > WORKLOAD_LIMITS.subjectPattern) {
-    return `Subject pattern must not exceed ${WORKLOAD_LIMITS.subjectPattern} characters`
+    return i18n.t('validation.workloadIdentity.subjectPatternMax', { max: WORKLOAD_LIMITS.subjectPattern })
   }
   // An exact pattern is always safe, however short.
   if (!/[*?]/.test(pattern)) return null
 
   if (pattern.startsWith("*") || pattern.startsWith("?")) {
-    return 'Subject pattern must not start with a wildcard — it would match every workload from this issuer. Anchor it, e.g. "repo:my-org/my-repo:*"'
+    return i18n.t('validation.workloadIdentity.subjectPatternLeadingWildcard')
   }
   const literals = pattern.replace(/[*?]/g, "").length
   if (literals < MIN_SUBJECT_PATTERN_LITERALS) {
-    return "Subject pattern is too broad to identify a workload — include the organisation or namespace before the wildcard"
+    return i18n.t('validation.workloadIdentity.subjectPatternTooBroad')
   }
   return null
 }
@@ -125,23 +126,23 @@ export function validateAttributeMapping(
   const entries = Object.entries(mapping)
   if (entries.length === 0) return null
   if (entries.length > MAX_ATTRIBUTE_MAPPING_ENTRIES) {
-    return `Attribute mapping must not contain more than ${MAX_ATTRIBUTE_MAPPING_ENTRIES} entries`
+    return i18n.t('validation.workloadIdentity.attributeMappingMaxEntries', { max: MAX_ATTRIBUTE_MAPPING_ENTRIES })
   }
   for (const [externalClaim, internalClaim] of entries) {
     const external = externalClaim.trim()
     const internal = internalClaim.trim()
-    if (!external) return "Attribute mapping keys must not be empty"
+    if (!external) return i18n.t('validation.workloadIdentity.attributeMappingEmptyKey')
     if (external.length > 128) {
-      return "Each attribute mapping key must not exceed 128 characters"
+      return i18n.t('validation.workloadIdentity.attributeMappingKeyMax', { max: 128 })
     }
     if (!internal) {
-      return `"${external}" has no target claim name — the value is the claim to write`
+      return i18n.t('validation.workloadIdentity.attributeMappingNoTarget', { claim: external })
     }
     if (isReservedClaimName(internal)) {
-      return `"${internal}" is set by the token issuer and cannot be overridden — overriding it would forge the token's identity`
+      return i18n.t('validation.workloadIdentity.attributeMappingReserved', { claim: internal })
     }
     if (!CLAIM_NAME_PATTERN.test(internal)) {
-      return `"${internal}" is not a valid claim name — use lowercase letters, digits and underscores, starting with a letter`
+      return i18n.t('validation.workloadIdentity.attributeMappingInvalidClaim', { claim: internal })
     }
   }
   return null
@@ -159,7 +160,7 @@ export function parseAllowedScopes(raw?: string | null): string[] {
 export function validateAllowedScopes(scopes: string[]): string | null {
   for (const scope of scopes) {
     if (scope.length > WORKLOAD_LIMITS.scope) {
-      return `Each scope must not exceed ${WORKLOAD_LIMITS.scope} characters`
+      return i18n.t('validation.workloadIdentity.allowedScopesMax', { max: WORKLOAD_LIMITS.scope })
     }
   }
   return null
@@ -175,41 +176,41 @@ export const workloadIdentitySchema = yup.object({
   // Required only: the value comes from a select of real clients, and yup's .uuid()
   // enforces the RFC 4122 version/variant nibbles, which would reject legitimate
   // UUIDs the server accepts (the backend uses a plain is.UUID check).
-  client_id: yup.string().required("Client is required"),
+  client_id: yup.string().required(lazyT("validation.workloadIdentity.clientIdRequired")),
   name: yup
     .string()
-    .required("Name is required")
-    .max(WORKLOAD_LIMITS.name, `Name must not exceed ${WORKLOAD_LIMITS.name} characters`),
+    .required(lazyT("validation.workloadIdentity.nameRequired"))
+    .max(WORKLOAD_LIMITS.name, lazyT("validation.workloadIdentity.nameMax", { max: WORKLOAD_LIMITS.name })),
   description: yup
     .string()
     .default("")
     .max(
       WORKLOAD_LIMITS.description,
-      `Description must not exceed ${WORKLOAD_LIMITS.description} characters`,
+      lazyT("validation.workloadIdentity.descriptionMax", { max: WORKLOAD_LIMITS.description }),
     ),
   issuer_url: yup
     .string()
-    .required("Issuer URL is required")
+    .required(lazyT("validation.workloadIdentity.issuerUrlRequired"))
     .test("issuer-url", ({ value }) => validateIssuerUrl(String(value ?? "")) ?? "", (value) =>
       validateIssuerUrl(String(value ?? "")) === null,
     ),
   audience: yup
     .string()
-    .required("Audience is required")
+    .required(lazyT("validation.workloadIdentity.audienceRequired"))
     .max(
       WORKLOAD_LIMITS.audience,
-      `Audience must not exceed ${WORKLOAD_LIMITS.audience} characters`,
+      lazyT("validation.workloadIdentity.audienceMax", { max: WORKLOAD_LIMITS.audience }),
     ),
   subject_claim: yup
     .string()
     .default("sub")
     .max(
       WORKLOAD_LIMITS.subjectClaim,
-      `Subject claim must not exceed ${WORKLOAD_LIMITS.subjectClaim} characters`,
+      lazyT("validation.workloadIdentity.subjectClaimMax", { max: WORKLOAD_LIMITS.subjectClaim }),
     ),
   subject_pattern: yup
     .string()
-    .required("Subject pattern is required")
+    .required(lazyT("validation.workloadIdentity.subjectPatternRequired"))
     .test(
       "subject-pattern",
       ({ value }) => validateSubjectPattern(String(value ?? "")) ?? "",

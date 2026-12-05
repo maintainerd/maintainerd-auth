@@ -1,0 +1,210 @@
+{
+  "builtInAuthentication": "Built-in Authentication",
+  "listing": {
+    "statusFilter": "Status",
+    "typeFilter": "Type",
+    "providerFilter": "Provider",
+    "searchPlaceholder": "Search identity providers by name, display name, or identifier…",
+    "create": "New Provider",
+    "emptyTitle": "No identity providers yet",
+    "emptyDescription": "Add an identity provider to let users authenticate through the built-in system or an external service like Cognito, Auth0, or Google."
+  },
+  "columns": {
+    "identityProvider": "Identity Provider",
+    "provider": "Provider",
+    "status": "Status",
+    "created": "Created"
+  },
+  "actions": {
+    "view": "View Details",
+    "edit": "Edit Provider",
+    "activate": "Activate Provider",
+    "activateTitle": "Activate Identity Provider",
+    "activateDescription": "Are you sure you want to activate this identity provider? Users will be able to authenticate through it.",
+    "activateConfirm": "Activate",
+    "deactivate": "Deactivate Provider",
+    "deactivateTitle": "Deactivate Identity Provider",
+    "deactivateDescription": "Are you sure you want to deactivate this identity provider? Users will not be able to authenticate through it.",
+    "deactivateConfirm": "Deactivate",
+    "statusUpdated": "Identity provider status updated to {status}",
+    "delete": "Delete Provider",
+    "deleteTitle": "Delete Identity Provider",
+    "deleteDescription": "This action cannot be undone. This will permanently delete the identity provider and all associated data.",
+    "deleted": "Identity provider deleted successfully"
+  },
+  "details": {
+    "back": "Back to Identity Providers",
+    "notFoundTitle": "Identity Provider not found",
+    "notFoundDescription": "The identity provider you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "connection": "Connection",
+      "configuration": "Configuration",
+      "connectedClients": "Connected Clients"
+    }
+  },
+  "header": {
+    "systemName": "System Name",
+    "identifier": "Identifier",
+    "providerType": "Provider Type",
+    "issuer": "Issuer",
+    "builtIn": "Built-in",
+    "lastUpdated": "Last updated",
+    "backToDetails": "Back to Provider Details",
+    "edit": "Edit"
+  },
+  "connection": {
+    "title": "Connection",
+    "brokerDescription": "{provider} broker connection fields stored on the provider record.",
+    "samlDescription": "{provider} federates over signed assertions rather than an OIDC broker connection.",
+    "builtInDescription": "Built-in Maintainerd authentication does not use an upstream provider connection.",
+    "callbackTitle": "Redirect / Callback URL",
+    "callbackDescription": "Register this exact URL as an allowed callback (redirect) URL in {provider}. After a user authenticates there, the brokered sign-in returns them here.",
+    "callbackCopyLabel": "callback URL",
+    "brokerTitle": "Broker Connection",
+    "jitEnabled": "Enabled",
+    "jitOff": "Off",
+    "samlNote": "The IdP side of this connection — SSO URL, IdP entity ID and signing certificate — is on the Configuration tab. The values your IdP needs from Maintainerd are below.",
+    "systemNote": "This system provider is managed by Maintainerd and has no issuer, upstream client ID, client secret, or email-domain routing."
+  },
+  "configuration": {
+    "federationTitle": "Registration & Federation",
+    "federationDescription": "Self-service registration and token federation policies for this provider.",
+    "allowRegistration": "Allow registration",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "registrationOn": "Users can self-register through this provider.",
+    "registrationOff": "Self-registration is blocked for this provider.",
+    "tokenFederation": "Token federation (Mode B)",
+    "federationOn": "Accepts foreign OIDC ID tokens from this issuer.",
+    "federationOff": "Foreign token acceptance is off.",
+    "allowedAudiences": "Allowed audiences",
+    "title": "Configuration",
+    "description": "Provider-specific configuration stored as JSON.",
+    "docs": "Setup documentation",
+    "additionalTitle": "Additional Configuration",
+    "additionalDescription": "Extra config keys not managed by the provider-specific form fields.",
+    "emptyTitle": "No configuration",
+    "emptyDescription": "This provider has no provider-specific config JSON."
+  },
+  "clients": {
+    "description": "Downstream OAuth clients with this identity provider enabled as a login option.",
+    "connect": "Connect a client",
+    "loadError": "Failed to load clients",
+    "emptyTitle": "No connected clients",
+    "emptyDescription": "No downstream clients have {provider} enabled as a login option yet.",
+    "view": "View Client",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect Client",
+    "disconnectDescription": "This will remove {provider} as a login option for this client. The client itself will not be deleted.",
+    "disconnected": "Disconnected {client} from {provider}",
+    "connectionNotFound": "Unable to find this client connection",
+    "types": {
+      "traditional": "Traditional Web",
+      "mobile": "Native Mobile",
+      "spa": "Single Page App",
+      "m2m": "Machine to Machine"
+    }
+  },
+  "connectClient": {
+    "description": "Select existing clients to connect to {provider}. Already connected clients are not shown.",
+    "selectLabel": "Select Clients",
+    "selectAll": "Select All",
+    "deselectAll": "Deselect All",
+    "searchPlaceholder": "Search clients…",
+    "loading": "Loading clients…",
+    "noResults": "No clients found matching your search",
+    "allConnected": "All clients are already connected",
+    "selected": "{count, plural, one {# client selected} other {# clients selected}}",
+    "connecting": "Connecting…",
+    "submit": "Connect",
+    "selectError": "Please select at least one client",
+    "success": "{count, plural, one {# client connected to {provider}} other {# clients connected to {provider}}}"
+  },
+  "saml": {
+    "title": "Service Provider Details",
+    "description": "Maintainerd is the service provider in this connection. Give these values to your SAML identity provider so it can send assertions back.",
+    "copyXml": "Copy XML",
+    "download": "Download",
+    "copied": "Service provider metadata copied to clipboard",
+    "loadError": "Maintainerd could not publish its service provider details for this connection. Save the SSO URL, IdP entity ID and certificate first — the metadata document is only served once the SAML configuration is valid.",
+    "loadErrorWithReason": "Maintainerd could not publish its service provider details for this connection: {reason} Save the SSO URL, IdP entity ID and certificate first — the metadata document is only served once the SAML configuration is valid.",
+    "retrying": "Retrying…",
+    "entityId": "SP Entity ID",
+    "entityIdHint": "Also called Audience URI or Identifier.",
+    "acsUrl": "ACS URL",
+    "acsUrlHint": "Also called Reply URL, Single Sign-On URL or Assertion Consumer Service. HTTP-POST binding.",
+    "metadataUrl": "SP Metadata URL",
+    "metadataUrlHint": "Import this URL if your IdP fetches service provider metadata.",
+    "metadataNotPublished": "Not published — use Copy XML or Download instead.",
+    "sloUrl": "Single Logout URL",
+    "sloUrlHint": "Where the IdP sends logout requests and responses.",
+    "nameIdFormat": "NameID format",
+    "signatureRequirements": "Signature requirements",
+    "assertionsSigned": "Signed assertions required",
+    "assertionsUnsigned": "Assertion signature not required",
+    "requestsSigned": "AuthnRequests are signed",
+    "requestsUnsigned": "AuthnRequests are unsigned",
+    "openMetadata": "Open service provider metadata"
+  },
+  "form": {
+    "createTitle": "Create Identity Provider",
+    "editTitle": "Edit Identity Provider",
+    "createDescription": "Configure a new identity provider to handle user authentication for your application.",
+    "editDescription": "Update the identity provider configuration and settings.",
+    "systemWarning": "This is the built-in system provider. It authenticates locally and cannot be edited.",
+    "notFoundTitle": "Identity provider not found",
+    "created": "Identity provider created successfully",
+    "updated": "Identity provider updated successfully",
+    "saving": "Saving…",
+    "create": "Create Provider",
+    "update": "Update Provider",
+    "basicInfo": {
+      "title": "Basic Information",
+      "description": "The provider name, type, status, and registration policies."
+    },
+    "fields": {
+      "name": "Name",
+      "namePlaceholder": "e.g., corporate-auth0, aws-cognito",
+      "nameHint": "Lowercase letters, numbers, and hyphens only",
+      "displayName": "Display Name",
+      "displayNamePlaceholder": "e.g., Corporate Auth0, AWS Cognito",
+      "displayNameHint": "This will be the display name shown to users",
+      "providerPlaceholder": "Select provider",
+      "providerHint": "Changing the provider updates the configuration fields below",
+      "statusPlaceholder": "Select status",
+      "allowRegistrationHint": "Allow clients using this provider to create new accounts. Tenant and registration-flow registration policies still apply.",
+      "allowTokenFederation": "Allow token federation",
+      "allowTokenFederationHint": "Accept foreign OIDC ID tokens from this issuer (Mode B / PDP). Requires issuer URL and at least one allowed audience.",
+      "allowTokenExchange": "Allow token exchange",
+      "allowTokenExchangeHint": "Let apps trade an ID token from this issuer for a session at POST /federation/token. Off unless an app needs it.",
+      "allowedAudiencesHint": "External app client IDs that may present tokens from this issuer. One per line.",
+      "allowedAudiencesPlaceholder": "my-external-app\nanother-app",
+      "clientSecretEditHint": "Leave blank to keep the stored secret, or enter a new value to replace it."
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "errors": {
+      "noTenant": "Tenant information not available",
+      "clientSecretRequired": "Client secret is required when creating an active external provider",
+      "connectionIncomplete": "Please complete the required connection fields.",
+      "configIncomplete": "Please complete the required provider configuration fields."
+    },
+    "test": {
+      "button": "Test Connection",
+      "testing": "Testing…",
+      "passed": "Connection test passed",
+      "failed": "Connection test failed",
+      "checkPassed": "Passed:",
+      "checkFailed": "Failed:",
+      "checkError": "— {error}"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    }
+  }
+}

@@ -13,7 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchMfaConfig(): Promise<MfaConfig> {
   const response = await get<MfaConfigResponse>(API_ENDPOINTS.MFA_CONFIG)
 
-  assertSuccess(response, 'fetch MFA config')
+  assertSuccess(response, 'components.services.failed.fetchMFAConfig')
 
   return response.data
 }
@@ -26,7 +26,7 @@ export async function updateMfaConfig(
     data
   )
 
-  assertSuccess(response, 'update MFA config')
+  assertSuccess(response, 'components.services.failed.updateMFAConfig')
 
   return response.data
 }

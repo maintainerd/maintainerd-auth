@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Key, Clock, Shield, Settings, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -28,6 +29,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 export default function TokenViewPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isLoading, isError } = useTokenConfig()
   const configureUrl = `/security/token/configure`
@@ -39,7 +41,7 @@ export default function TokenViewPage({ standalone = true }: { standalone?: bool
       {isError && !isLoading && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-destructive">
-            Failed to load token configuration.
+            {t("security.tokens.loadFailed")}
           </CardContent>
         </Card>
       )}
@@ -53,7 +55,7 @@ export default function TokenViewPage({ standalone = true }: { standalone?: bool
                   <Key className="size-6" />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <h1 className="text-lg font-semibold tracking-tight">Token Configuration</h1>
+                  <h1 className="text-lg font-semibold tracking-tight">{t("security.tokens.title")}</h1>
                 </div>
               </div>
               <Button
@@ -63,37 +65,37 @@ export default function TokenViewPage({ standalone = true }: { standalone?: bool
                 onClick={() => navigate(configureUrl)}
               >
                 <Settings className="size-4" />
-                Configure
+                {t("security.common.configure")}
               </Button>
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>JWT Settings</SectionLabel>
+            <SectionLabel>{t("security.tokens.sections.jwt")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={Shield} label="Signing Algorithm" value={data.signing_algorithm} />
-              <Attr icon={Clock} label="Clock Skew Leeway" value={`${data.clock_skew_leeway_seconds} seconds`} />
-              <Attr icon={data.require_pkce ? Check : X} label="Require PKCE" value={data.require_pkce ? "Enforced" : "Disabled"} />
+              <Attr icon={Shield} label={t("security.tokens.attrs.signingAlgorithm")} value={data.signing_algorithm} />
+              <Attr icon={Clock} label={t("security.tokens.attrs.clockSkew")} value={t("security.common.units.seconds", { count: data.clock_skew_leeway_seconds })} />
+              <Attr icon={data.require_pkce ? Check : X} label={t("security.tokens.attrs.requirePkce")} value={data.require_pkce ? t("security.tokens.values.enforced") : t("security.common.disabled")} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>ID Token Claims</SectionLabel>
+            <SectionLabel>{t("security.tokens.sections.idClaims")}</SectionLabel>
             <div className="mt-3 flex flex-wrap gap-2">
               {(data.additional_id_token_claims ?? []).length > 0
                 ? data.additional_id_token_claims.map((claim) => (
                     <Badge key={claim} variant="secondary" className="font-mono text-xs">{claim}</Badge>
                   ))
-                : <span className="text-sm text-muted-foreground">No additional claims</span>
+                : <span className="text-sm text-muted-foreground">{t("security.tokens.values.noAdditionalClaims")}</span>
               }
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Access Token Claims</SectionLabel>
+            <SectionLabel>{t("security.tokens.sections.accessClaims")}</SectionLabel>
             <div className="mt-3 flex flex-wrap gap-2">
               {(data.additional_access_token_claims ?? []).length > 0
                 ? data.additional_access_token_claims.map((claim) => (
                     <Badge key={claim} variant="secondary" className="font-mono text-xs">{claim}</Badge>
                   ))
-                : <span className="text-sm text-muted-foreground">No additional claims</span>
+                : <span className="text-sm text-muted-foreground">{t("security.tokens.values.noAdditionalClaims")}</span>
               }
             </div>
           </CardContent>
@@ -108,8 +110,8 @@ export default function TokenViewPage({ standalone = true }: { standalone?: bool
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Token Configuration"
-          description="Access/refresh token lifetimes, rotation, and security settings."
+          title={t("security.tokens.title")}
+          description={t("security.tokens.description")}
         />
         {content}
       </div>

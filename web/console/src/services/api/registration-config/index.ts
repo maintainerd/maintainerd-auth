@@ -13,7 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchRegistrationConfig(): Promise<RegistrationConfig> {
   const response = await get<RegistrationConfigResponse>(API_ENDPOINTS.REGISTRATION_CONFIG)
 
-  assertSuccess(response, 'fetch registration config')
+  assertSuccess(response, 'components.services.failed.fetchRegistrationConfig')
 
   return response.data
 }
@@ -26,7 +26,7 @@ export async function updateRegistrationConfig(
     data
   )
 
-  assertSuccess(response, 'update registration config')
+  assertSuccess(response, 'components.services.failed.updateRegistrationConfig')
 
   return response.data
 }

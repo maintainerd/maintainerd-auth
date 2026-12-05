@@ -4,6 +4,8 @@ import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { registrationFlowColumns } from "./RegistrationFlowColumns"
 import { useRegistrationFlowsList } from "@/hooks/useRegistrationFlows"
+import { useMemo } from "react"
+import { useTranslation } from "react-i18next"
 
 // `created_at` is the backend column name. A display label like "Created" is not
 // in the backend's sort allow-list (SanitizeOrder), so it was silently discarded
@@ -12,14 +14,20 @@ const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
 // The backend exposes one free-text `search` filter spanning name + identifier,
 // so a single field covers both — matching identity-providers and roles.
 const SEARCH_FIELDS = ["search"]
-const FILTER_GROUPS: readonly FilterGroup[] = [
-  { key: "status", label: "Status", options: ["active", "inactive"] },
-  { key: "is_system", label: "Type", options: ["system", "regular"] },
-]
+const STATUS_OPTIONS = ["active", "inactive"] as const
+const TYPE_OPTIONS = ["system", "regular"] as const
 
 export function RegistrationFlowListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
   const canAccess = useCanAccess()
+  const { t } = useTranslation()
+  const filterGroups = useMemo<readonly FilterGroup[]>(
+    () => [
+      { key: "status", label: t("registrationFlows.listing.statusFilter"), options: STATUS_OPTIONS },
+      { key: "is_system", label: t("registrationFlows.listing.typeFilter"), options: TYPE_OPTIONS },
+    ],
+    [t],
+  )
 
   return (
     <ResourceListing
@@ -27,14 +35,14 @@ export function RegistrationFlowListing({ tableInCard }: { tableInCard?: boolean
       columns={registrationFlowColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search registration flows by name or description…"
+      searchPlaceholder={t("registrationFlows.listing.searchPlaceholder")}
       useData={useRegistrationFlowsList}
-      filterGroups={FILTER_GROUPS}
+      filterGroups={filterGroups}
       onRowClick={(flow) => navigate(`/registration-flows/${flow.registration_flow_id}`)}
       onCreate={canAccess("/registration-flows/create") ? () => navigate(`/registration-flows/create`) : undefined}
-      createLabel="New Registration Flow"
-      emptyTitle="No registration flows yet"
-      emptyDescription="Create your first registration flow to define how users onboard into your applications and which roles they receive."
+      createLabel={t("registrationFlows.listing.create")}
+      emptyTitle={t("registrationFlows.listing.emptyTitle")}
+      emptyDescription={t("registrationFlows.listing.emptyDescription")}
     />
   )
 }

@@ -16,6 +16,7 @@
  */
 
 import * as yup from 'yup'
+import i18n, { lazyT } from '@/i18n'
 
 // ─── Enumerations (mirror the DB CHECK constraints) ─────────────────────────
 
@@ -81,45 +82,45 @@ export function validateRedirectUri(
   raw: string
 ): string | null {
   const value = raw.trim()
-  if (!value) return 'Redirect URI is required'
+  if (!value) return i18n.t('validation.client.redirectUriRequired')
 
   // Code-executing schemes would turn an open redirect into script execution.
   const lower = value.toLowerCase()
   for (const scheme of ['javascript:', 'data:', 'vbscript:', 'file:']) {
-    if (lower.startsWith(scheme)) return `Redirect URI must not use the ${scheme} scheme`
+    if (lower.startsWith(scheme)) return i18n.t('validation.client.redirectUriForbiddenScheme', { scheme })
   }
 
   // The authorization response appends its own fragment (OIDC Core §3.1.2.1).
-  if (value.includes('#')) return 'Redirect URI must not contain a fragment'
+  if (value.includes('#')) return i18n.t('validation.client.redirectUriFragment')
 
   let url: URL
   try {
     url = new URL(value)
   } catch {
-    return 'Redirect URI must be an absolute URI including a scheme'
+    return i18n.t('validation.client.redirectUriAbsolute')
   }
 
-  if (url.username || url.password) return 'Redirect URI must not contain embedded credentials'
+  if (url.username || url.password) return i18n.t('validation.client.redirectUriCredentials')
 
   const scheme = url.protocol.replace(':', '').toLowerCase()
 
   if (scheme === 'https') {
-    return url.hostname ? null : 'Redirect URI must include a host'
+    return url.hostname ? null : i18n.t('validation.client.redirectUriHost')
   }
 
   if (scheme === 'http') {
     // Loopback only — plain http elsewhere exposes the authorization code.
     return LOOPBACK_HOSTS.has(url.hostname)
       ? null
-      : 'Redirect URI must use https (http is only allowed for 127.0.0.1 and [::1])'
+      : i18n.t('validation.client.redirectUriHttps')
   }
 
   if (clientType !== 'mobile') {
-    return `Redirect URI scheme "${scheme}" is only allowed for mobile clients`
+    return i18n.t('validation.client.redirectUriMobileScheme', { scheme })
   }
   return REVERSE_DOMAIN_SCHEME.test(scheme)
     ? null
-    : 'A custom scheme must be a reverse-domain name (e.g. com.example.app)'
+    : i18n.t('validation.client.redirectUriReverseDomain')
 }
 
 // ─── The form schema ────────────────────────────────────────────────────────
@@ -127,37 +128,37 @@ export function validateRedirectUri(
 export const clientSchema = yup.object({
   name: yup
     .string()
-    .required('Client name is required')
-    .min(3, 'Client name must be at least 3 characters')
-    .max(50, 'Client name must not exceed 50 characters')
+    .required(lazyT('validation.client.nameRequired'))
+    .min(3, lazyT('validation.client.nameMin', { min: 3 }))
+    .max(50, lazyT('validation.client.nameMax', { max: 50 }))
     .matches(
       CLIENT_NAME_PATTERN,
-      'Client name can only contain lowercase letters, numbers, hyphens, and underscores'
+      lazyT('validation.client.namePattern')
     ),
   displayName: yup
     .string()
-    .required('Display name is required')
+    .required(lazyT('validation.client.displayNameRequired'))
     // Mirrors validation_client.go Length(8, 200).
-    .min(8, 'Display name must be at least 8 characters')
-    .max(200, 'Display name must not exceed 200 characters'),
+    .min(8, lazyT('validation.client.displayNameMin', { min: 8 }))
+    .max(200, lazyT('validation.client.displayNameMax', { max: 200 })),
   clientType: yup
     .string()
-    .required('Client type is required')
-    .oneOf(CLIENT_TYPES, 'Invalid client type'),
+    .required(lazyT('validation.client.clientTypeRequired'))
+    .oneOf(CLIENT_TYPES, lazyT('validation.client.clientTypeInvalid')),
   // Optional (TEN-014): the app's host. Tokens are issued by the platform, not
   // by this value, and sign-in works without it.
   domain: yup
     .string()
     .transform((v: string) => (v === '' ? undefined : v))
     .optional()
-    .min(3, 'Domain must be at least 3 characters')
+    .min(3, lazyT('validation.client.domainMin', { min: 3 }))
     // 253 and a host pattern, matching the column and clientDomainPattern.
-    .max(253, 'Domain must not exceed 253 characters')
-    .matches(DOMAIN_PATTERN, 'Domain must be a hostname or an https URL'),
+    .max(253, lazyT('validation.client.domainMax', { max: 253 }))
+    .matches(DOMAIN_PATTERN, lazyT('validation.client.domainPattern')),
   status: yup
     .string()
-    .required('Status is required')
-    .oneOf(['active', 'inactive'], 'Invalid status'),
+    .required(lazyT('validation.client.statusRequired'))
+    .oneOf(['active', 'inactive'], lazyT('validation.client.statusInvalid')),
 })
 
 export type ClientFormData = yup.InferType<typeof clientSchema>
@@ -203,30 +204,26 @@ export function validateClientOAuthConfig(
   // "none" means no credential, which only a client incapable of holding one may
   // use — client_id is public, so anything else leaves the token endpoint open.
   if (method === 'none' && !publicClient) {
-    errors.tokenEndpointAuthMethod =
-      'Only public clients (SPA, mobile) may use "none"; a confidential client must authenticate'
+    errors.tokenEndpointAuthMethod = i18n.t('validation.client.authMethodNoneConfidential')
   }
   if (authMethodRequiresSecret(method) && publicClient) {
-    errors.tokenEndpointAuthMethod =
-      'A public client cannot keep a secret — use "none" with PKCE'
+    errors.tokenEndpointAuthMethod = i18n.t('validation.client.authMethodSecretPublic')
   }
   if (!method) {
-    errors.tokenEndpointAuthMethod = 'Client authentication method is required'
+    errors.tokenEndpointAuthMethod = i18n.t('validation.client.authMethodRequired')
   }
 
   if (grants.length === 0) {
-    errors.grantTypes = 'Select at least one grant type'
+    errors.grantTypes = i18n.t('validation.client.grantTypesRequired')
   }
   if (grants.includes('client_credentials')) {
     if (publicClient) {
-      errors.grantTypes =
-        'client_credentials requires client authentication, so it is not valid for a public client'
+      errors.grantTypes = i18n.t('validation.client.clientCredentialsPublic')
     } else if (method === 'none') {
-      errors.grantTypes =
-        'client_credentials requires client authentication; "none" would let anyone holding the public client ID mint tokens'
+      errors.grantTypes = i18n.t('validation.client.clientCredentialsNone')
     }
     if ((v.allowedScopes?.length ?? 0) === 0) {
-      errors.allowedScopes = 'A client using client_credentials must declare its allowed scopes'
+      errors.allowedScopes = i18n.t('validation.client.allowedScopesClientCredentials')
     }
   }
   // A wildcard scope ("*", "*:*") is refused by the server (ECO-019,
@@ -236,41 +233,37 @@ export function validateClientOAuthConfig(
     return t.includes('*') && t.replace(/^[*:]+|[*:]+$/g, '') === ''
   })
   if (wildcard !== undefined && !errors.allowedScopes) {
-    errors.allowedScopes = `allowed_scopes may not contain a wildcard scope ("${wildcard}"); list the scopes the client may request`
+    errors.allowedScopes = i18n.t('validation.client.allowedScopesWildcard', { scope: wildcard })
   }
   if (grants.includes('authorization_code') && v.clientType === 'm2m') {
-    errors.grantTypes =
-      'authorization_code is not valid for an m2m client: there is no user to authorize'
+    errors.grantTypes = i18n.t('validation.client.authorizationCodeM2m')
   }
 
   // Mirrors chk_clients_token_ttl_order and chk_clients_session_timeout_order.
   if (v.accessTokenTtl != null && v.accessTokenTtl <= 0) {
-    errors.accessTokenTtl = 'Access token lifetime must be greater than 0 seconds'
+    errors.accessTokenTtl = i18n.t('validation.client.accessTokenTtlPositive')
   }
   if (v.refreshTokenTtl != null && v.refreshTokenTtl <= 0) {
-    errors.refreshTokenTtl = 'Refresh token lifetime must be greater than 0 seconds'
+    errors.refreshTokenTtl = i18n.t('validation.client.refreshTokenTtlPositive')
   }
   if (
     v.accessTokenTtl != null &&
     v.refreshTokenTtl != null &&
     v.refreshTokenTtl < v.accessTokenTtl
   ) {
-    errors.refreshTokenTtl =
-      'Refresh token lifetime must be greater than or equal to the access token lifetime'
+    errors.refreshTokenTtl = i18n.t('validation.client.refreshTokenTtlOrder')
   }
   if (
     v.sessionIdleTimeout != null &&
     v.sessionAbsoluteTimeout != null &&
     v.sessionAbsoluteTimeout < v.sessionIdleTimeout
   ) {
-    errors.sessionAbsoluteTimeout =
-      'Absolute timeout must be greater than or equal to the idle timeout'
+    errors.sessionAbsoluteTimeout = i18n.t('validation.client.sessionAbsoluteTimeoutOrder')
   }
 
   // A session requirement is meaningless without an endpoint to notify.
   if (v.backchannelLogoutSessionRequired && !v.backchannelLogoutUri?.trim()) {
-    errors.backchannelLogoutSessionRequired =
-      'Back-channel logout session required needs a back-channel logout URI'
+    errors.backchannelLogoutSessionRequired = i18n.t('validation.client.backchannelLogoutUriRequired')
   }
 
   // Redirect URIs follow per-type rules: a mobile app may use a private-use
@@ -318,13 +311,12 @@ export function validateClientKeys(v: ClientOAuthConfigValues): Record<string, s
   // RFC 7591 §2 — with both set, which source verifies an assertion depends on
   // lookup order rather than on intent.
   if (jwks && jwksUri) {
-    errors.jwks = 'Provide either an inline JWK Set or a JWKS URL, not both'
+    errors.jwks = i18n.t('validation.client.jwksBoth')
     return errors
   }
 
   if (v.tokenEndpointAuthMethod === 'private_key_jwt' && !jwks && !jwksUri) {
-    errors.jwks =
-      'private_key_jwt verifies the client assertion against the client\'s public keys — add a JWK Set or a JWKS URL'
+    errors.jwks = i18n.t('validation.client.jwksRequired')
     return errors
   }
 
@@ -346,26 +338,26 @@ function describeInvalidJwks(raw: string): string | null {
   try {
     parsed = JSON.parse(raw)
   } catch {
-    return 'JWK Set must be valid JSON'
+    return i18n.t('validation.client.jwksJson')
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return 'JWK Set must be a JSON object with a "keys" array'
+    return i18n.t('validation.client.jwksObject')
   }
   const keys = (parsed as { keys?: unknown }).keys
   if (!Array.isArray(keys) || keys.length === 0) {
-    return 'JWK Set must contain a non-empty "keys" array'
+    return i18n.t('validation.client.jwksKeys')
   }
   for (const [index, key] of keys.entries()) {
     if (typeof key !== 'object' || key === null || Array.isArray(key)) {
-      return `keys[${index}] must be a JWK object`
+      return i18n.t('validation.client.jwksKeyObject', { index })
     }
     const jwk = key as Record<string, unknown>
     if (typeof jwk.kty !== 'string' || !jwk.kty.trim()) {
-      return `keys[${index}] must declare a "kty"`
+      return i18n.t('validation.client.jwksKeyKty', { index })
     }
     const priv = JWK_PRIVATE_COMPONENTS.find((component) => component in jwk)
     if (priv) {
-      return `keys[${index}] contains the private key component "${priv}" — publish only the public JWK`
+      return i18n.t('validation.client.jwksKeyPrivate', { index, component: priv })
     }
   }
   return null
@@ -376,18 +368,18 @@ function describeInvalidJwksUri(raw: string): string | null {
   try {
     url = new URL(raw)
   } catch {
-    return 'JWKS URL must be an absolute URL'
+    return i18n.t('validation.client.jwksUriAbsolute')
   }
   // The keys it serves decide whether an assertion is accepted, so the fetch must
   // be authenticated and tamper-proof.
   if (url.protocol !== 'https:') {
-    return 'JWKS URL must use https'
+    return i18n.t('validation.client.jwksUriHttps')
   }
   if (url.hash) {
-    return 'JWKS URL must not contain a fragment'
+    return i18n.t('validation.client.jwksUriFragment')
   }
   if (raw.length > 2048) {
-    return 'JWKS URL must be at most 2048 characters'
+    return i18n.t('validation.client.jwksUriMax', { max: 2048 })
   }
   return null
 }

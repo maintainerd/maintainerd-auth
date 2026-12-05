@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { useTranslation } from "react-i18next"
 import { Search, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,6 +35,7 @@ export function AddClientApiPermissionsDialog({
   apiName,
   existingPermissionIds
 }: AddClientApiPermissionsDialogProps) {
+  const { t } = useTranslation()
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
   const [permissionSearchQuery, setPermissionSearchQuery] = useState("")
 
@@ -78,7 +80,7 @@ export function AddClientApiPermissionsDialog({
 
   const handleSubmit = async () => {
     if (selectedPermissions.length === 0) {
-      showError("Please select at least one permission")
+      showError(t("clients.addPermissions.selectAtLeastOne"))
       return
     }
 
@@ -91,7 +93,7 @@ export function AddClientApiPermissionsDialog({
         }
       })
 
-      showSuccess(`${selectedPermissions.length} permission${selectedPermissions.length !== 1 ? 's' : ''} added successfully`)
+      showSuccess(t("clients.addPermissions.added", { count: selectedPermissions.length }))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -115,16 +117,16 @@ export function AddClientApiPermissionsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add Permissions to {apiName}</DialogTitle>
+          <DialogTitle>{t("clients.addPermissions.title", { name: apiName })}</DialogTitle>
           <DialogDescription>
-            Select permissions to grant to this client for the selected API.
+            {t("clients.addPermissions.description")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label>Select Permissions</Label>
+              <Label>{t("clients.addApi.selectPermissions")}</Label>
               {availablePermissions.length > 0 && (
                 <Button
                   type="button"
@@ -134,8 +136,8 @@ export function AddClientApiPermissionsDialog({
                   className="h-7 text-xs"
                 >
                   {selectedPermissions.length === availablePermissions.length
-                    ? "Deselect All"
-                    : "Select All"}
+                    ? t("clients.assignRoles.deselectAll")
+                    : t("clients.assignRoles.selectAll")}
                 </Button>
               )}
             </div>
@@ -144,7 +146,7 @@ export function AddClientApiPermissionsDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search permissions…"
+                placeholder={t("clients.addApi.searchPermissions")}
                 value={permissionSearchQuery}
                 onChange={(e) => setPermissionSearchQuery(e.target.value)}
                 className="pl-8"
@@ -154,18 +156,18 @@ export function AddClientApiPermissionsDialog({
             {/* Permissions List */}
             <div className="border rounded-lg max-h-[400px] overflow-y-auto">
               {isLoadingPermissions && (
-                <ListSkeleton rows={3} label="Loading permissions…" className="p-3" />
+                <ListSkeleton rows={3} label={t("clients.addApi.loadingPermissions")} className="p-3" />
               )}
 
               {!isLoadingPermissions && availablePermissions.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  All permissions for this API have already been added to the client
+                  {t("clients.addPermissions.allAdded")}
                 </div>
               )}
 
               {!isLoadingPermissions && availablePermissions.length > 0 && filteredPermissions.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  No permissions found matching your search
+                  {t("clients.addApi.noPermissionMatch")}
                 </div>
               )}
 
@@ -199,7 +201,7 @@ export function AddClientApiPermissionsDialog({
 
             {selectedPermissions.length > 0 && (
               <p className="text-sm text-muted-foreground">
-                {selectedPermissions.length} permission{selectedPermissions.length !== 1 ? 's' : ''} selected
+                {t("clients.addApi.permissionsSelected", { count: selectedPermissions.length })}
               </p>
             )}
           </div>
@@ -212,7 +214,7 @@ export function AddClientApiPermissionsDialog({
             onClick={() => onOpenChange(false)}
             disabled={isLoading}
           >
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             type="button"
@@ -221,11 +223,11 @@ export function AddClientApiPermissionsDialog({
             className="gap-2"
           >
             {isLoading ? (
-              <>Adding…</>
+              <>{t("common.actions.adding")}</>
             ) : (
               <>
                 <Plus className="h-4 w-4" />
-                Add Permissions
+                {t("clients.addPermissions.submit")}
               </>
             )}
           </Button>

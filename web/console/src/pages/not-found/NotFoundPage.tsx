@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { Compass } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import { DASHBOARD_ROUTE } from '@/utils/postAuthRoute'
@@ -12,16 +13,17 @@ import { DASHBOARD_ROUTE } from '@/utils/postAuthRoute'
  */
 const NotFoundPage = () => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
 
   return (
     <StatusMessage
       variant="shell"
       icon={Compass}
-      title="Page not found"
-      description="The page you're looking for doesn't exist or may have moved."
+      title={t('status.notFound.title')}
+      description={t('status.notFound.description')}
     >
       <Button variant="outline" onClick={() => navigate(DASHBOARD_ROUTE, { replace: true })}>
-        Back to dashboard
+        {t('status.notFound.backToDashboard')}
       </Button>
     </StatusMessage>
   )

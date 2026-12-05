@@ -7,6 +7,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/outbound"
 )
 
 func TestMain(m *testing.M) {
@@ -28,6 +29,11 @@ func TestMain(m *testing.M) {
 	}
 	crypto.DecryptAtRest = func(ciphertext, _ string) (string, error) {
 		return strings.TrimPrefix(ciphertext, "test-enc:"), nil
+	}
+	// The relying-party stubs (jwks_uri, back-channel logout) listen on loopback,
+	// which the outbound policy opens in development only (D4).
+	if err := outbound.Configure("development", "", ""); err != nil {
+		panic(err)
 	}
 	code := m.Run()
 	crypto.EncryptAtRest = origEncrypt

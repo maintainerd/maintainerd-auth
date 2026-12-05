@@ -74,7 +74,7 @@ func pinnedSafeDialContext(ctx context.Context, network, addr string) (net.Conn,
 		return nil, fmt.Errorf("no addresses for host %q", host)
 	}
 	for _, ip := range ips {
-		if security.IsDisallowedOutboundIP(ip) {
+		if security.IsDisallowedOutbound(host, ip) {
 			return nil, fmt.Errorf("destination resolves to a disallowed address")
 		}
 	}

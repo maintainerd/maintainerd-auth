@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/outbound"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 )
 
@@ -186,6 +187,11 @@ func Init() error {
 		return fmt.Errorf("APP_ENV=%q is not supported: use production or development", AppEnv)
 	}
 	if err := checkTrustAllProxies(AppEnv, GetEnvOrDefault("TRUST_ALL_PROXIES", "")); err != nil {
+		return err
+	}
+	// One outbound policy for every server-side fetch (D4); a bad entry, or one
+	// that would open a cloud metadata address, fails boot.
+	if err := outbound.Configure(AppEnv, GetEnvOrDefault("OUTBOUND_ALLOWED_CIDRS", ""), GetEnvOrDefault("OUTBOUND_ALLOWED_HOSTS", "")); err != nil {
 		return err
 	}
 	var err error

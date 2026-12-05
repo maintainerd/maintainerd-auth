@@ -6,6 +6,7 @@ import (
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/outbound"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -124,6 +125,9 @@ func TestValidateClientJWKSURI(t *testing.T) {
 	// a jwks_uri pointing at an internal address would make this server an SSRF
 	// probe whose result leaks through the authentication error.
 	t.Run("private and loopback literals are refused", func(t *testing.T) {
+		// Production policy: the package default (development) opens loopback.
+		require.NoError(t, outbound.Configure("production", "", ""))
+		t.Cleanup(func() { require.NoError(t, outbound.Configure("development", "", "")) })
 		for _, uri := range []string{
 			"https://127.0.0.1/jwks.json",
 			"https://10.0.0.5/jwks.json",

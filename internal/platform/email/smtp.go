@@ -17,6 +17,7 @@ import (
 	"gopkg.in/gomail.v2"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
 const smtpDialTimeout = 15 * time.Second
@@ -106,15 +107,20 @@ func (p *smtpProvider) deliver(ctx context.Context, from, to string, m *gomail.M
 
 	addr := net.JoinHostPort(p.host, strconv.Itoa(p.port))
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.host}
-	dialer := &net.Dialer{Timeout: smtpDialTimeout}
-	var conn net.Conn
-	if mode == "ssl" {
-		conn, err = (&tls.Dialer{NetDialer: dialer, Config: tlsConfig}).DialContext(ctx, "tcp", addr)
-	} else {
-		conn, err = dialer.DialContext(ctx, "tcp", addr)
-	}
+	// The SMTP host is tenant-configured, so it goes through the deployment's
+	// outbound policy like every other server-side fetch (D4); an internal relay
+	// is opened with OUTBOUND_ALLOWED_HOSTS / OUTBOUND_ALLOWED_CIDRS.
+	conn, err := security.DialOutbound(ctx, &net.Dialer{Timeout: smtpDialTimeout}, "tcp", addr)
 	if err != nil {
 		return err
+	}
+	if mode == "ssl" {
+		tlsConn := tls.Client(conn, tlsConfig)
+		if err := tlsConn.HandshakeContext(ctx); err != nil {
+			_ = conn.Close()
+			return err
+		}
+		conn = tlsConn
 	}
 	c, err := smtp.NewClient(conn, p.host)
 	if err != nil {

@@ -56,7 +56,7 @@ func federationResolveAndValidate(ctx context.Context, network, addr string) (ne
 		return nil, fmt.Errorf("federation validated transport: no addresses resolved for %s", host)
 	}
 	for _, ipAddr := range ips {
-		if security.IsDisallowedOutboundIP(ipAddr.IP) {
+		if security.IsDisallowedOutbound(host, ipAddr.IP) {
 			return nil, fmt.Errorf("federation validated transport: %s resolves to a restricted address", host) // never echo the IP (TST-006)
 		}
 	}
@@ -97,7 +97,7 @@ func (t *federationValidatedTransport) RoundTrip(req *http.Request) (*http.Respo
 		return nil, fmt.Errorf("federation validated transport: host resolution failed for %s: %w", host, err)
 	}
 	for _, ipAddr := range ips {
-		if security.IsDisallowedOutboundIP(ipAddr.IP) {
+		if security.IsDisallowedOutbound(host, ipAddr.IP) {
 			return nil, fmt.Errorf("federation validated transport: %s resolves to a restricted address", host) // never echo the IP (TST-006)
 		}
 	}

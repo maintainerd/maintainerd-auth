@@ -36,7 +36,7 @@ func validateWebhookURL(ctx context.Context, raw string, resolve bool, resolver 
 		return fmt.Errorf("webhook URL host is required")
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if security.IsDisallowedOutboundIP(ip) {
+		if security.IsDisallowedOutbound(host, ip) {
 			return fmt.Errorf("webhook URL host is not allowed")
 		}
 		return nil
@@ -50,7 +50,7 @@ func validateWebhookURL(ctx context.Context, raw string, resolve bool, resolver 
 		return fmt.Errorf("resolve webhook URL host: %w", err)
 	}
 	for _, addr := range addrs {
-		if security.IsDisallowedOutboundIP(addr.IP) {
+		if security.IsDisallowedOutbound(host, addr.IP) {
 			return fmt.Errorf("webhook URL host resolves to a private address")
 		}
 	}
@@ -76,7 +76,7 @@ func ValidateResolvedHostSafe(ctx context.Context, raw string) error {
 		return nil
 	}
 	for _, a := range addrs {
-		if security.IsDisallowedOutboundIP(a.IP) {
+		if security.IsDisallowedOutbound(host, a.IP) {
 			return fmt.Errorf("webhook URL resolves to a disallowed address")
 		}
 	}

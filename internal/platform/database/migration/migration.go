@@ -20,7 +20,7 @@ type Migration []string
 func (m Migration) Checksum() string {
 	h := sha256.New()
 	for _, stmt := range m {
-		fmt.Fprintf(h, "%d:%s", len(stmt), stmt)
+		_, _ = fmt.Fprintf(h, "%d:%s", len(stmt), stmt) // hash.Hash.Write never returns an error
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

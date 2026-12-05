@@ -15,6 +15,10 @@ type OAuthError struct {
 	Description string `json:"error_description,omitempty"`
 	URI         string `json:"error_uri,omitempty"`
 	RequestID   string `json:"request_id,omitempty"`
+	// UILocales echoes a persisted authorize request's ui_locales with
+	// login_required: a pushed (PAR) request carries it only server-side, and
+	// the hosted login renders in it (OIDC Core §3.1.2.1, UIX-117).
+	UILocales string `json:"ui_locales,omitempty"`
 	// RedirectTo, when set, is the client's redirect_uri carrying this error:
 	// the client and redirect_uri were validated, so the error is the client's
 	// to receive (RFC 6749 §4.1.2.1).

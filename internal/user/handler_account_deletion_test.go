@@ -51,6 +51,19 @@ func TestAccountHandler_DeleteAccount_ReportsSchedule(t *testing.T) {
 	})
 }
 
+// The account page states the grace period before the user asks (D1).
+func TestAccountHandler_GetAccount_ReportsDeletionGraceDays(t *testing.T) {
+	w := httptest.NewRecorder()
+	NewAccountHandler(&mockAccountService{}, &mockSessionService{}, nil).GetAccount(w,
+		withTenantAndActor(httptest.NewRequest(http.MethodGet, "/account", nil), 42))
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data AccountResponseDTO `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, 14, body.Data.AccountDeletionGraceDays)
+}
+
 func TestAccountHandler_CancelAccountDeletion(t *testing.T) {
 	t.Run("invalid JSON returns 400", func(t *testing.T) {
 		w := httptest.NewRecorder()

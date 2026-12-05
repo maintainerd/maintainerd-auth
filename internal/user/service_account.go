@@ -81,6 +81,8 @@ type AccountService interface {
 	CancelAccountDeletion(ctx context.Context, token string) error
 	// CancelAccountDeletionByAdmin cancels a user's pending deletion for an admin.
 	CancelAccountDeletionByAdmin(ctx context.Context, userUUID uuid.UUID, tenantID, actorUserID int64) error
+	// DeletionGraceDays is the tenant's account_deletion_grace_days.
+	DeletionGraceDays(ctx context.Context, tenantID int64) int
 	ExportAccountData(ctx context.Context, userID int64) (*AccountExportDTO, error)
 	VerifyBackupCode(ctx context.Context, req VerifyBackupCodeDTO) (*LoginResponseDTO, error)
 	SendPhoneVerification(ctx context.Context, userID int64, phone string) error

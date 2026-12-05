@@ -66,7 +66,7 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 		return nil, apperror.NewInternal("account deletion is unavailable", nil)
 	}
 
-	grace := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, user.TenantID).AccountDeletionGraceDays
+	grace := s.DeletionGraceDays(ctx, user.TenantID)
 	now := time.Now()
 	scheduledFor := now.AddDate(0, 0, grace)
 	cancelToken := ""
@@ -164,6 +164,11 @@ func (s *accountService) DeleteAccount(ctx context.Context, userID int64, curren
 	s.logDeletionEvent(ctx, user, authevent.AuthEventTypeUserErased, authevent.AuthEventSeverityWarn, "Account erased")
 	span.SetStatus(codes.Ok, "")
 	return &AccountDeletionResult{ScheduledFor: scheduledFor, Erased: true}, nil
+}
+
+// DeletionGraceDays implements AccountService.
+func (s *accountService) DeletionGraceDays(ctx context.Context, tenantID int64) int {
+	return secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantID).AccountDeletionGraceDays
 }
 
 // CancelAccountDeletion spends an emailed cancel token and restores the

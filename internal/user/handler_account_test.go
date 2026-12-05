@@ -74,6 +74,7 @@ func (m *mockAccountService) DeleteAccount(_ context.Context, userID int64, curr
 	}
 	return &AccountDeletionResult{ScheduledFor: time.Now().AddDate(0, 0, 14)}, nil
 }
+func (m *mockAccountService) DeletionGraceDays(context.Context, int64) int { return 14 }
 func (m *mockAccountService) CancelAccountDeletion(_ context.Context, token string) error {
 	if m.cancelDeletionFn != nil {
 		return m.cancelDeletionFn(token)

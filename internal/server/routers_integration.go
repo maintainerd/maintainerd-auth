@@ -27,12 +27,14 @@ func NewTestRouters(application *Application) (internal, public http.Handler) {
 // NewTestGRPCServer registers the full gRPC surface behind the production
 // interceptor chain (authentication, PDP, tenant, actor and step-up gates)
 // exactly as serveGRPC does, without TLS or a listener, so tests can serve it
-// over bufconn. Control-plane and instance-role gates still read config.
-func NewTestGRPCServer(application *Application) *grpc.Server {
+// over bufconn or a TLS listener (opts, e.g. grpc.Creds). Control-plane and
+// instance-role gates still read config.
+func NewTestGRPCServer(application *Application, opts ...grpc.ServerOption) *grpc.Server {
 	limiter := newGRPCLimiter(defaultGRPCRateLimit, defaultGRPCWindow)
-	s := grpc.NewServer(
+	s := grpc.NewServer(append([]grpc.ServerOption{
 		grpc.ChainUnaryInterceptor(grpcUnaryInterceptors(application, limiter)...),
 		grpc.ChainStreamInterceptor(grpcStreamInterceptors(application, limiter)...),
+	}, opts...)...,
 	)
 	for _, svc := range allGRPCServices(application) {
 		svc.register(s)

@@ -80,6 +80,7 @@ func (h *OAuthSessionHandler) EndSession(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// Safe: redirectURI is the logout landing page or an exact match of the client's registered logout_uri (validateClientPostLogoutRedirect).
 	http.Redirect(w, r, redirectURI, http.StatusFound) // nosemgrep
 }
 

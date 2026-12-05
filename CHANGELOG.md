@@ -5,6 +5,22 @@ All notable changes to maintainerd-auth will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] — unreleased
+
+### Upgrade notes — BREAKING
+- **v0.1.0 → v0.2.0 requires a fresh database.** Migrations were edited in place
+  after v0.1.0 under the pre-release create-only policy, so a v0.1.0 schema cannot be
+  upgraded. v0.2.0 refuses to start on one ("v0.2.0 requires a fresh database"). See
+  [Upgrading from v0.1.0 to v0.2.0](docs/operations/operator-runbook.md#upgrading-from-v010-to-v020).
+- **Migrations are frozen from v0.2.0** and forward-only after it.
+
+### Added
+- **Migration checksum guard.** `schema_migrations` records a SHA-256 of each applied
+  migration's SQL, and every boot checks the table against the build before applying
+  anything: a changed checksum, a missing one, or a version the build does not know stops
+  startup with the migration named. `MIGRATIONS_VALIDATE` (`strict` by default, or the
+  dangerous `warn`) controls it.
+
 ## [0.1.0] — pre-release (moving until public launch)
 
 > A single moving pre-release during testing — the `v0.1.0` tag is re-pointed and

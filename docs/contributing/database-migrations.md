@@ -1,11 +1,14 @@
 # Database Migrations
 
-## Policy: migrations are **create-only**
+## Policy: create-only until the v0.2.0 tag, forward-only after it
 
-While this project is **pre-release and not deployed anywhere**, there are no persistent or
-production databases whose data we must preserve. Every environment (local, CI, future
-staging) is provisioned from an empty database. Because of that, we keep the schema as a set
-of **canonical create migrations — one `CREATE TABLE` migration per table — and nothing else.**
+**Until the `v0.2.0` tag**, migrations are **create-only**: there is no
+persistent or production database whose data we must preserve, so we keep the
+schema as a set of **canonical create migrations — one `CREATE TABLE` migration
+per table — and nothing else.** (v0.1.0 was tagged on 2026-08-14 under this
+policy, and its migrations have been edited in place since; that is why
+v0.1.0 → v0.2.0 needs a fresh database — see the
+[operator runbook](../operations/operator-runbook.md#upgrading-from-v010-to-v020).)
 
 **Do not** add migrations that mutate an existing table:
 
@@ -23,16 +26,16 @@ The only thing that gets a **new** migration is a brand-new table (or a new sche
 as a rule/index that logically belongs to a table — prefer folding those into that table's
 create migration too). New create migrations are appended at the bottom of the registry.
 
-### Why this is safe here (and when it stops being safe)
+### From the v0.2.0 tag: frozen and forward-only
 
-Editing an already-numbered migration would normally be forbidden — but it is safe **only
-because nothing is deployed**. There is no database that has already applied the old version,
-so there is no drift to reconcile.
+**Create-only editing ends at the `v0.2.0` tag.** From then on every migration
+in the registry is frozen: never edit, reorder, renumber or delete one. A
+schema change ships as a **new** migration appended to the registry (`ALTER
+TABLE …`, backfills and all), and the person who tags v0.2.0 updates this page
+to drop the create-only section above.
 
-> **This policy is frozen at first deployment.** The moment a tagged release is deployed to a
-> persistent database, migrations become **forward-only**: from that point you may no longer
-> edit an applied migration, and schema changes must ship as new additive migrations. Update
-> this document (and remove the create-only rule) when that happens.
+The checksum guard (below) enforces this: a deployed database whose applied
+SQL differs from the code refuses to start.
 
 ---
 
@@ -41,16 +44,26 @@ so there is no drift to reconcile.
 - The ordered registry lives in
   [`internal/platform/runner/migration.go`](../../internal/platform/runner/migration.go) —
   a slice of `{Version, Fn}` entries applied in order.
-- Each migration function lives in `internal/platform/database/migration/NNN_create_<table>_table.go`
-  and is plain SQL via `db.Exec(...)`.
+- Each migration lives in `internal/platform/database/migration/NNN_create_<table>_table.go`
+  as a `migration.Migration` value: the SQL statements it executes, in order. The runner
+  executes exactly those strings; there is no Go logic in a migration.
 - Applied versions are tracked in a `schema_migrations` table; a migration runs once and is
   then skipped on subsequent boots. A PostgreSQL advisory lock serialises concurrent starts.
+- Each row also stores the migration's **checksum**: the SHA-256 of its statements
+  (`Migration.Checksum`). Any change to the SQL text, whitespace and comments included,
+  changes it.
+- On every boot, under the advisory lock and before applying anything, the runner checks
+  every row against the code and refuses to start when a checksum differs, a checksum is
+  missing (a v0.1.0-era database) or a version is unknown to the build.
+  `MIGRATIONS_VALIDATE=warn` downgrades that to error logs; it is dangerous and only for
+  incident triage (see [environment variables](environment-variables.md)).
 
 ### Local workflow when you edit a create migration
 
 Because applied versions are recorded in `schema_migrations`, **editing a migration that your
-local DB has already applied will NOT re-run it.** After editing a create migration you must
-reset your local database so the edited SQL is applied to a fresh schema:
+local DB has already applied will NOT re-run it** — and the next boot refuses to start with
+"migration NNN_… was applied with different SQL". Reset your local database so the edited SQL
+is applied to a fresh schema:
 
 ```bash
 # drop & recreate the dev database (e.g. via docker compose volume reset), then:
@@ -61,7 +74,7 @@ CI always starts from an empty database, so it always reflects the edited migrat
 
 ---
 
-## Checklist when changing the schema
+## Checklist when changing the schema (until v0.2.0)
 
 1. Edit the table's `NNN_create_<table>_table.go` SQL (add/remove/modify the column there).
 2. Update the matching GORM model struct in the owning package.
@@ -71,7 +84,7 @@ CI always starts from an empty database, so it always reflects the edited migrat
 
 ## Post-release index creation
 
-Once this policy freezes at first deployment (see above), all new index DDL on the
+From the v0.2.0 freeze (see above), all new index DDL on the
 following high-volume tables **must** use `CREATE INDEX CONCURRENTLY` (outside a
 transaction, in its own migration):
 
@@ -80,10 +93,10 @@ transaction, in its own migration):
 - `oauth_refresh_tokens`
 - `user_identities`
 
-`CONCURRENTLY` avoids locking the table for writes during index builds. The
-migration function must run `CREATE INDEX CONCURRENTLY IF NOT EXISTS` as a
-standalone `db.Exec` (GORM wraps statements in a transaction by default, which
-is incompatible with `CONCURRENTLY` — pass `SkipDefaultTransaction` on the
-session or use raw `*sql.DB`).
+`CONCURRENTLY` avoids locking the table for writes during index builds. Put
+`CREATE INDEX CONCURRENTLY IF NOT EXISTS` in its own element of the
+`migration.Migration` slice: the runner executes each element separately, and
+Postgres runs a multi-statement string in one implicit transaction, which
+`CONCURRENTLY` refuses.
 
 Regular (non-CONCURRENTLY) index DDL remains acceptable for all other tables.

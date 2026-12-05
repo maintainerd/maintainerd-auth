@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
@@ -132,6 +133,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 	}
 
 	s.ensureMFAFlag(ctx, userID)
+	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "Email OTP enrollment completed")
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
@@ -142,6 +144,7 @@ func (s *mfaService) DisableEmailOTP(ctx context.Context, userID int64) error {
 	if err := s.emailOTPRepo.DeleteByUserID(ctx, userID); err != nil {
 		return apperror.NewInternal("failed to disable email OTP MFA", err)
 	}
+	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "Email OTP MFA disabled by user")
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 	return s.SyncMFAState(ctx, userID)
 }

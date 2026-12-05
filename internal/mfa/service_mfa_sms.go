@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
@@ -139,6 +140,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 	}
 
 	s.ensureMFAFlag(ctx, userID)
+	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "SMS enrollment completed")
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
@@ -149,6 +151,7 @@ func (s *mfaService) DisableSMS(ctx context.Context, userID int64) error {
 	if err := s.mfaPhoneRepo.DeleteByUserID(ctx, userID); err != nil {
 		return apperror.NewInternal("failed to disable SMS MFA", err)
 	}
+	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "SMS MFA disabled by user")
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 	return s.SyncMFAState(ctx, userID)
 }

@@ -12,6 +12,7 @@ import (
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
@@ -1269,3 +1270,89 @@ func (m *mockMFAEmailRepo) Create(_ context.Context, r *UserMFAEmail) (*UserMFAE
 }
 func (m *mockMFAEmailRepo) Save(context.Context, *UserMFAEmail) error   { return nil }
 func (m *mockMFAEmailRepo) DeleteByUserID(context.Context, int64) error { return m.deleteErr }
+
+// D9: every self-service MFA change writes an auth event, stored under the
+// user's tenant (auth_events.tenant_id is a required foreign key, so a tenant-0
+// event was silently dropped).
+func TestMFAService_SelfServiceChangesWriteAuthEvents(t *testing.T) {
+	origHash := hashBackupCodePassword
+	t.Cleanup(func() { hashBackupCodePassword = origHash })
+	hashBackupCodePassword = func(b []byte, _ int) ([]byte, error) { return b, nil }
+
+	cases := []struct {
+		name     string
+		lookups  int // user_identities tenant lookups before the event's own
+		run      func(*mfaService) error
+		wantType string
+	}{
+		{"disable SMS", 0, func(s *mfaService) error { return s.DisableSMS(t.Context(), mfaTestUserID) }, authevent.AuthEventTypeMFARemoved},
+		{"disable email OTP", 0, func(s *mfaService) error { return s.DisableEmailOTP(t.Context(), mfaTestUserID) }, authevent.AuthEventTypeMFARemoved},
+		{"regenerate backup codes", 1, func(s *mfaService) error {
+			_, err := s.RegenerateBackupCodes(t.Context(), mfaTestUserID)
+			return err
+		}, authevent.AuthEventTypeMFABackupCodesRenewed},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, mock := newMockGormDB(t)
+			for range tc.lookups + 1 {
+				expectUserTenantIDLookup(mock, 4)
+			}
+			events := &mockAuthEventService{}
+			svc := &mfaService{
+				db: db, authEventService: events,
+				userRepo:     &mockUserRepo{findByID: &User{UserID: mfaTestUserID, TenantID: 4}},
+				mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
+			}
+
+			require.NoError(t, tc.run(svc))
+
+			require.Len(t, events.inputs, 1)
+			got := events.inputs[0]
+			assert.Equal(t, tc.wantType, got.EventType)
+			assert.Equal(t, int64(4), got.TenantID, "stored under the user's tenant")
+			require.NotNil(t, got.ActorUserID)
+			assert.Equal(t, mfaTestUserID, *got.ActorUserID)
+			assert.Equal(t, authevent.AuthEventResultSuccess, got.Result)
+		})
+	}
+
+	t.Run("SMS enrolment", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1)) // first_mfa_enrolled_at
+		mock.ExpectCommit()
+		expectUserTenantIDLookup(mock, 4)
+		events := &mockAuthEventService{}
+		svc := &mfaService{
+			db: db, authEventService: events,
+			mfaPhoneRepo: &mockMFAPhoneRepo{findByUserID: &UserMFAPhone{UserID: mfaTestUserID, Phone: "+15550001111"}},
+			smsOtpRepo:   &mockSMSOtpRepo{findValid: &notifier.UserOTP{UserOTPID: 1, OTPHash: crypto.HashAuthorizationCode("123456")}},
+		}
+		require.NoError(t, svc.VerifySMS(t.Context(), mfaTestUserID, "+15550001111", "123456"))
+		require.Len(t, events.inputs, 1)
+		assert.Equal(t, authevent.AuthEventTypeMFAEnrolled, events.inputs[0].EventType)
+		assert.Equal(t, int64(4), events.inputs[0].TenantID)
+		assertExpectationsMet(t, mock)
+	})
+
+	t.Run("TOTP disable is a removal, not a token event", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+		expectUserTenantIDLookup(mock, 4)
+		events := &mockAuthEventService{}
+		svc := &mfaService{
+			db: db, authEventService: events,
+			userRepo:    &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			mfaTotpRepo: &mockMFATOTPSecretRepo{}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
+			mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
+		}
+		require.NoError(t, svc.DisableTOTP(t.Context(), mfaTestUserID))
+		require.Len(t, events.inputs, 1)
+		assert.Equal(t, authevent.AuthEventTypeMFARemoved, events.inputs[0].EventType)
+		assert.Equal(t, int64(4), events.inputs[0].TenantID)
+		assertExpectationsMet(t, mock)
+	})
+}

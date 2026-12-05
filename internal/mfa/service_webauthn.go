@@ -420,6 +420,7 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 			return apperror.NewInternal("failed to update user WebAuthn state", err)
 		}
 	}
+	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "WebAuthn credential removed by user")
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")

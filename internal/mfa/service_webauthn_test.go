@@ -12,6 +12,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -473,6 +474,23 @@ func TestWebAuthnService_DeleteCredential(t *testing.T) {
 		svc := &webAuthnService{db: db, mfaWebAuthnCredRepo: repo}
 
 		require.NoError(t, svc.DeleteCredential(t.Context(), credUUID.String(), mfaTestUserID))
+		assertExpectationsMet(t, mock)
+	})
+
+	// D9: removing a passkey is a self-service MFA change and leaves an auth event.
+	t.Run("success writes an MFA-removed auth event", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		expectUserTenantIDLookup(mock, 4)
+		events := &mockAuthEventService{}
+		repo := &mockMFAWebAuthnCredentialRepo{
+			findByUserID: []UserMFAWebAuthnCredential{{CredentialID: 1, CredentialUUID: credUUID}},
+		}
+		svc := &webAuthnService{db: db, mfaWebAuthnCredRepo: repo, authEventService: events}
+
+		require.NoError(t, svc.DeleteCredential(t.Context(), credUUID.String(), mfaTestUserID))
+		require.Len(t, events.inputs, 1)
+		assert.Equal(t, authevent.AuthEventTypeMFARemoved, events.inputs[0].EventType)
+		assert.Equal(t, int64(4), events.inputs[0].TenantID)
 		assertExpectationsMet(t, mock)
 	})
 

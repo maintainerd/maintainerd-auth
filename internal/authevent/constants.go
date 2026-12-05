@@ -29,6 +29,8 @@ const (
 const (
 	AuthEventTypeMFAEnrolled           = "authn_mfa_enrolled"
 	AuthEventTypeMFAReset              = "authn_mfa_reset"
+	AuthEventTypeMFARemoved            = "authn_mfa_removed"
+	AuthEventTypeMFABackupCodesRenewed = "authn_mfa_backup_codes_renewed"
 	AuthEventTypeMFATrustedDeviceTrust = "authn_mfa_trusted_device_trust"
 	AuthEventTypeMFATrustedDeviceSkip  = "authn_mfa_trusted_device_skip"
 	AuthEventTypeLoginSuccess          = "authn_login_success"

@@ -88,3 +88,14 @@ Still valid (setters re-checked at `internal/app/services.go:247-513` and `inter
 **Tests:** new `tests/arch/injection_test.go`: `TestNoSetterInjection` (Set* methods whose body only stores a field; 38 allow-listed, may only shrink) and `TestConstructorsTakeNoVariadicDeps` (domain `New*` with a variadic last param; 30 allow-listed). New `TestNewLoginService` (all deps set; each missing security dep errors). Ran `./internal/authn`, `./internal/user`, `./internal/app`, `./tests/arch`.
 
 **DB:** none
+
+## Fix 2026-12-05
+Branch `arc-group-1` (with ARC-002). Row 5 started:
+- `NewMFAService(MFAServiceDeps)` replaces the 13-argument positional constructor. It returns an error without its audit recorder. `SetGeoResolver` is now `MFAServiceDeps.Geo`.
+- `NewDataErasureService(DataErasureServiceDeps)` replaces its positional constructor, for the same reason.
+- The setter-injection allow-list is down by 1.
+- The other row-5 constructors are not touched.
+
+**Tests:** `TestNewMFAService_RequiresAnAuditRecorder`, `TestNewUserServices_RequireAnAuditRecorder`; tests/arch.
+
+**DB:** none

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation, invite, tenant (tenant, member, setting), idp (provider, registration flow, federation), iam (api, permission, policy, role, service), client and user-setting services. Open: row 6 (user ×6 and mfa still audit from handlers), rows 11–17, the in-transaction write, and the gRPC interceptor as a backstop only) |
+| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation, invite, tenant (tenant, member, setting), idp (provider, registration flow, federation), iam (api, permission, policy, role, service), client, user-setting, user-consent, trusted-device, data-erasure and MFA services; row 11. Open: row 6 (user, account and profile still audit from handlers), rows 12–17, the in-transaction write, and the gRPC interceptor as a backstop only) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -50,12 +50,12 @@ TARGET-ARCHITECTURE R17. Use one `Auditor` port (kernel interface in `auditlog`)
 | 3 | `internal/tenant/handler_tenant.go`, `handler_member.go`, `handler_setting.go` | handler `logAudit` copy | ✅ Done |
 | 4 | `internal/idp/handler_provider.go`, `handler_registration_flow.go`, `handler_federation.go` | handler `logAudit` copy | ✅ Done |
 | 5 | `internal/invite/handler_invite.go` | handler `logAudit` copy | ✅ Done |
-| 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | 🟨 Partial (`handler_setting.go` done) |
+| 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | 🟨 Partial (setting, consent, trusted device and data erasure done; user, account, profile left) |
 | 7 | `internal/federation/handler_workload_identity_federation.go` | handler `logAudit` copy (was unwired until recently) | ✅ Done |
-| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | 🟨 Partial (7 left) |
+| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | 🟨 Partial (3 left) |
 | 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | 🟨 Partial |
 | 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial |
-| 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ⬜ Todo |
+| 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ✅ Done |
 | 12 | `internal/branding/handler_{branding,email_template,sms_template}.go` | no audit at all | ⬜ Todo |
 | 13 | `internal/notifier/handler_{email,sms}_config.go` | no audit at all (credential changes) | ⬜ Todo |
 | 14 | `internal/webhook/handler_{endpoint,subscription,replay}.go` | no audit at all | ⬜ Todo |
@@ -188,5 +188,42 @@ Branch `arc-group-1` (fourth pass). Row 2 (client) done and row 6 started (user 
 - Test call sites moved mechanically to `newTestClientService` (positional, supplies a discarding recorder) and `newUserSettingSvcDB`.
 - `tests/arch`: `TestHandlersDoNotWriteAudit` allow-list −2; setter-injection allow-list −2 (`ClientHandler.SetAuditLogger`, `UserSettingHandler.SetAuditLogger`); `TestConstructorsTakeNoVariadicDeps` allow-list −1 (`NewClientService`).
 - Unit: client, user, auditlog, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/...` and `-tags e2e ./tests/e2e/` are clean; no integration test touches these constructors. The route golden is unchanged.
+
+**DB:** none
+
+## Fix 2026-12-05
+Branch `arc-group-1` (fifth pass). Row 11 is done and row 6 moved forward (consent, trusted device, data erasure). The recipe is the same as in the earlier passes: the service takes a required `*auditlog.Recorder` and records after the write, and the handler's audit helper and `SetAuditLogger` are deleted.
+- Row 11 (mfa): `NewMFAService(MFAServiceDeps)` replaces the 13-argument positional constructor. It returns an error when `Audit` is nil. `AdminResetMFA` and `AdminResetMFAMethod` record `mfa.admin_reset` / `mfa.admin_reset_method` on `user_mfa`, on success and on failure, as the handler did. The geo resolver is now `MFAServiceDeps.Geo`, and `SetGeoResolver` is gone (ARC-012).
+- Row 6, consent: `NewUserConsentService(repo, audit)`.
+  - The new `Grant` method is the self-service grant. It records `consent.record`.
+  - `Record` stays the registration path inside its transaction. It writes no audit row, as before.
+  - `Withdraw(ctx, ConsentWithdrawal)` records `consent.withdraw`. An admin withdrawal names the subject user; a self-service one names no resource. This matches what the handlers wrote.
+- Row 6, trusted devices: `NewUserTrustedDeviceService(repo, audit)`. `DeleteDevice` (self, `device.delete`) and the new `RevokeUserDevice` (admin, `device.admin_revoke`) record their rows. The ownership checks stay in the handlers (ARC-009).
+- Row 6, data erasure: `NewDataErasureService(DataErasureServiceDeps)` records `erasure.request_create`. That includes a repeated request that returns the open request, as the handler did. `RequestErasureInput.UserUUID` names the subject.
+- Row 8: the `h.userConsent`, `h.userTrustedDevice`, `h.dataErasure` and `h.mfa` `SetAuditLogger` calls are gone. Three are left: user, profile and account.
+- **Audit content changes.** Actions, resource types, ids, tenants and actors stay the same. Only the `changes` JSON changes:
+  - A consent grant carries `{"after":{"consent_type":…,"policy_version":…}}`. It used to carry the request DTO under `after`, with the same two keys.
+  - A consent withdrawal carries `{"after":{"consent_type":…}}`. It used to carry `{"withdraw":{"consent_type":…}}`.
+  - An MFA reset carries `{"after":{"method":…}}`. It used to carry `{"method":…}`.
+  - An erasure request carries `{"after":{"target_user_id":…,"reason":…}}`. It used to carry `{"action":"erasure_request_created","target_user_id":…,"reason":…}`. The `action` key only repeated the row's action.
+  - Trusted-device rows are unchanged.
+- Unchanged: a refused or failed consent, device or erasure call writes no detailed row; the route backstop's floor row records it. None of these services has a gRPC surface.
+- shortcut: the row is still written after the write, not inside its transaction. This is the same limit as in the earlier passes.
+- Left:
+  - User, account and profile. They are the `TestHandlersDoNotWriteAudit` allow-list, now 3 entries, with about 40 `logAudit` calls, several of them failure rows.
+  - They are not a mechanical move. `ProfileService.CreateOrUpdateSpecificProfile` serves four actions (self and admin, create and update) and the gRPC handler, so the service cannot tell which action it runs without a new input. The user service methods are shared with `handler_user_grpc.go` in the same way.
+  - Rows 12–17, and making the interceptor a pure backstop.
+
+**Tests:**
+- `TestNewMFAService_RequiresAnAuditRecorder` and `TestMFAService_AdminReset_RecordsAudit` (`internal/mfa/audit_test.go`). They cover reset-all and reset-one-method, success and failure, and check the tenant, actor, subject and payload. They replace the handler-level `TestMFAHandler_AdminReset_WritesAuditRow`.
+- In `internal/user/audit_test.go`:
+  - `TestNewUserServices_RequireAnAuditRecorder`.
+  - `TestUserConsentService_RecordsAudit`: a grant; the registration path writes no row; admin and self withdrawals.
+  - `TestUserTrustedDeviceService_RecordsAudit`: both actions; a failed delete records nothing.
+  - `TestDataErasureService_RecordsAudit`: a new request, a repeated request, a failed create.
+- `tests/arch`: the `TestHandlersDoNotWriteAudit` allow-list is down by 4. The setter-injection allow-list is down by 5: four `SetAuditLogger` entries and `mfaService.SetGeoResolver`.
+- Unit tests pass for mfa, user, app, server, cmd/server and tests/arch.
+- `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean. No integration test builds these services.
+- The route golden is unchanged.
 
 **DB:** none

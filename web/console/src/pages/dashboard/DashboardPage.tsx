@@ -28,6 +28,8 @@ import { useMfaStatus } from "@/hooks/useMfaStatus"
 import { DetailsContainer } from "@/components/container"
 import { RecentActivityCard } from "./components/RecentActivityCard"
 import { useDashboardSummary } from "@/hooks/useDashboard"
+import { useAuthEventCount } from "@/hooks/useAuthEvents"
+import { useCan } from "@/hooks/useAccess"
 
 const fmt = (n: number) => n.toLocaleString()
 
@@ -130,6 +132,10 @@ function MfaStatusBanner({ onSetup }: { onSetup: () => void }) {
 const DashboardPage = () => {
   const navigate = useNavigate()
   const { data: summary, isLoading, isError } = useDashboardSummary()
+  // Lockouts to date, beside the 24h failures (GET /auth-events/count). An
+  // empty type keeps the query off for an admin who cannot read auth events.
+  const canReadAuthEvents = useCan("auth_event:read")
+  const { data: lockouts } = useAuthEventCount(canReadAuthEvents ? "authn_login_lock" : "")
 
   const to = (path: string) => navigate(`${path}`)
   const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
@@ -156,7 +162,11 @@ const DashboardPage = () => {
     {
       label: "Failed sign-ins (24h)",
       value: summary ? fmt(summary.failed_logins_24h) : undefined,
-      detail: summary ? "Watch for brute-force activity" : undefined,
+      detail: summary
+        ? lockouts !== undefined
+          ? `${fmt(lockouts)} account lockout${lockouts === 1 ? "" : "s"} to date`
+          : "Watch for brute-force activity"
+        : undefined,
       icon: ShieldAlert,
     },
   ]

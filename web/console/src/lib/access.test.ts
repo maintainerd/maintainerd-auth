@@ -42,6 +42,13 @@ describe("access table (UIX-009)", () => {
     expect(canAccess("/events", regular(["user:read"]))).toBe(false)
   })
 
+  it("event-route pages follow the event-route permissions (D6)", () => {
+    expect(canAccess("/event-routes/create", regular(["event-route:create"]))).toBe(true)
+    expect(canAccess("/event-routes/create", regular(["event-route:read"]))).toBe(false)
+    expect(canAccess("/event-routes/r1/edit", regular(["event-route:update"]))).toBe(true)
+    expect(canAccess("/event-routes/r1/edit", regular(["webhook-endpoint:update"]))).toBe(false)
+  })
+
   it("paths with no rule stay open", () => {
     expect(canAccess("/dashboard", regular([]))).toBe(true)
     expect(canAccess("/no-such-page", regular([]))).toBe(true)

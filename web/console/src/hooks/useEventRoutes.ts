@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   fetchEventRoutes,
@@ -15,6 +16,7 @@ import type {
 export const eventRouteKeys = {
   all: ['event-routes'] as const,
   list: () => [...eventRouteKeys.all, 'list'] as const,
+  detail: (id: string) => [...eventRouteKeys.all, 'detail', id] as const,
 }
 
 export function useEventRoutes() {
@@ -24,28 +26,49 @@ export function useEventRoutes() {
   })
 }
 
-/** @public Kept until the owner decides on event-route create/edit in the console (HYG-006). */
+/**
+ * The shared listing's data hook. The API returns the tenant's whole route list
+ * (at most one per event type), so search, the status filter, sorting and
+ * paging run here over that one response.
+ */
+export function useEventRoutesList(params: Record<string, unknown>) {
+  const query = useEventRoutes()
+  const data = useMemo(() => {
+    if (!query.data) return undefined
+    const search = String(params.event_type_key ?? '').toLowerCase()
+    const status = String(params.status ?? '')
+    const sortBy = (params.sort_by as keyof EventRoute | undefined) ?? 'created_at'
+    const dir = params.sort_order === 'desc' ? -1 : 1
+    const page = Number(params.page ?? 1)
+    const limit = Number(params.limit ?? 10)
+    const rows = query.data
+      .filter((r) => !search || r.event_type_key.toLowerCase().includes(search))
+      .filter((r) => !status || (status === 'enabled') === r.enabled)
+      .sort((a, b) => String(a[sortBy]).localeCompare(String(b[sortBy])) * dir)
+    return { rows: rows.slice((page - 1) * limit, page * limit), total: rows.length }
+  }, [query.data, params])
+  return { data, isLoading: query.isLoading, error: query.error }
+}
+
 export function useEventRoute(routeId: string | undefined) {
   return useQuery({
-    queryKey: ['event-routes', routeId],
+    queryKey: eventRouteKeys.detail(routeId ?? ''),
     queryFn: () => fetchEventRouteById(routeId!),
     enabled: !!routeId,
   })
 }
 
-/** @public Kept until the owner decides on event-route create/edit in the console (HYG-006). */
 export function useCreateEventRoute() {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (data: CreateEventRouteRequest) => createEventRoute(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: eventRouteKeys.list() })
+      queryClient.invalidateQueries({ queryKey: eventRouteKeys.all })
     },
   })
 }
 
-/** @public Kept until the owner decides on event-route create/edit in the console (HYG-006). */
 export function useUpdateEventRoute() {
   const queryClient = useQueryClient()
 
@@ -53,54 +76,18 @@ export function useUpdateEventRoute() {
     mutationFn: ({ uuid, data }: { uuid: string; data: UpdateEventRouteRequest }) =>
       updateEventRoute(uuid, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: eventRouteKeys.list() })
+      queryClient.invalidateQueries({ queryKey: eventRouteKeys.all })
     },
   })
 }
 
-/** @public Kept until the owner decides on event-route create/edit in the console (HYG-006). */
 export function useDeleteEventRoute() {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (uuid: string) => deleteEventRoute(uuid),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: eventRouteKeys.list() })
-    },
-  })
-}
-
-/**
- * Toggle an event route on/off for the current tenant + channel.
- * Creates a new route when none exists, enables/disables an existing one.
- */
-export function useToggleEventRoute() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({
-      eventTypeUuid,
-      enabled,
-    }: {
-      eventTypeUuid: string
-      enabled: boolean
-    }) => {
-      const routes = queryClient.getQueryData<EventRoute[]>(eventRouteKeys.list()) ?? []
-      const existing = routes.find((r) => r.event_type_id === eventTypeUuid)
-
-      if (enabled) {
-        if (existing) {
-          return updateEventRoute(existing.uuid, { enabled: true })
-        }
-        return createEventRoute({ event_type_id: eventTypeUuid })
-      }
-      if (existing) {
-        return updateEventRoute(existing.uuid, { enabled: false })
-      }
-      return existing
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: eventRouteKeys.list() })
+      queryClient.invalidateQueries({ queryKey: eventRouteKeys.all })
     },
   })
 }

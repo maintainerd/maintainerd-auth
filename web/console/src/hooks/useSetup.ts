@@ -130,29 +130,3 @@ export function useSetupAdmin() {
 
   return { isLoading, createAdminAccount }
 }
-
-/** @public Kept until the owner decides on it (HYG-006). */
-export function useCompleteSetup() {
-  const { showError, showSuccess } = useToast()
-  const [isLoading, setIsLoading] = useState(false)
-
-  const finalizeSetup = useCallback(async () => {
-    setIsLoading(true)
-    try {
-      await completeSetup()
-      showSuccess('Setup completed successfully!')
-      return { success: true }
-    } catch (error: unknown) {
-      if (error instanceof Error) {
-        showError(error, 'Failed to complete setup')
-        return { success: false, message: error.message }
-      }
-      showError('Unknown error', 'Failed to complete setup')
-      return { success: false, message: 'Unknown error' }
-    } finally {
-      setIsLoading(false)
-    }
-  }, [showError, showSuccess])
-
-  return { isLoading, finalizeSetup }
-}

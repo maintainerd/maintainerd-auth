@@ -63,7 +63,7 @@ func TestExchangeWorkloadToken_LookAlikeDiscovery(t *testing.T) {
 	require.NoError(t, err)
 	minted := 0
 	minter := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) { minted++; return "minted", nil }}
-	svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, allowAudience{}, nil, minter)
+	svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: allowAudience{}, Minter: minter})
 
 	tok := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, jwtlib.MapClaims{
 		"iss": srv.URL, "aud": aud, "sub": "repo:my-org/my-repo:ref:refs/heads/main",

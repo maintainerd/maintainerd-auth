@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
@@ -19,51 +18,12 @@ import (
 // WorkloadIdentityFederationHandler handles HTTP requests for workload identity
 // federation management on the internal port (8080).
 type WorkloadIdentityFederationHandler struct {
-	service     WorkloadIdentityFederationService
-	auditLogger auditlog.ManagementAuditLogger
+	service WorkloadIdentityFederationService
 }
 
 // NewWorkloadIdentityFederationHandler creates a new handler.
 func NewWorkloadIdentityFederationHandler(service WorkloadIdentityFederationService) *WorkloadIdentityFederationHandler {
 	return &WorkloadIdentityFederationHandler{service: service}
-}
-
-// SetAuditLogger installs the management audit logger. Call once at startup.
-//
-// This is the "let an external workload in with no credential" table, so GRANTING a
-// federation is at least as audit-worthy as using one. Per-exchange records already
-// existed; the CRUD that creates the trust left no trace at all.
-func (h *WorkloadIdentityFederationHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) {
-	h.auditLogger = l
-}
-
-func (h *WorkloadIdentityFederationHandler) logAudit(
-	r *http.Request,
-	tenantID int64,
-	actorUserID *int64,
-	action, resourceID string,
-	resourceUUID *uuid.UUID,
-	changes, outcome string,
-) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, "workload_identity_federation", resourceID, resourceUUID, changes, outcome)
-}
-
-// auditChanges renders the security-relevant fields of a federation for the audit
-// trail: the trust boundary (issuer / audience / subject pattern) and what it grants
-// (scopes, mapped claims) are exactly what a reviewer needs after the fact.
-func auditChanges(d *WorkloadIdentityFederationServiceDataResult) string {
-	payload, _ := json.Marshal(map[string]any{
-		"name":              d.Name,
-		"issuer_url":        d.IssuerURL,
-		"audience":          d.Audience,
-		"subject_claim":     d.SubjectClaim,
-		"subject_pattern":   d.SubjectPattern,
-		"allowed_scopes":    d.AllowedScopes,
-		"attribute_mapping": d.AttributeMapping,
-		"is_active":         d.IsActive,
-		"client_id":         d.ClientUUID.String(),
-	})
-	return string(payload)
 }
 
 // GetAll lists workload identity federations for the tenant.
@@ -200,14 +160,9 @@ func (h *WorkloadIdentityFederationHandler) Create(w http.ResponseWriter, r *htt
 		ActorUserID:      actorUserID(auth),
 	})
 	if err != nil {
-		h.logAudit(r, tenant.TenantID, actorUserID(auth), "create", req.Name, nil, "", "failure")
 		resp.HandleServiceError(w, r, "Failed to create workload identity federation", err)
 		return
 	}
-
-	h.logAudit(r, tenant.TenantID, actorUserID(auth), "create",
-		result.WorkloadIdentityFederationUUID.String(), &result.WorkloadIdentityFederationUUID,
-		auditChanges(result), "success")
 
 	resp.Created(w, toResponseDTO(*result), "Workload identity federation created successfully")
 }
@@ -258,14 +213,9 @@ func (h *WorkloadIdentityFederationHandler) Update(w http.ResponseWriter, r *htt
 		ActorUserID:      actorUserID(auth),
 	})
 	if err != nil {
-		h.logAudit(r, tenant.TenantID, actorUserID(auth), "update",
-			federationUUID.String(), &federationUUID, "", "failure")
 		resp.HandleServiceError(w, r, "Failed to update workload identity federation", err)
 		return
 	}
-
-	h.logAudit(r, tenant.TenantID, actorUserID(auth), "update",
-		federationUUID.String(), &federationUUID, auditChanges(result), "success")
 
 	resp.Success(w, toResponseDTO(*result), "Workload identity federation updated successfully")
 }
@@ -294,14 +244,9 @@ func (h *WorkloadIdentityFederationHandler) Delete(w http.ResponseWriter, r *htt
 
 	result, err := h.service.Delete(r.Context(), tenant.TenantID, federationUUID)
 	if err != nil {
-		h.logAudit(r, tenant.TenantID, actorUserID(auth), "delete",
-			federationUUID.String(), &federationUUID, "", "failure")
 		resp.HandleServiceError(w, r, "Failed to delete workload identity federation", err)
 		return
 	}
-
-	h.logAudit(r, tenant.TenantID, actorUserID(auth), "delete",
-		federationUUID.String(), &federationUUID, auditChanges(result), "success")
 
 	resp.Success(w, toResponseDTO(*result), "Workload identity federation deleted successfully")
 }

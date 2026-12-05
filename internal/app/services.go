@@ -328,6 +328,26 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 
+	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
+	auditRecorder, err := auditlog.NewRecorder(auditLogger)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	wifService, err := federation.NewWorkloadIdentityFederationService(federation.WorkloadIdentityFederationDeps{
+		DB:              db,
+		Repo:            r.wifRepo,
+		ExchangeAuditor: newFederationExchangeAuditor(r.tokenExchangeRepo),
+		Audiences:       federationAudienceVerifier{db: db},
+		Perms:           newClientPermissionResolver(db),
+		// The tenant session policy bounds workload-token lifetime (IAM-018).
+		Lifetime: federationAccessTokenLifetime{repo: r.securitySettingRepo},
+		Minter:   tokenMinter,
+		Audit:    auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+
 	s := &svcs{
 		// Let CORS honour the `cors_origin_uri` entries operators register against
 		// their OAuth clients. Without this a third-party SPA on its own domain
@@ -449,13 +469,13 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		webhookSubscriptionHandler:   webhookSubscriptionHandler,
 		webhookReplayHandler:         webhookReplayHandler,
 		ipRestrictionRuleRepo:        r.ipRestrictionRuleRepo,
-		auditLogger:                  auditlog.NewManagementAuditLogger(r.auditLogRepo),
+		auditLogger:                  auditLogger,
 		// db is what makes Rotate work: without it the service is JWKS-serving only
 		// and the operator-triggered rotation endpoint returns "no database handle".
 		keyRotationService:     oauth.NewKeyRotationService(r.signingKeyRepo, db),
 		tokenRevocationService: tokenRevocationSvc,
 		tokenRevocationRepo:    r.tokenRevocationRepo,
-		wifService:             federation.NewWorkloadIdentityFederationService(db, r.wifRepo, newFederationExchangeAuditor(r.tokenExchangeRepo), federationAudienceVerifier{db: db}, newClientPermissionResolver(db), tokenMinter),
+		wifService:             wifService,
 		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
 		dataErasureService: user.NewDataErasureService(r.dataErasureRequestRepo, userSvc, db, authEventSvc),
 		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db)),
@@ -486,8 +506,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Actor permissions for the "cannot grant what you do not hold" check on
 	// service→policy attachment and attached-policy edits (IAM-002).
 	iam.SetServiceUserRepository(s.serviceService, iamUserRepo)
-	// The tenant session policy bounds workload-token lifetime (IAM-018).
-	federation.SetAccessTokenLifetime(s.wifService, federationAccessTokenLifetime{repo: r.securitySettingRepo})
 	iam.SetPolicyUserRepository(s.policyService, iamUserRepo)
 	// Role→policy attachment (IAM-008): attach/detach and the containment check.
 	iam.SetPolicyRoleAttachments(s.policyService, r.rolePolicyRepo)

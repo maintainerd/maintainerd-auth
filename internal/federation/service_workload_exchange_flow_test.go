@@ -101,7 +101,7 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 			sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
 				AddRow(11, uuid.New(), clientTenant, "ci", "ci-client", "active"))
 
-		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, audiences, nil, minter)
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: audiences, Minter: minter})
 		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: subjectToken})
 		if oerr != nil {
 			return res, oerr.Code + ": " + oerr.Description
@@ -198,7 +198,7 @@ func TestExchangeWorkloadToken_ClientIDSelectsTheTenant(t *testing.T) {
 				sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
 					AddRow(11, uuid.New(), 1, "ci", "victim-ci", "active"))
 		}
-		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: feds}, nil, allowAudience{}, nil, minter)
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: feds}, Audiences: allowAudience{}, Minter: minter})
 		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{ClientID: clientID, SubjectToken: subjectToken})
 		if oerr != nil {
 			return res, oerr.Description

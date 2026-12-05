@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"testing"
 
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/stretchr/testify/require"
@@ -40,4 +41,33 @@ func (m *mockAccessTokenMinter) MintAccessToken(ctx context.Context, req jwt.Acc
 		return m.mintFn(ctx, req)
 	}
 	return jwt.Minter{}.MintAccessToken(ctx, req)
+}
+
+// captureAuditLogger keeps every audit row the service writes.
+type captureAuditLogger struct{ entries []auditlog.LogEntry }
+
+func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
+	c.entries = append(c.entries, e)
+	return nil
+}
+
+// testRecorder is the required audit recorder, capturing into the returned logger.
+func testRecorder(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
+	t.Helper()
+	logger := &captureAuditLogger{}
+	rec, err := auditlog.NewRecorder(logger)
+	require.NoError(t, err)
+	return rec, logger
+}
+
+// newTestWIFService builds the service through its constructor with a
+// throwaway audit recorder.
+func newTestWIFService(t *testing.T, d WorkloadIdentityFederationDeps) WorkloadIdentityFederationService {
+	t.Helper()
+	if d.Audit == nil {
+		d.Audit, _ = testRecorder(t)
+	}
+	svc, err := NewWorkloadIdentityFederationService(d)
+	require.NoError(t, err)
+	return svc
 }

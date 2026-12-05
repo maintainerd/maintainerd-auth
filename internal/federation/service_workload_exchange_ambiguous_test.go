@@ -42,7 +42,7 @@ func TestExchangeWorkloadToken_AmbiguousAcrossTenants(t *testing.T) {
 		fed(1, 1, 11, "repo:my-org/*"),
 		fed(2, 2, 22, "repo:my-org/my-repo:*"),
 	}}
-	svc := NewWorkloadIdentityFederationService(db, repo, nil, allowAudience{}, nil, minter)
+	svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: repo, Audiences: allowAudience{}, Minter: minter})
 
 	token := sign(jwtlib.MapClaims{
 		"iss": issuer, "aud": aud, "sub": "repo:my-org/my-repo:ref:refs/heads/main",

@@ -66,7 +66,7 @@ func TestExchangeWorkloadToken_Refusals(t *testing.T) {
 			minted++
 			return "minted", nil
 		}}
-		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, allowAudience{}, nil, minter)
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: allowAudience{}, Minter: minter})
 		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: token, Scope: scope})
 		require.NotNil(t, oerr, "expected a refusal")
 		assert.Nil(t, res)

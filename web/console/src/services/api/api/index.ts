@@ -3,7 +3,8 @@
  * Handles API-related API calls
  */
 
-import { get, post, put, deleteRequest } from '../client'
+import { put } from '../client'
+import { createResourceApi } from '../_lib/resource'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
 import type {
@@ -14,67 +15,23 @@ import type {
   UpdateApiRequest,
   UpdateApiStatusRequest
 } from './types'
-import { unwrap, assertSuccess } from '../_lib/unwrap'
+import { unwrap } from '../_lib/unwrap'
 
-/**
- * Fetch APIs with optional filters and pagination
- */
-export async function fetchApis(params?: ApiQueryParams): Promise<ApiListResponse> {
-  const queryParams = new URLSearchParams()
+const apiResource = createResourceApi<Api, CreateApiRequest, UpdateApiRequest, ApiListResponse>(API_ENDPOINTS.API, {
+  list: 'components.services.failed.fetchAPIs',
+  getById: 'components.services.failed.fetchAPI',
+  create: 'components.services.failed.createAPI',
+  update: 'components.services.failed.updateAPI',
+  remove: 'components.services.failed.deleteAPI',
+})
 
-  if (params) {
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        queryParams.append(key, String(value))
-      }
-    })
-  }
-
-  const endpoint = `${API_ENDPOINTS.API}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
-  const response = await get<ApiResponse<ApiListResponse>>(endpoint)
-
-  return unwrap(response, 'components.services.failed.fetchAPIs')
-}
-
-/**
- * Fetch a single API by ID
- */
-export async function fetchApiById(apiId: string): Promise<Api> {
-  const endpoint = `${API_ENDPOINTS.API}/${apiId}`
-  const response = await get<ApiResponse<Api>>(endpoint)
-
-  return unwrap(response, 'components.services.failed.fetchAPI')
-}
-
-/**
- * Create a new API
- */
-export async function createApi(data: CreateApiRequest): Promise<Api> {
-  const endpoint = API_ENDPOINTS.API
-  const response = await post<ApiResponse<Api>>(endpoint, data)
-
-  return unwrap(response, 'components.services.failed.createAPI')
-}
-
-/**
- * Update an existing API
- */
-export async function updateApi(apiId: string, data: UpdateApiRequest): Promise<Api> {
-  const endpoint = `${API_ENDPOINTS.API}/${apiId}`
-  const response = await put<ApiResponse<Api>>(endpoint, data)
-
-  return unwrap(response, 'components.services.failed.updateAPI')
-}
-
-/**
- * Delete an API
- */
-export async function deleteApi(apiId: string): Promise<void> {
-  const endpoint = `${API_ENDPOINTS.API}/${apiId}`
-  const response = await deleteRequest<ApiResponse<void>>(endpoint)
-
-  assertSuccess(response, 'components.services.failed.deleteAPI')
-}
+export const fetchApis = (params?: ApiQueryParams): Promise<ApiListResponse> =>
+  apiResource.list(params as Record<string, unknown> | undefined)
+export const fetchApiById = (apiId: string): Promise<Api> => apiResource.getById(apiId)
+export const createApi = (data: CreateApiRequest): Promise<Api> => apiResource.create(data)
+export const updateApi = (apiId: string, data: UpdateApiRequest): Promise<Api> =>
+  apiResource.update(apiId, data)
+export const deleteApi = (apiId: string): Promise<void> => apiResource.remove(apiId)
 
 /**
  * Update API status

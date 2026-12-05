@@ -3,9 +3,9 @@ import { LogIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import LoginLayout from '@/components/layout/LoginLayout'
+import { useConsoleSignIn } from '@/hooks/useConsoleSignIn'
 import { useTenant } from '@/hooks/useTenant'
 import { useToast } from '@/hooks/useToast'
-import { startConsoleOAuthLogin } from '@/services/api/oauth'
 
 /**
  * Public login page for the console.
@@ -20,23 +20,19 @@ import { startConsoleOAuthLogin } from '@/services/api/oauth'
  * one.
  */
 const LoginPage = () => {
-  const { currentTenant, consoleClient, identityUrl } = useTenant()
+  const { currentTenant } = useTenant()
+  const signIn = useConsoleSignIn()
   const { showError } = useToast()
   const { t } = useTranslation()
   const [redirecting, setRedirecting] = useState(false)
 
-  const tenantIdentifier = currentTenant?.name
   const companyName = currentTenant?.branding?.company_name || 'Maintainerd'
 
   const handleLogin = async () => {
-    if (!tenantIdentifier) return
+    if (!signIn.canStart) return
     setRedirecting(true)
     try {
-      await startConsoleOAuthLogin({
-        tenantId: tenantIdentifier,
-        clientId: consoleClient?.client_id,
-        identityUrl: identityUrl ?? undefined,
-      })
+      await signIn.start()
     } catch (error) {
       console.error('[console-oauth] sign-in failed to start', error)
       showError(t('status.login.startFailed'))
@@ -56,7 +52,7 @@ const LoginPage = () => {
         <Button
           className="w-full"
           onClick={handleLogin}
-          disabled={redirecting || !tenantIdentifier}
+          disabled={redirecting || !signIn.canStart}
         >
           <LogIn className="mr-2 size-4" />
           {redirecting ? t('status.common.redirecting') : t('status.common.signIn')}

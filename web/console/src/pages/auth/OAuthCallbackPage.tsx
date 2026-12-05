@@ -8,8 +8,8 @@ import { StatusMessage } from '@/components/feedback/StatusMessage'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useAuth } from '@/hooks/useAuth'
+import { useConsoleSignIn } from '@/hooks/useConsoleSignIn'
 import { useTenant } from '@/hooks/useTenant'
-import { exchangeAuthorizationCode, startConsoleOAuthLogin } from '@/services/api/oauth'
 import { consumePendingOAuthFlow, discardPendingOAuthFlow, safeReturnTo } from '@/utils/oauthFlow'
 import { resolvePostAuthRoute } from '@/utils/postAuthRoute'
 
@@ -36,7 +36,8 @@ const OAuthCallbackPage = () => {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const { refreshAccount } = useAuth()
-  const { currentTenant, consoleClient, identityUrl } = useTenant()
+  const { currentTenant } = useTenant()
+  const { canStart, start, exchangeCode } = useConsoleSignIn()
   const [failure, setFailure] = useState<CallbackFailure | null>(null)
   const [retrying, setRetrying] = useState(false)
   // The exchange is single-use: consumePendingOAuthFlow removes the stashed
@@ -76,7 +77,7 @@ const OAuthCallbackPage = () => {
         return
       }
 
-      await exchangeAuthorizationCode({
+      await exchangeCode({
         clientId: flow.clientId,
         code,
         redirectUri: flow.redirectUri,
@@ -95,24 +96,20 @@ const OAuthCallbackPage = () => {
         detail: error instanceof Error ? error.message : undefined,
       })
     })
-  }, [navigate, refreshAccount, searchParams, t])
+  }, [exchangeCode, navigate, refreshAccount, searchParams, t])
 
   if (!failure) {
     return <AppLoadingScreen message={t('status.oauthCallback.completing')} />
   }
 
   const retry = async () => {
-    if (!currentTenant?.name) {
+    if (!canStart) {
       navigate('/login', { replace: true })
       return
     }
     setRetrying(true)
     try {
-      await startConsoleOAuthLogin({
-        tenantId: currentTenant.name,
-        clientId: consoleClient?.client_id,
-        identityUrl: identityUrl ?? undefined,
-      })
+      await start()
     } catch {
       setRetrying(false)
       navigate('/login', { replace: true })

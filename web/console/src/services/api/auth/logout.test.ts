@@ -2,11 +2,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 const post = vi.fn()
 const ensureCsrfToken = vi.fn()
-vi.mock('../client', () => ({ post: (...a: unknown[]) => post(...a), get: vi.fn(), ensureCsrfToken: () => ensureCsrfToken() }))
+vi.mock('../client', () => ({
+  protocolClient: { post: (...a: unknown[]) => post(...a) },
+  get: vi.fn(),
+  ensureCsrfToken: () => ensureCsrfToken(),
+}))
 
 import { logout, LOGOUT_INCOMPLETE_KEY } from './index'
 import { storeOAuthSession, getStoredOAuthSession } from '../oauth-session'
-import { API_CONFIG } from '../config'
 
 describe('logout (UIX-001)', () => {
   const replace = vi.fn()
@@ -21,12 +24,12 @@ describe('logout (UIX-001)', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('posts the public /logout with a CSRF cookie in place, then ends the SSO session', async () => {
+  it('posts /logout on the public plane with a CSRF cookie in place, then ends the SSO session', async () => {
     post.mockResolvedValue({ success: true })
     await logout('https://acme.identity.test/')
 
     expect(ensureCsrfToken).toHaveBeenCalledBefore(post)
-    expect(post).toHaveBeenCalledWith('/logout', {}, { baseURL: API_CONFIG.PUBLIC_BASE_URL })
+    expect(post).toHaveBeenCalledWith('/logout', {})
     expect(getStoredOAuthSession()).toBeNull()
     const url = new URL(replace.mock.calls[0][0])
     expect(url.origin + url.pathname).toBe('https://acme.identity.test/oauth/end_session')

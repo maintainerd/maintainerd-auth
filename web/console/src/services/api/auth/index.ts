@@ -3,7 +3,7 @@
  * Handles authentication API calls and storage operations
  */
 
-import { post, get, ensureCsrfToken } from '../client'
+import { get, ensureCsrfToken, protocolClient } from '../client'
 import { API_CONFIG, API_ENDPOINTS } from '../config'
 import { clearOAuthSession, getStoredOAuthSession } from '../oauth-session'
 import { errorKind } from '../errors'
@@ -37,7 +37,7 @@ export async function logout(identityUrl?: string | null): Promise<void> {
   const session = getStoredOAuthSession()
   try {
     await ensureCsrfToken()
-    await post(API_ENDPOINTS.AUTH.LOGOUT, {}, { baseURL: API_CONFIG.PUBLIC_BASE_URL })
+    await protocolClient.post(API_ENDPOINTS.AUTH.LOGOUT, {})
     window.sessionStorage.removeItem(LOGOUT_INCOMPLETE_KEY)
   } catch {
     window.sessionStorage.setItem(LOGOUT_INCOMPLETE_KEY, '1')

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { getRequestId } from '@/utils/oauthRedirect'
 import { ACCOUNT_ROUTE, resumeOAuthContinuation } from '@/utils/oauthContinuation'
@@ -15,6 +16,7 @@ import { ACCOUNT_ROUTE, resumeOAuthContinuation } from '@/utils/oauthContinuatio
  * redirect; the account area has its own navigation.
  */
 export default function LoginSuccessPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const redirectedRef = useRef(false)
@@ -29,5 +31,5 @@ export default function LoginSuccessPage() {
     })()
   }, [navigate, requestId])
 
-  return <AppLoadingScreen message="Signing in" />
+  return <AppLoadingScreen message={t('login.success.signingIn')} />
 }

@@ -1,0 +1,289 @@
+{
+  "data": {
+    "title": "Data & Privacy",
+    "export": {
+      "title": "Export your data",
+      "description": "Download a copy of your account data.",
+      "download": "Download your export",
+      "preparing": "Your export is being prepared. You will receive an email when it is ready.",
+      "rowTitle": "Personal data export",
+      "rowDescription": "Download a copy of your profile, sessions, and activity.",
+      "requesting": "Requesting…",
+      "request": "Request export",
+      "error": "Could not request data export"
+    },
+    "delete": {
+      "title": "Delete account",
+      "description": "Irreversible actions for your account.",
+      "rowDescription": "Disable your account now and erase it with all associated data.",
+      "action": "Delete my account"
+    },
+    "consents": {
+      "title": "Privacy consents",
+      "description": "What you agreed to, and when.",
+      "loading": "Loading consents…",
+      "empty": "You have not given any consents.",
+      "withdraw": "Withdraw",
+      "withdrawn": "Consent withdrawn",
+      "withdrawError": "Could not withdraw consent",
+      "status": "{accepted, select, true {Given} other {Withdrawn}} {date}",
+      "statusWithVersion": "{accepted, select, true {Given} other {Withdrawn}} {date} · version {version}",
+      "types": {
+        "termsOfService": "Terms of service",
+        "privacyPolicy": "Privacy policy",
+        "dataProcessing": "Data processing"
+      }
+    }
+  },
+  "delete": {
+    "back": "Back to data & privacy",
+    "description": "Disable your account now and erase it with all its personal data.",
+    "warning": {
+      "title": "Before you continue",
+      "signedOut": "You are signed out everywhere and cannot sign in again.",
+      "erasedAfter": "Your account and personal data are erased {days, plural, one {after # day} other {after # days}}. Until then you can cancel with the link we email you.",
+      "erasedNow": "Your account and personal data are erased immediately. This cannot be undone.",
+      "appsLoseAccess": "Apps you signed in to lose access, and you will be asked to consent again if you cancel."
+    },
+    "reauth": {
+      "message": "For your security, sign in again, then come back here to delete your account.",
+      "action": "Sign in again"
+    },
+    "currentPassword": "Current password",
+    "currentPasswordHint": "Leave it blank if you sign in without a password.",
+    "passwordIncorrect": "Current password is incorrect.",
+    "confirm": "Are you sure? Your account will be disabled now and erased {days, plural, =0 {immediately} one {after # day} other {after # days}}.",
+    "deleting": "Deleting…",
+    "confirmAction": "Yes, delete my account",
+    "error": "Could not delete your account"
+  },
+  "devices": {
+    "title": "Trusted Devices",
+    "cardTitle": "Devices that skip MFA",
+    "cardDescription": "Devices are added when you choose to trust them during MFA.",
+    "loading": "Loading devices…",
+    "empty": "No trusted devices",
+    "thisDevice": "This device",
+    "revoke": "Revoke",
+    "confirmRevoke": "Confirm revoke",
+    "revoked": "Device trust revoked",
+    "revokeError": "Could not revoke device",
+    "lastUsed": "Last used {date}",
+    "trusted": "Trusted {date}",
+    "expires": "Expires {date}"
+  },
+  "profiles": {
+    "title": "Profile",
+    "unnamed": "Unnamed profile",
+    "notSet": "Not set",
+    "openMenu": "Open menu",
+    "edit": "Edit",
+    "setDefault": "Set as default",
+    "setDefaultSuccess": "Default profile updated",
+    "setDefaultError": "Could not set default profile",
+    "defaultBadge": "Default",
+    "default": {
+      "title": "Default profile",
+      "description": "The profile used first across identity flows.",
+      "yourDefault": "Your default profile",
+      "yours": "Your profile"
+    },
+    "fields": {
+      "displayName": "Display name",
+      "firstName": "First name",
+      "middleName": "Middle name",
+      "lastName": "Last name",
+      "email": "Email",
+      "gender": "Gender",
+      "birthdate": "Date of birth",
+      "timezone": "Timezone",
+      "language": "Language",
+      "added": "Added",
+      "avatarUrl": "Avatar URL"
+    },
+    "list": {
+      "title": "Profiles",
+      "description": "Manage the profiles available to your account.",
+      "add": "Add profile",
+      "loading": "Loading profiles…",
+      "empty": "No profiles yet",
+      "added": "Added {date}"
+    },
+    "delete": {
+      "title": "Delete profile",
+      "description": "\"{name}\" will be permanently removed. This can't be undone.",
+      "action": "Delete",
+      "deleting": "Deleting…",
+      "success": "Profile deleted",
+      "error": "Could not delete profile"
+    },
+    "form": {
+      "back": "Back to profiles",
+      "notFound": "Profile not found.",
+      "newTitle": "New profile",
+      "editTitle": "Edit profile",
+      "description": "Keep your display details consistent across the identity experience.",
+      "birthdate": "Birthdate",
+      "genderPlaceholder": "Select gender",
+      "firstNameRequired": "First name is required.",
+      "maxLength": "{label} must be at most {max} characters.",
+      "cannotClear": "{label} can't be removed here yet. Enter a value, or restore the previous one.",
+      "invalidUrl": "Enter a full URL, starting with https://",
+      "saveChanges": "Save changes",
+      "create": "Create profile",
+      "created": "Profile created",
+      "updated": "Profile updated",
+      "createError": "Could not create profile",
+      "updateError": "Could not update profile",
+      "avatarError": "Profile saved, but the avatar could not be updated"
+    },
+    "avatar": {
+      "modeUrl": "Use a link",
+      "modeUpload": "Upload",
+      "busy": "…",
+      "preparing": "Preparing…",
+      "choose": "Choose image",
+      "change": "Change image",
+      "hint": "PNG, JPEG, WebP or GIF. Large images are resized automatically.",
+      "pendingFile": "{name} · {size}",
+      "unsupportedType": "Use a PNG, JPEG, WebP or GIF image.",
+      "tooLarge": "That image is too large to compress under 2 MB. Try a smaller one.",
+      "unreadable": "That image could not be read.",
+      "size": {
+        "bytes": "{size} B",
+        "kilobytes": "{size} KB",
+        "megabytes": "{size} MB"
+      }
+    }
+  },
+  "security": {
+    "title": "Security",
+    "back": "Back to security",
+    "currentPassword": "Current password",
+    "currentPasswordRequired": "Current password is required.",
+    "passwordIncorrect": "Current password is incorrect.",
+    "hub": {
+      "title": "Sign-in details",
+      "description": "Manage the identifiers and password used to access your account.",
+      "change": "Change",
+      "email": {
+        "title": "Email address",
+        "description": "Change the email address you use for sign-in."
+      },
+      "username": {
+        "title": "Username",
+        "description": "Update the username attached to your account."
+      },
+      "password": {
+        "title": "Password",
+        "description": "Change your password without leaving your account."
+      }
+    },
+    "username": {
+      "title": "Change username",
+      "description": "Update the username attached to your account. You will use it to sign in.",
+      "newUsername": "New username",
+      "required": "Username is required.",
+      "minLength": "Username must be at least {min} characters.",
+      "maxLength": "Username must be at most {max} characters.",
+      "taken": "That username is already taken.",
+      "success": "Username updated",
+      "error": "Could not update username"
+    },
+    "email": {
+      "title": "Change email address",
+      "description": "We will email a verification code to the new address. The change takes effect once you enter it.",
+      "submit": "Send verification code",
+      "pending": "Sending…",
+      "newEmail": "New email address",
+      "newEmailPlaceholder": "you@example.com",
+      "required": "Email is required.",
+      "invalid": "Enter a valid email address.",
+      "inUse": "That email address is already in use.",
+      "stepUpRequired": "Verify your identity with a second factor, then try again.",
+      "error": "Could not initiate email change",
+      "success": "Email address updated",
+      "code": {
+        "title": "Confirm your new email",
+        "description": "Enter the 6-digit code we sent to {email}. Your current address stays active until you confirm.",
+        "submit": "Confirm email",
+        "pending": "Confirming…",
+        "label": "Verification code",
+        "required": "Enter the code from your email.",
+        "pattern": "The code is 6 digits.",
+        "invalid": "That code is incorrect or has expired.",
+        "error": "Could not confirm the new email address",
+        "useDifferent": "Use a different email address"
+      }
+    },
+    "password": {
+      "title": "Change password",
+      "description": "Enter your current password, then choose a new one. Your other sessions may be signed out.",
+      "pending": "Changing…",
+      "newPassword": "New password",
+      "newPasswordRequired": "New password is required.",
+      "confirmPassword": "Confirm new password",
+      "confirmPasswordRequired": "Please confirm your new password.",
+      "mismatch": "Passwords do not match.",
+      "sameAsCurrent": "Choose a password different from your current one.",
+      "success": "Password changed successfully.",
+      "successReauth": "Password changed. Please sign in again.",
+      "successOthersRevoked": "Password changed. Your other sessions were signed out.",
+      "error": "Could not change password",
+      "reset": {
+        "forgot": "Forgot your current password?",
+        "send": "Send password reset link",
+        "sending": "Sending…",
+        "sent": "Check your email for a password reset link.",
+        "error": "Could not send password reset."
+      }
+    }
+  },
+  "sessions": {
+    "title": "Sessions",
+    "cardTitle": "Active sign-ins",
+    "cardDescription": "Devices and browsers currently signed in to your account.",
+    "loading": "Loading sessions…",
+    "empty": "No active sessions found.",
+    "device": {
+      "unknownDevice": "Unknown device",
+      "unknownOs": "Unknown OS",
+      "browserOnOs": "{browser} on {os}"
+    },
+    "unknownIp": "Unknown IP",
+    "signedIn": "Signed in {date}",
+    "lastActive": "Last active {date}",
+    "revoke": "Revoke",
+    "confirmRevoke": "Confirm revoke",
+    "revoked": "Session revoked",
+    "revokeError": "Could not revoke session",
+    "signingOut": "Signing out…",
+    "revokeOthers": {
+      "action": "Sign out other devices",
+      "success": "Signed out on your other devices",
+      "error": "Could not sign out your other devices"
+    },
+    "revokeAll": {
+      "action": "Sign out everywhere",
+      "success": "Signed out on every device",
+      "error": "Could not sign out everywhere",
+      "confirmTitle": "Sign out everywhere?",
+      "confirmDescription": "This ends every session on your account — including this one, on this device. Apps you have connected will also need you to sign in again. You will be returned to the sign-in page."
+    }
+  },
+  "settings": {
+    "title": "Preferences",
+    "loading": "Loading preferences…",
+    "saved": "Preferences saved",
+    "saveError": "Could not save preferences",
+    "save": "Save preferences",
+    "localization": {
+      "title": "Localization",
+      "description": "Your timezone and language preferences.",
+      "timezone": "Timezone",
+      "timezonePlaceholder": "Select timezone",
+      "language": "Language",
+      "languagePlaceholder": "Select language"
+    }
+  }
+}

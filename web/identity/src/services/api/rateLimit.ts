@@ -16,6 +16,8 @@
  * 429.
  */
 
+import i18n from '@/i18n'
+
 const THROTTLE_WORDING = /\btoo many\b.*\b(attempts?|requests?)\b/i
 
 function statusOf(err: unknown): number | undefined {
@@ -48,8 +50,7 @@ export function isRateLimitError(err: unknown): boolean {
 export function rateLimitMessage(err: unknown): string {
   const retryAfter = (err as { retryAfter?: number } | null)?.retryAfter
   if (typeof retryAfter === 'number' && retryAfter > 0) {
-    const unit = retryAfter === 1 ? 'second' : 'seconds'
-    return `Too many attempts. Wait ${retryAfter} ${unit} and try again.`
+    return i18n.t('errors.api.tooManyAttemptsRetry', { seconds: retryAfter })
   }
-  return 'Too many attempts. Wait a short while and try again — nothing was changed.'
+  return i18n.t('components.rateLimit.nothingChanged')
 }

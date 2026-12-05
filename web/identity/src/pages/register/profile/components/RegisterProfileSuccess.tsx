@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { CheckCircle, ArrowRight } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
@@ -9,6 +10,7 @@ import { finishAuthStep } from "@/utils/oauthContinuation"
 
 const RegisterProfileSuccess = () => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const { account } = useAuth()
   const { currentTenant } = useTenant()
@@ -40,19 +42,19 @@ const RegisterProfileSuccess = () => {
         <div className="flex size-16 items-center justify-center rounded-full bg-success-subtle">
           <CheckCircle className="size-8 text-success-text" />
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight">All set!</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.profile-success.title')}</h1>
         <p className="text-sm text-muted-foreground max-w-xs">
-          Your profile has been created. You can now access the app.
+          {t('loginPages.profile-success.subtitle')}
         </p>
       </div>
 
         <Button onClick={handleContinue} className="w-full">
-          Continue
+          {t('common.actions.continue')}
         <ArrowRight className="ml-2 size-4" />
       </Button>
 
       <p className="text-xs text-muted-foreground">
-        Redirecting automatically in a few seconds…
+        {t('register.profile.redirecting')}
       </p>
     </div>
   )

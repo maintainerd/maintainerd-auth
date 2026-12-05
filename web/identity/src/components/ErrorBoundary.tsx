@@ -3,6 +3,7 @@ import { AlertCircle, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
+import i18n from '@/i18n'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -46,14 +47,12 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
           alert
           icon={chunk ? RefreshCw : AlertCircle}
           tone={chunk ? 'info' : 'danger'}
-          title={chunk ? 'A new version is available' : 'Something went wrong'}
-          description={
-            chunk
-              ? 'This page was updated while it was open. Reload to continue.'
-              : 'An unexpected error occurred. Reloading the page usually resolves it.'
-          }
+          title={i18n.t(chunk ? 'components.errorBoundary.newVersionTitle' : 'components.errorBoundary.errorTitle')}
+          description={i18n.t(
+            chunk ? 'components.errorBoundary.newVersionDescription' : 'components.errorBoundary.errorDescription',
+          )}
         >
-          <Button onClick={() => window.location.reload()}>Reload page</Button>
+          <Button onClick={() => window.location.reload()}>{i18n.t('common.actions.reloadPage')}</Button>
         </StatusMessage>
       </LoginLayout>
     )

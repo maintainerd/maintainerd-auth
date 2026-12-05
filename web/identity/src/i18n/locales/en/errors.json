@@ -1,0 +1,47 @@
+{
+  "codes": {
+    "invalid_request": "The application sent a sign-in request we cannot process.",
+    "unauthorized_client": "This application is not allowed to sign you in this way.",
+    "access_denied": "Access was denied.",
+    "unsupported_response_type": "The application asked for a sign-in type that is not supported.",
+    "invalid_scope": "The application asked for permissions that are not available.",
+    "server_error": "Something went wrong on our side. Please try again.",
+    "temporarily_unavailable": "Sign-in is temporarily unavailable. Please try again shortly.",
+    "interaction_required": "You need to sign in to continue.",
+    "login_required": "You need to sign in to continue.",
+    "consent_required": "You need to approve this application to continue.",
+    "account_selection_required": "Choose an account to continue.",
+    "invalid_request_uri": "This sign-in link has expired. Return to the application and try again.",
+    "invalid_request_object": "The application sent a sign-in request we cannot process.",
+    "step_up_required": "This application requires two-step verification.",
+    "tenant_unavailable": "Sign-in for this organization is unavailable. Contact your administrator.",
+    "rate_limited": "Too many attempts. Wait a short while and try again.",
+    "account_locked": "Your account is temporarily locked after too many attempts.",
+    "email_not_verified": "Verify your email address to continue.",
+    "phone_not_verified": "Verify your phone number to continue.",
+    "phone_in_use": "Another account already uses this phone number.",
+    "reauthentication_required": "Sign in again to continue.",
+    "maintenance_mode": "The service is undergoing maintenance. Please try again later."
+  },
+  "api": {
+    "tooManyAttemptsRetry": "Too many attempts. Wait {seconds, plural, one {# second} other {# seconds}} and try again.",
+    "tooManyAttempts": "Too many attempts. Wait a short while and try again.",
+    "accountLocked": "Your account is temporarily locked after too many attempts.",
+    "maintenance": "The system is currently undergoing maintenance.",
+    "timeout": "Request timeout",
+    "network": "Network error",
+    "unknown": "Unknown error occurred"
+  },
+  "unexpected": "An unexpected error occurred",
+  "status": {
+    "badRequest": "The request was invalid. Please check your input and try again.",
+    "unauthorized": "Your session has expired or your credentials are invalid. Please sign in again.",
+    "forbidden": "You don't have permission to perform this action.",
+    "notFound": "The requested resource could not be found.",
+    "conflict": "This action conflicts with the current state. Please refresh and try again.",
+    "unprocessable": "Some of the information provided is invalid. Please review and try again.",
+    "server": "Something went wrong on our end. Please try again in a moment.",
+    "other": "Something went wrong. Please try again."
+  },
+  "withDetail": "{message}: {detail}"
+}

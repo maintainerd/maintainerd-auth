@@ -11,6 +11,8 @@
  * from the downscale rather than the quality search.
  */
 
+import i18n from "@/i18n"
+
 /** Longest edge kept after downscaling. */
 const MAX_DIMENSION = 512
 
@@ -103,7 +105,7 @@ async function loadBitmap(file: File): Promise<ImageBitmap> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image()
       el.onload = () => resolve(el)
-      el.onerror = () => reject(new Error("The image could not be read"))
+      el.onerror = () => reject(new Error(i18n.t("components.imageCompression.unreadable")))
       el.src = url
     })
     // Shaped like an ImageBitmap so the caller needs no branch; close() is

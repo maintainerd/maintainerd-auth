@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Mail, ShieldCheck, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -13,6 +14,7 @@ import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } f
 
 export default function EmailOtpSetupPage() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { account } = useAuth()
   const { showSuccess, showError } = useToast()
   const queryClient = useQueryClient()
@@ -27,7 +29,7 @@ export default function EmailOtpSetupPage() {
 
   const sendMutation = useMutation({
     mutationFn: (e: string) => beginEmailOtpEnrollment(e),
-    onSuccess: () => { setStep("verify"); showSuccess("Verification code sent to your email") },
+    onSuccess: () => { setStep("verify"); showSuccess(t("mfa.emailOtp.codeSent")) },
   })
   // Send and verify errors show on their field, not as toasts (UIX-111).
 
@@ -35,7 +37,7 @@ export default function EmailOtpSetupPage() {
     mutationFn: (vars: { email: string; code: string }) => verifyEmailOtpEnrollment(vars.email, vars.code),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
-      showSuccess("Email OTP authentication enabled")
+      showSuccess(t("mfa.emailOtp.enabled"))
       navigate(MFA_HUB_ROUTE)
     },
   })
@@ -44,7 +46,7 @@ export default function EmailOtpSetupPage() {
     mutationFn: disableEmailOtp,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
-      showSuccess("Email OTP authentication removed")
+      showSuccess(t("mfa.emailOtp.removed"))
       navigate(MFA_HUB_ROUTE)
     },
     onError: (e) => showError(e),
@@ -65,8 +67,8 @@ export default function EmailOtpSetupPage() {
                 <ShieldCheck className="size-5" />
               </ListingItemIcon>
               <div>
-                <CardTitle className="text-base">Email OTP authentication is active</CardTitle>
-                <CardDescription>One-time codes are sent to your verified email at sign-in.</CardDescription>
+                <CardTitle className="text-base">{t("mfa.emailOtp.activeTitle")}</CardTitle>
+                <CardDescription>{t("mfa.emailOtp.activeDescription")}</CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -77,7 +79,7 @@ export default function EmailOtpSetupPage() {
               onClick={() => setShowDisable(true)}
               disabled={disableMutation.isPending}
             >
-              <Trash2 className="mr-2 size-4" /> Remove Email OTP authentication
+              <Trash2 className="mr-2 size-4" /> {t("mfa.emailOtp.remove")}
             </Button>
           </CardContent>
         </Card>
@@ -86,8 +88,8 @@ export default function EmailOtpSetupPage() {
           open={showDisable}
           onOpenChange={setShowDisable}
           onConfirm={() => disableMutation.mutate()}
-          title="Remove Email OTP authentication"
-          description="You'll no longer receive sign-in codes by email. You can set it up again at any time."
+          title={t("mfa.emailOtp.remove")}
+          description={t("mfa.emailOtp.removeDescription")}
           isLoading={disableMutation.isPending}
         />
       </MFASetupShell>
@@ -105,26 +107,26 @@ export default function EmailOtpSetupPage() {
                 <Mail className="size-5 text-muted-foreground" />
               </ListingItemIcon>
               <div>
-                <CardTitle className="text-base">Set up email OTP authentication</CardTitle>
-                <CardDescription>Verify your email address to receive sign-in codes by email.</CardDescription>
+                <CardTitle className="text-base">{t("mfa.emailOtp.setupTitle")}</CardTitle>
+                <CardDescription>{t("mfa.emailOtp.setupDescription")}</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <FormEmailField
               id="email"
-              label="Email address"
-              placeholder="you@example.com"
+              label={t("mfa.emailOtp.emailLabel")}
+              placeholder={t("mfa.emailOtp.emailPlaceholder")}
               value={email}
               error={sendMutation.error?.message}
               onChange={(e) => setEmail(e.target.value)}
-              description="We'll send a 6-digit verification code to this address."
+              description={t("mfa.emailOtp.emailDescription")}
             />
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>Cancel</Button>
+              <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
               <Button onClick={() => sendMutation.mutate(email.trim())} disabled={!email.trim() || sendMutation.isPending}>
                 <Mail className="mr-2 size-4" />
-                {sendMutation.isPending ? "Sending code…" : "Send verification code"}
+                {sendMutation.isPending ? t("mfa.emailOtp.sending") : t("mfa.emailOtp.send")}
               </Button>
             </div>
           </CardContent>
@@ -134,13 +136,13 @@ export default function EmailOtpSetupPage() {
       {step === "verify" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Enter verification code</CardTitle>
-          <CardDescription>Enter the 6-digit code sent to {email}.</CardDescription>
+            <CardTitle className="text-base">{t("mfa.emailOtp.verifyTitle")}</CardTitle>
+          <CardDescription>{t("mfa.emailOtp.verifyDescription", { email })}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <FormCodeField
               id="email-otp-code"
-              label="Verification code"
+              label={t("mfa.emailOtp.codeLabel")}
               numeric
               placeholder="000000"
               maxLength={6}
@@ -149,9 +151,9 @@ export default function EmailOtpSetupPage() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
             <div className="flex justify-between gap-2">
-              <Button variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>Back</Button>
+              <Button variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>{t("common.actions.back")}</Button>
               <Button disabled={code.length !== 6 || verifyMutation.isPending} onClick={() => verifyMutation.mutate({ email, code })}>
-                {verifyMutation.isPending ? "Verifying…" : "Verify & enable"}
+                {verifyMutation.isPending ? t("mfa.emailOtp.verifying") : t("mfa.emailOtp.verifyAndEnable")}
               </Button>
             </div>
           </CardContent>

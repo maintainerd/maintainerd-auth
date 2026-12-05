@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { MonitorSmartphone, Trash2, Globe, MapPin, Clock, Calendar, ShieldCheck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { Button } from '@/components/ui/button'
 import { ListingItemCard, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
+import { formatDateTime } from '@/lib/format'
 import { formatUserAgent } from '@/lib/userAgent'
 import {
   fetchTrustedDevices,
@@ -13,15 +15,6 @@ import {
   type TrustedDevice,
 } from '@/services/api/account'
 import { ListSkeleton } from '@/components/details'
-
-function fmt(value?: string | null) {
-  if (!value) return '—'
-  try {
-    return new Date(value).toLocaleString()
-  } catch {
-    return '—'
-  }
-}
 
 function DeviceRow({
   device,
@@ -32,6 +25,7 @@ function DeviceRow({
   onRevoke: (uuid: string) => void
   revoking: boolean
 }) {
+  const { t } = useTranslation()
   const [confirming, setConfirming] = useState(false)
   const label = device.device_name || formatUserAgent(device.user_agent)
 
@@ -53,7 +47,7 @@ function DeviceRow({
                 setConfirming(false)
               }}
             >
-              Confirm revoke
+              {t('account.devices.confirmRevoke')}
             </Button>
             <Button
               size="sm"
@@ -61,7 +55,7 @@ function DeviceRow({
               className="h-9 sm:h-7 text-xs"
               onClick={() => setConfirming(false)}
             >
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
           </>
         ) : (
@@ -73,7 +67,7 @@ function DeviceRow({
             onClick={() => setConfirming(true)}
           >
             <Trash2 className="size-3" />
-            Revoke
+            {t('account.devices.revoke')}
           </Button>
         )}
       >
@@ -84,7 +78,7 @@ function DeviceRow({
             </p>
             {device.current && (
               <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                This device
+                {t('account.devices.thisDevice')}
               </span>
             )}
           </div>
@@ -103,16 +97,16 @@ function DeviceRow({
             )}
             <span className="inline-flex items-center gap-1">
               <Clock className="size-3" />
-              Last used {fmt(device.last_seen_at)}
+              {t('account.devices.lastUsed', { date: formatDateTime(device.last_seen_at, 'dateTimeNumeric') })}
             </span>
             <span className="inline-flex items-center gap-1">
               <Calendar className="size-3" />
-              Trusted {fmt(device.created_at)}
+              {t('account.devices.trusted', { date: formatDateTime(device.created_at, 'dateTimeNumeric') })}
             </span>
             {device.trusted_until && (
               <span className="inline-flex items-center gap-1">
                 <ShieldCheck className="size-3" />
-                Expires {fmt(device.trusted_until)}
+                {t('account.devices.expires', { date: formatDateTime(device.trusted_until, 'dateTimeNumeric') })}
               </span>
             )}
           </ListingItemMeta>
@@ -123,6 +117,7 @@ function DeviceRow({
 }
 
 export default function AccountDevicesPage() {
+  const { t } = useTranslation()
   const qc = useQueryClient()
   const { showError, showSuccess } = useToast()
 
@@ -134,24 +129,24 @@ export default function AccountDevicesPage() {
   const revokeMutation = useMutation({
     mutationFn: (uuid: string) => revokeTrustedDevice(uuid),
     onSuccess: () => {
-      showSuccess('Device trust revoked')
+      showSuccess(t('account.devices.revoked'))
       qc.invalidateQueries({ queryKey: ['account', 'devices'] })
     },
-    onError: (err) => showError(err, 'Could not revoke device'),
+    onError: (err) => showError(err, t('account.devices.revokeError')),
   })
 
   return (
-    <AccountLayout title="Trusted Devices">
+    <AccountLayout title={t('account.devices.title')}>
       <SettingsCard
-        title="Devices that skip MFA"
-        description="Devices are added when you choose to trust them during MFA."
+        title={t('account.devices.cardTitle')}
+        description={t('account.devices.cardDescription')}
         icon={MonitorSmartphone}
       >
-        {isLoading && <ListSkeleton rows={3} label="Loading devices…" />}
+        {isLoading && <ListSkeleton rows={3} label={t('account.devices.loading')} />}
         {!isLoading && devices.length === 0 && (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <MonitorSmartphone className="size-8 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">No trusted devices</p>
+            <p className="text-sm text-muted-foreground">{t('account.devices.empty')}</p>
           </div>
         )}
         {!isLoading && devices.length > 0 && (

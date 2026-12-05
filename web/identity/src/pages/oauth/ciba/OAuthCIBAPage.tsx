@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import { Trans, useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { Button } from '@/components/ui/button'
 import { approveOAuthCIBA, denyOAuthCIBA, lookupOAuthCIBA } from '@/services/api/oauth'
@@ -12,6 +14,7 @@ import { useTenant } from '@/hooks/useTenant'
 export default function OAuthCIBAPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { currentTenant } = useTenant()
   const authReqId = useMemo(() => searchParams.get('auth_req_id') || '', [searchParams])
   // The binding message comes from the server's record of auth_req_id, never
@@ -20,20 +23,20 @@ export default function OAuthCIBAPage() {
   const [request, setRequest] = useState<OAuthPendingRequest | null>(null)
   const [status, setStatus] = useState<'idle' | 'approved' | 'denied'>('idle')
   const [pending, setPending] = useState<'approve' | 'deny' | null>(null)
-  const [error, setError] = useState<string | null>(authReqId ? null : 'Authentication request is missing.')
+  const [error, setError] = useState<string | null>(authReqId ? null : t('oauth.ciba.missing'))
 
   useEffect(() => {
     if (!authReqId) return
     let cancelled = false
     lookupOAuthCIBA(authReqId)
       .then((r) => { if (!cancelled) setRequest(r) })
-      .catch((err) => { if (!cancelled) setError(errorMessage(err, 'This request is no longer pending.')) })
+      .catch((err) => { if (!cancelled) setError(errorMessage(err, i18n.t('oauth.ciba.notPending'))) })
     return () => { cancelled = true }
   }, [authReqId])
 
   const submit = async (approved: boolean) => {
     if (!authReqId) {
-      setError('Authentication request is missing.')
+      setError(t('oauth.ciba.missing'))
       return
     }
     setPending(approved ? 'approve' : 'deny')
@@ -46,7 +49,7 @@ export default function OAuthCIBAPage() {
         setStatus('denied')
       }
     } catch (err) {
-      setError(errorMessage(err, 'The request could not be completed.'))
+      setError(errorMessage(err, t('oauth.ciba.failed')))
       setPending(null)
     }
   }
@@ -60,11 +63,11 @@ export default function OAuthCIBAPage() {
               <CheckCircle2 className="size-7 text-success-text" />
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              {status === 'approved' ? 'Request approved' : 'Request denied'}
+              {status === 'approved' ? t('loginPages.oauth-ciba-approved.title') : t('loginPages.oauth-ciba-denied.title')}
             </h1>
           </div>
           <Button className="w-full" onClick={() => navigate('/login-success', { replace: true })}>
-            Continue
+            {t('common.actions.continue')}
           </Button>
         </div>
       </LoginLayout>
@@ -76,12 +79,15 @@ export default function OAuthCIBAPage() {
       <div className="flex flex-col gap-8">
         <div className="flex flex-col items-center gap-2 text-center">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {request?.client_name ? `Confirm sign in to ${request.client_name}` : 'Confirm sign in'}
+            {request?.client_name ? t('oauth.ciba.titleNamed', { client: request.client_name }) : t('loginPages.oauth-ciba-confirm.title')}
           </h1>
           {request?.binding_message && (
             <p className="text-sm text-muted-foreground">
-              Check that your other screen shows:{' '}
-              <span className="font-medium text-foreground">{request.binding_message}</span>
+              <Trans
+                i18nKey="oauth.ciba.bindingMessage"
+                values={{ message: request.binding_message }}
+                components={{ message: <span className="font-medium text-foreground" /> }}
+              />
             </p>
           )}
         </div>
@@ -97,10 +103,10 @@ export default function OAuthCIBAPage() {
 
         <div className="flex items-center gap-2">
           <Button className="flex-1" onClick={() => submit(true)} disabled={pending !== null || !request}>
-            {pending === 'approve' ? 'Approving…' : 'Approve'}
+            {pending === 'approve' ? t('oauth.common.approving') : t('oauth.common.approve')}
           </Button>
           <Button variant="outline" className="flex-1" onClick={() => submit(false)} disabled={pending !== null || !request}>
-            {pending === 'deny' ? 'Denying…' : 'Deny'}
+            {pending === 'deny' ? t('oauth.common.denying') : t('oauth.common.deny')}
           </Button>
         </div>
       </div>

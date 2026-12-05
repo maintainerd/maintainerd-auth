@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import { Link as LinkIcon, Trash2, Upload, User } from "lucide-react"
+import { useTranslation } from "react-i18next"
+import i18n from "@/i18n"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
+import { formatNumber } from "@/lib/format"
 import { compressImage } from "@/lib/imageCompression"
 
 /**
@@ -16,6 +19,11 @@ export const AVATAR_ACCEPT = "image/png,image/jpeg,image/webp,image/gif"
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 
 export type AvatarMode = "url" | "upload"
+
+const AVATAR_MODES = [
+  { value: "url", labelKey: "account.profiles.avatar.modeUrl", icon: LinkIcon },
+  { value: "upload", labelKey: "account.profiles.avatar.modeUpload", icon: Upload },
+] as const
 
 interface AvatarFieldProps {
   mode: AvatarMode
@@ -50,6 +58,7 @@ export function AvatarField({
   disabled,
   error,
 }: AvatarFieldProps) {
+  const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
   const [localError, setLocalError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -77,7 +86,7 @@ export function AvatarField({
       return
     }
     if (!AVATAR_ACCEPT.split(",").includes(file.type)) {
-      setLocalError("Use a PNG, JPEG, WebP or GIF image.")
+      setLocalError(t("account.profiles.avatar.unsupportedType"))
       return
     }
 
@@ -88,13 +97,13 @@ export function AvatarField({
       // people cannot.
       const { file: prepared } = await compressImage(file, AVATAR_MAX_BYTES)
       if (prepared.size > AVATAR_MAX_BYTES) {
-        setLocalError("That image is too large to compress under 2 MB. Try a smaller one.")
+        setLocalError(t("account.profiles.avatar.tooLarge"))
         onFileChange(null)
         return
       }
       onFileChange(prepared)
     } catch {
-      setLocalError("That image could not be read.")
+      setLocalError(t("account.profiles.avatar.unreadable"))
       onFileChange(null)
     } finally {
       setBusy(false)
@@ -114,7 +123,7 @@ export function AvatarField({
           </div>
           {busy && (
             <div className="absolute inset-0 flex items-center justify-center rounded-full bg-background/70 text-xs">
-              …
+              {t("account.profiles.avatar.busy")}
             </div>
           )}
         </div>
@@ -124,10 +133,7 @@ export function AvatarField({
               padding on each option — the earlier version butted the icon
               against the label and the two options against each other. */}
           <div className="inline-flex w-full gap-1 rounded-lg border bg-muted/40 p-1 sm:w-auto">
-            {([
-              { value: "url", label: "Use a link", icon: LinkIcon },
-              { value: "upload", label: "Upload", icon: Upload },
-            ] as const).map(({ value, label, icon: Icon }) => (
+            {AVATAR_MODES.map(({ value, labelKey, icon: Icon }) => (
               <button
                 key={value}
                 type="button"
@@ -142,7 +148,7 @@ export function AvatarField({
                 )}
               >
                 <Icon className="size-4 shrink-0" />
-                <span className="whitespace-nowrap">{label}</span>
+                <span className="whitespace-nowrap">{t(labelKey)}</span>
               </button>
             ))}
           </div>
@@ -171,7 +177,9 @@ export function AvatarField({
                   onClick={() => inputRef.current?.click()}
                 >
                   <Upload className="mr-2 size-4" />
-                  {busy ? "Preparing…" : hasImage ? "Change image" : "Choose image"}
+                  {busy
+                    ? t("account.profiles.avatar.preparing")
+                    : hasImage ? t("account.profiles.avatar.change") : t("account.profiles.avatar.choose")}
                 </Button>
                 {hasImage && onRemove && (
                   <Button
@@ -186,14 +194,14 @@ export function AvatarField({
                     }}
                   >
                     <Trash2 className="mr-2 size-4" />
-                    Remove
+                    {t("common.actions.remove")}
                   </Button>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
                 {pendingFile
-                  ? `${pendingFile.name} · ${formatBytes(pendingFile.size)}`
-                  : "PNG, JPEG, WebP or GIF. Large images are resized automatically."}
+                  ? t("account.profiles.avatar.pendingFile", { name: pendingFile.name, size: formatBytes(pendingFile.size) })
+                  : t("account.profiles.avatar.hint")}
               </p>
             </div>
           )}
@@ -208,7 +216,11 @@ export function AvatarField({
 }
 
 function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  if (bytes < 1024) return i18n.t("account.profiles.avatar.size.bytes", { size: formatNumber(bytes, { useGrouping: false }) })
+  if (bytes < 1024 * 1024) {
+    return i18n.t("account.profiles.avatar.size.kilobytes", { size: formatNumber(Math.round(bytes / 1024), { useGrouping: false }) })
+  }
+  return i18n.t("account.profiles.avatar.size.megabytes", {
+    size: formatNumber(bytes / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),
+  })
 }

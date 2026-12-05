@@ -7,6 +7,7 @@
  * on the 404 page. This is where the browser comes back to rest.
  */
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { useFlowLink } from '@/utils/flowContext'
 import { errorCopy } from '@/services/api/errors'
 
 export default function LogoutPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const flowTo = useFlowLink()
   const { currentTenant } = useTenant()
@@ -44,8 +46,8 @@ export default function LogoutPage() {
           </div>
           {refused ? (
             <AuthPageHeading
-              title="Sign-out could not be completed"
-              subtitle={`The application's sign-out request was not accepted, so you are still signed in here. ${errorCopy(refused) ?? ''}`.trim()}
+              title={t('login.logout.refusedTitle')}
+              subtitle={t('login.logout.refusedSubtitle', { detail: errorCopy(refused) ?? '' }).trim()}
             />
           ) : (
             <AuthPageHeading title={copy.title} subtitle={copy.subtitle} />
@@ -54,7 +56,7 @@ export default function LogoutPage() {
 
         <div className="space-y-4">
           <Button className="w-full" onClick={() => navigate(flowTo('/login'), { replace: true })}>
-            {refused ? 'Continue' : 'Sign in again'}
+            {refused ? t('common.actions.continue') : t('login.logout.signInAgain')}
           </Button>
         </div>
       </div>

@@ -61,7 +61,7 @@ This document is the *how* counterpart to [`feature-list.md`](./feature-list.md)
 - [x] 🟢 **Adopt a feature-folder convention** for any page that grows beyond ~3 files: `pages/<feature>/{index.tsx,components/,details/,form/,hooks/,types.ts,constants.ts}`. Pattern is partially in place — make it the rule.
 - [ ] 🟢 **Where to put what** — codify in `CONTRIBUTING.md`:
   - `src/lib/` — third-party wrappers and framework glue (`queryClient.ts`, `validations/`).
-  - `src/utils/` — pure, framework-agnostic helpers (`tenant.ts`, `formatDate.ts`).
+  - `src/utils/` — pure, framework-agnostic helpers (`tenant.ts`).
   - `src/constants/` — only literal constants (no code, no React).
   - `src/types/` — only globally shared types. Per-resource types stay co-located.
 
@@ -337,11 +337,11 @@ For every folder under `src/services/api/<resource>/` (currently 25 of them), a 
 
 ## 13. Internationalization & Localization
 
-- [ ] 🟡 Adopt an i18n framework (`react-intl` or `i18next`) with extraction tooling, even if only `en` ships initially. Without it, retrofitting later is painful.
+- [x] 🟡 Adopt an i18n framework (`react-intl` or `i18next`) with extraction tooling, even if only `en` ships initially. Without it, retrofitting later is painful. (UIX-117: i18next + ICU, typed `en` catalog.)
 - [ ] 🟡 All user-visible strings extracted to a message catalog. Hardcoded English in JSX is forbidden via ESLint.
-- [ ] 🟢 Number / date / currency formatting via `Intl.*` instead of ad-hoc `toFixed` / template strings.
+- [x] 🟢 Number / date / currency formatting via `Intl.*` instead of ad-hoc `toFixed` / template strings. (UIX-117: `src/lib/format.ts`.)
 - [ ] 🟢 Locale stored per-user (preferred), fall back to browser locale.
-- [ ] ⚪ Pluralization + ICU message format support.
+- [x] ⚪ Pluralization + ICU message format support.
 
 
 ---

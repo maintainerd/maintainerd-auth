@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Key, Plus, Trash2 } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { FormInputField } from "@/components/form"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -14,6 +15,7 @@ import { base64urlToBuffer, serializeCredential } from "@/lib/webauthn"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton } from "./MfaShell"
 
 export default function PasskeySetupPage() {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const queryClient = useQueryClient()
 
@@ -38,15 +40,15 @@ export default function PasskeySetupPage() {
       }
       try {
         const credential = await navigator.credentials.create({ publicKey })
-        if (!credential) throw new Error("Passkey registration was cancelled")
-        return finishWebAuthnRegistration(name.trim() || "Security Key", serializeCredential(credential as PublicKeyCredential))
+        if (!credential) throw new Error(t("mfa.passkey.cancelled"))
+        return finishWebAuthnRegistration(name.trim() || t("mfa.passkey.defaultName"), serializeCredential(credential as PublicKeyCredential))
       } catch (err) {
-        if (err instanceof DOMException && err.name === "NotAllowedError") throw new Error("Passkey registration was cancelled")
+        if (err instanceof DOMException && err.name === "NotAllowedError") throw new Error(t("mfa.passkey.cancelled"))
         throw err
       }
     },
     onSuccess: (res) => {
-      showSuccess(`Passkey "${res.name}" registered`)
+      showSuccess(t("mfa.passkey.registered", { name: res.name }))
       setName("")
       queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
     },
@@ -56,7 +58,7 @@ export default function PasskeySetupPage() {
   const deleteMutation = useMutation({
     mutationFn: (uuid: string) => deleteWebAuthnCredential(uuid),
     onSuccess: () => {
-      showSuccess("Passkey removed")
+      showSuccess(t("mfa.passkey.removed"))
       setPendingDelete(null)
       queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
     },
@@ -77,23 +79,23 @@ export default function PasskeySetupPage() {
                 <Key className="size-5 text-muted-foreground" />
               </ListingItemIcon>
               <div>
-                <CardTitle className="text-base">Register a passkey</CardTitle>
-                <CardDescription>Use Face ID, Touch ID, Windows Hello, or a physical security key.</CardDescription>
+                <CardTitle className="text-base">{t("mfa.passkey.registerTitle")}</CardTitle>
+                <CardDescription>{t("mfa.passkey.registerDescription")}</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <FormInputField
               id="key-name"
-              label="Passkey name (optional)"
-              placeholder="My YubiKey"
+              label={t("mfa.passkey.nameLabel")}
+              placeholder={t("mfa.passkey.namePlaceholder")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
             <div className="flex justify-end">
               <Button onClick={() => registerMutation.mutate()} disabled={registerMutation.isPending}>
                 <Plus className="mr-2 size-4" />
-                {registerMutation.isPending ? "Waiting for device…" : "Register passkey"}
+                {registerMutation.isPending ? t("mfa.passkey.waiting") : t("mfa.passkey.register")}
               </Button>
             </div>
           </CardContent>
@@ -101,16 +103,16 @@ export default function PasskeySetupPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Your passkeys</CardTitle>
+            <CardTitle className="text-base">{t("mfa.passkey.listTitle")}</CardTitle>
             <CardDescription>
-              {keys.length > 0 ? `${keys.length} registered passkey${keys.length !== 1 ? "s" : ""}.` : "You haven't registered any passkeys yet."}
+              {keys.length > 0 ? t("mfa.passkey.listCount", { count: keys.length }) : t("mfa.passkey.listEmpty")}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {keys.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
                 <Key className="size-8 text-muted-foreground/40" />
-                <p>Register a passkey above to get started.</p>
+                <p>{t("mfa.passkey.emptyHint")}</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -126,16 +128,16 @@ export default function PasskeySetupPage() {
                         size="icon"
                         className="size-10 text-destructive hover:text-destructive sm:size-8"
                         onClick={() => setPendingDelete(key)}
-                        title="Remove passkey"
-                        aria-label={`Remove passkey ${key.name || key.credential_id}`}
+                        title={t("mfa.passkey.removeTitle")}
+                        aria-label={t("mfa.passkey.removeLabel", { name: key.name || key.credential_id })}
                       >
                         <Trash2 className="size-4" />
                       </Button>
                     )}
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{key.name || "Passkey"}</p>
-                      <p className="text-xs capitalize text-muted-foreground">{key.transport || "Unknown transport"}</p>
+                      <p className="truncate text-sm font-medium">{key.name || t("mfa.passkey.unnamed")}</p>
+                      <p className="text-xs capitalize text-muted-foreground">{key.transport || t("mfa.passkey.unknownTransport")}</p>
                     </div>
                   </ListingItemCard>
                 ))}
@@ -149,8 +151,8 @@ export default function PasskeySetupPage() {
         open={pendingDelete !== null}
         onOpenChange={(open) => { if (!open) setPendingDelete(null) }}
         onConfirm={() => { if (pendingDelete) deleteMutation.mutate(pendingDelete.credential_id) }}
-        title="Remove passkey"
-        description={pendingDelete ? `"${pendingDelete.name || "This passkey"}" will no longer be able to sign in to your account.` : ""}
+        title={t("mfa.passkey.removeTitle")}
+        description={pendingDelete ? (pendingDelete.name ? t("mfa.passkey.removeDescription", { name: pendingDelete.name }) : t("mfa.passkey.removeDescriptionUnnamed")) : ""}
         isLoading={deleteMutation.isPending}
       />
     </MFASetupShell>

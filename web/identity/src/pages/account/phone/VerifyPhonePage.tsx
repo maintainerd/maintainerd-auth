@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { useMutation } from "@tanstack/react-query"
+import { useTranslation } from "react-i18next"
 import { Phone, ArrowLeft, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FormInputField } from "@/components/form"
@@ -17,6 +18,7 @@ import { API_ENDPOINTS } from "@/services/api/config"
  * which sets `phone_verified = true` on their account.
  */
 export default function VerifyPhonePage() {
+  const { t } = useTranslation()
   const { showSuccess } = useToast()
   const [phone, setPhone] = useState("")
   const [code, setCode] = useState("")
@@ -34,7 +36,7 @@ export default function VerifyPhonePage() {
     mutationFn: () => post(API_ENDPOINTS.AUTH.ACCOUNT_PHONE_SEND_VERIFICATION, { phone }),
     onSuccess: () => {
       setCodeSent(true)
-      showSuccess("Verification code sent to your phone")
+      showSuccess(t("mfa.phone.codeSent"))
     },
     // Send and verify errors show on their field, not as toasts (UIX-111).
   })
@@ -42,7 +44,7 @@ export default function VerifyPhonePage() {
   const verifyMut = useMutation({
     mutationFn: () => post(API_ENDPOINTS.AUTH.ACCOUNT_PHONE_VERIFY, { phone, code }),
     onSuccess: () => {
-      showSuccess("Phone number verified")
+      showSuccess(t("mfa.phone.verified"))
       setCodeSent(false)
       setCode("")
       void refreshAccount()
@@ -58,15 +60,15 @@ export default function VerifyPhonePage() {
           to="/login-success"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6"
         >
-          <ArrowLeft className="h-3 w-3" /> Back
+          <ArrowLeft className="h-3 w-3" /> {t("common.actions.back")}
         </Link>
 
         <div className="mb-6">
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Phone className="h-6 w-6" /> Verify Phone
+            <Phone className="h-6 w-6" /> {t("loginPages.phone-verification-send.title")}
           </h1>
           <p className="text-muted-foreground mt-1">
-            Confirm your phone number with a one-time code sent by SMS.
+            {t("loginPages.phone-verification-send.subtitle")}
           </p>
         </div>
 
@@ -75,7 +77,7 @@ export default function VerifyPhonePage() {
             <CardContent className="flex items-center gap-3 py-6" role="status">
               <CheckCircle2 className="h-6 w-6 text-success-text" />
               <div>
-                <p className="font-medium">Your phone is verified</p>
+                <p className="font-medium">{t("loginPages.phone-verification-verified.title")}</p>
                 <p className="text-sm text-muted-foreground">{account?.phone}</p>
               </div>
             </CardContent>
@@ -84,13 +86,13 @@ export default function VerifyPhonePage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
-                {codeSent ? "Enter the code we sent" : "Send a verification code"}
+                {codeSent ? t("mfa.phone.enterCode") : t("mfa.phone.sendCode")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormInputField
                 id="phone"
-                label="Phone number"
+                label={t("mfa.phone.phoneLabel")}
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
@@ -107,13 +109,13 @@ export default function VerifyPhonePage() {
                   onClick={() => sendMut.mutate()}
                   disabled={sendMut.isPending || !phone}
                 >
-                  {sendMut.isPending ? "Sending…" : "Send code"}
+                  {sendMut.isPending ? t("mfa.phone.sending") : t("mfa.phone.send")}
                 </Button>
               ) : (
                 <>
                   <FormInputField
                     id="code"
-                    label="Verification code"
+                    label={t("mfa.phone.codeLabel")}
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     value={code}
@@ -127,14 +129,14 @@ export default function VerifyPhonePage() {
                       onClick={() => verifyMut.mutate()}
                       disabled={verifyMut.isPending || !code}
                     >
-                      {verifyMut.isPending ? "Verifying…" : "Verify"}
+                      {verifyMut.isPending ? t("mfa.phone.verifying") : t("common.actions.verify")}
                     </Button>
                     <Button
                       variant="outline"
                       onClick={() => sendMut.mutate()}
                       disabled={sendMut.isPending}
                     >
-                      Resend
+                      {t("mfa.phone.resend")}
                     </Button>
                   </div>
                 </>

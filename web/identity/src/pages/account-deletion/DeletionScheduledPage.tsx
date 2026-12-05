@@ -1,34 +1,39 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { MailCheck, Trash2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import { Button } from '@/components/ui/button'
 import { useFlowLink } from '@/utils/flowContext'
+import { EMPTY_VALUE, formatDateTime } from '@/lib/format'
 
 // Shown after DELETE /account (D1). The session is already gone, so this is a
 // signed-out page: it says when the account is erased and where the cancel
 // link went.
 export default function DeletionScheduledPage() {
+  const { t } = useTranslation()
   const [params] = useSearchParams()
   const flowTo = useFlowLink()
   const erased = params.get('erased') === '1'
-  const on = new Date(params.get('on') ?? '')
-  const when = Number.isNaN(on.getTime()) ? null : on.toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
+  const formatted = formatDateTime(params.get('on'), 'dateTimeLong')
+  const when = formatted === EMPTY_VALUE ? null : formatted
 
   return (
     <LoginLayout>
       <StatusMessage
         icon={erased ? Trash2 : MailCheck}
         tone={erased ? 'neutral' : 'warning'}
-        title={erased ? 'Your account was deleted' : 'Your account is scheduled for deletion'}
+        title={erased ? t('status.deletionScheduled.erasedTitle') : t('status.deletionScheduled.title')}
         description={
           erased
-            ? 'Your account and its personal data have been erased. You have been signed out.'
-            : `You have been signed out and your account is disabled. It will be erased${when ? ` on ${when}` : ''}. We emailed you a link to cancel the deletion before then.`
+            ? t('status.deletionScheduled.erasedDescription')
+            : when
+              ? t('status.deletionScheduled.descriptionOn', { when })
+              : t('status.deletionScheduled.description')
         }
       >
         <Button variant="outline" asChild>
-          <Link to={flowTo('/login')}>Back to sign in</Link>
+          <Link to={flowTo('/login')}>{t('common.actions.backToSignIn')}</Link>
         </Button>
       </StatusMessage>
     </LoginLayout>

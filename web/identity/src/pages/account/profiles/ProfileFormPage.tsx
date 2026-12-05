@@ -3,6 +3,8 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,14 +35,15 @@ function validateProfileUrl(value: string): string | true {
   try {
     parsed = new URL(value.trim())
   } catch {
-    return 'Enter a full URL, starting with https://'
+    return i18n.t('account.profiles.form.invalidUrl')
   }
   return parsed.protocol === 'http:' || parsed.protocol === 'https:'
     ? true
-    : 'Enter a full URL, starting with https://'
+    : i18n.t('account.profiles.form.invalidUrl')
 }
 
 export default function ProfileFormPage() {
+  const { t } = useTranslation()
   const { profileId } = useParams<{ profileId: string }>()
   const isEdit = Boolean(profileId)
   const navigate = useNavigate()
@@ -94,7 +97,7 @@ export default function ProfileFormPage() {
       if (pendingFile) await uploadProfilePicture(uuid, pendingFile)
       else if (removePicture) await deleteProfilePicture(uuid)
     } catch (err) {
-      showError(err, 'Profile saved, but the avatar could not be updated')
+      showError(err, t('account.profiles.form.avatarError'))
       return
     }
     setPendingFile(null)
@@ -113,8 +116,8 @@ export default function ProfileFormPage() {
       await applyAvatar(created.profile_id)
       return created
     },
-    onSuccess: () => { showSuccess('Profile created'); invalidate(); navigate('/account/profile') },
-    onError: (err) => saveFailed(err, 'Could not create profile'),
+    onSuccess: () => { showSuccess(t('account.profiles.form.created')); invalidate(); navigate('/account/profile') },
+    onError: (err) => saveFailed(err, t('account.profiles.form.createError')),
   })
 
   const updateMutation = useMutation({
@@ -125,8 +128,8 @@ export default function ProfileFormPage() {
       await applyAvatar(profileId!)
       return updated
     },
-    onSuccess: () => { showSuccess('Profile updated'); invalidate(); navigate('/account/profile') },
-    onError: (err) => saveFailed(err, 'Could not update profile'),
+    onSuccess: () => { showSuccess(t('account.profiles.form.updated')); invalidate(); navigate('/account/profile') },
+    onError: (err) => saveFailed(err, t('account.profiles.form.updateError')),
   })
 
   const onSubmit = form.handleSubmit((data) => {
@@ -141,24 +144,24 @@ export default function ProfileFormPage() {
   const waitingForProfile = isEdit && !editing
 
   return (
-    <AccountLayout title="Profile">
+    <AccountLayout title={t('account.profiles.title')}>
       <Link
         to="/account/profile"
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Back to profiles
+        <ArrowLeft className="size-4" /> {t('account.profiles.form.back')}
       </Link>
 
       {isEdit && !isLoading && !editing ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Profile not found.
+            {t('account.profiles.form.notFound')}
           </CardContent>
         </Card>
       ) : (
         <SettingsCard
-          title={isEdit ? 'Edit profile' : 'New profile'}
-          description="Keep your display details consistent across the identity experience."
+          title={isEdit ? t('account.profiles.form.editTitle') : t('account.profiles.form.newTitle')}
+          description={t('account.profiles.form.description')}
           contentClassName="space-y-6"
         >
           <form onSubmit={onSubmit} className="space-y-4">
@@ -178,15 +181,15 @@ export default function ProfileFormPage() {
               disabled={createMutation.isPending || updateMutation.isPending}
               urlField={
                 <FormUrlField
-                  label="Avatar URL"
+                  label={t('account.profiles.fields.avatarUrl')}
                   placeholder="https://..."
                   error={form.formState.errors.profile_url?.message}
                   {...form.register('profile_url', {
                     validate: {
-                      notCleared: validateNotCleared('Avatar URL', editing?.profile_url),
+                      notCleared: validateNotCleared(t('account.profiles.fields.avatarUrl'), editing?.profile_url),
                       httpUrl: validateProfileUrl,
                     },
-                    maxLength: { value: PROFILE_URL_MAX_LENGTH, message: `Avatar URL must be at most ${PROFILE_URL_MAX_LENGTH} characters.` },
+                    maxLength: { value: PROFILE_URL_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.avatarUrl'), max: PROFILE_URL_MAX_LENGTH }) },
                   })}
                 />
               }
@@ -194,49 +197,49 @@ export default function ProfileFormPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormInputField
-                label="First name"
-                placeholder="First name"
+                label={t('account.profiles.fields.firstName')}
+                placeholder={t('account.profiles.fields.firstName')}
                 required
                 error={form.formState.errors.first_name?.message}
                 {...form.register('first_name', {
                   // Required by the server; the form never said so, so the rule
                   // only ever arrived as a 400.
-                  validate: (value) => value.trim().length > 0 || 'First name is required.',
-                  maxLength: { value: NAME_MAX_LENGTH, message: `First name must be at most ${NAME_MAX_LENGTH} characters.` },
+                  validate: (value) => value.trim().length > 0 || t('account.profiles.form.firstNameRequired'),
+                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.firstName'), max: NAME_MAX_LENGTH }) },
                 })}
               />
               <FormInputField
-                label="Middle name"
-                placeholder="Middle name"
+                label={t('account.profiles.fields.middleName')}
+                placeholder={t('account.profiles.fields.middleName')}
                 error={form.formState.errors.middle_name?.message}
                 {...form.register('middle_name', {
-                  validate: validateNotCleared('Middle name', editing?.middle_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: `Middle name must be at most ${NAME_MAX_LENGTH} characters.` },
+                  validate: validateNotCleared(t('account.profiles.fields.middleName'), editing?.middle_name),
+                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.middleName'), max: NAME_MAX_LENGTH }) },
                 })}
               />
               <FormInputField
-                label="Last name"
-                placeholder="Last name"
+                label={t('account.profiles.fields.lastName')}
+                placeholder={t('account.profiles.fields.lastName')}
                 error={form.formState.errors.last_name?.message}
                 {...form.register('last_name', {
-                  validate: validateNotCleared('Last name', editing?.last_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: `Last name must be at most ${NAME_MAX_LENGTH} characters.` },
+                  validate: validateNotCleared(t('account.profiles.fields.lastName'), editing?.last_name),
+                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.lastName'), max: NAME_MAX_LENGTH }) },
                 })}
               />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormInputField
-                label="Display name"
-                placeholder="Display name"
+                label={t('account.profiles.fields.displayName')}
+                placeholder={t('account.profiles.fields.displayName')}
                 error={form.formState.errors.display_name?.message}
                 {...form.register('display_name', {
-                  validate: validateNotCleared('Display name', editing?.display_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: `Display name must be at most ${NAME_MAX_LENGTH} characters.` },
+                  validate: validateNotCleared(t('account.profiles.fields.displayName'), editing?.display_name),
+                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.displayName'), max: NAME_MAX_LENGTH }) },
                 })}
               />
               <FormSelectField
-                label="Gender"
-                placeholder="Select gender"
+                label={t('account.profiles.fields.gender')}
+                placeholder={t('account.profiles.form.genderPlaceholder')}
                 options={genderOptions}
                 value={form.watch('gender') || ''}
                 onValueChange={(v) => form.setValue('gender', v, { shouldDirty: true })}
@@ -245,10 +248,10 @@ export default function ProfileFormPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormInputField
                 type="date"
-                label="Birthdate"
+                label={t('account.profiles.form.birthdate')}
                 error={form.formState.errors.birthdate?.message}
                 {...form.register('birthdate', {
-                  validate: validateNotCleared('Birthdate', editing?.birthdate),
+                  validate: validateNotCleared(t('account.profiles.form.birthdate'), editing?.birthdate),
                 })}
               />
             </div>
@@ -261,10 +264,10 @@ export default function ProfileFormPage() {
                 className="w-full sm:w-auto"
                 onClick={() => navigate('/account/profile')}
               >
-                Cancel
+                {t('common.actions.cancel')}
               </Button>
               <Button type="submit" className="w-full sm:w-auto" disabled={pending || waitingForProfile}>
-                {pending ? 'Saving…' : isEdit ? 'Save changes' : 'Create profile'}
+                {pending ? t('common.actions.saving') : isEdit ? t('account.profiles.form.saveChanges') : t('account.profiles.form.create')}
               </Button>
             </div>
           </form>

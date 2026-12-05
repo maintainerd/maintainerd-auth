@@ -2,9 +2,11 @@
 // a raw User-Agent string, for display only (device lists). Dependency-free and
 // best-effort — order matters because several UA strings embed each other
 // (Edge contains "Chrome", Chrome contains "Safari").
+import i18n from '@/i18n'
+
 export function formatUserAgent(ua?: string | null): string {
   const s = (ua ?? '').trim()
-  if (!s) return 'Unknown device'
+  if (!s) return i18n.t('components.userAgent.unknownDevice')
 
   const browser = /Edg(?:e|A|iOS)?\//.test(s)
     ? 'Edge'
@@ -30,7 +32,7 @@ export function formatUserAgent(ua?: string | null): string {
             ? 'Linux'
             : ''
 
-  if (browser && os) return `${browser} on ${os}`
+  if (browser && os) return i18n.t('components.userAgent.browserOnOs', { browser, os })
   if (browser) return browser
   if (os) return os
   return s.length > 40 ? `${s.slice(0, 40)}…` : s

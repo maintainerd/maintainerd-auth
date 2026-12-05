@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { useNavigate, Link, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { AlertCircle, KeyRound, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FormCodeField, FormEmailField } from "@/components/inputs"
@@ -43,6 +44,7 @@ function RecoveryNotice({
 }
 
 export default function BackupCodeRecoveryPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { refreshAccount } = useAuth()
@@ -71,7 +73,7 @@ export default function BackupCodeRecoveryPage() {
     e.preventDefault()
     const trimmedEmail = email.trim()
     if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      setEmailError("Enter the email address on your account.")
+      setEmailError(t("login.recovery.emailInvalid"))
       return
     }
     setEmailError(null)
@@ -107,7 +109,7 @@ export default function BackupCodeRecoveryPage() {
         setThrottled(rateLimitMessage(e))
         return
       }
-      setError(e instanceof Error ? e.message : "Recovery failed")
+      setError(e instanceof Error ? e.message : t("login.recovery.failed"))
     } finally {
       setLoading(false)
     }
@@ -115,7 +117,7 @@ export default function BackupCodeRecoveryPage() {
 
   const backToLogin = (
     <Link to={{ pathname: "/login", search: searchParams.toString() }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="h-3 w-3" /> Back to login
+      <ArrowLeft className="h-3 w-3" /> {t("common.actions.backToLogin")}
     </Link>
   )
 
@@ -127,12 +129,11 @@ export default function BackupCodeRecoveryPage() {
       <LoginLayout>
         <div className="space-y-6 w-full max-w-sm">
           {backToLogin}
-          <RecoveryNotice tone="error" title="This recovery link is incomplete">
-            Backup-code recovery has to know which application you are signing in to. Start
-            again from the sign-in page, or ask your administrator for a new recovery link.
+          <RecoveryNotice tone="error" title={t("login.recovery.incompleteTitle")}>
+            {t("login.recovery.incompleteBody")}
           </RecoveryNotice>
           <Button className="w-full" onClick={() => navigate(flowTo("/login"), { replace: true })}>
-            Go to sign in
+            {t("login.recovery.goToSignIn")}
           </Button>
         </div>
       </LoginLayout>
@@ -144,12 +145,11 @@ export default function BackupCodeRecoveryPage() {
       <LoginLayout>
         <div className="space-y-6 w-full max-w-sm">
           {backToLogin}
-          <RecoveryNotice tone="success" title="Backup code accepted">
-            Your code was accepted and has now been used, but we could not sign you in on this
-            device. Sign in with your password to continue — you will not need this code again.
+          <RecoveryNotice tone="success" title={t("login.recovery.acceptedTitle")}>
+            {t("login.recovery.acceptedBody")}
           </RecoveryNotice>
           <Button className="w-full" onClick={() => navigate(flowTo("/login"), { replace: true })}>
-            Go to sign in
+            {t("login.recovery.goToSignIn")}
           </Button>
         </div>
       </LoginLayout>
@@ -165,9 +165,9 @@ export default function BackupCodeRecoveryPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
             <KeyRound className="size-6" />
           </div>
-          <h1 className="text-2xl font-bold">Backup Code Recovery</h1>
+          <h1 className="text-2xl font-bold">{t("loginPages.backup-code-recovery.title")}</h1>
           <p className="text-muted-foreground">
-            Enter your email address, your password and one of your saved backup codes to regain access to your account.
+            {t("login.recovery.subtitle")}
           </p>
         </div>
 
@@ -182,7 +182,7 @@ export default function BackupCodeRecoveryPage() {
           )}
 
           <FormEmailField
-            label="Email address"
+            label={t("login.recovery.emailLabel")}
             value={email}
             onChange={(e) => { setEmail(e.target.value); setEmailError(null) }}
             error={emailError ?? undefined}
@@ -190,7 +190,7 @@ export default function BackupCodeRecoveryPage() {
           />
 
           <FormPasswordField
-            label="Password"
+            label={t("login.recovery.passwordLabel")}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
@@ -198,15 +198,15 @@ export default function BackupCodeRecoveryPage() {
           />
 
           <FormCodeField
-            label="Backup code"
+            label={t("login.recovery.codeLabel")}
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="Enter your backup code"
+            placeholder={t("login.recovery.codePlaceholder")}
             autoComplete="off"
           />
 
           <Button type="submit" className="w-full" disabled={loading || !password || !code.trim()}>
-            {loading ? "Verifying…" : "Recover Account"}
+            {loading ? t("login.recovery.verifying") : t("login.recovery.submit")}
           </Button>
         </form>
       </div>

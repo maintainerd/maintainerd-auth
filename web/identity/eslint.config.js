@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import tseslint from 'typescript-eslint'
+import i18next from 'eslint-plugin-i18next'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
@@ -23,6 +24,58 @@ export default defineConfig([
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
+    },
+  },
+  // No user-visible literal on any page or shared component (UIX-117): copy
+  // comes from the catalog through t(). JSX text and the props a person reads
+  // are checked; toasts and validation messages by the sink rule below.
+  {
+    files: ['src/pages/**/*.tsx', 'src/components/**/*.tsx'],
+    ignores: ['**/*.test.tsx'],
+    plugins: { i18next },
+    rules: {
+      // Copy kept in an object a page renders ({ title: '…' }).
+      'no-restricted-syntax': ['error', {
+        selector: "Property[key.name=/^(message|title|subtitle|description|label|placeholder|text)$/] > :matches(Literal[value=/[A-Za-z]/], TemplateLiteral)",
+        message: 'Copy comes from the catalog: use t(...) (UIX-117).',
+      }],
+      'i18next/no-literal-string': ['error', {
+        mode: 'jsx-only',
+        'jsx-attributes': {
+          include: ['^(title|subtitle|description|label|placeholder|alt|heading|message|hint|helperText|tooltip|aria-label|aria-description|aria-roledescription|aria-valuetext)$', '^[a-z]+(Label|Text|Title|Message|Description|Placeholder)$'],
+        },
+        // react-hook-form field names, not copy.
+        callees: { exclude: ['i18n(ext)?', 't', 'require', 'addEventListener', 'removeEventListener', 'postMessage', 'getElementById', 'dispatch', 'commit', 'includes', 'indexOf', 'endsWith', 'startsWith', 'register', 'watch', 'setValue', 'getValues', 'trigger'] },
+        words: {
+          // Defaults (punctuation, CONSTANT_CASE), plus lowercase tokens with no
+          // spaces: query keys, routes and enum values compared inside JSX.
+          exclude: ['[0-9!-/:-@[-`{-~]+', '[A-Z_-]+', '^[a-z0-9_./:#?=&-]+$'],
+        },
+      }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        {
+          selector: "CallExpression[callee.name=/^(showSuccess|showError|showInfo|showWarning)$/] > :matches(Literal[raw=/^['\"]/], TemplateLiteral)",
+          message: 'Toast copy comes from the catalog: pass t(...) (UIX-117).',
+        },
+        {
+          selector: "CallExpression[callee.object.name='toast'] > :matches(Literal[raw=/^['\"]/], TemplateLiteral)",
+          message: 'Toast copy comes from the catalog: pass t(...) (UIX-117).',
+        },
+        {
+          selector: "CallExpression[callee.name=/^set(Error|[A-Z]\\w*(Error|Message|Notice))$/][arguments.length=1] > :matches(Literal[raw=/^['\"]/], TemplateLiteral)",
+          message: 'Messages shown to the user come from the catalog: pass t(...) (UIX-117).',
+        },
+        {
+          selector: "CallExpression[callee.property.name=/^(required|email|url|min|max|matches|length|oneOf|notOneOf|typeError|integer|positive|lowercase|uppercase|trim)$/] > :matches(Literal[raw=/^['\"]/], TemplateLiteral)",
+          message: 'Validation messages come from the catalog: pass lazyT(...) (UIX-117).',
+        },
+      ],
     },
   },
 ])

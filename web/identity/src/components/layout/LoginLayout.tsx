@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { useTenant } from '@/hooks/useTenant'
 import {
@@ -407,6 +408,7 @@ function VisualPanel({
 }
 
 function Footer({ companyName, legalLinks, panel = false }: FooterProps) {
+  const { t } = useTranslation()
   if (legalLinks.length === 0 && !companyName) return null
 
   return (
@@ -428,7 +430,7 @@ function Footer({ companyName, legalLinks, panel = false }: FooterProps) {
       )}
       {companyName && (
         <span className={panel ? 'text-xs' : 'text-muted-foreground/70 text-xs'}>
-          © {new Date().getFullYear()} {companyName}
+          {t('components.loginLayout.copyright', { year: new Date().getFullYear(), companyName })}
         </span>
       )}
     </div>
@@ -642,6 +644,7 @@ function EditorialCoverLayout({
 }
 
 const LoginLayout = ({ children, branding }: Props) => {
+  const { t } = useTranslation()
   const { currentTenant } = useTenant()
   const resolvedBranding = branding === undefined ? currentTenant?.branding : branding
   const companyName = resolvedBranding?.company_name || 'Maintainerd'
@@ -658,9 +661,9 @@ const LoginLayout = ({ children, branding }: Props) => {
   const templateId = authUiTemplateIdFromMetadata(resolvedBranding?.metadata, layout)
   const presentation = authUiTemplatePresentationFromMetadata(resolvedBranding?.metadata)
   const legalLinks = [
-    resolvedBranding?.support_url && { label: 'Support', href: resolvedBranding.support_url },
-    resolvedBranding?.privacy_policy_url && { label: 'Privacy', href: resolvedBranding.privacy_policy_url },
-    resolvedBranding?.terms_of_service_url && { label: 'Terms', href: resolvedBranding.terms_of_service_url },
+    resolvedBranding?.support_url && { label: t('components.loginLayout.support'), href: resolvedBranding.support_url },
+    resolvedBranding?.privacy_policy_url && { label: t('components.loginLayout.privacy'), href: resolvedBranding.privacy_policy_url },
+    resolvedBranding?.terms_of_service_url && { label: t('components.loginLayout.terms'), href: resolvedBranding.terms_of_service_url },
   ].filter(Boolean) as FooterProps['legalLinks']
 
   useEffect(() => {

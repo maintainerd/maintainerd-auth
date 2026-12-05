@@ -7,6 +7,7 @@
  */
 
 import { forwardRef, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Eye, EyeOff } from "lucide-react"
@@ -46,6 +47,7 @@ export const FormPasswordField = forwardRef<HTMLInputElement, FormPasswordFieldP
     },
     ref
   ) => {
+    const { t } = useTranslation()
     const [showPassword, setShowPassword] = useState(false)
     const fieldId = resolveFieldId(id, label)
 
@@ -93,7 +95,7 @@ export const FormPasswordField = forwardRef<HTMLInputElement, FormPasswordFieldP
                 <Eye className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               )}
               {/* One stable name; aria-pressed carries the state (UIX-112). */}
-              <span className="sr-only">Show password</span>
+              <span className="sr-only">{t("components.passwordField.showPassword")}</span>
             </Button>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { LucideIcon } from "lucide-react"
 import {
@@ -18,11 +19,12 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 export default function MFAPage() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { data, isLoading, isError } = useQuery({ queryKey: ["mfa", "status"], queryFn: fetchMFAStatus })
 
   if (isLoading) {
     return (
-      <AccountLayout title="Two-Factor Authentication">
+      <AccountLayout title={t("mfa.shell.title")}>
         <MFAHubSkeleton />
       </AccountLayout>
     )
@@ -33,9 +35,9 @@ export default function MFAPage() {
   // which is a security claim we have not actually verified.
   if (isError) {
     return (
-      <AccountLayout title="Two-Factor Authentication">
+      <AccountLayout title={t("mfa.shell.title")}>
         <p className="py-12 text-center text-sm text-destructive">
-          Could not load your two-factor settings. Refresh to try again.
+          {t("mfa.overview.loadError")}
         </p>
       </AccountLayout>
     )
@@ -61,9 +63,9 @@ export default function MFAPage() {
   const canShow = (method: string, enrolled: boolean) => allowed.has(method) || enrolled
 
   return (
-    <AccountLayout title="Two-Factor Authentication">
+    <AccountLayout title={t("mfa.shell.title")}>
       <p className="-mt-4 mb-6 text-muted-foreground">
-        Add an extra layer of security to your account by requiring a second step at sign-in.
+        {t("mfa.overview.intro")}
       </p>
 
       <div className="space-y-6">
@@ -77,12 +79,12 @@ export default function MFAPage() {
             </ListingItemIcon>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">
-                {isProtected ? "Your account is protected" : "Your account is not protected"}
+                {isProtected ? t("mfa.overview.protected") : t("mfa.overview.notProtected")}
               </p>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {isProtected
-                  ? `${activeCount} authentication ${activeCount === 1 ? "method is" : "methods are"} active.`
-                  : "Enable at least one authentication method to secure your account."}
+                  ? t("mfa.overview.activeMethods", { count: activeCount })
+                  : t("mfa.overview.enableOne")}
               </p>
             </div>
           </CardContent>
@@ -90,14 +92,14 @@ export default function MFAPage() {
 
         {/* Authentication methods */}
         <div>
-          <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">Authentication methods</h2>
+          <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{t("mfa.overview.methodsHeading")}</h2>
           <Card className="overflow-hidden py-0">
             <CardContent className="p-0">
               {canShow("totp", totpOn) && (
               <MethodRow
                 icon={Smartphone}
-                title="Authenticator app"
-                description="Use Google Authenticator, Authy, or 1Password to generate codes."
+                title={t("mfa.overview.totpTitle")}
+                description={t("mfa.overview.totpDescription")}
                 active={totpOn}
                 onClick={() => navigate("/account/mfa/totp")}
               />
@@ -106,8 +108,8 @@ export default function MFAPage() {
               <Separator />
               <MethodRow
                 icon={MessageSquare}
-                title="Text message (SMS)"
-                description="Receive one-time codes on your verified phone number."
+                title={t("mfa.overview.smsTitle")}
+                description={t("mfa.overview.smsDescription")}
                 active={smsOn}
                 onClick={() => navigate("/account/mfa/sms")}
               />
@@ -116,8 +118,8 @@ export default function MFAPage() {
               <Separator />
               <MethodRow
                 icon={Mail}
-                title="Email OTP"
-                description="Receive one-time codes at your verified email address."
+                title={t("mfa.overview.emailOtpTitle")}
+                description={t("mfa.overview.emailOtpDescription")}
                 active={emailOn}
                 onClick={() => navigate("/account/mfa/email-otp")}
               />
@@ -126,10 +128,10 @@ export default function MFAPage() {
               <Separator />
               <MethodRow
                 icon={Key}
-                title="Passkeys"
-                description="Sign in with Face ID, Touch ID, Windows Hello, or a security key."
+                title={t("mfa.overview.passkeysTitle")}
+                description={t("mfa.overview.passkeysDescription")}
                 active={passkeyOn}
-                activeLabel={passkeyOn ? `${passkeyCount} registered` : undefined}
+                activeLabel={passkeyOn ? t("mfa.overview.passkeysRegistered", { count: passkeyCount }) : undefined}
                 onClick={() => navigate("/account/mfa/passkeys")}
               />
               </>)}
@@ -140,15 +142,15 @@ export default function MFAPage() {
         {/* Recovery */}
         {totpOn && canShow("backup_code", backupCount > 0) && (
           <div>
-            <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">Recovery</h2>
+            <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{t("mfa.overview.recoveryHeading")}</h2>
             <Card className="overflow-hidden py-0">
               <CardContent className="p-0">
                 <MethodRow
                   icon={KeyRound}
-                  title="Backup codes"
-                  description="One-time codes to use if you lose access to your other methods."
+                  title={t("mfa.overview.backupCodesTitle")}
+                  description={t("mfa.overview.backupCodesDescription")}
                   active={backupCount > 0}
-                  activeLabel={backupCount > 0 ? `${backupCount} remaining` : undefined}
+                  activeLabel={backupCount > 0 ? t("mfa.overview.backupCodesRemaining", { count: backupCount }) : undefined}
                   onClick={() => navigate("/account/mfa/totp")}
                 />
               </CardContent>
@@ -166,6 +168,7 @@ export default function MFAPage() {
 // Lets the account owner clear all of their own MFA at once. Self-scoped on the
 // server (no target param), so this only ever resets the signed-in user's MFA.
 function ResetAllMFA() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { showSuccess, showError } = useToast()
   const [open, setOpen] = useState(false)
@@ -174,7 +177,7 @@ function ResetAllMFA() {
     mutationFn: resetAllMFA,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
-      showSuccess("All MFA methods have been removed")
+      showSuccess(t("mfa.overview.reset.success"))
       setOpen(false)
     },
     onError: (e) => { showError(e); setOpen(false) },
@@ -182,17 +185,17 @@ function ResetAllMFA() {
 
   return (
     <div>
-      <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">Reset</h2>
+      <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{t("mfa.overview.reset.heading")}</h2>
       <Card className="border-destructive/30">
         <CardContent className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm font-medium">Reset all methods</p>
+            <p className="text-sm font-medium">{t("mfa.overview.reset.title")}</p>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Remove every MFA method from your account. You can set them up again at any time.
+              {t("mfa.overview.reset.description")}
             </p>
           </div>
           <Button variant="outline" className="shrink-0" onClick={() => setOpen(true)}>
-            <ShieldOff className="mr-2 size-4" /> Reset MFA
+            <ShieldOff className="mr-2 size-4" /> {t("mfa.overview.reset.button")}
           </Button>
         </CardContent>
       </Card>
@@ -201,10 +204,10 @@ function ResetAllMFA() {
         open={open}
         onOpenChange={setOpen}
         onConfirm={() => mutation.mutate()}
-        title="Reset your MFA"
-        description="This removes all of your multi-factor authentication methods — authenticator app, SMS, passkeys, and backup codes. You'll be asked to set up MFA again on your next sign-in. Continue?"
-        confirmText="Reset MFA"
-        loadingText="Resetting…"
+        title={t("mfa.overview.reset.confirmTitle")}
+        description={t("mfa.overview.reset.confirmDescription")}
+        confirmText={t("mfa.overview.reset.button")}
+        loadingText={t("mfa.overview.reset.resetting")}
         isLoading={mutation.isPending}
       />
     </div>
@@ -212,10 +215,11 @@ function ResetAllMFA() {
 }
 
 function StatusBadge({ active }: { active: boolean }) {
+  const { t } = useTranslation()
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-0.5 text-xs font-medium">
       <span className={cn("size-1.5 rounded-full", active ? "bg-success" : "bg-muted-foreground")} />
-      {active ? "Active" : "Inactive"}
+      {active ? t("mfa.overview.active") : t("mfa.overview.inactive")}
     </span>
   )
 }
@@ -230,6 +234,7 @@ interface MethodRowProps {
 }
 
 function MethodRow({ icon: Icon, title, description, active, activeLabel, onClick }: MethodRowProps) {
+  const { t } = useTranslation()
   return (
     <button
       type="button"
@@ -243,12 +248,12 @@ function MethodRow({ icon: Icon, title, description, active, activeLabel, onClic
         <div className="flex items-center gap-2">
           <p className="text-sm font-medium">{title}</p>
           <StatusBadge active={active} />
-          {active && activeLabel && <span className="text-xs text-muted-foreground">· {activeLabel}</span>}
+          {active && activeLabel && <span className="text-xs text-muted-foreground">{t("mfa.overview.activeLabel", { label: activeLabel })}</span>}
         </div>
         <p className="mt-0.5 truncate text-sm text-muted-foreground">{description}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
-        <span className="hidden sm:inline">{active ? "Manage" : "Set up"}</span>
+        <span className="hidden sm:inline">{active ? t("mfa.overview.manage") : t("mfa.overview.setUp")}</span>
         <ChevronRight className="size-4" />
       </div>
     </button>

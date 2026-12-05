@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { FormPasswordField, applyServerErrors } from '@/components/form'
 import { FormPasswordFieldWithPolicy } from '@/components/inputs'
@@ -20,6 +21,7 @@ interface PasswordForm {
 }
 
 export default function ChangePasswordPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, parseError } = useToast()
   const { getCurrentTenant } = useTenant()
@@ -50,10 +52,10 @@ export default function ChangePasswordPage() {
     onSuccess: (result) => {
       showSuccess(
         result.reauthentication_required
-          ? 'Password changed. Please sign in again.'
+          ? t('account.security.password.successReauth')
           : result.other_sessions_revoked
-            ? 'Password changed. Your other sessions were signed out.'
-            : 'Password changed successfully.',
+            ? t('account.security.password.successOthersRevoked')
+            : t('account.security.password.success'),
       )
       navigate(SECURITY_ROUTE)
     },
@@ -67,7 +69,7 @@ export default function ChangePasswordPage() {
         return
       }
       if (status === 401) {
-        form.setError('current_password', { message: 'Current password is incorrect.' })
+        form.setError('current_password', { message: t('account.security.passwordIncorrect') })
         return
       }
       // Validation details go on their fields (UIX-104). Policy rejections
@@ -76,7 +78,7 @@ export default function ChangePasswordPage() {
       const parsed = parseError(err)
       const fields = { current_password: 'current_password', new_password: 'new_password' } as const
       if (!applyServerErrors(parsed, form.setError, fields)) {
-        form.setError('new_password', { message: parsed.message || 'Could not change password' })
+        form.setError('new_password', { message: parsed.message || t('account.security.password.error') })
       }
     },
   })
@@ -84,11 +86,11 @@ export default function ChangePasswordPage() {
   const onSubmit = form.handleSubmit((data) => {
     setThrottled(null)
     if (data.new_password !== data.confirm_password) {
-      form.setError('confirm_password', { message: 'Passwords do not match.' })
+      form.setError('confirm_password', { message: t('account.security.password.mismatch') })
       return
     }
     if (data.new_password === data.current_password) {
-      form.setError('new_password', { message: 'Choose a password different from your current one.' })
+      form.setError('new_password', { message: t('account.security.password.sameAsCurrent') })
       return
     }
     changeMutation.mutate(data)
@@ -96,18 +98,18 @@ export default function ChangePasswordPage() {
 
   return (
     <SecurityFormPage
-      title="Change password"
-      description="Enter your current password, then choose a new one. Your other sessions may be signed out."
+      title={t('account.security.password.title')}
+      description={t('account.security.password.description')}
       onSubmit={onSubmit}
-      submitLabel="Change password"
-      pendingLabel="Changing…"
+      submitLabel={t('account.security.password.title')}
+      pendingLabel={t('account.security.password.pending')}
       pending={changeMutation.isPending}
       alert={throttled}
       footer={
         <div className="border-t pt-4 text-sm text-muted-foreground">
           {resetSent ? (
             <p role="status" className="text-success-text">
-              Check your email for a password reset link.
+              {t('account.security.password.reset.sent')}
             </p>
           ) : useResetLink ? (
             <div className="space-y-2">
@@ -115,7 +117,7 @@ export default function ChangePasswordPage() {
                 <p role="alert" className="text-destructive">
                   {resetMutation.error instanceof Error && resetMutation.error.message
                     ? resetMutation.error.message
-                    : 'Could not send password reset.'}
+                    : t('account.security.password.reset.error')}
                 </p>
               )}
               <Button
@@ -125,10 +127,10 @@ export default function ChangePasswordPage() {
                 className="w-full sm:w-auto"
                 disabled={!account?.email}
                 loading={resetMutation.isPending}
-                loadingText="Sending…"
+                loadingText={t('account.security.password.reset.sending')}
                 onClick={() => resetMutation.mutate()}
               >
-                Send password reset link
+                {t('account.security.password.reset.send')}
               </Button>
             </div>
           ) : (
@@ -137,31 +139,31 @@ export default function ChangePasswordPage() {
               className="underline underline-offset-4 hover:text-foreground"
               onClick={() => setUseResetLink(true)}
             >
-              Forgot your current password?
+              {t('account.security.password.reset.forgot')}
             </button>
           )}
         </div>
       }
     >
       <FormPasswordField
-        label="Current password"
+        label={t('account.security.currentPassword')}
         autoComplete="current-password"
         error={form.formState.errors.current_password?.message}
-        {...form.register('current_password', { required: 'Current password is required.' })}
+        {...form.register('current_password', { required: t('account.security.currentPasswordRequired') })}
       />
       <FormPasswordFieldWithPolicy
-        label="New password"
+        label={t('account.security.password.newPassword')}
         autoComplete="new-password"
         error={form.formState.errors.new_password?.message}
         passwordConfig={passwordConfig}
         identity={{ email: account?.email }}
-        {...form.register('new_password', { required: 'New password is required.' })}
+        {...form.register('new_password', { required: t('account.security.password.newPasswordRequired') })}
       />
       <FormPasswordField
-        label="Confirm new password"
+        label={t('account.security.password.confirmPassword')}
         autoComplete="new-password"
         error={form.formState.errors.confirm_password?.message}
-        {...form.register('confirm_password', { required: 'Please confirm your new password.' })}
+        {...form.register('confirm_password', { required: t('account.security.password.confirmPasswordRequired') })}
       />
     </SecurityFormPage>
   )

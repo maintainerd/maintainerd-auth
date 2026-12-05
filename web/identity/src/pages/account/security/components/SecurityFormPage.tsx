@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { Button } from '@/components/ui/button'
@@ -28,7 +29,7 @@ export function SecurityFormPage({
   pending = false,
   submitDisabled = false,
   hideSubmit = false,
-  cancelLabel = 'Cancel',
+  cancelLabel,
   alert,
   children,
   footer,
@@ -53,15 +54,16 @@ export function SecurityFormPage({
   /** Secondary content between the fields and the actions (e.g. a reset link). */
   footer?: ReactNode
 }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   return (
-    <AccountLayout title="Security">
+    <AccountLayout title={t('account.security.title')}>
       <Link
         to={SECURITY_ROUTE}
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Back to security
+        <ArrowLeft className="size-4" /> {t('account.security.back')}
       </Link>
 
       <SettingsCard title={title} description={description} contentClassName="space-y-6">
@@ -88,7 +90,7 @@ export function SecurityFormPage({
               className="w-full sm:w-auto"
               onClick={() => navigate(SECURITY_ROUTE)}
             >
-              {cancelLabel}
+              {cancelLabel ?? t('common.actions.cancel')}
             </Button>
             {!hideSubmit && (
               <Button type="submit" className="w-full sm:w-auto" disabled={pending || submitDisabled}>

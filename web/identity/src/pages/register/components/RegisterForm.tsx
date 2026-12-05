@@ -3,6 +3,7 @@ import { useForm, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { useNavigate, Link, useSearchParams } from "react-router-dom"
 import { AlertCircle, TriangleAlert } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 import { FormSubmitButton, FormInputField, FormPasswordField, FormConsentCheckbox, applyServerErrors } from "@/components/form"
 import { FormEmailField, FormPasswordFieldWithPolicy, FormPhoneField } from "@/components/inputs"
 import { FieldGroup } from "@/components/ui/field"
@@ -28,6 +29,7 @@ function withoutScreenHint(params: URLSearchParams): string {
 
 const RegisterForm = () => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const { register: registerUser, refreshAccount } = useAuth()
   const { getCurrentTenant } = useTenant()
@@ -83,7 +85,7 @@ const RegisterForm = () => {
       sessionStorage.setItem('register_email', data.email)
       // Pre-fill the profile step from the name already collected here.
       if (data.fullname?.trim()) sessionStorage.setItem('register_fullname', data.fullname.trim())
-      showSuccess('Account created successfully!')
+      showSuccess(t('register.form.accountCreated'))
 
       // The tenant requires a verified email: no session was issued, so verify
       // the address first and then sign in (the same route login uses).
@@ -120,7 +122,7 @@ const RegisterForm = () => {
         Object.fromEntries(shown.map((f) => [f, f])),
         shown.map((f) => [f, f] as const),
       )
-      setRegisterError(placed ? null : parsed.message || "Registration failed. Please try again.")
+      setRegisterError(placed ? null : parsed.message || t('register.form.failed'))
     }
   }
 
@@ -129,14 +131,13 @@ const RegisterForm = () => {
       <div className="flex flex-col gap-6 text-center">
         <div className="flex flex-col items-center gap-2">
           <TriangleAlert className="size-8 text-destructive" />
-          <h1 className="text-2xl font-semibold tracking-tight">This sign-up link is no longer valid</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.registration-invalid-link.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            It may have been renamed, deactivated, or replaced. Ask whoever sent it for an up-to-date
-            link.
+            {t('loginPages.registration-invalid-link.subtitle')}
           </p>
         </div>
         <Button asChild variant="outline">
-          <Link to={{ pathname: "/login", search: withoutScreenHint(searchParams) }}>Sign in instead</Link>
+          <Link to={{ pathname: "/login", search: withoutScreenHint(searchParams) }}>{t('register.form.signInInstead')}</Link>
         </Button>
       </div>
     )
@@ -153,12 +154,15 @@ const RegisterForm = () => {
     )
   }
 
+  const confirmPasswordField = register("confirmPassword")
+  const acceptTermsField = register("acceptTerms")
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.registration.title')}</h1>
         <p className="text-sm text-muted-foreground">
-          Sign up to get started.
+          {t('loginPages.registration.subtitle')}
         </p>
       </div>
 
@@ -169,11 +173,10 @@ const RegisterForm = () => {
         >
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span className="flex-1">
-            We could not confirm this sign-up link&apos;s requirements. You can continue — anything
-            still missing will be flagged when you submit.
+            {t('register.form.requirementsUnconfirmed')}
           </span>
           <Button type="button" variant="outline" size="sm" onClick={registrationContext.retry}>
-            Retry
+            {t('register.form.retry')}
           </Button>
         </div>
       )}
@@ -191,9 +194,9 @@ const RegisterForm = () => {
           )}
           {needsFullname && (
             <FormInputField
-              label="Full name"
+              label={t('register.form.fullNameLabel')}
               type="text"
-              placeholder="Your full name"
+              placeholder={t('register.form.fullNamePlaceholder')}
               autoComplete="name"
               disabled={isSubmitting}
               error={errors.fullname?.message}
@@ -203,8 +206,8 @@ const RegisterForm = () => {
           )}
           {needsPhone && (
             <FormPhoneField
-              label="Phone"
-              placeholder="+1 212 555 1234"
+              label={t('register.form.phoneLabel')}
+              placeholder={t('register.form.phonePlaceholder')}
               disabled={isSubmitting}
               error={errors.phone?.message}
               required
@@ -212,16 +215,16 @@ const RegisterForm = () => {
             />
           )}
           <FormEmailField
-            label="Email"
-            placeholder="you@company.com"
+            label={t('register.form.emailLabel')}
+            placeholder={t('register.form.emailPlaceholder')}
             disabled={isSubmitting}
             error={errors.email?.message}
             required
             {...register("email")}
           />
           <FormPasswordFieldWithPolicy
-            label="Password"
-            placeholder="Enter a strong password"
+            label={t('register.form.passwordLabel')}
+            placeholder={t('register.form.passwordPlaceholder')}
             autoComplete="new-password"
             disabled={isSubmitting}
             error={errors.password?.message}
@@ -231,34 +234,41 @@ const RegisterForm = () => {
             {...register("password")}
           />
           <FormPasswordField
-            label="Confirm password"
-            placeholder="Re-enter your password"
+            label={t('register.form.confirmPasswordLabel')}
+            placeholder={t('register.form.confirmPasswordPlaceholder')}
             autoComplete="new-password"
             disabled={isSubmitting}
             error={errors.confirmPassword?.message}
             required
-            {...register("confirmPassword")}
+            {...confirmPasswordField}
           />
           <FormConsentCheckbox
             error={errors.acceptTerms?.message}
             termsUrl={getCurrentTenant()?.branding?.terms_of_service_url}
             privacyUrl={getCurrentTenant()?.branding?.privacy_policy_url}
-            {...register("acceptTerms")}
+            {...acceptTermsField}
           />
           <FormSubmitButton
             isSubmitting={isSubmitting}
-            submitText="Create account"
-            submittingText="Creating account…"
+            submitText={t('register.form.submit')}
+            submittingText={t('register.form.submitting')}
             className="mt-1 w-full"
           />
         </FieldGroup>
       </form>
 
       <div className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
-        <Link to={{ pathname: "/login", search: withoutScreenHint(searchParams) }} className="font-medium text-primary underline-offset-4 hover:underline">
-          Sign in
-        </Link>
+        <Trans
+          i18nKey="register.form.haveAccount"
+          components={{
+            anchor: (
+              <Link
+                to={{ pathname: "/login", search: withoutScreenHint(searchParams) }}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              />
+            ),
+          }}
+        />
       </div>
     </div>
   )

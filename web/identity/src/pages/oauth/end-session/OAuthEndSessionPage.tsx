@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
@@ -9,6 +10,7 @@ import { fetchClientName, oauthEndSessionURL } from '@/services/api/oauth'
 import { useTenant } from '@/hooks/useTenant'
 
 export default function OAuthEndSessionPage() {
+  const { t } = useTranslation()
   const { currentTenant } = useTenant()
   const navigate = useNavigate()
   // Without an id_token_hint nothing proves the relying party asked for this
@@ -32,13 +34,16 @@ export default function OAuthEndSessionPage() {
     return (
       <LoginLayout branding={currentTenant?.branding}>
         <div className="space-y-6">
-          <AuthPageHeading title="Sign out?" subtitle={`${clientName || 'An application'} asked to sign you out of your account.`} />
+          <AuthPageHeading
+            title={t('oauth.endSession.title')}
+            subtitle={clientName ? t('oauth.endSession.subtitleNamed', { client: clientName }) : t('oauth.endSession.subtitle')}
+          />
           <div className="space-y-3">
             <Button className="w-full" onClick={() => setConfirmed(true)}>
-              Sign out
+              {t('common.actions.signOut')}
             </Button>
             <Button className="w-full" variant="outline" onClick={() => navigate('/', { replace: true })}>
-              Stay signed in
+              {t('oauth.endSession.stay')}
             </Button>
           </div>
         </div>
@@ -47,5 +52,5 @@ export default function OAuthEndSessionPage() {
   }
 
   // The same splash every other transition uses — only the message changes.
-  return <AppLoadingScreen branding={currentTenant?.branding} message="Signing out" />
+  return <AppLoadingScreen branding={currentTenant?.branding} message={t('loginPages.oauth-end-session.title')} />
 }

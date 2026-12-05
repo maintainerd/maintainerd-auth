@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import {
   User, Shield, Smartphone, Monitor, Settings, Database,
@@ -12,16 +13,16 @@ import { BrandLockup } from '@/components/brand/BrandLockup'
 import { authUiTemplatePresentationFromMetadata } from '@/lib/branding/authUiTemplates'
 
 const navItems = [
-  { href: '/account/profile', label: 'Profile', icon: User },
-  { href: '/account/security', label: 'Security', icon: Shield },
-  { href: '/account/sessions', label: 'Sessions', icon: Monitor },
-  { href: '/account/devices', label: 'Trusted Devices', icon: Smartphone },
-  { href: '/account/mfa', label: 'Two-Factor Auth', icon: Shield },
-  { href: '/account/identities', label: 'Linked Accounts', icon: Link2 },
-  { href: '/oauth/grants', label: 'Connected Apps', icon: AppWindow },
-  { href: '/account/settings', label: 'Preferences', icon: Settings },
-  { href: '/account/data', label: 'Data & Privacy', icon: Database },
-]
+  { href: '/account/profile', labelKey: 'components.accountLayout.nav.profile', icon: User },
+  { href: '/account/security', labelKey: 'components.accountLayout.nav.security', icon: Shield },
+  { href: '/account/sessions', labelKey: 'components.accountLayout.nav.sessions', icon: Monitor },
+  { href: '/account/devices', labelKey: 'components.accountLayout.nav.devices', icon: Smartphone },
+  { href: '/account/mfa', labelKey: 'components.accountLayout.nav.mfa', icon: Shield },
+  { href: '/account/identities', labelKey: 'components.accountLayout.nav.identities', icon: Link2 },
+  { href: '/oauth/grants', labelKey: 'components.accountLayout.nav.grants', icon: AppWindow },
+  { href: '/account/settings', labelKey: 'components.accountLayout.nav.settings', icon: Settings },
+  { href: '/account/data', labelKey: 'components.accountLayout.nav.data', icon: Database },
+] as const
 
 const accountMenuClass =
   'flex h-9 items-center gap-2.5 rounded-md border border-transparent px-2 text-sm font-medium transition-colors [&>svg]:size-[18px]'
@@ -36,6 +37,7 @@ export default function AccountLayout({
   children: React.ReactNode
   title?: string
 }) {
+  const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
   const { currentTenant } = useTenant()
@@ -97,7 +99,7 @@ export default function AccountLayout({
               disabled={logoutMutation.isPending}
             >
               <LogOut className="size-4" />
-              <span className="hidden sm:inline">Sign out</span>
+              <span className="hidden sm:inline">{t('common.actions.signOut')}</span>
             </Button>
           </div>
         </div>
@@ -119,12 +121,12 @@ export default function AccountLayout({
               data-md-sidebar-section-label
               className="mb-3 hidden items-center px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:flex"
             >
-              Account
+              {t('components.accountLayout.section')}
             </p>
             {/* Horizontal, edge-to-edge and scrollable on mobile; a plain
                 vertical list from md up. */}
             <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-col md:gap-0 md:space-y-1 md:overflow-visible md:pb-0">
-            {navItems.map(({ href, label, icon: Icon }) => {
+            {navItems.map(({ href, labelKey, icon: Icon }) => {
               const active =
                 location.pathname === href ||
                 location.pathname.startsWith(href + '/')
@@ -145,7 +147,7 @@ export default function AccountLayout({
                   )}
                 >
                   <Icon className="size-4 shrink-0" />
-                  {label}
+                  {t(labelKey)}
                 </Link>
               )
             })}

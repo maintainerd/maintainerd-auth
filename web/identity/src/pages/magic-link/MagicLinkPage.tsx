@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useRef } from "react"
 import { useSearchParams, useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { CheckCircle2, AlertCircle, ArrowRight, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { verifyMagicLink, fetchAccount } from "@/services/api/auth"
@@ -10,8 +11,10 @@ import { LoginMFAStep } from "@/pages/login/components/LoginMFAStep"
 import { errorCode } from "@/services/api/errors"
 import type { AccountEntity } from "@/services/api/auth/types"
 import { useFlowLink } from '@/utils/flowContext'
+import i18n from "@/i18n"
 
 export default function MagicLinkPage() {
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const flowTo = useFlowLink()
@@ -26,7 +29,7 @@ export default function MagicLinkPage() {
     const tenantSlug = account?.tenant?.name
     if (!tenantSlug) {
       setStatus("error")
-      setErrorMessage("The sign-in session could not be established. Please request a new magic link.")
+      setErrorMessage(i18n.t("login.magicLink.sessionFailed"))
       return
     }
     setSuccessPath("/login-success")
@@ -40,7 +43,7 @@ export default function MagicLinkPage() {
 
     if (!searchParams.get("token") || !hasSingleAuthContext || !hasSignedLink) {
       setStatus("error")
-      setErrorMessage("This magic link is invalid or incomplete. Please request a new one.")
+      setErrorMessage(i18n.t("login.magicLink.invalidLink"))
       return
     }
 
@@ -52,7 +55,7 @@ export default function MagicLinkPage() {
         if (response.data?.mfa_required) {
           const challengeToken = response.data.mfa_challenge_token
           if (!challengeToken) {
-            throw new Error("The MFA challenge could not be started. Please request a new magic link.")
+            throw new Error(i18n.t("login.magicLink.mfaStartFailed"))
           }
           setMfaChallenge({
             token: challengeToken,
@@ -79,7 +82,7 @@ export default function MagicLinkPage() {
         }
         setStatus("error")
         setErrorMessage(
-          msg || "The magic link is invalid or has expired. Please request a new one."
+          msg || i18n.t("login.magicLink.expired")
         )
       }
     }
@@ -99,7 +102,7 @@ export default function MagicLinkPage() {
 
   // The same splash every other transition uses — only the message changes.
   if (status === "verifying") {
-    return <AppLoadingScreen branding={currentTenant?.branding} message="Signing you in" />
+    return <AppLoadingScreen branding={currentTenant?.branding} message={t("loginPages.magic-link-verifying.title")} />
   }
 
   return (
@@ -110,19 +113,19 @@ export default function MagicLinkPage() {
             <div className="flex size-14 items-center justify-center rounded-full bg-success-subtle">
               <CheckCircle2 className="size-7 text-success-text" />
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight">You&apos;re signed in</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("loginPages.magic-link-success.title")}</h1>
             <p className="max-w-xs text-sm text-muted-foreground">
-              Your magic link was verified successfully. We&apos;re taking you to the app.
+              {t("loginPages.magic-link-success.subtitle")}
             </p>
           </div>
 
           <Button className="w-full" onClick={() => window.location.assign(successPath)}>
-            Continue
+            {t("common.actions.continue")}
             <ArrowRight className="ml-2 size-4" />
           </Button>
 
           <p className="text-xs text-muted-foreground">
-            Redirecting automatically in a few seconds…
+            {t("login.magicLink.redirecting")}
           </p>
         </div>
       )}
@@ -133,9 +136,9 @@ export default function MagicLinkPage() {
             <div className="flex size-14 items-center justify-center rounded-full bg-primary/10">
               <ShieldCheck className="size-7 text-primary" />
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight">Two-step verification</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("loginPages.magic-link-mfa.title")}</h1>
             <p className="max-w-xs text-sm text-muted-foreground">
-              Your magic link was accepted. Confirm a different factor to finish signing in.
+              {t("loginPages.magic-link-mfa.subtitle")}
             </p>
           </div>
 
@@ -157,12 +160,12 @@ export default function MagicLinkPage() {
             <div className="flex size-14 items-center justify-center rounded-full bg-destructive/10">
               <AlertCircle className="size-7 text-destructive" />
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight">Magic link unavailable</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("loginPages.magic-link-error.title")}</h1>
             <p className="max-w-xs text-sm text-muted-foreground">{errorMessage}</p>
           </div>
 
           <Button className="w-full" onClick={() => navigate(flowTo("/login"), { replace: true })}>
-            Back to sign in
+            {t("common.actions.backToSignIn")}
           </Button>
         </div>
       )}

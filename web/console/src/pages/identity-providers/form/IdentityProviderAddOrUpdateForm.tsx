@@ -34,7 +34,7 @@ import {
   isOAuth2OnlyProvider,
 } from "@/components/provider-config"
 import { identityProviderSchema, type IdentityProviderFormData } from "@/lib/validations"
-import { useAppSelector } from "@/store/hooks"
+import { useTenant } from "@/hooks/useTenant"
 import { useIdentityProvider, useCreateIdentityProvider, useUpdateIdentityProvider, useTestIdentityProviderConnection } from "@/hooks/useIdentityProviders"
 import { useToast } from "@/hooks/useToast"
 import type { TestConnectionResult } from "@/services/api/identity-providers"
@@ -72,7 +72,7 @@ export default function IdentityProviderAddOrUpdateForm() {
   const location = useLocation()
   const { showSuccess, showError, parseError } = useToast()
   const { t } = useTranslation()
-  const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
+  const { currentTenant } = useTenant()
 
   const isEditing = Boolean(providerId)
 

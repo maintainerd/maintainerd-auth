@@ -1,5 +1,5 @@
 import { useLayoutEffect, type ReactNode } from "react"
-import { useAppSelector } from "@/store/hooks"
+import { useTenant } from "@/hooks/useTenant"
 import { applyConsoleTheme, clearConsoleTheme } from "@/lib/branding/consoleTheme"
 
 interface Props {
@@ -7,7 +7,7 @@ interface Props {
 }
 
 export function ConsoleBrandingProvider({ children }: Props) {
-  const branding = useAppSelector((state) => state.tenant.currentTenant?.branding)
+  const branding = useTenant().currentTenant?.branding
 
   // useLayoutEffect, not useEffect: the theme must reach the document BEFORE the
   // browser paints, or the splash renders unbranded and then visibly flips once

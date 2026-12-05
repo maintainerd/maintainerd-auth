@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { InformationCard } from "@/components/card"
 import { CopyableCode } from "@/components/inputs"
-import { useAppSelector } from "@/store/hooks"
+import { useTenant } from "@/hooks/useTenant"
 import { API_CONFIG } from "@/services/api/config"
 import { buildRegistrationUrl } from "../utils"
 import type { RegistrationFlowDetail } from "@/services/api/registration-flows/types"
@@ -24,7 +24,7 @@ export function RegistrationFlowLink({ flow }: RegistrationFlowLinkProps) {
   // The real identity host is per-tenant and comes from the tenant bootstrap;
   // the env-derived origin is only the last-resort fallback.
   const { t } = useTranslation()
-  const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
+  const tenantIdentityUrl = useTenant().identityUrl
   const identityUrl = tenantIdentityUrl || API_CONFIG.IDENTITY_BASE_URL
 
   const clientIdentifier = flow.client?.identifier

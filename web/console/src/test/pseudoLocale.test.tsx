@@ -11,7 +11,7 @@ import { renderWithProviders } from "@/test/utils"
 import { switchToPseudoLocale, untranslatedText } from "@/test/pseudo"
 import { PrivateLayout } from "@/components/layout/PrivateLayout"
 import AppLoadingScreen from "@/components/layout/AppLoadingScreen"
-import ErrorBoundary from "@/components/ErrorBoundary"
+import { RouteErrorBoundary } from "@/components/ErrorBoundary"
 import NotFoundPage from "@/pages/not-found/NotFoundPage"
 import NoAccessPage from "@/pages/no-access/NoAccessPage"
 import ServiceUnavailablePage from "@/pages/service-unavailable/ServiceUnavailablePage"
@@ -47,10 +47,15 @@ describe("console shell in a pseudo-locale", () => {
     ["no access", () => <NoAccessPage />],
     ["service unavailable", () => <ServiceUnavailablePage />],
     ["tenant unavailable", () => <TenantUnavailablePage code="maintenance_mode" />],
-    ["error page", () => <ErrorBoundary><Crash /></ErrorBoundary>],
   ])("%s has no untranslated text", (_name, ui) => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     renderWithProviders(ui(), { route: "/dashboard" })
+    expect(untranslated()).toEqual([])
+  })
+
+  it("the error page has no untranslated text", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    renderWithProviders(<Crash />, { route: "/dashboard", errorElement: <RouteErrorBoundary /> })
     expect(untranslated()).toEqual([])
   })
 

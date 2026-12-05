@@ -12,9 +12,7 @@ const mfa = vi.hoisted(() => ({
   sendStepUpEmailOtp: vi.fn(),
   verifyStepUp: vi.fn(),
 }))
-vi.mock('@/store/hooks', () => ({
-  useAppSelector: (select: (s: unknown) => unknown) => select({ tenant: { identityUrl: 'https://acme.identity.test' } }),
-}))
+vi.mock('@/hooks/useTenant', () => ({ useTenant: () => ({ identityUrl: 'https://acme.identity.test' }) }))
 vi.mock('@/services/api/mfa', () => mfa)
 
 describe('StepUpDialog', () => {

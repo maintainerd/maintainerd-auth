@@ -1,18 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
-import { configureStore } from '@reduxjs/toolkit'
-import { authReducer } from '@/store/auth/reducers'
-import { tenantReducer } from '@/store/tenant/reducers'
+import { QueryClient } from '@tanstack/react-query'
 import type { TenantEntity } from '@/services/api/tenants/types'
-import { bootAsync, resolveBootState } from './boot'
+import { ApiError } from '@/services/api/client'
+import { authStatusOf, resolveBootState, sessionQuery, tenantQuery } from './boot'
 
 const tenantEntity = { name: 'acme' } as TenantEntity
 const tenant = { currentTenant: tenantEntity, identityUrl: 'https://acme.identity.example', setupRoute: null, unavailableCode: null }
 const resolve = (over: Partial<Parameters<typeof resolveBootState>[0]> = {}) =>
-  resolveBootState({ pathname: '/dashboard', tenant, auth: { status: 'authenticated' }, identityFallback: '', ...over })
+  resolveBootState({ pathname: '/dashboard', isPublic: false, tenant, auth: { status: 'authenticated' }, identityFallback: '', ...over })
 
 describe('resolveBootState', () => {
   it('is loading until the session verdict, the last step, is in', () => {
     expect(resolve({ auth: { status: 'unknown' } })).toEqual({ phase: 'loading' })
+  })
+
+  it('is loading until the tenant is resolved', () => {
+    expect(resolve({ tenant: undefined, auth: { status: 'unknown' } })).toEqual({ phase: 'loading' })
   })
 
   it('a confirmed session is ready; a definite no-session is anonymous', () => {
@@ -39,12 +42,12 @@ describe('resolveBootState', () => {
   it('no tenant after boot is an outage, on public pages too', () => {
     const none = { ...tenant, currentTenant: null }
     expect(resolve({ tenant: none })).toEqual({ phase: 'service-unavailable' })
-    expect(resolve({ pathname: '/login', tenant: none, auth: { status: 'anonymous' } })).toEqual({ phase: 'service-unavailable' })
+    expect(resolve({ pathname: '/login', isPublic: true, tenant: none, auth: { status: 'anonymous' } })).toEqual({ phase: 'service-unavailable' })
   })
 
   it('an undetermined session is an outage on protected pages, never anonymous', () => {
     expect(resolve({ auth: { status: 'error' } })).toEqual({ phase: 'service-unavailable' })
-    expect(resolve({ pathname: '/login', auth: { status: 'error' } })).toEqual({ phase: 'anonymous' })
+    expect(resolve({ pathname: '/login', isPublic: true, auth: { status: 'error' } })).toEqual({ phase: 'anonymous' })
   })
 
   it('no identity origin anywhere is a configuration error, not a guessed host', () => {
@@ -57,24 +60,69 @@ vi.mock('@/services/api/tenants', () => ({ fetchTenantBootstrap: vi.fn() }))
 vi.mock('@/services/api/setup', () => ({ getSetupStatus: vi.fn() }))
 vi.mock('@/services', () => ({ validateAuthentication: vi.fn(), fetchAccount: vi.fn() }))
 
-describe('bootAsync', () => {
-  it('resolves the tenant, asks setup only when there is none, then reads the session', async () => {
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+describe('tenantQuery', () => {
+  it('asks setup only when the host resolves no tenant, and opens the wizard step', async () => {
     const { fetchTenantBootstrap } = await import('@/services/api/tenants')
     const { getSetupStatus } = await import('@/services/api/setup')
-    const { validateAuthentication } = await import('@/services')
     const calls: string[] = []
     vi.mocked(fetchTenantBootstrap).mockImplementation(async () => { calls.push('tenant'); throw new Error('Unknown domain') })
     vi.mocked(getSetupStatus).mockImplementation(async () => {
       calls.push('setup')
       return { success: true, data: { is_tenant_setup: false, is_admin_setup: false, is_profile_setup: false, is_setup_complete: false } } as never
     })
-    vi.mocked(validateAuthentication).mockImplementation(async () => { calls.push('session'); return null })
 
-    const store = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } })
-    await store.dispatch(bootAsync('/'))
+    const result = await client().fetchQuery(tenantQuery)
 
-    expect(calls).toEqual(['tenant', 'setup', 'session'])
-    expect(store.getState().tenant.setupRoute).toBe('/setup/tenant')
-    expect(store.getState().auth.status).toBe('anonymous')
+    expect(calls).toEqual(['tenant', 'setup'])
+    expect(result.setupRoute).toBe('/setup/tenant')
+    expect(result.currentTenant).toBeNull()
+  })
+
+  it('an unreadable setup status after a failed lookup is an outage, not the wizard', async () => {
+    const { fetchTenantBootstrap } = await import('@/services/api/tenants')
+    const { getSetupStatus } = await import('@/services/api/setup')
+    vi.mocked(fetchTenantBootstrap).mockRejectedValue(new Error('Unknown domain'))
+    vi.mocked(getSetupStatus).mockRejectedValue(new Error('down'))
+
+    const result = await client().fetchQuery(tenantQuery)
+
+    expect(result).toMatchObject({ currentTenant: null, setupRoute: null, error: 'Unknown domain' })
+  })
+
+  it('a suspended tenant answering the bootstrap itself is the unavailable screen', async () => {
+    const { fetchTenantBootstrap } = await import('@/services/api/tenants')
+    const { getSetupStatus } = await import('@/services/api/setup')
+    vi.mocked(getSetupStatus).mockClear()
+    vi.mocked(fetchTenantBootstrap).mockRejectedValue(new ApiError({ message: 'not available', status: 403, code: 'tenant_unavailable' }))
+
+    const result = await client().fetchQuery(tenantQuery)
+
+    expect(result.unavailableCode).toBe('tenant_unavailable')
+    expect(getSetupStatus).not.toHaveBeenCalled()
+  })
+})
+
+describe('sessionQuery', () => {
+  it('maps the backend verdict onto the four session states', async () => {
+    const { validateAuthentication } = await import('@/services')
+    expect(authStatusOf({ status: 'pending' })).toBe('unknown')
+
+    vi.mocked(validateAuthentication).mockResolvedValue(null)
+    const anonymous = client()
+    await anonymous.fetchQuery(sessionQuery)
+    expect(authStatusOf(anonymous.getQueryState(sessionQuery.queryKey) as never)).toBe('anonymous')
+
+    vi.mocked(validateAuthentication).mockResolvedValue({ user_id: 'u-1' } as never)
+    const signedIn = client()
+    await signedIn.fetchQuery(sessionQuery)
+    expect(authStatusOf(signedIn.getQueryState(sessionQuery.queryKey) as never)).toBe('authenticated')
+
+    // An unreachable backend is an unknown session, never an anonymous one.
+    vi.mocked(validateAuthentication).mockRejectedValue(new Error('network down'))
+    const down = client()
+    await down.fetchQuery(sessionQuery).catch(() => undefined)
+    expect(authStatusOf(down.getQueryState(sessionQuery.queryKey) as never)).toBe('error')
   })
 })

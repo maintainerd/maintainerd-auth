@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { getAssertion } from "@/lib/webauthn"
 import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
-import { useAppSelector } from "@/store/hooks"
+import { useTenant } from "@/hooks/useTenant"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"
 import { beginWebAuthnAuthentication, issueStepUpChallenge, sendStepUpSMS, sendStepUpEmailOtp, verifyStepUp, fetchMFAStatus } from "@/services/api/mfa"
 import { useMutation, useQuery } from "@tanstack/react-query"
@@ -34,7 +34,7 @@ interface StepUpDialogProps {
 export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, description }: StepUpDialogProps) {
   const { t } = useTranslation()
   const { showError } = useToast()
-  const identityUrl = useAppSelector((state) => state.tenant.identityUrl)
+  const { identityUrl } = useTenant()
   const [challengeToken, setChallengeToken] = useState("")
   const [methods, setMethods] = useState<string[]>([])
   const [method, setMethod] = useState("")

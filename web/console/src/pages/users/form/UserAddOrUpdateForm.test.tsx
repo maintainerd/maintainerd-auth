@@ -1,63 +1,37 @@
-import type { ReactElement } from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { Provider } from "react-redux"
-import { configureStore } from "@reduxjs/toolkit"
-import { renderWithProviders as baseRender } from "@/test/utils"
-import { authReducer } from "@/store/auth/reducers"
-import { tenantReducer } from "@/store/tenant/reducers"
+import { renderWithProviders } from "@/test/utils"
 import UserAddOrUpdateForm from "./UserAddOrUpdateForm"
 import { useParams, useLocation } from "react-router-dom"
 
-// The form reads the tenant password policy from the Redux store, so it must
-// render inside a <Provider>. A fresh store per render (with a minimal tenant
-// password_config) keeps the tenant slice populated and avoids cross-test leak.
-function makeStore() {
-  return configureStore({
-    reducer: { auth: authReducer, tenant: tenantReducer },
-    preloadedState: {
-      tenant: {
-        currentTenant: {
-          tenant_id: "t1",
-          name: "acme",
-          display_name: "Acme",
-          description: "",
-          status: "active" as const,
-          is_default: false,
-          is_system: false,
-          created_at: "2024-01-01T00:00:00Z",
-          updated_at: "2024-01-01T00:00:00Z",
-          password_config: {
-            min_length: 8,
-            max_length: 128,
-            require_uppercase: true,
-            require_lowercase: true,
-            require_number: true,
-            require_symbol: true,
-            min_strength_score: 0,
-            reject_common_passwords: false,
-            check_hibp: false,
-          },
-        },
-        surface: null,
-        identityUrl: null,
-        consoleUrl: null,
-        consoleClient: null,
-        error: null,
-        setupRoute: null,
-        unavailableCode: null,
+// The form reads the tenant password policy from the boot tenant.
+vi.mock("@/hooks/useTenant", () => ({
+  useTenant: () => ({
+    currentTenant: {
+      tenant_id: "t1",
+      name: "acme",
+      display_name: "Acme",
+      description: "",
+      status: "active" as const,
+      is_default: false,
+      is_system: false,
+      created_at: "2024-01-01T00:00:00Z",
+      updated_at: "2024-01-01T00:00:00Z",
+      password_config: {
+        min_length: 8,
+        max_length: 128,
+        require_uppercase: true,
+        require_lowercase: true,
+        require_number: true,
+        require_symbol: true,
+        min_strength_score: 0,
+        reject_common_passwords: false,
+        check_hibp: false,
       },
     },
-  })
-}
-
-function renderWithProviders(
-  ui: ReactElement,
-  options?: Parameters<typeof baseRender>[1],
-) {
-  return baseRender(<Provider store={makeStore()}>{ui}</Provider>, options)
-}
+  }),
+}))
 
 const {
   useUserMock,

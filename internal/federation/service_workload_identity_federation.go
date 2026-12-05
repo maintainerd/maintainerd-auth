@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -109,37 +110,76 @@ type workloadIdentityFederationService struct {
 	perms     ClientPermissionResolver
 	lifetime  AccessTokenLifetime
 	minter    AccessTokenMinter
+	audit     *auditlog.Recorder
 	provider  *providerCache
 }
 
-// SetAccessTokenLifetime wires the tenant session policy that bounds a
-// workload token's lifetime (IAM-018). Unwired, only the hard cap applies.
-func SetAccessTokenLifetime(svc WorkloadIdentityFederationService, l AccessTokenLifetime) {
-	if impl, ok := svc.(*workloadIdentityFederationService); ok {
-		impl.lifetime = l
+// WorkloadIdentityFederationDeps are the service's collaborators.
+// ExchangeAuditor and Perms may be nil (no exchange row; no `permissions`
+// claim, as on client_credentials); Lifetime may be nil (only the hard cap
+// applies, IAM-018); Audiences may not (a nil verifier refuses every
+// federation audience). Audit is required: granting a keyless-auth trust rule
+// is at least as audit-worthy as using one.
+type WorkloadIdentityFederationDeps struct {
+	DB              *gorm.DB
+	Repo            WorkloadIdentityFederationRepository
+	ExchangeAuditor ExchangeAuditor
+	Audiences       ClientAudienceVerifier
+	Perms           ClientPermissionResolver
+	Lifetime        AccessTokenLifetime
+	Minter          AccessTokenMinter
+	Audit           *auditlog.Recorder
+}
+
+// NewWorkloadIdentityFederationService creates a new service.
+func NewWorkloadIdentityFederationService(d WorkloadIdentityFederationDeps) (WorkloadIdentityFederationService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("federation: workload identity federation service needs an audit recorder")
+	}
+	return &workloadIdentityFederationService{
+		db:        d.DB,
+		repo:      d.Repo,
+		auditor:   d.ExchangeAuditor,
+		audiences: d.Audiences,
+		perms:     d.Perms,
+		lifetime:  d.Lifetime,
+		minter:    d.Minter,
+		audit:     d.Audit,
+		provider:  newProviderCache(),
+	}, nil
+}
+
+// wifAuditResource is the audit resource type of a federation.
+const wifAuditResource = "workload_identity_federation"
+
+// auditSnapshot is the security-relevant view of a federation for the audit
+// trail: the trust boundary (issuer / audience / subject pattern) and what it
+// grants (scopes, mapped claims) are what a reviewer needs after the fact.
+func auditSnapshot(d *WorkloadIdentityFederationServiceDataResult) map[string]any {
+	if d == nil {
+		return nil
+	}
+	return map[string]any{
+		"name":              d.Name,
+		"issuer_url":        d.IssuerURL,
+		"audience":          d.Audience,
+		"subject_claim":     d.SubjectClaim,
+		"subject_pattern":   d.SubjectPattern,
+		"allowed_scopes":    d.AllowedScopes,
+		"attribute_mapping": d.AttributeMapping,
+		"is_active":         d.IsActive,
+		"client_id":         d.ClientUUID.String(),
 	}
 }
 
-// NewWorkloadIdentityFederationService creates a new service. auditor and perms
-// may be nil (no audit row; no `permissions` claim, as on client_credentials);
-// audiences may not (a nil verifier refuses every federation audience).
-func NewWorkloadIdentityFederationService(
-	db *gorm.DB,
-	repo WorkloadIdentityFederationRepository,
-	auditor ExchangeAuditor,
-	audiences ClientAudienceVerifier,
-	perms ClientPermissionResolver,
-	minter AccessTokenMinter,
-) WorkloadIdentityFederationService {
-	return &workloadIdentityFederationService{
-		db:        db,
-		repo:      repo,
-		auditor:   auditor,
-		audiences: audiences,
-		perms:     perms,
-		minter:    minter,
-		provider:  newProviderCache(),
+// recordMutation writes the audit row for a federation mutation. A failed
+// create names the requested federation by name, as it has no UUID yet.
+func (s *workloadIdentityFederationService) recordMutation(ctx context.Context, tenantID int64, action, name string, federationUUID uuid.UUID, change auditlog.Change, err error) {
+	e := auditlog.Event{TenantID: tenantID, Action: action, ResourceType: wifAuditResource, ResourceID: name, Change: change, Err: err}
+	if federationUUID != uuid.Nil {
+		e.ResourceID, e.ResourceUUID = federationUUID.String(), &federationUUID
 	}
+	s.audit.Record(ctx, e)
 }
 
 // workloadPrincipal returns the principal claims a client_credentials token for
@@ -350,6 +390,16 @@ func (s *workloadIdentityFederationService) clientUUIDFor(clientID int64) (uuid.
 
 // Create validates the issuer via OIDC discovery, then persists the federation.
 func (s *workloadIdentityFederationService) Create(ctx context.Context, tenantID int64, in WorkloadIdentityFederationCreateInput) (*WorkloadIdentityFederationServiceDataResult, error) {
+	result, err := s.create(ctx, tenantID, in)
+	if result == nil {
+		s.recordMutation(ctx, tenantID, "create", in.Name, uuid.Nil, auditlog.Change{}, err)
+	} else {
+		s.recordMutation(ctx, tenantID, "create", in.Name, result.WorkloadIdentityFederationUUID, auditlog.Change{After: auditSnapshot(result)}, err)
+	}
+	return result, err
+}
+
+func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID int64, in WorkloadIdentityFederationCreateInput) (*WorkloadIdentityFederationServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
@@ -420,6 +470,16 @@ func (s *workloadIdentityFederationService) Create(ctx context.Context, tenantID
 
 // Update mutates an existing federation, verifying tenant ownership.
 func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID int64, federationUUID uuid.UUID, in WorkloadIdentityFederationUpdateInput) (*WorkloadIdentityFederationServiceDataResult, error) {
+	before, result, err := s.update(ctx, tenantID, federationUUID, in)
+	change := auditlog.Change{}
+	if err == nil {
+		change = auditlog.Change{Before: auditSnapshot(before), After: auditSnapshot(result)}
+	}
+	s.recordMutation(ctx, tenantID, "update", "", federationUUID, change, err)
+	return result, err
+}
+
+func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID int64, federationUUID uuid.UUID, in WorkloadIdentityFederationUpdateInput) (before, after *WorkloadIdentityFederationServiceDataResult, err error) {
 	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
@@ -428,13 +488,13 @@ func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find for update failed")
-		return nil, err
+		return nil, nil, err
 	}
 	if f == nil {
-		return nil, apperror.NewNotFoundWithReason("workload identity federation not found")
+		return nil, nil, apperror.NewNotFoundWithReason("workload identity federation not found")
 	}
 	if err := s.verifyIssuedAudience(tenantID, f.ClientID, in.Audience); err != nil {
-		return nil, apperror.NewValidation(errWIFAudienceNotLinked)
+		return nil, nil, apperror.NewValidation(errWIFAudienceNotLinked)
 	}
 
 	// Re-probe only when the issuer changed to avoid an unnecessary network call.
@@ -447,7 +507,7 @@ func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID
 			// primitive from the server's network position. Log it, never return it.
 			slog.Warn("workload identity federation issuer probe failed",
 				"issuer_url", in.IssuerURL, "error", err)
-			return nil, apperror.NewValidation("issuer_url is not a reachable OIDC issuer")
+			return nil, nil, apperror.NewValidation("issuer_url is not a reachable OIDC issuer")
 		}
 	}
 
@@ -480,24 +540,35 @@ func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update failed")
 		if isUniqueViolation(err) {
-			return nil, apperror.NewConflict("a workload identity federation with this name already exists")
+			return nil, nil, apperror.NewConflict("a workload identity federation with this name already exists")
 		}
-		return nil, err
+		return nil, nil, err
 	}
 
 	clientUUID, err := s.clientUUIDFor(updated.ClientID)
 	if err != nil {
 		span.RecordError(err)
-		return nil, apperror.NewInternal("failed to resolve the client for this federation", err)
+		return nil, nil, apperror.NewInternal("failed to resolve the client for this federation", err)
 	}
 
+	prior := toServiceResult(f, clientUUID)
 	result := toServiceResult(updated, clientUUID)
 	span.SetStatus(codes.Ok, "")
-	return &result, nil
+	return &prior, &result, nil
 }
 
 // Delete soft-deletes a federation, verifying tenant ownership.
 func (s *workloadIdentityFederationService) Delete(ctx context.Context, tenantID int64, federationUUID uuid.UUID) (*WorkloadIdentityFederationServiceDataResult, error) {
+	result, err := s.delete(ctx, tenantID, federationUUID)
+	change := auditlog.Change{}
+	if err == nil {
+		change = auditlog.Change{Before: auditSnapshot(result)}
+	}
+	s.recordMutation(ctx, tenantID, "delete", "", federationUUID, change, err)
+	return result, err
+}
+
+func (s *workloadIdentityFederationService) delete(ctx context.Context, tenantID int64, federationUUID uuid.UUID) (*WorkloadIdentityFederationServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.delete")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))

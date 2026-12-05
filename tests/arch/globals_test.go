@@ -31,7 +31,6 @@ func TestPackageSettersOnlyShrink(t *testing.T) {
 	ratchet(t, "R15 package-level setter", got, []string{
 		"internal/authn.SetResetLockoutRepository",
 		"internal/authn.SetResetTrustedDeviceRevoker",
-		"internal/federation.SetAccessTokenLifetime",
 		"internal/iam.SetAPIAuthzInvalidator",
 		"internal/iam.SetPolicyRoleAttachments",
 		"internal/iam.SetPolicyTenantDirectory",

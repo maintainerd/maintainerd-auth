@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/details"
 import { useEventTypes } from "@/hooks/useEventTypes"
 import { useEventRoutes, useToggleEventRoute } from "@/hooks/useEventRoutes"
 import { useToast } from "@/hooks/useToast"
+import { useCan } from "@/hooks/useAccess"
 import { cn } from "@/lib/utils"
 import type { EventType } from "@/services/api/event-types/types"
 import type { EventRoute } from "@/services/api/event-routes/types"
@@ -33,6 +34,9 @@ export default function EventRoutesPage({ standalone = true }: { standalone?: bo
   const { data: eventTypes, isLoading: isLoadingTypes, isError } = useEventTypes()
   const { data: routes } = useEventRoutes()
   const toggleRoute = useToggleEventRoute()
+  // Enabling a type with no route creates one; flipping an existing route updates it.
+  const canCreate = useCan("event-route:create")
+  const canUpdate = useCan("event-route:update")
   const { showSuccess, showError } = useToast()
   const [search, setSearch] = useState("")
 
@@ -152,6 +156,7 @@ export default function EventRoutesPage({ standalone = true }: { standalone?: bo
                   </div>
                   <Switch
                     checked={enabled}
+                    disabled={routeMap.has(t.uuid) ? !canUpdate : !canCreate}
                     onCheckedChange={(checked) => handleToggle(t, checked)}
                     aria-label={`${enabled ? "Disable" : "Enable"} ${t.key}`}
                   />

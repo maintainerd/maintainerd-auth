@@ -36,6 +36,12 @@ describe("access table (UIX-009)", () => {
     expect(canAccess("/applications", root(["user:read"]))).toBe(false)
   })
 
+  it("Events & Webhooks opens with webhook or event-route read (D10)", () => {
+    expect(canAccess("/events", regular(["webhook-endpoint:read"]))).toBe(true)
+    expect(canAccess("/events", regular(["event-route:read"]))).toBe(true)
+    expect(canAccess("/events", regular(["user:read"]))).toBe(false)
+  })
+
   it("paths with no rule stay open", () => {
     expect(canAccess("/dashboard", regular([]))).toBe(true)
     expect(canAccess("/no-such-page", regular([]))).toBe(true)

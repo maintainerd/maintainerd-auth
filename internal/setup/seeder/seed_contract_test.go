@@ -30,7 +30,7 @@ var (
 		"policy": {}, "public": {}, "registration-flow": {}, "role": {}, "root": {},
 		"security": {}, "security-setting": {}, "service": {}, "settings": {},
 		"sms-config": {}, "sms-template": {}, "system": {}, "tenant": {},
-		"tenant-setting": {}, "user": {}, "webhook-endpoint": {},
+		"tenant-setting": {}, "user": {}, "webhook-endpoint": {}, "event-route": {},
 		"workload-identity-federation": {},
 	}
 )

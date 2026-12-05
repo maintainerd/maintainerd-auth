@@ -13,8 +13,10 @@ import { ApiError } from '@/services/api/client'
 import { deleteAccount } from '@/services/api/account'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { ACCOUNT_DELETION_SCHEDULED_ROUTE } from '@/utils/postAuthRoute'
+import { reauthenticateRoute } from '@/utils/oauthRedirect'
 
 const DATA_ROUTE = '/account/data'
+const DELETE_ROUTE = '/account/delete'
 
 interface DeleteForm {
   current_password: string
@@ -102,10 +104,13 @@ export default function DeleteAccountPage() {
             <Button
               className="w-full sm:w-auto"
               onClick={async () => {
+                // Signed out first so every sign-in method (password, SMS,
+                // provider) runs a fresh authentication; return_to brings the
+                // user back here to finish.
                 try {
                   await logout()
                 } finally {
-                  navigate('/login', { replace: true })
+                  navigate(reauthenticateRoute(DELETE_ROUTE), { replace: true })
                 }
               }}
             >

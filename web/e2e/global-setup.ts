@@ -156,6 +156,7 @@ export default async function globalSetup(): Promise<void> {
       logout: await readyUser('logout'),
       logoutRedirect: await readyUser('logout-redirect'),
       recovery: await readyUser('recovery', { totp: true }),
+      reauthReturn: await readyUser('reauth-return'),
     },
   }
   mkdirSync(dirname(SEED_FILE), { recursive: true })

@@ -100,7 +100,7 @@ export default function OAuthCallbackPage() {
       }
 
       // Direct identity-app login: apply the shared post-auth routing rule.
-      finishAuthStep({ account, tenant: currentTenant, navigate })
+      finishAuthStep({ account, tenant: currentTenant, returnTo: flow.returnTo, navigate })
     }
 
     run().catch((err: unknown) => {

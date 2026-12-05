@@ -19,6 +19,7 @@ import {
   normalizeOAuthAuthorizeSearch,
   getRequestId,
   safeAccountLinkReturnTo,
+  safeAccountReturnTo,
   safeOAuthReturnTo,
 } from '@/utils/oauthRedirect'
 import { finishAuthStep } from '@/utils/oauthContinuation'
@@ -352,6 +353,7 @@ const LoginForm = () => {
       const authorizeUrl = await buildFirstPartyBrokerAuthorizeUrl({
         clientId: surfaceClientId,
         idpHint: connection.identifier,
+        returnTo: safeAccountReturnTo(searchParams.get('return_to')) ?? undefined,
       })
       navigate(authorizeUrl, { replace: true })
     } catch {

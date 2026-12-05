@@ -46,7 +46,7 @@
       "appsLoseAccess": "Apps you signed in to lose access, and you will be asked to consent again if you cancel."
     },
     "reauth": {
-      "message": "For your security, sign in again, then come back here to delete your account.",
+      "message": "For your security, sign in again. You will come straight back here to delete your account.",
       "action": "Sign in again"
     },
     "currentPassword": "Current password",

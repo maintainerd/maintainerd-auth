@@ -235,14 +235,6 @@
     "title": "Signing out",
     "subtitle": "Completing the logout request."
   },
-  "login-success": {
-    "title": "You're signed in",
-    "subtitle": "You can continue from this session or sign out when you are done."
-  },
-  "login-success-mfa-nudge": {
-    "title": "You're signed in",
-    "subtitle": "You can continue from this session or sign out when you are done."
-  },
   "account-locked": {
     "title": "Account Temporarily Locked",
     "subtitle": "Your account has been locked due to too many failed login attempts. Please wait a few minutes and try again."

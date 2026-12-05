@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial |
+| Status | ✅ Done |
 | Type | Parity / UX |
 | Severity | Low |
 | Confidence | Confirmed (traced in code) |
@@ -60,3 +60,13 @@ D1 (account self-deletion with a grace period) is built end to end. Left on this
 - **Integration test hygiene.** `serveHostedLoginOnAPISite` restores the identity client's domain and redirect URIs in `t.Cleanup`.
 
 **Tests:** `TestUserService_ActivationRefusedWhileDeletionPending` has one case per path (SetStatus, Update) plus a case where a non-active status is still allowed. `UserHeader.test.tsx` checks the 409 toast. The branding test asserts the keys are gone. `TestAccountDeletion_RequestCancelAndErase` passes by name, and `go test -tags integration -count=1 -p 1 ./tests/integration/` passes as a whole (69s). `./internal/user ./internal/server ./tests/arch ./internal/app ./cmd/server` are green. tsc and lint (eslint + knip) are clean in both apps.
+
+## Fix 2026-12-06
+- **Re-authentication returns to the page.** When `DELETE /account` answers `reauthentication_required` (a password-less account whose sign-in is older than the step-up window), "Sign in again" signs out and opens `/login?return_to=/account/delete` (`reauthenticateRoute` in `web/identity/src/utils/oauthRedirect.ts`). After the fresh sign-in, `finishAuthStep` (`utils/oauthContinuation.ts`) lands on that page instead of the account home; a pending OAuth `request_id` still wins. The return path survives the SMS and recovery detours (the existing `return_to`) and the federated round trip (`PendingOAuthFlow.returnTo` in `utils/oauthFlow.ts`, read back by `pages/oauth/callback/OAuthCallbackPage.tsx`), which is how a password-less user signs in. Signing out first, rather than `prompt=login` over the live session, is deliberate: the route guard sends a signed-in user away from `/sms-login` and the recovery page, so only a signed-out browser gets a fresh sign-in by every method. `RequireRecentAuthentication` checks `auth_time`, which every fresh sign-in stamps.
+- **Open-redirect guard.** `safeAccountReturnTo` accepts only a path that starts with a single `/` (not `//` or `/\`), resolves to this origin, and is on an allowlist that holds only `/account/delete`; it returns the path alone. Anything else is ignored and the user lands on the account home as before.
+- **`LoginSuccessPage` is a pure continuation page.** It already was (UIX-111): it shows only the splash while it resumes the authorize request or goes to `/account/profile`. The leftovers are gone: the `login-success` / `login-success-mfa-nudge` catalog entries in identity (`i18n/locales/en/loginPages.json`) and the two matching editable "Login Success" pages, with their account tile grid, in the console's branding editor (`web/console/src/lib/branding/loginPageContent.ts`).
+- Left open: a magic-link sign-in does not carry the return path (it lands on the account home); abandoning the re-auth leaves the user signed out, as before.
+
+**Tests:** Vitest (identity): `oauthRedirect.test.ts` "accepts only allowlisted same-origin account paths as a re-auth return" (rejects `//evil`, `/\evil`, `https://evil`, `javascript:`, `/account/profile`, `..` traversal, an `/authorize` path, empty, null) and "builds the re-auth sign-in URL carrying the return path"; `oauthContinuation.test.ts` "returns a fresh sign-in to the account page that asked for it" and "ignores a re-auth return_to that is not an allowlisted account path"; `DeleteAccountPage.test.tsx` "sends a stale sign-in to sign in again and back to this page"; `LoginForm.test.tsx` "returns to the account page that asked for a fresh sign-in"; `OAuthCallbackPage.test.tsx` "hands the re-auth return path through the provider round trip". Playwright: `web/e2e/tests/identity/account.spec.ts` (seeded user `reauth-return`) signs in with a hostile `return_to` (lands on `/account/profile`) and then with `/account/delete` (lands there). It does not trigger `reauthentication_required` itself: the suite seeds no password-less user and no sign-in older than the step-up window.
+
+**DB:** none

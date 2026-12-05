@@ -52,6 +52,23 @@ describe('finishAuthStep', () => {
     expect(navigate).toHaveBeenCalledWith('/email-verification?request_id=abc', { replace: true })
   })
 
+  // UIX-115: a re-authentication asked for by an account page returns to it.
+  it('returns a fresh sign-in to the account page that asked for it', () => {
+    rememberOAuthReturnTo('/authorize?client_id=stale')
+    const navigate = vi.fn()
+    const outcome = finishAuthStep({ account: complete, returnTo: '/account/delete', navigate })
+    expect(outcome).toBe('continued')
+    expect(navigate).toHaveBeenCalledWith('/account/delete', { replace: true })
+    expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toBeNull()
+  })
+
+  it('ignores a re-auth return_to that is not an allowlisted account path', () => {
+    const navigate = vi.fn()
+    const outcome = finishAuthStep({ account: complete, returnTo: '//evil.example/account/delete', navigate })
+    expect(outcome).toBe('dashboard')
+    expect(navigate).toHaveBeenCalledWith('/login-success', { replace: true })
+  })
+
   it('converges a fully-registered account with a request_id on login-success (threaded)', () => {
     const navigate = vi.fn()
     const outcome = finishAuthStep({ account: complete, requestId: 'abc', navigate })

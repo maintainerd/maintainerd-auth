@@ -224,7 +224,7 @@ func TestInviteService_SendInvite_PersistsOnlyTheDigest(t *testing.T) {
 	mock.ExpectQuery(`SELECT "name","is_system" FROM "invites"`).WillReturnError(assert.AnError)
 
 	repo := &capturingInviteRepo{}
-	svc := &inviteService{audit: noopAudit(t), 
+	svc := &inviteService{audit: noopAudit(t),
 		db:                   db,
 		inviteRepo:           repo,
 		clientRepo:           activeIdentityClientRepo{tenantID: 7},

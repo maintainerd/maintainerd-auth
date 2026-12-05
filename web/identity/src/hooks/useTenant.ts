@@ -1,31 +1,32 @@
 /**
  * Tenant Hook
- * The host's tenant, resolved by the boot sequence (app/boot.ts).
+ * The host's tenant, resolved by the boot sequence (app/boot.ts) and held in
+ * the query cache.
  */
 
-import { useCallback } from 'react'
-import { useAppSelector } from '@/store/hooks'
+import { useCallback, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { tenantQuery } from '@/app/boot'
+import { bootstrapToTenantEntity } from '@/services'
 
 export function useTenant() {
-  const { currentTenant, bootstrap, isLoading, error } = useAppSelector((state) => state.tenant)
-
-  const getCurrentTenant = useCallback(() => {
-    return currentTenant
-  }, [currentTenant])
+  // Read-only: AppBootstrap alone runs the boot requests, in their order.
+  const { data: bootstrap, error, isFetching } = useQuery({ ...tenantQuery(), enabled: false })
+  const currentTenant = useMemo(() => (bootstrap ? bootstrapToTenantEntity(bootstrap) : null), [bootstrap])
+  const getCurrentTenant = useCallback(() => currentTenant, [currentTenant])
 
   return {
-    // State
     currentTenant,
     // Full domain-bootstrap payload: surface, identity_url, console_url, and the
     // tenant's default client for this surface (in addition to tenant + branding).
-    bootstrap,
+    bootstrap: bootstrap ?? null,
     surface: bootstrap?.surface,
     identityUrl: bootstrap?.identity_url,
     consoleUrl: bootstrap?.console_url,
     defaultClient: bootstrap?.client ?? null,
-    isLoading,
-    error,
-    // Actions
+    // True while the tenant (re-)resolves, e.g. for a new client_id.
+    isLoading: isFetching,
+    error: error ? error.message : null,
     getCurrentTenant,
   }
 }

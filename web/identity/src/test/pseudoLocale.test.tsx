@@ -4,14 +4,14 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import i18n from '@/i18n'
 import { createTestQueryClient } from '@/test/utils'
 import { switchToPseudoLocale, untranslatedText } from '@/test/pseudo'
 import AccountLayout from '@/components/layout/AccountLayout'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
-import ErrorBoundary from '@/components/ErrorBoundary'
+import { RouteErrorBoundary } from '@/components/ErrorBoundary'
 import NotFoundPage from '@/pages/not-found/NotFoundPage'
 import ServiceUnavailablePage from '@/pages/service-unavailable/ServiceUnavailablePage'
 import TooManyRequestsPage from '@/pages/too-many-requests/TooManyRequestsPage'
@@ -59,7 +59,12 @@ describe('identity shell in a pseudo-locale', () => {
 
   it('the error page has no untranslated text', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    renderShell(<ErrorBoundary><Crash /></ErrorBoundary>)
+    const router = createMemoryRouter([{ path: '/', element: <Crash />, errorElement: <RouteErrorBoundary /> }])
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
     expect(untranslatedText()).toEqual([])
   })
 })

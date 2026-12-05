@@ -47,6 +47,37 @@ func hostedLoginToken(t *testing.T, clientID, username, password string) string 
 	return ""
 }
 
+// serveHostedLoginOnAPISite places the seeded hosted-login client on the API's
+// own site (127.0.0.1), as the e2e suite does, so its session is first-party
+// to the account surface. The original domain and redirect URIs come back in
+// t.Cleanup, so later tests in the package see the seeded client.
+func serveHostedLoginOnAPISite(t *testing.T) {
+	t.Helper()
+	var client struct {
+		ClientID int64
+		Domain   *string
+	}
+	require.NoError(t, env.DB.Raw(`SELECT client_id, domain FROM clients WHERE is_system AND name = ? LIMIT 1`,
+		shared.SystemClientNameAuthIdentity).Scan(&client).Error)
+	require.NotZero(t, client.ClientID)
+	var uris []struct {
+		ClientURIID int64 `gorm:"column:client_uri_id"`
+		URI         string
+	}
+	require.NoError(t, env.DB.Raw(`SELECT client_uri_id, uri FROM client_uris WHERE type = 'redirect_uri' AND client_id = ?`,
+		client.ClientID).Scan(&uris).Error)
+
+	t.Cleanup(func() {
+		assert.NoError(t, env.DB.Exec(`UPDATE clients SET domain = ? WHERE client_id = ?`, client.Domain, client.ClientID).Error)
+		for _, u := range uris {
+			assert.NoError(t, env.DB.Exec(`UPDATE client_uris SET uri = ? WHERE client_uri_id = ?`, u.URI, u.ClientURIID).Error)
+		}
+	})
+	require.NoError(t, env.DB.Exec(`UPDATE clients SET domain = '127.0.0.1' WHERE client_id = ?`, client.ClientID).Error)
+	require.NoError(t, env.DB.Exec(`UPDATE client_uris SET uri = 'https://127.0.0.1/callback' WHERE type = 'redirect_uri' AND client_id = ?`,
+		client.ClientID).Error)
+}
+
 // requestDeletion signs username in on the hosted login and calls DELETE
 // /account on the public listener; it returns the scheduled erasure time.
 func requestDeletion(t *testing.T, identityClient, username, password string) time.Time {
@@ -84,12 +115,7 @@ func TestAccountDeletion_RequestCancelAndErase(t *testing.T) {
 	require.NoError(t, env.DB.Raw(`SELECT identifier FROM clients WHERE is_system AND name = ? LIMIT 1`,
 		shared.SystemClientNameAuthIdentity).Scan(&identityClient).Error)
 	require.NotEmpty(t, identityClient)
-	// Serve the hosted login on the API's own site (127.0.0.1), as the e2e
-	// suite does, so its session is first-party to the account surface.
-	require.NoError(t, env.DB.Exec(`UPDATE clients SET domain = '127.0.0.1' WHERE is_system AND name = ?`,
-		shared.SystemClientNameAuthIdentity).Error)
-	require.NoError(t, env.DB.Exec(`UPDATE client_uris SET uri = 'https://127.0.0.1/callback' WHERE type = 'redirect_uri'
-		AND client_id = (SELECT client_id FROM clients WHERE is_system AND name = ?)`, shared.SystemClientNameAuthIdentity).Error)
+	serveHostedLoginOnAPISite(t)
 
 	username := fmt.Sprintf("delete-me-%d", time.Now().UnixNano())
 	userUUID, password := createUser(t, op, username)

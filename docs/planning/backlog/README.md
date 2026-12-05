@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 21/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 40/50 | 1 |
-| **Total** | **16** | **76** | **171** | **92** | **355** | **318/355** | **29** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 41/50 | 1 |
+| **Total** | **16** | **76** | **171** | **92** | **355** | **319/355** | **29** |
 
 ### All tickets (most severe first)
 
@@ -451,7 +451,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-012](14-frontend/UIX-012-every-failed-request-shows-two-toasts.md) | 14-frontend | 🟡 Medium | Bug | Every failed save shows two error toasts (global mutation handler plus the call site) | Confirmed |
 | ✅ Done | [UIX-013](14-frontend/UIX-013-console-loading-error-and-404-states-differ-from-the-shell.md) | 14-frontend | 🟡 Medium | Consistency | Console loading, error and 404 states change layout family: the 404 renders a login card inside the shell, the crash screen is hand-styled, and nine settings pages copy their own skeleton | Confirmed |
 | 🟨 Partial | [UIX-017](14-frontend/UIX-017-console-accessibility-gaps.md) | 14-frontend | 🟡 Medium | Accessibility | Console accessibility gaps: no live regions for loading and errors, unassociated labels, toast-only errors, no WCAG 2.2 AA pass | Likely |
-| 🟨 Partial | [UIX-019](14-frontend/UIX-019-console-tests-miss-boot-auth-and-step-up-flows.md) | 14-frontend | 🟡 Medium | Testing | Console tests miss the risky flows (boot, guards, logout, step-up, OAuth errors); no e2e, no coverage gate applied | Confirmed |
+| ✅ Done | [UIX-019](14-frontend/UIX-019-console-tests-miss-boot-auth-and-step-up-flows.md) | 14-frontend | 🟡 Medium | Testing | Console tests miss the risky flows (boot, guards, logout, step-up, OAuth errors); no e2e, no coverage gate applied | Confirmed |
 | ✅ Done | [UIX-099](14-frontend/UIX-099-remove-topnav-tenant-switcher-navigate-via-tenant-listing.md) | 14-frontend | 🟡 Medium | Requirement (owner) | Remove the tenant switcher from the console top nav; reach other tenants through the tenant listing | Confirmed |
 | ✅ Done | [UIX-104](14-frontend/UIX-104-one-error-model-oauth-descriptions-codes-and-suspended-tenant.md) | 14-frontend | 🟡 Medium | Bug / UX | One error model: OAuth `error_description` is dropped, backend sentences are matched as text, and a suspended tenant looks like a server outage | Confirmed |
 | ✅ Done | [UIX-105](14-frontend/UIX-105-rp-logout-ends-on-raw-json-or-unbranded-page.md) | 14-frontend | 🟡 Medium | UX / Bug | RP-initiated logout ends on raw API JSON when there is no `post_logout_redirect_uri` or on error, and front-channel logout shows an unbranded server page | Confirmed |

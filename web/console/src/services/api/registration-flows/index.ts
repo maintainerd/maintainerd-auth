@@ -58,7 +58,7 @@ export async function fetchRegistrationFlows(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}${buildQuery(params)}`
   const response = await get<ApiResponse<RegistrationFlowListResponse>>(endpoint)
 
-  const result = unwrap(response, 'fetch registration flows')
+  const result = unwrap(response, 'components.services.failed.fetchRegistrationFlows')
   return {
     ...result,
     rows: result.rows ?? [],
@@ -72,7 +72,7 @@ export async function fetchRegistrationFlow(registrationFlowId: string): Promise
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}`
   const response = await get<ApiResponse<RegistrationFlowDetail>>(endpoint)
 
-  return withRequiredFields(unwrap(response, 'fetch registration flow'))
+  return withRequiredFields(unwrap(response, 'components.services.failed.fetchRegistrationFlow'))
 }
 
 /**
@@ -85,7 +85,7 @@ export async function createRegistrationFlow(
   const endpoint = API_ENDPOINTS.REGISTRATION_FLOW
   const response = await post<ApiResponse<RegistrationFlowDetail>>(endpoint, data)
 
-  return withRequiredFields(unwrap(response, 'create registration flow'))
+  return withRequiredFields(unwrap(response, 'components.services.failed.createRegistrationFlow'))
 }
 
 /**
@@ -98,7 +98,7 @@ export async function updateRegistrationFlow(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}`
   const response = await put<ApiResponse<RegistrationFlowDetail>>(endpoint, data)
 
-  return withRequiredFields(unwrap(response, 'update registration flow'))
+  return withRequiredFields(unwrap(response, 'components.services.failed.updateRegistrationFlow'))
 }
 
 /**
@@ -108,7 +108,7 @@ export async function deleteRegistrationFlow(registrationFlowId: string): Promis
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'delete registration flow')
+  assertSuccess(response, 'components.services.failed.deleteRegistrationFlow')
 }
 
 /**
@@ -122,7 +122,7 @@ export async function updateRegistrationFlowStatus(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}/status`
   const response = await patch<ApiResponse<RegistrationFlowDetail>>(endpoint, data)
 
-  return withRequiredFields(unwrap(response, 'update registration flow status'))
+  return withRequiredFields(unwrap(response, 'components.services.failed.updateRegistrationFlowStatus'))
 }
 
 /**
@@ -135,7 +135,7 @@ export async function fetchRegistrationFlowRoles(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}/roles${buildQuery(params)}`
   const response = await get<ApiResponse<RegistrationFlowRolesResponse>>(endpoint)
 
-  const result = unwrap(response, 'fetch registration flow roles')
+  const result = unwrap(response, 'components.services.failed.fetchRegistrationFlowRoles')
   return {
     ...result,
     rows: result.rows ?? [],
@@ -158,7 +158,7 @@ export async function assignRegistrationFlowRoles(
     role_ids: roleUuids,
   })
 
-  return unwrap(response, 'assign roles to registration flow')
+  return unwrap(response, 'components.services.failed.assignRolesToRegistrationFlow')
 }
 
 /**
@@ -171,7 +171,7 @@ export async function removeRegistrationFlowRole(
   const endpoint = `${API_ENDPOINTS.REGISTRATION_FLOW}/${registrationFlowId}/roles/${roleUuid}`
   const response = await deleteRequest<ApiResponse<RegistrationFlowDetail>>(endpoint)
 
-  return withRequiredFields(unwrap(response, 'remove role from registration flow'))
+  return withRequiredFields(unwrap(response, 'components.services.failed.removeRoleFromRegistrationFlow'))
 }
 
 export type {  RegistrationFlowDetail }

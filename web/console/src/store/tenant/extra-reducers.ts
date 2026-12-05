@@ -4,6 +4,7 @@
  */
 
 import type { ActionReducerMapBuilder } from '@reduxjs/toolkit'
+import i18n from '@/i18n'
 import { bootstrapTenantAsync, detectSetupAsync } from './actions'
 import type { TenantEntity } from '@/services/api/tenants/types'
 import type { TenantState } from './types'
@@ -38,7 +39,7 @@ export const tenantExtraReducers = (builder: ActionReducerMapBuilder<TenantState
       state.error = null
     })
     .addCase(bootstrapTenantAsync.rejected, (state, action) => {
-      state.error = action.error.message || 'Failed to bootstrap tenant'
+      state.error = action.error.message || i18n.t('components.services.failed.bootstrapTenant')
     })
     // A failed setup-status read leaves setupRoute null, so the failed tenant
     // lookup reads as an outage.

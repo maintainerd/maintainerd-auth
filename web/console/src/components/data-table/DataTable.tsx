@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import type { Table as TableType } from "@tanstack/react-table"
 import { flexRender } from "@tanstack/react-table"
+import { useTranslation } from "react-i18next"
 import {
   Table,
   TableBody,
@@ -27,12 +28,13 @@ interface DataTableProps<TData> {
 export function DataTable<TData>({
   table,
   columnCount,
-  emptyMessage = "No results.",
+  emptyMessage,
   emptyState,
   isLoading = false,
   error = null,
   onRowClick,
 }: DataTableProps<TData>) {
+  const { t } = useTranslation()
   return (
     <Table className="border-b border-border text-sm [&_tr]:border-border">
       <colgroup>
@@ -79,7 +81,7 @@ export function DataTable<TData>({
                 colSpan={columnCount}
                 className="h-24 text-center"
               >
-                <p className="text-destructive">Failed to load data. Please try again.</p>
+                <p className="text-destructive">{t("components.dataTable.loadFailed")}</p>
               </TableCell>
             </TableRow>
           ) : table.getRowModel().rows?.length ? (
@@ -151,7 +153,7 @@ export function DataTable<TData>({
                 colSpan={columnCount}
                 className="h-24 text-center"
               >
-                {emptyState ?? emptyMessage}
+                {emptyState ?? emptyMessage ?? t("components.dataTable.noResults")}
               </TableCell>
             </TableRow>
           )}

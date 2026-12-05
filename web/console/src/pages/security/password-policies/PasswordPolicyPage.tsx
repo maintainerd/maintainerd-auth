@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { KeyRound, Hash, Shield, Clock, Settings, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -18,12 +19,10 @@ const HASH_LABELS: Record<string, string> = {
   pbkdf2: "PBKDF2",
 }
 
-const STRENGTH_LABELS: Record<number, string> = {
-  0: "0 — None",
-  1: "1 — Weak",
-  2: "2 — Fair",
-  3: "3 — Strong",
-  4: "4 — Very strong",
+const STRENGTH_SCORES = [0, 1, 2, 3, 4] as const
+
+function isStrengthScore(score: number): score is (typeof STRENGTH_SCORES)[number] {
+  return (STRENGTH_SCORES as readonly number[]).includes(score)
 }
 
 function Attr({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
@@ -46,6 +45,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 // reader announces as just the label — "Uppercase" reads identically whether the
 // rule is enforced or not. The state is now in the accessible name.
 function BoolBadge({ value, label }: { value: boolean; label: string }) {
+  const { t } = useTranslation()
   return (
     <Badge
       variant="secondary"
@@ -53,12 +53,13 @@ function BoolBadge({ value, label }: { value: boolean; label: string }) {
     >
       {value ? <Check className="size-3" aria-hidden="true" /> : <X className="size-3" aria-hidden="true" />}
       {label}
-      <span className="sr-only">{value ? ": required" : ": not required"}</span>
+      <span className="sr-only">{value ? t("security.passwordPolicy.badges.required") : t("security.passwordPolicy.badges.notRequired")}</span>
     </Badge>
   )
 }
 
 export default function PasswordPolicyPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   // Uses the shared hook rather than an inline useQuery. The inline version
@@ -76,7 +77,7 @@ export default function PasswordPolicyPage({ standalone = true }: { standalone?:
       {isError && !isLoading && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-destructive">
-            Failed to load password policy.
+            {t("security.passwordPolicy.loadFailed")}
           </CardContent>
         </Card>
       )}
@@ -90,12 +91,12 @@ export default function PasswordPolicyPage({ standalone = true }: { standalone?:
                   <KeyRound className="size-6" />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <h1 className="text-lg font-semibold tracking-tight">Password Policy</h1>
+                  <h1 className="text-lg font-semibold tracking-tight">{t("security.passwordPolicy.title")}</h1>
                   <div className="flex flex-wrap items-center gap-2">
-                    <BoolBadge value={data.require_uppercase} label="Uppercase" />
-                    <BoolBadge value={data.require_lowercase} label="Lowercase" />
-                    <BoolBadge value={data.require_number} label="Number" />
-                    <BoolBadge value={data.require_symbol} label="Symbol" />
+                    <BoolBadge value={data.require_uppercase} label={t("security.passwordPolicy.badges.uppercase")} />
+                    <BoolBadge value={data.require_lowercase} label={t("security.passwordPolicy.badges.lowercase")} />
+                    <BoolBadge value={data.require_number} label={t("security.passwordPolicy.badges.number")} />
+                    <BoolBadge value={data.require_symbol} label={t("security.passwordPolicy.badges.symbol")} />
                   </div>
                 </div>
               </div>
@@ -106,32 +107,32 @@ export default function PasswordPolicyPage({ standalone = true }: { standalone?:
                 onClick={() => navigate(configureUrl)}
               >
                 <Settings className="size-4" />
-                Configure
+                {t("security.passwordPolicy.configure")}
               </Button>
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Complexity Requirements</SectionLabel>
+            <SectionLabel>{t("security.passwordPolicy.sections.complexity")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={Hash} label="Min Length" value={`${data.min_length} characters`} />
-              <Attr icon={Hash} label="Max Length" value={`${data.max_length} characters`} />
-              <Attr icon={Shield} label="Min Strength" value={STRENGTH_LABELS[data.min_strength_score] ?? String(data.min_strength_score)} />
+              <Attr icon={Hash} label={t("security.passwordPolicy.attrs.minLength")} value={t("security.passwordPolicy.values.characters", { count: data.min_length })} />
+              <Attr icon={Hash} label={t("security.passwordPolicy.attrs.maxLength")} value={t("security.passwordPolicy.values.characters", { count: data.max_length })} />
+              <Attr icon={Shield} label={t("security.passwordPolicy.attrs.minStrength")} value={isStrengthScore(data.min_strength_score) ? t(`security.passwordPolicy.strength.${data.min_strength_score}`) : String(data.min_strength_score)} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Breach & History</SectionLabel>
+            <SectionLabel>{t("security.passwordPolicy.sections.breach")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={data.reject_common_passwords ? Check : X} label="Common Passwords" value={data.reject_common_passwords ? "Rejected" : "Allowed"} />
-              <Attr icon={data.check_hibp ? Check : X} label="HIBP Breach Check" value={data.check_hibp ? "Enabled" : "Disabled"} />
-              <Attr icon={Hash} label="History Count" value={data.password_history_count > 0 ? `${data.password_history_count} passwords` : "Disabled"} />
+              <Attr icon={data.reject_common_passwords ? Check : X} label={t("security.passwordPolicy.attrs.commonPasswords")} value={data.reject_common_passwords ? t("security.passwordPolicy.values.rejected") : t("security.passwordPolicy.values.allowed")} />
+              <Attr icon={data.check_hibp ? Check : X} label={t("security.passwordPolicy.attrs.hibp")} value={data.check_hibp ? t("security.passwordPolicy.values.enabled") : t("security.passwordPolicy.values.disabled")} />
+              <Attr icon={Hash} label={t("security.passwordPolicy.attrs.historyCount")} value={data.password_history_count > 0 ? t("security.passwordPolicy.values.passwords", { count: data.password_history_count }) : t("security.passwordPolicy.values.disabled")} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Expiry & Hashing</SectionLabel>
+            <SectionLabel>{t("security.passwordPolicy.sections.expiry")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={Clock} label="Max Age" value={data.max_age_days > 0 ? `${data.max_age_days} days` : "Never expires"} />
-              <Attr icon={Clock} label="Temp Password Validity" value={`${data.temporary_password_validity_hours} hours`} />
-              <Attr icon={KeyRound} label="Hash Algorithm" value={HASH_LABELS[data.hash_algorithm] ?? data.hash_algorithm} />
+              <Attr icon={Clock} label={t("security.passwordPolicy.attrs.maxAge")} value={data.max_age_days > 0 ? t("security.passwordPolicy.values.days", { count: data.max_age_days }) : t("security.passwordPolicy.values.neverExpires")} />
+              <Attr icon={Clock} label={t("security.passwordPolicy.attrs.tempValidity")} value={t("security.passwordPolicy.values.hours", { count: data.temporary_password_validity_hours })} />
+              <Attr icon={KeyRound} label={t("security.passwordPolicy.attrs.hashAlgorithm")} value={HASH_LABELS[data.hash_algorithm] ?? data.hash_algorithm} />
             </div>
           </CardContent>
         </Card>
@@ -145,8 +146,8 @@ export default function PasswordPolicyPage({ standalone = true }: { standalone?:
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Password Policy"
-          description="Password length, complexity, breach screening, history, expiry, and hashing algorithm."
+          title={t("security.passwordPolicy.title")}
+          description={t("security.passwordPolicy.description")}
         />
         {content}
       </div>

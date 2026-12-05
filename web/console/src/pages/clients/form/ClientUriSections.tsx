@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Plus } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { MetadataFieldEditor } from "@/components/inputs"
 import { hasApplicationUris, type ClientTypeCapability } from "./clientTypeConfig"
 import { UriListField } from "./UriListField"
@@ -18,6 +19,7 @@ export function ClientUriSections({
   isLoading: boolean
   isSystemClient: boolean
 }) {
+  const { t } = useTranslation()
   const {
     redirectUris,
     allowedLogoutUrls,
@@ -40,18 +42,18 @@ export function ClientUriSections({
       {showUriCard && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Application URIs</CardTitle>
+            <CardTitle className="text-base">{t("clients.form.uris.title")}</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Configure application URLs and endpoints.
+              {t("clients.form.uris.description")}
             </p>
           </CardHeader>
           <CardContent className="space-y-6">
             {capability.showRedirectUris && (
               <UriListField
-                label="Redirect URIs"
-                description="URLs where users will be redirected after authentication. Their origins are allowed for cross-origin calls automatically."
-                placeholder="https://your-app.com/callback"
-                addLabel="Add Redirect URI"
+                label={t("clients.form.uris.redirect.label")}
+                description={t("clients.form.uris.redirect.description")}
+                placeholder={t("clients.form.uris.redirect.placeholder")}
+                addLabel={t("clients.form.uris.redirect.add")}
                 items={redirectUris}
                 disabled={isSystemClient || isLoading}
                 {...redirectUriHandlers}
@@ -60,10 +62,10 @@ export function ClientUriSections({
 
             {capability.showLogoutUrls && (
               <UriListField
-                label="Allowed Logout URLs"
-                description="URLs where users can be redirected after logout"
-                placeholder="https://your-app.com/logout"
-                addLabel="Add Logout URL"
+                label={t("clients.form.uris.logout.label")}
+                description={t("clients.form.uris.logout.description")}
+                placeholder={t("clients.form.uris.logout.placeholder")}
+                addLabel={t("clients.form.uris.logout.add")}
                 items={allowedLogoutUrls}
                 disabled={isSystemClient || isLoading}
                 {...allowedLogoutHandlers}
@@ -78,17 +80,17 @@ export function ClientUriSections({
       {capability.showCors && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Allowed Web Origins</CardTitle>
+            <CardTitle className="text-base">{t("clients.form.origins.title")}</CardTitle>
             <p className="text-sm text-muted-foreground">
-              The origins of your redirect URIs are allowed automatically. Add other origins only if the app calls the API from them.
+              {t("clients.form.origins.description")}
             </p>
           </CardHeader>
           <CardContent className="space-y-6">
             <UriListField
-              label="Additional Web Origins"
-              description="Origins only, such as https://your-app.com (no path)"
-              placeholder="https://your-app.com"
-              addLabel="Add Origin"
+              label={t("clients.form.origins.label")}
+              description={t("clients.form.origins.fieldDescription")}
+              placeholder={t("clients.form.origins.placeholder")}
+              addLabel={t("clients.form.origins.add")}
               items={corsAllowedOrigins}
               disabled={isSystemClient || isLoading}
               {...corsOriginHandlers}
@@ -102,9 +104,9 @@ export function ClientUriSections({
         <CardHeader>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <CardTitle className="text-base">Metadata</CardTitle>
+              <CardTitle className="text-base">{t("clients.form.metadata.title")}</CardTitle>
               <p className="text-sm text-muted-foreground mt-1.5">
-                Add non-common provider or application fields that should be available to integrations.
+                {t("clients.form.metadata.description")}
               </p>
             </div>
             <Button
@@ -116,7 +118,7 @@ export function ClientUriSections({
               className="h-9 shrink-0 gap-2"
             >
               <Plus className="size-4" />
-              Add Field
+              {t("clients.form.metadata.add")}
             </Button>
           </div>
         </CardHeader>

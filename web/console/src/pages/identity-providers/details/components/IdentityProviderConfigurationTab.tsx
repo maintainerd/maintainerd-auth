@@ -8,6 +8,8 @@ import {
   getProviderFieldKeys,
 } from "@/components/provider-config"
 import type { IdentityProviderDetail } from "@/services/api/identity-providers/types"
+import { useTranslation } from "react-i18next"
+import { EMPTY_VALUE } from "@/lib/format"
 
 interface IdentityProviderConfigurationTabProps {
   provider: IdentityProviderDetail
@@ -25,6 +27,7 @@ function formatValue(value: unknown): string {
  * overrides, attribute mapping, and extra provider-specific config keys.
  */
 export function IdentityProviderConfigurationTab({ provider }: IdentityProviderConfigurationTabProps) {
+  const { t } = useTranslation()
   const schema = provider.is_system || provider.provider_type === "system"
     ? undefined
     : getProviderConfigSchema(provider.provider)
@@ -40,40 +43,40 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
   return (
     <div className="space-y-6">
     <InformationCard
-      title="Registration & Federation"
-      description="Self-service registration and token federation policies for this provider."
+      title={t("identityProviders.configuration.federationTitle")}
+      description={t("identityProviders.configuration.federationDescription")}
       icon={ShieldCheck}
     >
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">Allow registration</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.configuration.allowRegistration")}</p>
             <Badge variant={provider.allow_registration ? "default" : "secondary"}>
-              {provider.allow_registration ? "Enabled" : "Disabled"}
+              {provider.allow_registration ? t("identityProviders.configuration.enabled") : t("identityProviders.configuration.disabled")}
             </Badge>
             <p className="text-xs text-muted-foreground">
               {provider.allow_registration
-                ? "Users can self-register through this provider."
-                : "Self-registration is blocked for this provider."}
+                ? t("identityProviders.configuration.registrationOn")
+                : t("identityProviders.configuration.registrationOff")}
             </p>
           </div>
 
           <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">Token federation (Mode B)</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.configuration.tokenFederation")}</p>
             <Badge variant={provider.allow_token_federation ? "default" : "secondary"}>
-              {provider.allow_token_federation ? "Enabled" : "Disabled"}
+              {provider.allow_token_federation ? t("identityProviders.configuration.enabled") : t("identityProviders.configuration.disabled")}
             </Badge>
             <p className="text-xs text-muted-foreground">
               {provider.allow_token_federation
-                ? "Accepts foreign OIDC ID tokens from this issuer."
-                : "Foreign token acceptance is off."}
+                ? t("identityProviders.configuration.federationOn")
+                : t("identityProviders.configuration.federationOff")}
             </p>
           </div>
         </div>
 
         {provider.allow_token_federation && allowedAudiences.length > 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-medium text-muted-foreground">Allowed audiences</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.configuration.allowedAudiences")}</p>
             <div className="flex flex-wrap gap-1.5">
               {allowedAudiences.map((aud) => (
                 <span key={aud} className="rounded bg-muted px-2 py-1 font-mono text-xs">
@@ -86,16 +89,16 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
 
         {provider.allow_token_federation && allowedAudiences.length === 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-medium text-muted-foreground">Allowed audiences</p>
-            <p className="text-xs text-muted-foreground">—</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("identityProviders.configuration.allowedAudiences")}</p>
+            <p className="text-xs text-muted-foreground">{EMPTY_VALUE}</p>
           </div>
         )}
       </div>
     </InformationCard>
 
     <InformationCard
-      title="Configuration"
-      description={schema?.summary ?? "Provider-specific configuration stored as JSON."}
+      title={t("identityProviders.configuration.title")}
+      description={schema?.summary ?? t("identityProviders.configuration.description")}
       icon={Settings2}
     >
       <div className="space-y-6">
@@ -107,7 +110,7 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
             className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-primary hover:underline"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            {schema.docsLabel ?? "Setup documentation"}
+            {schema.docsLabel ?? t("identityProviders.configuration.docs")}
           </a>
         )}
 
@@ -131,7 +134,7 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
                         {value}
                       </p>
                     ) : (
-                      <p className="text-sm text-muted-foreground">—</p>
+                      <p className="text-sm text-muted-foreground">{EMPTY_VALUE}</p>
                     )}
                   </div>
                 )
@@ -144,9 +147,9 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
           <div className="space-y-4">
             {hasConfigGroups && <div className="border-t" />}
             <div className="space-y-0.5">
-              <h4 className="text-sm font-semibold">Additional Configuration</h4>
+              <h4 className="text-sm font-semibold">{t("identityProviders.configuration.additionalTitle")}</h4>
               <p className="text-sm text-muted-foreground">
-                Extra config keys not managed by the provider-specific form fields.
+                {t("identityProviders.configuration.additionalDescription")}
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
@@ -154,7 +157,7 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
                 <div key={key} className="space-y-1">
                   <p className="font-mono text-sm font-medium text-muted-foreground">{key}</p>
                   <p className="break-all rounded bg-muted px-2 py-1.5 font-mono text-sm">
-                    {formatValue(value) || "—"}
+                    {formatValue(value) || EMPTY_VALUE}
                   </p>
                 </div>
               ))}
@@ -165,8 +168,8 @@ export function IdentityProviderConfigurationTab({ provider }: IdentityProviderC
         {!hasConfigGroups && entries.length === 0 && (
           <EmptyState
             icon={Settings2}
-            title="No configuration"
-            description="This provider has no provider-specific config JSON."
+            title={t("identityProviders.configuration.emptyTitle")}
+            description={t("identityProviders.configuration.emptyDescription")}
           />
         )}
       </div>

@@ -1,4 +1,5 @@
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 export const PASSWORD_POLICY_LIMITS = {
   // Mirrors internal/secpolicy/validation_setting.go. The backend rejects
@@ -40,19 +41,19 @@ export const PASSWORD_POLICY_DEFAULTS = {
 export const passwordPoliciesSchema = yup.object({
   min_length: yup
     .number()
-    .integer('Must be a whole number')
-    .required('Minimum length is required')
-    .min(PASSWORD_POLICY_LIMITS.minLength, `Must be at least ${PASSWORD_POLICY_LIMITS.minLength}`)
-    .max(PASSWORD_POLICY_LIMITS.maxLength, `Cannot exceed ${PASSWORD_POLICY_LIMITS.maxLength}`),
+    .integer(lazyT('validation.number.wholeNumber'))
+    .required(lazyT('validation.passwordPolicies.minLengthRequired'))
+    .min(PASSWORD_POLICY_LIMITS.minLength, lazyT('validation.number.atLeast', { min: PASSWORD_POLICY_LIMITS.minLength }))
+    .max(PASSWORD_POLICY_LIMITS.maxLength, lazyT('validation.number.cannotExceed', { max: PASSWORD_POLICY_LIMITS.maxLength })),
   max_length: yup
     .number()
-    .integer('Must be a whole number')
-    .required('Maximum length is required')
-    .min(64, 'Must be at least 64')
-    .max(PASSWORD_POLICY_LIMITS.maxLength, `Cannot exceed ${PASSWORD_POLICY_LIMITS.maxLength}`)
+    .integer(lazyT('validation.number.wholeNumber'))
+    .required(lazyT('validation.passwordPolicies.maxLengthRequired'))
+    .min(64, lazyT('validation.number.atLeast', { min: 64 }))
+    .max(PASSWORD_POLICY_LIMITS.maxLength, lazyT('validation.number.cannotExceed', { max: PASSWORD_POLICY_LIMITS.maxLength }))
     .test(
       'not-less-than-minimum',
-      'Maximum length must be greater than or equal to minimum length',
+      lazyT('validation.passwordPolicies.maxLengthNotLessThanMin'),
       function (value) {
         return value >= this.parent.min_length
       },
@@ -65,35 +66,37 @@ export const passwordPoliciesSchema = yup.object({
   check_hibp: yup.boolean().required(),
   password_history_count: yup
     .number()
-    .integer('Must be a whole number')
+    .integer(lazyT('validation.number.wholeNumber'))
     .required()
-    .min(0, 'Cannot be negative')
-    .max(PASSWORD_POLICY_LIMITS.maxHistoryCount, `Cannot exceed ${PASSWORD_POLICY_LIMITS.maxHistoryCount}`),
+    .min(0, lazyT('validation.number.cannotBeNegative'))
+    .max(PASSWORD_POLICY_LIMITS.maxHistoryCount, lazyT('validation.number.cannotExceed', { max: PASSWORD_POLICY_LIMITS.maxHistoryCount })),
   max_age_days: yup
     .number()
-    .integer('Must be a whole number')
+    .integer(lazyT('validation.number.wholeNumber'))
     .required()
-    .min(0, 'Cannot be negative')
-    .max(PASSWORD_POLICY_LIMITS.maxAgeDays, `Cannot exceed ${PASSWORD_POLICY_LIMITS.maxAgeDays} days`),
+    .min(0, lazyT('validation.number.cannotBeNegative'))
+    .max(PASSWORD_POLICY_LIMITS.maxAgeDays, lazyT('validation.passwordPolicies.maxAgeDaysMax', { max: PASSWORD_POLICY_LIMITS.maxAgeDays })),
   temporary_password_validity_hours: yup
     .number()
-    .integer('Must be a whole number')
+    .integer(lazyT('validation.number.wholeNumber'))
     .required()
-    .min(1, 'Must be at least 1 hour')
+    .min(1, lazyT('validation.passwordPolicies.temporaryPasswordValidityHoursMin', { min: 1 }))
     .max(
       PASSWORD_POLICY_LIMITS.maxTemporaryPasswordValidityHours,
-      `Cannot exceed ${PASSWORD_POLICY_LIMITS.maxTemporaryPasswordValidityHours} hours`,
+      lazyT('validation.passwordPolicies.temporaryPasswordValidityHoursMax', {
+        max: PASSWORD_POLICY_LIMITS.maxTemporaryPasswordValidityHours,
+      }),
     ),
   hash_algorithm: yup
     .string()
-    .required('Hashing algorithm is required')
-    .oneOf(['argon2id', 'bcrypt', 'scrypt', 'pbkdf2'], 'Invalid algorithm'),
+    .required(lazyT('validation.passwordPolicies.hashAlgorithmRequired'))
+    .oneOf(['argon2id', 'bcrypt', 'scrypt', 'pbkdf2'], lazyT('validation.passwordPolicies.hashAlgorithmInvalid')),
   min_strength_score: yup
     .number()
-    .integer('Must be a whole number')
+    .integer(lazyT('validation.number.wholeNumber'))
     .required()
-    .min(0, 'Must be 0–4')
-    .max(4, 'Must be 0–4'),
+    .min(0, lazyT('validation.passwordPolicies.minStrengthScoreRange', { min: 0, max: 4 }))
+    .max(4, lazyT('validation.passwordPolicies.minStrengthScoreRange', { min: 0, max: 4 })),
 }).required()
 
 export type PasswordPoliciesFormData = yup.InferType<typeof passwordPoliciesSchema>

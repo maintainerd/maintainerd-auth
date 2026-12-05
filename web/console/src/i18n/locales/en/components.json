@@ -1,0 +1,610 @@
+{
+  "errorBoundary": {
+    "newVersionTitle": "A new version is available",
+    "errorTitle": "Something went wrong",
+    "newVersionDescription": "The console was updated while this tab was open. Reload to continue.",
+    "errorDescription": "An unexpected error occurred. Try again, or reload the page if it keeps happening.",
+    "reloadPage": "Reload page"
+  },
+  "oauthRedirect": {
+    "redirecting": "Redirecting to sign-in"
+  },
+  "dcrBadge": {
+    "tooltip": "Registered itself through dynamic client registration (RFC 7591)",
+    "label": "Self-registered"
+  },
+  "forbiddenState": {
+    "title": "You don't have access",
+    "description": "Your role does not allow this page. Ask an administrator if you need it.",
+    "backToDashboard": "Back to dashboard"
+  },
+  "dataTable": {
+    "loadFailed": "Failed to load data. Please try again.",
+    "noResults": "No results.",
+    "noResultsShort": "No results",
+    "activeFilters": "Active filters:",
+    "clearAll": "Clear all",
+    "rowsPerPage": "Rows per page",
+    "resultsRange": "{start}-{end} of {total} results",
+    "firstPage": "Go to first page",
+    "previousPage": "Go to previous page",
+    "nextPage": "Go to next page",
+    "lastPage": "Go to last page",
+    "columns": "Columns",
+    "filters": "Filters",
+    "clearAllFilters": "Clear All",
+    "new": "New",
+    "filterChip": "{label}: {values}",
+    "noResultsFound": "No results found",
+    "noResultsDescription": "No records match your current search and filters.",
+    "clearSearchAndFilters": "Clear search & filters",
+    "emptyTitle": "Nothing here yet"
+  },
+  "rowActions": {
+    "actions": "Actions"
+  },
+  "detailLayout": {
+    "forbiddenTitle": "You don't have access",
+    "forbiddenDescription": "Your role does not allow you to view this. Ask an administrator if you need it.",
+    "unavailableTitle": "Couldn't load this page",
+    "unavailableDescription": "The server didn't answer. Try again in a moment.",
+    "notFoundTitle": "Not found",
+    "notFoundDescription": "The item you're looking for doesn't exist or may have been removed."
+  },
+  "confirmationDialog": {
+    "processing": "Processing…",
+    "confirm": "Confirm"
+  },
+  "deleteConfirmationDialog": {
+    "typeToConfirm": "Type <name>{itemName}</name> to confirm"
+  },
+  "form": {
+    "pickDate": "Pick a date",
+    "hidePassword": "Hide password",
+    "showPassword": "Show password",
+    "selectOption": "Select an option",
+    "errorSummary": {
+      "title": "{count, plural, one {# field needs attention} other {# fields need attention}}",
+      "description": "{count, plural, one {Fix the highlighted field, then save again.} other {Fix the highlighted fields, then save again.}}"
+    },
+    "emailPlaceholder": "e.g., john.doe@example.com",
+    "phonePlaceholder": "e.g., +1 555 123 4567",
+    "chooseFile": "Click to choose a file"
+  },
+  "copyableCode": {
+    "copied": "{label} copied to clipboard",
+    "copy": "Copy {label}"
+  },
+  "checkboxList": {
+    "loading": "Loading options…",
+    "empty": "No options available"
+  },
+  "phoneField": {
+    "searchCountries": "Search countries…",
+    "noCountry": "No country found",
+    "placeholder": "Phone number"
+  },
+  "scopeField": {
+    "invalid": "{count, plural, one {Invalid scope: {scopes}} other {Invalid scopes: {scopes}}}",
+    "browse": "Browse",
+    "searchPlaceholder": "Search or type a scope…",
+    "noScopes": "No scopes found.",
+    "addCustom": "Add “{scope}”"
+  },
+  "searchableSelect": {
+    "search": "Search…",
+    "loading": "Loading…",
+    "empty": "No results found."
+  },
+  "metadataEditor": {
+    "empty": "No custom metadata yet.",
+    "addFirst": "Add your first field",
+    "keyLabel": "Metadata key",
+    "keyPlaceholder": "Key (e.g., department)",
+    "valueLabel": "Metadata value",
+    "valuePlaceholder": "Value (e.g., Engineering)",
+    "removeField": "Remove field"
+  },
+  "passwordRequirements": {
+    "serverChecks": "Additional tenant checks for password strength, common passwords, and known breaches may run when you submit.",
+    "minLength": "At least {min} characters",
+    "maxLength": "No more than {max} characters",
+    "uppercase": "One uppercase letter",
+    "lowercase": "One lowercase letter",
+    "number": "One number",
+    "symbol": "One special character"
+  },
+  "nav": {
+    "sections": {
+      "overview": "Overview",
+      "identityAccess": "Identity & Access",
+      "applicationsApis": "Applications & APIs",
+      "security": "Security",
+      "brandingMessaging": "Branding & Messaging",
+      "operations": "Operations",
+      "administration": "Administration"
+    },
+    "items": {
+      "dashboard": "Dashboard",
+      "userManagement": "User Management",
+      "authentication": "Authentication",
+      "applications": "Applications",
+      "apisResources": "APIs & Resources",
+      "security": "Security",
+      "branding": "Branding",
+      "messaging": "Messaging",
+      "eventsWebhooks": "Events & Webhooks",
+      "monitoring": "Monitoring",
+      "tenants": "Tenants",
+      "settings": "Settings"
+    }
+  },
+  "createMenu": {
+    "create": "Create",
+    "groups": {
+      "branding": "Branding"
+    },
+    "items": {
+      "user": "User",
+      "role": "Role",
+      "invitation": "Invitation",
+      "identityProvider": "Identity Provider",
+      "registrationFlow": "Registration Flow",
+      "client": "Client",
+      "service": "Service",
+      "api": "API",
+      "policy": "Policy",
+      "theme": "Theme",
+      "webhook": "Webhook",
+      "tenant": "Tenant"
+    }
+  },
+  "topNav": {
+    "resources": {
+      "documentation": "Documentation",
+      "apiReference": "API Reference",
+      "community": "Community"
+    },
+    "defaultUser": "User",
+    "currentTenant": "Current tenant",
+    "root": "Root",
+    "helpResources": "Help & resources",
+    "resourcesHeading": "Resources",
+    "myAccount": "My account",
+    "logOut": "Log out"
+  },
+  "featureSearch": {
+    "label": "Search features",
+    "placeholder": "Search features…",
+    "hint": "Type to search features.",
+    "empty": "No feature found.",
+    "shortcut": "⌘K"
+  },
+  "loginLayout": {
+    "support": "Support",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "copyright": "© {year} {companyName}"
+  },
+  "loadingScreen": {
+    "loading": "Loading"
+  },
+  "stepUp": {
+    "verifyFailed": "Verification failed. Try again.",
+    "title": "Confirm it's you",
+    "description": "This is a sensitive action. Verify with a second factor to continue.",
+    "preparing": "Preparing verification…",
+    "noFactor": "No second factor is available on your account. Set one up to perform this action.",
+    "setUpFactor": "Set up a second factor",
+    "method": "Verification method",
+    "passkeyHint": "Use your passkey to continue.",
+    "sending": "Sending…",
+    "resendCode": "Resend code",
+    "sendSms": "Send code to my phone",
+    "sendEmail": "Send code to my email",
+    "methodCode": "{method} code",
+    "code": "Code",
+    "backupPlaceholder": "Enter one backup code",
+    "backupHint": "Enter a single code from your saved list — each one works only once.",
+    "waitingForDevice": "Waiting for device…",
+    "verifying": "Verifying…",
+    "usePasskey": "Use passkey",
+    "verify": "Verify"
+  },
+  "providerConfig": {
+    "provider": "Provider",
+    "title": "{provider} Configuration",
+    "docs": "Setup documentation",
+    "secretStored": "A secret is stored. Leave blank to keep it, or enter a new value to replace it.",
+    "noFields": "This provider has no configuration fields.",
+    "connection": {
+      "userPoolIssuerUrl": "User Pool Issuer URL",
+      "issuerUrl": "Issuer URL",
+      "issuerDescription": "Issuer or authority URL used by the broker to discover metadata and validate tokens.",
+      "oauthClientId": "OAuth Client ID",
+      "clientIdDescription": "OAuth application identifier issued by the external provider.",
+      "oauthClientSecret": "OAuth Client Secret",
+      "clientSecretDescription": "Stored encrypted by the backend. Leave blank when editing to keep the existing secret.",
+      "jitLabel": "Just-in-Time Provisioning",
+      "jitDescription": "Create a local user automatically on first successful broker sign-in.",
+      "emailDomains": "Email Domains",
+      "emailDomainsDescription": "Domains routed to this provider during home-realm discovery.",
+      "summary": "Connection details are stored as dedicated provider fields. Provider-specific options below are saved into config JSON.",
+      "appClientId": "App Client ID",
+      "applicationClientId": "Application Client ID",
+      "appClientSecret": "App Client Secret"
+    },
+    "groups": {
+      "oauth": {
+        "title": "OAuth",
+        "description": "Scopes requested during sign-in."
+      },
+      "endpoints": {
+        "title": "Endpoints",
+        "description": "OAuth2 endpoints used by the broker. Required because this provider has no OIDC discovery document."
+      },
+      "multiTenant": {
+        "title": "Multi-tenant",
+        "description": "Only for the common or organizations authority, which admits users of ANY Entra tenant."
+      },
+      "samlIdp": {
+        "title": "Identity Provider",
+        "description": "Endpoints and credentials provided by your SAML IdP."
+      },
+      "samlOptions": {
+        "title": "Options",
+        "description": "Attribute mapping and assertion handling."
+      }
+    },
+    "fields": {
+      "scopes": {
+        "label": "Scopes",
+        "description": "Comma-separated scopes requested during sign-in. Use Browse to pick common scopes."
+      },
+      "authorizationEndpoint": {
+        "label": "Authorization Endpoint"
+      },
+      "tokenEndpoint": {
+        "label": "Token Endpoint"
+      },
+      "userinfoEndpoint": {
+        "label": "UserInfo Endpoint"
+      },
+      "allowedTenantIds": {
+        "label": "Allowed tenant IDs",
+        "description": "Optional. Restrict a multi-tenant issuer to these Entra tenant IDs. Empty admits any tenant."
+      },
+      "ssoUrl": {
+        "label": "SSO URL",
+        "description": "Single sign-on URL where Maintainerd sends authentication requests."
+      },
+      "entityId": {
+        "label": "IdP Entity ID",
+        "description": "Unique identifier for the identity provider (from its metadata)."
+      },
+      "certificate": {
+        "label": "X.509 Certificate",
+        "description": "Public certificate (PEM) used to verify SAML assertion signatures."
+      },
+      "nameIdFormat": {
+        "label": "NameID Format",
+        "description": "NameID format requested in authentication requests. Optional."
+      },
+      "emailAttribute": {
+        "label": "Email Attribute",
+        "description": "SAML attribute name that carries the user's email. Defaults to NameID."
+      },
+      "signAuthnRequests": {
+        "label": "Sign authentication requests",
+        "description": "Sign requests sent to the IdP with the service provider key. The IdP must import the current SP metadata first; a key rotation changes it."
+      }
+    },
+    "schemas": {
+      "maintainerd": {
+        "summary": "Federate to another organization's self-hosted Maintainerd instance over OpenID Connect. Provide that instance's issuer URL and an OAuth client registered there. (The built-in Maintainerd provider is managed separately and needs no configuration.)"
+      },
+      "cognito": {
+        "summary": "Connect an Amazon Cognito User Pool over OpenID Connect. Provide the pool's issuer URL and OAuth credentials; the broker discovers the rest from its metadata.",
+        "docsLabel": "AWS Cognito user pool guide"
+      },
+      "auth0": {
+        "summary": "Connect an Auth0 tenant over OpenID Connect. Provide the tenant issuer URL and application credentials.",
+        "docsLabel": "Auth0 application setup"
+      },
+      "microsoft": {
+        "summary": "Sign in with Microsoft Entra ID (Azure AD) over OpenID Connect. Provide the tenant issuer URL and application credentials.",
+        "docsLabel": "Microsoft Entra ID platform"
+      },
+      "google": {
+        "summary": "Sign in with Google. Maintainerd uses Google's published OIDC metadata with your OAuth credentials.",
+        "docsLabel": "Google OAuth 2.0"
+      },
+      "github": {
+        "summary": "Sign in with GitHub using your OAuth App credentials. GitHub has no OIDC discovery, so the OAuth2 endpoints below are required (pre-filled with github.com defaults).",
+        "docsLabel": "GitHub OAuth Apps"
+      },
+      "gitlab": {
+        "summary": "Sign in with GitLab using your OAuth application credentials over OpenID Connect.",
+        "docsLabel": "GitLab OAuth provider"
+      },
+      "facebook": {
+        "summary": "Sign in with Facebook Login using your app credentials. Facebook has no OIDC discovery, so the OAuth2 endpoints below are required (pre-filled with Graph API defaults).",
+        "docsLabel": "Facebook Login setup"
+      },
+      "linkedin": {
+        "summary": "Sign in with LinkedIn using your OAuth application credentials.",
+        "docsLabel": "Sign in with LinkedIn"
+      },
+      "twitter": {
+        "summary": "Sign in with X (Twitter) using your OAuth 2.0 application credentials. X has no OIDC discovery, so the OAuth2 endpoints below are required (pre-filled with X API defaults).",
+        "docsLabel": "X OAuth 2.0"
+      },
+      "saml": {
+        "summary": "Connect a SAML 2.0 identity provider. Maintainerd acts as the service provider and validates assertions signed by your enterprise IdP. Save the provider first — its Connection tab then publishes the entity ID, ACS URL and metadata URL your IdP needs in return."
+      }
+    },
+    "errors": {
+      "required": "{label} is required",
+      "httpsUrl": "{label} must be a valid https:// URL",
+      "hostNotAllowed": "{label} host is not permitted for the {provider} provider",
+      "pemCertificate": "{label} must be a PEM-encoded X.509 certificate"
+    }
+  },
+  "brandIcon": {
+    "label": "Maintainerd IAM dual-color shield"
+  },
+  "services": {
+    "failed": {
+      "fetchMFAStatus": "Failed to fetch MFA status",
+      "beginWebAuthnAuthentication": "Failed to begin WebAuthn authentication",
+      "issueStepUpChallenge": "Failed to issue step-up challenge",
+      "sendStepUpSMSCode": "Failed to send step-up SMS code",
+      "sendStepUpEmailOTPCode": "Failed to send step-up Email OTP code",
+      "verifyStepUpAuthentication": "Failed to verify step-up authentication",
+      "fetchEmailConfig": "Failed to fetch email config",
+      "updateEmailConfig": "Failed to update email config",
+      "fetchEmailConfigStatus": "Failed to fetch email config status",
+      "fetchSMSConfig": "Failed to fetch SMS config",
+      "updateSMSConfig": "Failed to update SMS config",
+      "fetchWorkloadIdentityFederations": "Failed to fetch workload identity federations",
+      "fetchWorkloadIdentityFederation": "Failed to fetch workload identity federation",
+      "createWorkloadIdentityFederation": "Failed to create workload identity federation",
+      "updateWorkloadIdentityFederation": "Failed to update workload identity federation",
+      "deleteWorkloadIdentityFederation": "Failed to delete workload identity federation",
+      "fetchRegistrationConfig": "Failed to fetch registration config",
+      "updateRegistrationConfig": "Failed to update registration config",
+      "fetchPermissions": "Failed to fetch permissions",
+      "createPermission": "Failed to create permission",
+      "updatePermission": "Failed to update permission",
+      "deletePermission": "Failed to delete permission",
+      "fetchEmailTemplates": "Failed to fetch email templates",
+      "fetchEmailTemplate": "Failed to fetch email template",
+      "updateEmailTemplate": "Failed to update email template",
+      "updateEmailTemplateStatus": "Failed to update email template status",
+      "fetchIPRestrictionRules": "Failed to fetch IP restriction rules",
+      "createIPRestrictionRule": "Failed to create IP restriction rule",
+      "updateIPRestrictionRule": "Failed to update IP restriction rule",
+      "deleteIPRestrictionRule": "Failed to delete IP restriction rule",
+      "updateIPRestrictionRuleStatus": "Failed to update IP restriction rule status",
+      "updateUserStatus": "Failed to update user status",
+      "fetchUserRoles": "Failed to fetch user roles",
+      "fetchUserIdentities": "Failed to fetch user identities",
+      "assignRolesToUser": "Failed to assign roles to user",
+      "removeRoleFromUser": "Failed to remove role from user",
+      "fetchUserProfiles": "Failed to fetch user profiles",
+      "createUserProfile": "Failed to create user profile",
+      "updateUserProfile": "Failed to update user profile",
+      "deleteUserProfile": "Failed to delete user profile",
+      "setProfileAsDefault": "Failed to set profile as default",
+      "verifyEmail": "Failed to verify email",
+      "verifyPhone": "Failed to verify phone",
+      "resetMFA": "Failed to reset MFA",
+      "resetMFAMethod": "Failed to reset MFA method",
+      "fetchUserActivity": "Failed to fetch user activity",
+      "fetchRecentActivity": "Failed to fetch recent activity",
+      "fetchUserSessions": "Failed to fetch user sessions",
+      "revokeSession": "Failed to revoke session",
+      "revokeAllSessions": "Failed to revoke all sessions",
+      "fetchUserMFA": "Failed to fetch user MFA",
+      "forcePasswordChange": "Failed to force password change",
+      "unlinkIdentity": "Failed to unlink identity",
+      "fetchUserConsents": "Failed to fetch user consents",
+      "fetchUserDevices": "Failed to fetch user devices",
+      "createErasureRequest": "Failed to create erasure request",
+      "cancelAccountDeletion": "Failed to cancel account deletion",
+      "revokeDevice": "Failed to revoke device",
+      "withdrawConsent": "Failed to withdraw consent",
+      "unlockAccount": "Failed to unlock account",
+      "fetchMembershipCandidates": "Failed to fetch membership candidates",
+      "fetchServices": "Failed to fetch services",
+      "fetchService": "Failed to fetch service",
+      "createService": "Failed to create service",
+      "updateService": "Failed to update service",
+      "deleteService": "Failed to delete service",
+      "updateServiceStatus": "Failed to update service status",
+      "assignPolicyToService": "Failed to assign policy to service",
+      "removePolicyFromService": "Failed to remove policy from service",
+      "fetchPasswordPolicies": "Failed to fetch password policies",
+      "updatePasswordPolicies": "Failed to update password policies",
+      "listRolePolicies": "Failed to list role policies",
+      "listPolicyRoles": "Failed to list policy roles",
+      "fetchPolicies": "Failed to fetch policies",
+      "fetchPolicy": "Failed to fetch policy",
+      "createPolicy": "Failed to create policy",
+      "updatePolicy": "Failed to update policy",
+      "deletePolicy": "Failed to delete policy",
+      "updatePolicyStatus": "Failed to update policy status",
+      "fetchPolicyHistory": "Failed to fetch policy history",
+      "fetchPolicyVersion": "Failed to fetch policy version",
+      "fetchAPIs": "Failed to fetch APIs",
+      "fetchAPI": "Failed to fetch API",
+      "createAPI": "Failed to create API",
+      "updateAPI": "Failed to update API",
+      "deleteAPI": "Failed to delete API",
+      "updateAPIStatus": "Failed to update API status",
+      "fetchAuditConfig": "Failed to fetch audit config",
+      "updateAuditConfig": "Failed to update audit config",
+      "listSigningKeys": "Failed to list signing keys",
+      "fetchLockoutConfig": "Failed to fetch lockout config",
+      "updateLockoutConfig": "Failed to update lockout config",
+      "fetchAuditLog": "Failed to fetch audit log",
+      "fetchAuditLogEntry": "Failed to fetch audit log entry",
+      "fetchThreatDetectionSettings": "Failed to fetch threat detection settings",
+      "updateThreatDetectionSettings": "Failed to update threat detection settings",
+      "fetchBrandings": "Failed to fetch brandings",
+      "createBranding": "Failed to create branding",
+      "updateBranding": "Failed to update branding",
+      "activateBranding": "Failed to activate branding",
+      "restoreBranding": "Failed to restore branding",
+      "deleteBranding": "Failed to delete branding",
+      "fetchMaintenanceConfig": "Failed to fetch maintenance config",
+      "updateMaintenanceConfig": "Failed to update maintenance config",
+      "fetchAuthEvents": "Failed to fetch auth events",
+      "fetchAuthEvent": "Failed to fetch auth event",
+      "fetchEventRoutes": "Failed to fetch event routes",
+      "createEventRoute": "Failed to create event route",
+      "updateEventRoute": "Failed to update event route",
+      "deleteEventRoute": "Failed to delete event route",
+      "fetchEventRoute": "Failed to fetch event route",
+      "fetchMFAConfig": "Failed to fetch MFA config",
+      "updateMFAConfig": "Failed to update MFA config",
+      "fetchRateLimitConfig": "Failed to fetch rate limit config",
+      "updateRateLimitConfig": "Failed to update rate limit config",
+      "fetchEventTypes": "Failed to fetch event types",
+      "fetchTenantEventTypes": "Failed to fetch tenant event types",
+      "updateTenantEventType": "Failed to update tenant event type",
+      "fetchSessionSettings": "Failed to fetch session settings",
+      "updateSessionSettings": "Failed to update session settings",
+      "fetchRoles": "Failed to fetch Roles",
+      "fetchRole": "Failed to fetch Role",
+      "createRole": "Failed to create Role",
+      "updateRole": "Failed to update Role",
+      "deleteRole": "Failed to delete Role",
+      "updateRoleStatus": "Failed to update Role status",
+      "fetchRolePermissions": "Failed to fetch role permissions",
+      "addPermissionsToRole": "Failed to add permissions to role",
+      "removePermissionFromRole": "Failed to remove permission from role",
+      "fetchClients": "Failed to fetch clients",
+      "fetchClient": "Failed to fetch client",
+      "createClient": "Failed to create client",
+      "updateClient": "Failed to update client",
+      "deleteClient": "Failed to delete client",
+      "connectIdentityProvider": "Failed to connect identity provider",
+      "disconnectIdentityProvider": "Failed to disconnect identity provider",
+      "updateIdentityProviderConnection": "Failed to update identity provider connection",
+      "updateClientStatus": "Failed to update client status",
+      "rotateClientSecret": "Failed to rotate client secret",
+      "fetchClientConfig": "Failed to fetch client config",
+      "fetchClientURIs": "Failed to fetch client URIs",
+      "saveClientURIs": "Failed to save client URIs",
+      "fetchClientAPIs": "Failed to fetch client APIs",
+      "addAPIsToClient": "Failed to add APIs to client",
+      "removeAPIFromClient": "Failed to remove API from client",
+      "addPermissionsToClientAPI": "Failed to add permissions to client API",
+      "removePermissionFromClientAPI": "Failed to remove permission from client API",
+      "fetchClientRoles": "Failed to fetch client roles",
+      "addClientRole": "Failed to add client role",
+      "removeClientRole": "Failed to remove client role",
+      "createTenant": "Failed to create tenant",
+      "updateTenant": "Failed to update tenant",
+      "fetchInvites": "Failed to fetch invites",
+      "sendInvite": "Failed to send invite",
+      "resendInvite": "Failed to resend invite",
+      "revokeInvite": "Failed to revoke invite",
+      "fetchInvite": "Failed to fetch invite",
+      "fetchWebhooks": "Failed to fetch webhooks",
+      "fetchWebhook": "Failed to fetch webhook",
+      "createWebhook": "Failed to create webhook",
+      "updateWebhook": "Failed to update webhook",
+      "deleteWebhook": "Failed to delete webhook",
+      "updateWebhookStatus": "Failed to update webhook status",
+      "fetchWebhookSubscriptions": "Failed to fetch webhook subscriptions",
+      "addSubscription": "Failed to add subscription",
+      "removeSubscription": "Failed to remove subscription",
+      "fetchDashboardSummary": "Failed to fetch dashboard summary",
+      "fetchSMSTemplates": "Failed to fetch SMS templates",
+      "fetchSMSTemplate": "Failed to fetch SMS template",
+      "updateSMSTemplate": "Failed to update SMS template",
+      "updateSMSTemplateStatus": "Failed to update SMS template status",
+      "fetchRegistrationFlows": "Failed to fetch registration flows",
+      "fetchRegistrationFlow": "Failed to fetch registration flow",
+      "createRegistrationFlow": "Failed to create registration flow",
+      "updateRegistrationFlow": "Failed to update registration flow",
+      "deleteRegistrationFlow": "Failed to delete registration flow",
+      "updateRegistrationFlowStatus": "Failed to update registration flow status",
+      "fetchRegistrationFlowRoles": "Failed to fetch registration flow roles",
+      "assignRolesToRegistrationFlow": "Failed to assign roles to registration flow",
+      "removeRoleFromRegistrationFlow": "Failed to remove role from registration flow",
+      "fetchTokenConfig": "Failed to fetch token config",
+      "updateTokenConfig": "Failed to update token config",
+      "fetchIdentityProviders": "Failed to fetch identity providers",
+      "fetchIdentityProvider": "Failed to fetch identity provider",
+      "createIdentityProvider": "Failed to create identity provider",
+      "updateIdentityProvider": "Failed to update identity provider",
+      "deleteIdentityProvider": "Failed to delete identity provider",
+      "updateIdentityProviderStatus": "Failed to update identity provider status",
+      "fetchUsers": "Failed to fetch users",
+      "fetchUser": "Failed to fetch user",
+      "createUser": "Failed to create user",
+      "updateUser": "Failed to update user",
+      "deleteUser": "Failed to delete user",
+      "fetchTenantWithId": "Failed to fetch tenant with ID: {tenantId}",
+      "fetchTenants": "Failed to fetch tenants",
+      "bootstrapTenant": "Failed to bootstrap tenant"
+    },
+    "signInIncomplete": "The sign-in could not be completed.",
+    "replayInitiated": "Replay initiated",
+    "stepUpUnavailable": "Step-up authentication is not available",
+    "unknownError": "Unknown error"
+  },
+  "hooks": {
+    "setup": {
+      "tenantCreated": "Tenant created successfully!",
+      "createTenantFailed": "Failed to create tenant",
+      "completeSetupFailed": "Failed to complete setup"
+    },
+    "emailTemplates": {
+      "updated": "Email template updated successfully",
+      "activated": "Email template activated successfully",
+      "deactivated": "Email template deactivated successfully"
+    },
+    "smsTemplates": {
+      "updated": "SMS template updated successfully",
+      "activated": "SMS template activated successfully",
+      "deactivated": "SMS template deactivated successfully"
+    },
+    "metadata": {
+      "keyTooLong": "\"{key}\" — key must not exceed {max} characters",
+      "charsetUnderscore": "\"{key}\" — only lowercase letters, numbers, hyphens, and underscores allowed",
+      "charset": "\"{key}\" — only lowercase letters, numbers, and hyphens allowed",
+      "reservedKeys": "{label}: {keys}",
+      "reservedLabel": "Reserved keys",
+      "duplicateKeys": "Duplicate keys: {keys}"
+    }
+  },
+  "sidebarPrimitive": {
+    "title": "Sidebar",
+    "description": "Displays the mobile sidebar.",
+    "toggle": "Toggle Sidebar"
+  },
+  "mfaMethods": {
+    "totp": "Authenticator app",
+    "webauthn": "Passkey",
+    "sms": "Text message",
+    "emailOtp": "Email OTP",
+    "backupCode": "Backup code"
+  },
+  "gender": {
+    "male": "Male",
+    "female": "Female",
+    "other": "Other",
+    "preferNotToSay": "Prefer not to say"
+  },
+  "passkey": {
+    "cancelled": "Passkey verification was cancelled"
+  },
+  "userAgent": {
+    "unknown": "Unknown device",
+    "browserOnOs": "{browser} on {os}"
+  }
+}

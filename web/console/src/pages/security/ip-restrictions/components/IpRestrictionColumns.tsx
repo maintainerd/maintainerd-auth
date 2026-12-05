@@ -1,7 +1,8 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { CheckCircle, Minus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { IpRestrictionActions } from "./IpRestrictionActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details/StatusBadge"
@@ -14,7 +15,7 @@ export function ipRestrictionColumns(
     {
       id: "IP Address",
       accessorKey: "ipAddress",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="IP Address/Range" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("security.ipRestrictions.columns.ipAddress")} />,
       cell: ({ row }) => (
         <div className="px-3 py-1 font-mono text-sm">{row.original.ipAddress}</div>
       ),
@@ -22,7 +23,7 @@ export function ipRestrictionColumns(
     {
       id: "Description",
       accessorKey: "description",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Description" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("security.ipRestrictions.columns.description")} />,
       cell: ({ row }) => (
         <div className="px-3 py-1 text-muted-foreground max-w-xs truncate">
           {row.original.description}
@@ -32,7 +33,7 @@ export function ipRestrictionColumns(
     {
       id: "Type",
       accessorKey: "type",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("security.ipRestrictions.columns.type")} />,
       cell: ({ row }) => {
         const rule = row.original
         const isAllow = rule.type === "allow"
@@ -40,7 +41,7 @@ export function ipRestrictionColumns(
           <div className="px-3 py-1">
             <Badge variant="secondary" className="text-xs">
               {isAllow ? <CheckCircle className="h-3 w-3 mr-1" /> : <Minus className="h-3 w-3 mr-1" />}
-              {isAllow ? "Allow" : "Deny"}
+              {isAllow ? i18n.t("security.ipRestrictions.columns.allow") : i18n.t("security.ipRestrictions.columns.deny")}
             </Badge>
           </div>
         )
@@ -49,7 +50,7 @@ export function ipRestrictionColumns(
     {
       id: "Status",
       accessorKey: "status",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("security.ipRestrictions.columns.status")} />,
       cell: ({ row }) => (
         <div className="px-3 py-1">
           <StatusBadge status={row.original.status} />
@@ -59,16 +60,17 @@ export function ipRestrictionColumns(
     {
       id: "Created",
       accessorKey: "createdAt",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("security.ipRestrictions.columns.created")} />,
       cell: ({ row }) => {
         const rule = row.original
+        const createdDate = formatDateTime(rule.createdAt, "dateNumeric")
         return (
           <div className="flex flex-col gap-1 px-3 py-1">
             <span className="text-sm font-medium">
-              {formatDistanceToNow(new Date(rule.createdAt), { addSuffix: true })}
+              {formatRelative(new Date(rule.createdAt))}
             </span>
             <span className="text-xs text-muted-foreground">
-              {new Date(rule.createdAt).toLocaleDateString()}
+              {createdDate}
             </span>
           </div>
         )

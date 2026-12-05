@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { UserPlus, Globe, Shield, Clock, Settings, Check, X, Hash } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -28,6 +29,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 export default function RegistrationViewPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isLoading, isError } = useRegistrationConfig()
   const configureUrl = `/security/registration/configure`
@@ -39,7 +41,7 @@ export default function RegistrationViewPage({ standalone = true }: { standalone
       {isError && !isLoading && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-destructive">
-            Failed to load registration configuration.
+            {t("security.registration.loadFailed")}
           </CardContent>
         </Card>
       )}
@@ -54,7 +56,7 @@ export default function RegistrationViewPage({ standalone = true }: { standalone
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-lg font-semibold tracking-tight">Registration</h1>
+                    <h1 className="text-lg font-semibold tracking-tight">{t("security.registration.heading")}</h1>
                     <Badge
                       variant="secondary"
                       className={data.self_registration_enabled
@@ -62,53 +64,53 @@ export default function RegistrationViewPage({ standalone = true }: { standalone
                         : "gap-1"
                       }
                     >
-                      {data.self_registration_enabled ? "Open" : "Invite only"}
+                      {data.self_registration_enabled ? t("security.registration.status.open") : t("security.registration.status.inviteOnly")}
                     </Badge>
                   </div>
                 </div>
               </div>
               <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => navigate(configureUrl)}>
                 <Settings className="size-4" />
-                Configure
+                {t("security.common.configure")}
               </Button>
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Registration Settings</SectionLabel>
+            <SectionLabel>{t("security.registration.sections.settings")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={data.self_registration_enabled ? Check : X} label="Self Registration" value={data.self_registration_enabled ? "Enabled" : "Disabled"} />
-              <Attr icon={X} label="CAPTCHA" value="Coming soon" />
-              <Attr icon={Hash} label="Rate Limit" value={`${data.registration_rate_limit_per_ip_per_hour} per IP per hour`} />
+              <Attr icon={data.self_registration_enabled ? Check : X} label={t("security.registration.attrs.selfRegistration")} value={data.self_registration_enabled ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={X} label={t("security.registration.attrs.captcha")} value={t("security.registration.values.comingSoon")} />
+              <Attr icon={Hash} label={t("security.registration.attrs.rateLimit")} value={t("security.registration.values.rateLimit", { count: data.registration_rate_limit_per_ip_per_hour })} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Domain Rules</SectionLabel>
+            <SectionLabel>{t("security.registration.sections.domains")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-              <Attr icon={Globe} label="Allowed Domains" value={
+              <Attr icon={Globe} label={t("security.registration.attrs.allowedDomains")} value={
                 (data.allowed_email_domains ?? []).length > 0
                   ? <div className="flex flex-wrap gap-1">{data.allowed_email_domains.map((d) => <Badge key={d} variant="secondary" className="font-mono text-xs">{d}</Badge>)}</div>
-                  : "All domains allowed"
+                  : t("security.registration.values.allDomainsAllowed")
               } />
-              <Attr icon={Shield} label="Blocked Domains" value={
+              <Attr icon={Shield} label={t("security.registration.attrs.blockedDomains")} value={
                 (data.blocked_email_domains ?? []).length > 0
                   ? <div className="flex flex-wrap gap-1">{data.blocked_email_domains.map((d) => <Badge key={d} variant="destructive" className="font-mono text-xs">{d}</Badge>)}</div>
-                  : "None"
+                  : t("security.registration.values.none")
               } />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Verification</SectionLabel>
+            <SectionLabel>{t("security.registration.sections.verification")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={data.require_email_verification ? Check : X} label="Email Verification" value={data.require_email_verification ? "Required" : "Not required"} />
-              <Attr icon={data.require_phone_verification ? Check : X} label="Phone Verification" value={data.require_phone_verification ? "Required" : "Not required"} />
-              <Attr icon={data.auto_confirm_enabled ? Check : X} label="Auto-Confirm" value={data.auto_confirm_enabled ? "Enabled" : "Disabled"} />
-              <Attr icon={Clock} label="Verification Token TTL" value={`${data.verification_token_ttl_hours} hours`} />
+              <Attr icon={data.require_email_verification ? Check : X} label={t("security.registration.attrs.emailVerification")} value={data.require_email_verification ? t("security.registration.values.required") : t("security.registration.values.notRequired")} />
+              <Attr icon={data.require_phone_verification ? Check : X} label={t("security.registration.attrs.phoneVerification")} value={data.require_phone_verification ? t("security.registration.values.required") : t("security.registration.values.notRequired")} />
+              <Attr icon={data.auto_confirm_enabled ? Check : X} label={t("security.registration.attrs.autoConfirm")} value={data.auto_confirm_enabled ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={Clock} label={t("security.registration.attrs.verificationTtl")} value={t("security.common.units.hours", { count: data.verification_token_ttl_hours })} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Account Deletion</SectionLabel>
+            <SectionLabel>{t("security.registration.sections.deletion")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={Clock} label="Deletion Grace Period" value={data.account_deletion_grace_days === 0 ? 'Immediate' : `${data.account_deletion_grace_days} days`} />
+              <Attr icon={Clock} label={t("security.registration.attrs.deletionGrace")} value={data.account_deletion_grace_days === 0 ? t("security.registration.values.immediate") : t("security.common.units.days", { count: data.account_deletion_grace_days })} />
             </div>
           </CardContent>
         </Card>
@@ -122,8 +124,8 @@ export default function RegistrationViewPage({ standalone = true }: { standalone
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Registration Settings"
-          description="Self-service registration policy, domain control, and required contact information."
+          title={t("security.registration.title")}
+          description={t("security.registration.description")}
         />
         {content}
       </div>

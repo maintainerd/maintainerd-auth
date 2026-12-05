@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Key, Plus, Edit, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { InformationCard } from "@/components/card"
@@ -17,6 +18,7 @@ interface ApiPermissionsTabProps {
 }
 
 export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingPermission, setEditingPermission] = useState<PermissionEntity | null>(null)
@@ -39,7 +41,7 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
   const removePermission = async (permissionId: string) => {
     try {
       await deletePermissionMutation.mutateAsync(permissionId)
-      showSuccess("Permission deleted successfully")
+      showSuccess(t("apis.permissionsTab.deleted"))
     } catch (error) {
       showError(error)
     }
@@ -48,13 +50,13 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
   return (
     <>
       <InformationCard
-        title="Permissions"
-        description="Permissions assigned to this API"
+        title={t("apis.permissionsTab.title")}
+        description={t("apis.permissionsTab.description")}
         icon={Key}
         action={
           <Button size="sm" className="gap-2" onClick={() => { setEditingPermission(null); setIsDialogOpen(true) }}>
             <Plus className="h-4 w-4" />
-            Add Permission
+            {t("apis.permissionsTab.add")}
           </Button>
         }
       >
@@ -62,14 +64,14 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
           {isLoading && <ListSkeleton />}
 
           {isError && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load permissions</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("apis.permissionsTab.loadError")}</p>
           )}
 
           {data && data.rows.length === 0 && (
             <EmptyState
               icon={Key}
-              title="No permissions"
-              description="This API has no permissions yet. Add some to control what clients and roles can access."
+              title={t("apis.permissionsTab.emptyTitle")}
+              description={t("apis.permissionsTab.emptyDescription")}
             />
           )}
 
@@ -81,7 +83,7 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
                 if (!permission.is_system) {
                   actions.push({
                     key: "edit",
-                    label: "Edit Permission",
+                    label: t("apis.permissionsTab.edit"),
                     icon: Edit,
                     onSelect: () => {
                       setEditingPermission(permission)
@@ -93,15 +95,15 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
                 if (!permission.is_system) {
                   actions.push({
                     key: "remove",
-                    label: "Delete Permission",
+                    label: t("apis.permissionsTab.delete"),
                     icon: Trash2,
                     destructive: true,
                     separatorBefore: actions.length > 0,
                     onSelect: () => removePermission(permission.permission_id),
                     // Permanent deletion (not a detach) → type-to-confirm.
                     confirm: {
-                      title: "Delete Permission",
-                      description: `This will permanently delete the permission "${permission.name}" and remove it from all roles and policies.`,
+                      title: t("apis.permissionsTab.delete"),
+                      description: t("apis.permissionsTab.deleteDescription", { name: permission.name }),
                       destructive: true,
                       itemName: permission.name,
                     },

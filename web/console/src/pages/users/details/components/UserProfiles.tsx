@@ -1,8 +1,9 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { User, Calendar, Mail, Globe, Clock, Languages, Check, Plus, type LucideIcon } from "lucide-react"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { DataTablePagination, usePaginationTable } from "@/components/data-table"
@@ -18,7 +19,12 @@ interface UserProfilesProps {
   userId: string
 }
 
+// A birthdate is a calendar date, not an instant: formatted in UTC so it is
+// not shown a day early west of Greenwich.
+const formatBirthdate = (value: string) => formatDateTime(value, "date", { timeZone: "UTC" })
+
 export function UserProfiles({ userId }: UserProfilesProps) {
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -67,7 +73,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
         userId,
         profileId: selectedProfile.profile_id,
       })
-      showSuccess("Profile set as default successfully")
+      showSuccess(t("users.profiles.setDefaultDone"))
       setIsSetDefaultOpen(false)
     } catch (error) {
       showError(error)
@@ -82,7 +88,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
         userId,
         profileId: selectedProfile.profile_id,
       })
-      showSuccess("Profile deleted successfully")
+      showSuccess(t("users.profiles.deleted"))
       setIsDeleteOpen(false)
     } catch (error) {
       showError(error)
@@ -95,26 +101,26 @@ export function UserProfiles({ userId }: UserProfilesProps) {
     pageCount: data?.total_pages ?? 0,
   })
 
-  const formatDate = (dateString: string) => safeFormat(dateString, 'MMM dd, yyyy')
+  const formatDate = (dateString: string) => formatDateTime(dateString, "date")
 
   // Name fields are optional on the backend, so compose without interpolating
   // "undefined". Prefer the display name; fall back to the composed legal name.
   const legalName = (p: UserProfile) =>
     [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(" ").trim()
-  const profileName = (p: UserProfile) => p.display_name?.trim() || legalName(p) || "Unnamed profile"
+  const profileName = (p: UserProfile) => p.display_name?.trim() || legalName(p) || t("users.profiles.unnamed")
   const initials = (name: string) =>
     name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")
 
   return (
     <>
       <InformationCard
-        title="User Profiles"
-        description="User profile information including personal details and preferences"
+        title={t("users.profiles.title")}
+        description={t("users.profiles.description")}
         icon={User}
         action={
           <Button onClick={handleCreateProfile} size="sm" className="gap-2">
             <Plus className="h-4 w-4" />
-            Create Profile
+            {t("users.profiles.create")}
           </Button>
         }
       >
@@ -122,14 +128,14 @@ export function UserProfiles({ userId }: UserProfilesProps) {
         {isLoading && <ListSkeleton />}
 
           {isError && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load profiles</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("users.profiles.loadFailed")}</p>
           )}
 
           {data && data.rows.length === 0 && (
             <EmptyState
               icon={User}
-              title="No profiles"
-              description="This user has no profiles yet. Create one to capture personal details and preferences."
+              title={t("users.profiles.emptyTitle")}
+              description={t("users.profiles.emptyDescription")}
             />
           )}
 
@@ -145,7 +151,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
 
                 const attributes: { icon: LucideIcon; value: string }[] = []
                 if (profile.email) attributes.push({ icon: Mail, value: profile.email })
-                if (profile.birthdate) attributes.push({ icon: Calendar, value: formatDate(profile.birthdate) })
+                if (profile.birthdate) attributes.push({ icon: Calendar, value: formatBirthdate(profile.birthdate) })
                 if (profile.timezone) attributes.push({ icon: Clock, value: profile.timezone })
                 if (profile.language) attributes.push({ icon: Languages, value: profile.language })
 
@@ -179,12 +185,12 @@ export function UserProfiles({ userId }: UserProfilesProps) {
                             {profile.is_default && (
                               <Badge variant="secondary" className="gap-1 font-normal">
                                 <Check className="size-3" />
-                                Default
+                                {t("common.labels.default")}
                               </Badge>
                             )}
                           </div>
                           {subParts.length > 0 && (
-                            <p className="text-sm text-muted-foreground">{subParts.join(" · ")}</p>
+                            <p className="text-sm text-muted-foreground">{subParts.join(t("users.profiles.detailSeparator"))}</p>
                           )}
                         </div>
                       </div>
@@ -224,11 +230,11 @@ export function UserProfiles({ userId }: UserProfilesProps) {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="size-3" />
-                        Created {formatDate(profile.created_at)}
+                        {t("users.profiles.created", { date: formatDate(profile.created_at) })}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Globe className="size-3" />
-                        Updated {formatDate(profile.updated_at)}
+                        {t("users.profiles.updated", { date: formatDate(profile.updated_at) })}
                       </span>
                     </div>
                   </div>
@@ -257,9 +263,9 @@ export function UserProfiles({ userId }: UserProfilesProps) {
       open={isSetDefaultOpen}
       onOpenChange={setIsSetDefaultOpen}
       onConfirm={handleConfirmSetAsDefault}
-      title="Set Profile as Default"
-      description={`Are you sure you want to set "${selectedProfile ? profileName(selectedProfile) : ""}" as the default profile?`}
-      confirmText="Set as Default"
+      title={t("users.profiles.setDefaultTitle")}
+      description={t("users.profiles.setDefaultDescription", { name: selectedProfile ? profileName(selectedProfile) : "" })}
+      confirmText={t("users.profiles.setDefaultConfirm")}
       isLoading={setAsDefaultMutation.isPending}
     />
 
@@ -267,8 +273,8 @@ export function UserProfiles({ userId }: UserProfilesProps) {
       open={isDeleteOpen}
       onOpenChange={setIsDeleteOpen}
       onConfirm={handleConfirmDelete}
-      title="Delete Profile"
-      description="This permanently deletes this profile. This action cannot be undone."
+      title={t("users.profiles.deleteTitle")}
+      description={t("users.profiles.deleteDescription")}
       itemName={selectedProfile ? profileName(selectedProfile) : ""}
       isDeleting={deleteProfileMutation.isPending}
     />

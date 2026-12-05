@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useTenant } from '@/hooks/useTenant'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { startConsoleOAuthLogin, tryConsoleSilentOAuthLogin } from '@/services/api/oauth'
@@ -6,6 +7,7 @@ import { startConsoleOAuthLogin, tryConsoleSilentOAuthLogin } from '@/services/a
 export function ConsoleOAuthRedirect({ returnTo }: { returnTo: string }) {
   const { currentTenant, consoleClient, identityUrl } = useTenant()
   const startedRef = useRef(false)
+  const { t } = useTranslation()
 
   const clientId = consoleClient?.client_id
 
@@ -38,5 +40,5 @@ export function ConsoleOAuthRedirect({ returnTo }: { returnTo: string }) {
       })
   }, [currentTenant?.name, clientId, identityUrl, returnTo])
 
-  return <AppLoadingScreen message="Redirecting to sign-in" />
+  return <AppLoadingScreen message={t('components.oauthRedirect.redirecting')} />
 }

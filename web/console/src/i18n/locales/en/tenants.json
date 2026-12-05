@@ -1,0 +1,180 @@
+{
+  "page": {
+    "title": "Tenants",
+    "description": "Manage your tenant organizations, their status, and authentication settings."
+  },
+  "listing": {
+    "statusFilter": "Status",
+    "searchPlaceholder": "Search tenants by name or display name…",
+    "create": "New Tenant",
+    "emptyTitle": "No tenants yet",
+    "emptyDescription": "Add your first tenant to start managing organizations, users, and authentication."
+  },
+  "columns": {
+    "tenant": "Tenant",
+    "status": "Status",
+    "created": "Created"
+  },
+  "actions": {
+    "view": "View Details",
+    "edit": "Edit Tenant",
+    "delete": "Delete Tenant",
+    "deleteDescription": "This will permanently delete this tenant, including all users, roles, and configuration.",
+    "deleted": "Tenant deleted successfully",
+    "statusUpdated": "Tenant status updated to {status}",
+    "activate": "Activate Tenant",
+    "deactivate": "Deactivate Tenant",
+    "suspend": "Suspend Tenant",
+    "activateDescription": "Are you sure you want to activate this tenant? Users will be able to sign in.",
+    "deactivateDescription": "Are you sure you want to deactivate this tenant? Users will no longer be able to sign in.",
+    "suspendDescription": "Are you sure you want to suspend this tenant? All active sessions will be terminated.",
+    "reactivateSuspendedDescription": "Are you sure you want to reactivate this suspended tenant?",
+    "activatePendingDescription": "Are you sure you want to activate this pending tenant? Users will be able to sign in before an owner is assigned.",
+    "suspendPendingDescription": "Are you sure you want to suspend this pending tenant? It will stay unavailable until it is reactivated."
+  },
+  "details": {
+    "back": "Back to Tenants",
+    "notFoundTitle": "Tenant not found",
+    "notFoundDescription": "The tenant you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "members": "Members"
+    }
+  },
+  "header": {
+    "tenantId": "Tenant ID",
+    "name": "Name",
+    "description": "Description",
+    "created": "Created",
+    "lastUpdated": "Last updated",
+    "backToDetails": "Back to Tenant Details",
+    "edit": "Edit",
+    "deleteDescription": "This action cannot be undone. This will permanently delete the tenant and all associated users, roles, and configuration."
+  },
+  "urls": {
+    "title": "Access URLs",
+    "description": "Where this tenant's administrators and users sign in.",
+    "consoleUrl": "Console URL",
+    "openConsole": "Open console",
+    "loginUrl": "Login URL"
+  },
+  "members": {
+    "roleLabel": "Role",
+    "roleHint": "Admins can add and remove members. Ownership moves only through Transfer Ownership.",
+    "roles": {
+      "member": "Member",
+      "admin": "Admin",
+      "owner": "Owner"
+    },
+    "item": {
+      "transferOwnership": "Transfer Ownership",
+      "updateRole": "Update Role",
+      "remove": "Remove Member",
+      "active": "Active",
+      "added": "Added: {date}"
+    },
+    "changeRole": {
+      "title": "Change role",
+      "save": "Save role",
+      "success": "Role updated"
+    },
+    "invite": {
+      "title": "Invite member",
+      "description": "They join this tenant when they accept the emailed invitation.",
+      "email": "Email",
+      "send": "Send invitation",
+      "success": "Invitation sent to {email}"
+    },
+    "add": {
+      "title": "Add Member to Tenant",
+      "description": "Select a user and assign them a role for this tenant. Members are drawn from the system tenant's shared user pool.",
+      "roleLabel": "Member Role",
+      "roleHint": "Admins can add and remove members. Owners also rename the tenant, change roles and transfer ownership; a tenant has one owner.",
+      "selectUser": "Select User",
+      "searchPlaceholder": "Search users by name or email…",
+      "loadingUsers": "Loading users…",
+      "allAdded": "All active users have already been added as members",
+      "noResults": "No users found matching your search",
+      "oneSelected": "1 user selected",
+      "submit": "Add Member",
+      "selectUserError": "Please select a user",
+      "success": "Member added successfully"
+    },
+    "settings": {
+      "title": "Tenant Members",
+      "description": "Manage users who have access to this tenant",
+      "searchPlaceholder": "Search members…",
+      "invite": "Invite",
+      "loadErrorTitle": "Failed to load members",
+      "loadErrorDescription": "Refresh the page or try again in a moment.",
+      "noResultsTitle": "No members found",
+      "noResultsDescription": "No members match your search.",
+      "emptyTitle": "No members yet",
+      "emptyDescription": "Add members to give users access to this tenant.",
+      "removed": "Member removed successfully",
+      "removeNamed": "Are you sure you want to remove \"{name}\" from this tenant?",
+      "removeUnnamed": "Are you sure you want to remove this member from the tenant?",
+      "removeConfirmation": "Their account in this tenant is deactivated and every session it holds is signed out. Add them again to restore access."
+    },
+    "transfer": {
+      "description": "Transfer ownership of this tenant to another member. The current owner will be demoted to a regular member.",
+      "warningTitle": "This action cannot be easily undone",
+      "warningDescription": "<strong>{name}</strong> will lose owner privileges and become a regular member. The new owner will receive full administrative access including the super-admin role.",
+      "selectNewOwner": "Select New Owner",
+      "searchPlaceholder": "Search members by name or email…",
+      "noEligible": "No other active members. Add an active member to the tenant before transferring ownership.",
+      "noResults": "No members found matching your search",
+      "reason": "Reason",
+      "reasonPlaceholder": "Why root IT is reassigning this tenant's owner",
+      "selectedSummary": "Ownership will be transferred to <strong>{name}</strong>",
+      "transferring": "Transferring…",
+      "selectMemberError": "Please select a member to transfer ownership to",
+      "success": "Ownership transferred successfully"
+    }
+  },
+  "form": {
+    "createTitle": "Create Tenant",
+    "editTitle": "Edit {name}",
+    "tenantFallback": "Tenant",
+    "editTenant": "Edit Tenant",
+    "update": "Update Tenant",
+    "createDescription": "Create a new tenant organization to manage users, roles, and authentication",
+    "editDescription": "Update tenant organization settings and configuration",
+    "controlledWarning": "This instance is managed by a control plane. Tenants are created, renamed, suspended and deleted there.",
+    "systemWarning": "This is a system tenant. Some settings may be restricted to prevent system instability.",
+    "created": "Tenant created successfully",
+    "updated": "Tenant updated successfully",
+    "renamed": "Tenant renamed. Its console is now at {url}",
+    "basicInfo": {
+      "title": "Basic Information",
+      "description": "The tenant name, identifier, and description."
+    },
+    "fields": {
+      "name": "Tenant Name",
+      "namePlaceholder": "e.g., acme-corp",
+      "nameSystemHint": "The root tenant's name is fixed: the platform identifies it by this name.",
+      "nameControlledHint": "The control plane owns this tenant's name.",
+      "nameHint": "Unique identifier (lowercase letters, numbers, and hyphens only)",
+      "displayName": "Display Name",
+      "displayNamePlaceholder": "e.g., Acme Corporation",
+      "displayNameHint": "Human-readable name shown in the interface",
+      "descriptionPlaceholder": "Enter tenant description",
+      "statusPlaceholder": "Select status"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "pending": "Pending",
+      "suspended": "Suspended"
+    },
+    "errors": {
+      "nameReserved": "This tenant name is reserved by the platform. Choose a different name.",
+      "nameTaken": "This tenant name is already taken. Choose a different name."
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    }
+  }
+}

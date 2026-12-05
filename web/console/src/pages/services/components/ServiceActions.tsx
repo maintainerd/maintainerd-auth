@@ -4,6 +4,7 @@ import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteService, useUpdateServiceStatus } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
 import type { Service, ServiceStatus } from "@/services/api/services/types"
+import { useTranslation } from "react-i18next"
 
 interface ServiceActionsProps {
   service: Service
@@ -11,45 +12,46 @@ interface ServiceActionsProps {
 
 interface StatusAction {
   status: ServiceStatus
-  label: string
-  title: string
-  description: string
+  labelKey: `services.actions.status.${ServiceStatus}.label`
+  titleKey: `services.actions.status.${ServiceStatus}.title`
+  descriptionKey: `services.actions.status.${ServiceStatus}.description`
   icon: LucideIcon
 }
 
 const STATUS_ACTIONS: Record<ServiceStatus, StatusAction> = {
   active: {
     status: "active",
-    label: "Activate Service",
-    title: "Activate Service",
-    description: "Are you sure you want to activate this service? Its APIs and policies will be available for use.",
+    labelKey: "services.actions.status.active.label",
+    titleKey: "services.actions.status.active.title",
+    descriptionKey: "services.actions.status.active.description",
     icon: Play,
   },
   maintenance: {
     status: "maintenance",
-    label: "Set Maintenance",
-    title: "Set Maintenance Mode",
-    description: "Are you sure you want to put this service into maintenance mode?",
+    labelKey: "services.actions.status.maintenance.label",
+    titleKey: "services.actions.status.maintenance.title",
+    descriptionKey: "services.actions.status.maintenance.description",
     icon: Pause,
   },
   deprecated: {
     status: "deprecated",
-    label: "Deprecate Service",
-    title: "Deprecate Service",
-    description: "Are you sure you want to mark this service as deprecated?",
+    labelKey: "services.actions.status.deprecated.label",
+    titleKey: "services.actions.status.deprecated.title",
+    descriptionKey: "services.actions.status.deprecated.description",
     icon: Archive,
   },
   inactive: {
     status: "inactive",
-    label: "Deactivate Service",
-    title: "Deactivate Service",
-    description: "Are you sure you want to deactivate this service? Its APIs and policies will no longer be available.",
+    labelKey: "services.actions.status.inactive.label",
+    titleKey: "services.actions.status.inactive.title",
+    descriptionKey: "services.actions.status.inactive.description",
     icon: XCircle,
   },
 }
 
 export function ServiceActions({ service }: ServiceActionsProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const deleteServiceMutation = useDeleteService()
   const updateStatusMutation = useUpdateServiceStatus()
@@ -60,7 +62,7 @@ export function ServiceActions({ service }: ServiceActionsProps) {
         serviceId: service.service_id,
         data: { status },
       })
-      showSuccess(`Service status updated to ${status}`)
+      showSuccess(t("services.actions.statusUpdated", { status }))
     } catch (error) {
       showError(error)
     }
@@ -74,23 +76,23 @@ export function ServiceActions({ service }: ServiceActionsProps) {
         .filter((action) => action.status !== service.status)
         .map((action) => ({
           key: `status-${action.status}`,
-          label: action.label,
+          label: t(action.labelKey),
           icon: action.icon,
           // Everything except Activate takes the service (partly) out of use →
           // destructive (red confirm). Activate is restorative → default.
           destructive: action.status !== "active",
           onSelect: () => changeStatus(action.status),
           confirm: {
-            title: action.title,
-            description: action.description,
-            confirmText: action.label,
+            title: t(action.titleKey),
+            description: t(action.descriptionKey),
+            confirmText: t(action.labelKey),
           },
         }) satisfies RowActionItem)
 
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("services.actions.view"),
       icon: Eye,
       onSelect: () => navigate(`/services/${service.service_id}`),
     },
@@ -98,7 +100,7 @@ export function ServiceActions({ service }: ServiceActionsProps) {
       ? [
           {
             key: "edit",
-            label: "Edit Service",
+            label: t("services.actions.edit"),
             icon: Edit,
             onSelect: () => navigate(`/services/${service.service_id}/edit`),
           } satisfies RowActionItem,
@@ -109,22 +111,21 @@ export function ServiceActions({ service }: ServiceActionsProps) {
       ? [
           {
             key: "delete",
-            label: "Delete Service",
+            label: t("services.actions.delete"),
             icon: Trash2,
             destructive: true,
             separatorBefore: true,
             onSelect: async () => {
               try {
                 await deleteServiceMutation.mutateAsync(service.service_id)
-                showSuccess("Service deleted successfully")
+                showSuccess(t("services.actions.deleted"))
               } catch (error) {
                 showError(error)
               }
             },
             confirm: {
-              title: "Delete Service",
-              description:
-                "This will permanently delete this service and remove all associated APIs, policies, and relationships.",
+              title: t("services.actions.delete"),
+              description: t("services.actions.deleteDescription"),
               destructive: true,
               itemName: service.name,
             },

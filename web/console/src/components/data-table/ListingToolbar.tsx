@@ -2,6 +2,7 @@ import * as React from "react"
 import type { ReactNode } from "react"
 import type { Table } from "@tanstack/react-table"
 import { Filter, Plus } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -41,9 +42,10 @@ export function ListingToolbar<TRow>({
   filters,
   onFiltersChange,
   onCreate,
-  createLabel = "New",
+  createLabel,
   extraActions,
 }: ListingToolbarProps<TRow>) {
+  const { t } = useTranslation()
   const [isFilterOpen, setIsFilterOpen] = React.useState(false)
   const { searchInput, handleSearchChange, handleKeyDown } = useDebouncedSearch({
     initialValue: search,
@@ -86,7 +88,7 @@ export function ListingToolbar<TRow>({
             <PopoverTrigger asChild>
               <Button data-md-filter-button variant="outline" className="relative bg-background">
                 <Filter className="mr-2 h-4 w-4" />
-                <span className="hidden sm:inline">Filters</span>
+                <span className="hidden sm:inline">{t("components.dataTable.filters")}</span>
                 {activeFilterCount > 0 && (
                   <Badge variant="destructive" className="ml-2 h-5 w-5 rounded-full p-0 text-xs">
                     {activeFilterCount}
@@ -97,10 +99,10 @@ export function ListingToolbar<TRow>({
             <PopoverContent className="w-80" align="start">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-medium">Filters</h4>
+                  <h4 className="font-medium">{t("components.dataTable.filters")}</h4>
                   {activeFilterCount > 0 && (
                     <Button variant="ghost" size="sm" onClick={clearAll}>
-                      Clear All
+                      {t("components.dataTable.clearAllFilters")}
                     </Button>
                   )}
                 </div>
@@ -136,7 +138,7 @@ export function ListingToolbar<TRow>({
         {onCreate && (
           <Button onClick={onCreate}>
             <Plus className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">{createLabel}</span>
+            <span className="hidden sm:inline">{createLabel ?? t("components.dataTable.new")}</span>
           </Button>
         )}
       </div>

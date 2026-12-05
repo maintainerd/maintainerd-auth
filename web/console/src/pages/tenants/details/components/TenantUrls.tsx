@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { CopyableCode } from "@/components/inputs"
+import { useTranslation } from "react-i18next"
 
 interface TenantUrlsProps {
   consoleUrl?: string | null
@@ -16,22 +17,23 @@ interface TenantUrlsProps {
  * on that tenant's host, by design.
  */
 export function TenantUrls({ consoleUrl, identityUrl }: TenantUrlsProps) {
+  const { t } = useTranslation()
   if (!consoleUrl && !identityUrl) return null
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Access URLs</CardTitle>
-        <CardDescription>Where this tenant's administrators and users sign in.</CardDescription>
+        <CardTitle className="text-base">{t("tenants.urls.title")}</CardTitle>
+        <CardDescription>{t("tenants.urls.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {consoleUrl && (
           <div className="space-y-1">
-            <Label>Console URL</Label>
+            <Label>{t("tenants.urls.consoleUrl")}</Label>
             <div className="flex items-center gap-2">
-              <CopyableCode value={consoleUrl} label="Console URL" variant="block" className="flex-1" />
+              <CopyableCode value={consoleUrl} label={t("tenants.urls.consoleUrl")} variant="block" className="flex-1" />
               <Button asChild variant="outline" size="sm">
                 <a href={consoleUrl} target="_blank" rel="noopener noreferrer">
-                  Open console
+                  {t("tenants.urls.openConsole")}
                   <ExternalLink className="ml-2 size-3.5" />
                 </a>
               </Button>
@@ -40,8 +42,8 @@ export function TenantUrls({ consoleUrl, identityUrl }: TenantUrlsProps) {
         )}
         {identityUrl && (
           <div className="space-y-1">
-            <Label>Login URL</Label>
-            <CopyableCode value={identityUrl} label="Login URL" variant="block" />
+            <Label>{t("tenants.urls.loginUrl")}</Label>
+            <CopyableCode value={identityUrl} label={t("tenants.urls.loginUrl")} variant="block" />
           </div>
         )}
       </CardContent>

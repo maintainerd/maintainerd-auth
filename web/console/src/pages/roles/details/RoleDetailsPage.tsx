@@ -1,4 +1,5 @@
 import { useParams, useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { FileText, Shield, Users } from "lucide-react"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
@@ -7,12 +8,13 @@ import { useRole } from "@/hooks/useRoles"
 import { RoleHeader, RolePermissionsTab, RolePoliciesTab, RoleUsers } from "./components"
 
 const TABS = [
-  { value: "permissions", label: "Permissions", icon: Shield },
-  { value: "users", label: "Users", icon: Users },
-  { value: "policies", label: "Policies", icon: FileText },
+  { value: "permissions", labelKey: "roles.details.tabs.permissions", icon: Shield },
+  { value: "users", labelKey: "roles.details.tabs.users", icon: Users },
+  { value: "policies", labelKey: "roles.details.tabs.policies", icon: FileText },
 ] as const
 
 export default function RoleDetailsPage() {
+  const { t } = useTranslation()
   const { roleId } = useParams<{ roleId: string }>()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -24,22 +26,22 @@ export default function RoleDetailsPage() {
 
   return (
     <DetailLayout
-      backLabel="Back to Roles"
+      backLabel={t("roles.details.backLabel")}
       onBack={() => navigate(`/roles`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !role}
-      notFoundTitle="Role not found"
-      notFoundDescription="The role you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("roles.details.notFoundTitle")}
+      notFoundDescription={t("roles.details.notFoundDescription")}
     >
       <RoleHeader role={role!} roleId={roleId!} />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

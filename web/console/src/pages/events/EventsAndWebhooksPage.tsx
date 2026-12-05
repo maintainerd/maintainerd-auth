@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Webhook, Radio, Info } from "lucide-react"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
@@ -14,14 +15,15 @@ import EventTypesPage from "../event-types"
 // endpoints and event routes have separate permissions; event types are
 // readable with either.
 const TABS = [
-  { value: "webhooks", label: "Webhooks", icon: Webhook, any: ["webhook-endpoint:read"] },
-  { value: "routes", label: "Event Routes", icon: Radio, any: ["event-route:read"] },
-  { value: "types", label: "Event Types", icon: Info, any: ["webhook-endpoint:read", "event-route:read"] },
+  { value: "webhooks", labelKey: "events.page.tabs.webhooks", icon: Webhook, any: ["webhook-endpoint:read"] },
+  { value: "routes", labelKey: "events.page.tabs.routes", icon: Radio, any: ["event-route:read"] },
+  { value: "types", labelKey: "events.page.tabs.types", icon: Info, any: ["webhook-endpoint:read", "event-route:read"] },
 ] as const
 
 type EventsTab = typeof TABS[number]["value"]
 
 export default function EventsAndWebhooksPage() {
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { permissions } = useAccessContext()
   const tabs = TABS.filter((tab) => hasAnyPermission(permissions, tab.any))
@@ -37,16 +39,16 @@ export default function EventsAndWebhooksPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <PageHeader
-        title="Events &amp; Webhooks"
-        description="Manage webhook endpoints, event routing to message brokers, and the event type catalog."
+        title={t("events.page.title")}
+        description={t("events.page.description")}
       />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {tabs.map(({ value, label, icon: Icon }) => (
+          {tabs.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

@@ -1,3 +1,4 @@
+import i18n from "@/i18n"
 import type { BrandingLayout } from "@/services/api/branding/types"
 
 export const AUTH_UI_TEMPLATE_IDS = [
@@ -10,21 +11,21 @@ export const AUTH_UI_TEMPLATE_IDS = [
 export type AuthUiTemplateId = typeof AUTH_UI_TEMPLATE_IDS[number]
 
 export const LOGIN_FORM_LOGO_PLACEMENTS = [
-  { value: "inside-form", label: "Inside form" },
-  { value: "above-form", label: "Above form" },
+  { value: "inside-form", get label() { return i18n.t("branding.templateCatalog.logoPlacements.insideForm") } },
+  { value: "above-form", get label() { return i18n.t("branding.templateCatalog.logoPlacements.aboveForm") } },
 ] as const
 
 export type LoginFormLogoPlacement = typeof LOGIN_FORM_LOGO_PLACEMENTS[number]["value"]
 
 export const SPLIT_SHOWCASE_VISUAL_STYLES = [
-  { value: "default", label: "Default" },
-  { value: "identity-mesh", label: "Identity mesh" },
-  { value: "access-grid", label: "Access grid" },
-  { value: "security-radar", label: "Security radar" },
-  { value: "trust-circuit", label: "Trust circuit" },
-  { value: "audit-trail", label: "Audit trail" },
-  { value: "session-orbit", label: "Session orbit" },
-  { value: "image", label: "Image URL" },
+  { value: "default", get label() { return i18n.t("branding.templateCatalog.visualStyles.default") } },
+  { value: "identity-mesh", get label() { return i18n.t("branding.templateCatalog.visualStyles.identityMesh") } },
+  { value: "access-grid", get label() { return i18n.t("branding.templateCatalog.visualStyles.accessGrid") } },
+  { value: "security-radar", get label() { return i18n.t("branding.templateCatalog.visualStyles.securityRadar") } },
+  { value: "trust-circuit", get label() { return i18n.t("branding.templateCatalog.visualStyles.trustCircuit") } },
+  { value: "audit-trail", get label() { return i18n.t("branding.templateCatalog.visualStyles.auditTrail") } },
+  { value: "session-orbit", get label() { return i18n.t("branding.templateCatalog.visualStyles.sessionOrbit") } },
+  { value: "image", get label() { return i18n.t("branding.templateCatalog.visualStyles.image") } },
 ] as const
 
 export type SplitShowcaseVisualStyle = typeof SPLIT_SHOWCASE_VISUAL_STYLES[number]["value"]
@@ -51,57 +52,58 @@ export const DEFAULT_AUTH_UI_TEMPLATE_PRESENTATION: AuthUiTemplatePresentation =
 
 export interface AuthUiTemplate {
   id: AuthUiTemplateId
-  label: string
-  summary: string
+  readonly label: string
+  readonly summary: string
   layout: BrandingLayout
   previewVariant: AuthUiTemplateId
-  bestFor: string
-  flowTreatment: string
-  features: string[]
+  readonly bestFor: string
+  readonly flowTreatment: string
+  readonly features: string[]
 }
 
 export const DEFAULT_AUTH_UI_TEMPLATE_ID: AuthUiTemplateId = "centered-card"
 
+// Copy is read through getters, so it follows the current language (UIX-018).
 export const AUTH_UI_TEMPLATES: AuthUiTemplate[] = [
   {
     id: "centered-card",
-    label: "Centered Card",
-    summary: "A balanced card layout with brand presence, calm spacing, and predictable auth actions.",
+    get label() { return i18n.t("branding.templateCatalog.templates.centeredCard.label") },
+    get summary() { return i18n.t("branding.templateCatalog.templates.centeredCard.summary") },
     layout: "centered",
     previewVariant: "centered-card",
-    bestFor: "General SaaS login and registration",
-    flowTreatment: "All auth steps reuse a single centered container.",
-    features: ["Login", "Registration", "MFA", "Recovery", "Link account"],
+    get bestFor() { return i18n.t("branding.templateCatalog.templates.centeredCard.bestFor") },
+    get flowTreatment() { return i18n.t("branding.templateCatalog.templates.centeredCard.flowTreatment") },
+    get features() { return (["login", "registration", "mfa", "recovery", "linkAccount"] as const).map((feature) => i18n.t(`branding.templateCatalog.features.${feature}`)) },
   },
   {
     id: "split-showcase",
-    label: "Split Showcase",
-    summary: "A polished two-column experience with a visual brand panel beside the auth form.",
+    get label() { return i18n.t("branding.templateCatalog.templates.splitShowcase.label") },
+    get summary() { return i18n.t("branding.templateCatalog.templates.splitShowcase.summary") },
     layout: "split",
     previewVariant: "split-showcase",
-    bestFor: "Product-led and customer-facing tenants",
-    flowTreatment: "Brand panel remains stable while each auth step swaps in the form panel.",
-    features: ["Login", "Registration", "MFA", "Invites", "Legal links"],
+    get bestFor() { return i18n.t("branding.templateCatalog.templates.splitShowcase.bestFor") },
+    get flowTreatment() { return i18n.t("branding.templateCatalog.templates.splitShowcase.flowTreatment") },
+    get features() { return (["login", "registration", "mfa", "invites", "legalLinks"] as const).map((feature) => i18n.t(`branding.templateCatalog.features.${feature}`)) },
   },
   {
     id: "stepper-flow",
-    label: "Cover Card",
-    summary: "A centered auth card with the form and visual cover enclosed in one polished surface.",
+    get label() { return i18n.t("branding.templateCatalog.templates.stepperFlow.label") },
+    get summary() { return i18n.t("branding.templateCatalog.templates.stepperFlow.summary") },
     layout: "full_page",
     previewVariant: "stepper-flow",
-    bestFor: "Enterprise IAM and tenant-branded access",
-    flowTreatment: "A single centered card keeps the active auth form beside a configurable visual cover.",
-    features: ["Login", "Registration", "MFA", "Recovery", "Invites"],
+    get bestFor() { return i18n.t("branding.templateCatalog.templates.stepperFlow.bestFor") },
+    get flowTreatment() { return i18n.t("branding.templateCatalog.templates.stepperFlow.flowTreatment") },
+    get features() { return (["login", "registration", "mfa", "recovery", "invites"] as const).map((feature) => i18n.t(`branding.templateCatalog.features.${feature}`)) },
   },
   {
     id: "editorial-cover",
-    label: "Editorial Cover",
-    summary: "A split cover layout with the visual panel on the opposite side and the logo reserved for the form.",
+    get label() { return i18n.t("branding.templateCatalog.templates.editorialCover.label") },
+    get summary() { return i18n.t("branding.templateCatalog.templates.editorialCover.summary") },
     layout: "split",
     previewVariant: "editorial-cover",
-    bestFor: "Consumer-facing auth and branded communities",
-    flowTreatment: "The visual panel uses the same configurable split artwork while the auth form owns the brand lockup.",
-    features: ["Login", "Registration", "Social login", "Invites", "Marketing consent"],
+    get bestFor() { return i18n.t("branding.templateCatalog.templates.editorialCover.bestFor") },
+    get flowTreatment() { return i18n.t("branding.templateCatalog.templates.editorialCover.flowTreatment") },
+    get features() { return (["login", "registration", "socialLogin", "invites", "marketingConsent"] as const).map((feature) => i18n.t(`branding.templateCatalog.features.${feature}`)) },
   },
 ]
 

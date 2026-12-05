@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Eye, Edit, Play, Pause, Trash2 } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import type { Policy, PolicyStatus } from "@/services/api/policies/types"
@@ -10,6 +11,7 @@ interface PolicyActionsProps {
 }
 
 export function PolicyActions({ policy }: PolicyActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deletePolicyMutation = useDeletePolicy()
@@ -18,7 +20,7 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
   const changeStatus = async (status: PolicyStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ policyId: policy.policy_id, data: { status } })
-      showSuccess(`Policy status updated to ${status}`)
+      showSuccess(t("policies.toasts.statusUpdated", { status }))
     } catch (error) {
       showError(error)
     }
@@ -32,7 +34,7 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("policies.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/policies/${policy.policy_id}`),
     },
@@ -40,7 +42,7 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
       ? [
           {
             key: "edit",
-            label: "Edit Policy",
+            label: t("policies.actions.edit"),
             icon: Edit,
             onSelect: () => navigate(`/policies/${policy.policy_id}/edit`),
           } satisfies RowActionItem,
@@ -51,28 +53,27 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
         ? [
             {
               key: "deactivate",
-              label: "Deactivate Policy",
+              label: t("policies.actions.deactivate"),
               icon: Pause,
               destructive: true,
               onSelect: () => changeStatus("inactive"),
               confirm: {
-                title: "Deactivate Policy",
-                description:
-                  "Are you sure you want to deactivate this policy? Services using it will no longer be governed by its statements.",
-                confirmText: "Deactivate",
+                title: t("policies.deactivateDialog.title"),
+                description: t("policies.deactivateDialog.description"),
+                confirmText: t("policies.deactivateDialog.confirm"),
               },
             } satisfies RowActionItem,
           ]
         : [
             {
               key: "activate",
-              label: "Activate Policy",
+              label: t("policies.actions.activate"),
               icon: Play,
               onSelect: () => changeStatus("active"),
               confirm: {
-                title: "Activate Policy",
-                description: "Are you sure you want to activate this policy?",
-                confirmText: "Activate",
+                title: t("policies.activateDialog.title"),
+                description: t("policies.activateDialog.description"),
+                confirmText: t("policies.activateDialog.confirm"),
               },
             } satisfies RowActionItem,
           ]
@@ -81,21 +82,21 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
       ? [
           {
             key: "delete",
-            label: "Delete Policy",
+            label: t("policies.actions.delete"),
             icon: Trash2,
             destructive: true,
             separatorBefore: true,
             onSelect: async () => {
               try {
                 await deletePolicyMutation.mutateAsync(policy.policy_id)
-                showSuccess("Policy deleted successfully")
+                showSuccess(t("policies.toasts.deleted"))
               } catch (error) {
                 showError(error)
               }
             },
             confirm: {
-              title: "Delete Policy",
-              description: "This action cannot be undone. This will permanently delete the policy and all associated data.",
+              title: t("policies.deleteDialog.title"),
+              description: t("policies.deleteDialog.description"),
               destructive: true,
               itemName: policy.name,
             },

@@ -9,13 +9,14 @@ import {
   Clock,
   Calendar,
 } from "lucide-react"
-import { format } from "date-fns"
 import type { LucideIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card"
 import { ListSkeleton, StatusBadge } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserMFA, useResetUserMfa, useResetUserMfaMethod } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { formatDateTime } from "@/lib/format"
 import type { UserMfaMethod } from "@/services/api/users"
 import type { UserMFAWebAuthnKey } from "@/services/api/users/types"
 
@@ -23,14 +24,7 @@ interface UserMFAProps {
   userId: string
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return "—"
-  try {
-    return format(new Date(value), "PPp")
-  } catch {
-    return "—"
-  }
-}
+const formatDate = (value?: string | null) => formatDateTime(value, "dateTime")
 
 /** A compact section heading used to group rows within the card. */
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -69,6 +63,7 @@ function MethodRow({ icon: Icon, title, description, enabled, actions }: MethodR
 }
 
 export function UserMFA({ userId }: UserMFAProps) {
+  const { t } = useTranslation()
   const { data, isLoading, isError } = useUserMFA(userId)
   const { showSuccess, showError } = useToast()
   const resetMfaMutation = useResetUserMfa()
@@ -77,7 +72,7 @@ export function UserMFA({ userId }: UserMFAProps) {
   const handleReset = async () => {
     try {
       await resetMfaMutation.mutateAsync(userId)
-      showSuccess("MFA reset successfully")
+      showSuccess(t("users.mfa.resetAllDone"))
     } catch (error) {
       showError(error)
     }
@@ -86,15 +81,14 @@ export function UserMFA({ userId }: UserMFAProps) {
   const resetAllActions: RowActionItem[] = [
     {
       key: "reset-mfa",
-      label: "Reset MFA",
+      label: t("users.mfa.resetAll"),
       icon: ShieldOff,
       destructive: true,
       onSelect: handleReset,
       confirm: {
-        title: "Reset MFA",
-        description:
-          "This removes all multi-factor authentication methods for this user. They will be prompted to set up MFA again on their next sign-in.",
-        confirmText: "Reset MFA",
+        title: t("users.mfa.resetAll"),
+        description: t("users.mfa.resetAllDescription"),
+        confirmText: t("users.mfa.resetAll"),
       },
     },
   ]
@@ -104,7 +98,7 @@ export function UserMFA({ userId }: UserMFAProps) {
   const resetMethod = async (method: UserMfaMethod, label: string) => {
     try {
       await resetMethodMutation.mutateAsync({ userId, method })
-      showSuccess(`${label} reset for this user`)
+      showSuccess(t("users.mfa.resetMethodDone", { method: label }))
     } catch (error) {
       showError(error)
     }
@@ -113,14 +107,14 @@ export function UserMFA({ userId }: UserMFAProps) {
   const resetAction = (method: UserMfaMethod, label: string): RowActionItem[] => [
     {
       key: "reset",
-      label: `Reset ${label}`,
+      label: t("users.mfa.resetMethod", { method: label }),
       icon: ShieldOff,
       destructive: true,
       onSelect: () => resetMethod(method, label),
       confirm: {
-        title: `Reset ${label}`,
-        description: `This removes ${label} for this user. They will need to set it up again on their next sign-in. Continue?`,
-        confirmText: "Reset",
+        title: t("users.mfa.resetMethod", { method: label }),
+        description: t("users.mfa.resetMethodDescription", { method: label }),
+        confirmText: t("users.mfa.resetMethodConfirm"),
       },
     },
   ]
@@ -131,8 +125,8 @@ export function UserMFA({ userId }: UserMFAProps) {
 
   return (
     <InformationCard
-      title="Multi-Factor Authentication"
-      description="Authentication methods protecting this user's account. Reset to clear every method at once."
+      title={t("users.mfa.title")}
+      description={t("users.mfa.description")}
       icon={ShieldCheck}
       action={hasAnyMfa ? <RowActions items={resetAllActions} variant="header" /> : undefined}
     >
@@ -140,7 +134,7 @@ export function UserMFA({ userId }: UserMFAProps) {
 
       {isError && (
         <p className="py-8 text-center text-sm text-destructive">
-          Failed to load MFA configuration
+          {t("users.mfa.loadFailed")}
         </p>
       )}
 
@@ -148,46 +142,46 @@ export function UserMFA({ userId }: UserMFAProps) {
         <div className="space-y-6">
           {/* Methods */}
           <section className="space-y-3">
-            <SectionLabel>Authentication methods</SectionLabel>
+            <SectionLabel>{t("users.mfa.methodsHeading")}</SectionLabel>
             <div className="space-y-3">
               <MethodRow
                 icon={Smartphone}
-                title="TOTP"
-                description="Authenticator app — Google Authenticator, Authy, 1Password"
+                title={t("users.mfa.methods.totp")}
+                description={t("users.mfa.methods.totpDescription")}
                 enabled={data.is_totp_enabled}
-                actions={resetAction("totp", "TOTP")}
+                actions={resetAction("totp", t("users.mfa.methods.totp"))}
               />
               <MethodRow
                 icon={MessageSquare}
-                title="SMS"
-                description="One-time codes texted to a verified phone number"
+                title={t("users.mfa.methods.sms")}
+                description={t("users.mfa.methods.smsDescription")}
                 enabled={data.is_sms_enabled}
-                actions={resetAction("sms", "SMS")}
+                actions={resetAction("sms", t("users.mfa.methods.sms"))}
               />
               <MethodRow
                 icon={Mail}
-                title="Email OTP"
-                description="One-time codes sent to a verified email address"
+                title={t("users.mfa.methods.emailOtp")}
+                description={t("users.mfa.methods.emailOtpDescription")}
                 enabled={data.is_email_otp_enabled}
-                actions={resetAction("email_otp", "Email OTP")}
+                actions={resetAction("email_otp", t("users.mfa.methods.emailOtp"))}
               />
               <MethodRow
                 icon={Key}
-                title="Passkeys"
-                description="Biometrics or security keys — Face ID, Touch ID, YubiKey"
+                title={t("users.mfa.methods.passkeys")}
+                description={t("users.mfa.methods.passkeysDescription")}
                 enabled={data.is_webauthn_enabled}
-                actions={resetAction("webauthn", "Passkeys")}
+                actions={resetAction("webauthn", t("users.mfa.methods.passkeys"))}
               />
               <MethodRow
                 icon={RefreshCw}
-                title="Backup Codes"
+                title={t("users.mfa.methods.backupCodes")}
                 description={
                   data.backup_codes_count > 0
-                    ? `${data.backup_codes_count} unused recovery codes remaining`
-                    : "Single-use recovery codes for account access"
+                    ? t("users.mfa.methods.backupCodesRemaining", { count: data.backup_codes_count })
+                    : t("users.mfa.methods.backupCodesDescription")
                 }
                 enabled={data.backup_codes_count > 0}
-                actions={resetAction("backup_code", "Backup Codes")}
+                actions={resetAction("backup_code", t("users.mfa.methods.backupCodes"))}
               />
             </div>
           </section>
@@ -196,7 +190,7 @@ export function UserMFA({ userId }: UserMFAProps) {
           {passkeys.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center gap-2">
-                <SectionLabel>Registered Passkeys</SectionLabel>
+                <SectionLabel>{t("users.mfa.registeredPasskeys")}</SectionLabel>
                 <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground">
                   {passkeys.length}
                 </span>
@@ -219,11 +213,11 @@ export function UserMFA({ userId }: UserMFAProps) {
                         )}
                         <span className="inline-flex items-center gap-1">
                           <Clock className="size-3" />
-                          Last used {formatDate(key.last_used_at)}
+                          {t("users.mfa.lastUsed", { date: formatDate(key.last_used_at) })}
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="size-3" />
-                          Added {formatDate(key.created_at)}
+                          {t("users.mfa.added", { date: formatDate(key.created_at) })}
                         </span>
                       </div>
                     </div>
@@ -236,7 +230,7 @@ export function UserMFA({ userId }: UserMFAProps) {
           {data.mfa_enabled_at && (
             <p className="flex items-center gap-1.5 border-t pt-4 text-xs text-muted-foreground">
               <Calendar className="size-3" />
-              MFA enabled on {formatDate(data.mfa_enabled_at)}
+              {t("users.mfa.enabledOn", { date: formatDate(data.mfa_enabled_at) })}
             </p>
           )}
         </div>

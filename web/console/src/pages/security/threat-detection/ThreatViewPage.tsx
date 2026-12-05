@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { ShieldAlert, Hash, Settings, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -27,6 +28,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 export default function ThreatViewPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isLoading, isError } = useThreatDetectionSettings()
   const configureUrl = `/security/threat/configure`
@@ -38,7 +40,7 @@ export default function ThreatViewPage({ standalone = true }: { standalone?: boo
       {isError && !isLoading && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-destructive">
-            Failed to load attack protection settings.
+            {t("security.threat.loadFailed")}
           </CardContent>
         </Card>
       )}
@@ -52,40 +54,40 @@ export default function ThreatViewPage({ standalone = true }: { standalone?: boo
                   <ShieldAlert className="size-6" />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <h1 className="text-lg font-semibold tracking-tight">Threat Protection</h1>
+                  <h1 className="text-lg font-semibold tracking-tight">{t("security.threat.title")}</h1>
                 </div>
               </div>
               <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => navigate(configureUrl)}>
                 <Settings className="size-4" />
-                Configure
+                {t("security.common.configure")}
               </Button>
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Detection Engines</SectionLabel>
+            <SectionLabel>{t("security.threat.sections.engines")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-              <Attr icon={data.brute_force_detection_enabled ? Check : X} label="Brute Force" value={data.brute_force_detection_enabled ? "Enabled" : "Disabled"} />
-              <Attr icon={data.impossible_travel_detection_enabled ? Check : X} label="Impossible Travel" value={data.impossible_travel_detection_enabled ? "Enabled" : "Disabled"} />
-              <Attr icon={data.new_device_notification_enabled ? Check : X} label="New Device Notification" value={data.new_device_notification_enabled ? "Enabled" : "Disabled"} />
-              <Attr icon={data.velocity_check_enabled ? Check : X} label="Velocity Check" value={data.velocity_check_enabled ? "Enabled" : "Disabled"} />
+              <Attr icon={data.brute_force_detection_enabled ? Check : X} label={t("security.threat.attrs.bruteForce")} value={data.brute_force_detection_enabled ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={data.impossible_travel_detection_enabled ? Check : X} label={t("security.threat.attrs.impossibleTravel")} value={data.impossible_travel_detection_enabled ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={data.new_device_notification_enabled ? Check : X} label={t("security.threat.attrs.newDevice")} value={data.new_device_notification_enabled ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={data.velocity_check_enabled ? Check : X} label={t("security.threat.attrs.velocity")} value={data.velocity_check_enabled ? t("security.common.enabled") : t("security.common.disabled")} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Risk-Based Controls</SectionLabel>
+            <SectionLabel>{t("security.threat.sections.risk")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-              <Attr icon={data.risk_based_step_up_enabled ? Check : X} label="Risk-Based Step-Up" value={data.risk_based_step_up_enabled ? "Enabled" : "Disabled"} />
-              <Attr icon={data.compromised_credential_monitoring_enabled ? Check : X} label="Compromised Credentials" value={data.compromised_credential_monitoring_enabled ? "Monitored" : "Disabled"} />
-              <Attr icon={Hash} label="Step-Up Threshold" value={`Score ≥ ${data.risk_step_up_threshold}`} />
-              <Attr icon={Hash} label="Block Threshold" value={`Score ≥ ${data.risk_block_threshold}`} />
+              <Attr icon={data.risk_based_step_up_enabled ? Check : X} label={t("security.threat.attrs.riskStepUp")} value={data.risk_based_step_up_enabled ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={data.compromised_credential_monitoring_enabled ? Check : X} label={t("security.threat.attrs.compromised")} value={data.compromised_credential_monitoring_enabled ? t("security.threat.values.monitored") : t("security.common.disabled")} />
+              <Attr icon={Hash} label={t("security.threat.attrs.stepUpThreshold")} value={t("security.threat.values.score", { score: data.risk_step_up_threshold })} />
+              <Attr icon={Hash} label={t("security.threat.attrs.blockThreshold")} value={t("security.threat.values.score", { score: data.risk_block_threshold })} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Network & IP</SectionLabel>
+            <SectionLabel>{t("security.threat.sections.network")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={data.ip_reputation_check_enabled ? Check : X} label="IP Reputation Check" value={data.ip_reputation_check_enabled ? "Enabled" : "Disabled"} />
-              <Attr icon={data.block_tor_exit_nodes ? Check : X} label="Block Tor Exit Nodes" value={data.block_tor_exit_nodes ? "Blocked" : "Allowed"} />
-              <Attr icon={Hash} label="Velocity Limit" value={`${data.velocity_failures_per_ip_per_hour} failures/IP/hour`} />
-              <Attr icon={Hash} label="Distinct Accounts Limit" value={`${data.distinct_accounts_per_ip_per_hour} accounts/IP/hour`} />
+              <Attr icon={data.ip_reputation_check_enabled ? Check : X} label={t("security.threat.attrs.ipReputation")} value={data.ip_reputation_check_enabled ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={data.block_tor_exit_nodes ? Check : X} label={t("security.threat.attrs.blockTor")} value={data.block_tor_exit_nodes ? t("security.threat.values.blocked") : t("security.threat.values.allowed")} />
+              <Attr icon={Hash} label={t("security.threat.attrs.velocityLimit")} value={t("security.threat.values.failuresPerIp", { count: data.velocity_failures_per_ip_per_hour })} />
+              <Attr icon={Hash} label={t("security.threat.attrs.distinctAccounts")} value={t("security.threat.values.accountsPerIp", { count: data.distinct_accounts_per_ip_per_hour })} />
             </div>
           </CardContent>
         </Card>
@@ -99,8 +101,8 @@ export default function ThreatViewPage({ standalone = true }: { standalone?: boo
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Threat Protection"
-          description="Brute-force detection, anomaly monitoring, and security alert behaviors."
+          title={t("security.threat.title")}
+          description={t("security.threat.description")}
         />
         {content}
       </div>

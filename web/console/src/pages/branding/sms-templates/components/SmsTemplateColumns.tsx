@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { MessageSquare } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details/StatusBadge"
 import { SmsTemplateActions } from "./SmsTemplateActions"
@@ -10,7 +11,7 @@ export const smsTemplateColumns: ColumnDef<SmsTemplate>[] = [
   {
     id: "Name",
     accessorKey: "name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("branding.smsTemplates.columns.name")} />,
     cell: ({ row }) => {
       const template = row.original
       return (
@@ -31,7 +32,7 @@ export const smsTemplateColumns: ColumnDef<SmsTemplate>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("branding.smsTemplates.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.status} />
@@ -41,16 +42,17 @@ export const smsTemplateColumns: ColumnDef<SmsTemplate>[] = [
   {
     id: "Created",
     accessorKey: "createdAt",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("branding.smsTemplates.columns.created")} />,
     cell: ({ row }) => {
       const template = row.original
+      const createdDate = formatDateTime(template.createdAt, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(template.createdAt), { addSuffix: true })}
+            {formatRelative(new Date(template.createdAt))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(template.createdAt).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

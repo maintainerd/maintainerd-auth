@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+import type { ParseKeys } from "i18next"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -28,19 +30,20 @@ import {
   User,
 } from "lucide-react"
 
-const resourceLinks = [
-  { title: "Documentation", icon: BookOpen, href: "#" },
-  { title: "API Reference", icon: Code2, href: "#" },
-  { title: "Community", icon: MessageSquare, href: "#" },
+const resourceLinks: { titleKey: ParseKeys; icon: typeof BookOpen; href: string }[] = [
+  { titleKey: "components.topNav.resources.documentation", icon: BookOpen, href: "#" },
+  { titleKey: "components.topNav.resources.apiReference", icon: Code2, href: "#" },
+  { titleKey: "components.topNav.resources.community", icon: MessageSquare, href: "#" },
 ]
 
 export function AppTopNav() {
+  const { t } = useTranslation()
   const profile = useAppSelector((state) => state.auth.profile)
   const branding = useAppSelector((state) => state.tenant.currentTenant?.branding)
   const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
   const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
 
-  const displayName = profile?.display_name || profile?.email || "User"
+  const displayName = profile?.display_name || profile?.email || t("components.topNav.defaultUser")
   const initials = displayName.slice(0, 2).toUpperCase()
   const logoLabel = branding?.logo_label || branding?.company_name || "Maintainerd-Auth"
   const logoDetail = branding?.logo_detail
@@ -79,14 +82,14 @@ export function AppTopNav() {
           {currentTenant && (
             <span
               data-console-tenant-label
-              title="Current tenant"
+              title={t("components.topNav.currentTenant")}
               className="flex h-10 min-w-0 max-w-56 items-center gap-2 rounded-md border border-[var(--md-top-dropdown-border,#334155)] bg-white/5 px-2 text-sm text-[var(--md-top-control-text,#cbd5e1)]"
             >
               <span className="truncate font-medium">{currentTenant.display_name || currentTenant.name}</span>
               {currentTenant.is_system && (
                 <Badge variant="secondary" className="h-4 shrink-0 gap-0.5 px-1 text-[10px]">
                   <Shield className="size-2.5" />
-                  Root
+                  {t("components.topNav.root")}
                 </Badge>
               )}
             </span>
@@ -104,7 +107,7 @@ export function AppTopNav() {
               data-console-top-control
               variant="ghost"
               size="icon"
-              aria-label="Help & resources"
+              aria-label={t("components.topNav.helpResources")}
               className="bg-white/5 text-[var(--md-top-control-text,#cbd5e1)] hover:bg-white/10 hover:text-white active:!bg-white/15 active:!text-white data-[state=open]:!bg-white/15 data-[state=open]:!text-white"
             >
               <HelpCircle className="size-5" />
@@ -112,14 +115,14 @@ export function AppTopNav() {
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-48" align="end">
             <DropdownMenuLabel className="font-normal text-muted-foreground">
-              Resources
+              {t("components.topNav.resourcesHeading")}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {resourceLinks.map((link) => (
-              <DropdownMenuItem key={link.title} asChild className="cursor-pointer">
+              <DropdownMenuItem key={link.titleKey} asChild className="cursor-pointer">
                 <a href={link.href} target="_blank" rel="noopener noreferrer">
                   <link.icon className="mr-2 h-4 w-4" />
-                  {link.title}
+                  {t(link.titleKey)}
                 </a>
               </DropdownMenuItem>
             ))}
@@ -160,13 +163,13 @@ export function AppTopNav() {
               onClick={() => openIdentityAccount(tenantIdentityUrl)}
             >
               <User className="mr-2 h-4 w-4" />
-              My account
+              {t("components.topNav.myAccount")}
               <ExternalLink className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="cursor-pointer" onClick={() => logout(tenantIdentityUrl)}>
               <LogOut className="mr-2 h-4 w-4" />
-              Log out
+              {t("components.topNav.logOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -1,4 +1,5 @@
 import { X } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { MetadataField } from "@/hooks/useMetadataFields"
@@ -20,6 +21,7 @@ export function MetadataFieldEditor({
   onUpdate,
   onRemove,
 }: MetadataFieldEditorProps) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-4">
       {error && (
@@ -30,7 +32,7 @@ export function MetadataFieldEditor({
 
       {fields.length === 0 ? (
         <div className="rounded-lg border border-dashed py-10 text-center">
-          <p className="text-sm text-muted-foreground">No custom metadata yet.</p>
+          <p className="text-sm text-muted-foreground">{t("components.metadataEditor.empty")}</p>
           <Button
             type="button"
             variant="link"
@@ -38,7 +40,7 @@ export function MetadataFieldEditor({
             disabled={disabled}
             className="h-auto p-0 text-sm"
           >
-            Add your first field
+            {t("components.metadataEditor.addFirst")}
           </Button>
         </div>
       ) : (
@@ -46,15 +48,15 @@ export function MetadataFieldEditor({
           {fields.map((field) => (
             <div key={field.id} className="flex items-center gap-2">
               <Input
-                aria-label="Metadata key"
-                placeholder="Key (e.g., department)"
+                aria-label={t("components.metadataEditor.keyLabel")}
+                placeholder={t("components.metadataEditor.keyPlaceholder")}
                 value={field.key}
                 onChange={(e) => onUpdate(field.id, e.target.value, field.value)}
                 disabled={disabled}
               />
               <Input
-                aria-label="Metadata value"
-                placeholder="Value (e.g., Engineering)"
+                aria-label={t("components.metadataEditor.valueLabel")}
+                placeholder={t("components.metadataEditor.valuePlaceholder")}
                 value={field.value}
                 onChange={(e) => onUpdate(field.id, field.key, e.target.value)}
                 disabled={disabled}
@@ -67,7 +69,7 @@ export function MetadataFieldEditor({
                 disabled={disabled}
                 className="size-9 shrink-0 p-0 text-muted-foreground"
               >
-                <span className="sr-only">Remove field</span>
+                <span className="sr-only">{t("components.metadataEditor.removeField")}</span>
                 <X className="size-4" />
               </Button>
             </div>

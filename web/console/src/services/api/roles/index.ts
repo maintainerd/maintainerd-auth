@@ -35,7 +35,7 @@ export async function fetchRoles(params?: RoleQueryParams): Promise<RoleListResp
   const endpoint = `${API_ENDPOINTS.ROLE}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<RoleListResponse>>(endpoint)
 
-  return unwrap(response, 'fetch Roles')
+  return unwrap(response, 'components.services.failed.fetchRoles')
 }
 
 /**
@@ -45,7 +45,7 @@ export async function fetchRoleById(roleId: string): Promise<RoleResponse> {
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
   const response = await get<ApiResponse<RoleResponse>>(endpoint)
 
-  return unwrap(response, 'fetch Role')
+  return unwrap(response, 'components.services.failed.fetchRole')
 }
 
 /**
@@ -54,7 +54,7 @@ export async function fetchRoleById(roleId: string): Promise<RoleResponse> {
 export async function createRole(data: CreateRoleRequest): Promise<RoleResponse> {
   const response = await post<ApiResponse<RoleResponse>>(API_ENDPOINTS.ROLE, data)
 
-  return unwrap(response, 'create Role')
+  return unwrap(response, 'components.services.failed.createRole')
 }
 
 /**
@@ -67,7 +67,7 @@ export async function updateRole(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
   const response = await put<ApiResponse<RoleResponse>>(endpoint, data)
 
-  return unwrap(response, 'update Role')
+  return unwrap(response, 'components.services.failed.updateRole')
 }
 
 /**
@@ -77,7 +77,7 @@ export async function deleteRole(roleId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'delete Role')
+  assertSuccess(response, 'components.services.failed.deleteRole')
 }
 
 /**
@@ -90,7 +90,7 @@ export async function updateRoleStatus(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}/status`
   const response = await put<ApiResponse<RoleResponse>>(endpoint, data)
 
-  return unwrap(response, 'update Role status')
+  return unwrap(response, 'components.services.failed.updateRoleStatus')
 }
 
 /**
@@ -119,7 +119,7 @@ export async function fetchRolePermissions(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}/permissions${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<RolePermissionsListResponse>>(endpoint)
 
-  return unwrap(response, 'fetch role permissions')
+  return unwrap(response, 'components.services.failed.fetchRolePermissions')
 }
 
 /**
@@ -132,7 +132,7 @@ export async function addRolePermissions(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}/permissions`
   const response = await post<ApiResponse<void>>(endpoint, data)
 
-  assertSuccess(response, 'add permissions to role')
+  assertSuccess(response, 'components.services.failed.addPermissionsToRole')
 }
 
 /**
@@ -145,5 +145,5 @@ export async function removeRolePermission(
   const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}/permissions/${permissionId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'remove permission from role')
+  assertSuccess(response, 'components.services.failed.removePermissionFromRole')
 }

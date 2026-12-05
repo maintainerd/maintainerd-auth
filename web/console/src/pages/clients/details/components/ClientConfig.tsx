@@ -1,7 +1,9 @@
 import { Settings } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { useClientConfig } from "@/hooks/useClients"
+import { EMPTY_VALUE } from "@/lib/format"
 import { formatClientConfigValue, getClientConfigSections } from "../../clientConfig"
 
 interface ClientConfigProps {
@@ -9,6 +11,7 @@ interface ClientConfigProps {
 }
 
 export function ClientConfig({ clientId }: ClientConfigProps) {
+  const { t } = useTranslation()
   const { data: configData, isLoading, isError } = useClientConfig(clientId)
 
   const config = configData ?? {}
@@ -16,14 +19,14 @@ export function ClientConfig({ clientId }: ClientConfigProps) {
 
   return (
     <InformationCard
-      title="OAuth & Token Configuration"
-      description="Standard OAuth, OIDC, token, URI, CORS, and client security settings."
+      title={t("clients.config.title")}
+      description={t("clients.config.description")}
       icon={Settings}
     >
       {isLoading && <ListSkeleton />}
 
       {isError && (
-        <p className="py-8 text-center text-sm text-destructive">Failed to load configuration</p>
+        <p className="py-8 text-center text-sm text-destructive">{t("clients.config.loadError")}</p>
       )}
 
       {configData && sections.length > 0 && (
@@ -40,7 +43,7 @@ export function ClientConfig({ clientId }: ClientConfigProps) {
                   <div key={key} className="space-y-1">
                     <p className="font-mono text-sm font-medium text-muted-foreground">{key}</p>
                     <p className="break-all rounded bg-muted px-2 py-1.5 font-mono text-sm">
-                      {formatClientConfigValue(value) || "—"}
+                      {formatClientConfigValue(value) || EMPTY_VALUE}
                     </p>
                   </div>
                 ))}
@@ -53,8 +56,8 @@ export function ClientConfig({ clientId }: ClientConfigProps) {
       {configData && sections.length === 0 && (
         <EmptyState
           icon={Settings}
-          title="No configuration"
-          description="This client has no standard OAuth, token, URI, CORS, or security configuration stored yet."
+          title={t("clients.config.emptyTitle")}
+          description={t("clients.config.emptyDescription")}
         />
       )}
     </InformationCard>

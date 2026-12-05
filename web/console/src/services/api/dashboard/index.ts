@@ -6,4 +6,4 @@ import type { DashboardSummary } from './types'
 
 export const fetchDashboardSummary = (): Promise<DashboardSummary> =>
   get<ApiResponse<DashboardSummary>>(`${API_ENDPOINTS.DASHBOARD}/summary`)
-    .then((r) => unwrap(r, 'fetch dashboard summary'))
+    .then((r) => unwrap(r, 'components.services.failed.fetchDashboardSummary'))

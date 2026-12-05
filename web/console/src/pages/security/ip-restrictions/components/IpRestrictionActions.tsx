@@ -1,4 +1,5 @@
 import { Edit, Trash2, Play, Pause, type LucideIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import {
   useDeleteIpRestrictionRule,
@@ -14,9 +15,7 @@ interface IpRestrictionActionsProps {
 
 interface StatusAction {
   status: "active" | "inactive"
-  label: string
-  title: string
-  description: string
+  key: "deactivate" | "activate"
   icon: LucideIcon
 }
 
@@ -24,26 +23,21 @@ const STATUS_TRANSITIONS: Record<"active" | "inactive", StatusAction[]> = {
   active: [
     {
       status: "inactive",
-      label: "Deactivate Rule",
-      title: "Deactivate IP Rule",
-      description:
-        "Are you sure you want to deactivate this IP rule? It will no longer be enforced.",
+      key: "deactivate",
       icon: Pause,
     },
   ],
   inactive: [
     {
       status: "active",
-      label: "Activate Rule",
-      title: "Activate IP Rule",
-      description:
-        "Are you sure you want to activate this IP rule? It will be enforced immediately.",
+      key: "activate",
       icon: Play,
     },
   ],
 }
 
 export function IpRestrictionActions({ rule, onEdit }: IpRestrictionActionsProps) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateIpRestrictionRuleStatus()
   const deleteRuleMutation = useDeleteIpRestrictionRule()
@@ -54,7 +48,7 @@ export function IpRestrictionActions({ rule, onEdit }: IpRestrictionActionsProps
         id: rule.ipRestrictionRuleId,
         data: { status },
       })
-      showSuccess(`IP rule ${status === "active" ? "activated" : "deactivated"} successfully`)
+      showSuccess(status === "active" ? t("security.ipRestrictions.actions.toast.activated") : t("security.ipRestrictions.actions.toast.deactivated"))
     } catch (error) {
       showError(error)
     }
@@ -63,44 +57,43 @@ export function IpRestrictionActions({ rule, onEdit }: IpRestrictionActionsProps
   const items: RowActionItem[] = [
     {
       key: "edit",
-      label: "Edit Rule",
+      label: t("security.ipRestrictions.actions.edit"),
       icon: Edit,
       onSelect: () => onEdit(rule),
     },
     ...STATUS_TRANSITIONS[rule.status].map(
       (action): RowActionItem => ({
         key: `status-${action.status}`,
-        label: action.label,
+        label: t(`security.ipRestrictions.actions.${action.key}.label`),
         icon: action.icon,
         // Deactivate takes the rule out of enforcement → destructive (red
         // confirm). Activate is restorative → default.
         destructive: action.status !== "active",
         onSelect: () => changeStatus(action.status),
         confirm: {
-          title: action.title,
-          description: action.description,
-          confirmText: action.label,
+          title: t(`security.ipRestrictions.actions.${action.key}.title`),
+          description: t(`security.ipRestrictions.actions.${action.key}.description`),
+          confirmText: t(`security.ipRestrictions.actions.${action.key}.label`),
         },
       }),
     ),
     {
       key: "delete",
-      label: "Delete Rule",
+      label: t("security.ipRestrictions.actions.delete.label"),
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
       onSelect: async () => {
         try {
           await deleteRuleMutation.mutateAsync(rule.ipRestrictionRuleId)
-          showSuccess("IP rule deleted successfully")
+          showSuccess(t("security.ipRestrictions.actions.toast.deleted"))
         } catch (error) {
           showError(error)
         }
       },
       confirm: {
-        title: "Delete IP Rule",
-        description:
-          "This will permanently delete this IP restriction rule. This action cannot be undone.",
+        title: t("security.ipRestrictions.actions.delete.title"),
+        description: t("security.ipRestrictions.actions.delete.description"),
         destructive: true,
         itemName: rule.ipAddress,
       },

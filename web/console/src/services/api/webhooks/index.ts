@@ -3,6 +3,7 @@
  * Service for managing webhook-endpoint API calls.
  */
 
+import i18n from '@/i18n'
 import { get, post, put, patch, deleteRequest } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
@@ -35,7 +36,7 @@ export async function fetchWebhooks(params?: WebhookQueryParams): Promise<Webhoo
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<WebhookListResponse>>(endpoint)
 
-  return unwrap(response, 'fetch webhooks')
+  return unwrap(response, 'components.services.failed.fetchWebhooks')
 }
 
 /**
@@ -45,7 +46,7 @@ export async function fetchWebhookById(webhookId: string): Promise<Webhook> {
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
   const response = await get<ApiResponse<Webhook>>(endpoint)
 
-  return unwrap(response, 'fetch webhook')
+  return unwrap(response, 'components.services.failed.fetchWebhook')
 }
 
 /**
@@ -55,7 +56,7 @@ export async function createWebhook(data: CreateWebhookRequest): Promise<Webhook
   const endpoint = API_ENDPOINTS.WEBHOOK_ENDPOINT
   const response = await post<ApiResponse<Webhook>>(endpoint, data)
 
-  return unwrap(response, 'create webhook')
+  return unwrap(response, 'components.services.failed.createWebhook')
 }
 
 /**
@@ -66,7 +67,7 @@ export async function updateWebhook(webhookId: string, data: UpdateWebhookReques
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
   const response = await put<ApiResponse<Webhook>>(endpoint, data)
 
-  return unwrap(response, 'update webhook')
+  return unwrap(response, 'components.services.failed.updateWebhook')
 }
 
 /**
@@ -76,7 +77,7 @@ export async function deleteWebhook(webhookId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'delete webhook')
+  assertSuccess(response, 'components.services.failed.deleteWebhook')
 }
 
 /**
@@ -89,7 +90,7 @@ export async function updateWebhookStatus(
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}/status`
   const response = await patch<ApiResponse<Webhook>>(endpoint, data)
 
-  return unwrap(response, 'update webhook status')
+  return unwrap(response, 'components.services.failed.updateWebhookStatus')
 }
 
 /**
@@ -99,7 +100,7 @@ export async function fetchWebhookSubscriptions(webhookId: string): Promise<Webh
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}/subscriptions`
   const response = await get<ApiResponse<WebhookSubscription[]>>(endpoint)
 
-  return unwrap(response, 'fetch webhook subscriptions')
+  return unwrap(response, 'components.services.failed.fetchWebhookSubscriptions')
 }
 
 /**
@@ -112,7 +113,7 @@ export async function addWebhookSubscription(
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}/subscriptions`
   const response = await post<ApiResponse<WebhookSubscription>>(endpoint, data)
 
-  return unwrap(response, 'add subscription')
+  return unwrap(response, 'components.services.failed.addSubscription')
 }
 
 /**
@@ -125,7 +126,7 @@ export async function removeWebhookSubscription(
   const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}/subscriptions`
   const response = await deleteRequest<ApiResponse<void>>(endpoint, { data })
 
-  assertSuccess(response, 'remove subscription')
+  assertSuccess(response, 'components.services.failed.removeSubscription')
 }
 
 // Delivery lifecycle states emitted by the backend: `pending` (queued/awaiting
@@ -159,5 +160,5 @@ export async function replayDelivery(eventId: string): Promise<{ message: string
   const response = await post<ApiResponse<{ message: string }>>(API_ENDPOINTS.WEBHOOK_REPLAY, {
     event_id: eventId,
   })
-  return response.data ?? { message: response.message ?? "Replay initiated" }
+  return response.data ?? { message: response.message ?? i18n.t("components.services.replayInitiated") }
 }

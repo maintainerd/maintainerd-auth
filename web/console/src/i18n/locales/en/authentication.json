@@ -1,0 +1,11 @@
+{
+  "page": {
+    "title": "Authentication",
+    "description": "Manage identity providers and registration flows for sign-in and user onboarding.",
+    "tabs": {
+      "identityProviders": "Identity Providers",
+      "registrationFlows": "Registration Flows"
+    },
+    "registrationFlowsNote": "These are per-application flows. The tenant-wide registration defaults they override live in <anchor>Security - Registration</anchor>."
+  }
+}

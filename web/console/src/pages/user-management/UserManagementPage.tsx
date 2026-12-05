@@ -1,5 +1,6 @@
 import { Mail, Shield, Users } from "lucide-react"
 import { useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { PageHeader } from "@/components/layout"
@@ -8,9 +9,9 @@ import { RoleListing } from "@/pages/roles/components/RoleListing"
 import { InvitationListing } from "@/pages/invitations/components/InvitationListing"
 
 const TABS = [
-  { value: "users", label: "Users", icon: Users },
-  { value: "roles", label: "Roles", icon: Shield },
-  { value: "invitations", label: "Invitations", icon: Mail },
+  { value: "users", labelKey: "users.management.tabs.users", icon: Users },
+  { value: "roles", labelKey: "users.management.tabs.roles", icon: Shield },
+  { value: "invitations", labelKey: "users.management.tabs.invitations", icon: Mail },
 ] as const
 
 export type UserManagementTab = typeof TABS[number]["value"]
@@ -22,6 +23,7 @@ export default function UserManagementPage({
 }: {
   defaultTab?: UserManagementTab
 }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -37,16 +39,16 @@ export default function UserManagementPage({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <PageHeader
-        title="User Management"
-        description="Manage users, roles, and invitations from one identity administration workspace."
+        title={t("users.management.title")}
+        description={t("users.management.description")}
       />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

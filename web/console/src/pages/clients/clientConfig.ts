@@ -1,3 +1,5 @@
+import i18n from "@/i18n"
+
 export type ConfigEntry = [string, unknown]
 
 export interface ConfigSection {
@@ -162,28 +164,28 @@ export function getClientConfigSections(config: Record<string, unknown>): Config
 
   return [
     {
-      title: "Authorization Flow",
-      description: "OAuth and OIDC behavior supported by this client.",
+      title: i18n.t("clients.configSections.authorizationFlow.title"),
+      description: i18n.t("clients.configSections.authorizationFlow.description"),
       entries: collectEntries(commonConfig, REGISTRATION_FLOW_KEYS),
     },
     {
-      title: "Token Settings",
-      description: "Token lifetimes, rotation, and related security behavior.",
+      title: i18n.t("clients.configSections.tokenSettings.title"),
+      description: i18n.t("clients.configSections.tokenSettings.description"),
       entries: collectEntries(commonConfig, TOKEN_KEYS),
     },
     {
-      title: "Step-up & Session Security",
-      description: "Per-client authentication-assurance and session-lifetime overrides. Blank values inherit the tenant security policy.",
+      title: i18n.t("clients.configSections.stepUpSession.title"),
+      description: i18n.t("clients.configSections.stepUpSession.description"),
       entries: collectEntries(commonConfig, SECURITY_KEYS),
     },
     {
-      title: "Application URI & CORS Settings",
-      description: "Legacy URI lists and cross-origin authentication behavior stored in client config.",
+      title: i18n.t("clients.configSections.uriCors.title"),
+      description: i18n.t("clients.configSections.uriCors.description"),
       entries: collectEntries(commonConfig, URI_AND_CORS_KEYS),
     },
     {
-      title: "Advanced Client Security",
-      description: "JWT client authentication, mTLS, and claim mapping settings.",
+      title: i18n.t("clients.configSections.advancedSecurity.title"),
+      description: i18n.t("clients.configSections.advancedSecurity.description"),
       entries: collectEntries(commonConfig, ADVANCED_KEYS),
     },
   ].filter((section) => section.entries.length > 0)
@@ -237,7 +239,7 @@ function getKnownClientConfig(config: Record<string, unknown>): Record<string, u
 
 export function formatClientConfigValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return ""
-  if (typeof value === "boolean") return value ? "Enabled" : "Disabled"
+  if (typeof value === "boolean") return value ? i18n.t("clients.configValue.enabled") : i18n.t("clients.configValue.disabled")
   if (Array.isArray(value)) return value.join(", ")
   if (typeof value === "object") return JSON.stringify(value)
   return String(value)

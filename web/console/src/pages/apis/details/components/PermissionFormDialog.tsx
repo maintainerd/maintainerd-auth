@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { Key } from "lucide-react"
@@ -25,11 +26,6 @@ interface PermissionFormDialogProps {
   onSuccess?: () => void
 }
 
-const statusOptions: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-]
-
 export function PermissionFormDialog({
   open,
   onOpenChange,
@@ -37,6 +33,11 @@ export function PermissionFormDialog({
   permission,
   onSuccess,
 }: PermissionFormDialogProps) {
+  const { t } = useTranslation()
+  const statusOptions: SelectOption[] = [
+    { value: "active", label: t("apis.permissionDialog.statusActive") },
+    { value: "inactive", label: t("apis.permissionDialog.statusInactive") },
+  ]
   const { showSuccess, showError } = useToast()
   const isEditing = !!permission
   const createPermissionMutation = useCreatePermission()
@@ -89,7 +90,7 @@ export function PermissionFormDialog({
             status: data.status,
           },
         })
-        showSuccess("Permission updated successfully")
+        showSuccess(t("apis.permissionDialog.updated"))
       } else {
         await createPermissionMutation.mutateAsync({
           name: data.name,
@@ -97,7 +98,7 @@ export function PermissionFormDialog({
           status: data.status,
           api_id: apiId,
         })
-        showSuccess("Permission created successfully")
+        showSuccess(t("apis.permissionDialog.created"))
       }
 
       onOpenChange(false)
@@ -113,20 +114,20 @@ export function PermissionFormDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Key className="h-5 w-5" />
-            {isEditing ? "Edit Permission" : "Add Permission"}
+            {isEditing ? t("apis.permissionsTab.edit") : t("apis.permissionsTab.add")}
           </DialogTitle>
           <DialogDescription>
             {isEditing
-              ? "Update the permission details."
-              : "Create a new permission for this API."}
+              ? t("apis.permissionDialog.editDescription")
+              : t("apis.permissionDialog.addDescription")}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <FormInputField
-            label="Permission Name"
-            placeholder="e.g., users:read, posts:write"
-            description="Use format: resource:action (lowercase, hyphens allowed)"
+            label={t("apis.permissionDialog.nameLabel")}
+            placeholder={t("apis.permissionDialog.namePlaceholder")}
+            description={t("apis.permissionDialog.nameDescription")}
             disabled={permission?.is_system || isLoading}
             error={errors.name?.message}
             required
@@ -134,8 +135,8 @@ export function PermissionFormDialog({
           />
 
           <FormTextareaField
-            label="Description"
-            placeholder="Describe what this permission allows"
+            label={t("apis.permissionDialog.descriptionLabel")}
+            placeholder={t("apis.permissionDialog.descriptionPlaceholder")}
             disabled={isLoading}
             error={errors.description?.message}
             required
@@ -147,8 +148,8 @@ export function PermissionFormDialog({
             control={control}
             render={({ field }) => (
               <FormSelectField
-                label="Status"
-                placeholder="Select status"
+                label={t("apis.permissionDialog.statusLabel")}
+                placeholder={t("apis.permissionDialog.statusPlaceholder")}
                 options={statusOptions}
                 value={field.value}
                 onValueChange={field.onChange}
@@ -161,10 +162,10 @@ export function PermissionFormDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving…" : isEditing ? "Update Permission" : "Create Permission"}
+              {isLoading ? t("apis.permissionDialog.saving") : isEditing ? t("apis.permissionDialog.update") : t("apis.permissionDialog.create")}
             </Button>
           </DialogFooter>
         </form>

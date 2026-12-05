@@ -13,7 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchPasswordPolicies(): Promise<PasswordPolicies> {
   const response = await get<PasswordPoliciesResponse>(API_ENDPOINTS.PASSWORD_POLICIES)
 
-  assertSuccess(response, 'fetch password policies')
+  assertSuccess(response, 'components.services.failed.fetchPasswordPolicies')
 
   return response.data
 }
@@ -26,7 +26,7 @@ export async function updatePasswordPolicies(
     data
   )
 
-  assertSuccess(response, 'update password policies')
+  assertSuccess(response, 'components.services.failed.updatePasswordPolicies')
 
   return response.data
 }

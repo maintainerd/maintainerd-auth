@@ -1,5 +1,6 @@
 import { useMemo, useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { ArrowLeft, AlertCircle } from "lucide-react"
@@ -27,25 +28,24 @@ import { useServices } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
-
-// Status options for the select field
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-]
-
 // Backend snake_case field keys → form field names, for routing structured
 // server validation errors onto the offending inputs.
 const BACKEND_FIELD_MAP: Record<string, keyof ApiFormData> = {
   name: "name",
   display_name: "displayName",
-  description: "description",
+  "description": "description",
   status: "status",
   service_id: "serviceId",
   identifier: "identifier",
 }
 
 export default function ApiAddOrUpdateForm() {
+  const { t } = useTranslation()
+  // Status options for the select field
+  const statusOptions: SelectOption[] = [
+    { value: "active", label: t("apis.form.statusActive") },
+    { value: "inactive", label: t("apis.form.statusInactive") },
+  ]
   const { apiId } = useParams<{ apiId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -57,7 +57,7 @@ export default function ApiAddOrUpdateForm() {
   // Cancel, and post-submit navigation return there. Falls back to the listing.
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/apis`
-  const backLabel = navState?.backLabel ?? (backTo === `/apis` ? "Back to APIs" : "Back")
+  const backLabel = navState?.backLabel ?? (backTo === `/apis` ? t("apis.details.backToApis") : t("common.actions.back"))
 
   // Fetch existing API if editing
   const { data: apiData, isLoading: isFetchingApi } = useApi(apiId || '')
@@ -162,13 +162,13 @@ export default function ApiAddOrUpdateForm() {
 
       if (isCreating) {
         await createApiMutation.mutateAsync({ ...requestData, ...(data.identifier ? { identifier: data.identifier } : {}) })
-        showSuccess("API created successfully")
+        showSuccess(t("apis.form.created"))
       } else {
         await updateApiMutation.mutateAsync({
           apiId: apiId!,
           data: { ...requestData, include_permissions_in_token: includePermissions }
         })
-        showSuccess("API updated successfully")
+        showSuccess(t("apis.form.updated"))
       }
 
       navigate(backTo)
@@ -189,11 +189,13 @@ export default function ApiAddOrUpdateForm() {
     }
   }
 
-  const pageTitle = isCreating ? "Create API" : `Edit ${existingApi?.display_name || "API"}`
+  const pageTitle = isCreating
+    ? t("apis.form.createTitle")
+    : t("apis.form.editNamedTitle", { name: existingApi?.display_name || t("apis.form.fallbackName") })
   const pageDescription = isCreating
-    ? "Create a new API to manage permissions and access control"
-    : "Update API settings and configuration"
-  const submitButtonText = isCreating ? "Create API" : "Update API"
+    ? t("apis.form.createDescription")
+    : t("apis.form.editDescription")
+  const submitButtonText = isCreating ? t("apis.form.createTitle") : t("apis.form.update")
 
   // Loading state while fetching the API to edit
   if (isEditing && isFetchingApi) {
@@ -203,7 +205,7 @@ export default function ApiAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit API"
+            title={t("apis.form.editTitle")}
             description={pageDescription}
           />
           <Card>
@@ -230,10 +232,10 @@ export default function ApiAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit API"
+            title={t("apis.form.editTitle")}
             description={pageDescription}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="API not found" description="The API you're trying to edit doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("apis.details.notFoundTitle")} description={t("apis.form.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -255,7 +257,7 @@ export default function ApiAddOrUpdateForm() {
           description={pageDescription}
           showSystemBadge={existingApi?.is_system}
           showWarning={existingApi?.is_system}
-          warningMessage="This is a system API. Some settings may be restricted to prevent system instability."
+          warningMessage={t("apis.form.systemWarning")}
         />
 
         {/* Form */}
@@ -263,17 +265,17 @@ export default function ApiAddOrUpdateForm() {
           {/* Basic Information */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("apis.form.basicInfo.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The API name, owning service, status, and description.
+                {t("apis.form.basicInfo.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormSlugField
-                  label="API Name"
-                  placeholder="e.g., auth, users, payments"
-                  description="Used for communications and events (lowercase, numbers, hyphens only)"
+                  label={t("apis.form.nameLabel")}
+                  placeholder={t("apis.form.namePlaceholder")}
+                  description={t("apis.form.nameDescription")}
                   sanitize={sanitizeName}
                   disabled={existingApi?.is_system || isLoading}
                   error={errors.name?.message}
@@ -282,9 +284,9 @@ export default function ApiAddOrUpdateForm() {
                 />
 
                 <FormInputField
-                  label="Display Name"
-                  placeholder="e.g., Auth API, Users API"
-                  description="Human-readable name shown in the interface"
+                  label={t("apis.form.displayNameLabel")}
+                  placeholder={t("apis.form.displayNamePlaceholder")}
+                  description={t("apis.form.displayNameDescription")}
                   disabled={isLoading}
                   error={errors.displayName?.message}
                   required
@@ -293,12 +295,12 @@ export default function ApiAddOrUpdateForm() {
               </div>
 
               <FormInputField
-                label="Identifier (audience)"
-                placeholder="e.g., https://api.example.com/billing or urn:example:billing"
+                label={t("apis.form.identifierLabel")}
+                placeholder={t("apis.form.identifierPlaceholder")}
                 description={
                   isCreating
-                    ? "The audience clients request tokens for. Leave empty to generate one. It cannot change later."
-                    : "The audience clients request tokens for. It cannot change after creation."
+                    ? t("apis.form.identifierCreateDescription")
+                    : t("apis.form.identifierEditDescription")
                 }
                 disabled={!isCreating || isLoading}
                 error={errors.identifier?.message}
@@ -309,8 +311,8 @@ export default function ApiAddOrUpdateForm() {
                   on description, so the asterisk was blocking a submission the
                   API would have accepted. */}
               <FormTextareaField
-                label="Description"
-                placeholder="Enter API description"
+                label={t("apis.form.descriptionLabel")}
+                placeholder={t("apis.form.descriptionPlaceholder")}
                 rows={3}
                 disabled={isLoading}
                 error={errors.description?.message}
@@ -324,9 +326,9 @@ export default function ApiAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSearchableSelectField
                       id="service"
-                      label="Service"
-                      placeholder={isFetchingServices ? "Loading services…" : "Select service"}
-                      emptyText="No service found."
+                      label={t("apis.form.serviceLabel")}
+                      placeholder={isFetchingServices ? t("apis.form.serviceLoading") : t("apis.form.servicePlaceholder")}
+                      emptyText={t("apis.form.serviceEmpty")}
                       options={serviceOptions}
                       value={field.value}
                       onValueChange={field.onChange}
@@ -345,9 +347,9 @@ export default function ApiAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      label="Status"
-                      placeholder="Select status"
-                      options={STATUS_OPTIONS}
+                      label={t("apis.form.statusLabel")}
+                      placeholder={t("apis.form.statusPlaceholder")}
+                      options={statusOptions}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={isLoading}
@@ -360,8 +362,8 @@ export default function ApiAddOrUpdateForm() {
 
               {isEditing && (
                 <FormSwitchField
-                  label="Add permissions in the access token"
-                  description="User access tokens addressed to this API carry the user's permissions on it in a `permissions` claim."
+                  label={t("apis.form.includePermissionsLabel")}
+                  description={t("apis.form.includePermissionsDescription")}
                   checked={includePermissions}
                   onCheckedChange={setIncludePermissions}
                   disabled={isLoading || existingApi?.is_system}
@@ -379,7 +381,7 @@ export default function ApiAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isLoading}
@@ -393,10 +395,10 @@ export default function ApiAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("apis.form.discard.title")}
+          description={t("apis.form.discard.description")}
+          confirmText={t("apis.form.discard.confirm")}
+          cancelText={t("apis.form.discard.cancel")}
           variant="destructive"
         />
       </div>

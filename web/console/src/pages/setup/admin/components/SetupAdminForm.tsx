@@ -1,4 +1,5 @@
 import { useForm } from "react-hook-form"
+import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { FieldGroup } from "@/components/ui/field"
 import { FormPasswordField, FormSubmitButton } from "@/components/form"
@@ -11,6 +12,7 @@ import { getSetupToken, setSetupToken } from "@/services"
 // The token typed on the tenant step is reused, so the field only appears again
 // after a reload.
 const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) => {
+  const { t } = useTranslation()
   const { isLoading, createAdminAccount } = useSetupAdmin()
   const askToken = tokenRequired && !getSetupToken()
 
@@ -41,9 +43,9 @@ const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Create admin account</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("setup.admin.title")}</h1>
         <p className="text-sm text-muted-foreground">
-          Set up your administrator account to complete the setup.
+          {t("setup.admin.subtitle")}
         </p>
       </div>
 
@@ -51,8 +53,8 @@ const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) 
         <FieldGroup>
           {askToken && (
             <FormPasswordField
-              label="Setup token"
-              description="The SETUP_BOOTSTRAP_TOKEN this instance was started with."
+              label={t("setup.setupToken.label")}
+              description={t("setup.setupToken.description")}
               autoComplete="off"
               disabled={isLoading}
               error={errors.setup_token?.message}
@@ -61,16 +63,16 @@ const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) 
             />
           )}
           <FormEmailField
-            label="Email"
-            placeholder="admin@acme.com"
+            label={t("setup.admin.emailLabel")}
+            placeholder={t("setup.admin.emailPlaceholder")}
             disabled={isLoading}
             error={errors.email?.message}
             required
             {...register("email")}
           />
           <FormPasswordField
-            label="Password"
-            placeholder="Enter a strong password"
+            label={t("setup.admin.passwordLabel")}
+            placeholder={t("setup.admin.passwordPlaceholder")}
             autoComplete="new-password"
             disabled={isLoading}
             error={errors.password?.message}
@@ -78,8 +80,8 @@ const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) 
             {...register("password")}
           />
           <FormPasswordField
-            label="Confirm password"
-            placeholder="Confirm your password"
+            label={t("setup.admin.confirmPasswordLabel")}
+            placeholder={t("setup.admin.confirmPasswordPlaceholder")}
             autoComplete="new-password"
             disabled={isLoading}
             error={errors.confirmPassword?.message}
@@ -88,8 +90,8 @@ const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) 
           />
           <FormSubmitButton
             isSubmitting={isLoading}
-            submitText="Complete setup"
-            submittingText="Creating admin…"
+            submitText={t("setup.admin.submit")}
+            submittingText={t("setup.admin.submitting")}
             className="mt-1 w-full"
           />
         </FieldGroup>

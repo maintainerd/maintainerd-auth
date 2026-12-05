@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import {
   CalendarDays,
   Edit,
@@ -23,7 +24,7 @@ import { useToast } from "@/hooks/useToast"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import type { PolicyDetail, PolicyStatus } from "@/services/api/policies/types"
 
 interface PolicyHeaderProps {
@@ -34,31 +35,31 @@ interface PolicyHeaderProps {
 
 interface StatusAction {
   status: PolicyStatus
-  label: string
-  title: string
-  description: string
+  labelKey: "policies.actions.activate" | "policies.actions.deactivate"
+  titleKey: "policies.activateDialog.title" | "policies.deactivateDialog.title"
+  descriptionKey: "policies.activateDialog.description" | "policies.deactivateDialog.description"
   icon: typeof Play
 }
 
 const STATUS_ACTIONS: Record<PolicyStatus, StatusAction> = {
   active: {
     status: "active",
-    label: "Activate Policy",
-    title: "Activate Policy",
-    description: "Are you sure you want to activate this policy?",
+    labelKey: "policies.actions.activate",
+    titleKey: "policies.activateDialog.title",
+    descriptionKey: "policies.activateDialog.description",
     icon: Play,
   },
   inactive: {
     status: "inactive",
-    label: "Deactivate Policy",
-    title: "Deactivate Policy",
-    description:
-      "Are you sure you want to deactivate this policy? Services using it will no longer be governed by its statements.",
+    labelKey: "policies.actions.deactivate",
+    titleKey: "policies.deactivateDialog.title",
+    descriptionKey: "policies.deactivateDialog.description",
     icon: Pause,
   },
 }
 
 export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deletePolicyMutation = useDeletePolicy()
@@ -69,7 +70,7 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
   const handleDelete = async () => {
     try {
       await deletePolicyMutation.mutateAsync(policyId)
-      showSuccess("Policy deleted successfully")
+      showSuccess(t("policies.toasts.deleted"))
       navigate(afterDeleteTo ?? `/policies`)
     } catch (error) {
       showError(error)
@@ -80,7 +81,7 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ policyId, data: { status: statusAction.status } })
-      showSuccess(`Policy status updated to ${statusAction.status}`)
+      showSuccess(t("policies.toasts.statusUpdated", { status: statusAction.status }))
     } catch (error) {
       showError(error)
     } finally {
@@ -97,28 +98,28 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
   const attributes: DetailAttribute[] = [
     {
       icon: Shield,
-      label: "Type",
-      value: policy.is_system ? "System Policy" : "Custom Policy",
+      label: t("policies.header.type"),
+      value: policy.is_system ? t("policies.header.systemPolicy") : t("policies.header.customPolicy"),
     },
     {
       icon: FileText,
-      label: "Policy Version",
+      label: t("policies.header.policyVersion"),
       value: <span className="font-mono text-xs">{policy.version}</span>,
     },
     {
       icon: FileText,
-      label: "Document Version",
+      label: t("policies.header.documentVersion"),
       value: <span className="font-mono text-xs">{policy.document.version}</span>,
     },
     {
       icon: CalendarDays,
-      label: "Created",
-      value: safeFormat(policy.created_at, "PP"),
+      label: t("policies.header.created"),
+      value: formatDateTime(policy.created_at, "date"),
     },
     {
       icon: CalendarDays,
-      label: "Last updated",
-      value: safeFormat(policy.updated_at, "PP"),
+      label: t("policies.header.lastUpdated"),
+      value: formatDateTime(policy.updated_at, "date"),
     },
   ]
 
@@ -149,17 +150,17 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
                 className="h-9 gap-2"
                 onClick={() =>
                   navigate(`/policies/${policyId}/edit`, {
-                    state: { from: `/policies/${policyId}`, backLabel: "Back to Policy Details" },
+                    state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
                   })
                 }
               >
                 <Edit className="size-4" />
-                Edit
+                {t("policies.header.edit")}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">Open actions</span>
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
                     <MoreVertical className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -175,7 +176,7 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
                       }
                     >
                       <action.icon className="mr-2 size-4" />
-                      {action.label}
+                      {t(action.labelKey)}
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenuSeparator />
@@ -184,7 +185,7 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
                     className="text-destructive focus:text-destructive"
                   >
                     <Trash2 className="mr-2 size-4" />
-                    Delete Policy
+                    {t("policies.actions.delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -197,12 +198,12 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
         open={!!statusAction}
         onOpenChange={(open) => { if (!open) setStatusAction(null) }}
         onConfirm={handleStatusChange}
-        title={statusAction?.title ?? ""}
-        description={statusAction?.description ?? ""}
+        title={statusAction ? t(statusAction.titleKey) : ""}
+        description={statusAction ? t(statusAction.descriptionKey) : ""}
         // Deactivate stops the policy from governing services → red confirm.
         // Activate is restorative → normal confirm.
         variant={statusAction && statusAction.status !== "active" ? "destructive" : "default"}
-        confirmText={statusAction?.label}
+        confirmText={statusAction ? t(statusAction.labelKey) : undefined}
         isLoading={updateStatusMutation.isPending}
       />
 
@@ -210,8 +211,8 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete Policy"
-        description="This action cannot be undone. This will permanently delete the policy and all associated data."
+        title={t("policies.deleteDialog.title")}
+        description={t("policies.deleteDialog.description")}
         itemName={policy.name}
         isDeleting={deletePolicyMutation.isPending}
       />

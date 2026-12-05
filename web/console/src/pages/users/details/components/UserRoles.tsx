@@ -1,9 +1,10 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Shield, Calendar, Plus, Trash2, Eye } from "lucide-react"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"
 import { DataTablePagination, RowActions, usePaginationTable, type RowActionItem } from "@/components/data-table"
@@ -17,7 +18,10 @@ interface UserRolesProps {
   userId: string
 }
 
+const formatAdded = (value: string) => formatDateTime(value, "dateLong")
+
 export function UserRoles({ userId }: UserRolesProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -44,7 +48,7 @@ export function UserRoles({ userId }: UserRolesProps) {
   const removeRole = async (role: UserRole) => {
     try {
       await removeRoleMutation.mutateAsync({ userId, roleId: role.role_id })
-      showSuccess(`Role "${role.name}" removed successfully`)
+      showSuccess(t("users.roles.removed", { name: role.name }))
     } catch (error) {
       showError(error)
     }
@@ -53,21 +57,21 @@ export function UserRoles({ userId }: UserRolesProps) {
   const roleActions = (role: UserRole): RowActionItem[] => [
     {
       key: "view",
-      label: "View Details",
+      label: t("users.roles.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/roles/${role.role_id}`),
     },
     {
       key: "remove",
-      label: "Remove from User",
+      label: t("users.roles.remove"),
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
       onSelect: () => removeRole(role),
       confirm: {
-        title: "Remove Role from User",
-        description: "This removes the role from this user. The role itself isn't deleted.",
-        confirmText: "Remove",
+        title: t("users.roles.removeTitle"),
+        description: t("users.roles.removeDescription"),
+        confirmText: t("common.actions.remove"),
       },
     },
   ]
@@ -78,13 +82,13 @@ export function UserRoles({ userId }: UserRolesProps) {
   return (
     <>
       <InformationCard
-        title="User Roles"
-        description="Roles and permissions assigned to this user"
+        title={t("users.roles.title")}
+        description={t("users.roles.description")}
         icon={Shield}
         action={
           <Button size="sm" className="gap-2" onClick={() => setAssignDialogOpen(true)}>
             <Plus className="h-4 w-4" />
-            Assign Role
+            {t("users.roles.assign")}
           </Button>
         }
       >
@@ -92,14 +96,14 @@ export function UserRoles({ userId }: UserRolesProps) {
         {isLoading && <ListSkeleton />}
 
         {isError && (
-          <p className="py-8 text-center text-sm text-destructive">Failed to load roles</p>
+          <p className="py-8 text-center text-sm text-destructive">{t("users.roles.loadFailed")}</p>
         )}
 
         {data && data.rows.length === 0 && (
           <EmptyState
             icon={Shield}
-            title="No roles assigned"
-            description="This user has no roles yet. Assign a role to grant permissions."
+            title={t("users.roles.emptyTitle")}
+            description={t("users.roles.emptyDescription")}
           />
         )}
 
@@ -137,19 +141,19 @@ export function UserRoles({ userId }: UserRolesProps) {
                       {role.status && <StatusBadge status={role.status} />}
                       {role.is_system && (
                         <Badge variant="secondary" className="text-xs">
-                          System
+                          {t("common.labels.system")}
                         </Badge>
                       )}
                       {role.is_default && (
                         <Badge variant="outline" className="text-xs">
-                          Default
+                          {t("common.labels.default")}
                         </Badge>
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground">{role.description}</p>
                     <div data-md-listing-meta className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Calendar className="h-3 w-3" />
-                      Added {safeFormat(role.created_at, "PPP")}
+                      {t("users.roles.added", { date: formatAdded(role.created_at) })}
                     </div>
                   </div>
                 </div>

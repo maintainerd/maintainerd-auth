@@ -1,9 +1,10 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Shield, Calendar, Plus, Trash2, Eye } from "lucide-react"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"
 import { DataTablePagination, RowActions, usePaginationTable, type RowActionItem } from "@/components/data-table"
@@ -18,6 +19,7 @@ interface ClientRolesProps {
 }
 
 export function ClientRoles({ clientId }: ClientRolesProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -46,7 +48,7 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
   const removeRole = async (role: Role) => {
     try {
       await removeRoleMutation.mutateAsync(role.role_id)
-      showSuccess(`Role "${role.name}" removed successfully`)
+      showSuccess(t("clients.roles.removed", { name: role.name }))
     } catch (error) {
       showError(error)
     }
@@ -55,21 +57,21 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
   const roleActions = (role: Role): RowActionItem[] => [
     {
       key: "view",
-      label: "View Details",
+      label: t("clients.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/roles/${role.role_id}`),
     },
     {
       key: "remove",
-      label: "Remove from Client",
+      label: t("clients.roles.removeLabel"),
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
       onSelect: () => removeRole(role),
       confirm: {
-        title: "Remove Role from Client",
-        description: "This removes the role from this client. The role itself isn't deleted.",
-        confirmText: "Remove",
+        title: t("clients.roles.removeTitle"),
+        description: t("clients.roles.removeDescription"),
+        confirmText: t("common.actions.remove"),
       },
     },
   ]
@@ -79,13 +81,13 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
   return (
     <>
       <InformationCard
-        title="Client Roles"
-        description="Roles and permissions assigned to this client"
+        title={t("clients.roles.title")}
+        description={t("clients.roles.description")}
         icon={Shield}
         action={
           <Button size="sm" className="gap-2" onClick={() => setAssignDialogOpen(true)}>
             <Plus className="h-4 w-4" />
-            Assign Role
+            {t("clients.roles.assign")}
           </Button>
         }
       >
@@ -93,14 +95,14 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
           {isLoading && <ListSkeleton />}
 
           {isError && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load roles</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("clients.roles.loadError")}</p>
           )}
 
           {data && clientRoles.length === 0 && (
             <EmptyState
               icon={Shield}
-              title="No roles assigned"
-              description="This client has no roles yet. Assign a role to grant permissions."
+              title={t("clients.roles.emptyTitle")}
+              description={t("clients.roles.emptyDescription")}
             />
           )}
 
@@ -136,19 +138,19 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
                           {role.status && <StatusBadge status={role.status} />}
                           {role.is_system && (
                             <Badge variant="secondary" className="text-xs">
-                              System
+                              {t("common.labels.system")}
                             </Badge>
                           )}
                           {role.is_default && (
                             <Badge variant="outline" className="text-xs">
-                              Default
+                              {t("common.labels.default")}
                             </Badge>
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground">{role.description}</p>
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Calendar className="h-3 w-3" />
-                          Added {safeFormat(role.created_at, "PPP")}
+                          {t("clients.roles.added", { date: formatDateTime(role.created_at, "dateLong") })}
                         </div>
                       </div>
                   </div>

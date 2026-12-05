@@ -1,6 +1,8 @@
 import * as React from "react"
 import { Loader2 } from "lucide-react"
 
+import { useTranslation } from "react-i18next"
+
 import { cn } from "@/lib/utils"
 
 /**
@@ -15,7 +17,7 @@ import { cn } from "@/lib/utils"
 // with the bootstrap restructure (UIX-110), which owns when the splash ends.
 function AppSplash({
   lockup,
-  message = "Loading",
+  message,
   delayMs = 150,
   className,
 }: {
@@ -24,6 +26,7 @@ function AppSplash({
   delayMs?: number
   className?: string
 }) {
+  const { t } = useTranslation()
   const [visible, setVisible] = React.useState(delayMs <= 0)
 
   React.useEffect(() => {
@@ -48,7 +51,7 @@ function AppSplash({
           {lockup}
           <div className="flex items-center gap-2 text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            <span className="text-sm">{message}…</span>
+            <span className="text-sm">{t("common.status.splash", { message: message ?? t("common.status.loadingDefault") })}</span>
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 // Mirrors validation.Length(3, 50) / Length(0, 200) on
 // PermissionCreateRequestDTO and PermissionUpdateRequestDTO
@@ -37,18 +38,18 @@ export const PERMISSION_NAME_REGEX = /^[a-z0-9]+([_-][a-z0-9]+)*(:[a-z0-9]+([_-]
 export const permissionSchema = yup.object({
   name: yup
     .string()
-    .required("Permission name is required")
-    .min(PERMISSION_LIMITS.nameMin, `Permission name must be at least ${PERMISSION_LIMITS.nameMin} characters`)
-    .max(PERMISSION_LIMITS.nameMax, `Permission name must not exceed ${PERMISSION_LIMITS.nameMax} characters`)
+    .required(lazyT('validation.permission.nameRequired'))
+    .min(PERMISSION_LIMITS.nameMin, lazyT('validation.permission.nameMin', { min: PERMISSION_LIMITS.nameMin }))
+    .max(PERMISSION_LIMITS.nameMax, lazyT('validation.permission.nameMax', { max: PERMISSION_LIMITS.nameMax }))
     .matches(
       PERMISSION_NAME_REGEX,
-      "Permission name must be lowercase colon-separated segments, e.g. users:read or users:read:own"
+      lazyT('validation.permission.namePattern')
     ),
   description: yup
     .string()
-    .required("Description is required")
-    .max(PERMISSION_LIMITS.descriptionMax, `Description must not exceed ${PERMISSION_LIMITS.descriptionMax} characters`),
-  status: yup.string().oneOf(["active", "inactive"]).required("Status is required"),
+    .required(lazyT('validation.permission.descriptionRequired'))
+    .max(PERMISSION_LIMITS.descriptionMax, lazyT('validation.permission.descriptionMax', { max: PERMISSION_LIMITS.descriptionMax })),
+  status: yup.string().oneOf(["active", "inactive"]).required(lazyT('validation.permission.statusRequired')),
 })
 
 export type PermissionFormData = yup.InferType<typeof permissionSchema>
@@ -63,7 +64,7 @@ export const permissionWithApiSchema = permissionSchema.shape({
   // Required only, for the same reason as the other pickers in this app: the
   // value comes from a select of real APIs, and yup's .uuid() rejects UUIDs the
   // backend's plain is.UUID check accepts.
-  apiId: yup.string().required("API is required"),
+  apiId: yup.string().required(lazyT('validation.permission.apiIdRequired')),
 })
 
 export type PermissionWithApiFormData = yup.InferType<typeof permissionWithApiSchema>

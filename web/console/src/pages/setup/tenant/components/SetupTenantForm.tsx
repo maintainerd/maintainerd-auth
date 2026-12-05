@@ -1,4 +1,5 @@
 import { useForm } from "react-hook-form"
+import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { FieldGroup } from "@/components/ui/field"
 import { FormInputField, FormPasswordField, FormSubmitButton } from "@/components/form"
@@ -8,6 +9,7 @@ import { getSetupToken, setSetupToken } from "@/services"
 
 // tokenRequired: the instance has SETUP_BOOTSTRAP_TOKEN set (from /setup/status).
 const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) => {
+  const { t } = useTranslation()
   const { isLoading, createTenantWithDefaults } = useSetupTenant()
 
   const {
@@ -33,9 +35,9 @@ const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean })
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Create your tenant</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("setup.tenant.title")}</h1>
         <p className="text-sm text-muted-foreground">
-          Set up your organization to get started.
+          {t("setup.tenant.subtitle")}
         </p>
       </div>
 
@@ -43,8 +45,8 @@ const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean })
         <FieldGroup>
           {tokenRequired && (
             <FormPasswordField
-              label="Setup token"
-              description="The SETUP_BOOTSTRAP_TOKEN this instance was started with."
+              label={t("setup.setupToken.label")}
+              description={t("setup.setupToken.description")}
               autoComplete="off"
               disabled={isLoading}
               error={errors.setup_token?.message}
@@ -53,16 +55,16 @@ const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean })
             />
           )}
           <FormInputField
-            label="Tenant name"
-            placeholder="e.g. my-org-1"
+            label={t("setup.tenant.nameLabel")}
+            placeholder={t("setup.tenant.namePlaceholder")}
             disabled={isLoading}
             error={errors.name?.message}
             required
             {...register("name")}
           />
           <FormInputField
-            label="Display name"
-            placeholder="e.g. My Organization"
+            label={t("setup.tenant.displayNameLabel")}
+            placeholder={t("setup.tenant.displayNamePlaceholder")}
             disabled={isLoading}
             error={errors.display_name?.message}
             required
@@ -70,8 +72,8 @@ const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean })
           />
           <FormSubmitButton
             isSubmitting={isLoading}
-            submitText="Create tenant"
-            submittingText="Creating tenant…"
+            submitText={t("setup.tenant.submit")}
+            submittingText={t("setup.tenant.submitting")}
             className="mt-1 w-full"
           />
         </FieldGroup>

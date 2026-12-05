@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Server } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { EMPTY_VALUE, formatDateTime, formatRelative } from "@/lib/format"
 import { ApiActions } from "./ApiActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details"
@@ -11,7 +12,7 @@ export const apiColumns: ColumnDef<Api>[] = [
   {
     id: "API",
     accessorKey: "display_name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="API" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("apis.columns.api")} />,
     cell: ({ row }) => {
       const api = row.original
       return (
@@ -33,14 +34,14 @@ export const apiColumns: ColumnDef<Api>[] = [
   {
     id: "Service",
     accessorKey: "service",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Service" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("apis.columns.service")} />,
     cell: ({ row }) => {
       const service = row.original.service
       // `service` is omitted from the payload when the API has no owning
       // service, so reading `.display_name` off it threw and took down the
       // whole listing render, not just this cell.
       if (!service) {
-        return <span className="px-3 py-1 text-muted-foreground">&mdash;</span>
+        return <span className="px-3 py-1 text-muted-foreground">{EMPTY_VALUE}</span>
       }
       return (
         <div className="flex items-center gap-2 px-3 py-1">
@@ -53,7 +54,7 @@ export const apiColumns: ColumnDef<Api>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("apis.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.status} />
@@ -63,16 +64,17 @@ export const apiColumns: ColumnDef<Api>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("apis.columns.created")} />,
     cell: ({ row }) => {
       const createdAt = new Date(row.original.created_at)
+      const createdDate = formatDateTime(createdAt, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(createdAt, { addSuffix: true })}
+            {formatRelative(createdAt)}
           </span>
           <span className="text-xs text-muted-foreground">
-            {createdAt.toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

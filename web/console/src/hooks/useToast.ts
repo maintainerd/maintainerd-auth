@@ -6,6 +6,7 @@
 import { useCallback } from "react"
 import { toast } from "react-toastify"
 import { isSilentError } from "@/services/api/errors"
+import i18n from "@/i18n"
 
 export interface UseToastOptions {
   defaultErrorTitle?: string
@@ -24,14 +25,19 @@ export function describeFieldErrors(details: object): string {
     .map(([field, message]) => {
       const label = field.replace(/[_.]+/g, ' ').trim()
       const text = message && typeof message === 'object' ? Object.values(message).join(', ') : String(message)
-      return `${label.charAt(0).toUpperCase()}${label.slice(1)} ${text}`
+      return i18n.t("errors.fieldError", { field: `${label.charAt(0).toUpperCase()}${label.slice(1)}`, message: text })
     })
     .join('; ')
 }
 
+// "Saved: 3 fields updated" — one catalog pattern, not concatenation (UIX-018).
+function withDetail(message: string, detail: string): string {
+  return i18n.t("errors.withDetail", { message, detail })
+}
+
 export function useToast(options: UseToastOptions = {}) {
   const {
-    defaultErrorDescription = "An unexpected error occurred"
+    defaultErrorDescription = i18n.t("errors.unexpected")
   } = options
 
   const showError = useCallback((
@@ -54,11 +60,11 @@ export function useToast(options: UseToastOptions = {}) {
         if (details) {
           if (typeof details === 'string') {
             // Simple string details
-            errorMessage = `${apiErrorMessage}: ${details}`
+            errorMessage = withDetail(apiErrorMessage, details)
           } else if (typeof details === 'object' && details !== null) {
             // Field errors, labelled for a person rather than by backend key
             // (UIX-004); forms also place them on the fields.
-            errorMessage = `${apiErrorMessage}: ${describeFieldErrors(details)}`
+            errorMessage = withDetail(apiErrorMessage, describeFieldErrors(details))
           }
         } else {
           errorMessage = apiErrorMessage
@@ -78,7 +84,7 @@ export function useToast(options: UseToastOptions = {}) {
     title: string,
     description?: string
   ) => {
-    const message = description ? `${title}: ${description}` : title
+    const message = description ? withDetail(title, description) : title
     toast.success(message)
   }, [])
 
@@ -86,7 +92,7 @@ export function useToast(options: UseToastOptions = {}) {
     title: string,
     description?: string
   ) => {
-    const message = description ? `${title}: ${description}` : title
+    const message = description ? withDetail(title, description) : title
     toast.info(message)
   }, [])
 
@@ -94,7 +100,7 @@ export function useToast(options: UseToastOptions = {}) {
     title: string,
     description?: string
   ) => {
-    const message = description ? `${title}: ${description}` : title
+    const message = description ? withDetail(title, description) : title
     toast.warning(message)
   }, [])
 
@@ -114,7 +120,7 @@ export function useToast(options: UseToastOptions = {}) {
         if (details) {
           if (typeof details === 'string') {
             // Simple string details
-            message = `${apiErrorMessage}: ${details}`
+            message = withDetail(apiErrorMessage, details)
           } else if (typeof details === 'object' && details !== null) {
             // Object with field-specific errors - this is a validation error
             fieldErrors = details as Record<string, string>

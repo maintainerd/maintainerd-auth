@@ -12,6 +12,7 @@
 
 import { useMemo, useState } from "react"
 import { ChevronsUpDown, Plus } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -59,6 +60,7 @@ export function FormScopeField({
   id,
   containerClassName,
 }: FormScopeFieldProps) {
+  const { t } = useTranslation()
   const fieldId = id || label.toLowerCase().replace(/\s+/g, "-")
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
@@ -68,22 +70,22 @@ export function FormScopeField({
 
   // Surface a live error for malformed tokens even before submit; the parent's
   // `error` (from validation on submit) takes precedence when present.
-  const invalidTokens = useMemo(() => tokens.filter((t) => !SCOPE_TOKEN_REGEX.test(t)), [tokens])
+  const invalidTokens = useMemo(() => tokens.filter((token) => !SCOPE_TOKEN_REGEX.test(token)), [tokens])
   const localError =
     invalidTokens.length > 0
-      ? `Invalid scope${invalidTokens.length > 1 ? "s" : ""}: ${invalidTokens.join(", ")}`
+      ? t("components.scopeField.invalid", { count: invalidTokens.length, scopes: invalidTokens.join(", ") })
       : undefined
   const shownError = error ?? localError
 
   const commit = (next: string[]) => {
     // De-dupe preserving order.
     const seen = new Set<string>()
-    const deduped = next.filter((t) => (seen.has(t) ? false : (seen.add(t), true)))
+    const deduped = next.filter((token) => (seen.has(token) ? false : (seen.add(token), true)))
     onValueChange(deduped.join(", "))
   }
 
   const toggle = (scope: string) => {
-    if (tokenSet.has(scope)) commit(tokens.filter((t) => t !== scope))
+    if (tokenSet.has(scope)) commit(tokens.filter((token) => token !== scope))
     else commit([...tokens, scope]) // appended to the end
   }
 
@@ -124,19 +126,19 @@ export function FormScopeField({
               disabled={disabled}
               className="shrink-0 gap-1.5"
             >
-              Browse
+              {t("components.scopeField.browse")}
               <ChevronsUpDown className="h-3.5 w-3.5 opacity-60" />
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-[280px] p-0" align="end">
             <Command shouldFilter={false}>
               <CommandInput
-                placeholder="Search or type a scope…"
+                placeholder={t("components.scopeField.searchPlaceholder")}
                 value={search}
                 onValueChange={setSearch}
               />
               <CommandList>
-                {filtered.length === 0 && !canAddCustom && <CommandEmpty>No scopes found.</CommandEmpty>}
+                {filtered.length === 0 && !canAddCustom && <CommandEmpty>{t("components.scopeField.noScopes")}</CommandEmpty>}
                 <CommandGroup>
                   {filtered.map((scope) => (
                     <CommandItem key={scope} value={scope} onSelect={() => toggle(scope)} className="gap-2">
@@ -154,7 +156,7 @@ export function FormScopeField({
                       className="gap-2"
                     >
                       <Plus className="h-4 w-4" />
-                      Add &ldquo;{searchTrimmed}&rdquo;
+                      {t("components.scopeField.addCustom", { scope: searchTrimmed })}
                     </CommandItem>
                   )}
                 </CommandGroup>

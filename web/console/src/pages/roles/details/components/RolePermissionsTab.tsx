@@ -1,7 +1,8 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Key, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { SystemBadge } from "@/components/badges"
 import { EmptyState, ListSkeleton } from "@/components/details"
@@ -16,6 +17,7 @@ interface RolePermissionsTabProps {
 }
 
 export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [isAddOpen, setIsAddOpen] = useState(false)
 
@@ -38,7 +40,7 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
   const removePermission = async (permissionId: string) => {
     try {
       await removePermissionMutation.mutateAsync({ roleId, permissionId })
-      showSuccess("Permission removed from role successfully")
+      showSuccess(t("roles.permissionsTab.removed"))
     } catch (error) {
       showError(error)
     }
@@ -47,13 +49,13 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
   return (
     <>
       <InformationCard
-        title="Permissions"
-        description="Permissions assigned to this role"
+        title={t("roles.permissionsTab.title")}
+        description={t("roles.permissionsTab.description")}
         icon={Key}
         action={
           <Button onClick={() => setIsAddOpen(true)} size="sm">
             <Plus className="h-4 w-4 mr-2" />
-            Add Permission
+            {t("roles.permissionsTab.add")}
           </Button>
         }
       >
@@ -61,14 +63,14 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
           {isLoading && <ListSkeleton />}
 
           {isError && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load permissions</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("roles.permissionsTab.loadFailed")}</p>
           )}
 
           {data && data.rows.length === 0 && (
             <EmptyState
               icon={Key}
-              title="No permissions"
-              description="This role has no permissions assigned yet. Add some to control what users with this role can access."
+              title={t("roles.permissionsTab.emptyTitle")}
+              description={t("roles.permissionsTab.emptyDescription")}
             />
           )}
 
@@ -78,14 +80,14 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
                 const actions: RowActionItem[] = [
                   {
                     key: "remove",
-                    label: "Remove Permission",
+                    label: t("roles.permissionsTab.remove"),
                     icon: Trash2,
                     destructive: true,
                     onSelect: () => removePermission(permission.permission_id),
                     confirm: {
-                      title: "Remove Permission",
-                      description: `This will permanently remove the permission "${permission.name}" from this role.`,
-                      confirmText: "Remove",
+                      title: t("roles.permissionsTab.remove"),
+                      description: t("roles.permissionsTab.removeDescription", { name: permission.name }),
+                      confirmText: t("common.actions.remove"),
                     },
                   },
                 ]
@@ -108,9 +110,9 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
                         <p className="text-sm text-muted-foreground">{permission.description}</p>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                           {permission.api && (
-                            <span>API: {permission.api.display_name}</span>
+                            <span>{t("roles.permissionsTab.api", { name: permission.api.display_name })}</span>
                           )}
-                          <span>Created {safeFormat(permission.created_at, "MMM dd, yyyy")}</span>
+                          <span>{t("roles.permissionsTab.created", { date: formatDateTime(permission.created_at, "date") })}</span>
                         </div>
                       </div>
                     </div>

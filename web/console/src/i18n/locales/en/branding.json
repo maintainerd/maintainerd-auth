@@ -1,0 +1,824 @@
+{
+  "page": {
+    "title": "Branding",
+    "description": "Configure themes, hosted-auth login templates, previews, and messaging templates for the auth experience.",
+    "tabs": {
+      "themes": "Themes",
+      "emailTemplates": "Email Templates",
+      "smsTemplates": "SMS Templates"
+    }
+  },
+  "parameters": {
+    "title": "Template Parameters",
+    "parameter": "Parameter",
+    "description": "Description"
+  },
+  "templateStatus": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "templateForm": {
+    "infoTitle": "Template Information",
+    "name": "Name",
+    "nameDescription": "Template identifier — cannot be changed.",
+    "status": "Status",
+    "statusPlaceholder": "Select status",
+    "submit": "Update Template",
+    "notFoundTitle": "Template not found",
+    "validation": {
+      "nameRequired": "Name is required",
+      "nameMin": "Name must be at least {min} characters",
+      "statusRequired": "Status is required"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    }
+  },
+  "templateDetails": {
+    "tabs": {
+      "content": "Content",
+      "preview": "Preview"
+    },
+    "created": "Created",
+    "updated": "Updated",
+    "edit": "Edit",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "changeStatusTitle": "Change Status",
+    "changeStatusDescription": "Are you sure you want to change the template status?"
+  },
+  "emailTemplates": {
+    "page": {
+      "title": "Email Templates",
+      "description": "Review and edit the system-managed email templates used for authentication, notifications, and platform communications."
+    },
+    "backToList": "Back to Email Templates",
+    "backToDetails": "Back to Email Template Details",
+    "actions": {
+      "viewDetails": "View Details",
+      "edit": "Edit Template",
+      "activate": "Activate Template",
+      "deactivate": "Deactivate Template"
+    },
+    "status": {
+      "activateTitle": "Activate Email Template",
+      "activateDescription": "Are you sure you want to activate this email template? It will be used for email delivery.",
+      "deactivateTitle": "Deactivate Email Template",
+      "deactivateDescription": "Are you sure you want to deactivate this email template? It will no longer be used for email delivery."
+    },
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "created": "Created"
+    },
+    "listing": {
+      "statusFilter": "Status",
+      "searchPlaceholder": "Search templates by name or subject…",
+      "emptyTitle": "No email templates",
+      "emptyDescription": "Email templates are seeded automatically and can be edited after creation."
+    },
+    "form": {
+      "title": "Edit Email Template",
+      "loadingDescription": "Update this existing email template.",
+      "description": "Update the content and status for this existing email template.",
+      "notFoundDescription": "The email template you're trying to edit doesn't exist or may have been removed.",
+      "updated": "Email template updated successfully",
+      "infoDescription": "Template name, subject, and activation status.",
+      "namePlaceholder": "e.g., password_reset, welcome_email",
+      "subject": "Subject",
+      "subjectPlaceholder": "Enter email subject line",
+      "subjectDescription": "The subject line of the email.",
+      "contentTitle": "Email Content",
+      "contentDescription": "HTML and plain-text body content for this template.",
+      "bodyHtml": "HTML Content",
+      "bodyHtmlPlaceholder": "Enter HTML email template…",
+      "bodyHtmlDescription": "The HTML version of the email body.",
+      "bodyPlain": "Plain Text Content",
+      "bodyPlainPlaceholder": "Enter plain text email template (fallback)...",
+      "bodyPlainDescription": "The plain text fallback for email clients that don't support HTML.",
+      "parametersDescription": "Use these variables in the HTML and plain text content. They will be replaced with actual values when the email is sent.",
+      "validation": {
+        "subjectRequired": "Subject is required",
+        "subjectMin": "Subject must be at least {min} characters",
+        "bodyHtmlRequired": "HTML content is required",
+        "bodyPlainRequired": "Plain text content is required"
+      }
+    },
+    "details": {
+      "notFoundTitle": "Email template not found",
+      "notFoundDescription": "The email template you're looking for doesn't exist or may have been removed.",
+      "subject": "Subject",
+      "parametersDescription": "Variables available in the HTML and plain text content. They are replaced with actual values when the email is sent.",
+      "contentTitle": "Email Content",
+      "contentDescription": "Subject line, HTML body, and plain text fallback",
+      "bodyHtml": "HTML Content",
+      "bodyPlain": "Plain Text Content"
+    },
+    "preview": {
+      "title": "HTML Preview",
+      "description": "Preview of the email template as it will appear to recipients",
+      "frameTitle": "Email template preview"
+    }
+  },
+  "smsTemplates": {
+    "page": {
+      "title": "SMS Templates",
+      "description": "Review and edit the system-managed SMS templates used for authentication, notifications, and platform communications."
+    },
+    "backToList": "Back to SMS Templates",
+    "backToDetails": "Back to SMS Template Details",
+    "actions": {
+      "viewDetails": "View Details",
+      "edit": "Edit Template",
+      "activate": "Activate Template",
+      "deactivate": "Deactivate Template"
+    },
+    "status": {
+      "activateTitle": "Activate SMS Template",
+      "activateDescription": "Are you sure you want to activate this SMS template? It will be used for SMS delivery.",
+      "deactivateTitle": "Deactivate SMS Template",
+      "deactivateDescription": "Are you sure you want to deactivate this SMS template? It will no longer be used for SMS delivery."
+    },
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "created": "Created"
+    },
+    "listing": {
+      "statusFilter": "Status",
+      "searchPlaceholder": "Search templates by name…",
+      "emptyTitle": "No SMS templates found",
+      "emptyDescription": "SMS templates are managed by the system and can be edited after creation."
+    },
+    "form": {
+      "title": "Edit SMS Template",
+      "loadingDescription": "Update this existing SMS template.",
+      "description": "Update the content and status for this existing SMS template.",
+      "notFoundDescription": "The SMS template you're trying to edit doesn't exist or may have been removed.",
+      "updated": "SMS template updated successfully",
+      "infoDescription": "Template name, description, and activation status.",
+      "namePlaceholder": "e.g., otp_verification",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "Brief description of this template",
+      "contentTitle": "Message Content",
+      "message": "Message",
+      "messagePlaceholder": "Enter your SMS message here…",
+      "messageDescription": "The SMS body text sent to recipients.",
+      "parametersDescription": "Use these variables in the message content. They will be replaced with actual values when the SMS is sent.",
+      "validation": {
+        "descriptionRequired": "Description is required",
+        "descriptionMin": "Description must be at least {min} characters",
+        "messageRequired": "Message is required",
+        "messageEmpty": "Message cannot be empty"
+      }
+    },
+    "details": {
+      "notFoundTitle": "SMS template not found",
+      "notFoundDescription": "The SMS template you're looking for doesn't exist or may have been removed.",
+      "parametersDescription": "Variables available in the message content. They are replaced with actual values when the SMS is sent.",
+      "contentTitle": "Message Content",
+      "message": "Message",
+      "characterCount": "Character Count",
+      "characters": "{count, plural, one {# character} other {# characters}}"
+    }
+  },
+  "themes": {
+    "page": {
+      "title": "Themes",
+      "description": "Create and manage branding themes. The active theme styles the console and identity surfaces, while clients may choose their own branding."
+    },
+    "backToList": "Back to Themes",
+    "backToDetails": "Back to Branding Details",
+    "list": {
+      "searchPlaceholder": "Search templates by name or company…",
+      "newTemplate": "New Template",
+      "loadError": "Failed to load branding",
+      "noMatchesTitle": "No matching templates",
+      "emptyTitle": "No branding templates",
+      "noMatchesDescription": "No templates match your search. Try a different name or company.",
+      "emptyDescription": "Create a branding template to customize the look of your auth experience."
+    },
+    "card": {
+      "untitled": "Untitled"
+    },
+    "actions": {
+      "viewDetails": "View Details",
+      "edit": "Edit Branding",
+      "restore": "Restore Defaults",
+      "restored": "\"{name}\" restored to the system default",
+      "restoreTitle": "Restore System Theme",
+      "restoreDescription": "Restore \"{name}\" to the seeded system defaults? This replaces edited theme values but keeps the current active theme selection.",
+      "activate": "Set as Active",
+      "activated": "\"{name}\" is now the active branding",
+      "activateTitle": "Set as Active Branding",
+      "activateDescriptionList": "Make \"{name}\" the active branding? The current active template will be deactivated.",
+      "activateDescription": "Make \"{name}\" the active branding? It becomes the loaded style and the current active template is deactivated.",
+      "delete": "Delete Branding",
+      "deleted": "Branding deleted successfully",
+      "deleteDescriptionList": "This will permanently delete this branding template. This action cannot be undone.",
+      "deleteDescription": "This action cannot be undone. This will permanently delete the branding template."
+    },
+    "header": {
+      "type": "Type",
+      "systemTemplate": "System Template",
+      "customTemplate": "Custom Template",
+      "created": "Created",
+      "lastUpdated": "Last updated",
+      "edit": "Edit",
+      "restore": "Restore"
+    },
+    "details": {
+      "notFoundTitle": "Branding not found",
+      "notFoundDescription": "The branding template you're looking for doesn't exist or may have been removed.",
+      "tabs": {
+        "overview": "Overview",
+        "theme": "Theme",
+        "clients": "Clients"
+      },
+      "loginTemplate": {
+        "title": "Login Template",
+        "description": "The selected hosted-auth layout shell."
+      },
+      "theme": {
+        "title": "Theme tokens",
+        "description": "The colors and typography applied by this template.",
+        "fontFamily": "Font family"
+      },
+      "assets": {
+        "title": "Brand Assets & Links",
+        "description": "Company name and the URLs surfaced across the auth experience.",
+        "companyName": "Company name",
+        "logoLabel": "Logo label (console)",
+        "logoDetail": "Logo detail (console)",
+        "showLogoLabel": "Show logo label (console)",
+        "identityLogoLabel": "Logo label (identity)",
+        "identityShowLogoLabel": "Show logo label (identity)",
+        "logoUrl": "Logo URL",
+        "faviconUrl": "Favicon URL",
+        "supportUrl": "Support URL",
+        "privacyPolicyUrl": "Privacy policy URL",
+        "termsOfServiceUrl": "Terms of service URL",
+        "yes": "Yes",
+        "no": "No"
+      },
+      "clients": {
+        "title": "Clients using this branding",
+        "count": "{count, plural, one {# client explicitly using this branding.} other {# clients explicitly using this branding.}}",
+        "none": "No clients are explicitly using this branding template.",
+        "loading": "Loading clients…",
+        "fallback": "Clients without an explicit branding template fall back to the tenant's active branding.",
+        "deleteNoticeEmpty": "Deleting this branding template will return any using clients to the tenant's active branding fallback.",
+        "deleteNotice": "Deleting this branding template will return these clients to the tenant's active branding fallback."
+      }
+    },
+    "form": {
+      "editTitle": "Edit Branding Template",
+      "loadingDescription": "Update the branding theme and its values",
+      "createTitle": "Create Branding Template",
+      "editNamedTitle": "Edit {name}",
+      "fallbackName": "Branding Template",
+      "createSubmit": "Create Template",
+      "updateSubmit": "Update Template",
+      "created": "Branding created successfully",
+      "updated": "Branding updated successfully",
+      "createDescription": "Create a new branding theme. It won't be active until you set it as the active template.",
+      "editDescription": "Update this branding theme. Setting it as active is a separate action.",
+      "systemWarning": "This is a system template. You can edit its values, but it can't be deleted.",
+      "logoFileType": "Only PNG, JPEG, or WebP images are allowed.",
+      "logoFileSize": "File must be 256 KB or smaller.",
+      "pagePreviewOption": "{group} - {page}",
+      "loginTemplate": "Login template",
+      "loginTemplateDescription": "Saved as configuration for the hosted login experience.",
+      "pagePreview": "Page preview",
+      "pagePreviewDescription": "Choose which hosted-auth page state is shown below.",
+      "formLogo": "Form logo",
+      "formLogoDescription": "Place the brand logo inside the form or above it.",
+      "visualDesign": "Visual design",
+      "visualDesignDescription": "Choose the treatment for the visual panel.",
+      "visualPanelTitle": "Visual panel title",
+      "visualPanelSubtitle": "Visual panel supporting text",
+      "visualPanelImageUrl": "Visual panel image URL",
+      "visualPanelImageUrlDescription": "Used as the visual panel background. Overlay and text colors still come from the theme.",
+      "pageTitle": "Page title",
+      "pageSubtitle": "Supporting text",
+      "basicTitle": "Basic Information",
+      "basicDescription": "The template name and company.",
+      "name": "Name",
+      "namePlaceholder": "e.g., acme-light",
+      "systemNameDescription": "System theme names are fixed so restore can always find the seeded default.",
+      "companyName": "Company name",
+      "companyPlaceholder": "Acme Inc.",
+      "assetsTitle": "Brand assets & links",
+      "assetsDescription": "Logo, labels, and the URLs surfaced across the auth experience.",
+      "logo": "Logo",
+      "logoDescription": "Shared logo image used by both the console and identity surfaces.",
+      "logoModeUpload": "Upload",
+      "logoUrl": "Logo URL",
+      "logoFile": "Logo file",
+      "logoFileHint": "PNG, JPEG, or WebP — max 256 KB.",
+      "logoPreview": "Logo preview",
+      "consoleTitle": "Console app",
+      "consoleDescription": "Shown in the admin console top panel and sign-in page.",
+      "logoLabel": "Logo label",
+      "showLabel": "Show label",
+      "logoDetail": "Logo detail",
+      "logoDetailPlaceholder": "Optional short text below the logo label",
+      "consoleLogoLabelDescription": "Shown beside the logo in the console top panel.",
+      "consoleLogoDetailDescription": "Shown under the logo label in the console top panel. Leave blank to enlarge the label.",
+      "identityTitle": "Identity app",
+      "identityDescription": "Shown on the public login and account pages. Public-facing — keep internal names out of it.",
+      "identityLogoLabelDescription": "Falls back to the console logo label when blank.",
+      "identityLogoDetailDescription": "Shown under the logo label on hosted auth pages. Leave blank to enlarge the label.",
+      "linksTitle": "Links",
+      "linksDescription": "Favicon and legal URLs surfaced across the auth experience.",
+      "faviconUrl": "Favicon URL",
+      "supportUrl": "Support URL",
+      "privacyPolicyUrl": "Privacy policy URL",
+      "termsOfServiceUrl": "Terms of service URL"
+    },
+    "editor": {
+      "settingsCount": "{count, plural, one {# setting} other {# settings}}",
+      "colorPicker": "{label} color picker",
+      "value": "{label} value"
+    },
+    "previews": {
+      "buttons": {
+        "hover": "{label} hover"
+      },
+      "table": {
+        "name": "Name",
+        "status": "Status",
+        "updated": "Updated",
+        "row1Name": "Console SPA",
+        "row2Name": "Identity API",
+        "active": "Active",
+        "pending": "Pending",
+        "today": "Today",
+        "yesterday": "Yesterday"
+      },
+      "listing": {
+        "title": "Admin role",
+        "description": "Full access for trusted administrators.",
+        "added": "Added today",
+        "tenant": "System tenant",
+        "note": "Meta lines like dates and attributes stay plain text — they are not sub-containers."
+      },
+      "iconContainers": {
+        "roleTitle": "Role assignment",
+        "roleDescription": "Used in user details role rows",
+        "userTitle": "User record",
+        "userDescription": "Used in identities and members lists",
+        "mfaTitle": "MFA method",
+        "mfaDescription": "Used in security setup options"
+      },
+      "subContainer": {
+        "note": "Metadata rows, key/value pairs, and nested surfaces inside a listing card."
+      },
+      "optionCard": {
+        "shortcutsTitle": "IAM Shortcuts",
+        "shortcutsDescription": "Common control-plane workflows",
+        "securityTitle": "Security Posture",
+        "securityDescription": "Configure authentication policy",
+        "note": "Clickable option rows — quick actions, shortcuts, and navigation links."
+      },
+      "card": {
+        "title": "Security policy",
+        "description": "Password and session requirements"
+      },
+      "alert": {
+        "title": "This is a system client.",
+        "description": "Some settings may be restricted and cannot be modified.",
+        "note": "Inline notice banners on form pages and detail views."
+      },
+      "switch": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      },
+      "switchBox": {
+        "title": "Allow registration",
+        "description": "Allow clients using this provider to create new accounts.",
+        "note": "Bordered box around switch fields — allow registration, token federation, and JIT provisioning."
+      },
+      "checkboxList": {
+        "admin": "Full access for trusted administrators.",
+        "editor": "Manage content and publishing.",
+        "viewer": "Read-only access.",
+        "note": "Bordered box around checkbox option lists — roles and permissions pickers."
+      },
+      "inputs": {
+        "text": "Text",
+        "search": "Search",
+        "searchValue": "Search users…",
+        "email": "Email",
+        "password": "Password",
+        "number": "Number",
+        "phone": "Phone",
+        "select": "Select",
+        "systemTenant": "System tenant",
+        "acmeTenant": "Acme tenant",
+        "disabledOption": "Disabled option",
+        "datePicker": "Date picker",
+        "disabled": "Disabled",
+        "lockedValue": "Locked value",
+        "validationError": "Validation error",
+        "validationErrorDescription": "Use the same invalid border and field error treatment.",
+        "validationErrorMessage": "Enter a valid domain.",
+        "phoneWithCountry": "Phone with country",
+        "scopePicker": "Scope picker",
+        "browse": "Browse",
+        "textarea": "Textarea",
+        "textareaValue": "Users created through this registration flow inherit the selected roles.",
+        "textareaHover": "Textarea hover",
+        "textareaHoverValue": "Policies applied when users accept an invitation.",
+        "textareaNote": "Multi-line inputs keep their own radius and surface.",
+        "fileUpload": "File upload",
+        "fileUploadPrompt": "Drop your image here, or click to browse",
+        "fileUploadHint": "PNG, JPG, GIF up to 5MB",
+        "chooseFile": "Choose File"
+      },
+      "login": {
+        "shell": "{layout} hosted-auth shell",
+        "fullscreen": "Fullscreen",
+        "exitFullscreen": "Exit fullscreen preview",
+        "support": "Support",
+        "privacy": "Privacy",
+        "terms": "Terms"
+      },
+      "palette": {
+        "primary": "Primary",
+        "secondary": "Secondary",
+        "accent": "Accent",
+        "app": "App",
+        "top": "Top",
+        "side": "Side",
+        "card": "Card",
+        "border": "Border",
+        "consoleTagline": "Tenant administration console"
+      },
+      "topPanel": {
+        "tenant": "System",
+        "search": "Search features",
+        "create": "Create",
+        "user": "User"
+      },
+      "sidePanel": {
+        "overview": "Overview",
+        "dashboard": "Dashboard",
+        "identityAccess": "Identity & Access",
+        "userManagement": "User Management",
+        "users": "Users",
+        "roles": "Roles",
+        "authentication": "Authentication",
+        "brandingSection": "Branding",
+        "branding": "Branding",
+        "security": "Security"
+      }
+    },
+    "tokenFields": {
+      "background": "{component} background",
+      "hoverColor": "{component} hover color",
+      "borderColor": "{component} border color",
+      "borderThickness": "{component} border thickness",
+      "borderRadius": "{component} border radius",
+      "textColor": "{component} text color",
+      "size": "{component} size",
+      "dotColor": "{component} dot color",
+      "uncheckedBackground": "{component} unchecked background",
+      "thumbColor": "{component} thumb background"
+    },
+    "tokenComponents": {
+      "alert": "Alert",
+      "textarea": "Textarea",
+      "switch": "Switch",
+      "switchSubContainer": "Switch box",
+      "checkboxSubContainer": "Checkbox list",
+      "iconContainer": "Icon container",
+      "topPanelControl": "Icon control",
+      "topPanelDropdownTrigger": "Tenant dropdown trigger",
+      "topPanelSearchTrigger": "Search trigger",
+      "topPanelProfileTrigger": "Profile trigger",
+      "topPanelCreateButton": "Create button",
+      "sidePanelSectionLabel": "Section label",
+      "sidePanelItem": "Parent item",
+      "sidePanelItemActive": "Active parent item",
+      "sidePanelSubItem": "Sub-item",
+      "sidePanelSubItemActive": "Active sub-item",
+      "primaryButton": "Primary button",
+      "secondaryButton": "Secondary button",
+      "outlineButton": "Outline button",
+      "destructiveButton": "Destructive button",
+      "ghostButton": "Ghost button",
+      "card": "Card",
+      "listingItem": "Listing item",
+      "listingSubContainer": "Sub-container",
+      "optionCard": "Option card",
+      "input": "Input and select",
+      "datePicker": "Date picker",
+      "tableContainer": "Table container",
+      "tableHeader": "Table header",
+      "tableRow": "Table row",
+      "tableCell": "Table cell",
+      "positiveBadges": "Positive",
+      "inProgressBadges": "In Progress",
+      "neutralBadges": "Neutral",
+      "negativeBadges": "Negative"
+    },
+    "tokenLabels": {
+      "colors": {
+        "primary": "Primary",
+        "secondary": "Secondary",
+        "accent": "Accent",
+        "appBackground": "App background",
+        "textPrimary": "Primary text",
+        "textMuted": "Muted text",
+        "border": "Border",
+        "authPageBackground": "Page background",
+        "authFormPanelBackground": "Form panel background",
+        "authFormPanelBorder": "Form panel border",
+        "authFormPanelText": "Form panel text",
+        "authVisualPanelBackground": "Visual panel background",
+        "authVisualPanelText": "Visual panel text",
+        "authVisualPanelOverlay": "Visual panel overlay",
+        "authDecorativeLight": "Decorative light shape",
+        "authDecorativeDark": "Decorative dark shape",
+        "authProgressPanelBackground": "Progress panel background",
+        "authSecurityPanelBackground": "Security panel background",
+        "topPanelBackground": "Top panel background",
+        "topPanelBorder": "Top panel border",
+        "topPanelText": "Top panel text",
+        "sidePanelBackground": "Side panel background",
+        "sidePanelBorder": "Side panel border",
+        "sidePanelSectionText": "Section label text",
+        "sidePanelItemIcon": "Item icon",
+        "sidePanelItemIconHover": "Item icon hover",
+        "sidePanelItemActiveIcon": "Active item icon",
+        "sidePanelItemHoverText": "Hover item text",
+        "sidePanelChevron": "Chevron",
+        "cardBackground": "Card background"
+      },
+      "font": {
+        "family": "Font family"
+      },
+      "effects": {
+        "authFormPanelShadow": "Form panel shadow"
+      }
+    },
+    "sections": {
+      "appFoundation": {
+        "title": "App foundation",
+        "description": "Global palette, text, borders, and typography used as the fallback when component tokens are not set."
+      },
+      "loginTemplate": {
+        "title": "Login template",
+        "description": "Hosted-auth layout surfaces that change between centered, split, full-page, modal, guided, and security templates."
+      },
+      "topPanel": {
+        "title": "Top panel",
+        "description": "Top navigation surface plus hamburger, tenant dropdown, and profile controls."
+      },
+      "sidePanel": {
+        "title": "Side panel",
+        "description": "Side navigation surface, labels, parent rows, active rows, and sub-items."
+      },
+      "buttons": {
+        "title": "Buttons",
+        "description": "Action buttons across the console — primary, secondary, outline, destructive, and ghost."
+      },
+      "card": {
+        "title": "Card",
+        "description": "Card surface defaults used by form panels, details, and repeated content, plus the listing cards, sub-containers (metadata rows), option cards, and alert banners used across the console."
+      },
+      "iconContainers": {
+        "title": "Icon containers",
+        "description": "Small icon wells used beside resources in listing rows, role tabs, detail headers, empty states, and setup panels."
+      },
+      "table": {
+        "title": "Table",
+        "description": "Table containers, headers, rows, hover states, and cells."
+      },
+      "inputs": {
+        "title": "Inputs and selects",
+        "description": "Text inputs, textareas, ordinary dropdown/select triggers, date pickers, toggle switches, and the switch boxes that wrap them outside the top panel."
+      },
+      "badges": {
+        "title": "Badges",
+        "description": "Badge styling shared by every badge in each tone group — positive, in progress, neutral, and negative. Status, system, and default badges all follow these styles."
+      }
+    },
+    "groups": {
+      "buttons": {
+        "primaryButton": {
+          "label": "Primary",
+          "title": "Primary button",
+          "description": "Primary actions, including the Create button in the top nav."
+        },
+        "secondaryButton": {
+          "label": "Secondary",
+          "title": "Secondary button",
+          "description": "Secondary action buttons."
+        },
+        "outlineButton": {
+          "label": "Outline",
+          "title": "Outline button",
+          "description": "Bordered surface buttons used for secondary commands — Edit, Cancel, listing actions, filters, and detail-page header buttons."
+        },
+        "destructiveButton": {
+          "label": "Destructive",
+          "title": "Destructive button",
+          "description": "Danger and destructive action buttons."
+        },
+        "ghostButton": {
+          "label": "Ghost",
+          "title": "Ghost button",
+          "description": "No background by default with a subtle hover tint — back links, icon row actions, and quiet text buttons."
+        }
+      },
+      "badges": {
+        "positive": {
+          "label": "Positive",
+          "title": "Positive badges",
+          "description": "Active, enabled, verified, and accepted states."
+        },
+        "inProgress": {
+          "label": "In progress",
+          "title": "In-progress badges",
+          "description": "Pending, draft, configuring, and maintenance states."
+        },
+        "neutral": {
+          "label": "Neutral",
+          "title": "Neutral badges",
+          "description": "Inactive, disabled, archived, and expired states."
+        },
+        "negative": {
+          "label": "Negative",
+          "title": "Negative badges",
+          "description": "Suspended, blocked, revoked, quarantined, and deprecated states."
+        }
+      },
+      "card": {
+        "card": {
+          "label": "Card",
+          "title": "Card",
+          "description": "Card surface defaults used by form panels, details, and repeated content."
+        },
+        "listingCard": {
+          "label": "Listing card",
+          "title": "Listing card",
+          "description": "Card-like list items used inside detail tabs such as roles, identities, MFA, sessions, activity, and trusted devices."
+        },
+        "subContainer": {
+          "label": "Sub-container",
+          "title": "Sub-container",
+          "description": "Boxed content inside a listing card — metadata rows, key/value pairs, and nested surfaces. Every sub-container shares this one config."
+        },
+        "optionCard": {
+          "label": "Option card",
+          "title": "Option card",
+          "description": "Clickable option rows used for shortcuts and navigation — quick actions, security links, and integration options."
+        },
+        "alert": {
+          "label": "Alert",
+          "title": "Alert",
+          "description": "Inline notice banners on forms and pages — system warnings, status notices, and rotation messages."
+        }
+      },
+      "inputs": {
+        "inputs": {
+          "label": "Inputs & selects",
+          "title": "Inputs and selects",
+          "description": "Text inputs, ordinary dropdown/select triggers, and date pickers outside the top panel."
+        },
+        "textarea": {
+          "label": "Textarea",
+          "title": "Textarea",
+          "description": "Multi-line text inputs with their own radius and surface."
+        },
+        "switch": {
+          "label": "Switch",
+          "title": "Switch",
+          "description": "Toggle control styling."
+        },
+        "switchSubContainer": {
+          "label": "Switch box",
+          "title": "Switch box",
+          "description": "The bordered box that wraps a switch field — allow registration, token federation, and JIT provisioning."
+        },
+        "checkboxSubContainer": {
+          "label": "Checkbox list",
+          "title": "Checkbox list",
+          "description": "The bordered box that wraps a checkbox option list — roles and permissions pickers."
+        }
+      },
+      "topPanel": {
+        "colors": {
+          "label": "Colors",
+          "title": "Colors",
+          "description": "Top panel surface, border and text."
+        },
+        "topPanelControl": {
+          "label": "Icon control",
+          "title": "Icon control",
+          "description": "Sidebar toggle, help, and other icon-only buttons."
+        },
+        "topPanelDropdownTrigger": {
+          "label": "Tenant dropdown",
+          "title": "Tenant dropdown",
+          "description": "The tenant switcher trigger."
+        },
+        "topPanelSearchTrigger": {
+          "label": "Search",
+          "title": "Search",
+          "description": "Feature search trigger beside the tenant dropdown."
+        },
+        "topPanelProfileTrigger": {
+          "label": "Profile",
+          "title": "Profile trigger",
+          "description": "User avatar and name dropdown trigger."
+        },
+        "topPanelCreateButton": {
+          "label": "Create",
+          "title": "Create button",
+          "description": "The primary create/resource button."
+        }
+      },
+      "sidePanel": {
+        "colors": {
+          "label": "Colors",
+          "title": "Colors",
+          "description": "Side panel surface, border, and decorative tokens."
+        },
+        "sidePanelSectionLabel": {
+          "label": "Section label",
+          "title": "Section label",
+          "description": "Category headings in the side navigation."
+        },
+        "parentItem": {
+          "label": "Parent items",
+          "title": "Parent items",
+          "description": "Top-level navigation rows and their active state."
+        },
+        "subItem": {
+          "label": "Sub-items",
+          "title": "Sub-items",
+          "description": "Nested rows under a parent item and their active state."
+        }
+      }
+    }
+  },
+  "templateCatalog": {
+    "logoPlacements": {
+      "insideForm": "Inside form",
+      "aboveForm": "Above form"
+    },
+    "visualStyles": {
+      "default": "Default",
+      "identityMesh": "Identity mesh",
+      "accessGrid": "Access grid",
+      "securityRadar": "Security radar",
+      "trustCircuit": "Trust circuit",
+      "auditTrail": "Audit trail",
+      "sessionOrbit": "Session orbit",
+      "image": "Image URL"
+    },
+    "templates": {
+      "centeredCard": {
+        "label": "Centered Card",
+        "summary": "A balanced card layout with brand presence, calm spacing, and predictable auth actions.",
+        "bestFor": "General SaaS login and registration",
+        "flowTreatment": "All auth steps reuse a single centered container."
+      },
+      "splitShowcase": {
+        "label": "Split Showcase",
+        "summary": "A polished two-column experience with a visual brand panel beside the auth form.",
+        "bestFor": "Product-led and customer-facing tenants",
+        "flowTreatment": "Brand panel remains stable while each auth step swaps in the form panel."
+      },
+      "stepperFlow": {
+        "label": "Cover Card",
+        "summary": "A centered auth card with the form and visual cover enclosed in one polished surface.",
+        "bestFor": "Enterprise IAM and tenant-branded access",
+        "flowTreatment": "A single centered card keeps the active auth form beside a configurable visual cover."
+      },
+      "editorialCover": {
+        "label": "Editorial Cover",
+        "summary": "A split cover layout with the visual panel on the opposite side and the logo reserved for the form.",
+        "bestFor": "Consumer-facing auth and branded communities",
+        "flowTreatment": "The visual panel uses the same configurable split artwork while the auth form owns the brand lockup."
+      }
+    },
+    "features": {
+      "login": "Login",
+      "registration": "Registration",
+      "mfa": "MFA",
+      "recovery": "Recovery",
+      "linkAccount": "Link account",
+      "invites": "Invites",
+      "legalLinks": "Legal links",
+      "socialLogin": "Social login",
+      "marketingConsent": "Marketing consent"
+    }
+  }
+}

@@ -1,11 +1,12 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { CheckCircle2, Clock3, RefreshCw, RotateCcw, TriangleAlert } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import type { DeliveryHistoryItem } from "@/services/api/webhooks"
 import { useReplayWebhookDelivery, useWebhookDeliveries } from "@/hooks/useWebhooks"
 
@@ -21,6 +22,8 @@ function deliveryStatusVariant(
   return "secondary"
 }
 
+const formatDeliveredAt = (value: string) => formatDateTime(value, "dateTimeSeconds")
+
 function DeliveryStatusIcon({ status }: { status: DeliveryHistoryItem["final_status"] }) {
   if (status === "success") return <CheckCircle2 className="size-4" />
   if (status === "dead_letter") return <TriangleAlert className="size-4" />
@@ -28,6 +31,7 @@ function DeliveryStatusIcon({ status }: { status: DeliveryHistoryItem["final_sta
 }
 
 export function WebhookDeliveries({ webhookId }: Props) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const [replayingId, setReplayingId] = useState<string | null>(null)
 
@@ -38,9 +42,9 @@ export function WebhookDeliveries({ webhookId }: Props) {
     setReplayingId(deliveryId)
     try {
       await replayMut.mutateAsync(eventId)
-      showSuccess("Delivery replay initiated")
+      showSuccess(t("webhooks.deliveries.toast.replayInitiated"))
     } catch (e) {
-      showError(e, "Replay failed")
+      showError(e, t("webhooks.deliveries.toast.replayFailed"))
     } finally {
       setReplayingId(null)
     }
@@ -50,12 +54,12 @@ export function WebhookDeliveries({ webhookId }: Props) {
 
   return (
     <InformationCard
-      title="Delivery History"
-      description="Recent delivery attempts for this webhook endpoint."
+      title={t("webhooks.deliveries.title")}
+      description={t("webhooks.deliveries.description")}
       icon={RefreshCw}
       action={
         <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => refetch()}>
-          <RefreshCw className="h-3 w-3 mr-1" /> Refresh
+          <RefreshCw className="h-3 w-3 mr-1" /> {t("webhooks.deliveries.refresh")}
         </Button>
       }
     >
@@ -64,15 +68,15 @@ export function WebhookDeliveries({ webhookId }: Props) {
 
         {isError && (
           <p className="py-8 text-center text-sm text-destructive">
-            Failed to load delivery history.
+            {t("webhooks.deliveries.loadFailed")}
           </p>
         )}
 
         {!isLoading && !isError && deliveries.length === 0 && (
           <EmptyState
             icon={RefreshCw}
-            title="No deliveries"
-            description="Delivery attempts will appear here after subscribed events are emitted."
+            title={t("webhooks.deliveries.emptyTitle")}
+            description={t("webhooks.deliveries.emptyDescription")}
           />
         )}
 
@@ -95,18 +99,18 @@ export function WebhookDeliveries({ webhookId }: Props) {
                         variant={deliveryStatusVariant(d.final_status)}
                         className="font-normal capitalize"
                       >
-                        {d.final_status === "dead_letter" ? "Dead-lettered" : d.final_status}
+                        {d.final_status === "dead_letter" ? t("webhooks.deliveries.deadLettered") : d.final_status}
                       </Badge>
                       {d.is_replay && (
                         <Badge variant="outline" className="font-normal">
-                          Replay
+                          {t("webhooks.deliveries.replayBadge")}
                         </Badge>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      <span>Response: {d.response_status ?? "N/A"}</span>
-                      <span>Attempt {d.attempt_count}</span>
-                      <span>{safeFormat(d.created_at, "PPpp")}</span>
+                      <span>{d.response_status != null ? t("webhooks.deliveries.response", { status: d.response_status }) : t("webhooks.deliveries.responseNone")}</span>
+                      <span>{t("webhooks.deliveries.attempt", { attempt: d.attempt_count })}</span>
+                      <span>{formatDeliveredAt(d.created_at)}</span>
                     </div>
                     {d.response_summary && (
                       <p className="break-words text-sm text-muted-foreground">
@@ -123,7 +127,7 @@ export function WebhookDeliveries({ webhookId }: Props) {
                   onClick={() => replay(d.delivery_history_id, d.event_id)}
                 >
                   <RotateCcw className="h-3 w-3" />
-                  Replay
+                  {t("webhooks.deliveries.replay")}
                 </Button>
               </div>
             ))}

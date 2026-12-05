@@ -2,6 +2,9 @@ import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Trans, useTranslation } from "react-i18next"
+
+const MAPS_TO = "\u2192"
 
 export interface AttributeMappingRow {
   id: string
@@ -38,14 +41,17 @@ export function AttributeMappingEditor({
   onUpdate,
   onRemove,
 }: AttributeMappingEditorProps) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="space-y-1">
-          <Label>Attribute mapping</Label>
+          <Label>{t("workloadIdentity.mapping.label")}</Label>
           <p className="text-sm text-muted-foreground">
-            Copy claims from the workload&apos;s token into the issued access token. The
-            source may be a nested path, e.g. <code className="text-xs">github.repository</code>.
+            <Trans
+              i18nKey="workloadIdentity.mapping.description"
+              components={{ code: <code className="text-xs" /> }}
+            />
           </p>
         </div>
         <Button
@@ -56,20 +62,20 @@ export function AttributeMappingEditor({
           disabled={disabled}
         >
           <Plus className="size-4 mr-1" />
-          Add
+          {t("workloadIdentity.mapping.add")}
         </Button>
       </div>
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground rounded-md border border-dashed p-4">
-          No claims are copied. The issued token will carry only the standard claims.
+          {t("workloadIdentity.mapping.empty")}
         </p>
       ) : (
         <div className="space-y-2">
           {rows.map((row) => (
             <div key={row.id} className="flex items-start gap-2">
               <Input
-                aria-label="Source claim in the workload token"
+                aria-label={t("workloadIdentity.mapping.sourceLabel")}
                 placeholder="repository"
                 value={row.externalClaim}
                 onChange={(e) => onUpdate(row.id, { externalClaim: e.target.value })}
@@ -77,10 +83,10 @@ export function AttributeMappingEditor({
                 className="font-mono text-sm"
               />
               <span className="pt-2 text-muted-foreground" aria-hidden="true">
-                &rarr;
+                {MAPS_TO}
               </span>
               <Input
-                aria-label="Claim name to write in the issued token"
+                aria-label={t("workloadIdentity.mapping.targetLabel")}
                 placeholder="repository"
                 value={row.tokenClaim}
                 onChange={(e) => onUpdate(row.id, { tokenClaim: e.target.value })}
@@ -91,7 +97,7 @@ export function AttributeMappingEditor({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Remove mapping"
+                aria-label={t("workloadIdentity.mapping.remove")}
                 onClick={() => onRemove(row.id)}
                 disabled={disabled}
               >

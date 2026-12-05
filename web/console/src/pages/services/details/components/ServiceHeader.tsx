@@ -24,7 +24,8 @@ import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/component
 import { SystemBadge } from "@/components/badges"
 import { useDeleteService, useUpdateServiceStatus } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
+import { useTranslation } from "react-i18next"
 import type { ServiceResponse, ServiceStatus } from "@/services/api/services/types"
 
 interface ServiceHeaderProps {
@@ -34,45 +35,46 @@ interface ServiceHeaderProps {
 
 interface StatusAction {
   status: ServiceStatus
-  label: string
-  title: string
-  description: string
+  labelKey: `services.actions.status.${ServiceStatus}.label`
+  titleKey: `services.actions.status.${ServiceStatus}.title`
+  descriptionKey: `services.actions.status.${ServiceStatus}.description`
   icon: typeof Play
 }
 
 const STATUS_ACTIONS: Record<ServiceStatus, StatusAction> = {
   active: {
     status: "active",
-    label: "Activate Service",
-    title: "Activate Service",
-    description: "Are you sure you want to activate this service? Its APIs and policies will be available for use.",
+    labelKey: "services.actions.status.active.label",
+    titleKey: "services.actions.status.active.title",
+    descriptionKey: "services.actions.status.active.description",
     icon: Play,
   },
   maintenance: {
     status: "maintenance",
-    label: "Set Maintenance",
-    title: "Set Maintenance Mode",
-    description: "Are you sure you want to put this service into maintenance mode?",
+    labelKey: "services.actions.status.maintenance.label",
+    titleKey: "services.actions.status.maintenance.title",
+    descriptionKey: "services.actions.status.maintenance.description",
     icon: Pause,
   },
   deprecated: {
     status: "deprecated",
-    label: "Deprecate Service",
-    title: "Deprecate Service",
-    description: "Are you sure you want to mark this service as deprecated?",
+    labelKey: "services.actions.status.deprecated.label",
+    titleKey: "services.actions.status.deprecated.title",
+    descriptionKey: "services.actions.status.deprecated.description",
     icon: Archive,
   },
   inactive: {
     status: "inactive",
-    label: "Deactivate Service",
-    title: "Deactivate Service",
-    description: "Are you sure you want to deactivate this service? Its APIs and policies will no longer be available.",
+    labelKey: "services.actions.status.inactive.label",
+    titleKey: "services.actions.status.inactive.title",
+    descriptionKey: "services.actions.status.inactive.description",
     icon: XCircle,
   },
 }
 
 export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const deleteServiceMutation = useDeleteService()
   const updateStatusMutation = useUpdateServiceStatus()
@@ -82,7 +84,7 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
   const handleDelete = async () => {
     try {
       await deleteServiceMutation.mutateAsync(serviceId)
-      showSuccess("Service deleted successfully")
+      showSuccess(t("services.actions.deleted"))
       navigate(`/services`)
     } catch (error) {
       showError(error)
@@ -93,7 +95,7 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ serviceId, data: { status: statusAction.status } })
-      showSuccess(`Service status updated to ${statusAction.status}`)
+      showSuccess(t("services.actions.statusUpdated", { status: statusAction.status }))
     } catch (error) {
       showError(error)
     } finally {
@@ -110,28 +112,28 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
   const attributes: DetailAttribute[] = [
     {
       icon: Server,
-      label: "Service Name",
+      label: t("services.header.serviceName"),
       value: <span className="font-mono text-xs">{service.name}</span>,
     },
     {
       icon: Server,
-      label: "Version",
+      label: t("services.columns.version"),
       value: <span className="font-mono text-xs">{service.version}</span>,
     },
     {
       icon: CalendarDays,
-      label: "Created",
-      value: safeFormat(service.created_at, "PP"),
+      label: t("services.columns.created"),
+      value: formatDateTime(service.created_at, "date"),
     },
     {
       icon: CalendarDays,
-      label: "Last updated",
-      value: safeFormat(service.updated_at, "PP"),
+      label: t("services.header.lastUpdated"),
+      value: formatDateTime(service.updated_at, "date"),
     },
     {
       icon: Server,
-      label: "Type",
-      value: service.is_system ? "System Service" : "Custom Service",
+      label: t("services.header.type"),
+      value: service.is_system ? t("services.header.systemService") : t("services.header.customService"),
     },
   ]
 
@@ -162,17 +164,17 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
                 className="h-9 gap-2"
                 onClick={() =>
                   navigate(`/services/${serviceId}/edit`, {
-                    state: { from: `/services/${serviceId}`, backLabel: "Back to Service Details" },
+                    state: { from: `/services/${serviceId}`, backLabel: t("services.header.backToDetails") },
                   })
                 }
               >
                 <Edit className="size-4" />
-                Edit
+                {t("services.header.edit")}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">Open actions</span>
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
                     <MoreVertical className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -188,7 +190,7 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
                       }
                     >
                       <action.icon className="mr-2 size-4" />
-                      {action.label}
+                      {t(action.labelKey)}
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenuSeparator />
@@ -197,7 +199,7 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
                     className="text-destructive focus:text-destructive"
                   >
                     <Trash2 className="mr-2 size-4" />
-                    Delete Service
+                    {t("services.actions.delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -210,12 +212,12 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
         open={!!statusAction}
         onOpenChange={(open) => { if (!open) setStatusAction(null) }}
         onConfirm={handleStatusChange}
-        title={statusAction?.title ?? ""}
-        description={statusAction?.description ?? ""}
+        title={statusAction ? t(statusAction.titleKey) : ""}
+        description={statusAction ? t(statusAction.descriptionKey) : ""}
         // Everything except Activate takes the service (partly) out of use →
         // red confirm. Activate is restorative → normal confirm.
         variant={statusAction && statusAction.status !== "active" ? "destructive" : "default"}
-        confirmText={statusAction?.label}
+        confirmText={statusAction ? t(statusAction.labelKey) : undefined}
         isLoading={updateStatusMutation.isPending}
       />
 
@@ -223,8 +225,8 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete Service"
-        description="This action cannot be undone. This will permanently delete the service and all associated data."
+        title={t("services.actions.delete")}
+        description={t("services.header.deleteDescription")}
         itemName={service.name}
         isDeleting={deleteServiceMutation.isPending}
       />

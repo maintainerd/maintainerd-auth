@@ -4,7 +4,7 @@
  * Removes the per-resource boilerplate (build query → call verb → unwrap → throw).
  * A new resource's service becomes a few lines instead of ~90.
  *
- *   const api = createResourceApi<Row, Create, Update>('/things', 'thing')
+ *   const api = createResourceApi<Row, Create, Update>('/things', failureKeys)
  *
  * The `TList` type parameter lets a resource declare its list shape:
  *   - paginated resources:  createResourceApi<Row, ..., PaginatedResponse<Row>>(...)
@@ -13,6 +13,7 @@
  * Resources with extra/bespoke endpoints can spread this and add their own calls.
  */
 
+import type { ParseKeys } from 'i18next'
 import { get, post, put, deleteRequest } from '../client'
 import type { ApiResponse } from '../types'
 import { unwrap, assertSuccess } from './unwrap'
@@ -26,20 +27,23 @@ export interface ResourceApi<TRow, TCreate, TUpdate, TList> {
   remove: (id: string) => Promise<void>
 }
 
+/** The catalog message each call shows when the server sends none. */
+export type ResourceFailures = Record<keyof ResourceApi<unknown, unknown, unknown, unknown>, ParseKeys>
+
 export function createResourceApi<TRow, TCreate, TUpdate, TList = TRow[]>(
   base: string,
-  label: string,
+  failures: ResourceFailures,
 ): ResourceApi<TRow, TCreate, TUpdate, TList> {
   return {
     list: (params) =>
-      get<ApiResponse<TList>>(`${base}${buildQuery(params)}`).then((r) => unwrap(r, `fetch ${label}s`)),
+      get<ApiResponse<TList>>(`${base}${buildQuery(params)}`).then((r) => unwrap(r, failures.list)),
     getById: (id) =>
-      get<ApiResponse<TRow>>(`${base}/${id}`).then((r) => unwrap(r, `fetch ${label}`)),
+      get<ApiResponse<TRow>>(`${base}/${id}`).then((r) => unwrap(r, failures.getById)),
     create: (data) =>
-      post<ApiResponse<TRow>>(base, data).then((r) => unwrap(r, `create ${label}`)),
+      post<ApiResponse<TRow>>(base, data).then((r) => unwrap(r, failures.create)),
     update: (id, data) =>
-      put<ApiResponse<TRow>>(`${base}/${id}`, data).then((r) => unwrap(r, `update ${label}`)),
+      put<ApiResponse<TRow>>(`${base}/${id}`, data).then((r) => unwrap(r, failures.update)),
     remove: (id) =>
-      deleteRequest<ApiResponse<void>>(`${base}/${id}`).then((r) => assertSuccess(r, `delete ${label}`)),
+      deleteRequest<ApiResponse<void>>(`${base}/${id}`).then((r) => assertSuccess(r, failures.remove)),
   }
 }

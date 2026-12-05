@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertTriangle } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 interface ConfirmationDialogProps {
   open: boolean
@@ -30,13 +31,14 @@ export function ConfirmationDialog({
   onConfirm,
   title,
   description,
-  confirmText = "Confirm",
-  cancelText = "Cancel",
+  confirmText,
+  cancelText,
   variant = "default",
   isLoading = false,
   showWarning = false,
   warningMessage,
 }: ConfirmationDialogProps) {
+  const { t } = useTranslation()
   const handleConfirm = async () => {
     await onConfirm()
     onOpenChange(false)
@@ -63,14 +65,14 @@ export function ConfirmationDialog({
             onClick={() => onOpenChange(false)}
             disabled={isLoading}
           >
-            {cancelText}
+            {cancelText ?? t("common.actions.cancel")}
           </Button>
           <Button
             variant={variant}
             onClick={handleConfirm}
             disabled={isLoading}
           >
-            {isLoading ? "Processing…" : confirmText}
+            {isLoading ? t("components.confirmationDialog.processing") : (confirmText ?? t("components.confirmationDialog.confirm"))}
           </Button>
         </DialogFooter>
       </DialogContent>

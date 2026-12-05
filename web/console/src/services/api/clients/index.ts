@@ -44,7 +44,7 @@ export async function fetchClients(params?: ClientQueryParams): Promise<ClientLi
   const endpoint = `${API_ENDPOINTS.CLIENT}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<ClientListResponse>>(endpoint)
 
-  return unwrap(response, 'fetch clients')
+  return unwrap(response, 'components.services.failed.fetchClients')
 }
 
 /**
@@ -54,7 +54,7 @@ export async function fetchClientById(clientId: string): Promise<ClientResponse>
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}`
   const response = await get<ApiResponse<ClientResponse>>(endpoint)
 
-  return unwrap(response, 'fetch client')
+  return unwrap(response, 'components.services.failed.fetchClient')
 }
 
 /**
@@ -64,7 +64,7 @@ export async function createClient(data: CreateClientRequest): Promise<ClientCre
   const endpoint = API_ENDPOINTS.CLIENT
   const response = await post<ApiResponse<ClientCreateResponse>>(endpoint, data)
 
-  return unwrap(response, 'create client')
+  return unwrap(response, 'components.services.failed.createClient')
 }
 
 /**
@@ -74,7 +74,7 @@ export async function updateClient(clientId: string, data: UpdateClientRequest):
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}`
   const response = await put<ApiResponse<ClientResponse>>(endpoint, data)
 
-  return unwrap(response, 'update client')
+  return unwrap(response, 'components.services.failed.updateClient')
 }
 
 /**
@@ -84,7 +84,7 @@ export async function deleteClient(clientId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'delete client')
+  assertSuccess(response, 'components.services.failed.deleteClient')
 }
 
 /**
@@ -97,7 +97,7 @@ export async function addClientIdentityProvider(
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/identity_providers`
   const response = await post<ApiResponse<ClientResponse>>(endpoint, data)
 
-  return unwrap(response, 'connect identity provider')
+  return unwrap(response, 'components.services.failed.connectIdentityProvider')
 }
 
 /**
@@ -110,7 +110,7 @@ export async function removeClientIdentityProvider(
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/identity_providers/${connectionId}`
   const response = await deleteRequest<ApiResponse<ClientResponse>>(endpoint)
 
-  return unwrap(response, 'disconnect identity provider')
+  return unwrap(response, 'components.services.failed.disconnectIdentityProvider')
 }
 
 export interface UpdateClientIdentityProviderRequest {
@@ -127,7 +127,7 @@ export async function updateClientIdentityProvider(
 ): Promise<ClientResponse> {
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/identity_providers/${connectionId}`
   const response = await put<ApiResponse<ClientResponse>>(endpoint, data)
-  return unwrap(response, 'update identity provider connection')
+  return unwrap(response, 'components.services.failed.updateIdentityProviderConnection')
 }
 
 /**
@@ -137,7 +137,7 @@ export async function updateClientStatus(clientId: string, data: UpdateClientSta
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/status`
   const response = await put<ApiResponse<ClientResponse>>(endpoint, data)
 
-  return unwrap(response, 'update client status')
+  return unwrap(response, 'components.services.failed.updateClientStatus')
 }
 
 /**
@@ -150,7 +150,7 @@ export async function rotateClientSecret(
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/rotate-secret`
   const response = await post<ApiResponse<RotateClientSecretResponse>>(endpoint, data)
 
-  return unwrap(response, 'rotate client secret')
+  return unwrap(response, 'components.services.failed.rotateClientSecret')
 }
 
 /**
@@ -160,7 +160,7 @@ export async function fetchClientConfig(clientId: string): Promise<ClientConfig>
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/config`
   const response = await get<ApiResponse<ClientConfig>>(endpoint)
 
-  return unwrap(response, 'fetch client config')
+  return unwrap(response, 'components.services.failed.fetchClientConfig')
 }
 
 /**
@@ -170,7 +170,7 @@ export async function fetchClientUris(clientId: string): Promise<ClientUrisRespo
   const endpoint = `${API_ENDPOINTS.CLIENT}/${clientId}/uris`
   const response = await get<ApiResponse<ClientUrisResponse>>(endpoint)
 
-  return unwrap(response, 'fetch client URIs')
+  return unwrap(response, 'components.services.failed.fetchClientURIs')
 }
 
 /**
@@ -179,7 +179,7 @@ export async function fetchClientUris(clientId: string): Promise<ClientUrisRespo
 export async function replaceClientUris(clientId: string, data: ReplaceClientUrisRequest): Promise<ClientUrisResponse> {
   const response = await put<ApiResponse<ClientUrisResponse>>(`${API_ENDPOINTS.CLIENT}/${clientId}/uris`, data)
 
-  return unwrap(response, 'save client URIs')
+  return unwrap(response, 'components.services.failed.saveClientURIs')
 }
 
 /**
@@ -190,7 +190,7 @@ export async function fetchClientApis(clientId: string): Promise<ClientApisRespo
     `${API_ENDPOINTS.CLIENT}/${clientId}/apis`
   )
 
-  return unwrap(response, 'fetch client APIs')
+  return unwrap(response, 'components.services.failed.fetchClientAPIs')
 }
 
 /**
@@ -202,7 +202,7 @@ export async function addClientApis(clientId: string, data: AddClientApisRequest
     data
   )
 
-  assertSuccess(response, 'add APIs to client')
+  assertSuccess(response, 'components.services.failed.addAPIsToClient')
 }
 
 /**
@@ -213,7 +213,7 @@ export async function removeClientApi(clientId: string, apiId: string): Promise<
     `${API_ENDPOINTS.CLIENT}/${clientId}/apis/${apiId}`
   )
 
-  assertSuccess(response, 'remove API from client')
+  assertSuccess(response, 'components.services.failed.removeAPIFromClient')
 }
 
 /**
@@ -229,7 +229,7 @@ export async function addClientApiPermissions(
     data
   )
 
-  assertSuccess(response, 'add permissions to client API')
+  assertSuccess(response, 'components.services.failed.addPermissionsToClientAPI')
 }
 
 /**
@@ -244,7 +244,7 @@ export async function removeClientApiPermission(
     `${API_ENDPOINTS.CLIENT}/${clientId}/apis/${apiId}/permissions/${permissionId}`
   )
 
-  assertSuccess(response, 'remove permission from client API')
+  assertSuccess(response, 'components.services.failed.removePermissionFromClientAPI')
 }
 
 /**
@@ -252,7 +252,7 @@ export async function removeClientApiPermission(
  */
 export async function fetchClientRoles(clientId: string): Promise<Role[]> {
   const response = await get<ApiResponse<Role[]>>(API_ENDPOINTS.CLIENT_ROLES(clientId))
-  return unwrap(response, 'fetch client roles')
+  return unwrap(response, 'components.services.failed.fetchClientRoles')
 }
 
 /**
@@ -263,7 +263,7 @@ export async function addClientRole(clientId: string, roleUuid: string): Promise
     API_ENDPOINTS.CLIENT_ROLES(clientId),
     { role_id: roleUuid },
   )
-  assertSuccess(response, 'add client role')
+  assertSuccess(response, 'components.services.failed.addClientRole')
 }
 
 /**
@@ -273,5 +273,5 @@ export async function removeClientRole(clientId: string, roleUuid: string): Prom
   const response = await deleteRequest<ApiResponse<void>>(
     `${API_ENDPOINTS.CLIENT_ROLES(clientId)}/${roleUuid}`,
   )
-  assertSuccess(response, 'remove client role')
+  assertSuccess(response, 'components.services.failed.removeClientRole')
 }

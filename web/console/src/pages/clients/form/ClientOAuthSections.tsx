@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import {
@@ -9,20 +10,14 @@ import {
 } from "@/components/form"
 import { FormScopeField, FormSwitchSubContainer, FormUrlField } from "@/components/inputs"
 import type { ClientType } from "@/services/api/clients/types"
-import type { ClientTypeCapability } from "./clientTypeConfig"
+import { localizeOptions, type ClientTypeCapability } from "./clientTypeConfig"
 import { ID_TOKEN_ALG_INHERIT, REQUIRED_ACR_INHERIT, type ClientFormState } from "./useClientFormState"
 
-const ID_TOKEN_ALG_OPTIONS: SelectOption[] = [
-  { value: ID_TOKEN_ALG_INHERIT, label: "Inherit tenant default" },
-  { value: "RS256", label: "RS256" },
-  { value: "PS256", label: "PS256" },
-]
+const ID_TOKEN_ALGS = ["RS256", "PS256"]
 
-const REQUIRED_ACR_OPTIONS: SelectOption[] = [
-  { value: REQUIRED_ACR_INHERIT, label: "Inherit tenant default" },
-  { value: "1", label: "Password / single factor (ACR 1)" },
-  { value: "2", label: "Require step-up — MFA (ACR 2)" },
-]
+// A code sample of the expected JWK Set shape, not copy.
+const JWKS_PLACEHOLDER = '{\n  "keys": [\n    { "kty": "RSA", "kid": "...", "n": "...", "e": "AQAB" }\n  ]\n}'
+
 
 /** OAuth flow, tokens, keys, service identity, logout and step-up cards of the client form (UIX-016). */
 export function ClientOAuthSections({
@@ -38,6 +33,16 @@ export function ClientOAuthSections({
   isLoading: boolean
   isSystemClient: boolean
 }) {
+  const { t } = useTranslation()
+  const idTokenAlgOptions: SelectOption[] = [
+    { value: ID_TOKEN_ALG_INHERIT, label: t("clients.form.inheritTenantDefault") },
+    ...ID_TOKEN_ALGS.map((alg) => ({ value: alg, label: alg })),
+  ]
+  const requiredAcrOptions: SelectOption[] = [
+    { value: REQUIRED_ACR_INHERIT, label: t("clients.form.inheritTenantDefault") },
+    { value: "1", label: t("clients.information.acr1") },
+    { value: "2", label: t("clients.form.stepUp.acr2Option") },
+  ]
   const {
     grantTypes,
     setGrantTypes,
@@ -103,21 +108,21 @@ export function ClientOAuthSections({
       {/* OAuth Flow Configuration */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">OAuth Flow Configuration</CardTitle>
+          <CardTitle className="text-base">{t("clients.form.oauth.title")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Configure the standard OAuth and OIDC behavior for this client.
+            {t("clients.form.oauth.description")}
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-3">
             <div>
-              <Label>Grant Types</Label>
+              <Label>{t("clients.form.oauth.grantTypes")}</Label>
               <p className="text-xs text-muted-foreground">
-                Select the OAuth grant types this client can use.
+                {t("clients.form.oauth.grantTypesDescription")}
               </p>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
-              {capability.grantTypeOptions.map((option) => (
+              {localizeOptions(capability.grantTypeOptions).map((option) => (
                 <FormCheckboxField
                   key={option.value}
                   id={`grant-${option.value}`}
@@ -133,15 +138,15 @@ export function ClientOAuthSections({
           {capability.showResponseTypes && (
             <div className="space-y-3">
               <div>
-                <Label>Response Types</Label>
+                <Label>{t("clients.form.oauth.responseTypes")}</Label>
                 <p className="text-xs text-muted-foreground">
-                  Select the authorization response types this client supports.
+                  {t("clients.form.oauth.responseTypesDescription")}
                 </p>
               </div>
               <div className="grid gap-3 md:grid-cols-3">
                 <FormCheckboxField
                   id="response-code"
-                  label="Code"
+                  label={t("clients.form.oauth.code")}
                   checked={responseTypes.includes("code")}
                   onCheckedChange={() => toggleConfigValue("code", responseTypes, setResponseTypes)}
                   disabled={isSystemClient || isLoading}
@@ -151,32 +156,32 @@ export function ClientOAuthSections({
           )}
 
           <FormSelectField
-            label="Token Endpoint Auth Method"
-            placeholder="Select auth method"
-            options={capability.authMethodOptions}
+            label={t("clients.form.oauth.authMethod")}
+            placeholder={t("clients.form.oauth.authMethodPlaceholder")}
+            options={localizeOptions(capability.authMethodOptions)}
             value={tokenEndpointAuthMethod}
             onValueChange={(value) => { markDirty(); setTokenEndpointAuthMethod(value) }}
             disabled={isSystemClient || isLoading || capability.isPublic}
             description={capability.isPublic
-              ? "Public clients do not authenticate with a secret at the token endpoint"
-              : "How this client authenticates when calling the token endpoint"}
+              ? t("clients.form.oauth.authMethodPublic")
+              : t("clients.form.oauth.authMethodConfidential")}
             required
           />
 
           <FormScopeField
-            label="Allowed Scopes"
-            placeholder="openid, profile, email"
+            label={t("clients.form.oauth.scopes")}
+            placeholder={t("clients.form.oauth.scopesPlaceholder")}
             value={allowedScopes}
             onValueChange={(value) => { markDirty(); setAllowedScopes(value) }}
             disabled={isSystemClient || isLoading}
-            description="Comma-separated scopes this client can request. Use Browse to pick common scopes."
+            description={t("clients.form.oauth.scopesDescription")}
           />
 
           <div className="grid gap-4 md:grid-cols-2">
             <FormSwitchSubContainer
               id="requireConsent"
-              label="Require Consent"
-              description="Require user consent before issuing tokens for this client"
+              label={t("clients.form.oauth.requireConsent")}
+              description={t("clients.form.oauth.requireConsentDescription")}
               checked={requireConsent}
               onCheckedChange={(checked) => { markDirty(); setRequireConsent(checked) }}
               disabled={isSystemClient || isLoading}
@@ -184,20 +189,20 @@ export function ClientOAuthSections({
 
             <div data-md-listing-nested className="rounded-md border p-4">
               <FormSelectField
-                label="Branding template"
-                placeholder="Select branding"
+                label={t("clients.form.oauth.branding")}
+                placeholder={t("clients.form.oauth.brandingPlaceholder")}
                 options={brandingOptions}
                 value={brandingId}
                 onValueChange={(value) => { markDirty(); setBrandingId(value) }}
                 disabled={isLoading}
-                description="Optional — the branding applied to this client's login and registration pages. Defaults to the tenant's active branding."
+                description={t("clients.form.oauth.brandingDescription")}
               />
             </div>
 
             <FormSwitchSubContainer
               id="allow-registration"
-              label="Allow registration"
-              description="Allow self-service registration for this client. Does not affect login for existing users or invite acceptance."
+              label={t("clients.header.allowRegistration")}
+              description={t("clients.form.oauth.allowRegistrationDescription")}
               checked={allowRegistration}
               onCheckedChange={(checked) => { markDirty(); setAllowRegistration(checked) }}
               disabled={isLoading}
@@ -205,8 +210,8 @@ export function ClientOAuthSections({
 
             <FormSwitchSubContainer
               id="allow-magic-link"
-              label="Allow magic-link sign-in"
-              description="Offer passwordless sign-in by emailed link on this client's login page. Possession of the inbox becomes sufficient to authenticate, so this is off unless you enable it."
+              label={t("clients.form.oauth.magicLink")}
+              description={t("clients.form.oauth.magicLinkDescription")}
               checked={allowMagicLink}
               onCheckedChange={(checked) => { markDirty(); setAllowMagicLink(checked) }}
               disabled={isLoading}
@@ -215,10 +220,10 @@ export function ClientOAuthSections({
             {capability.pkce !== "none" && (
               <FormSwitchSubContainer
                 id="pkceRequired"
-                label="Require PKCE"
+                label={t("clients.information.requirePkce")}
                 description={pkceForced
-                  ? "Required for this client type and cannot be disabled"
-                  : "Require proof key verification for authorization code flows"}
+                  ? t("clients.form.oauth.pkceForced")
+                  : t("clients.form.oauth.pkceOptional")}
                 checked={pkceForced ? true : pkceRequired}
                 onCheckedChange={(checked) => { markDirty(); setPkceRequired(checked) }}
                 disabled={pkceForced || isSystemClient || isLoading}
@@ -231,39 +236,39 @@ export function ClientOAuthSections({
       {/* Token Configuration */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Token Configuration</CardTitle>
+          <CardTitle className="text-base">{t("clients.form.tokens.title")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Configure token lifetimes and security settings.
+            {t("clients.form.tokens.description")}
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
             <FormInputField
-              label="Access Token Lifetime (seconds)"
+              label={t("clients.form.tokens.accessLifetime")}
               type="number"
               min={300}
               max={86400}
               value={accessTokenLifetime}
               onChange={(e) => { markDirty(); setAccessTokenLifetime(parseInt(e.target.value) || 3600) }}
               disabled={isLoading}
-              description={`Current: ${accessTokenLifetime / 3600} hours (300-86400 seconds)`}
+              description={t("clients.form.tokens.accessLifetimeCurrent", { hours: String(accessTokenLifetime / 3600) })}
             />
 
             <FormInputField
-              label="Refresh Token Lifetime (seconds)"
+              label={t("clients.form.tokens.refreshLifetime")}
               type="number"
               min={3600}
               value={refreshTokenLifetime}
               onChange={(e) => { markDirty(); setRefreshTokenLifetime(parseInt(e.target.value) || 604800) }}
               disabled={isLoading}
-              description={`Current: ${refreshTokenLifetime / 86400} days`}
+              description={t("clients.form.tokens.refreshLifetimeCurrent", { days: String(refreshTokenLifetime / 86400) })}
             />
           </div>
 
           <FormSwitchSubContainer
             id="refreshTokenRotation"
-            label="Refresh Token Rotation"
-            description="Issue a new refresh token with each access token refresh"
+            label={t("clients.form.tokens.rotation")}
+            description={t("clients.form.tokens.rotationDescription")}
             checked={refreshTokenRotation}
             onCheckedChange={(checked) => { markDirty(); setRefreshTokenRotation(checked) }}
             disabled={isLoading}
@@ -271,8 +276,8 @@ export function ClientOAuthSections({
 
           <FormSwitchSubContainer
             id="multiResourceRefreshToken"
-            label="Multi-Resource Refresh Token (MRRT)"
-            description="Allow one refresh token to receive access tokens for multiple APIs"
+            label={t("clients.form.tokens.mrrt")}
+            description={t("clients.form.tokens.mrrtDescription")}
             checked={multiResourceRefreshToken}
             onCheckedChange={(checked) => { markDirty(); setMultiResourceRefreshToken(checked) }}
             disabled={isLoading}
@@ -285,28 +290,27 @@ export function ClientOAuthSections({
       {showClientKeysCard && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Client Keys</CardTitle>
+            <CardTitle className="text-base">{t("clients.form.keys.title")}</CardTitle>
             <p className="text-sm text-muted-foreground">
-              The client&apos;s <strong>public</strong> keys, used to verify the signed client
-              assertion. Provide either a JWKS URL or an inline JWK Set — not both.
+              <Trans i18nKey="clients.form.keys.description" components={{ strong: <strong /> }} />
             </p>
           </CardHeader>
           <CardContent className="space-y-6">
             <FormUrlField
-              label="JWKS URL"
-              placeholder="https://your-app.com/.well-known/jwks.json"
-              description="Fetched over https when a client assertion is verified. Preferred, because rotating a key needs no change here."
+              label={t("clients.form.keys.jwksUrl")}
+              placeholder={t("clients.form.keys.jwksUrlPlaceholder")}
+              description={t("clients.form.keys.jwksUrlDescription")}
               value={jwksUri}
               onChange={(e) => { markDirty(); setJwksUri(e.target.value) }}
               disabled={isLoading || !!jwks.trim()}
             />
 
             <FormTextareaField
-              label="Inline JWK Set"
+              label={t("clients.form.keys.inlineJwks")}
               rows={8}
               className="font-mono text-xs"
-              placeholder={'{\n  "keys": [\n    { "kty": "RSA", "kid": "...", "n": "...", "e": "AQAB" }\n  ]\n}'}
-              description="Paste the public JWK Set. Never paste a private key — the server rejects any JWK containing a private component."
+              placeholder={JWKS_PLACEHOLDER}
+              description={t("clients.form.keys.inlineJwksDescription")}
               value={jwks}
               onChange={(e) => { markDirty(); setJwks(e.target.value) }}
               disabled={isLoading || !!jwksUri.trim()}
@@ -319,22 +323,20 @@ export function ClientOAuthSections({
       {clientType === "m2m" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Service Identity</CardTitle>
+            <CardTitle className="text-base">{t("clients.form.serviceIdentity.title")}</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Bind this client to a service to make it that service&apos;s credential.
-              Tokens it receives then carry the service as their principal, and the
-              policies attached to that service decide what it may call.
+              {t("clients.form.serviceIdentity.description")}
             </p>
           </CardHeader>
           <CardContent>
             <FormSelectField
-              label="Acts as service"
-              placeholder="Not a service credential"
+              label={t("clients.form.serviceIdentity.label")}
+              placeholder={t("clients.form.serviceIdentity.none")}
               options={serviceOptions}
               value={serviceId}
               onValueChange={(value) => { markDirty(); setServiceId(value) }}
               disabled={isSystemClient || isLoading}
-              description="Only machine-to-machine clients can act as a service: a public client cannot keep a credential."
+              description={t("clients.form.serviceIdentity.fieldDescription")}
             />
           </CardContent>
         </Card>
@@ -344,25 +346,25 @@ export function ClientOAuthSections({
           config keys. */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Token Binding &amp; Logout</CardTitle>
+          <CardTitle className="text-base">{t("clients.form.logout.title")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Sender-constrained tokens and the OIDC logout endpoints this client exposes.
+            {t("clients.form.logout.description")}
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
           <FormSwitchSubContainer
             id="dpop-required"
-            label="Require DPoP (sender-constrained tokens)"
-            description="Binds this client's tokens to a key it holds, so a stolen token is useless without the private key. The client must send a DPoP proof on every token and API request."
+            label={t("clients.form.logout.dpop")}
+            description={t("clients.form.logout.dpopDescription")}
             checked={dpopRequired}
             onCheckedChange={(checked) => { markDirty(); setDpopRequired(checked) }}
             disabled={isSystemClient || isLoading}
           />
 
           <FormUrlField
-            label="Back-channel Logout URI"
-            placeholder="https://your-app.com/logout/backchannel"
-            description="Server-to-server endpoint notified when the user's session ends. Called without a browser, so it must be reachable from this server."
+            label={t("clients.form.logout.backchannel")}
+            placeholder={t("clients.form.logout.backchannelPlaceholder")}
+            description={t("clients.form.logout.backchannelDescription")}
             value={backchannelLogoutUri}
             onChange={(e) => { markDirty(); setBackchannelLogoutUri(e.target.value) }}
             disabled={isLoading}
@@ -370,17 +372,17 @@ export function ClientOAuthSections({
 
           <FormSwitchSubContainer
             id="backchannel-logout-session-required"
-            label="Include the session ID in back-channel logout"
-            description="Sends the sid claim in the logout token so the client can end one session instead of all of the user's sessions."
+            label={t("clients.form.logout.sessionRequired")}
+            description={t("clients.form.logout.sessionRequiredDescription")}
             checked={backchannelLogoutSessionRequired}
             onCheckedChange={(checked) => { markDirty(); setBackchannelLogoutSessionRequired(checked) }}
             disabled={isLoading || !backchannelLogoutUri.trim()}
           />
 
           <FormUrlField
-            label="Front-channel Logout URI"
-            placeholder="https://your-app.com/logout/frontchannel"
-            description="Loaded in a hidden iframe during logout so the client can clear its own browser session."
+            label={t("clients.form.logout.frontchannel")}
+            placeholder={t("clients.form.logout.frontchannelPlaceholder")}
+            description={t("clients.form.logout.frontchannelDescription")}
             value={frontchannelLogoutUri}
             onChange={(e) => { markDirty(); setFrontchannelLogoutUri(e.target.value) }}
             disabled={isLoading}
@@ -391,54 +393,53 @@ export function ClientOAuthSections({
       {/* Step-up & Session Security */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Step-up &amp; Session Security</CardTitle>
+          <CardTitle className="text-base">{t("clients.configSections.stepUpSession.title")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Per-client overrides for authentication assurance and session lifetimes.
-            Leave blank to inherit the tenant security policy.
+            {t("clients.form.stepUp.description")}
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
           <FormSelectField
-            label="Required Authentication Level (ACR)"
-            placeholder="Inherit tenant default"
-            options={REQUIRED_ACR_OPTIONS}
+            label={t("clients.form.stepUp.acr")}
+            placeholder={t("clients.form.inheritTenantDefault")}
+            options={requiredAcrOptions}
             value={requiredAcr}
             onValueChange={(value) => { markDirty(); setRequiredAcr(value) }}
             disabled={isSystemClient || isLoading}
-            description="Minimum assurance required to access this client. Step-up forces MFA at sign-in even when the tenant default does not."
+            description={t("clients.form.stepUp.acrDescription")}
           />
 
           <FormSelectField
-            label="ID Token Signature Algorithm"
-            placeholder="Inherit tenant default"
-            options={ID_TOKEN_ALG_OPTIONS}
+            label={t("clients.form.stepUp.idTokenAlg")}
+            placeholder={t("clients.form.inheritTenantDefault")}
+            options={idTokenAlgOptions}
             value={idTokenAlg}
             onValueChange={(value) => { markDirty(); setIdTokenAlg(value) }}
             disabled={isSystemClient || isLoading}
-            description="Algorithm for this application's ID tokens (id_token_signed_response_alg). Pick PS256 only if the application's OIDC library accepts it."
+            description={t("clients.form.stepUp.idTokenAlgDescription")}
           />
 
           <div className="grid gap-4 md:grid-cols-2">
             <FormInputField
-              label="Session Idle Timeout (seconds)"
+              label={t("clients.form.stepUp.idleTimeout")}
               type="number"
               min={1}
               value={sessionIdleTimeout}
               onChange={(e) => { markDirty(); setSessionIdleTimeout(e.target.value) }}
-              placeholder="Inherit tenant default"
+              placeholder={t("clients.form.inheritTenantDefault")}
               disabled={isSystemClient || isLoading}
-              description="Sliding window of inactivity before the session expires."
+              description={t("clients.form.stepUp.idleTimeoutDescription")}
             />
 
             <FormInputField
-              label="Session Absolute Timeout (seconds)"
+              label={t("clients.form.stepUp.absoluteTimeout")}
               type="number"
               min={1}
               value={sessionAbsoluteTimeout}
               onChange={(e) => { markDirty(); setSessionAbsoluteTimeout(e.target.value) }}
-              placeholder="Inherit tenant default"
+              placeholder={t("clients.form.inheritTenantDefault")}
               disabled={isSystemClient || isLoading}
-              description="Hard cap on total session lifetime regardless of activity."
+              description={t("clients.form.stepUp.absoluteTimeoutDescription")}
             />
           </div>
         </CardContent>

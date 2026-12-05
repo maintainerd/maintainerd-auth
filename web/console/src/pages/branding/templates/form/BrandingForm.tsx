@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { Controller, useForm } from "react-hook-form"
+import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { ArrowLeft, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -49,6 +50,17 @@ import { BRANDING_THEMES_LIST_URL } from "../brandingNavigation"
 import { ThemeSectionEditor } from "./ThemeSectionEditor"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
+// Product names and sample URLs: values, not copy.
+const DEFAULT_CONSOLE_LOGO_LABEL = "Maintainerd-Auth"
+const URL_SAMPLES = {
+  logo: "https://…/logo.svg",
+  favicon: "https://…/favicon.ico",
+  support: "https://…/support",
+  privacy: "https://…/privacy",
+  terms: "https://…/terms",
+  showcaseImage: "https://example.com/secure-access.jpg",
+}
+
 // Backend snake_case field keys → form field names.
 const BACKEND_FIELD_MAP: Record<string, keyof BrandingFormData> = {
   name: "name",
@@ -80,6 +92,7 @@ function pageCopyDraftFromPages(pages: LoginPagePreview[]): LoginPageCopyDraft {
 }
 
 export default function BrandingForm() {
+  const { t } = useTranslation()
   const { brandingId } = useParams<{ brandingId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -93,7 +106,7 @@ export default function BrandingForm() {
   const listUrl = BRANDING_THEMES_LIST_URL
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? listUrl
-  const backLabel = navState?.backLabel ?? "Back to Themes"
+  const backLabel = navState?.backLabel ?? t("branding.themes.backToList")
 
   const { data: branding, isLoading: isFetching } = useBranding(brandingId)
   const createMutation = useCreateBranding()
@@ -172,18 +185,18 @@ export default function BrandingForm() {
     }
   }, [isEditing, branding, reset])
 
-  const setToken = (id: string, value: string) => setTokens((t) => ({ ...t, [id]: value }))
+  const setToken = (id: string, value: string) => setTokens((current) => ({ ...current, [id]: value }))
 
   const handleLogoFile = async (file: File | null) => {
     if (!file) return
     setLogoFileError(null)
     const allowedTypes = ['image/png', 'image/jpeg', 'image/webp']
     if (!allowedTypes.includes(file.type)) {
-      setLogoFileError('Only PNG, JPEG, or WebP images are allowed.')
+      setLogoFileError(t("branding.themes.form.logoFileType"))
       return
     }
     if (file.size > 262144) {
-      setLogoFileError('File must be 256 KB or smaller.')
+      setLogoFileError(t("branding.themes.form.logoFileSize"))
       return
     }
     const base64 = await toBase64(file)
@@ -212,7 +225,7 @@ export default function BrandingForm() {
       .filter((page) => page.group === group)
       .map((page) => ({
         value: page.id,
-        label: `${group} - ${page.label}`,
+        label: t("branding.themes.form.pagePreviewOption", { group, page: page.label }),
       })),
   )
   const isLoginPageContentDirty = draftLoginPages.some((page) => {
@@ -227,7 +240,7 @@ export default function BrandingForm() {
     savedLoginTemplatePresentation.splitShowcaseTitle !== loginTemplatePresentation.splitShowcaseTitle ||
     savedLoginTemplatePresentation.splitShowcaseSubtitle !== loginTemplatePresentation.splitShowcaseSubtitle ||
     savedLoginTemplatePresentation.splitShowcaseImageUrl !== loginTemplatePresentation.splitShowcaseImageUrl
-  const logoLabel = watch("logo_label") || "Maintainerd-Auth"
+  const logoLabel = watch("logo_label") || DEFAULT_CONSOLE_LOGO_LABEL
   const showLogoLabel = watch("show_logo_label") ?? true
   const logoDetail = watch("logo_detail") || ""
   const logoUrl = watch("logo_url") || ""
@@ -272,58 +285,58 @@ export default function BrandingForm() {
           control={control}
           render={({ field }) => (
             <FormSelectField
-              label="Login template"
+              label={t("branding.themes.form.loginTemplate")}
               options={authUiTemplateOptions()}
               value={field.value}
               onValueChange={field.onChange}
               disabled={isLoading}
               error={errors.ui_template?.message}
-              description="Saved as configuration for the hosted login experience."
+              description={t("branding.themes.form.loginTemplateDescription")}
               required
             />
           )}
         />
         <FormSelectField
-          label="Page preview"
+          label={t("branding.themes.form.pagePreview")}
           options={loginPageOptions}
           value={selectedLoginPage.id}
           onValueChange={(value) => setSelectedLoginPageId(value as LoginPagePreviewId)}
           disabled={isLoading}
-          description="Choose which hosted-auth page state is shown below."
+          description={t("branding.themes.form.pagePreviewDescription")}
         />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {!selectedTemplateUsesSplitArtwork && (
           <FormSelectField
-            label="Form logo"
+            label={t("branding.themes.form.formLogo")}
             options={[...LOGIN_FORM_LOGO_PLACEMENTS]}
             value={loginTemplatePresentation.logoPlacement}
             onValueChange={(value) => updateLoginTemplatePresentation("logoPlacement", value as LoginFormLogoPlacement)}
             disabled={isLoading}
-            description="Place the brand logo inside the form or above it."
+            description={t("branding.themes.form.formLogoDescription")}
           />
         )}
         {selectedTemplateUsesSplitArtwork && (
           <FormSelectField
-            label="Visual design"
+            label={t("branding.themes.form.visualDesign")}
             options={[...SPLIT_SHOWCASE_VISUAL_STYLES]}
             value={loginTemplatePresentation.splitShowcaseVisualStyle}
             onValueChange={(value) => updateLoginTemplatePresentation("splitShowcaseVisualStyle", value as SplitShowcaseVisualStyle)}
             disabled={isLoading}
-            description="Choose the treatment for the visual panel."
+            description={t("branding.themes.form.visualDesignDescription")}
           />
         )}
       </div>
       {selectedTemplateUsesSplitArtwork && (
         <div className="grid gap-4 md:grid-cols-2">
           <FormInputField
-            label="Visual panel title"
+            label={t("branding.themes.form.visualPanelTitle")}
             value={loginTemplatePresentation.splitShowcaseTitle}
             onChange={(event) => updateLoginTemplatePresentation("splitShowcaseTitle", event.target.value)}
             disabled={isLoading}
           />
           <FormTextareaField
-            label="Visual panel supporting text"
+            label={t("branding.themes.form.visualPanelSubtitle")}
             value={loginTemplatePresentation.splitShowcaseSubtitle}
             onChange={(event) => updateLoginTemplatePresentation("splitShowcaseSubtitle", event.target.value)}
             disabled={isLoading}
@@ -333,23 +346,23 @@ export default function BrandingForm() {
       )}
       {selectedTemplateUsesSplitArtwork && loginTemplatePresentation.splitShowcaseVisualStyle === "image" && (
         <FormUrlField
-          label="Visual panel image URL"
+          label={t("branding.themes.form.visualPanelImageUrl")}
           value={loginTemplatePresentation.splitShowcaseImageUrl}
           onChange={(event) => updateLoginTemplatePresentation("splitShowcaseImageUrl", event.target.value)}
           disabled={isLoading}
-          placeholder="https://example.com/secure-access.jpg"
-          description="Used as the visual panel background. Overlay and text colors still come from the theme."
+          placeholder={URL_SAMPLES.showcaseImage}
+          description={t("branding.themes.form.visualPanelImageUrlDescription")}
         />
       )}
       <div className="grid gap-4 md:grid-cols-2">
         <FormInputField
-          label="Page title"
+          label={t("branding.themes.form.pageTitle")}
           value={selectedLoginPage.title}
           onChange={(event) => updateLoginPageCopy("title", event.target.value)}
           disabled={isLoading}
         />
         <FormTextareaField
-          label="Supporting text"
+          label={t("branding.themes.form.pageSubtitle")}
           value={selectedLoginPage.subtitle}
           onChange={(event) => updateLoginPageCopy("subtitle", event.target.value)}
           disabled={isLoading}
@@ -396,10 +409,10 @@ export default function BrandingForm() {
     try {
       if (isCreating) {
         await createMutation.mutateAsync(payload)
-        showSuccess("Branding created successfully")
+        showSuccess(t("branding.themes.form.created"))
       } else {
         await updateMutation.mutateAsync({ brandingId: brandingId!, data: payload })
-        showSuccess("Branding updated successfully")
+        showSuccess(t("branding.themes.form.updated"))
       }
       navigate(backTo)
     } catch (error) {
@@ -425,8 +438,10 @@ export default function BrandingForm() {
     }
   }
 
-  const pageTitle = isCreating ? "Create Branding Template" : `Edit ${branding?.name || "Branding Template"}`
-  const submitButtonText = isCreating ? "Create Template" : "Update Template"
+  const pageTitle = isCreating
+    ? t("branding.themes.form.createTitle")
+    : t("branding.themes.form.editNamedTitle", { name: branding?.name || t("branding.themes.form.fallbackName") })
+  const submitButtonText = isCreating ? t("branding.themes.form.createSubmit") : t("branding.themes.form.updateSubmit")
 
   // Loading state while fetching the branding to edit
   if (isEditing && isFetching && !branding) {
@@ -437,8 +452,8 @@ export default function BrandingForm() {
             backUrl={backTo}
             backLabel={backLabel}
             onBack={() => guard(() => navigate(backTo))}
-            title="Edit Branding Template"
-            description="Update the branding theme and its values"
+            title={t("branding.themes.form.editTitle")}
+            description={t("branding.themes.form.loadingDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -465,10 +480,10 @@ export default function BrandingForm() {
             backUrl={backTo}
             backLabel={backLabel}
             onBack={() => guard(() => navigate(backTo))}
-            title="Edit Branding Template"
-            description="Update the branding theme and its values"
+            title={t("branding.themes.form.editTitle")}
+            description={t("branding.themes.form.loadingDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Branding not found" description="The branding template you're looking for doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("branding.themes.details.notFoundTitle")} description={t("branding.themes.details.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -489,34 +504,34 @@ export default function BrandingForm() {
           title={pageTitle}
           description={
             isCreating
-              ? "Create a new branding theme. It won't be active until you set it as the active template."
-              : "Update this branding theme. Setting it as active is a separate action."
+              ? t("branding.themes.form.createDescription")
+              : t("branding.themes.form.editDescription")
           }
           showSystemBadge={!!branding?.is_system}
           showWarning={!!branding?.is_system}
-          warningMessage="This is a system template. You can edit its values, but it can't be deleted."
+          warningMessage={t("branding.themes.form.systemWarning")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={brandingId || "create"}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
-              <p className="text-sm text-muted-foreground">The template name and company.</p>
+              <CardTitle className="text-base">{t("branding.themes.form.basicTitle")}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t("branding.themes.form.basicDescription")}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Name"
-                  placeholder="e.g., acme-light"
+                  label={t("branding.themes.form.name")}
+                  placeholder={t("branding.themes.form.namePlaceholder")}
                   disabled={isLoading || !!branding?.is_system}
-                  description={branding?.is_system ? "System theme names are fixed so restore can always find the seeded default." : undefined}
+                  description={branding?.is_system ? t("branding.themes.form.systemNameDescription") : undefined}
                   required
                   error={errors.name?.message}
                   {...register("name")}
                 />
                 <FormInputField
-                  label="Company name"
-                  placeholder="Acme Inc."
+                  label={t("branding.themes.form.companyName")}
+                  placeholder={t("branding.themes.form.companyPlaceholder")}
                   disabled={isLoading}
                   error={errors.company_name?.message}
                   {...register("company_name")}
@@ -527,18 +542,18 @@ export default function BrandingForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Brand assets &amp; links</CardTitle>
+              <CardTitle className="text-base">{t("branding.themes.form.assetsTitle")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Logo, labels, and the URLs surfaced across the auth experience.
+                {t("branding.themes.form.assetsDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-sm font-medium leading-none">Logo</span>
+                    <span className="text-sm font-medium leading-none">{t("branding.themes.form.logo")}</span>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Shared logo image used by both the console and identity surfaces.
+                      {t("branding.themes.form.logoDescription")}
                     </p>
                   </div>
                   <div className="flex rounded-md border text-xs overflow-hidden">
@@ -556,14 +571,14 @@ export default function BrandingForm() {
                       onClick={() => setLogoMode('file')}
                       disabled={isLoading}
                     >
-                      Upload
+                      {t("branding.themes.form.logoModeUpload")}
                     </button>
                   </div>
                 </div>
                 {logoMode === 'url' ? (
                   <FormUrlField
-                    label="Logo URL"
-                    placeholder="https://…/logo.svg"
+                    label={t("branding.themes.form.logoUrl")}
+                    placeholder={URL_SAMPLES.logo}
                     disabled={isLoading}
                     error={errors.logo_url?.message}
                     {...register("logo_url")}
@@ -571,8 +586,8 @@ export default function BrandingForm() {
                 ) : (
                   <div className="flex flex-col gap-2">
                     <FormFileUploadField
-                      label="Logo file"
-                      description="PNG, JPEG, or WebP — max 256 KB."
+                      label={t("branding.themes.form.logoFile")}
+                      description={t("branding.themes.form.logoFileHint")}
                       accept="image/png,image/jpeg,image/webp"
                       disabled={isLoading}
                       error={logoFileError ?? undefined}
@@ -581,11 +596,11 @@ export default function BrandingForm() {
                     {logoPreview && (
                       <img
                         src={logoPreview}
-                        alt="Logo preview"
+                        alt={t("branding.themes.form.logoPreview")}
                         className="mt-1 h-12 w-auto rounded-md border object-contain"
                       />
                     )}
-                    <p className="text-xs text-muted-foreground">PNG, JPEG, or WebP — max 256 KB.</p>
+                    <p className="text-xs text-muted-foreground">{t("branding.themes.form.logoFileHint")}</p>
                   </div>
                 )}
               </div>
@@ -594,19 +609,19 @@ export default function BrandingForm() {
 
               <div className="space-y-4">
                 <div>
-                  <h4 className="text-sm font-semibold">Console app</h4>
+                  <h4 className="text-sm font-semibold">{t("branding.themes.form.consoleTitle")}</h4>
                   <p className="text-xs text-muted-foreground">
-                    Shown in the admin console top panel and sign-in page.
+                    {t("branding.themes.form.consoleDescription")}
                   </p>
                 </div>
                 <div className="flex flex-col gap-4">
                   <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
                     <FormInputField
-                      label="Logo label"
-                      placeholder="Maintainerd-Auth"
+                      label={t("branding.themes.form.logoLabel")}
+                      placeholder={DEFAULT_CONSOLE_LOGO_LABEL}
                       disabled={isLoading}
                       error={errors.logo_label?.message}
-                      description="Shown beside the logo in the console top panel."
+                      description={t("branding.themes.form.consoleLogoLabelDescription")}
                       {...register("logo_label")}
                     />
                     <Controller
@@ -614,7 +629,7 @@ export default function BrandingForm() {
                       control={control}
                       render={({ field }) => (
                         <FormCheckboxField
-                          label="Show label"
+                          label={t("branding.themes.form.showLabel")}
                           checked={field.value ?? true}
                           onCheckedChange={field.onChange}
                           disabled={isLoading}
@@ -624,11 +639,11 @@ export default function BrandingForm() {
                     />
                   </div>
                   <FormInputField
-                    label="Logo detail"
-                    placeholder="Optional short text below the logo label"
+                    label={t("branding.themes.form.logoDetail")}
+                    placeholder={t("branding.themes.form.logoDetailPlaceholder")}
                     disabled={isLoading}
                     error={errors.logo_detail?.message}
-                    description="Shown under the logo label in the console top panel. Leave blank to enlarge the label."
+                    description={t("branding.themes.form.consoleLogoDetailDescription")}
                     {...register("logo_detail")}
                   />
                 </div>
@@ -638,19 +653,19 @@ export default function BrandingForm() {
 
               <div className="space-y-4">
                 <div>
-                  <h4 className="text-sm font-semibold">Identity app</h4>
+                  <h4 className="text-sm font-semibold">{t("branding.themes.form.identityTitle")}</h4>
                   <p className="text-xs text-muted-foreground">
-                    Shown on the public login and account pages. Public-facing — keep internal names out of it.
+                    {t("branding.themes.form.identityDescription")}
                   </p>
                 </div>
                 <div className="flex flex-col gap-4">
                   <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
                     <FormInputField
-                      label="Logo label"
-                      placeholder="Acme Inc."
+                      label={t("branding.themes.form.logoLabel")}
+                      placeholder={t("branding.themes.form.companyPlaceholder")}
                       disabled={isLoading}
                       error={errors.identity_logo_label?.message}
-                      description="Falls back to the console logo label when blank."
+                      description={t("branding.themes.form.identityLogoLabelDescription")}
                       {...register("identity_logo_label")}
                     />
                     <Controller
@@ -658,7 +673,7 @@ export default function BrandingForm() {
                       control={control}
                       render={({ field }) => (
                         <FormCheckboxField
-                          label="Show label"
+                          label={t("branding.themes.form.showLabel")}
                           checked={field.value ?? true}
                           onCheckedChange={field.onChange}
                           disabled={isLoading}
@@ -668,12 +683,12 @@ export default function BrandingForm() {
                     />
                   </div>
                   <FormInputField
-                    label="Logo detail"
+                    label={t("branding.themes.form.logoDetail")}
                     value={loginTemplatePresentation.logoDetail}
                     onChange={(event) => updateLoginTemplatePresentation("logoDetail", event.target.value)}
                     disabled={isLoading}
-                    placeholder="Optional short text below the logo label"
-                    description="Shown under the logo label on hosted auth pages. Leave blank to enlarge the label."
+                    placeholder={t("branding.themes.form.logoDetailPlaceholder")}
+                    description={t("branding.themes.form.identityLogoDetailDescription")}
                   />
                 </div>
               </div>
@@ -682,36 +697,36 @@ export default function BrandingForm() {
 
               <div className="space-y-4">
                 <div>
-                  <h4 className="text-sm font-semibold">Links</h4>
+                  <h4 className="text-sm font-semibold">{t("branding.themes.form.linksTitle")}</h4>
                   <p className="text-xs text-muted-foreground">
-                    Favicon and legal URLs surfaced across the auth experience.
+                    {t("branding.themes.form.linksDescription")}
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <FormUrlField
-                    label="Favicon URL"
-                    placeholder="https://…/favicon.ico"
+                    label={t("branding.themes.form.faviconUrl")}
+                    placeholder={URL_SAMPLES.favicon}
                     disabled={isLoading}
                     error={errors.favicon_url?.message}
                     {...register("favicon_url")}
                   />
                   <FormUrlField
-                    label="Support URL"
-                    placeholder="https://…/support"
+                    label={t("branding.themes.form.supportUrl")}
+                    placeholder={URL_SAMPLES.support}
                     disabled={isLoading}
                     error={errors.support_url?.message}
                     {...register("support_url")}
                   />
                   <FormUrlField
-                    label="Privacy policy URL"
-                    placeholder="https://…/privacy"
+                    label={t("branding.themes.form.privacyPolicyUrl")}
+                    placeholder={URL_SAMPLES.privacy}
                     disabled={isLoading}
                     error={errors.privacy_policy_url?.message}
                     {...register("privacy_policy_url")}
                   />
                   <FormUrlField
-                    label="Terms of service URL"
-                    placeholder="https://…/terms"
+                    label={t("branding.themes.form.termsOfServiceUrl")}
+                    placeholder={URL_SAMPLES.terms}
                     disabled={isLoading}
                     error={errors.terms_of_service_url?.message}
                     containerClassName="sm:col-span-2"
@@ -743,7 +758,7 @@ export default function BrandingForm() {
           <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isLoading}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton isSubmitting={isLoading} submitText={submitButtonText} />
           </div>
@@ -753,10 +768,10 @@ export default function BrandingForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("branding.templateForm.discard.title")}
+          description={t("branding.templateForm.discard.description")}
+          confirmText={t("branding.templateForm.discard.confirm")}
+          cancelText={t("branding.templateForm.discard.cancel")}
           variant="destructive"
         />
       </div>

@@ -1,4 +1,5 @@
 import { CircleAlert } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import type { FieldErrors, FieldValues } from "react-hook-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
@@ -20,13 +21,14 @@ function countFieldErrors(errors: object): number {
  * message itself is on its field (and announced there).
  */
 export function FormErrorSummary<T extends FieldValues>({ errors }: { errors: FieldErrors<T> }) {
+  const { t } = useTranslation()
   const count = countFieldErrors(errors)
   if (count === 0) return null
   return (
     <Alert variant="destructive">
       <CircleAlert aria-hidden="true" />
-      <AlertTitle>{count === 1 ? "1 field needs attention" : `${count} fields need attention`}</AlertTitle>
-      <AlertDescription>Fix the highlighted {count === 1 ? "field" : "fields"}, then save again.</AlertDescription>
+      <AlertTitle>{t("components.form.errorSummary.title", { count })}</AlertTitle>
+      <AlertDescription>{t("components.form.errorSummary.description", { count })}</AlertDescription>
     </Alert>
   )
 }

@@ -33,7 +33,7 @@ export async function fetchApis(params?: ApiQueryParams): Promise<ApiListRespons
   const endpoint = `${API_ENDPOINTS.API}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<ApiListResponse>>(endpoint)
 
-  return unwrap(response, 'fetch APIs')
+  return unwrap(response, 'components.services.failed.fetchAPIs')
 }
 
 /**
@@ -43,7 +43,7 @@ export async function fetchApiById(apiId: string): Promise<Api> {
   const endpoint = `${API_ENDPOINTS.API}/${apiId}`
   const response = await get<ApiResponse<Api>>(endpoint)
 
-  return unwrap(response, 'fetch API')
+  return unwrap(response, 'components.services.failed.fetchAPI')
 }
 
 /**
@@ -53,7 +53,7 @@ export async function createApi(data: CreateApiRequest): Promise<Api> {
   const endpoint = API_ENDPOINTS.API
   const response = await post<ApiResponse<Api>>(endpoint, data)
 
-  return unwrap(response, 'create API')
+  return unwrap(response, 'components.services.failed.createAPI')
 }
 
 /**
@@ -63,7 +63,7 @@ export async function updateApi(apiId: string, data: UpdateApiRequest): Promise<
   const endpoint = `${API_ENDPOINTS.API}/${apiId}`
   const response = await put<ApiResponse<Api>>(endpoint, data)
 
-  return unwrap(response, 'update API')
+  return unwrap(response, 'components.services.failed.updateAPI')
 }
 
 /**
@@ -73,7 +73,7 @@ export async function deleteApi(apiId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.API}/${apiId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'delete API')
+  assertSuccess(response, 'components.services.failed.deleteAPI')
 }
 
 /**
@@ -83,5 +83,5 @@ export async function updateApiStatus(apiId: string, data: UpdateApiStatusReques
   const endpoint = `${API_ENDPOINTS.API}/${apiId}/status`
   const response = await put<ApiResponse<Api>>(endpoint, data)
 
-  return unwrap(response, 'update API status')
+  return unwrap(response, 'components.services.failed.updateAPIStatus')
 }

@@ -36,6 +36,10 @@ import {
   type AttributeMappingRow,
 } from "../components/AttributeMappingEditor"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { useTranslation } from "react-i18next"
+
+// A sample value, not copy: it shows the pattern syntax.
+const SUBJECT_PATTERN_EXAMPLE = "repo:my-org/my-repo:*"
 
 let rowSeq = 0
 const nextRowId = () => `mapping-${++rowSeq}`
@@ -46,10 +50,11 @@ export default function WorkloadIdentityAddOrUpdateForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { showSuccess, showError, parseError } = useToast()
+  const { t } = useTranslation()
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? "/workload-identity"
-  const backLabel = navState?.backLabel ?? "Back to Workload Identity"
+  const backLabel = navState?.backLabel ?? t("workloadIdentity.details.back")
 
   const { data: federation, isLoading: isFetching } = useWorkloadIdentity(federationId || "")
   const createMutation = useCreateWorkloadIdentity()
@@ -65,7 +70,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
 
   // Structured mapping rows — see AttributeMappingEditor for why this is not free text.
   const [mappingRows, setMappingRows] = useState<AttributeMappingRow[]>([])
-  const [mappingError, setMappingError] = useState("")
+  const [mappingError, setMappingError] = useState<string>()
   const [isLocalDirty, setIsLocalDirty] = useState(false)
   const markDirty = () => setIsLocalDirty(true)
   const hydrated = useRef(false)
@@ -169,12 +174,12 @@ export default function WorkloadIdentityAddOrUpdateForm() {
       showError(mappingProblem)
       return
     }
-    setMappingError("")
+    setMappingError(undefined)
 
     if (clientApisLoaded && !linkedAudiences.includes(formData.audience)) {
       setError("audience", {
         type: "server",
-        message: "Must be the identifier of an active API linked to the selected client",
+        message: t("workloadIdentity.form.errors.audienceNotLinked"),
       })
       return
     }
@@ -194,10 +199,10 @@ export default function WorkloadIdentityAddOrUpdateForm() {
     try {
       if (isEditing && federationId) {
         await updateMutation.mutateAsync({ federationId, data: payload })
-        showSuccess("Federation updated")
+        showSuccess(t("workloadIdentity.form.updated"))
       } else {
         await createMutation.mutateAsync({ ...payload, client_id: formData.client_id })
-        showSuccess("Federation created")
+        showSuccess(t("workloadIdentity.form.created"))
       }
       navigate(backTo)
     } catch (error) {
@@ -218,10 +223,9 @@ export default function WorkloadIdentityAddOrUpdateForm() {
   const isSaving = isSubmitting || createMutation.isPending || updateMutation.isPending
 
   const pageTitle = isEditing
-    ? `Edit ${federation?.name || "Workload Identity Federation"}`
-    : "New Workload Identity Federation"
-  const pageDescription =
-    "Let an external workload exchange its own OIDC token for an access token, with no stored secret to leak or rotate."
+    ? t("workloadIdentity.form.editTitle", { name: federation?.name || t("workloadIdentity.form.federationFallback") })
+    : t("workloadIdentity.form.createTitle")
+  const pageDescription = t("workloadIdentity.form.description")
 
 
   if (isEditing && isFetching) {
@@ -231,7 +235,7 @@ export default function WorkloadIdentityAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Workload Identity Federation"
+            title={t("workloadIdentity.form.editFederation")}
             description={pageDescription}
           />
           <Card>
@@ -257,10 +261,10 @@ export default function WorkloadIdentityAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Workload Identity Federation"
+            title={t("workloadIdentity.form.editFederation")}
             description={pageDescription}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Federation not found" description="This workload identity federation doesn&apos;t exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("workloadIdentity.details.notFoundTitle")} description={t("workloadIdentity.form.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -285,11 +289,11 @@ export default function WorkloadIdentityAddOrUpdateForm() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("workloadIdentity.form.basicInfo")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               <FormInputField
-                label="Name"
+                label={t("workloadIdentity.form.fields.name")}
                 required
                 placeholder="github-actions-deploy"
                 error={errors.name?.message}
@@ -298,9 +302,9 @@ export default function WorkloadIdentityAddOrUpdateForm() {
               />
 
               <FormTextareaField
-                label="Description"
+                label={t("workloadIdentity.form.fields.description")}
                 rows={3}
-                placeholder="What workload does this trust, and why?"
+                placeholder={t("workloadIdentity.form.fields.descriptionPlaceholder")}
                 error={errors.description?.message}
                 disabled={isSaving}
                 {...register("description")}
@@ -311,9 +315,9 @@ export default function WorkloadIdentityAddOrUpdateForm() {
                 control={control}
                 render={({ field }) => (
                   <FormSelectField
-                    label="Client"
+                    label={t("workloadIdentity.form.fields.client")}
                     required
-                    placeholder="Select the client this federation issues tokens for"
+                    placeholder={t("workloadIdentity.form.fields.clientPlaceholder")}
                     options={clientOptions}
                     value={field.value}
                     onValueChange={(value) => { markDirty(); field.onChange(value) }}
@@ -323,8 +327,8 @@ export default function WorkloadIdentityAddOrUpdateForm() {
                     disabled={isSaving || isEditing}
                     description={
                       isEditing
-                        ? "The mapped client cannot be changed after creation."
-                        : "Tokens issued through this federation act as this client."
+                        ? t("workloadIdentity.form.fields.clientFixedHint")
+                        : t("workloadIdentity.form.fields.clientHint")
                     }
                   />
                 )}
@@ -336,8 +340,8 @@ export default function WorkloadIdentityAddOrUpdateForm() {
                 render={({ field }) => (
                   <FormSwitchSubContainer
                     id="is-active"
-                    label="Active"
-                    description="When off, matching workloads cannot exchange their tokens. This is the kill switch for this trust."
+                    label={t("workloadIdentity.form.fields.active")}
+                    description={t("workloadIdentity.form.fields.activeHint")}
                     checked={field.value}
                     onCheckedChange={(checked) => { markDirty(); field.onChange(checked) }}
                     disabled={isSaving}
@@ -349,18 +353,17 @@ export default function WorkloadIdentityAddOrUpdateForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Trust</CardTitle>
+              <CardTitle className="text-base">{t("workloadIdentity.details.tabs.trust")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Which external tokens this federation accepts. These three fields together
-                are the entire trust boundary.
+                {t("workloadIdentity.form.trustDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-6">
               <FormUrlField
-                label="Issuer URL"
+                label={t("workloadIdentity.form.fields.issuerUrl")}
                 required
                 placeholder="https://token.actions.githubusercontent.com"
-                description="The OIDC issuer of the workload's token. Verified by live discovery when you save, so it must be reachable."
+                description={t("workloadIdentity.form.fields.issuerUrlHint")}
                 error={errors.issuer_url?.message}
                 disabled={isSaving}
                 {...register("issuer_url")}
@@ -368,10 +371,10 @@ export default function WorkloadIdentityAddOrUpdateForm() {
 
               <div className="space-y-2">
                 <FormInputField
-                  label="Audience"
+                  label={t("workloadIdentity.trust.audience")}
                   required
                   placeholder="https://api.example.com/billing"
-                  description="The API the issued token is for: the identifier of an active API linked to the selected client."
+                  description={t("workloadIdentity.form.fields.audienceHint")}
                   error={errors.audience?.message}
                   disabled={isSaving}
                   {...register("audience")}
@@ -379,11 +382,11 @@ export default function WorkloadIdentityAddOrUpdateForm() {
                 {selectedClientId && clientApisLoaded && (
                   linkedAudiences.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      This client has no linked API. Link one on the client's APIs tab first.
+                      {t("workloadIdentity.form.fields.noLinkedApi")}
                     </p>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <span>Linked APIs:</span>
+                      <span>{t("workloadIdentity.form.fields.linkedApis")}</span>
                       {linkedAudiences.map((aud) => (
                         <Button
                           key={aud}
@@ -403,19 +406,19 @@ export default function WorkloadIdentityAddOrUpdateForm() {
               </div>
 
               <FormInputField
-                label="Subject claim"
+                label={t("workloadIdentity.trust.subjectClaim")}
                 placeholder="sub"
-                description="Which claim identifies the workload. Defaults to sub."
+                description={t("workloadIdentity.form.fields.subjectClaimHint")}
                 error={errors.subject_claim?.message}
                 disabled={isSaving}
                 {...register("subject_claim")}
               />
 
               <FormInputField
-                label="Subject pattern"
+                label={t("workloadIdentity.trust.subjectPattern")}
                 required
-                placeholder="repo:my-org/my-repo:*"
-                description="Which workloads are trusted. * and ? are wildcards. This is the only thing separating your workloads from everyone else's on a shared issuer, so it must be anchored on your organisation or namespace."
+                placeholder={SUBJECT_PATTERN_EXAMPLE}
+                description={t("workloadIdentity.form.fields.subjectPatternHint")}
                 error={errors.subject_pattern?.message}
                 disabled={isSaving}
                 {...register("subject_pattern")}
@@ -425,9 +428,9 @@ export default function WorkloadIdentityAddOrUpdateForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Issued Token</CardTitle>
+              <CardTitle className="text-base">{t("workloadIdentity.details.tabs.issuedToken")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                What the workload receives once its token is accepted.
+                {t("workloadIdentity.form.issuedTokenDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -436,12 +439,12 @@ export default function WorkloadIdentityAddOrUpdateForm() {
                 control={control}
                 render={({ field }) => (
                   <FormScopeField
-                    label="Allowed scopes"
+                    label={t("workloadIdentity.issuedToken.allowedScopes")}
                     value={field.value ?? ""}
                     onValueChange={(value) => { markDirty(); field.onChange(value) }}
                     error={errors.allowed_scopes?.message}
                     disabled={isSaving}
-                    description="The most this federation may ever grant. A request for anything outside this list is rejected."
+                    description={t("workloadIdentity.form.fields.allowedScopesHint")}
                   />
                 )}
               />
@@ -464,12 +467,12 @@ export default function WorkloadIdentityAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isSaving}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isSaving}
-              submitText={isEditing ? "Save Changes" : "Create Federation"}
-              submittingText={isEditing ? "Saving…" : "Creating…"}
+              submitText={isEditing ? t("workloadIdentity.form.save") : t("workloadIdentity.form.create")}
+              submittingText={isEditing ? t("workloadIdentity.form.saving") : t("workloadIdentity.form.creating")}
             />
           </div>
         </form>
@@ -478,10 +481,10 @@ export default function WorkloadIdentityAddOrUpdateForm() {
         open={isPromptOpen}
         onOpenChange={(open) => { if (!open) cancelLeave() }}
         onConfirm={confirmLeave}
-        title="Discard changes?"
-        description="You have unsaved changes. If you leave now, they will be lost."
-        confirmText="Discard changes"
-        cancelText="Keep editing"
+        title={t("workloadIdentity.form.discard.title")}
+        description={t("workloadIdentity.form.discard.description")}
+        confirmText={t("workloadIdentity.form.discard.confirm")}
+        cancelText={t("workloadIdentity.form.discard.cancel")}
         variant="destructive"
       />
     </DetailsContainer>

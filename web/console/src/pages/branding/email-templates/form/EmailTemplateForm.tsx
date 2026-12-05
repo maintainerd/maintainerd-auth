@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
+import { useTranslation } from "react-i18next"
 import { ArrowLeft, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,21 +26,22 @@ import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { EmailTemplateStatus } from "@/services/api/email-templates/types"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { lazyT } from "@/i18n"
 
 const emailTemplateSchema = yup.object({
-  name: yup.string().required('Name is required').min(3, 'Name must be at least 3 characters'),
-  subject: yup.string().required('Subject is required').min(3, 'Subject must be at least 3 characters'),
-  body_html: yup.string().required('HTML content is required'),
-  body_plain: yup.string().required('Plain text content is required'),
-  status: yup.string().oneOf(['active', 'inactive']).required('Status is required'),
+  name: yup.string().required(lazyT('branding.templateForm.validation.nameRequired')).min(3, lazyT('branding.templateForm.validation.nameMin', { min: 3 })),
+  subject: yup.string().required(lazyT('branding.emailTemplates.form.validation.subjectRequired')).min(3, lazyT('branding.emailTemplates.form.validation.subjectMin', { min: 3 })),
+  body_html: yup.string().required(lazyT('branding.emailTemplates.form.validation.bodyHtmlRequired')),
+  body_plain: yup.string().required(lazyT('branding.emailTemplates.form.validation.bodyPlainRequired')),
+  status: yup.string().oneOf(['active', 'inactive']).required(lazyT('branding.templateForm.validation.statusRequired')),
 })
 
 type EmailTemplateFormData = yup.InferType<typeof emailTemplateSchema>
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-]
+const STATUS_OPTIONS = [
+  { value: "active", labelKey: "branding.templateStatus.active" },
+  { value: "inactive", labelKey: "branding.templateStatus.inactive" },
+] as const
 
 // Backend snake_case field keys → form field names.
 const BACKEND_FIELD_MAP: Record<string, keyof EmailTemplateFormData> = {
@@ -52,13 +54,16 @@ const BACKEND_FIELD_MAP: Record<string, keyof EmailTemplateFormData> = {
 
 export default function EmailTemplateForm() {
   const { templateId } = useParams<{ templateId: string }>()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const { showSuccess, showError, parseError } = useToast()
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/branding?tab=email-templates`
-  const backLabel = navState?.backLabel ?? (backTo.includes("email-templates") ? "Back to Email Templates" : "Back")
+  const backLabel = navState?.backLabel ?? (backTo.includes("email-templates") ? t("branding.emailTemplates.backToList") : t("common.actions.back"))
+
+  const statusOptions: SelectOption[] = STATUS_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))
 
   const { data: templateData, isLoading: isFetchingTemplate } = useEmailTemplate(templateId || '')
   const updateMutation = useUpdateEmailTemplate()
@@ -113,7 +118,7 @@ export default function EmailTemplateForm() {
           status: data.status as EmailTemplateStatus,
         },
       })
-      showSuccess("Email template updated successfully")
+      showSuccess(t("branding.emailTemplates.form.updated"))
       navigate(backTo)
     } catch (error) {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
@@ -131,7 +136,7 @@ export default function EmailTemplateForm() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} title="Edit Email Template" description="Update this existing email template." />
+          <FormPageHeader backUrl={backTo} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} title={t("branding.emailTemplates.form.title")} description={t("branding.emailTemplates.form.loadingDescription")} />
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
@@ -153,8 +158,8 @@ export default function EmailTemplateForm() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} title="Edit Email Template" description="Update this existing email template." />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Template not found" description="The email template you're trying to edit doesn't exist or may have been removed.">
+          <FormPageHeader backUrl={backTo} backLabel={backLabel} onBack={() => guard(() => navigate(backTo))} title={t("branding.emailTemplates.form.title")} description={t("branding.emailTemplates.form.loadingDescription")} />
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("branding.templateForm.notFoundTitle")} description={t("branding.emailTemplates.form.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -172,21 +177,21 @@ export default function EmailTemplateForm() {
           backUrl={backTo}
           backLabel={backLabel}
           onBack={() => guard(() => navigate(backTo))}
-          title="Edit Email Template"
-          description="Update the content and status for this existing email template."
+          title={t("branding.emailTemplates.form.title")}
+          description={t("branding.emailTemplates.form.description")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={templateId}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Template Information</CardTitle>
-              <p className="text-sm text-muted-foreground">Template name, subject, and activation status.</p>
+              <CardTitle className="text-base">{t("branding.templateForm.infoTitle")}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t("branding.emailTemplates.form.infoDescription")}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormInputField
-                label="Name"
-                placeholder="e.g., password_reset, welcome_email"
-                description="Template identifier — cannot be changed."
+                label={t("branding.templateForm.name")}
+                placeholder={t("branding.emailTemplates.form.namePlaceholder")}
+                description={t("branding.templateForm.nameDescription")}
                 disabled
                 error={errors.name?.message}
                 required
@@ -194,9 +199,9 @@ export default function EmailTemplateForm() {
               />
 
               <FormInputField
-                label="Subject"
-                placeholder="Enter email subject line"
-                description="The subject line of the email."
+                label={t("branding.emailTemplates.form.subject")}
+                placeholder={t("branding.emailTemplates.form.subjectPlaceholder")}
+                description={t("branding.emailTemplates.form.subjectDescription")}
                 disabled={isBusy}
                 error={errors.subject?.message}
                 required
@@ -208,9 +213,9 @@ export default function EmailTemplateForm() {
                 control={control}
                 render={({ field }) => (
                   <FormSelectField
-                    label="Status"
-                    placeholder="Select status"
-                    options={STATUS_OPTIONS}
+                    label={t("branding.templateForm.status")}
+                    placeholder={t("branding.templateForm.statusPlaceholder")}
+                    options={statusOptions}
                     value={field.value}
                     onValueChange={field.onChange}
                     disabled={isBusy}
@@ -224,14 +229,14 @@ export default function EmailTemplateForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Email Content</CardTitle>
-              <p className="text-sm text-muted-foreground">HTML and plain-text body content for this template.</p>
+              <CardTitle className="text-base">{t("branding.emailTemplates.form.contentTitle")}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t("branding.emailTemplates.form.contentDescription")}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormTextareaField
-                label="HTML Content"
-                placeholder="Enter HTML email template…"
-                description="The HTML version of the email body."
+                label={t("branding.emailTemplates.form.bodyHtml")}
+                placeholder={t("branding.emailTemplates.form.bodyHtmlPlaceholder")}
+                description={t("branding.emailTemplates.form.bodyHtmlDescription")}
                 rows={12}
                 disabled={isBusy}
                 error={errors.body_html?.message}
@@ -240,9 +245,9 @@ export default function EmailTemplateForm() {
               />
 
               <FormTextareaField
-                label="Plain Text Content"
-                placeholder="Enter plain text email template (fallback)..."
-                description="The plain text fallback for email clients that don't support HTML."
+                label={t("branding.emailTemplates.form.bodyPlain")}
+                placeholder={t("branding.emailTemplates.form.bodyPlainPlaceholder")}
+                description={t("branding.emailTemplates.form.bodyPlainDescription")}
                 rows={8}
                 disabled={isBusy}
                 error={errors.body_plain?.message}
@@ -254,15 +259,15 @@ export default function EmailTemplateForm() {
 
           <TemplateParametersCard
             parametersDoc={templateData?.parametersDoc}
-            description="Use these variables in the HTML and plain text content. They will be replaced with actual values when the email is sent."
+            description={t("branding.emailTemplates.form.parametersDescription")}
           />
 
           <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
-            <FormSubmitButton isSubmitting={isBusy} submitText="Update Template" />
+            <FormSubmitButton isSubmitting={isBusy} submitText={t("branding.templateForm.submit")} />
           </div>
         </form>
 
@@ -270,10 +275,10 @@ export default function EmailTemplateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("branding.templateForm.discard.title")}
+          description={t("branding.templateForm.discard.description")}
+          confirmText={t("branding.templateForm.discard.confirm")}
+          cancelText={t("branding.templateForm.discard.cancel")}
           variant="destructive"
         />
       </div>

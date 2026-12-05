@@ -13,7 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchThreatDetectionSettings(): Promise<ThreatDetectionSettings> {
   const response = await get<ThreatDetectionSettingsResponse>(API_ENDPOINTS.THREAT_SETTINGS)
 
-  assertSuccess(response, 'fetch threat detection settings')
+  assertSuccess(response, 'components.services.failed.fetchThreatDetectionSettings')
 
   return response.data
 }
@@ -26,7 +26,7 @@ export async function updateThreatDetectionSettings(
     data
   )
 
-  assertSuccess(response, 'update threat detection settings')
+  assertSuccess(response, 'components.services.failed.updateThreatDetectionSettings')
 
   return response.data
 }

@@ -1,6 +1,7 @@
 import { useMemo } from "react"
+import { useTranslation } from "react-i18next"
 import { MonitorSmartphone, Globe, MapPin, Calendar, Clock, ShieldCheck, Trash2 } from "lucide-react"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
@@ -14,10 +15,11 @@ interface UserTrustedDevicesProps {
 }
 
 function formatDate(value?: string | null) {
-  return safeFormat(value, "PPp")
+  return formatDateTime(value, "dateTime")
 }
 
 export function UserTrustedDevices({ userId }: UserTrustedDevicesProps) {
+  const { t } = useTranslation()
   const { data, isLoading, isError } = useUserTrustedDevices(userId)
   const devices = useMemo(() => data ?? [], [data])
   const { showSuccess, showError } = useToast()
@@ -26,7 +28,7 @@ export function UserTrustedDevices({ userId }: UserTrustedDevicesProps) {
   const revokeDevice = async (device: TrustedDevice) => {
     try {
       await revokeMutation.mutateAsync({ userId, deviceId: device.uuid })
-      showSuccess("Device revoked")
+      showSuccess(t("users.devices.revoked"))
     } catch (e) {
       showError(e)
     }
@@ -35,35 +37,34 @@ export function UserTrustedDevices({ userId }: UserTrustedDevicesProps) {
   const deviceActions = (device: TrustedDevice): RowActionItem[] => [
     {
       key: "revoke",
-      label: "Revoke device",
+      label: t("users.devices.revoke"),
       icon: Trash2,
       destructive: true,
       onSelect: () => revokeDevice(device),
       confirm: {
-        title: "Revoke trusted device",
-        description:
-          "The user will need to re-verify this device (e.g. via MFA) the next time they sign in from it. Continue?",
-        confirmText: "Revoke",
+        title: t("users.devices.revokeTitle"),
+        description: t("users.devices.revokeDescription"),
+        confirmText: t("users.devices.revokeConfirm"),
       },
     },
   ]
 
   return (
     <InformationCard
-      title="Trusted Devices"
-      description="Devices this user has marked as trusted so they can skip MFA. Revoking one forces re-verification on the next sign-in from it."
+      title={t("users.devices.title")}
+      description={t("users.devices.description")}
       icon={MonitorSmartphone}
     >
       <div className="space-y-4">
         {isLoading && <ListSkeleton />}
 
-        {isError && <p className="py-8 text-center text-sm text-destructive">Failed to load devices</p>}
+        {isError && <p className="py-8 text-center text-sm text-destructive">{t("users.devices.loadFailed")}</p>}
 
         {data && data.length === 0 && (
           <EmptyState
             icon={MonitorSmartphone}
-            title="No trusted devices"
-            description="This user has not trusted any devices."
+            title={t("users.devices.emptyTitle")}
+            description={t("users.devices.emptyDescription")}
           />
         )}
 
@@ -98,16 +99,16 @@ export function UserTrustedDevices({ userId }: UserTrustedDevicesProps) {
                       )}
                       <span className="inline-flex items-center gap-1">
                         <Clock className="size-3" />
-                        Last seen {formatDate(device.last_seen_at)}
+                        {t("users.devices.lastSeen", { date: formatDate(device.last_seen_at) })}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="size-3" />
-                        Trusted {formatDate(device.created_at)}
+                        {t("users.devices.trusted", { date: formatDate(device.created_at) })}
                       </span>
                       {device.trusted_until && (
                         <span className="inline-flex items-center gap-1">
                           <ShieldCheck className="size-3" />
-                          Expires {formatDate(device.trusted_until)}
+                          {t("users.devices.expires", { date: formatDate(device.trusted_until) })}
                         </span>
                       )}
                     </div>

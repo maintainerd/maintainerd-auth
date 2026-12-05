@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Mail, Send, Ban, MoreVertical, Workflow, CalendarClock, CalendarDays, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,9 +14,10 @@ import { ConfirmationDialog } from "@/components/dialog"
 import { DetailLayout, DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useInvite, useResendInvite, useRevokeInvite } from "@/hooks/useInvites"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 
 export default function InviteDetailsPage() {
+  const { t } = useTranslation()
   const { inviteId } = useParams<{ inviteId: string }>()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
@@ -29,7 +31,7 @@ export default function InviteDetailsPage() {
   const resend = async () => {
     try {
       await resendMutation.mutateAsync(inviteId!)
-      showSuccess("Invitation resent — a fresh link is on its way")
+      showSuccess(t("invitations.toasts.resent"))
     } catch (error) {
       showError(error)
     }
@@ -38,7 +40,7 @@ export default function InviteDetailsPage() {
   const revoke = async () => {
     try {
       await revokeMutation.mutateAsync(inviteId!)
-      showSuccess("Invitation revoked")
+      showSuccess(t("invitations.toasts.revoked"))
     } catch (error) {
       showError(error)
     }
@@ -48,24 +50,24 @@ export default function InviteDetailsPage() {
     ? [
         {
           icon: Workflow,
-          label: "Registration flow",
-          value: invite.registration_flow_name ?? (invite.registration_flow_id ? "—" : "Default registration"),
+          label: t("invitations.details.registrationFlow"),
+          value: invite.registration_flow_name ?? (invite.registration_flow_id ? "—" : t("invitations.details.defaultRegistration")),
         },
-        { icon: CalendarDays, label: "Invited", value: safeFormat(invite.created_at, "PP") || "—" },
-        { icon: CalendarClock, label: "Expires", value: safeFormat(invite.expires_at, "PP") || "—" },
-        { icon: CheckCircle2, label: "Accepted", value: safeFormat(invite.used_at, "PP") || "—" },
+        { icon: CalendarDays, label: t("invitations.details.invited"), value: formatDateTime(invite.created_at, "date") },
+        { icon: CalendarClock, label: t("invitations.details.expires"), value: formatDateTime(invite.expires_at, "date") },
+        { icon: CheckCircle2, label: t("invitations.details.accepted"), value: formatDateTime(invite.used_at, "date") },
       ]
     : []
 
   return (
     <DetailLayout
-      backLabel="Back to Invitations"
+      backLabel={t("invitations.details.backLabel")}
       onBack={() => navigate(`/invites`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !invite}
-      notFoundTitle="Invitation not found"
-      notFoundDescription="The invitation you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("invitations.details.notFoundTitle")}
+      notFoundDescription={t("invitations.details.notFoundDescription")}
     >
       {invite && (
         <>
@@ -79,8 +81,8 @@ export default function InviteDetailsPage() {
             badge={<StatusBadge status={invite.status} />}
             subtitle={
               invite.registration_flow_name
-                ? `Onboards via the "${invite.registration_flow_name}" registration flow`
-                : "Onboards via default registration"
+                ? t("invitations.details.subtitleFlow", { flow: invite.registration_flow_name })
+                : t("invitations.details.subtitleDefault")
             }
             attributes={attributes}
             actions={
@@ -95,12 +97,12 @@ export default function InviteDetailsPage() {
                     disabled={resendMutation.isPending}
                   >
                     <Send className="size-4" />
-                    Resend
+                    {t("invitations.details.resend")}
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                        <span className="sr-only">Open actions</span>
+                        <span className="sr-only">{t("common.actions.openActions")}</span>
                         <MoreVertical className="size-4" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -111,7 +113,7 @@ export default function InviteDetailsPage() {
                         className="text-destructive focus:text-destructive"
                       >
                         <Ban className="mr-2 size-4" />
-                        Revoke Invitation
+                        {t("invitations.actions.revoke")}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -124,9 +126,9 @@ export default function InviteDetailsPage() {
             open={showRevoke}
             onOpenChange={setShowRevoke}
             onConfirm={revoke}
-            title="Revoke Invitation"
-            description={`Revoke the invitation to ${invite.invited_email}? Their sign-up link will stop working.`}
-            confirmText="Revoke"
+            title={t("invitations.revokeDialog.title")}
+            description={t("invitations.revokeDialog.description", { email: invite.invited_email })}
+            confirmText={t("invitations.revokeDialog.confirm")}
             variant="destructive"
             isLoading={revokeMutation.isPending}
           />

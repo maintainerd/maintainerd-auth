@@ -1,23 +1,24 @@
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 export const roleSchema = yup.object({
   name: yup
     .string()
-    .required('Role name is required')
-    .min(3, 'Role name must be at least 3 characters')
-    .max(20, 'Role name must not exceed 20 characters')
+    .required(lazyT('validation.role.nameRequired'))
+    .min(3, lazyT('validation.role.nameMin', { min: 3 }))
+    .max(20, lazyT('validation.role.nameMax', { max: 20 }))
     .matches(
       /^[a-z0-9:-]+$/,
-      'Role name must contain only lowercase letters, numbers, hyphens, and colons'
+      lazyT('validation.role.namePattern')
     ),
   description: yup
     .string()
     .optional()
-    .max(100, 'Description must not exceed 100 characters'),
+    .max(100, lazyT('validation.role.descriptionMax', { max: 100 })),
   status: yup
     .string()
-    .oneOf(['active', 'inactive'], 'Invalid status')
-    .required('Status is required'),
+    .oneOf(['active', 'inactive'], lazyT('validation.role.statusInvalid'))
+    .required(lazyT('validation.role.statusRequired')),
 })
 
 export type RoleFormData = yup.InferType<typeof roleSchema>

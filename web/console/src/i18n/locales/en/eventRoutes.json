@@ -1,0 +1,78 @@
+{
+  "navigation": {
+    "backToList": "Back to Event Routes"
+  },
+  "page": {
+    "title": "Event Routes",
+    "description": "Configure which integration events are published to the RabbitMQ message broker."
+  },
+  "list": {
+    "notice": "Each route publishes one event type to the RabbitMQ message broker whenever it occurs.",
+    "searchPlaceholder": "Search routes by event key…",
+    "filters": {
+      "status": "Status"
+    },
+    "createLabel": "New Route",
+    "emptyTitle": "No event routes yet",
+    "emptyDescription": "Create a route to publish an event type to the message broker."
+  },
+  "columns": {
+    "event": "Event",
+    "channel": "Channel",
+    "status": "Status",
+    "created": "Created"
+  },
+  "actions": {
+    "edit": "Edit Route",
+    "disable": "Disable Route",
+    "enable": "Enable Route",
+    "delete": "Delete Route",
+    "disableConfirm": {
+      "description": "{key} events will stop being published to {channel} until the route is enabled again.",
+      "confirm": "Disable"
+    },
+    "deleteConfirm": {
+      "description": "This removes the route. Its events stop being published until a new route is created."
+    },
+    "toast": {
+      "enabled": "Route enabled",
+      "disabled": "Route disabled",
+      "deleted": "Route deleted"
+    }
+  },
+  "form": {
+    "editTitle": "Edit {name}",
+    "routeFallback": "Route",
+    "createTitle": "Create Event Route",
+    "editDescription": "Turn publishing of this event type on or off",
+    "createDescription": "Publish an event type to the RabbitMQ message broker",
+    "card": {
+      "title": "Route",
+      "description": "Events of this type are published to RabbitMQ."
+    },
+    "eventType": {
+      "label": "Event type",
+      "required": "Event type is required",
+      "placeholder": "Select an event type",
+      "allRouted": "Every event type already has a route"
+    },
+    "enabled": {
+      "label": "Enabled",
+      "description": "Publish this event type while the route is enabled."
+    },
+    "saving": "Saving…",
+    "update": "Update Route",
+    "create": "Create Route",
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
+    "toast": {
+      "updated": "Route updated",
+      "created": "Route created",
+      "saveFailed": "Failed to save route"
+    }
+  }
+}

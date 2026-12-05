@@ -1,4 +1,5 @@
 import { useParams, useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Shield, IdCard, KeyRound, Braces, Monitor, Activity, Smartphone, FileText } from "lucide-react"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
@@ -19,18 +20,19 @@ import {
 } from "./components"
 
 const TABS = [
-  { value: "profiles", label: "Profiles", icon: IdCard },
-  { value: "roles", label: "Roles", icon: Shield },
-  { value: "identities", label: "Identities", icon: KeyRound },
-  { value: "mfa", label: "MFA", icon: Smartphone },
-  { value: "sessions", label: "Sessions", icon: Monitor },
-  { value: "activity", label: "Activity", icon: Activity },
-  { value: "consents", label: "Consents", icon: FileText },
-  { value: "devices", label: "Trusted Devices", icon: Smartphone },
-  { value: "metadata", label: "Metadata", icon: Braces },
+  { value: "profiles", labelKey: "users.details.tabs.profiles", icon: IdCard },
+  { value: "roles", labelKey: "users.details.tabs.roles", icon: Shield },
+  { value: "identities", labelKey: "users.details.tabs.identities", icon: KeyRound },
+  { value: "mfa", labelKey: "users.details.tabs.mfa", icon: Smartphone },
+  { value: "sessions", labelKey: "users.details.tabs.sessions", icon: Monitor },
+  { value: "activity", labelKey: "users.details.tabs.activity", icon: Activity },
+  { value: "consents", labelKey: "users.details.tabs.consents", icon: FileText },
+  { value: "devices", labelKey: "users.details.tabs.devices", icon: Smartphone },
+  { value: "metadata", labelKey: "users.details.tabs.metadata", icon: Braces },
 ] as const
 
 export default function UserDetailsPage() {
+  const { t } = useTranslation()
   const { userId } = useParams<{ userId: string }>()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -42,23 +44,23 @@ export default function UserDetailsPage() {
 
   return (
     <DetailLayout
-      backLabel="Back to Users"
+      backLabel={t("users.details.backLabel")}
       onBack={() => navigate(`/users`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !user}
-      notFoundTitle="User not found"
-      notFoundDescription="The user you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("users.details.notFoundTitle")}
+      notFoundDescription={t("users.details.notFoundDescription")}
     >
       <UserHeader user={user!} userId={userId!} />
       <UserDeletionNotice user={user!} userId={userId!} />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

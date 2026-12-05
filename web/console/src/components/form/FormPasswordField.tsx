@@ -10,6 +10,7 @@ import { forwardRef, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Eye, EyeOff } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
 import { FieldShell } from "./FieldShell"
 import {
@@ -52,6 +53,7 @@ export const FormPasswordField = forwardRef<HTMLInputElement, FormPasswordFieldP
     },
     ref
   ) => {
+    const { t } = useTranslation()
     const [showPassword, setShowPassword] = useState(false)
 
     const fieldId = resolveFieldId(id, label)
@@ -98,7 +100,7 @@ export const FormPasswordField = forwardRef<HTMLInputElement, FormPasswordFieldP
                 <Eye className="h-4 w-4 text-muted-foreground" />
               )}
               <span className="sr-only">
-                {showPassword ? "Hide password" : "Show password"}
+                {showPassword ? t("components.form.hidePassword") : t("components.form.showPassword")}
               </span>
             </Button>
           )}

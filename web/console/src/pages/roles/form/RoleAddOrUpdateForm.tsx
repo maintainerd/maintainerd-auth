@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { ArrowLeft, AlertCircle } from "lucide-react"
@@ -25,12 +26,15 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-]
+// Backend field keys match the form's field names one to one.
+const ROLE_FIELDS = ["name", "description", "status"] as const
 
 export default function RoleAddOrUpdateForm() {
+  const { t } = useTranslation()
+  const statusOptions: SelectOption[] = [
+    { value: "active", label: t("roles.form.statusActive") },
+    { value: "inactive", label: t("roles.form.statusInactive") },
+  ]
   const { roleId } = useParams<{ roleId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -41,7 +45,7 @@ export default function RoleAddOrUpdateForm() {
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/roles`
-  const backLabel = navState?.backLabel ?? (backTo === `/roles` ? "Back to Roles" : "Back")
+  const backLabel = navState?.backLabel ?? (backTo === `/roles` ? t("roles.form.backLabel") : t("common.actions.back"))
 
   const { data: roleData, isLoading: isFetchingRole } = useRole(roleId || "")
   const createRoleMutation = useCreateRole()
@@ -77,21 +81,21 @@ export default function RoleAddOrUpdateForm() {
       const requestData = { name: data.name, description: data.description ?? "", status: data.status }
       if (isCreating) {
         await createRoleMutation.mutateAsync(requestData)
-        showSuccess("Role created successfully")
+        showSuccess(t("roles.toasts.created"))
       } else {
         await updateRoleMutation.mutateAsync({ roleId: roleId!, data: requestData })
-        showSuccess("Role updated successfully")
+        showSuccess(t("roles.toasts.updated"))
       }
       navigate(backTo)
     } catch (error) {
-      const fields = { name: "name", description: "description", status: "status" } as const
+      const fields = Object.fromEntries(ROLE_FIELDS.map((field) => [field, field]))
       applyServerErrors(parseError(error), setError, fields, hintsFromFieldMap(fields))
       showError(error)
     }
   }
 
-  const pageTitle = isCreating ? "Create Role" : `Edit ${existingRole?.name || "Role"}`
-  const submitButtonText = isCreating ? "Create Role" : "Update Role"
+  const pageTitle = isCreating ? t("roles.form.createTitle") : t("roles.form.editTitle", { name: existingRole?.name || t("roles.form.roleFallback") })
+  const submitButtonText = isCreating ? t("roles.form.submitCreate") : t("roles.form.submitUpdate")
 
   if (isEditing && isFetchingRole) {
     return (
@@ -100,8 +104,8 @@ export default function RoleAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Role"
-            description="Update role settings and configuration"
+            title={t("roles.form.editRole")}
+            description={t("roles.form.editDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -126,10 +130,10 @@ export default function RoleAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Role"
-            description="Update role settings and configuration"
+            title={t("roles.form.editRole")}
+            description={t("roles.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Role not found" description="The role you're looking for doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("roles.form.notFoundTitle")} description={t("roles.form.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -150,28 +154,28 @@ export default function RoleAddOrUpdateForm() {
           title={pageTitle}
           description={
             isCreating
-              ? "Create a new role to manage user permissions and access control"
-              : "Update role settings and configuration"
+              ? t("roles.form.createDescription")
+              : t("roles.form.editDescription")
           }
           showSystemBadge={existingRole?.is_system}
           showWarning={existingRole?.is_system}
-          warningMessage="This is a system role. Some settings may be restricted to prevent system instability."
+          warningMessage={t("roles.form.systemWarning")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={roleId || "create"}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("roles.form.basicInfo")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The role name, status, and description.
+                {t("roles.form.basicInfoDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormSlugField
-                  label="Name"
-                  placeholder="e.g., admin, developer, viewer"
-                  description="Unique identifier for the role (lowercase, numbers, hyphens, and colons only)"
+                  label={t("roles.form.nameLabel")}
+                  placeholder={t("roles.form.namePlaceholder")}
+                  description={t("roles.form.nameDescription")}
                   disabled={isLoading || existingRole?.is_system}
                   error={errors.name?.message}
                   required
@@ -183,9 +187,9 @@ export default function RoleAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      label="Status"
-                      placeholder="Select status"
-                      options={STATUS_OPTIONS}
+                      label={t("roles.form.statusLabel")}
+                      placeholder={t("roles.form.statusPlaceholder")}
+                      options={statusOptions}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={isLoading}
@@ -197,8 +201,8 @@ export default function RoleAddOrUpdateForm() {
               </div>
 
               <FormTextareaField
-                label="Description"
-                placeholder="Describe the role's purpose and permissions"
+                label={t("roles.form.descriptionLabel")}
+                placeholder={t("roles.form.descriptionPlaceholder")}
                 rows={4}
                 disabled={isLoading}
                 error={errors.description?.message}
@@ -215,7 +219,7 @@ export default function RoleAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isLoading}
@@ -229,10 +233,10 @@ export default function RoleAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("roles.discardDialog.title")}
+          description={t("roles.discardDialog.description")}
+          confirmText={t("roles.discardDialog.confirm")}
+          cancelText={t("roles.discardDialog.cancel")}
           variant="destructive"
         />
       </div>

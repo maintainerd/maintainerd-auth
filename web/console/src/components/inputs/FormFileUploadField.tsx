@@ -1,4 +1,5 @@
 import { Upload } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
 
@@ -21,6 +22,7 @@ export function FormFileUploadField({
   onChange,
   containerClassName,
 }: FormFileUploadFieldProps) {
+  const { t } = useTranslation()
   const fieldId = label.toLowerCase().replace(/\s+/g, "-")
 
   return (
@@ -50,7 +52,7 @@ export function FormFileUploadField({
       >
         <Upload className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
         <span className="truncate text-muted-foreground">
-          Click to choose a file
+          {t("components.form.chooseFile")}
         </span>
       </label>
       {error && <FieldError id={`${fieldId}-error`}>{error}</FieldError>}

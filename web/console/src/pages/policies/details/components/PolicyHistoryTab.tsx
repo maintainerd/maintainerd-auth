@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { History, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
@@ -10,14 +11,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { usePolicyHistory, usePolicyHistoryVersion } from "@/hooks/usePolicies"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import type { PolicyVersionHistory } from "@/services/api/policies/types"
+
+const formatSnapshot = (value: string) => formatDateTime(value, "dateTimeSeconds")
 
 interface PolicyHistoryTabProps {
   policyId: string
 }
 
 export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
+  const { t } = useTranslation()
   const { data, isLoading, isError } = usePolicyHistory(policyId)
   const [selected, setSelected] = useState<PolicyVersionHistory | null>(null)
   const versions = data?.rows ?? []
@@ -35,28 +39,30 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
   return (
     <>
       <InformationCard
-        title="Version History"
-        description="Previous versions of this policy's document, captured on every change"
+        title={t("policies.historyTab.title")}
+        description={t("policies.historyTab.description")}
         icon={History}
       >
         <div className="space-y-4">
           {isLoading && <ListSkeleton />}
 
           {isError && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load history</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("policies.historyTab.loadFailed")}</p>
           )}
 
           {data && versions.length === 0 && (
             <EmptyState
               icon={History}
-              title="No history"
-              description="No previous versions of this policy exist."
+              title={t("policies.historyTab.emptyTitle")}
+              description={t("policies.historyTab.emptyDescription")}
             />
           )}
 
           {versions.length > 0 && (
             <div className="space-y-3">
-              {versions.map((v) => (
+              {versions.map((v) => {
+                const snapshotAt = formatSnapshot(v.snapshot_at)
+                return (
                 <div
                   key={v.version_number}
                   data-md-listing-item
@@ -67,19 +73,21 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
                       <History className="size-4" />
                     </div>
                     <div className="min-w-0 space-y-1">
-                      <span className="text-sm font-medium">Version {v.version_number}</span>
+                      <span className="text-sm font-medium">{t("policies.historyTab.version", { number: v.version_number })}</span>
                       <p className="text-sm text-muted-foreground">
-                        {safeFormat(v.snapshot_at, "PPpp")}
-                        {v.changed_by_user_id && ` — by ${v.changed_by_user_id}`}
+                        {v.changed_by_user_id
+                          ? t("policies.historyTab.snapshotBy", { date: snapshotAt, user: v.changed_by_user_id })
+                          : snapshotAt}
                       </p>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" className="gap-2" onClick={() => setSelected(v)}>
                     <Eye className="size-4" />
-                    View
+                    {t("policies.historyTab.view")}
                   </Button>
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
@@ -88,13 +96,13 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
       <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Version {selected?.version_number}</DialogTitle>
+            <DialogTitle>{t("policies.historyTab.version", { number: selected?.version_number ?? "" })}</DialogTitle>
           </DialogHeader>
           {isVersionLoading && (
-            <p className="py-6 text-center text-sm text-muted-foreground">Loading version…</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("policies.historyTab.loadingVersion")}</p>
           )}
           {isVersionError && (
-            <p className="py-6 text-center text-sm text-destructive">Failed to load this version.</p>
+            <p className="py-6 text-center text-sm text-destructive">{t("policies.historyTab.versionFailed")}</p>
           )}
           {version && (
             <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">

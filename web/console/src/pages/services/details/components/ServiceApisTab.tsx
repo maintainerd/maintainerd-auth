@@ -7,6 +7,8 @@ import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem
 import { useServiceApis } from "../hooks/useServiceApis"
 import { type PaginationState } from "@tanstack/react-table"
 import type { Api } from "@/services/api/api/types"
+import { useTranslation } from "react-i18next"
+import i18n from "@/i18n"
 
 interface ServiceApisTabProps {
   serviceId: string
@@ -14,11 +16,12 @@ interface ServiceApisTabProps {
 
 const navState = (serviceId: string) => ({
   from: `/services/${serviceId}`,
-  backLabel: "Back to Service Details",
+  backLabel: i18n.t("services.header.backToDetails"),
 })
 
 export function ServiceApisTab({ serviceId }: ServiceApisTabProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -41,7 +44,7 @@ export function ServiceApisTab({ serviceId }: ServiceApisTabProps) {
   const apiActions = (api: Api): RowActionItem[] => [
     {
       key: "view",
-      label: "View Details",
+      label: t("services.actions.view"),
       icon: Eye,
       onSelect: () => navigate(`/apis/${api.api_id}`, { state: navState(serviceId) }),
     },
@@ -49,22 +52,22 @@ export function ServiceApisTab({ serviceId }: ServiceApisTabProps) {
 
   return (
     <InformationCard
-      title="Service APIs"
-      description="APIs registered under this service"
+      title={t("services.apisTab.title")}
+      description={t("services.apisTab.description")}
       icon={Server}
     >
       <div className="space-y-4">
         {isLoading && <ListSkeleton />}
 
         {isError && (
-          <p className="py-8 text-center text-sm text-destructive">Failed to load APIs</p>
+          <p className="py-8 text-center text-sm text-destructive">{t("services.apisTab.loadError")}</p>
         )}
 
         {data && data.rows.length === 0 && (
           <EmptyState
             icon={Server}
-            title="No APIs"
-            description="This service has no APIs registered yet."
+            title={t("services.apisTab.emptyTitle")}
+            description={t("services.apisTab.emptyDescription")}
           />
         )}
 

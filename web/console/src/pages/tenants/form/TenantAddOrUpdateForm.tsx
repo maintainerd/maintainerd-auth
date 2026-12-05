@@ -27,22 +27,24 @@ import { useControlledMode } from "@/hooks/useSetup"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { TenantStatus } from "@/services/api/tenants/types"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { useTranslation } from "react-i18next"
+import i18n from "@/i18n"
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
+const statusOptions = (): SelectOption[] => [
+  { value: "active", label: i18n.t("tenants.form.status.active") },
+  { value: "inactive", label: i18n.t("tenants.form.status.inactive") },
   // Accepted by the create/update DTOs (maintainerd-auth
   // internal/tenant/validation_tenant.go:78, :97) and the state setup leaves a
   // new tenant in until its first owner is assigned.
-  { value: "pending", label: "Pending" },
-  { value: "suspended", label: "Suspended" },
+  { value: "pending", label: i18n.t("tenants.form.status.pending") },
+  { value: "suspended", label: i18n.t("tenants.form.status.suspended") },
 ]
 
 // Backend snake_case field keys → form field names.
 const BACKEND_FIELD_MAP: Record<string, keyof CreateTenantFormData> = {
   name: "name",
   display_name: "display_name",
-  description: "description",
+  "description": "description",
   status: "status",
 }
 
@@ -54,15 +56,15 @@ const BACKEND_FIELD_MAP: Record<string, keyof CreateTenantFormData> = {
 //
 // The third element replaces the server's wording where the raw text does not
 // tell the user what to do about it.
-const SERVER_ERROR_FIELD_HINTS: Array<
+const serverErrorFieldHints = (): Array<
   [keyword: string, field: keyof CreateTenantFormData, override?: string]
-> = [
+> => [
   // internal/tenant/validation_tenant.go:49 / :59 — matched ahead of the bare
   // "name" keyword below so the user gets actionable copy, not the raw string.
   [
     "is reserved",
     "name",
-    "This tenant name is reserved by the platform. Choose a different name.",
+    i18n.t("tenants.form.errors.nameReserved"),
   ],
   // internal/tenant/service_tenant.go conflict on create and on rename:
   // apperror.NewConflict(name + " tenant already exists"). It contains neither
@@ -71,7 +73,7 @@ const SERVER_ERROR_FIELD_HINTS: Array<
   [
     "tenant already exists",
     "name",
-    "This tenant name is already taken. Choose a different name.",
+    i18n.t("tenants.form.errors.nameTaken"),
   ],
   // internal/tenant/validation_tenant.go:46 — the slug pattern rejection.
   ["dns-safe slug", "name"],
@@ -87,6 +89,7 @@ export default function TenantAddOrUpdateForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { showSuccess, showError, parseError } = useToast()
+  const { t } = useTranslation()
 
   const isEditing = Boolean(id)
   const isCreating = !isEditing
@@ -96,7 +99,7 @@ export default function TenantAddOrUpdateForm() {
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/tenants`
   const backLabel =
-    navState?.backLabel ?? (backTo === `/tenants` ? "Back to Tenants" : "Back")
+    navState?.backLabel ?? (backTo === `/tenants` ? t("tenants.details.back") : t("common.actions.back"))
 
   const { data: tenantData, isLoading: isFetchingTenant } = useTenantById(id)
   const createTenantMutation = useCreateTenant()
@@ -148,7 +151,7 @@ export default function TenantAddOrUpdateForm() {
 
       if (isCreating) {
         await createTenantMutation.mutateAsync(requestData)
-        showSuccess("Tenant created successfully")
+        showSuccess(t("tenants.form.created"))
       } else {
         const updated = await updateTenantMutation.mutateAsync({
           tenantId: id!,
@@ -158,20 +161,22 @@ export default function TenantAddOrUpdateForm() {
         // (TEN-005); the old URLs stop resolving to it.
         showSuccess(
           existingTenant && updated?.name !== existingTenant.name && updated?.console_url
-            ? `Tenant renamed. Its console is now at ${updated.console_url}`
-            : "Tenant updated successfully",
+            ? t("tenants.form.renamed", { url: updated.console_url })
+            : t("tenants.form.updated"),
         )
       }
 
       navigate(backTo)
     } catch (error) {
-      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, SERVER_ERROR_FIELD_HINTS)
+      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, serverErrorFieldHints())
       showError(error)
     }
   }
 
-  const pageTitle = isCreating ? "Create Tenant" : `Edit ${existingTenant?.display_name || "Tenant"}`
-  const submitButtonText = isCreating ? "Create Tenant" : "Update Tenant"
+  const pageTitle = isCreating
+    ? t("tenants.form.createTitle")
+    : t("tenants.form.editTitle", { name: existingTenant?.display_name || t("tenants.form.tenantFallback") })
+  const submitButtonText = isCreating ? t("tenants.form.createTitle") : t("tenants.form.update")
 
   if (isEditing && isFetchingTenant) {
     return (
@@ -180,8 +185,8 @@ export default function TenantAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Tenant"
-            description="Update tenant organization settings and configuration"
+            title={t("tenants.form.editTenant")}
+            description={t("tenants.form.editDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -206,10 +211,10 @@ export default function TenantAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Tenant"
-            description="Update tenant organization settings and configuration"
+            title={t("tenants.form.editTenant")}
+            description={t("tenants.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Tenant not found" description="The tenant you're looking for doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("tenants.details.notFoundTitle")} description={t("tenants.details.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -230,35 +235,35 @@ export default function TenantAddOrUpdateForm() {
           title={pageTitle}
           description={
             isCreating
-              ? "Create a new tenant organization to manage users, roles, and authentication"
-              : "Update tenant organization settings and configuration"
+              ? t("tenants.form.createDescription")
+              : t("tenants.form.editDescription")
           }
           showSystemBadge={existingTenant?.is_system}
           showWarning={existingTenant?.is_system || controlled}
           warningMessage={controlled
-            ? "This instance is managed by a control plane. Tenants are created, renamed, suspended and deleted there."
-            : "This is a system tenant. Some settings may be restricted to prevent system instability."}
+            ? t("tenants.form.controlledWarning")
+            : t("tenants.form.systemWarning")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={id || "create"}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("tenants.form.basicInfo.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The tenant name, identifier, and description.
+                {t("tenants.form.basicInfo.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormSlugField
-                  label="Tenant Name"
-                  placeholder="e.g., acme-corp"
+                  label={t("tenants.form.fields.name")}
+                  placeholder={t("tenants.form.fields.namePlaceholder")}
                   // A disabled field says why (UIX-017); the description is its aria-describedby.
                   description={existingTenant?.is_system
-                    ? "The root tenant's name is fixed: the platform identifies it by this name."
+                    ? t("tenants.form.fields.nameSystemHint")
                     : controlled
-                      ? "The control plane owns this tenant's name."
-                      : "Unique identifier (lowercase letters, numbers, and hyphens only)"}
+                      ? t("tenants.form.fields.nameControlledHint")
+                      : t("tenants.form.fields.nameHint")}
                   sanitize={sanitizeName}
                   disabled={existingTenant?.is_system || controlled || isLoading}
                   error={errors.name?.message}
@@ -267,9 +272,9 @@ export default function TenantAddOrUpdateForm() {
                 />
 
                 <FormInputField
-                  label="Display Name"
-                  placeholder="e.g., Acme Corporation"
-                  description="Human-readable name shown in the interface"
+                  label={t("tenants.form.fields.displayName")}
+                  placeholder={t("tenants.form.fields.displayNamePlaceholder")}
+                  description={t("tenants.form.fields.displayNameHint")}
                   disabled={isLoading}
                   error={errors.display_name?.message}
                   required
@@ -278,8 +283,8 @@ export default function TenantAddOrUpdateForm() {
               </div>
 
               <FormTextareaField
-                label="Description"
-                placeholder="Enter tenant description"
+                label={t("tenants.header.description")}
+                placeholder={t("tenants.form.fields.descriptionPlaceholder")}
                 rows={3}
                 disabled={isLoading}
                 error={errors.description?.message}
@@ -293,9 +298,9 @@ export default function TenantAddOrUpdateForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      label="Status"
-                      placeholder="Select status"
-                      options={STATUS_OPTIONS}
+                      label={t("tenants.columns.status")}
+                      placeholder={t("tenants.form.fields.statusPlaceholder")}
+                      options={statusOptions()}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={isLoading || isEditing}
@@ -316,7 +321,7 @@ export default function TenantAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isLoading}
@@ -330,10 +335,10 @@ export default function TenantAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("tenants.form.discard.title")}
+          description={t("tenants.form.discard.description")}
+          confirmText={t("tenants.form.discard.confirm")}
+          cancelText={t("tenants.form.discard.cancel")}
           variant="destructive"
         />
       </div>

@@ -1,0 +1,151 @@
+{
+  "listing": {
+    "statusFilter": "Status",
+    "typeFilter": "Type",
+    "searchPlaceholder": "Search registration flows by name or description…",
+    "create": "New Registration Flow",
+    "emptyTitle": "No registration flows yet",
+    "emptyDescription": "Create your first registration flow to define how users onboard into your applications and which roles they receive."
+  },
+  "columns": {
+    "flow": "Registration Flow",
+    "flowName": "Flow name",
+    "status": "Status",
+    "created": "Created"
+  },
+  "actions": {
+    "view": "View Details",
+    "edit": "Edit Registration Flow",
+    "activate": "Activate Registration Flow",
+    "activateDescription": "Are you sure you want to activate this registration flow?",
+    "activateConfirm": "Activate",
+    "deactivate": "Deactivate Registration Flow",
+    "deactivateDescription": "Are you sure you want to deactivate this registration flow?",
+    "deactivateConfirm": "Deactivate",
+    "activated": "Registration flow activated successfully",
+    "deactivated": "Registration flow deactivated successfully",
+    "delete": "Delete Registration Flow",
+    "deleteDescription": "This action cannot be undone. This will permanently delete the registration flow.",
+    "deleted": "Registration flow deleted successfully"
+  },
+  "details": {
+    "back": "Back to Registration Flows",
+    "notFoundTitle": "Registration flow not found",
+    "notFoundDescription": "The registration flow you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "overview": "Overview",
+      "roles": "Roles"
+    }
+  },
+  "header": {
+    "client": "Client",
+    "lastUpdated": "Last updated",
+    "backToDetails": "Back to Registration Flow Details",
+    "edit": "Edit",
+    "deleteDescription": "This action cannot be undone. This will permanently delete the registration flow and all associated data."
+  },
+  "config": {
+    "title": "Flow behaviour",
+    "description": "Applies to this flow only, and may tighten the tenant-wide policy but never loosen it",
+    "emailVerification": "Email verification",
+    "required": "Required",
+    "notRequired": "Not required",
+    "overrideNote": "This overrides the tenant-wide policy in <anchor>Security → Registration</anchor>.",
+    "requiredFields": "Required fields",
+    "usernamePasswordOnly": "Username and password only",
+    "fields": {
+      "fullname": "Full name",
+      "email": "Email",
+      "phone": "Phone"
+    }
+  },
+  "link": {
+    "title": "Registration Link",
+    "description": "Send users here to register through this flow. Everyone who completes it receives the roles assigned below, plus the default registered role.",
+    "open": "Open",
+    "link": "Link",
+    "copyLabel": "Registration link",
+    "systemFlow": "This is a system flow, so it has no registration link. System flows grant privileged roles and are redeemable only through an invite — a self-service link would be refused.",
+    "noClient": "This flow has no client attached, so no registration link can be composed. Assign a client to the flow to publish a link.",
+    "renameWarningActive": "This link is built from the flow name, so <strong>renaming the flow breaks it</strong> — anyone who has already published it must be told to update it. To revoke the link, deactivate this flow: registration is refused while it is inactive.",
+    "renameWarningInactive": "This link is built from the flow name, so <strong>renaming the flow breaks it</strong> — anyone who has already published it must be told to update it. This flow is inactive, so the link currently refuses all registrations."
+  },
+  "roles": {
+    "title": "Roles",
+    "description": "Roles automatically assigned to users who complete this registration flow",
+    "assign": "Assign Role",
+    "loadError": "Failed to load roles",
+    "emptyTitle": "No roles assigned",
+    "emptyDescription": "Users who complete this flow still receive the default registered role. Assign roles here to grant more on top of it.",
+    "remove": "Remove Role",
+    "removeDescription": "This will remove the role \"{name}\" from this registration flow. The role itself is not deleted.",
+    "removed": "Role removed successfully",
+    "added": "Added {date}"
+  },
+  "assignRoles": {
+    "title": "Assign Roles to Registration Flow",
+    "description": "Anyone who registers through this flow's public link receives these roles, so only non-administrative roles can be assigned. To grant a privileged role, send an invite instead. Already assigned, system and inactive roles are not shown.",
+    "selectLabel": "Select Roles",
+    "selectAll": "Select All",
+    "deselectAll": "Deselect All",
+    "searchPlaceholder": "Search roles…",
+    "loading": "Loading roles…",
+    "noResults": "No roles found matching your search",
+    "allAssigned": "All available roles are already assigned",
+    "noneAvailable": "No roles available",
+    "selected": "{count, plural, one {# role selected} other {# roles selected}}",
+    "submit": "Assign Roles",
+    "selectError": "Please select at least one role",
+    "success": "{count, plural, one {# role assigned successfully} other {# roles assigned successfully}}"
+  },
+  "form": {
+    "createTitle": "Create Registration Flow",
+    "editTitle": "Edit {name}",
+    "flowFallback": "Registration Flow",
+    "editFlow": "Edit Registration Flow",
+    "update": "Update Registration Flow",
+    "createDescription": "Configure a new registration flow for user registration",
+    "editDescription": "Update registration flow configuration and settings",
+    "systemWarning": "This is a system registration flow. Some settings may be restricted to prevent system instability.",
+    "created": "Registration flow created successfully",
+    "updated": "Registration flow updated successfully",
+    "saving": "Saving…",
+    "renameWarning": "Renaming this flow changes its registration link. Any link already published by an external app will stop working until it is updated to use <code>{name}</code>.",
+    "rolesDescription": "Optional — roles automatically assigned to users who complete this registration flow.",
+    "basicInfo": {
+      "title": "Basic Information",
+      "description": "The name, description, status, and associated client."
+    },
+    "configuration": {
+      "title": "Configuration",
+      "description": "Configure registration flow behavior and settings",
+      "verificationLabel": "Require email verification",
+      "verificationHint": "Require users to verify their email before completing onboarding, even when the tenant-wide policy is less strict.",
+      "requiredFieldsLabel": "Required registration fields",
+      "requiredFieldsHint": "Username and password are always required. Select any additional fields this flow must collect."
+    },
+    "fields": {
+      "name": "Name",
+      "namePlaceholder": "e.g., partner-signup",
+      "nameHint": "Used in this flow's registration link. Lowercase letters, numbers, hyphens and underscores.",
+      "statusPlaceholder": "Select status",
+      "statusHint": "An inactive flow refuses every registration through its link.",
+      "description": "Description",
+      "descriptionPlaceholder": "Provide a detailed description of the registration flow",
+      "clientPlaceholder": "Select client…",
+      "clientEmpty": "No client found.",
+      "clientFixedHint": "The client is fixed after creation — the registration link is only valid for this client.",
+      "clientHint": "The client that provides branding, context, and validated callback URIs for this flow. Selecting a client does not automatically activate this flow."
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    }
+  }
+}

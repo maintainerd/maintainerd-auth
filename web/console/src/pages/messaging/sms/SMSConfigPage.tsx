@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller, type Resolver, type SubmitHandler } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
@@ -21,25 +22,27 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import type { SMSConfigUpdate } from "@/services/api/notifier"
 import { useSMSConfig, useUpdateSMSConfig } from "@/hooks/useNotifier"
-import { SMS_PROVIDERS, smsProviderOptions } from "./smsProviders"
+import { lazyT } from "@/i18n"
+import { SMS_PROVIDERS, smsCredentialLabels, smsProviderLabel, smsProviderOptions } from "./smsProviders"
 
 
 const schema = yup.object({
-  provider: yup.string().required("Provider is required"),
-  account_sid: yup.string().max(255, "Must not exceed 255 characters"),
+  provider: yup.string().required(lazyT("messaging.smsConfig.validation.providerRequired")),
+  account_sid: yup.string().max(255, lazyT("messaging.smsConfig.validation.maxLength", { max: 255 })),
   auth_token: yup.string(),
   from_number: yup
     .string()
-    .max(50, "Must not exceed 50 characters")
-    .test("phone-format", "Invalid phone number format", (value) => !value || isValidPhone(value)),
-  sender_id: yup.string().max(50, "Must not exceed 50 characters"),
-  daily_send_limit: yup.number().transform((v) => (isNaN(v) ? undefined : v)).min(0, "Must be zero or greater"),
+    .max(50, lazyT("messaging.smsConfig.validation.maxLength", { max: 50 }))
+    .test("phone-format", lazyT("messaging.smsConfig.validation.phoneFormat"), (value) => !value || isValidPhone(value)),
+  sender_id: yup.string().max(50, lazyT("messaging.smsConfig.validation.maxLength", { max: 50 })),
+  daily_send_limit: yup.number().transform((v) => (isNaN(v) ? undefined : v)).min(0, lazyT("messaging.smsConfig.validation.nonNegative")),
   test_mode: yup.boolean(),
 })
 
 type FormData = yup.InferType<typeof schema>
 
 export default function SMSConfigPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const backTo = `/messaging?tab=sms`
@@ -79,6 +82,8 @@ export default function SMSConfigPage() {
     () => SMS_PROVIDERS.find((p) => p.value === selectedProvider) ?? SMS_PROVIDERS[0],
     [selectedProvider],
   )
+  const credentials = smsCredentialLabels(meta)
+  const providerLabel = smsProviderLabel(meta.value)
 
   const isConfigured = Boolean(data?.provider)
   const providerChanged = isConfigured && selectedProvider !== data?.provider
@@ -88,10 +93,10 @@ export default function SMSConfigPage() {
   const mutation = useUpdateSMSConfig()
 
   const onSubmit: SubmitHandler<FormData> = async (formData) => {
-    if (providerChanged && meta.authTokenLabel && !formData.auth_token) {
+    if (providerChanged && credentials && !formData.auth_token) {
       setError("auth_token", {
         type: "manual",
-        message: `Enter the ${meta.authTokenLabel.toLowerCase()} for ${meta.label} — the previous provider's secret can't be reused.`,
+        message: t("messaging.smsConfig.secretRequired", { secret: credentials.authTokenInSentence, provider: providerLabel }),
       })
       return
     }
@@ -99,14 +104,14 @@ export default function SMSConfigPage() {
       provider: formData.provider,
       daily_send_limit: formData.daily_send_limit,
       test_mode: formData.test_mode,
-      ...(meta.accountSidLabel ? { account_sid: formData.account_sid } : {}),
+      ...(credentials ? { account_sid: formData.account_sid } : {}),
       ...(meta.showFromNumber ? { from_number: formData.from_number } : {}),
       ...(meta.showSenderId ? { sender_id: formData.sender_id } : {}),
-      ...(meta.authTokenLabel && formData.auth_token ? { auth_token: formData.auth_token } : {}),
+      ...(credentials && formData.auth_token ? { auth_token: formData.auth_token } : {}),
     }
     try {
       await mutation.mutateAsync(payload)
-      showSuccess("SMS delivery settings saved")
+      showSuccess(t("messaging.smsConfig.saved"))
       navigate(backTo)
     } catch (e) {
       showError(e)
@@ -114,10 +119,10 @@ export default function SMSConfigPage() {
   }
 
   const secretDescription = providerChanged
-    ? `You switched providers — enter the ${(meta.authTokenLabel ?? "secret").toLowerCase()} for ${meta.label}.`
+    ? t("messaging.smsConfig.secretSwitched", { secret: credentials?.authTokenInSentence ?? t("messaging.smsConfig.secretFallback"), provider: providerLabel })
     : isConfigured
-      ? "Leave blank to keep the stored value, or enter a new value to replace it."
-      : "Stored encrypted at rest and never shown again after saving."
+      ? t("messaging.shared.secretKeep")
+      : t("messaging.shared.secretNew")
 
   const isBusy = isSubmitting || mutation.isPending
 
@@ -125,7 +130,7 @@ export default function SMSConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} backLabel="Back to SMS Delivery" onBack={() => guard(() => navigate(backTo))} title="Configure SMS Delivery" description="Connect an SMS provider to send platform text messages." />
+          <FormPageHeader backUrl={backTo} backLabel={t("messaging.smsConfig.back")} onBack={() => guard(() => navigate(backTo))} title={t("messaging.smsConfig.title")} description={t("messaging.smsConfig.shortDescription")} />
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
@@ -145,10 +150,10 @@ export default function SMSConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} backLabel="Back to SMS Delivery" onBack={() => guard(() => navigate(backTo))} title="Configure SMS Delivery" description="Connect an SMS provider to send platform text messages." />
+          <FormPageHeader backUrl={backTo} backLabel={t("messaging.smsConfig.back")} onBack={() => guard(() => navigate(backTo))} title={t("messaging.smsConfig.title")} description={t("messaging.smsConfig.shortDescription")} />
           <Card>
             <CardContent className="py-12 text-center text-sm text-destructive">
-              Failed to load SMS configuration. {(error as Error)?.message || ""}
+              {t("messaging.smsConfig.loadError", { message: (error as Error)?.message || "" })}
             </CardContent>
           </Card>
         </div>
@@ -161,18 +166,18 @@ export default function SMSConfigPage() {
       <div className="flex flex-col gap-6">
         <FormPageHeader
           backUrl={backTo}
-          backLabel="Back to SMS Delivery"
+          backLabel={t("messaging.smsConfig.back")}
           onBack={() => guard(() => navigate(backTo))}
-          title="Configure SMS Delivery"
-          description="Connect an SMS provider so the platform can send one-time codes and security alerts by text message."
+          title={t("messaging.smsConfig.title")}
+          description={t("messaging.smsConfig.description")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Provider & Credentials</CardTitle>
+              <CardTitle className="text-base">{t("messaging.smsConfig.credentialsTitle")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Choose the service that delivers your text messages and enter its credentials.
+                {t("messaging.smsConfig.credentialsDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -182,7 +187,7 @@ export default function SMSConfigPage() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      label="SMS Provider"
+                      label={t("messaging.smsConfig.provider")}
                       options={smsProviderOptions(data?.allowed_providers, data?.provider)}
                       value={field.value}
                       onValueChange={field.onChange}
@@ -194,28 +199,24 @@ export default function SMSConfigPage() {
                 />
               </div>
 
-              {!meta.noCredentials && (
+              {credentials && (
                 <div className="grid gap-4 md:grid-cols-2">
-                  {meta.accountSidLabel && (
-                    <FormInputField
-                      label={meta.accountSidLabel}
-                      placeholder={meta.accountSidLabel}
-                      disabled={isBusy}
-                      error={errors.account_sid?.message}
-                      {...register("account_sid")}
-                    />
-                  )}
-                  {meta.authTokenLabel && (
-                    <FormPasswordField
-                      label={meta.authTokenLabel}
-                      placeholder={isConfigured && !providerChanged ? "••••••••  (unchanged)" : `Enter ${meta.authTokenLabel.toLowerCase()}`}
-                      description={secretDescription}
-                      required={providerChanged}
-                      disabled={isBusy}
-                      error={errors.auth_token?.message}
-                      {...register("auth_token")}
-                    />
-                  )}
+                  <FormInputField
+                    label={credentials.accountSid}
+                    placeholder={credentials.accountSid}
+                    disabled={isBusy}
+                    error={errors.account_sid?.message}
+                    {...register("account_sid")}
+                  />
+                  <FormPasswordField
+                    label={credentials.authToken}
+                    placeholder={isConfigured && !providerChanged ? t("messaging.shared.secretUnchanged") : t("messaging.smsConfig.secretPlaceholder", { secret: credentials.authTokenInSentence })}
+                    description={secretDescription}
+                    required={providerChanged}
+                    disabled={isBusy}
+                    error={errors.auth_token?.message}
+                    {...register("auth_token")}
+                  />
                 </div>
               )}
             </CardContent>
@@ -223,9 +224,9 @@ export default function SMSConfigPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Sender & Options</CardTitle>
+              <CardTitle className="text-base">{t("messaging.smsConfig.senderTitle")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The originator recipients see and delivery controls.
+                {t("messaging.smsConfig.senderDescription")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -237,8 +238,8 @@ export default function SMSConfigPage() {
                       control={control}
                       render={({ field }) => (
                         <FormPhoneFieldWithCountry
-                          label="From Number"
-                          description="Optional sender phone number shown to recipients"
+                          label={t("messaging.smsConfig.fromNumber")}
+                          description={t("messaging.smsConfig.fromNumberDescription")}
                           disabled={isBusy}
                           error={errors.from_number?.message}
                           value={field.value}
@@ -249,17 +250,17 @@ export default function SMSConfigPage() {
                     />
                   )}
                   {meta.showSenderId && (
-                    <FormInputField label="Sender ID" placeholder="MyApp" disabled={isBusy} error={errors.sender_id?.message} {...register("sender_id")} />
+                    <FormInputField label={t("messaging.smsConfig.senderId")} placeholder={t("messaging.smsConfig.senderIdPlaceholder")} disabled={isBusy} error={errors.sender_id?.message} {...register("sender_id")} />
                   )}
                 </div>
               )}
 
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Daily Send Limit"
+                  label={t("messaging.smsConfig.dailySendLimit")}
                   type="number"
                   placeholder="1000"
-                  description="Maximum messages per day. Helps cap spend if credentials are misused."
+                  description={t("messaging.smsConfig.dailySendLimitDescription")}
                   disabled={isBusy}
                   error={errors.daily_send_limit?.message}
                   {...register("daily_send_limit")}
@@ -271,8 +272,8 @@ export default function SMSConfigPage() {
                 control={control}
                 render={({ field }) => (
                   <FormSwitchSubContainer
-                    label="Test mode"
-                    description="Keep the provider in test mode while you verify the setup. Turn off to deliver to real recipients."
+                    label={t("messaging.shared.testMode")}
+                    description={t("messaging.shared.testModeDescription")}
                     checked={field.value}
                     onCheckedChange={field.onChange}
                     disabled={isBusy}
@@ -284,9 +285,9 @@ export default function SMSConfigPage() {
 
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
-            <FormSubmitButton isSubmitting={isBusy} submitText="Save Changes" disabled={!isDirty} />
+            <FormSubmitButton isSubmitting={isBusy} submitText={t("messaging.shared.saveChanges")} disabled={!isDirty} />
           </div>
         </form>
 
@@ -294,10 +295,10 @@ export default function SMSConfigPage() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("messaging.shared.discard.title")}
+          description={t("messaging.shared.discard.description")}
+          confirmText={t("messaging.shared.discard.confirm")}
+          cancelText={t("messaging.shared.discard.cancel")}
           variant="destructive"
         />
       </div>

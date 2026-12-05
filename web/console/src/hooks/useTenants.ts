@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query"
 import { get } from "@/services/api/client"
+import i18n from "@/i18n"
 import { API_ENDPOINTS } from "@/services/api/config"
 import {
   fetchTenantById,
@@ -39,7 +40,7 @@ async function fetchTenantsForListing(
   const response = await get<ApiResponse<PaginatedResponse<TenantEntity>>>(url)
 
   if (!response.success || !response.data) {
-    throw new Error(response.message || "Failed to fetch tenants")
+    throw new Error(response.message || i18n.t("components.services.failed.fetchTenants"))
   }
 
   return { rows: response.data.rows, total: response.data.total }

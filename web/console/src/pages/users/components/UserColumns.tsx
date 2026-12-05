@@ -1,10 +1,11 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { formatDistanceToNow } from "date-fns"
 import { UserActions } from "./UserActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details/StatusBadge"
 import type { User } from "@/services/api/users/types"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 
 // Two-letter avatar fallback: initials of the first two whitespace-separated
 // parts, or the first two characters of a single token (e.g. "jdoe" → "JD").
@@ -20,7 +21,7 @@ export const userColumns: ColumnDef<User>[] = [
   {
     id: "Username",
     accessorKey: "username",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Username" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("users.columns.username")} />,
     cell: ({ row }) => {
       const user = row.original
       return (
@@ -38,7 +39,7 @@ export const userColumns: ColumnDef<User>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("users.columns.status")} />,
     cell: ({ row }) => {
       const user = row.original
       return (
@@ -51,16 +52,17 @@ export const userColumns: ColumnDef<User>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("users.columns.created")} />,
     cell: ({ row }) => {
       const user = row.original
+      const createdDate = formatDateTime(user.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(user.created_at), { addSuffix: true })}
+            {formatRelative(new Date(user.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(user.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

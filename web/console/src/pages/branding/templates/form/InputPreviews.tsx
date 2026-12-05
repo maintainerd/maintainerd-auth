@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 import {
   CalendarDays,
   Check,
@@ -15,7 +16,12 @@ import {
 } from "lucide-react"
 import { inputControlStyle, joinedPhoneSegmentStyle, tokensFallback, withAlpha, styleForComponent, componentValue } from "./previewStyles"
 
+// Sample field values: data, not copy.
+const SAMPLE_PHONE = "(555) 123-4567"
+const SAMPLE_SCOPES = "openid, profile, email"
+
 export function InputsPreview({ tokens }: { tokens: Record<string, string> }) {
+  const { t } = useTranslation()
   const inputStyle = styleForComponent(tokens, "input")
   const datePickerStyle = styleForComponent(tokens, "datePicker")
   const selectStyle: CSSProperties = {
@@ -45,22 +51,22 @@ export function InputsPreview({ tokens }: { tokens: Record<string, string> }) {
       }}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <InputPreviewField label="Text" value="Maintainerd Console" style={inputStyle} />
-        <InputPreviewField label="Search" value="Search users…" icon={<Search className="size-4" />} style={hoverStyle} />
-        <InputPreviewField label="Email" value="admin@example.com" icon={<Mail className="size-4" />} style={inputStyle} />
+        <InputPreviewField label={t("branding.themes.previews.inputs.text")} value="Maintainerd Console" style={inputStyle} />
+        <InputPreviewField label={t("branding.themes.previews.inputs.search")} value={t("branding.themes.previews.inputs.searchValue")} icon={<Search className="size-4" />} style={hoverStyle} />
+        <InputPreviewField label={t("branding.themes.previews.inputs.email")} value="admin@example.com" icon={<Mail className="size-4" />} style={inputStyle} />
         <InputPreviewField label="URL" value="https://auth.example.com" icon={<Globe2 className="size-4" />} style={inputStyle} />
         <InputPreviewField
-          label="Password"
+          label={t("branding.themes.previews.inputs.password")}
           value="************"
           icon={<Lock className="size-4" />}
           rightIcon={<Eye className="size-4" />}
           style={inputStyle}
         />
-        <InputPreviewField label="Number" value="300" icon={<Hash className="size-4" />} style={inputStyle} />
-        <InputPreviewField label="Phone" value="+1 555 123 4567" icon={<Phone className="size-4" />} style={inputStyle} />
-        <InputPreviewSelect label="Select" value="System tenant" style={selectStyle} />
+        <InputPreviewField label={t("branding.themes.previews.inputs.number")} value="300" icon={<Hash className="size-4" />} style={inputStyle} />
+        <InputPreviewField label={t("branding.themes.previews.inputs.phone")} value="+1 555 123 4567" icon={<Phone className="size-4" />} style={inputStyle} />
+        <InputPreviewSelect label={t("branding.themes.previews.inputs.select")} value={t("branding.themes.previews.inputs.systemTenant")} style={selectStyle} />
         <InputPreviewField
-          label="Date picker"
+          label={t("branding.themes.previews.inputs.datePicker")}
           value="08/02/2026"
           rightIcon={<CalendarDays className="size-4" />}
           style={{
@@ -69,7 +75,7 @@ export function InputsPreview({ tokens }: { tokens: Record<string, string> }) {
             boxShadow: `0 0 0 3px ${withAlpha(tokens["colors.primary"], 0.2)}`,
           }}
         />
-        <InputPreviewField label="Disabled" value="Locked value" style={{ ...inputStyle, opacity: 0.5 }} />
+        <InputPreviewField label={t("branding.themes.previews.inputs.disabled")} value={t("branding.themes.previews.inputs.lockedValue")} style={{ ...inputStyle, opacity: 0.5 }} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -83,10 +89,10 @@ export function InputsPreview({ tokens }: { tokens: Record<string, string> }) {
       </div>
 
       <InputPreviewField
-        label="Validation error"
+        label={t("branding.themes.previews.inputs.validationError")}
         value="missing-domain"
-        description="Use the same invalid border and field error treatment."
-        error="Enter a valid domain."
+        description={t("branding.themes.previews.inputs.validationErrorDescription")}
+        error={t("branding.themes.previews.inputs.validationErrorMessage")}
         style={errorStyle}
       />
     </div>
@@ -153,6 +159,7 @@ function InputPreviewSelect({
   value: string
   style: CSSProperties
 }) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-1.5">
       <InputPreviewLabel>{label}</InputPreviewLabel>
@@ -172,7 +179,7 @@ function InputPreviewSelect({
             color: style.color,
           }}
         >
-          {["System tenant", "Acme tenant", "Disabled option"].map((item, index) => (
+          {[t("branding.themes.previews.inputs.systemTenant"), t("branding.themes.previews.inputs.acmeTenant"), t("branding.themes.previews.inputs.disabledOption")].map((item, index) => (
             <div
               key={item}
               className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm"
@@ -193,12 +200,13 @@ function InputPreviewPhoneWithCountry({
 }: {
   inputStyle: CSSProperties
 }) {
+  const { t } = useTranslation()
   const countrySegmentStyle = joinedPhoneSegmentStyle(inputStyle, "left")
   const phoneSegmentStyle = joinedPhoneSegmentStyle(inputStyle, "right")
 
   return (
     <div className="space-y-1.5">
-      <InputPreviewLabel>Phone with country</InputPreviewLabel>
+      <InputPreviewLabel>{t("branding.themes.previews.inputs.phoneWithCountry")}</InputPreviewLabel>
       <div className="flex">
         <div
           className="flex h-10 w-[100px] shrink-0 items-center justify-between gap-1.5 px-3 text-base transition-[color,box-shadow] outline-none md:text-sm"
@@ -212,7 +220,7 @@ function InputPreviewPhoneWithCountry({
           className="flex h-10 min-w-0 flex-1 items-center px-3.5 py-2 text-base transition-[color,box-shadow] outline-none md:text-sm"
           style={phoneSegmentStyle}
         >
-          <span className="truncate">(555) 123-4567</span>
+          <span className="truncate">{SAMPLE_PHONE}</span>
         </div>
       </div>
     </div>
@@ -226,15 +234,16 @@ function InputPreviewScope({
   inputStyle: CSSProperties
   buttonStyle: CSSProperties
 }) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-1.5">
-      <InputPreviewLabel>Scope picker</InputPreviewLabel>
+      <InputPreviewLabel>{t("branding.themes.previews.inputs.scopePicker")}</InputPreviewLabel>
       <div className="flex gap-2">
         <div className="flex h-10 min-w-0 flex-1 items-center px-3.5 py-2 text-sm" style={inputControlStyle(inputStyle)}>
-          <span className="truncate">openid, profile, email</span>
+          <span className="truncate">{SAMPLE_SCOPES}</span>
         </div>
         <div className="flex h-10 shrink-0 items-center gap-1.5 px-3 text-sm font-medium" style={inputControlStyle(buttonStyle)}>
-          Browse
+          {t("branding.themes.previews.inputs.browse")}
           <ChevronsUpDown className="size-3.5 opacity-60" />
         </div>
       </div>
@@ -243,11 +252,12 @@ function InputPreviewScope({
 }
 
 function InputPreviewTextarea({ style }: { style: CSSProperties }) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-1.5">
-      <InputPreviewLabel>Textarea</InputPreviewLabel>
+      <InputPreviewLabel>{t("branding.themes.previews.inputs.textarea")}</InputPreviewLabel>
       <div className="min-h-16 w-full px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none md:text-sm" style={inputControlStyle(style)}>
-        <p>Users created through this registration flow inherit the selected roles.</p>
+        <p>{t("branding.themes.previews.inputs.textareaValue")}</p>
       </div>
     </div>
   )
@@ -262,9 +272,10 @@ function InputPreviewFileUpload({
   inputStyle: CSSProperties
   buttonStyle: CSSProperties
 }) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-1.5">
-      <InputPreviewLabel>File upload</InputPreviewLabel>
+      <InputPreviewLabel>{t("branding.themes.previews.inputs.fileUpload")}</InputPreviewLabel>
       <div
         className="relative flex min-h-[8.5rem] flex-col items-center justify-center rounded-lg border border-dashed p-6 text-center transition-colors"
         style={{
@@ -275,12 +286,12 @@ function InputPreviewFileUpload({
         }}
       >
         <Upload className="mb-3 size-9 opacity-60" />
-        <p className="text-sm font-medium">Drop your image here, or click to browse</p>
+        <p className="text-sm font-medium">{t("branding.themes.previews.inputs.fileUploadPrompt")}</p>
         <p className="mt-1 text-xs" style={{ color: tokens["colors.textMuted"] }}>
-          PNG, JPG, GIF up to 5MB
+          {t("branding.themes.previews.inputs.fileUploadHint")}
         </p>
         <span className="mt-3 inline-flex h-9 items-center px-3 text-sm font-medium" style={inputControlStyle(buttonStyle)}>
-          Choose File
+          {t("branding.themes.previews.inputs.chooseFile")}
         </span>
       </div>
     </div>
@@ -292,6 +303,7 @@ function InputPreviewLabel({ children }: { children: ReactNode }) {
 }
 
 export function TextareaPreview({ tokens }: { tokens: Record<string, string> }) {
+  const { t } = useTranslation()
   const textareaStyle = styleForComponent(tokens, "textarea")
   const hoverStyle: CSSProperties = {
     ...textareaStyle,
@@ -310,20 +322,20 @@ export function TextareaPreview({ tokens }: { tokens: Record<string, string> }) 
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-1.5">
-          <p className="text-sm font-medium">Textarea</p>
+          <p className="text-sm font-medium">{t("branding.themes.previews.inputs.textarea")}</p>
           <div className="min-h-16 w-full px-3 py-2 text-base outline-none md:text-sm" style={inputControlStyle(textareaStyle)}>
-            <p>Users created through this registration flow inherit the selected roles.</p>
+            <p>{t("branding.themes.previews.inputs.textareaValue")}</p>
           </div>
         </div>
         <div className="space-y-1.5">
-          <p className="text-sm font-medium">Textarea hover</p>
+          <p className="text-sm font-medium">{t("branding.themes.previews.inputs.textareaHover")}</p>
           <div className="min-h-16 w-full px-3 py-2 text-base outline-none md:text-sm" style={inputControlStyle(hoverStyle)}>
-            <p>Policies applied when users accept an invitation.</p>
+            <p>{t("branding.themes.previews.inputs.textareaHoverValue")}</p>
           </div>
         </div>
       </div>
       <p className="text-xs" style={{ color: tokens["colors.textMuted"] }}>
-        Multi-line inputs keep their own radius and surface.
+        {t("branding.themes.previews.inputs.textareaNote")}
       </p>
     </div>
   )

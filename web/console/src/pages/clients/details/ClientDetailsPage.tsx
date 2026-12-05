@@ -1,5 +1,6 @@
 import { useParams, useNavigate, useSearchParams } from "react-router-dom"
 import { AppWindow, Braces, Building2, KeyRound, Link2, Server, Settings, Shield } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
@@ -7,14 +8,14 @@ import { useClient } from "@/hooks/useClients"
 import { ClientHeader, ClientInformation, ClientCredentials, ClientConfig, ClientMetadata, ClientApis, ClientUris, ClientIdentityProviders, ClientRoles } from "./components"
 
 const TABS = [
-  { value: "overview", label: "Overview", icon: AppWindow },
-  { value: "identity-providers", label: "Identity Providers", icon: Building2 },
-  { value: "credentials", label: "Credentials", icon: KeyRound },
-  { value: "config", label: "OAuth & Tokens", icon: Settings },
-  { value: "uris", label: "URIs & Origins", icon: Link2 },
-  { value: "apis", label: "API Permissions", icon: Server },
-  { value: "roles", label: "Roles", icon: Shield },
-  { value: "metadata", label: "Metadata", icon: Braces },
+  { value: "overview", labelKey: "clients.details.tabs.overview", icon: AppWindow },
+  { value: "identity-providers", labelKey: "clients.details.tabs.identityProviders", icon: Building2 },
+  { value: "credentials", labelKey: "clients.details.tabs.credentials", icon: KeyRound },
+  { value: "config", labelKey: "clients.details.tabs.config", icon: Settings },
+  { value: "uris", labelKey: "clients.details.tabs.uris", icon: Link2 },
+  { value: "apis", labelKey: "clients.details.tabs.apis", icon: Server },
+  { value: "roles", labelKey: "clients.details.tabs.roles", icon: Shield },
+  { value: "metadata", labelKey: "clients.details.tabs.metadata", icon: Braces },
 ] as const
 
 type ClientDetailsTab = typeof TABS[number]["value"]
@@ -23,6 +24,7 @@ const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 
 export default function ClientDetailsPage() {
   const { clientId } = useParams<{ clientId: string }>()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -39,22 +41,22 @@ export default function ClientDetailsPage() {
 
   return (
     <DetailLayout
-      backLabel="Back to Clients"
+      backLabel={t("clients.details.backToClients")}
       onBack={() => navigate(`/clients`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !clientData}
-      notFoundTitle="Client not found"
-      notFoundDescription="The client you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("clients.details.notFoundTitle")}
+      notFoundDescription={t("clients.details.notFoundDescription")}
     >
       <ClientHeader client={clientData!} clientId={clientId!} />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

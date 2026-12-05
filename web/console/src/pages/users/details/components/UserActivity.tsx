@@ -1,6 +1,7 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Activity, Calendar, Globe } from "lucide-react"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { Badge } from "@/components/ui/badge"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
@@ -27,6 +28,8 @@ const humanizeEventType = (value: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+const formatEventTime = (value: string) => formatDateTime(value, "dateTime")
+
 function ResultBadge({ result }: { result: string }) {
   const key = result.toUpperCase()
   return (
@@ -38,6 +41,7 @@ function ResultBadge({ result }: { result: string }) {
 }
 
 export function UserActivity({ userId }: UserActivityProps) {
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
 
   const { data, isLoading, isError } = useUserActivity(userId, {
@@ -55,20 +59,20 @@ export function UserActivity({ userId }: UserActivityProps) {
 
   return (
     <InformationCard
-      title="Activity"
-      description="Authentication and security events involving this user. Read-only."
+      title={t("users.activity.title")}
+      description={t("users.activity.description")}
       icon={Activity}
     >
       <div className="space-y-4">
         {isLoading && <ListSkeleton />}
 
-        {isError && <p className="py-8 text-center text-sm text-destructive">Failed to load activity</p>}
+        {isError && <p className="py-8 text-center text-sm text-destructive">{t("users.activity.loadFailed")}</p>}
 
         {data && data.rows.length === 0 && (
           <EmptyState
             icon={Activity}
-            title="No activity"
-            description="No authentication or security events have been recorded for this user yet."
+            title={t("users.activity.emptyTitle")}
+            description={t("users.activity.emptyDescription")}
           />
         )}
 
@@ -98,7 +102,7 @@ export function UserActivity({ userId }: UserActivityProps) {
                     <div data-md-listing-meta className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="size-3" />
-                        {safeFormat(event.created_at, "PPp")}
+                        {formatEventTime(event.created_at)}
                       </span>
                       {event.ip_address && (
                         <span className="inline-flex items-center gap-1 font-mono">

@@ -1,7 +1,8 @@
+import { formatRelative } from "@/lib/format"
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Edit, MoreVertical, Play, Pause, MessageSquare, CalendarDays } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -16,6 +17,7 @@ interface SmsTemplateHeaderProps { template: SmsTemplate; templateId: string }
 interface PendingStatusAction { status: SmsTemplateStatus; title: string; description: string }
 
 export function SmsTemplateHeader({ template, templateId }: SmsTemplateHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const { showError } = useToast()
@@ -27,8 +29,8 @@ export function SmsTemplateHeader({ template, templateId }: SmsTemplateHeaderPro
   const detailPath = `${location.pathname}${location.search}`
 
   const attributes: DetailAttribute[] = [
-    { icon: CalendarDays, label: "Created", value: formatDistanceToNow(new Date(template.createdAt), { addSuffix: true }) },
-    { icon: CalendarDays, label: "Updated", value: formatDistanceToNow(new Date(template.updatedAt), { addSuffix: true }) },
+    { icon: CalendarDays, label: t("branding.templateDetails.created"), value: formatRelative(new Date(template.createdAt)) },
+    { icon: CalendarDays, label: t("branding.templateDetails.updated"), value: formatRelative(new Date(template.updatedAt)) },
   ]
 
   return (
@@ -52,18 +54,18 @@ export function SmsTemplateHeader({ template, templateId }: SmsTemplateHeaderPro
               className="h-9 gap-2"
               onClick={() =>
                 navigate(`/branding/sms-templates/${templateId}/edit`, {
-                  state: { from: detailPath, backLabel: "Back to SMS Template Details" },
+                  state: { from: detailPath, backLabel: t("branding.smsTemplates.backToDetails") },
                 })
               }
             >
               <Edit className="size-4" />
-              Edit
+              {t("branding.templateDetails.edit")}
             </Button>
             {canEditStatus && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">Open actions</span>
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
                     <MoreVertical className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -73,29 +75,29 @@ export function SmsTemplateHeader({ template, templateId }: SmsTemplateHeaderPro
                       onClick={() => {
                         setPendingStatusAction({
                           status: 'active',
-                          title: 'Activate SMS Template',
-                          description: 'Are you sure you want to activate this SMS template? It will be used for SMS delivery.',
+                          title: t("branding.smsTemplates.status.activateTitle"),
+                          description: t("branding.smsTemplates.status.activateDescription"),
                         })
                         setShowStatusDialog(true)
                       }}
                     >
                       <Play className="mr-2 size-4" />
-                      Activate Template
+                      {t("branding.smsTemplates.actions.activate")}
                     </DropdownMenuItem>
                   ) : (
                     <DropdownMenuItem
                       onClick={() => {
                         setPendingStatusAction({
                           status: 'inactive',
-                          title: 'Deactivate SMS Template',
-                          description: 'Are you sure you want to deactivate this SMS template? It will no longer be used for SMS delivery.',
+                          title: t("branding.smsTemplates.status.deactivateTitle"),
+                          description: t("branding.smsTemplates.status.deactivateDescription"),
                         })
                         setShowStatusDialog(true)
                       }}
                       className="text-destructive focus:text-destructive"
                     >
                       <Pause className="mr-2 size-4" />
-                      Deactivate Template
+                      {t("branding.smsTemplates.actions.deactivate")}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
@@ -118,10 +120,10 @@ export function SmsTemplateHeader({ template, templateId }: SmsTemplateHeaderPro
             showError(error)
           }
         }}
-        title={pendingStatusAction?.title || "Change Status"}
+        title={pendingStatusAction?.title || t("branding.templateDetails.changeStatusTitle")}
         description={pendingStatusAction?.description || ""}
-        confirmText={pendingStatusAction?.status === "active" ? "Activate" : "Deactivate"}
-        cancelText="Cancel"
+        confirmText={pendingStatusAction?.status === "active" ? t("branding.templateDetails.activate") : t("branding.templateDetails.deactivate")}
+        cancelText={t("common.actions.cancel")}
         variant={pendingStatusAction?.status === "inactive" ? "destructive" : "default"}
         isLoading={updateStatusMutation.isPending}
       />

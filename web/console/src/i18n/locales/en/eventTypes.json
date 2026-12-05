@@ -1,0 +1,24 @@
+{
+  "page": {
+    "title": "Event Types",
+    "description": "The catalog of events the system can emit. Toggle an event off to stop it from being delivered to any webhook or message broker for this tenant.",
+    "masterSwitchNotice": "This is a tenant-wide master switch. Disabling an event stops it at the source — it won't reach any webhook or the message broker, regardless of individual subscriptions. Events are enabled by default.",
+    "searchPlaceholder": "Search event types by key, category, or description…",
+    "loadFailed": "Failed to load event types",
+    "empty": {
+      "noMatchTitle": "No matching event types",
+      "noneTitle": "No event types",
+      "noMatchDescription": "No event types match your search. Try a different key or category.",
+      "noneDescription": "No event types are available for this tenant."
+    },
+    "categoryCount": "{count, plural, one {# event type} other {# event types}}",
+    "version": "v{version}",
+    "enableAria": "Enable {key}",
+    "disableAria": "Disable {key}",
+    "toast": {
+      "enabled": "{key} enabled",
+      "disabled": "{key} disabled",
+      "updateFailed": "Failed to update event"
+    }
+  }
+}

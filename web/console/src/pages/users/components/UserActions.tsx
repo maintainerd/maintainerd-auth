@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Eye, Edit, Trash2, Play, Pause, Ban, Eraser, type LucideIcon } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateUserStatus, useDeleteUser, useCreateErasureRequest } from "@/hooks/useUsers"
@@ -9,65 +10,40 @@ interface UserActionsProps {
   user: User
 }
 
+type StatusActionLabelKey = "users.actions.activate" | "users.actions.deactivate" | "users.actions.suspend"
+
 interface StatusAction {
   status: UserStatus
-  label: string
-  title: string
-  description: string
+  labelKey: StatusActionLabelKey
+  descriptionKey:
+    | "users.statusDialogs.activateInactive"
+    | "users.statusDialogs.deactivate"
+    | "users.statusDialogs.suspend"
+    | "users.statusDialogs.activateSuspended"
+    | "users.statusDialogs.activatePending"
   icon: LucideIcon
 }
 
 // Available status transitions per current status (exhaustive over UserStatus).
+// The confirm dialog's title and button repeat the action's label.
 const STATUS_ACTIONS: Record<UserStatus, StatusAction[]> = {
   inactive: [
-    {
-      status: "active",
-      label: "Activate User",
-      title: "Activate User",
-      description:
-        "Are you sure you want to activate this user? They will be able to sign in and access the system.",
-      icon: Play,
-    },
+    { status: "active", labelKey: "users.actions.activate", descriptionKey: "users.statusDialogs.activateInactive", icon: Play },
   ],
   active: [
-    {
-      status: "inactive",
-      label: "Deactivate User",
-      title: "Deactivate User",
-      description: "Are you sure you want to deactivate this user? They will no longer be able to sign in.",
-      icon: Pause,
-    },
-    {
-      status: "suspended",
-      label: "Suspend User",
-      title: "Suspend User",
-      description:
-        "Are you sure you want to suspend this user? This is typically used for security concerns or policy violations. They will be immediately logged out and cannot sign in.",
-      icon: Ban,
-    },
+    { status: "inactive", labelKey: "users.actions.deactivate", descriptionKey: "users.statusDialogs.deactivate", icon: Pause },
+    { status: "suspended", labelKey: "users.actions.suspend", descriptionKey: "users.statusDialogs.suspend", icon: Ban },
   ],
   suspended: [
-    {
-      status: "active",
-      label: "Activate User",
-      title: "Activate User",
-      description: "Are you sure you want to activate this suspended user? They will be able to sign in again.",
-      icon: Play,
-    },
+    { status: "active", labelKey: "users.actions.activate", descriptionKey: "users.statusDialogs.activateSuspended", icon: Play },
   ],
   pending: [
-    {
-      status: "active",
-      label: "Activate User",
-      title: "Activate User",
-      description:
-        "Are you sure you want to activate this pending user? They will be able to sign in and access the system.",
-      icon: Play,
-    },
+    { status: "active", labelKey: "users.actions.activate", descriptionKey: "users.statusDialogs.activatePending", icon: Play },
   ],
 }
 
 export function UserActions({ user }: UserActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateUserStatus()
@@ -77,7 +53,7 @@ export function UserActions({ user }: UserActionsProps) {
   const changeStatus = async (status: UserStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ userId: user.user_id, data: { status } })
-      showSuccess(`User status updated to ${status}`)
+      showSuccess(t("users.toasts.statusUpdated", { status }))
     } catch (error) {
       showError(error)
     }
@@ -91,22 +67,21 @@ export function UserActions({ user }: UserActionsProps) {
         items={[
           {
             key: "erasure",
-            label: "Request Erasure",
+            label: t("users.actions.requestErasure"),
             icon: Eraser,
             destructive: true,
             onSelect: async () => {
               try {
                 await erasureRequestMutation.mutateAsync(user.user_id)
-                showSuccess("Data erasure request submitted")
+                showSuccess(t("users.toasts.erasureRequested"))
               } catch (error) {
                 showError(error)
               }
             },
             confirm: {
-              title: "Request Data Erasure",
-              description:
-                "This schedules irreversible anonymization of all personal data for this deleted user in 30 days.",
-              confirmText: "Schedule Erasure",
+              title: t("users.erasureDialog.title"),
+              description: t("users.erasureDialog.description"),
+              confirmText: t("users.erasureDialog.confirm"),
               destructive: true,
               itemName: user.fullname || user.username,
             },
@@ -119,13 +94,13 @@ export function UserActions({ user }: UserActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("users.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/users/${user.user_id}`),
     },
     {
       key: "edit",
-      label: "Edit User",
+      label: t("users.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/users/${user.user_id}/edit`),
     },
@@ -136,37 +111,36 @@ export function UserActions({ user }: UserActionsProps) {
         ...(STATUS_ACTIONS[user.status] ?? []).map(
       (action): RowActionItem => ({
         key: `status-${action.status}`,
-        label: action.label,
+        label: t(action.labelKey),
         icon: action.icon,
         // Suspend/Deactivate lock the user out → destructive (red). Activate is
         // restorative → default.
         destructive: action.status !== "active",
         onSelect: () => changeStatus(action.status),
         confirm: {
-          title: action.title,
-          description: action.description,
-          confirmText: action.label,
+          title: t(action.labelKey),
+          description: t(action.descriptionKey),
+          confirmText: t(action.labelKey),
         },
       }),
     ),
     {
       key: "delete",
-      label: "Delete User",
+      label: t("users.actions.delete"),
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
       onSelect: async () => {
         try {
           await deleteUserMutation.mutateAsync(user.user_id)
-          showSuccess("User deleted successfully")
+          showSuccess(t("users.toasts.deleted"))
         } catch (error) {
           showError(error)
         }
       },
       confirm: {
-        title: "Delete User",
-        description:
-          "This will permanently delete this user account, including their profile, authentication data, and activity history.",
+        title: t("users.deleteDialog.title"),
+        description: t("users.deleteDialog.description"),
         destructive: true,
         itemName: user.fullname || user.username,
       },

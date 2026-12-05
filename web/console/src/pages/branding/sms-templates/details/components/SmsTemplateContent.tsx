@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { TemplateParametersCard } from "@/pages/branding/components/TemplateParametersCard"
 import type { SmsTemplate } from "@/services/api/sms-templates/types"
@@ -7,29 +8,30 @@ interface SmsTemplateContentProps {
 }
 
 export function SmsTemplateContent({ template }: SmsTemplateContentProps) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-6">
       <TemplateParametersCard
         parametersDoc={template.parametersDoc}
-        description="Variables available in the message content. They are replaced with actual values when the SMS is sent."
+        description={t("branding.smsTemplates.details.parametersDescription")}
       />
 
       <Card>
         <CardHeader>
-          <CardTitle>Message Content</CardTitle>
+          <CardTitle>{t("branding.smsTemplates.details.contentTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
             <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-2">Message</h3>
+              <h3 className="text-sm font-medium text-muted-foreground mb-2">{t("branding.smsTemplates.details.message")}</h3>
               <div className="rounded-md border bg-muted/50 p-4">
                 <p className="text-sm whitespace-pre-wrap">{template.message}</p>
               </div>
             </div>
 
             <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-2">Character Count</h3>
-              <p className="text-sm">{template.message.length} characters</p>
+              <h3 className="text-sm font-medium text-muted-foreground mb-2">{t("branding.smsTemplates.details.characterCount")}</h3>
+              <p className="text-sm">{t("branding.smsTemplates.details.characters", { count: template.message.length })}</p>
             </div>
           </div>
         </CardContent>

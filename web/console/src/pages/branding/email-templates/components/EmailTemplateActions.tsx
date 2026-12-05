@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Eye, Edit, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateEmailTemplateStatus } from "@/hooks/useEmailTemplates"
@@ -10,12 +11,13 @@ interface EmailTemplateActionsProps {
 }
 
 export function EmailTemplateActions({ template }: EmailTemplateActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const { showError } = useToast()
   const updateStatusMutation = useUpdateEmailTemplateStatus()
   const from = `${location.pathname}${location.search}` || "/branding?tab=email-templates"
-  const listState = { from, backLabel: "Back to Email Templates" }
+  const listState = { from, backLabel: t("branding.emailTemplates.backToList") }
 
   // The hook confirms success; the error is this caller's to report.
   const changeStatus = async (status: "active" | "inactive") => {
@@ -35,13 +37,13 @@ export function EmailTemplateActions({ template }: EmailTemplateActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("branding.emailTemplates.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/branding/email-templates/${template.emailTemplateId}`, { state: listState }),
     },
     {
       key: "edit",
-      label: "Edit Template",
+      label: t("branding.emailTemplates.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/branding/email-templates/${template.emailTemplateId}/edit`, { state: listState }),
     },
@@ -49,15 +51,14 @@ export function EmailTemplateActions({ template }: EmailTemplateActionsProps) {
       ? [
           {
             key: "deactivate",
-            label: "Deactivate Template",
+            label: t("branding.emailTemplates.actions.deactivate"),
             icon: Pause,
             destructive: true,
             onSelect: () => changeStatus("inactive"),
             confirm: {
-              title: "Deactivate Email Template",
-              description:
-                "Are you sure you want to deactivate this email template? It will no longer be used for email delivery.",
-              confirmText: "Deactivate Template",
+              title: t("branding.emailTemplates.status.deactivateTitle"),
+              description: t("branding.emailTemplates.status.deactivateDescription"),
+              confirmText: t("branding.emailTemplates.actions.deactivate"),
             },
           } satisfies RowActionItem,
         ]
@@ -66,14 +67,13 @@ export function EmailTemplateActions({ template }: EmailTemplateActionsProps) {
       ? [
           {
             key: "activate",
-            label: "Activate Template",
+            label: t("branding.emailTemplates.actions.activate"),
             icon: Play,
             onSelect: () => changeStatus("active"),
             confirm: {
-              title: "Activate Email Template",
-              description:
-                "Are you sure you want to activate this email template? It will be used for email delivery.",
-              confirmText: "Activate Template",
+              title: t("branding.emailTemplates.status.activateTitle"),
+              description: t("branding.emailTemplates.status.activateDescription"),
+              confirmText: t("branding.emailTemplates.actions.activate"),
             },
           } satisfies RowActionItem,
         ]

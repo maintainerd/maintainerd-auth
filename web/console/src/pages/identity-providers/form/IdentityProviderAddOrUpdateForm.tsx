@@ -40,12 +40,14 @@ import { useToast } from "@/hooks/useToast"
 import type { TestConnectionResult } from "@/services/api/identity-providers"
 import type { ProviderOption, IdentityProviderStatus } from "@/services/api/identity-providers/types"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { useTranslation } from "react-i18next"
+import type { TFunction } from "i18next"
 
 const PROVIDER_OPTIONS: SelectOption[] = PROVIDER_SELECT_OPTIONS
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
+const statusOptions = (t: TFunction): SelectOption[] => [
+  { value: "active", label: t("identityProviders.form.status.active") },
+  { value: "inactive", label: t("identityProviders.form.status.inactive") },
 ]
 
 // Tokenizer for list fields submitted to the backend (email domains, allowed
@@ -69,6 +71,7 @@ export default function IdentityProviderAddOrUpdateForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { showSuccess, showError, parseError } = useToast()
+  const { t } = useTranslation()
   const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
 
   const isEditing = Boolean(providerId)
@@ -77,7 +80,7 @@ export default function IdentityProviderAddOrUpdateForm() {
   // cancel, and post-save all return there. Falls back to the listing.
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/providers/identity`
-  const backLabel = navState?.backLabel ?? "Back to Identity Providers"
+  const backLabel = navState?.backLabel ?? t("identityProviders.details.back")
 
   // Fetch existing provider if editing
   const { data: providerData, isLoading: isFetchingProvider } = useIdentityProvider(providerId || '')
@@ -201,7 +204,7 @@ export default function IdentityProviderAddOrUpdateForm() {
 
   const onSubmit = async (formData: IdentityProviderFormData) => {
     if (!currentTenant) {
-      showError("Tenant information not available")
+      showError(t("identityProviders.form.errors.noTenant"))
       return
     }
 
@@ -209,9 +212,9 @@ export default function IdentityProviderAddOrUpdateForm() {
     if (activeExternalProvider && !isEditing && !(formData.clientSecret ?? "").trim()) {
       setError("clientSecret", {
         type: "manual",
-        message: "Client secret is required when creating an active external provider",
+        message: t("identityProviders.form.errors.clientSecretRequired"),
       })
-      showError("Please complete the required connection fields.")
+      showError(t("identityProviders.form.errors.connectionIncomplete"))
       return
     }
 
@@ -219,7 +222,7 @@ export default function IdentityProviderAddOrUpdateForm() {
     // only fire for an active provider — matching the backend, which requires
     // config fields only when status === "active". Format checks always run.
     if (!isBuiltInSystem && !providerConfig.validate(selectedStatus)) {
-      showError("Please complete the required provider configuration fields.")
+      showError(t("identityProviders.form.errors.configIncomplete"))
       return
     }
 
@@ -252,10 +255,10 @@ export default function IdentityProviderAddOrUpdateForm() {
           identityProviderId: providerId,
           data: payload
         })
-        showSuccess("Identity provider updated successfully")
+        showSuccess(t("identityProviders.form.updated"))
       } else {
         await createProviderMutation.mutateAsync(payload)
-        showSuccess("Identity provider created successfully")
+        showSuccess(t("identityProviders.form.created"))
       }
 
       // Navigate back to wherever we came from
@@ -300,7 +303,7 @@ export default function IdentityProviderAddOrUpdateForm() {
     }
     testConnectionMutation.mutate(payload, {
       onSuccess: (result) => setTestResult(result),
-      onError: (err: unknown) => setTestResult({ success: false, message: err instanceof Error ? err.message : "Connection test failed" }),
+      onError: (err: unknown) => setTestResult({ success: false, message: err instanceof Error ? err.message : t("identityProviders.form.test.failed") }),
     })
   }
 
@@ -312,8 +315,8 @@ export default function IdentityProviderAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Identity Provider"
-            description="Update the identity provider configuration and settings."
+            title={t("identityProviders.form.editTitle")}
+            description={t("identityProviders.form.editDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -339,10 +342,10 @@ export default function IdentityProviderAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Identity Provider"
-            description="Update the identity provider configuration and settings."
+            title={t("identityProviders.form.editTitle")}
+            description={t("identityProviders.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Identity provider not found" description="The identity provider you're looking for doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("identityProviders.form.notFoundTitle")} description={t("identityProviders.details.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -358,18 +361,18 @@ export default function IdentityProviderAddOrUpdateForm() {
       <div className="flex flex-col gap-6">
         {/* Header */}
         <FormPageHeader
-          title={isEditing ? "Edit Identity Provider" : "Create Identity Provider"}
+          title={isEditing ? t("identityProviders.form.editTitle") : t("identityProviders.form.createTitle")}
           description={
             isEditing
-              ? "Update the identity provider configuration and settings."
-              : "Configure a new identity provider to handle user authentication for your application."
+              ? t("identityProviders.form.editDescription")
+              : t("identityProviders.form.createDescription")
           }
           backUrl={backTo}
           backLabel={backLabel}
           onBack={() => guard(() => navigate(backTo))}
           showSystemBadge={isBuiltInSystem}
           showWarning={isBuiltInSystem}
-          warningMessage="This is the built-in system provider. It authenticates locally and cannot be edited."
+          warningMessage={t("identityProviders.form.systemWarning")}
         />
 
         {/* Form */}
@@ -377,16 +380,16 @@ export default function IdentityProviderAddOrUpdateForm() {
           {/* Basic Information */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("identityProviders.form.basicInfo.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The provider name, type, status, and registration policies.
+                {t("identityProviders.form.basicInfo.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormSlugField
-                label="Name"
-                placeholder="e.g., corporate-auth0, aws-cognito"
-                description="Lowercase letters, numbers, and hyphens only"
+                label={t("identityProviders.form.fields.name")}
+                placeholder={t("identityProviders.form.fields.namePlaceholder")}
+                description={t("identityProviders.form.fields.nameHint")}
                 sanitize={sanitizeName}
                 disabled={fieldsDisabled}
                 error={errors.name?.message}
@@ -395,9 +398,9 @@ export default function IdentityProviderAddOrUpdateForm() {
               />
 
               <FormInputField
-                label="Display Name"
-                placeholder="e.g., Corporate Auth0, AWS Cognito"
-                description="This will be the display name shown to users"
+                label={t("identityProviders.form.fields.displayName")}
+                placeholder={t("identityProviders.form.fields.displayNamePlaceholder")}
+                description={t("identityProviders.form.fields.displayNameHint")}
                 disabled={fieldsDisabled}
                 error={errors.displayName?.message}
                 required
@@ -411,14 +414,14 @@ export default function IdentityProviderAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSelectField
                       key={`provider-${field.value || 'empty'}`}
-                      label="Provider"
-                      placeholder="Select provider"
+                      label={t("identityProviders.columns.provider")}
+                      placeholder={t("identityProviders.form.fields.providerPlaceholder")}
                       options={PROVIDER_OPTIONS}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={fieldsDisabled}
                       error={errors.provider?.message}
-                      description="Changing the provider updates the configuration fields below"
+                      description={t("identityProviders.form.fields.providerHint")}
                       required
                     />
                   )}
@@ -430,9 +433,9 @@ export default function IdentityProviderAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSelectField
                       key={`status-${field.value || 'empty'}`}
-                      label="Status"
-                      placeholder="Select status"
-                      options={STATUS_OPTIONS}
+                      label={t("identityProviders.columns.status")}
+                      placeholder={t("identityProviders.form.fields.statusPlaceholder")}
+                      options={statusOptions(t)}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={fieldsDisabled}
@@ -449,8 +452,8 @@ export default function IdentityProviderAddOrUpdateForm() {
                 render={({ field }) => (
                   <FormSwitchSubContainer
                     id="allow-registration"
-                    label="Allow registration"
-                    description="Allow clients using this provider to create new accounts. Tenant and registration-flow registration policies still apply."
+                    label={t("identityProviders.configuration.allowRegistration")}
+                    description={t("identityProviders.form.fields.allowRegistrationHint")}
                     checked={Boolean(field.value)}
                     onCheckedChange={field.onChange}
                     disabled={fieldsDisabled}
@@ -465,8 +468,8 @@ export default function IdentityProviderAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSwitchSubContainer
                       id="allow-token-federation"
-                      label="Allow token federation"
-                      description="Accept foreign OIDC ID tokens from this issuer (Mode B / PDP). Requires issuer URL and at least one allowed audience."
+                      label={t("identityProviders.form.fields.allowTokenFederation")}
+                      description={t("identityProviders.form.fields.allowTokenFederationHint")}
                       checked={Boolean(field.value)}
                       onCheckedChange={field.onChange}
                       disabled={fieldsDisabled}
@@ -482,8 +485,8 @@ export default function IdentityProviderAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSwitchSubContainer
                       id="allow-token-exchange"
-                      label="Allow token exchange"
-                      description="Let apps trade an ID token from this issuer for a session at POST /federation/token. Off unless an app needs it."
+                      label={t("identityProviders.form.fields.allowTokenExchange")}
+                      description={t("identityProviders.form.fields.allowTokenExchangeHint")}
                       checked={Boolean(field.value)}
                       onCheckedChange={field.onChange}
                       disabled={fieldsDisabled}
@@ -499,9 +502,9 @@ export default function IdentityProviderAddOrUpdateForm() {
                   render={({ field, fieldState }) => (
                     <FormTextareaField
                       id="allowed-audiences"
-                      label="Allowed audiences"
-                      description='External app client IDs that may present tokens from this issuer. One per line.'
-                      placeholder="my-external-app&#10;another-app"
+                      label={t("identityProviders.configuration.allowedAudiences")}
+                      description={t("identityProviders.form.fields.allowedAudiencesHint")}
+                      placeholder={t("identityProviders.form.fields.allowedAudiencesPlaceholder")}
                       error={fieldState.error?.message}
                       disabled={fieldsDisabled}
                       {...field}
@@ -517,7 +520,7 @@ export default function IdentityProviderAddOrUpdateForm() {
           {showConnection && connectionSchema && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Connection</CardTitle>
+                <CardTitle className="text-base">{t("identityProviders.connection.title")}</CardTitle>
                 <p className="text-sm text-muted-foreground">{connectionSchema.summary}</p>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -567,7 +570,7 @@ export default function IdentityProviderAddOrUpdateForm() {
                           placeholder={field.placeholder}
                           description={
                             isEditing
-                              ? "Leave blank to keep the stored secret, or enter a new value to replace it."
+                              ? t("identityProviders.form.fields.clientSecretEditHint")
                               : field.description
                           }
                           disabled={fieldsDisabled}
@@ -631,7 +634,7 @@ export default function IdentityProviderAddOrUpdateForm() {
                 onClick={handleTestConnection}
                 disabled={isLoading || testConnectionMutation.isPending}
               >
-                {testConnectionMutation.isPending ? "Testing…" : "Test Connection"}
+                {testConnectionMutation.isPending ? t("identityProviders.form.test.testing") : t("identityProviders.form.test.button")}
               </Button>
             ) : (
               // Keeps the action bar's justify-between layout when there is no
@@ -646,13 +649,13 @@ export default function IdentityProviderAddOrUpdateForm() {
                 onClick={() => guard(() => navigate(backTo))}
                 disabled={isLoading}
               >
-                Cancel
+                {t("common.actions.cancel")}
               </Button>
               <FormSubmitButton
                 isSubmitting={isLoading || isSubmitting}
                 disabled={providerData?.is_system}
-                submittingText="Saving…"
-                submitText={isEditing ? "Update Provider" : "Create Provider"}
+                submittingText={t("identityProviders.form.saving")}
+                submitText={isEditing ? t("identityProviders.form.update") : t("identityProviders.form.create")}
               />
             </div>
           </div>
@@ -660,7 +663,7 @@ export default function IdentityProviderAddOrUpdateForm() {
             <Alert variant={testResult.success ? "default" : "destructive"}>
               {testResult.success ? <CheckCircle2 /> : <XCircle />}
               <AlertTitle>
-                {testResult.success ? "Connection test passed" : "Connection test failed"}
+                {testResult.success ? t("identityProviders.form.test.passed") : t("identityProviders.form.test.failed")}
               </AlertTitle>
               <AlertDescription>
                 {testResult.message && <p>{testResult.message}</p>}
@@ -673,9 +676,9 @@ export default function IdentityProviderAddOrUpdateForm() {
                         ) : (
                           <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
                         )}
-                        <span className="sr-only">{c.ok ? "Passed:" : "Failed:"}</span>
+                        <span className="sr-only">{c.ok ? t("identityProviders.form.test.checkPassed") : t("identityProviders.form.test.checkFailed")}</span>
                         <span>{c.step}</span>
-                        {c.error && <span className="text-muted-foreground">— {c.error}</span>}
+                        {c.error && <span className="text-muted-foreground">{t("identityProviders.form.test.checkError", { error: c.error })}</span>}
                       </li>
                     ))}
                   </ul>
@@ -689,10 +692,10 @@ export default function IdentityProviderAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("identityProviders.form.discard.title")}
+          description={t("identityProviders.form.discard.description")}
+          confirmText={t("identityProviders.form.discard.confirm")}
+          cancelText={t("identityProviders.form.discard.cancel")}
           variant="destructive"
         />
       </div>

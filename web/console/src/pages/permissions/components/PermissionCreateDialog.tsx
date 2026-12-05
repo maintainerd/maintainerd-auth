@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { Key } from "lucide-react"
@@ -24,10 +25,6 @@ interface PermissionCreateDialogProps {
   onSuccess?: () => void
 }
 
-const statusOptions: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-]
 
 const EMPTY_VALUES: PermissionWithApiFormData = {
   name: "",
@@ -50,6 +47,11 @@ export function PermissionCreateDialog({
   onOpenChange,
   onSuccess,
 }: PermissionCreateDialogProps) {
+  const { t } = useTranslation()
+  const statusOptions: SelectOption[] = [
+    { value: "active", label: t("permissions.createDialog.statusActive") },
+    { value: "inactive", label: t("permissions.createDialog.statusInactive") },
+  ]
   const { showSuccess, showError } = useToast()
   const createPermissionMutation = useCreatePermission()
   const [apiSearch, setApiSearch] = useState("")
@@ -100,7 +102,7 @@ export function PermissionCreateDialog({
         status: data.status,
         api_id: data.apiId,
       })
-      showSuccess("Permission created successfully")
+      showSuccess(t("permissions.createDialog.created"))
       onOpenChange(false)
       onSuccess?.()
     } catch (error) {
@@ -114,10 +116,10 @@ export function PermissionCreateDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Key className="h-5 w-5" />
-            Add Permission
+            {t("permissions.createDialog.title")}
           </DialogTitle>
           <DialogDescription>
-            Create a new permission and assign it to an API.
+            {t("permissions.createDialog.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -128,10 +130,10 @@ export function PermissionCreateDialog({
             render={({ field }) => (
               <FormSearchableSelectField
                 id="permission-api"
-                label="API"
-                placeholder={isFetchingApis ? "Loading APIs…" : "Select API"}
-                emptyText="No API found."
-                description="The API this permission belongs to."
+                label={t("permissions.createDialog.apiLabel")}
+                placeholder={isFetchingApis ? t("permissions.createDialog.apiLoading") : t("permissions.createDialog.apiPlaceholder")}
+                emptyText={t("permissions.createDialog.apiEmpty")}
+                description={t("permissions.createDialog.apiDescription")}
                 options={apiOptions}
                 value={field.value}
                 onValueChange={field.onChange}
@@ -146,9 +148,9 @@ export function PermissionCreateDialog({
           />
 
           <FormInputField
-            label="Permission Name"
-            placeholder="e.g., users:read, posts:write"
-            description="Use format: resource:action (lowercase, hyphens allowed)"
+            label={t("permissions.createDialog.nameLabel")}
+            placeholder={t("permissions.createDialog.namePlaceholder")}
+            description={t("permissions.createDialog.nameDescription")}
             disabled={isLoading}
             error={errors.name?.message}
             required
@@ -156,8 +158,8 @@ export function PermissionCreateDialog({
           />
 
           <FormTextareaField
-            label="Description"
-            placeholder="Describe what this permission allows"
+            label={t("permissions.createDialog.descriptionLabel")}
+            placeholder={t("permissions.createDialog.descriptionPlaceholder")}
             disabled={isLoading}
             error={errors.description?.message}
             required
@@ -169,8 +171,8 @@ export function PermissionCreateDialog({
             control={control}
             render={({ field }) => (
               <FormSelectField
-                label="Status"
-                placeholder="Select status"
+                label={t("permissions.createDialog.statusLabel")}
+                placeholder={t("permissions.createDialog.statusPlaceholder")}
                 options={statusOptions}
                 value={field.value}
                 onValueChange={field.onChange}
@@ -183,10 +185,10 @@ export function PermissionCreateDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving…" : "Create Permission"}
+              {isLoading ? t("permissions.createDialog.saving") : t("permissions.createDialog.submit")}
             </Button>
           </DialogFooter>
         </form>

@@ -1,0 +1,10 @@
+{
+  "page": {
+    "title": "Monitoring",
+    "description": "View sign-in activity and track administrative changes across your tenant.",
+    "tabs": {
+      "logs": "Sign-in Logs",
+      "audit": "Audit Log"
+    }
+  }
+}

@@ -15,7 +15,8 @@ import { SystemBadge } from "@/components/badges"
 import { ProviderLogo } from "@/components/provider-config"
 import { useDeleteIdentityProvider, useUpdateIdentityProviderStatus } from "@/hooks/useIdentityProviders"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
+import { useTranslation } from "react-i18next"
 import { getProviderDisplayName } from "../utils"
 import type { IdentityProviderDetail, IdentityProviderStatus } from "@/services/api/identity-providers/types"
 
@@ -26,16 +27,17 @@ interface IdentityProviderHeaderProps {
 
 export function IdentityProviderHeader({ provider, providerId }: IdentityProviderHeaderProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const deleteProviderMutation = useDeleteIdentityProvider()
   const updateStatusMutation = useUpdateIdentityProviderStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [statusAction, setStatusAction] = useState<{ status: IdentityProviderStatus; title: string; description: string } | null>(null)
+  const [statusAction, setStatusAction] = useState<IdentityProviderStatus | null>(null)
 
   const handleDelete = async () => {
     try {
       await deleteProviderMutation.mutateAsync(providerId)
-      showSuccess("Identity provider deleted successfully")
+      showSuccess(t("identityProviders.actions.deleted"))
       navigate(`/providers/identity`)
     } catch (error) {
       showError(error)
@@ -45,8 +47,8 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
   const handleStatusChange = async () => {
     if (!statusAction) return
     try {
-      await updateStatusMutation.mutateAsync({ identityProviderId: providerId, data: { status: statusAction.status } })
-      showSuccess(`Identity provider status updated to ${statusAction.status}`)
+      await updateStatusMutation.mutateAsync({ identityProviderId: providerId, data: { status: statusAction } })
+      showSuccess(t("identityProviders.actions.statusUpdated", { status: statusAction }))
     } catch (error) {
       showError(error)
     } finally {
@@ -68,37 +70,37 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
   const attributes: DetailAttribute[] = [
     {
       icon: KeyRound,
-      label: "System Name",
+      label: t("identityProviders.header.systemName"),
       value: <span className="font-mono text-xs">{provider.name}</span>,
     },
     {
       icon: KeyRound,
-      label: "Identifier",
+      label: t("identityProviders.header.identifier"),
       value: <span className="font-mono text-xs">{provider.identifier}</span>,
     },
     {
       icon: Building2,
-      label: "Provider Type",
+      label: t("identityProviders.header.providerType"),
       value: providerLabel,
     },
     {
       icon: Globe2,
-      label: "Issuer",
+      label: t("identityProviders.header.issuer"),
       value: provider.issuer ? (
         <span className="break-all font-mono text-xs">{provider.issuer}</span>
       ) : (
-        <span className="text-muted-foreground">Built-in</span>
+        <span className="text-muted-foreground">{t("identityProviders.header.builtIn")}</span>
       ),
     },
     {
       icon: CalendarDays,
-      label: "Created",
-      value: safeFormat(provider.created_at, "PP"),
+      label: t("identityProviders.columns.created"),
+      value: formatDateTime(provider.created_at, "date"),
     },
     {
       icon: CalendarDays,
-      label: "Last updated",
-      value: safeFormat(provider.updated_at, "PP"),
+      label: t("identityProviders.header.lastUpdated"),
+      value: formatDateTime(provider.updated_at, "date"),
     },
   ]
 
@@ -124,49 +126,37 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
               className="h-9 gap-2"
               onClick={() =>
                 navigate(`/providers/identity/${providerId}/edit`, {
-                  state: { from: `/providers/identity/${providerId}`, backLabel: "Back to Provider Details" },
+                  state: { from: `/providers/identity/${providerId}`, backLabel: t("identityProviders.header.backToDetails") },
                 })
               }
             >
               <Edit className="size-4" />
-              Edit
+              {t("identityProviders.header.edit")}
             </Button>
             {hasMenu && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">Open actions</span>
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
                     <MoreVertical className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {canActivate && (
                     <DropdownMenuItem
-                      onClick={() =>
-                        setStatusAction({
-                          status: "active",
-                          title: "Activate Identity Provider",
-                          description: "Are you sure you want to activate this identity provider? Users will be able to authenticate through it.",
-                        })
-                      }
+                      onClick={() => setStatusAction("active")}
                     >
                       <Play className="mr-2 size-4" />
-                      Activate Provider
+                      {t("identityProviders.actions.activate")}
                     </DropdownMenuItem>
                   )}
                   {canDeactivate && (
                     <DropdownMenuItem
-                      onClick={() =>
-                        setStatusAction({
-                          status: "inactive",
-                          title: "Deactivate Identity Provider",
-                          description: "Are you sure you want to deactivate this identity provider? Users will not be able to authenticate through it.",
-                        })
-                      }
+                      onClick={() => setStatusAction("inactive")}
                       className="text-destructive focus:text-destructive"
                     >
                       <Pause className="mr-2 size-4" />
-                      Deactivate Provider
+                      {t("identityProviders.actions.deactivate")}
                     </DropdownMenuItem>
                   )}
                   {canDelete && (
@@ -177,7 +167,7 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
                         className="text-destructive focus:text-destructive"
                       >
                         <Trash2 className="mr-2 size-4" />
-                        Delete Provider
+                        {t("identityProviders.actions.delete")}
                       </DropdownMenuItem>
                     </>
                   )}
@@ -192,10 +182,14 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
         open={!!statusAction}
         onOpenChange={(open) => { if (!open) setStatusAction(null) }}
         onConfirm={handleStatusChange}
-        title={statusAction?.title ?? ""}
-        description={statusAction?.description ?? ""}
-        variant={statusAction?.status === "inactive" ? "destructive" : "default"}
-        confirmText={statusAction?.status === "active" ? "Activate" : "Deactivate"}
+        title={statusAction === "active"
+          ? t("identityProviders.actions.activateTitle")
+          : statusAction === "inactive" ? t("identityProviders.actions.deactivateTitle") : ""}
+        description={statusAction === "active"
+          ? t("identityProviders.actions.activateDescription")
+          : statusAction === "inactive" ? t("identityProviders.actions.deactivateDescription") : ""}
+        variant={statusAction === "inactive" ? "destructive" : "default"}
+        confirmText={statusAction === "active" ? t("identityProviders.actions.activateConfirm") : t("identityProviders.actions.deactivateConfirm")}
         isLoading={updateStatusMutation.isPending}
       />
 
@@ -203,8 +197,8 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete Identity Provider"
-        description="This action cannot be undone. This will permanently delete the identity provider and all associated data."
+        title={t("identityProviders.actions.deleteTitle")}
+        description={t("identityProviders.actions.deleteDescription")}
         itemName={provider.name}
         isDeleting={deleteProviderMutation.isPending}
       />

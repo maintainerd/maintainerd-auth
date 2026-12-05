@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Edit, Trash2, MoreVertical, Palette, CalendarDays, CheckCircle2, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,7 +13,7 @@ import { DeleteConfirmationDialog, ConfirmationDialog } from "@/components/dialo
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useDeleteBranding, useActivateBranding, useRestoreBranding } from "@/hooks/useBranding"
 import { useToast } from "@/hooks/useToast"
-import { format } from "date-fns"
+import { formatDateTime } from "@/lib/format"
 import { isHex } from "../../themeTokens"
 import type { Branding } from "@/services/api/branding/types"
 
@@ -29,6 +30,7 @@ function primaryColor(b: Branding): string {
 }
 
 export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deleteMutation = useDeleteBranding()
@@ -44,7 +46,7 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
   const handleDelete = async () => {
     try {
       await deleteMutation.mutateAsync(brandingId)
-      showSuccess("Branding deleted successfully")
+      showSuccess(t("branding.themes.actions.deleted"))
       navigate(listUrl)
     } catch (error) {
       showError(error)
@@ -54,7 +56,7 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
   const handleActivate = async () => {
     try {
       await activateMutation.mutateAsync(brandingId)
-      showSuccess(`"${branding.name}" is now the active branding`)
+      showSuccess(t("branding.themes.actions.activated", { name: branding.name }))
     } catch (error) {
       showError(error)
     }
@@ -63,7 +65,7 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
   const handleRestore = async () => {
     try {
       await restoreMutation.mutateAsync(brandingId)
-      showSuccess(`"${branding.name}" restored to the system default`)
+      showSuccess(t("branding.themes.actions.restored", { name: branding.name }))
     } catch (error) {
       showError(error)
     }
@@ -72,18 +74,18 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
   const attributes: DetailAttribute[] = [
     {
       icon: Palette,
-      label: "Type",
-      value: branding.is_system ? "System Template" : "Custom Template",
+      label: t("branding.themes.header.type"),
+      value: branding.is_system ? t("branding.themes.header.systemTemplate") : t("branding.themes.header.customTemplate"),
     },
     {
       icon: CalendarDays,
-      label: "Created",
-      value: format(new Date(branding.created_at), "PP"),
+      label: t("branding.themes.header.created"),
+      value: formatDateTime(branding.created_at, "date"),
     },
     {
       icon: CalendarDays,
-      label: "Last updated",
-      value: format(new Date(branding.updated_at), "PP"),
+      label: t("branding.themes.header.lastUpdated"),
+      value: formatDateTime(branding.updated_at, "date"),
     },
   ]
 
@@ -110,17 +112,17 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
               className="h-9 gap-2"
               onClick={() =>
                 navigate(`${detailBase}/${brandingId}/edit`, {
-                  state: { from: `${detailBase}/${brandingId}`, backLabel: "Back to Branding Details" },
+                  state: { from: `${detailBase}/${brandingId}`, backLabel: t("branding.themes.backToDetails") },
                 })
               }
             >
               <Edit className="size-4" />
-              Edit
+              {t("branding.themes.header.edit")}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                  <span className="sr-only">Open actions</span>
+                  <span className="sr-only">{t("common.actions.openActions")}</span>
                   <MoreVertical className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -128,13 +130,13 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
                 {!branding.is_active && (
                   <DropdownMenuItem onClick={() => setShowActivateDialog(true)}>
                     <CheckCircle2 className="mr-2 size-4" />
-                    Set as Active
+                    {t("branding.themes.actions.activate")}
                   </DropdownMenuItem>
                 )}
                 {branding.is_system && (
                   <DropdownMenuItem onClick={() => setShowRestoreDialog(true)}>
                     <RotateCcw className="mr-2 size-4" />
-                    Restore
+                    {t("branding.themes.header.restore")}
                   </DropdownMenuItem>
                 )}
                 {!branding.is_system && (
@@ -143,7 +145,7 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
                     className="text-destructive focus:text-destructive"
                   >
                     <Trash2 className="mr-2 size-4" />
-                    Delete Branding
+                    {t("branding.themes.actions.delete")}
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -156,9 +158,9 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
         open={showActivateDialog}
         onOpenChange={setShowActivateDialog}
         onConfirm={handleActivate}
-        title="Set as Active Branding"
-        description={`Make "${branding.name}" the active branding? It becomes the loaded style and the current active template is deactivated.`}
-        confirmText="Set as Active"
+        title={t("branding.themes.actions.activateTitle")}
+        description={t("branding.themes.actions.activateDescription", { name: branding.name })}
+        confirmText={t("branding.themes.actions.activate")}
         isLoading={activateMutation.isPending}
       />
 
@@ -166,9 +168,9 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
         open={showRestoreDialog}
         onOpenChange={setShowRestoreDialog}
         onConfirm={handleRestore}
-        title="Restore System Theme"
-        description={`Restore "${branding.name}" to the seeded system defaults? This replaces edited theme values but keeps the current active theme selection.`}
-        confirmText="Restore Defaults"
+        title={t("branding.themes.actions.restoreTitle")}
+        description={t("branding.themes.actions.restoreDescription", { name: branding.name })}
+        confirmText={t("branding.themes.actions.restore")}
         isLoading={restoreMutation.isPending}
       />
 
@@ -176,8 +178,8 @@ export function BrandingHeader({ branding, brandingId }: BrandingHeaderProps) {
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete Branding"
-        description="This action cannot be undone. This will permanently delete the branding template."
+        title={t("branding.themes.actions.delete")}
+        description={t("branding.themes.actions.deleteDescription")}
         itemName={branding.name}
         isDeleting={deleteMutation.isPending}
       />

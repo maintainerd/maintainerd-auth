@@ -5,17 +5,22 @@ import { useTenants } from "@/hooks/useTenants"
 import { useNavigate } from "react-router-dom"
 import { useControlledMode } from "@/hooks/useSetup"
 import { useCanAccess } from "@/hooks/useAccess"
+import { useMemo } from "react"
+import { useTranslation } from "react-i18next"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
 const SEARCH_FIELDS = ["name", "display_name"]
-const FILTER_GROUPS: readonly FilterGroup[] = [
-  { key: "status", label: "Status", options: ["active", "inactive", "suspended"] },
-]
+const STATUS_OPTIONS = ["active", "inactive", "suspended"] as const
 
 export function TenantListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()
   const controlled = useControlledMode()
   const canAccess = useCanAccess()
+  const { t } = useTranslation()
+  const filterGroups = useMemo<readonly FilterGroup[]>(
+    () => [{ key: "status", label: t("tenants.listing.statusFilter"), options: STATUS_OPTIONS }],
+    [t],
+  )
 
   return (
     <ResourceListing
@@ -23,14 +28,14 @@ export function TenantListing({ tableInCard }: { tableInCard?: boolean } = {}) {
       columns={tenantColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search tenants by name or display name…"
+      searchPlaceholder={t("tenants.listing.searchPlaceholder")}
       useData={useTenants}
-      filterGroups={FILTER_GROUPS}
+      filterGroups={filterGroups}
       onRowClick={(tenant) => navigate(`/tenants/${tenant.tenant_id}`)}
       onCreate={controlled || !canAccess("/tenants/create") ? undefined : () => navigate(`/tenants/create`)}
-      createLabel="New Tenant"
-      emptyTitle="No tenants yet"
-      emptyDescription="Add your first tenant to start managing organizations, users, and authentication."
+      createLabel={t("tenants.listing.create")}
+      emptyTitle={t("tenants.listing.emptyTitle")}
+      emptyDescription={t("tenants.listing.emptyDescription")}
     />
   )
 }

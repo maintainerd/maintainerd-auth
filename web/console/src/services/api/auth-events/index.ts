@@ -25,12 +25,12 @@ export async function fetchAuthEvents(params?: AuthEventQueryParams): Promise<Au
   const endpoint = `${API_ENDPOINTS.AUTH_EVENTS}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<AuthEventListResponse>>(endpoint)
 
-  return unwrap(response, 'fetch auth events')
+  return unwrap(response, 'components.services.failed.fetchAuthEvents')
 }
 
 export async function fetchAuthEventById(eventId: string): Promise<AuthEvent> {
   const endpoint = `${API_ENDPOINTS.AUTH_EVENTS}/${eventId}`
   const response = await get<ApiResponse<AuthEvent>>(endpoint)
 
-  return unwrap(response, 'fetch auth event')
+  return unwrap(response, 'components.services.failed.fetchAuthEvent')
 }

@@ -1,6 +1,8 @@
 import { Braces } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
+import { EMPTY_VALUE } from "@/lib/format"
 import type { User } from "@/services/api/users/types"
 
 interface UserMetadataProps {
@@ -8,7 +10,7 @@ interface UserMetadataProps {
 }
 
 function formatValue(value: unknown): string {
-  if (value === null || value === undefined) return "—"
+  if (value === null || value === undefined) return EMPTY_VALUE
   if (typeof value === "boolean") return value ? "true" : "false"
   if (Array.isArray(value)) return value.join(", ")
   if (typeof value === "object") return JSON.stringify(value)
@@ -16,20 +18,21 @@ function formatValue(value: unknown): string {
 }
 
 export function UserMetadata({ user }: UserMetadataProps) {
+  const { t } = useTranslation()
   const metadata = user.metadata || {}
   const entries = Object.entries(metadata)
 
   return (
     <InformationCard
-      title="Custom Metadata"
-      description="Extended data attached to this user — external identifiers and any extra attributes an application needs."
+      title={t("users.metadata.title")}
+      description={t("users.metadata.description")}
       icon={Braces}
     >
       {entries.length === 0 ? (
         <EmptyState
           icon={Braces}
-          title="No metadata"
-          description="This user has no custom metadata. Applications can attach external identifiers or extended attributes here."
+          title={t("users.metadata.emptyTitle")}
+          description={t("users.metadata.emptyDescription")}
         />
       ) : (
         <div data-md-listing-nested className="divide-y rounded-lg border">

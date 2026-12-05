@@ -17,6 +17,7 @@ import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useServicePolicyMutations } from "../hooks/useServicePolicyMutations"
 import { useToast } from "@/hooks/useToast"
 import { ListSkeleton } from "@/components/details"
+import { useTranslation } from "react-i18next"
 
 /**
  * One page is all this dialog fetches. Search is server-side, so this is a cap
@@ -45,6 +46,7 @@ export function PolicyAssignDialog({
   const { searchInput, debouncedValue, handleSearchChange, handleKeyDown, setSearchValue } =
     useDebouncedSearch()
 
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const { assignPolicy } = useServicePolicyMutations(serviceId)
 
@@ -77,7 +79,7 @@ export function PolicyAssignDialog({
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault()
     if (selectedPolicies.length === 0) {
-      showError("Please select at least one policy")
+      showError(t("services.assignPolicies.selectError"))
       return
     }
 
@@ -86,7 +88,7 @@ export function PolicyAssignDialog({
         selectedPolicies.map(policyId => assignPolicy.mutateAsync(policyId))
       )
 
-      showSuccess(`${selectedPolicies.length} polic${selectedPolicies.length !== 1 ? 'ies' : 'y'} assigned successfully`)
+      showSuccess(t("services.assignPolicies.success", { count: selectedPolicies.length }))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -131,16 +133,16 @@ export function PolicyAssignDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Assign Policies to Service</DialogTitle>
+          <DialogTitle>{t("services.assignPolicies.title")}</DialogTitle>
           <DialogDescription>
-            Select policies to assign to this service. Already assigned policies are not shown.
+            {t("services.assignPolicies.description")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label>Select Policies</Label>
+              <Label>{t("services.assignPolicies.selectLabel")}</Label>
               {filteredPolicies.length > 0 && (
                 <div className="flex items-center gap-2">
                   <Checkbox
@@ -153,7 +155,7 @@ export function PolicyAssignDialog({
                     htmlFor="select-all-policies"
                     className="cursor-pointer text-xs font-normal"
                   >
-                    Select all
+                    {t("services.assignPolicies.selectAll")}
                   </Label>
                 </div>
               )}
@@ -162,7 +164,7 @@ export function PolicyAssignDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search policies…"
+                placeholder={t("services.assignPolicies.searchPlaceholder")}
                 value={searchInput}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -173,14 +175,14 @@ export function PolicyAssignDialog({
 
           <div className="border rounded-lg max-h-[400px] overflow-y-auto">
             {isLoadingPolicies && (
-              <ListSkeleton rows={3} label="Loading policies…" className="p-3" />
+              <ListSkeleton rows={3} label={t("services.assignPolicies.loading")} className="p-3" />
             )}
 
             {!isLoadingPolicies && filteredPolicies.length === 0 && (
               <div className="text-center py-8 text-muted-foreground text-sm">
                 {debouncedValue
-                  ? "No policies found matching your search"
-                  : "All available policies are already assigned"}
+                  ? t("services.assignPolicies.noResults")
+                  : t("services.assignPolicies.allAssigned")}
               </div>
             )}
 
@@ -205,7 +207,7 @@ export function PolicyAssignDialog({
                         <span className="font-medium">{policy.name}</span>
                         {policy.is_system && (
                           <span className="text-xs px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground">
-                            System
+                            {t("common.labels.system")}
                           </span>
                         )}
                       </div>
@@ -221,13 +223,16 @@ export function PolicyAssignDialog({
 
           {!isLoadingPolicies && hasMoreMatches && (
             <p className="text-sm text-muted-foreground">
-              Showing the first {policiesData?.rows?.length ?? 0} of {policiesData?.total ?? 0} policies. Refine your search to narrow the list.
+              {t("services.assignPolicies.moreMatches", {
+                shown: policiesData?.rows?.length ?? 0,
+                total: policiesData?.total ?? 0,
+              })}
             </p>
           )}
 
           {selectedPolicies.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              {selectedPolicies.length} polic{selectedPolicies.length !== 1 ? 'ies' : 'y'} selected
+              {t("services.assignPolicies.selected", { count: selectedPolicies.length })}
             </p>
           )}
         </div>
@@ -240,7 +245,7 @@ export function PolicyAssignDialog({
               onClick={() => onOpenChange(false)}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button
               type="submit"
@@ -248,11 +253,11 @@ export function PolicyAssignDialog({
               className="gap-2"
             >
               {isLoading ? (
-                <>Assigning…</>
+                <>{t("common.actions.assigning")}</>
               ) : (
                 <>
                   <Plus className="h-4 w-4" />
-                  Assign Policies
+                  {t("services.assignPolicies.submit")}
                 </>
               )}
             </Button>

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Users, Mail, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { InformationCard } from "@/components/card"
@@ -16,6 +17,7 @@ interface RoleUsersProps {
 }
 
 export function RoleUsers({ roleId }: RoleUsersProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const removeRoleMutation = useRemoveUserRole()
@@ -42,7 +44,7 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
   const removeUser = async (user: User) => {
     try {
       await removeRoleMutation.mutateAsync({ userId: user.user_id, roleId })
-      showSuccess(`Removed ${user.fullname || user.username} from role`)
+      showSuccess(t("roles.usersTab.removed", { name: user.fullname || user.username }))
     } catch (error) {
       showError(error)
     }
@@ -51,13 +53,13 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
   return (
     <>
       <InformationCard
-        title="Users"
-        description="Users assigned to this role"
+        title={t("roles.usersTab.title")}
+        description={t("roles.usersTab.description")}
         icon={Users}
         action={
           <Button onClick={() => setIsAddOpen(true)} size="sm">
             <Plus className="h-4 w-4 mr-2" />
-            Add Users
+            {t("roles.usersTab.add")}
           </Button>
         }
       >
@@ -65,14 +67,14 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
           {isLoading && <ListSkeleton />}
 
           {isError && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load users</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("roles.usersTab.loadFailed")}</p>
           )}
 
           {data && data.rows.length === 0 && (
             <EmptyState
               icon={Users}
-              title="No users"
-              description="No users are currently assigned to this role."
+              title={t("roles.usersTab.emptyTitle")}
+              description={t("roles.usersTab.emptyDescription")}
             />
           )}
 
@@ -80,14 +82,14 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
             const actions: RowActionItem[] = [
               {
                 key: "remove",
-                label: "Remove from Role",
+                label: t("roles.usersTab.remove"),
                 icon: Trash2,
                 destructive: true,
                 onSelect: () => removeUser(user),
                 confirm: {
-                  title: "Remove from Role",
-                  description: `Remove ${user.fullname || user.username} from this role? They will lose all permissions granted by it.`,
-                  confirmText: "Remove",
+                  title: t("roles.usersTab.remove"),
+                  description: t("roles.usersTab.removeDescription", { name: user.fullname || user.username }),
+                  confirmText: t("common.actions.remove"),
                 },
               },
             ]

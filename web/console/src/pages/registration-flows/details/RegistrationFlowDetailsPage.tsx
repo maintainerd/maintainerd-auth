@@ -10,10 +10,11 @@ import {
   RegistrationFlowConfig,
   RegistrationFlowRoles,
 } from "./components"
+import { useTranslation } from "react-i18next"
 
 const TABS = [
-  { value: "config", label: "Overview", icon: Settings },
-  { value: "roles", label: "Roles", icon: Shield },
+  { value: "config", labelKey: "registrationFlows.details.tabs.overview", icon: Settings },
+  { value: "roles", labelKey: "registrationFlows.details.tabs.roles", icon: Shield },
 ] as const
 
 type RegistrationFlowTab = typeof TABS[number]["value"]
@@ -23,6 +24,7 @@ const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 export default function RegistrationFlowDetailsPage() {
   const { registrationFlowId } = useParams<{ registrationFlowId: string }>()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
 
   // Validate the requested tab instead of trusting ?tab= verbatim, which would
@@ -38,22 +40,22 @@ export default function RegistrationFlowDetailsPage() {
 
   return (
     <DetailLayout
-      backLabel="Back to Registration Flows"
+      backLabel={t("registrationFlows.details.back")}
       onBack={() => navigate(`/registration-flows`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !registrationFlow}
-      notFoundTitle="Registration flow not found"
-      notFoundDescription="The registration flow you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("registrationFlows.details.notFoundTitle")}
+      notFoundDescription={t("registrationFlows.details.notFoundDescription")}
     >
       <RegistrationFlowHeader registrationFlow={registrationFlow!} registrationFlowId={registrationFlowId!} />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 interface MaintainedAuthIconProps {
   width?: number | string;
   height?: number | string;
@@ -9,6 +11,7 @@ const MaintainedAuthIcon = ({
   height = 24,
   className = ""
 }: MaintainedAuthIconProps) => {
+	const { t } = useTranslation()
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
@@ -17,7 +20,7 @@ const MaintainedAuthIcon = ({
 			height={height}
 			className={className}
 			role="img"
-			aria-label="Maintainerd IAM dual-color shield"
+			aria-label={t("components.brandIcon.label")}
 		>
 			<defs>
 				<clipPath id="left-half">

@@ -23,7 +23,7 @@ export interface SigningKey {
 const BASE = '/oauth/signing-keys'
 
 export async function fetchSigningKeys(): Promise<SigningKey[]> {
-  return unwrap(await get<ApiResponse<SigningKey[]>>(BASE), 'list signing keys')
+  return unwrap(await get<ApiResponse<SigningKey[]>>(BASE), 'components.services.failed.listSigningKeys')
 }
 
 export async function rotateSigningKey(): Promise<void> {

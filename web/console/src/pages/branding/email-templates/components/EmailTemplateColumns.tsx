@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Mail } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details/StatusBadge"
 import { EmailTemplateActions } from "./EmailTemplateActions"
@@ -10,7 +11,7 @@ export const emailTemplateColumns: ColumnDef<EmailTemplate>[] = [
   {
     id: "Name",
     accessorKey: "name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("branding.emailTemplates.columns.name")} />,
     cell: ({ row }) => {
       const template = row.original
       return (
@@ -29,7 +30,7 @@ export const emailTemplateColumns: ColumnDef<EmailTemplate>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("branding.emailTemplates.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.status} />
@@ -39,16 +40,17 @@ export const emailTemplateColumns: ColumnDef<EmailTemplate>[] = [
   {
     id: "Created",
     accessorKey: "createdAt",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("branding.emailTemplates.columns.created")} />,
     cell: ({ row }) => {
       const template = row.original
+      const createdDate = formatDateTime(template.createdAt, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(template.createdAt), { addSuffix: true })}
+            {formatRelative(new Date(template.createdAt))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(template.createdAt).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

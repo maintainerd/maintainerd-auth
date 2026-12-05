@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import type { ParseKeys } from 'i18next'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
@@ -12,15 +14,15 @@ import { consumePendingOAuthFlow, discardPendingOAuthFlow, safeReturnTo } from '
 import { resolvePostAuthRoute } from '@/utils/postAuthRoute'
 
 // Short, actionable copy per RFC 6749 / OIDC authorization error (UIX-005).
-const CALLBACK_ERRORS: Record<string, string> = {
-  access_denied: 'Sign-in was cancelled.',
-  login_required: 'You need to sign in again.',
-  interaction_required: 'Sign-in needs your input. Try again to continue.',
-  consent_required: 'Sign-in needs your consent. Try again to continue.',
-  invalid_request: 'The sign-in request was not valid.',
-  unauthorized_client: 'This console is not allowed to sign in this way. Contact your administrator.',
-  server_error: 'The sign-in service ran into a problem.',
-  temporarily_unavailable: 'The sign-in service is busy. Try again in a moment.',
+const CALLBACK_ERRORS: Record<string, ParseKeys> = {
+  access_denied: 'status.oauthCallback.errors.accessDenied',
+  login_required: 'status.oauthCallback.errors.loginRequired',
+  interaction_required: 'status.oauthCallback.errors.interactionRequired',
+  consent_required: 'status.oauthCallback.errors.consentRequired',
+  invalid_request: 'status.oauthCallback.errors.invalidRequest',
+  unauthorized_client: 'status.oauthCallback.errors.unauthorizedClient',
+  server_error: 'status.oauthCallback.errors.serverError',
+  temporarily_unavailable: 'status.oauthCallback.errors.temporarilyUnavailable',
 }
 
 interface CallbackFailure {
@@ -31,6 +33,7 @@ interface CallbackFailure {
 
 const OAuthCallbackPage = () => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const { refreshAccount } = useAuth()
   const { currentTenant, consoleClient, identityUrl } = useTenant()
@@ -56,20 +59,20 @@ const OAuthCallbackPage = () => {
       if (error) {
         if (state) discardPendingOAuthFlow(state)
         setFailure({
-          message: CALLBACK_ERRORS[error] ?? 'Sign-in did not complete.',
+          message: t(CALLBACK_ERRORS[error] ?? 'status.oauthCallback.incomplete'),
           detail: searchParams.get('error_description') ?? undefined,
         })
         return
       }
 
       if (!code || !state) {
-        setFailure({ message: 'Sign-in did not complete.' })
+        setFailure({ message: t('status.oauthCallback.incomplete') })
         return
       }
 
       const flow = consumePendingOAuthFlow(state)
       if (!flow) {
-        setFailure({ message: 'This sign-in link has expired or was already used.' })
+        setFailure({ message: t('status.oauthCallback.expired') })
         return
       }
 
@@ -87,14 +90,14 @@ const OAuthCallbackPage = () => {
     run().catch((error: unknown) => {
       console.error('[console-oauth] failed to exchange authorization code for token', error)
       setFailure({
-        message: 'Sign-in did not complete.',
+        message: t('status.oauthCallback.incomplete'),
         detail: error instanceof Error ? error.message : undefined,
       })
     })
-  }, [navigate, refreshAccount, searchParams])
+  }, [navigate, refreshAccount, searchParams, t])
 
   if (!failure) {
-    return <AppLoadingScreen message="Completing sign-in" />
+    return <AppLoadingScreen message={t('status.oauthCallback.completing')} />
   }
 
   const retry = async () => {
@@ -118,8 +121,8 @@ const OAuthCallbackPage = () => {
   return (
     <LoginLayout branding={currentTenant?.branding}>
       <StatusMessage alert icon={AlertCircle} title={failure.message} description={failure.detail}>
-        <Button onClick={retry} loading={retrying} loadingText="Redirecting…">
-          Try again
+        <Button onClick={retry} loading={retrying} loadingText={t('status.common.redirecting')}>
+          {t('common.actions.tryAgain')}
         </Button>
       </StatusMessage>
     </LoginLayout>

@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import {
   Shield,
   ShieldAlert,
@@ -27,16 +28,16 @@ import { SigningKeysPanel } from "./keys/SigningKeysPanel"
 import { useCanAccess } from "@/hooks/useAccess"
 
 const TABS = [
-  { value: "password", label: "Password Policy", icon: Key },
-  { value: "mfa", label: "Multi-Factor Auth", icon: Smartphone },
-  { value: "lockout", label: "Account Lockout", icon: ShieldAlert },
-  { value: "sessions", label: "Sessions", icon: Clock },
-  { value: "tokens", label: "Tokens", icon: ShieldCheck },
-  { value: "registration", label: "Registration", icon: UserPlus },
-  { value: "threat", label: "Threat Protection", icon: Shield },
-  { value: "ip-restrictions", label: "IP Restrictions", icon: Ban },
+  { value: "password", labelKey: "security.page.tabs.password", icon: Key },
+  { value: "mfa", labelKey: "security.page.tabs.mfa", icon: Smartphone },
+  { value: "lockout", labelKey: "security.page.tabs.lockout", icon: ShieldAlert },
+  { value: "sessions", labelKey: "security.page.tabs.sessions", icon: Clock },
+  { value: "tokens", labelKey: "security.page.tabs.tokens", icon: ShieldCheck },
+  { value: "registration", labelKey: "security.page.tabs.registration", icon: UserPlus },
+  { value: "threat", labelKey: "security.page.tabs.threat", icon: Shield },
+  { value: "ip-restrictions", labelKey: "security.page.tabs.ipRestrictions", icon: Ban },
   // Root tenant and security:rotate-keys only (UIX-006, UIX-009).
-  { value: "signing-keys", label: "Signing Keys", icon: KeyRound },
+  { value: "signing-keys", labelKey: "security.page.tabs.signingKeys", icon: KeyRound },
 ] as const
 
 type SecurityTab = typeof TABS[number]["value"]
@@ -44,6 +45,7 @@ type SecurityTab = typeof TABS[number]["value"]
 const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 
 export default function SecurityPage() {
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const showKeys = useCanAccess()("/security/keys")
   const tabs = TABS.filter((tab) => tab.value !== "signing-keys" || showKeys)
@@ -58,16 +60,16 @@ export default function SecurityPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <PageHeader
-        title="Security"
-        description="Manage authentication policies, session settings, threat protection, and IP access controls."
+        title={t("security.page.title")}
+        description={t("security.page.description")}
       />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {tabs.map(({ value, label, icon: Icon }) => (
+          {tabs.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

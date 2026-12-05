@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useForm, Controller } from "react-hook-form"
+import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle, ArrowLeft, Copy, KeyRound, ShieldAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -30,17 +31,14 @@ import {
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { CreateWebhookRequest, UpdateWebhookRequest } from "@/services/api/webhooks/types"
-import { WEBHOOKS_BACK_STATE, WEBHOOKS_LIST_URL } from "../webhookNavigation"
+import { webhooksBackState, WEBHOOKS_LIST_URL } from "../webhookNavigation"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-]
+const STATUS_VALUES = ["active", "inactive"] as const
 
 const BACKEND_FIELD_MAP: Record<string, keyof WebhookFormData> = {
   url: "url",
-  description: "description",
+  "description": "description",
   subscribe_all: "subscribeAll",
   max_retries: "maxRetries",
   timeout_seconds: "timeoutSeconds",
@@ -48,6 +46,7 @@ const BACKEND_FIELD_MAP: Record<string, keyof WebhookFormData> = {
 }
 
 export default function WebhookAddOrUpdateForm() {
+  const { t } = useTranslation()
   const { webhookId } = useParams<{ webhookId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -57,7 +56,7 @@ export default function WebhookAddOrUpdateForm() {
   const navState = location.state as { from?: string; backLabel?: string } | null
   const detailUrl = webhookId ? `/webhooks/${webhookId}` : WEBHOOKS_LIST_URL
   const backTo = navState?.from ?? (isEditing ? detailUrl : WEBHOOKS_LIST_URL)
-  const backLabel = navState?.backLabel ?? (isEditing ? "Back to Webhook Details" : "Back to Webhooks")
+  const backLabel = navState?.backLabel ?? (isEditing ? t("webhooks.navigation.backToDetails") : t("webhooks.navigation.backToList"))
 
   const { data: webhookData, isLoading: isFetchingWebhook } = useWebhook(webhookId || "")
   const createWebhookMutation = useCreateWebhook()
@@ -107,8 +106,11 @@ export default function WebhookAddOrUpdateForm() {
   const isLoading =
     isFetchingWebhook || createWebhookMutation.isPending || updateWebhookMutation.isPending || isSubmitting
   const existingWebhook = webhookData
-  const pageTitle = isEditing ? `Edit ${existingWebhook?.url || "Webhook"}` : "Create Webhook"
-  const submitButtonText = isEditing ? "Update Webhook" : "Create Webhook"
+  const pageTitle = isEditing
+    ? t("webhooks.form.editTitle", { name: existingWebhook?.url || t("webhooks.form.webhookFallback") })
+    : t("webhooks.form.createTitle")
+  const submitButtonText = isEditing ? t("webhooks.form.update") : t("webhooks.form.create")
+  const statusOptions: SelectOption[] = STATUS_VALUES.map((value) => ({ value, label: t(`webhooks.form.statusOptions.${value}`) }))
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(
     !revealedSecret && (isDirty || rotateSecret),
@@ -127,7 +129,7 @@ export default function WebhookAddOrUpdateForm() {
           status: data.status,
         }
         const updated = await updateWebhookMutation.mutateAsync({ webhookId, data: updateData })
-        showSuccess("Webhook updated successfully")
+        showSuccess(t("webhooks.form.toast.updated"))
         // A rotate returns a fresh secret once — reveal it before navigating.
         if (rotateSecret && updated.signing_secret) {
           setSavedWebhookId(updated.webhook_endpoint_id)
@@ -145,7 +147,7 @@ export default function WebhookAddOrUpdateForm() {
           status: data.status,
         }
         const created = await createWebhookMutation.mutateAsync(createData)
-        showSuccess("Webhook created successfully")
+        showSuccess(t("webhooks.form.toast.created"))
         setSavedWebhookId(created.webhook_endpoint_id)
         // The signing secret is shown exactly once — reveal it before navigating.
         if (created.signing_secret) {
@@ -163,7 +165,7 @@ export default function WebhookAddOrUpdateForm() {
         ["status", "status"],
         ["url", "url"],
       ])
-      showError(error, "Failed to save webhook")
+      showError(error, t("webhooks.form.toast.saveFailed"))
     }
   }
 
@@ -179,9 +181,9 @@ export default function WebhookAddOrUpdateForm() {
     if (!revealedSecret) return
     try {
       await navigator.clipboard.writeText(revealedSecret)
-      showSuccess("Signing secret copied to clipboard")
+      showSuccess(t("webhooks.form.toast.secretCopied"))
     } catch {
-      showError("Couldn't copy — copy it manually")
+      showError(t("webhooks.form.toast.copyFailed"))
     }
   }
 
@@ -192,7 +194,7 @@ export default function WebhookAddOrUpdateForm() {
     }
 
     navigate(`/webhooks/${savedWebhookId}`, {
-      state: WEBHOOKS_BACK_STATE,
+      state: webhooksBackState(),
     })
   }
 
@@ -203,8 +205,8 @@ export default function WebhookAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Webhook"
-            description="Update webhook endpoint configuration"
+            title={t("webhooks.form.editTitleShort")}
+            description={t("webhooks.form.editDescription")}
           />
           <Card>
             <CardContent className="space-y-4 pt-6">
@@ -229,10 +231,10 @@ export default function WebhookAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Webhook"
-            description="Update webhook endpoint configuration"
+            title={t("webhooks.form.editTitleShort")}
+            description={t("webhooks.form.editDescription")}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Webhook not found" description="The webhook you're trying to edit doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("webhooks.form.notFoundTitle")} description={t("webhooks.form.notFoundDescription")}>
             <Button variant="outline" onClick={() => navigate(backTo)}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -251,23 +253,22 @@ export default function WebhookAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Save your signing secret"
-            description="This is the only time the signing secret will be shown."
+            title={t("webhooks.form.secret.pageTitle")}
+            description={t("webhooks.form.secret.pageDescription")}
           />
 
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <KeyRound className="size-4" />
-                Signing secret
+                {t("webhooks.form.secret.cardTitle")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <Alert>
                 <ShieldAlert className="mt-0.5 size-4 shrink-0" />
                 <AlertDescription>
-                  Copy this secret now and store it securely. Use it to verify the signature on
-                  each webhook delivery. You won't be able to view it again — you can only rotate it.
+                  {t("webhooks.form.secret.notice")}
                 </AlertDescription>
               </Alert>
 
@@ -277,13 +278,13 @@ export default function WebhookAddOrUpdateForm() {
                 </code>
                 <Button type="button" variant="outline" size="sm" className="h-9 gap-2" onClick={copySecret}>
                   <Copy className="size-4" />
-                  Copy
+                  {t("webhooks.form.secret.copy")}
                 </Button>
               </div>
 
               <div className="flex justify-end">
                 <Button type="button" onClick={continueAfterSecretReveal}>
-                  I've saved it — continue
+                  {t("webhooks.form.secret.continue")}
                 </Button>
               </div>
             </CardContent>
@@ -303,24 +304,24 @@ export default function WebhookAddOrUpdateForm() {
           title={pageTitle}
           description={
             isEditing
-              ? "Update webhook endpoint configuration"
-              : "Register an endpoint to receive signed event notifications"
+              ? t("webhooks.form.editDescription")
+              : t("webhooks.form.createDescription")
           }
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={webhookId || "create"}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Endpoint</CardTitle>
+              <CardTitle className="text-base">{t("webhooks.form.endpoint.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                The receiving URL, status, and event subscription behavior.
+                {t("webhooks.form.endpoint.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormUrlField
-                label="Payload URL"
+                label={t("webhooks.form.endpoint.payloadUrl")}
                 placeholder="https://example.com/webhooks/maintainerd"
-                description="Events are delivered as HTTP POST requests to this URL."
+                description={t("webhooks.form.endpoint.payloadUrlDescription")}
                 disabled={isLoading}
                 error={errors.url?.message}
                 required
@@ -328,8 +329,8 @@ export default function WebhookAddOrUpdateForm() {
               />
 
               <FormTextareaField
-                label="Description"
-                placeholder="What is this endpoint for? (optional)"
+                label={t("webhooks.form.endpoint.descriptionLabel")}
+                placeholder={t("webhooks.form.endpoint.descriptionPlaceholder")}
                 rows={3}
                 disabled={isLoading}
                 error={errors.description?.message}
@@ -341,8 +342,8 @@ export default function WebhookAddOrUpdateForm() {
                 control={control}
                 render={({ field }) => (
                   <FormSwitchField
-                    label="Subscribe to all events"
-                    description="Receive every event type. Turn this off to manage specific event subscriptions via the API."
+                    label={t("webhooks.form.endpoint.subscribeAll")}
+                    description={t("webhooks.form.endpoint.subscribeAllDescription")}
                     checked={field.value}
                     onCheckedChange={field.onChange}
                     disabled={isLoading}
@@ -355,19 +356,19 @@ export default function WebhookAddOrUpdateForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Delivery Settings</CardTitle>
+              <CardTitle className="text-base">{t("webhooks.form.delivery.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Control retry behavior and the per-attempt request timeout.
+                {t("webhooks.form.delivery.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Max retries"
+                  label={t("webhooks.form.delivery.maxRetries")}
                   type="number"
                   min={0}
                   max={10}
-                  description="Failed deliveries are retried up to this many times (0–10)."
+                  description={t("webhooks.form.delivery.maxRetriesDescription")}
                   disabled={isLoading}
                   error={errors.maxRetries?.message}
                   required
@@ -375,11 +376,11 @@ export default function WebhookAddOrUpdateForm() {
                 />
 
                 <FormInputField
-                  label="Timeout (seconds)"
+                  label={t("webhooks.form.delivery.timeout")}
                   type="number"
                   min={1}
                   max={120}
-                  description="How long to wait for your endpoint to respond (1–120s)."
+                  description={t("webhooks.form.delivery.timeoutDescription")}
                   disabled={isLoading}
                   error={errors.timeoutSeconds?.message}
                   required
@@ -392,9 +393,9 @@ export default function WebhookAddOrUpdateForm() {
                 control={control}
                 render={({ field }) => (
                   <FormSelectField
-                    label="Status"
-                    placeholder="Select status"
-                    options={STATUS_OPTIONS}
+                    label={t("webhooks.form.delivery.status")}
+                    placeholder={t("webhooks.form.delivery.statusPlaceholder")}
+                    options={statusOptions}
                     value={field.value}
                     onValueChange={field.onChange}
                     disabled={isLoading}
@@ -406,8 +407,8 @@ export default function WebhookAddOrUpdateForm() {
 
               {isEditing && (
                 <FormSwitchField
-                  label="Rotate signing secret"
-                  description="Generate a new signing secret on save. The previous secret stops working immediately."
+                  label={t("webhooks.form.delivery.rotateSecret")}
+                  description={t("webhooks.form.delivery.rotateSecretDescription")}
                   checked={rotateSecret}
                   onCheckedChange={setRotateSecret}
                   disabled={isLoading}
@@ -420,11 +421,11 @@ export default function WebhookAddOrUpdateForm() {
           <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={handleCancel} disabled={isLoading}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isSubmitting || isLoading}
-              submittingText="Saving…"
+              submittingText={t("webhooks.form.saving")}
               submitText={submitButtonText}
             />
           </div>
@@ -434,10 +435,10 @@ export default function WebhookAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("webhooks.form.discard.title")}
+          description={t("webhooks.form.discard.description")}
+          confirmText={t("webhooks.form.discard.confirm")}
+          cancelText={t("webhooks.form.discard.cancel")}
           variant="destructive"
         />
       </div>

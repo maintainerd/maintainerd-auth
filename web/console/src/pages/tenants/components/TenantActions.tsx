@@ -5,6 +5,7 @@ import { useDeleteTenant, useUpdateTenantStatus } from "@/hooks/useTenants"
 import { useControlledMode } from "@/hooks/useSetup"
 import { useToast } from "@/hooks/useToast"
 import type { TenantEntity, TenantStatus } from "@/services/api/tenants/types"
+import { useTranslation } from "react-i18next"
 
 interface TenantActionsProps {
   tenant: TenantEntity
@@ -12,9 +13,14 @@ interface TenantActionsProps {
 
 interface StatusAction {
   status: TenantStatus
-  label: string
-  title: string
-  description: string
+  labelKey: "tenants.actions.activate" | "tenants.actions.deactivate" | "tenants.actions.suspend"
+  descriptionKey:
+    | "tenants.actions.activateDescription"
+    | "tenants.actions.deactivateDescription"
+    | "tenants.actions.suspendDescription"
+    | "tenants.actions.reactivateSuspendedDescription"
+    | "tenants.actions.activatePendingDescription"
+    | "tenants.actions.suspendPendingDescription"
   icon: LucideIcon
 }
 
@@ -34,34 +40,30 @@ const STATUS_ACTIONS: Partial<Record<TenantStatus, StatusAction[]>> = {
   inactive: [
     {
       status: "active",
-      label: "Activate Tenant",
-      title: "Activate Tenant",
-      description: "Are you sure you want to activate this tenant? Users will be able to sign in.",
+      labelKey: "tenants.actions.activate",
+      descriptionKey: "tenants.actions.activateDescription",
       icon: Play,
     },
   ],
   active: [
     {
       status: "inactive",
-      label: "Deactivate Tenant",
-      title: "Deactivate Tenant",
-      description: "Are you sure you want to deactivate this tenant? Users will no longer be able to sign in.",
+      labelKey: "tenants.actions.deactivate",
+      descriptionKey: "tenants.actions.deactivateDescription",
       icon: Pause,
     },
     {
       status: "suspended",
-      label: "Suspend Tenant",
-      title: "Suspend Tenant",
-      description: "Are you sure you want to suspend this tenant? All active sessions will be terminated.",
+      labelKey: "tenants.actions.suspend",
+      descriptionKey: "tenants.actions.suspendDescription",
       icon: Ban,
     },
   ],
   suspended: [
     {
       status: "active",
-      label: "Activate Tenant",
-      title: "Activate Tenant",
-      description: "Are you sure you want to reactivate this suspended tenant?",
+      labelKey: "tenants.actions.activate",
+      descriptionKey: "tenants.actions.reactivateSuspendedDescription",
       icon: Play,
     },
   ],
@@ -72,16 +74,14 @@ const STATUS_ACTIONS: Partial<Record<TenantStatus, StatusAction[]>> = {
   pending: [
     {
       status: "active",
-      label: "Activate Tenant",
-      title: "Activate Tenant",
-      description: "Are you sure you want to activate this pending tenant? Users will be able to sign in before an owner is assigned.",
+      labelKey: "tenants.actions.activate",
+      descriptionKey: "tenants.actions.activatePendingDescription",
       icon: Play,
     },
     {
       status: "suspended",
-      label: "Suspend Tenant",
-      title: "Suspend Tenant",
-      description: "Are you sure you want to suspend this pending tenant? It will stay unavailable until it is reactivated.",
+      labelKey: "tenants.actions.suspend",
+      descriptionKey: "tenants.actions.suspendPendingDescription",
       icon: Ban,
     },
   ],
@@ -89,6 +89,7 @@ const STATUS_ACTIONS: Partial<Record<TenantStatus, StatusAction[]>> = {
 
 export function TenantActions({ tenant }: TenantActionsProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateTenantStatus()
   const deleteTenantMutation = useDeleteTenant()
@@ -98,7 +99,7 @@ export function TenantActions({ tenant }: TenantActionsProps) {
   const changeStatus = async (status: TenantStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ tenantId: tenant.tenant_id, status })
-      showSuccess(`Tenant status updated to ${status}`)
+      showSuccess(t("tenants.actions.statusUpdated", { status }))
     } catch (error) {
       showError(error)
     }
@@ -107,13 +108,13 @@ export function TenantActions({ tenant }: TenantActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("tenants.actions.view"),
       icon: Eye,
       onSelect: () => navigate(`/tenants/${tenant.tenant_id}`),
     },
     {
       key: "edit",
-      label: "Edit Tenant",
+      label: t("tenants.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/tenants/${tenant.tenant_id}/edit`),
     },
@@ -123,36 +124,36 @@ export function TenantActions({ tenant }: TenantActionsProps) {
     ...(controlled || tenant.is_system ? [] : STATUS_ACTIONS[tenant.status] ?? []).map(
       (action): RowActionItem => ({
         key: `status-${action.status}`,
-        label: action.label,
+        label: t(action.labelKey),
         icon: action.icon,
         // Deactivate/Suspend lock users out → destructive (red). Activate is
         // restorative → default.
         destructive: action.status !== "active",
         onSelect: () => changeStatus(action.status),
         confirm: {
-          title: action.title,
-          description: action.description,
-          confirmText: action.label,
+          title: t(action.labelKey),
+          description: t(action.descriptionKey),
+          confirmText: t(action.labelKey),
         },
       }),
     ),
     {
       key: "delete",
-      label: "Delete Tenant",
+      label: t("tenants.actions.delete"),
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
       onSelect: async () => {
         try {
           await deleteTenantMutation.mutateAsync({ tenantId: tenant.tenant_id, confirmName: tenant.name })
-          showSuccess("Tenant deleted successfully")
+          showSuccess(t("tenants.actions.deleted"))
         } catch (error) {
           showError(error)
         }
       },
       confirm: {
-        title: "Delete Tenant",
-        description: "This will permanently delete this tenant, including all users, roles, and configuration.",
+        title: t("tenants.actions.delete"),
+        description: t("tenants.actions.deleteDescription"),
         destructive: true,
         // The backend checks this against the tenant's name (confirm_name).
         itemName: tenant.name,

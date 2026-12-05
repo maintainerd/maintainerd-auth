@@ -3,6 +3,7 @@
  * Handles tenant API calls and storage operations
  */
 
+import i18n from '@/i18n'
 import { get, post, put, deleteRequest } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type {
@@ -33,7 +34,7 @@ export async function fetchTenantBootstrap(domain: string): Promise<TenantBootst
   const response = await get<TenantBootstrapResponse>(`${API_ENDPOINTS.TENANT}?${query}`)
   if (!response.success || !response.data) {
     throw new Error(
-      typeof response.error === 'string' ? response.error : 'Failed to bootstrap tenant',
+      typeof response.error === 'string' ? response.error : i18n.t('components.services.failed.bootstrapTenant'),
     )
   }
   return response.data
@@ -47,7 +48,7 @@ export async function fetchTenantBootstrap(domain: string): Promise<TenantBootst
 export async function fetchTenantById(tenantId: string): Promise<TenantEntity> {
   const response = await get<TenantResponse>(`${API_ENDPOINTS.TENANT}s/${tenantId}`)
 
-  return unwrap(response, `fetch tenant with ID: ${tenantId}`)
+  return unwrap(response, 'components.services.failed.fetchTenantWithId', { tenantId })
 }
 
 /**
@@ -58,7 +59,7 @@ export async function fetchTenantById(tenantId: string): Promise<TenantEntity> {
 export async function createTenant(data: CreateTenantRequest): Promise<TenantEntity> {
   const response = await post<TenantResponse>(`${API_ENDPOINTS.TENANT}s`, data)
 
-  return unwrap(response, 'create tenant')
+  return unwrap(response, 'components.services.failed.createTenant')
 }
 
 /**
@@ -70,7 +71,7 @@ export async function createTenant(data: CreateTenantRequest): Promise<TenantEnt
 export async function updateTenant(tenantId: string, data: UpdateTenantRequest): Promise<TenantEntity> {
   const response = await put<TenantResponse>(`${API_ENDPOINTS.TENANT}s/${tenantId}`, data)
 
-  return unwrap(response, 'update tenant')
+  return unwrap(response, 'components.services.failed.updateTenant')
 }
 
 /**

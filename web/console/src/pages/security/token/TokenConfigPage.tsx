@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,10 +26,7 @@ const BACKEND_FIELD_MAP: Record<string, keyof TokenConfigFormData> = {
 
 // ES256 is intentionally absent: the server's key store is RSA-only and rejects
 // ES256, so only RS256/PS256 are offered here to match what can actually sign.
-const SIGNING_OPTIONS = [
-  { value: 'RS256', label: 'RS256' },
-  { value: 'PS256', label: 'PS256' },
-]
+const SIGNING_OPTIONS = ['RS256', 'PS256'].map((value) => ({ value, label: value }))
 
 // Only roles and tenant_id are offered — these are the server-resolved
 // authorization/tenancy claims the backend accepts. Identity claims (email,
@@ -37,12 +35,10 @@ const SIGNING_OPTIONS = [
 // least-disclosure). Auth-context claims (acr/amr/nonce/…) must never be
 // operator-set. The backend rejects anything outside this set, so offering more
 // here would only let an operator pick a value the API refuses.
-const KNOWN_CLAIMS = [
-  { value: 'roles', label: 'roles' },
-  { value: 'tenant_id', label: 'tenant_id' },
-]
+const KNOWN_CLAIMS = ['roles', 'tenant_id'].map((value) => ({ value, label: value }))
 
 export default function TokenConfigPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError, parseError } = useToast()
   const backTo = `/security?tab=tokens`
@@ -89,7 +85,7 @@ export default function TokenConfigPage() {
   const onSubmit = async (data: TokenConfigFormData) => {
     try {
       await updateMutation.mutateAsync(data)
-      showSuccess('Token configuration saved successfully')
+      showSuccess(t('security.tokens.form.toast.saved'))
       navigate(backTo)
     } catch (error) {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
@@ -111,7 +107,7 @@ export default function TokenConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel="Back to Tokens" title="Configure Tokens" description="Set JWT signing, PKCE, and token claims." />
+          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel={t('security.tokens.form.backLabel')} title={t('security.tokens.form.title')} description={t('security.tokens.form.loadingDescription')} />
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
@@ -131,10 +127,10 @@ export default function TokenConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel="Back to Tokens" title="Configure Tokens" description="Set JWT signing, PKCE, and token claims." />
+          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel={t('security.tokens.form.backLabel')} title={t('security.tokens.form.title')} description={t('security.tokens.form.loadingDescription')} />
           <Card>
             <CardContent className="py-12 text-center text-sm text-destructive">
-              Failed to load token configuration.
+              {t('security.tokens.loadFailed')}
             </CardContent>
           </Card>
         </div>
@@ -148,30 +144,30 @@ export default function TokenConfigPage() {
         <FormPageHeader
           backUrl={backTo}
           onBack={() => guard(() => navigate(backTo))}
-          backLabel="Back to Tokens"
-          title="Configure Tokens"
-          description="Configure JWT signing algorithm, clock skew, PKCE, and additional token claims."
+          backLabel={t('security.tokens.form.backLabel')}
+          title={t('security.tokens.form.title')}
+          description={t('security.tokens.form.description')}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">JWT Settings</CardTitle>
-              <p className="text-sm text-muted-foreground">Signing algorithm, clock skew tolerance, and PKCE enforcement.</p>
+              <CardTitle className="text-base">{t('security.tokens.form.jwt.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.tokens.form.jwt.description')}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
-                <FormSelectField label="Signing Algorithm" options={SIGNING_OPTIONS} value={formValues.signing_algorithm} onValueChange={(v) => handleUpdate({ signing_algorithm: v as TokenConfigFormData['signing_algorithm'] })} error={errors.signing_algorithm?.message} disabled={isBusy} />
-                <FormInputField label="Clock Skew Leeway (seconds)" description="0–300 seconds" type="number" value={formValues.clock_skew_leeway_seconds.toString()} onChange={(e) => handleUpdate({ clock_skew_leeway_seconds: parseInt(e.target.value) || 0 })} error={errors.clock_skew_leeway_seconds?.message} disabled={isBusy} />
+                <FormSelectField label={t('security.tokens.form.jwt.signingAlgorithm')} options={SIGNING_OPTIONS} value={formValues.signing_algorithm} onValueChange={(v) => handleUpdate({ signing_algorithm: v as TokenConfigFormData['signing_algorithm'] })} error={errors.signing_algorithm?.message} disabled={isBusy} />
+                <FormInputField label={t('security.tokens.form.jwt.clockSkew')} description={t('security.tokens.form.jwt.clockSkewDescription')} type="number" value={formValues.clock_skew_leeway_seconds.toString()} onChange={(e) => handleUpdate({ clock_skew_leeway_seconds: parseInt(e.target.value) || 0 })} error={errors.clock_skew_leeway_seconds?.message} disabled={isBusy} />
               </div>
-              <FormSwitchSubContainer label="Require PKCE" description="Enforce S256 PKCE for all OAuth authorization code flows" checked={formValues.require_pkce} onCheckedChange={(v) => handleUpdate({ require_pkce: v })} disabled={isBusy} />
+              <FormSwitchSubContainer label={t('security.tokens.form.jwt.requirePkce')} description={t('security.tokens.form.jwt.requirePkceDescription')} checked={formValues.require_pkce} onCheckedChange={(v) => handleUpdate({ require_pkce: v })} disabled={isBusy} />
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">ID Token Claims</CardTitle>
-              <p className="text-sm text-muted-foreground">Extra claims injected into the ID token.</p>
+              <CardTitle className="text-base">{t('security.tokens.form.idClaims.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.tokens.form.idClaims.description')}</p>
             </CardHeader>
             <CardContent>
               {errors.additional_id_token_claims?.message && (
@@ -193,8 +189,8 @@ export default function TokenConfigPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Access Token Claims</CardTitle>
-              <p className="text-sm text-muted-foreground">Extra claims injected into the access token.</p>
+              <CardTitle className="text-base">{t('security.tokens.form.accessClaims.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.tokens.form.accessClaims.description')}</p>
             </CardHeader>
             <CardContent>
               {errors.additional_access_token_claims?.message && (
@@ -217,9 +213,9 @@ export default function TokenConfigPage() {
           <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
-            <FormSubmitButton isSubmitting={isBusy} submitText="Save Changes" />
+            <FormSubmitButton isSubmitting={isBusy} submitText={t('security.common.saveChanges')} />
           </div>
         </form>
 
@@ -227,10 +223,10 @@ export default function TokenConfigPage() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t('security.common.discard.title')}
+          description={t('security.common.discard.description')}
+          confirmText={t('security.common.discard.confirm')}
+          cancelText={t('security.common.discard.cancel')}
           variant="destructive"
         />
       </div>

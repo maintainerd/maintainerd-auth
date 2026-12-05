@@ -9,13 +9,20 @@ import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"
 import type { Client } from "@/services/api/clients/types"
 import { ListSkeleton } from "@/components/details"
+import { useTranslation } from "react-i18next"
+import i18n from "@/i18n"
 
-const CLIENT_TYPE_LABELS: Record<string, string> = {
-  traditional: "Traditional Web",
-  mobile: "Native Mobile",
-  spa: "Single Page App",
-  m2m: "Machine to Machine",
-}
+const CLIENT_TYPE_LABEL_KEYS = {
+  traditional: "identityProviders.clients.types.traditional",
+  mobile: "identityProviders.clients.types.mobile",
+  spa: "identityProviders.clients.types.spa",
+  m2m: "identityProviders.clients.types.m2m",
+} as const
+
+const clientTypeLabel = (clientType: string) =>
+  clientType in CLIENT_TYPE_LABEL_KEYS
+    ? i18n.t(CLIENT_TYPE_LABEL_KEYS[clientType as keyof typeof CLIENT_TYPE_LABEL_KEYS])
+    : clientType
 
 interface ConnectClientDialogProps {
   open: boolean
@@ -32,6 +39,7 @@ export function ConnectClientDialog({
   providerName,
   existingClientIds,
 }: ConnectClientDialogProps) {
+  const { t } = useTranslation()
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([])
   const { showSuccess, showError } = useToast()
@@ -63,7 +71,7 @@ export function ConnectClientDialog({
           client.display_name,
           client.name,
           client.domain ?? "",
-          CLIENT_TYPE_LABELS[client.client_type] ?? client.client_type,
+          clientTypeLabel(client.client_type),
         ].some((value) => value.toLowerCase().includes(q))
       })
   }, [clientsData?.rows, existingClientIds, searchQuery])
@@ -86,7 +94,7 @@ export function ConnectClientDialog({
   const describeClient = (client: Client) => {
     const parts = [
       client.name,
-      CLIENT_TYPE_LABELS[client.client_type] ?? client.client_type,
+      clientTypeLabel(client.client_type),
       client.domain ?? "",
     ].filter(Boolean)
 
@@ -95,7 +103,7 @@ export function ConnectClientDialog({
 
   const handleSubmit = async () => {
     if (selectedClientIds.length === 0) {
-      showError("Please select at least one client")
+      showError(t("identityProviders.connectClient.selectError"))
       return
     }
 
@@ -114,7 +122,7 @@ export function ConnectClientDialog({
         ),
       )
       showSuccess(
-        `${selectedClientIds.length} client${selectedClientIds.length !== 1 ? "s" : ""} connected to ${providerName}`,
+        t("identityProviders.connectClient.success", { count: selectedClientIds.length, provider: providerName }),
       )
       onOpenChange(false)
     } catch (error) {
@@ -126,19 +134,19 @@ export function ConnectClientDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Connect a client</DialogTitle>
+          <DialogTitle>{t("identityProviders.clients.connect")}</DialogTitle>
           <DialogDescription>
-            Select existing clients to connect to {providerName}. Already connected clients are not shown.
+            {t("identityProviders.connectClient.description", { provider: providerName })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label>Select Clients</Label>
+              <Label>{t("identityProviders.connectClient.selectLabel")}</Label>
               {availableClientIds.length > 0 && (
                 <Button type="button" variant="ghost" size="sm" onClick={toggleAll} className="h-7 text-xs">
-                  {selectedClientIds.length === availableClientIds.length ? "Deselect All" : "Select All"}
+                  {selectedClientIds.length === availableClientIds.length ? t("identityProviders.connectClient.deselectAll") : t("identityProviders.connectClient.selectAll")}
                 </Button>
               )}
             </div>
@@ -146,7 +154,7 @@ export function ConnectClientDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
               <Input
-                placeholder="Search clients…"
+                placeholder={t("identityProviders.connectClient.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="pl-8"
@@ -156,11 +164,11 @@ export function ConnectClientDialog({
 
           <div className="max-h-[400px] overflow-y-auto rounded-md border divide-y">
             {isLoading ? (
-              <ListSkeleton rows={3} label="Loading clients…" className="p-3" />
+              <ListSkeleton rows={3} label={t("identityProviders.connectClient.loading")} className="p-3" />
             ) : availableClients.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
                 <AppWindow className="size-5" />
-                {searchQuery ? "No clients found matching your search" : "All clients are already connected"}
+                {searchQuery ? t("identityProviders.connectClient.noResults") : t("identityProviders.connectClient.allConnected")}
               </div>
             ) : (
               availableClients.map((client) => (
@@ -178,18 +186,18 @@ export function ConnectClientDialog({
 
           {selectedClientIds.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              {selectedClientIds.length} client{selectedClientIds.length !== 1 ? "s" : ""} selected
+              {t("identityProviders.connectClient.selected", { count: selectedClientIds.length })}
             </p>
           )}
         </div>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
-          <Button onClick={handleSubmit} disabled={selectedClientIds.length === 0} loading={isSubmitting} loadingText="Connecting…">
+          <Button onClick={handleSubmit} disabled={selectedClientIds.length === 0} loading={isSubmitting} loadingText={t("identityProviders.connectClient.connecting")}>
             <Link2 className="mr-2 size-4" />
-            Connect
+            {t("identityProviders.connectClient.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

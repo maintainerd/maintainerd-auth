@@ -1,10 +1,13 @@
-import { safeFormat } from "@/lib/formatDate"
 import { Link2 } from "lucide-react"
+import { useTranslation } from "react-i18next"
+import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
 import { Badge } from "@/components/ui/badge"
 import type { ClientResponse, ClientUriType } from "@/services/api/clients/types"
 import { getClientTypeCapability } from "../../form/clientTypeConfig"
+
+const formatTimestamp = (value: string) => formatDateTime(value, "dateTimeSeconds")
 
 interface ClientUrisProps {
   client: ClientResponse
@@ -12,23 +15,16 @@ interface ClientUrisProps {
 
 // login_uri and origin_uri are legacy types the API no longer accepts; stored
 // rows are still listed so nothing disappears silently.
-const URI_LABELS: Record<ClientUriType, string> = {
-  "login_uri": "Login URI (unused)",
-  "redirect_uri": "Redirect URIs",
-  "origin_uri": "Allowed Origins (legacy)",
-  "logout_uri": "Allowed Logout URLs",
-  "cors_origin_uri": "Allowed Web Origins",
-}
-
-const URI_DESCRIPTIONS: Record<ClientUriType, string> = {
-  "login_uri": "Not used by the server. Safe to remove.",
-  "redirect_uri": "Where users return after authentication. Their origins are allowed for cross-origin calls automatically.",
-  "origin_uri": "Still honoured as extra web origins. Saving the client moves them to Allowed Web Origins.",
-  "logout_uri": "Where users can return after logout.",
-  "cors_origin_uri": "Extra browser origins allowed to call the API, in addition to the redirect URI origins.",
-}
+const URI_KEYS = {
+  "login_uri": "loginUri",
+  "redirect_uri": "redirectUri",
+  "origin_uri": "originUri",
+  "logout_uri": "logoutUri",
+  "cors_origin_uri": "corsOriginUri",
+} as const satisfies Record<ClientUriType, string>
 
 export function ClientUris({ client }: ClientUrisProps) {
+  const { t } = useTranslation()
   const uris = client.uris ?? []
   const capability = getClientTypeCapability(client.client_type)
   const orderedTypes: ClientUriType[] = [
@@ -43,8 +39,8 @@ export function ClientUris({ client }: ClientUrisProps) {
 
   return (
     <InformationCard
-      title="URIs & Origins"
-      description="Application redirects, logout targets, and extra web origins returned by the backend."
+      title={t("clients.uris.title")}
+      description={t("clients.uris.description")}
       icon={Link2}
     >
       {uris.length > 0 ? (
@@ -53,8 +49,8 @@ export function ClientUris({ client }: ClientUrisProps) {
             <section key={type} className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="text-sm font-semibold">{URI_LABELS[type] ?? type}</h4>
-                  <p className="text-sm text-muted-foreground">{URI_DESCRIPTIONS[type] ?? "Configured client URI."}</p>
+                  <h4 className="text-sm font-semibold">{URI_KEYS[type] ? t(`clients.uris.types.${URI_KEYS[type]}.label`) : type}</h4>
+                  <p className="text-sm text-muted-foreground">{URI_KEYS[type] ? t(`clients.uris.types.${URI_KEYS[type]}.description`) : t("clients.uris.fallbackDescription")}</p>
                 </div>
                 <Badge variant="outline" className="text-xs">
                   {uris.filter((uri) => uri.type === type).length}
@@ -74,16 +70,16 @@ export function ClientUris({ client }: ClientUrisProps) {
                     </div>
                     <div className="mt-3 grid gap-3 border-t pt-3 text-xs text-muted-foreground md:grid-cols-3">
                       <div>
-                        <span className="font-medium">URI UUID</span>
+                        <span className="font-medium">{t("clients.uris.uriUuid")}</span>
                         <p className="break-all font-mono">{uri.uri_id}</p>
                       </div>
                       <div>
-                        <span className="font-medium">Created</span>
-                        <p>{safeFormat(uri.created_at, "PPpp")}</p>
+                        <span className="font-medium">{t("clients.uris.created")}</span>
+                        <p>{formatTimestamp(uri.created_at)}</p>
                       </div>
                       <div>
-                        <span className="font-medium">Last Updated</span>
-                        <p>{safeFormat(uri.updated_at, "PPpp")}</p>
+                        <span className="font-medium">{t("clients.uris.lastUpdated")}</span>
+                        <p>{formatTimestamp(uri.updated_at)}</p>
                       </div>
                     </div>
                   </div>
@@ -95,8 +91,8 @@ export function ClientUris({ client }: ClientUrisProps) {
       ) : (
         <EmptyState
           icon={Link2}
-          title="No URIs or origins"
-          description="This client has no application URI records configured."
+          title={t("clients.uris.emptyTitle")}
+          description={t("clients.uris.emptyDescription")}
         />
       )}
     </InformationCard>

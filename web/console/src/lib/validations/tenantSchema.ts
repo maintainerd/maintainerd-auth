@@ -12,6 +12,7 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 /**
  * Names that would shadow a platform host and are rejected outright by the
@@ -46,18 +47,18 @@ const TENANT_SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
 export const createTenantSchema = yup.object({
   name: yup
     .string()
-    .required('Tenant name is required')
+    .required(lazyT('validation.tenant.nameRequired'))
     // Length(3, 63) server-side — min(2) let a 2-character name through the
     // form only to be rejected by the API.
-    .min(3, 'Tenant name must be at least 3 characters')
-    .max(63, 'Tenant name must not exceed 63 characters')
+    .min(3, lazyT('validation.tenant.nameMin', { min: 3 }))
+    .max(63, lazyT('validation.tenant.nameMax', { max: 63 }))
     .matches(
       TENANT_SLUG_PATTERN,
-      'Tenant name must start and end with a letter or number, and can only contain lowercase letters, numbers, and hyphens'
+      lazyT('validation.tenant.namePattern')
     )
     .notOneOf(
       RESERVED_TENANT_SLUGS as unknown as string[],
-      'This tenant name is reserved by the platform. Choose a different name.'
+      lazyT('validation.tenant.nameReserved')
     ),
   display_name: yup
     .string()
@@ -70,20 +71,20 @@ export const createTenantSchema = yup.object({
     // title — so an empty one leaves those surfaces blank and the tenant
     // unidentifiable. Requiring it costs one field and cannot reject anything a
     // user would actually want to submit.
-    .required('Display name is required')
+    .required(lazyT('validation.tenant.displayNameRequired'))
     // VARCHAR(255) (001_create_tenants_table.go:14) is the only real bound; the
     // former 100-character cap was a client invention.
-    .max(255, 'Display name must not exceed 255 characters'),
+    .max(255, lazyT('validation.tenant.displayNameMax', { max: 255 })),
   description: yup
     .string()
-    .required('Description is required')
+    .required(lazyT('validation.tenant.descriptionRequired'))
     // Length(8, 200) server-side — the client demanded 10 and allowed 500.
-    .min(8, 'Description must be at least 8 characters')
-    .max(200, 'Description must not exceed 200 characters'),
+    .min(8, lazyT('validation.tenant.descriptionMin', { min: 8 }))
+    .max(200, lazyT('validation.tenant.descriptionMax', { max: 200 })),
   status: yup
     .string()
-    .required('Status is required')
-    .oneOf(['active', 'inactive', 'pending', 'suspended'], 'Invalid status'),
+    .required(lazyT('validation.tenant.statusRequired'))
+    .oneOf(['active', 'inactive', 'pending', 'suspended'], lazyT('validation.tenant.statusInvalid')),
 })
 
 export type CreateTenantFormData = yup.InferType<typeof createTenantSchema>

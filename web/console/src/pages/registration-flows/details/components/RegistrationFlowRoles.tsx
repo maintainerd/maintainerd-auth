@@ -2,7 +2,8 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Shield, Plus, Trash2, Eye, Calendar } from "lucide-react"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"
@@ -18,6 +19,7 @@ interface RegistrationFlowRolesProps {
 
 export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRolesProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [isAddOpen, setIsAddOpen] = useState(false)
 
@@ -42,7 +44,7 @@ export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRo
   const removeRole = async (roleId: string) => {
     try {
       await removeRoleMutation.mutateAsync({ registrationFlowId, roleId })
-      showSuccess("Role removed successfully")
+      showSuccess(t("registrationFlows.roles.removed"))
     } catch (error) {
       showError(error)
     }
@@ -51,13 +53,13 @@ export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRo
   return (
     <>
       <InformationCard
-        title="Roles"
-        description="Roles automatically assigned to users who complete this registration flow"
+        title={t("registrationFlows.roles.title")}
+        description={t("registrationFlows.roles.description")}
         icon={Shield}
         action={
           <Button onClick={() => setIsAddOpen(true)} size="sm">
             <Plus className="h-4 w-4 mr-2" />
-            Assign Role
+            {t("registrationFlows.roles.assign")}
           </Button>
         }
       >
@@ -65,14 +67,14 @@ export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRo
           {isLoading && <ListSkeleton />}
 
           {isError && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load roles</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("registrationFlows.roles.loadError")}</p>
           )}
 
           {data && data.rows.length === 0 && (
             <EmptyState
               icon={Shield}
-              title="No roles assigned"
-              description="Users who complete this flow still receive the default registered role. Assign roles here to grant more on top of it."
+              title={t("registrationFlows.roles.emptyTitle")}
+              description={t("registrationFlows.roles.emptyDescription")}
             />
           )}
 
@@ -82,21 +84,21 @@ export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRo
                 const actions: RowActionItem[] = [
                   {
                     key: "view",
-                    label: "View Details",
+                    label: t("registrationFlows.actions.view"),
                     icon: Eye,
                     onSelect: () => navigate(`/roles/${role.role_id}`),
                   },
                   {
                     key: "remove",
-                    label: "Remove Role",
+                    label: t("registrationFlows.roles.remove"),
                     icon: Trash2,
                     destructive: true,
                     separatorBefore: true,
                     onSelect: () => removeRole(role.role_id),
                     confirm: {
-                      title: "Remove Role",
-                      description: `This will remove the role "${role.name}" from this registration flow. The role itself is not deleted.`,
-                      confirmText: "Remove",
+                      title: t("registrationFlows.roles.remove"),
+                      description: t("registrationFlows.roles.removeDescription", { name: role.name }),
+                      confirmText: t("common.actions.remove"),
                     },
                   },
                 ]
@@ -130,16 +132,16 @@ export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRo
                           <p className="text-sm font-medium">{role.name}</p>
                           {role.status && <StatusBadge status={role.status} />}
                           {role.is_system && (
-                            <Badge variant="secondary" className="text-xs">System</Badge>
+                            <Badge variant="secondary" className="text-xs">{t("common.labels.system")}</Badge>
                           )}
                           {role.is_default && (
-                            <Badge variant="outline" className="text-xs">Default</Badge>
+                            <Badge variant="outline" className="text-xs">{t("common.labels.default")}</Badge>
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground">{role.description}</p>
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Calendar className="h-3 w-3" />
-                          Added {safeFormat(role.created_at, "PPP")}
+                          {t("registrationFlows.roles.added", { date: formatDateTime(role.created_at, "dateLong") })}
                         </div>
                       </div>
                     </div>

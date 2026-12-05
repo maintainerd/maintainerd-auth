@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { FormUrlField } from "@/components/inputs"
@@ -37,6 +38,7 @@ export function UriListField({
   onChange,
   disabled,
 }: UriListFieldProps) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-2">
       <Label>{label}</Label>
@@ -44,7 +46,7 @@ export function UriListField({
       {items.map((item, index) => (
         <div key={index} className="flex gap-2">
           <FormUrlField
-            label={`${label} ${index + 1}`}
+            label={t("clients.form.uriItemLabel", { label, index: index + 1 })}
             labelClassName="sr-only"
             containerClassName="flex-1"
             value={item.uri}

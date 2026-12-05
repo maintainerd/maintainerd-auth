@@ -1,5 +1,6 @@
 import { ShieldAlert } from "lucide-react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
@@ -9,17 +10,18 @@ import { StatusMessage } from "@/components/feedback/StatusMessage"
  */
 export function ForbiddenState() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   return (
     <StatusMessage
       alert
       variant="shell"
       icon={ShieldAlert}
       tone="warning"
-      title="You don't have access"
-      description="Your role does not allow this page. Ask an administrator if you need it."
+      title={t("components.forbiddenState.title")}
+      description={t("components.forbiddenState.description")}
     >
       <Button variant="outline" onClick={() => navigate("/dashboard")}>
-        Back to dashboard
+        {t("components.forbiddenState.backToDashboard")}
       </Button>
     </StatusMessage>
   )

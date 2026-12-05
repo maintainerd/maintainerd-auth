@@ -5,6 +5,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 )
 
 // The bootstrap creates are replay-guarded like every other provisioning RPC.
@@ -47,7 +48,7 @@ func (h *SetupGRPCHandler) createTenant(ctx context.Context, req *authv1.CreateT
 	dto := CreateTenantRequestDTO{
 		Name:        req.GetName(),
 		DisplayName: req.GetDisplayName(),
-		Description: optionalString(req.GetDescription()),
+		Description: grpcutil.OptionalString(req.GetDescription()),
 		Metadata:    tenantMetadataDTO(req.GetMetadata()),
 	}
 	if err := dto.Validate(); err != nil {
@@ -98,7 +99,7 @@ func (h *SetupGRPCHandler) RegisterControlService(ctx context.Context, req *auth
 	dto := RegisterControlServiceRequestDTO{
 		Name:           req.GetName(),
 		DisplayName:    req.GetDisplayName(),
-		Description:    optionalString(req.GetDescription()),
+		Description:    grpcutil.OptionalString(req.GetDescription()),
 		Version:        req.GetVersion(),
 		AllowedActions: req.GetAllowedActions(),
 		PolicyName:     req.GetPolicyName(),
@@ -129,26 +130,19 @@ func (h *SetupGRPCHandler) CompleteSetup(ctx context.Context, _ *authv1.Complete
 	return &authv1.CompleteSetupResponse{IsSetupComplete: resp.IsSetupComplete}, nil
 }
 
-func optionalString(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
 func tenantMetadataDTO(metadata *authv1.TenantMetadata) *TenantMetadataDTO {
 	if metadata == nil {
 		return nil
 	}
 	return &TenantMetadataDTO{
-		ApplicationLogoURL: optionalString(metadata.GetApplicationLogoUrl()),
-		FaviconURL:         optionalString(metadata.GetFaviconUrl()),
-		Language:           optionalString(metadata.GetLanguage()),
-		Timezone:           optionalString(metadata.GetTimezone()),
-		DateFormat:         optionalString(metadata.GetDateFormat()),
-		TimeFormat:         optionalString(metadata.GetTimeFormat()),
-		PrivacyPolicyURL:   optionalString(metadata.GetPrivacyPolicyUrl()),
-		TermOfServiceURL:   optionalString(metadata.GetTermOfServiceUrl()),
+		ApplicationLogoURL: grpcutil.OptionalString(metadata.GetApplicationLogoUrl()),
+		FaviconURL:         grpcutil.OptionalString(metadata.GetFaviconUrl()),
+		Language:           grpcutil.OptionalString(metadata.GetLanguage()),
+		Timezone:           grpcutil.OptionalString(metadata.GetTimezone()),
+		DateFormat:         grpcutil.OptionalString(metadata.GetDateFormat()),
+		TimeFormat:         grpcutil.OptionalString(metadata.GetTimeFormat()),
+		PrivacyPolicyURL:   grpcutil.OptionalString(metadata.GetPrivacyPolicyUrl()),
+		TermOfServiceURL:   grpcutil.OptionalString(metadata.GetTermOfServiceUrl()),
 	}
 }
 

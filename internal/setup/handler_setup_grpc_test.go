@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -197,7 +198,7 @@ func TestSetupGRPCHandler_CompleteSetup(t *testing.T) {
 }
 
 func TestSetupGRPCHandlerHelpers(t *testing.T) {
-	assert.Nil(t, optionalString(""))
+	assert.Nil(t, grpcutil.OptionalString(""))
 	assert.Nil(t, tenantMetadataDTO(nil))
 }
 

@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 )
 
@@ -25,20 +26,20 @@ func (h *APIGRPCHandler) ListAPIs(ctx context.Context, req *authv1.ListAPIsReque
 		return nil, err
 	}
 	dto := APIFilterDTO{
-		Name:                 iamOptionalString(req.GetName()),
-		DisplayName:          iamOptionalString(req.GetDisplayName()),
-		Identifier:           iamOptionalString(req.GetIdentifier()),
-		ServiceUUID:          iamOptionalString(req.GetServiceId()),
+		Name:                 grpcutil.OptionalString(req.GetName()),
+		DisplayName:          grpcutil.OptionalString(req.GetDisplayName()),
+		Identifier:           grpcutil.OptionalString(req.GetIdentifier()),
+		ServiceUUID:          grpcutil.OptionalString(req.GetServiceId()),
 		Status:               req.GetStatus(),
 		IsSystem:             req.IsSystem,
-		PaginationRequestDTO: iamPaginationDTO(req.GetPagination()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
 	var serviceID *int64
 	if dto.ServiceUUID != nil {
-		serviceUUID, err := iamParseUUID(*dto.ServiceUUID, "Service UUID")
+		serviceUUID, err := grpcutil.ParseUUID(*dto.ServiceUUID, "Service UUID")
 		if err != nil {
 			return nil, err
 		}
@@ -68,7 +69,7 @@ func (h *APIGRPCHandler) ListAPIs(ctx context.Context, req *authv1.ListAPIsReque
 	for i := range result.Data {
 		rows[i] = apiProto(&result.Data[i])
 	}
-	return &authv1.ListAPIsResponse{Apis: rows, Page: iamPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListAPIsResponse{Apis: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *APIGRPCHandler) GetAPI(ctx context.Context, req *authv1.GetAPIRequest) (*authv1.GetAPIResponse, error) {
@@ -146,7 +147,7 @@ func (h *APIGRPCHandler) DeleteAPI(ctx context.Context, req *authv1.DeleteAPIReq
 }
 
 func (h *APIGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*tenant.TenantServiceDataResult, error) {
-	parsed, err := iamParseUUID(tenantUUID, "Tenant UUID")
+	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +169,7 @@ func (h *APIGRPCHandler) resolveTenantAndUUID(ctx context.Context, tenantUUID st
 	if err != nil {
 		return nil, uuid.Nil, err
 	}
-	parsed, err := iamParseUUID(value, label)
+	parsed, err := grpcutil.ParseUUID(value, label)
 	if err != nil {
 		return nil, uuid.Nil, err
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -27,11 +28,11 @@ func (h *UserProfileGRPCHandler) ListUserProfiles(ctx context.Context, req *auth
 	if err != nil {
 		return nil, err
 	}
-	dto := grpcPagination(req.GetPagination())
+	dto := grpcutil.Pagination(req.GetPagination())
 	filter := ProfileFilterDTO{
-		FirstName:            optionalStr(req.GetFirstName()),
-		LastName:             optionalStr(req.GetLastName()),
-		Email:                optionalStr(req.GetEmail()),
+		FirstName:            grpcutil.OptionalString(req.GetFirstName()),
+		LastName:             grpcutil.OptionalString(req.GetLastName()),
+		Email:                grpcutil.OptionalString(req.GetEmail()),
 		PaginationRequestDTO: dto,
 	}
 	if err := filter.Validate(); err != nil {
@@ -45,7 +46,7 @@ func (h *UserProfileGRPCHandler) ListUserProfiles(ctx context.Context, req *auth
 	for i := range result.Data {
 		rows[i] = toUserProfileProto(&result.Data[i])
 	}
-	return &authv1.ListUserProfilesResponse{Profiles: rows, Page: grpcPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListUserProfilesResponse{Profiles: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *UserProfileGRPCHandler) GetUserProfile(ctx context.Context, req *authv1.GetUserProfileRequest) (*authv1.GetUserProfileResponse, error) {
@@ -128,7 +129,7 @@ func (h *UserProfileGRPCHandler) profileRequestIDs(ctx context.Context, tenantUU
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
-	parsedProfileUUID, err := grpcUUID(profileUUID, "Profile UUID")
+	parsedProfileUUID, err := grpcutil.ParseUUID(profileUUID, "Profile UUID")
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
@@ -145,7 +146,7 @@ func (h *UserProfileGRPCHandler) tenantUserUUID(ctx context.Context, tenantUUID 
 	if err != nil {
 		return uuid.Nil, err
 	}
-	parsed, err := grpcUUID(userUUID, "User UUID")
+	parsed, err := grpcutil.ParseUUID(userUUID, "User UUID")
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -156,7 +157,7 @@ func (h *UserProfileGRPCHandler) tenantUserUUID(ctx context.Context, tenantUUID 
 }
 
 func (h *UserProfileGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {
-	parsed, err := grpcUUID(tenantUUID, "Tenant UUID")
+	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -170,15 +171,15 @@ func (h *UserProfileGRPCHandler) resolveTenant(ctx context.Context, tenantUUID s
 func profileRequestDTOFromCreate(req *authv1.CreateUserProfileRequest) ProfileRequestDTO {
 	return ProfileRequestDTO{
 		FirstName:   req.GetFirstName(),
-		MiddleName:  optionalStr(req.GetMiddleName()),
-		LastName:    optionalStr(req.GetLastName()),
-		DisplayName: optionalStr(req.GetDisplayName()),
-		Birthdate:   optionalStr(req.GetBirthdate()),
-		Gender:      optionalStr(req.GetGender()),
-		Email:       optionalStr(req.GetEmail()),
-		Timezone:    optionalStr(req.GetTimezone()),
-		Language:    optionalStr(req.GetLanguage()),
-		ProfileURL:  optionalStr(req.GetProfileUrl()),
+		MiddleName:  grpcutil.OptionalString(req.GetMiddleName()),
+		LastName:    grpcutil.OptionalString(req.GetLastName()),
+		DisplayName: grpcutil.OptionalString(req.GetDisplayName()),
+		Birthdate:   grpcutil.OptionalString(req.GetBirthdate()),
+		Gender:      grpcutil.OptionalString(req.GetGender()),
+		Email:       grpcutil.OptionalString(req.GetEmail()),
+		Timezone:    grpcutil.OptionalString(req.GetTimezone()),
+		Language:    grpcutil.OptionalString(req.GetLanguage()),
+		ProfileURL:  grpcutil.OptionalString(req.GetProfileUrl()),
 		Metadata:    profileStructToMap(req.GetMetadata()),
 	}
 }
@@ -186,15 +187,15 @@ func profileRequestDTOFromCreate(req *authv1.CreateUserProfileRequest) ProfileRe
 func profileRequestDTOFromUpdate(req *authv1.UpdateUserProfileRequest) ProfileRequestDTO {
 	return ProfileRequestDTO{
 		FirstName:   req.GetFirstName(),
-		MiddleName:  optionalStr(req.GetMiddleName()),
-		LastName:    optionalStr(req.GetLastName()),
-		DisplayName: optionalStr(req.GetDisplayName()),
-		Birthdate:   optionalStr(req.GetBirthdate()),
-		Gender:      optionalStr(req.GetGender()),
-		Email:       optionalStr(req.GetEmail()),
-		Timezone:    optionalStr(req.GetTimezone()),
-		Language:    optionalStr(req.GetLanguage()),
-		ProfileURL:  optionalStr(req.GetProfileUrl()),
+		MiddleName:  grpcutil.OptionalString(req.GetMiddleName()),
+		LastName:    grpcutil.OptionalString(req.GetLastName()),
+		DisplayName: grpcutil.OptionalString(req.GetDisplayName()),
+		Birthdate:   grpcutil.OptionalString(req.GetBirthdate()),
+		Gender:      grpcutil.OptionalString(req.GetGender()),
+		Email:       grpcutil.OptionalString(req.GetEmail()),
+		Timezone:    grpcutil.OptionalString(req.GetTimezone()),
+		Language:    grpcutil.OptionalString(req.GetLanguage()),
+		ProfileURL:  grpcutil.OptionalString(req.GetProfileUrl()),
 		Metadata:    profileStructToMap(req.GetMetadata()),
 	}
 }

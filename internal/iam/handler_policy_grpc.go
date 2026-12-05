@@ -2,6 +2,7 @@ package iam
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 
 	"github.com/google/uuid"
@@ -26,20 +27,20 @@ func (h *PolicyGRPCHandler) ListPolicies(ctx context.Context, req *authv1.ListPo
 	}
 	var serviceID *uuid.UUID
 	if req.GetServiceId() != "" {
-		parsed, err := iamParseUUID(req.GetServiceId(), "Service UUID")
+		parsed, err := grpcutil.ParseUUID(req.GetServiceId(), "Service UUID")
 		if err != nil {
 			return nil, err
 		}
 		serviceID = &parsed
 	}
 	dto := PolicyFilterDTO{
-		Name:                 iamOptionalString(req.GetName()),
-		Description:          iamOptionalString(req.GetDescription()),
-		Version:              iamOptionalString(req.GetVersion()),
+		Name:                 grpcutil.OptionalString(req.GetName()),
+		Description:          grpcutil.OptionalString(req.GetDescription()),
+		Version:              grpcutil.OptionalString(req.GetVersion()),
 		Status:               req.GetStatus(),
 		IsSystem:             req.IsSystem,
 		ServiceID:            serviceID,
-		PaginationRequestDTO: iamPaginationDTO(req.GetPagination()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -64,7 +65,7 @@ func (h *PolicyGRPCHandler) ListPolicies(ctx context.Context, req *authv1.ListPo
 	for i := range result.Data {
 		rows[i] = policyProto(&result.Data[i])
 	}
-	return &authv1.ListPoliciesResponse{Policies: rows, Page: iamPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListPoliciesResponse{Policies: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *PolicyGRPCHandler) GetPolicy(ctx context.Context, req *authv1.GetPolicyRequest) (*authv1.GetPolicyResponse, error) {
@@ -85,10 +86,10 @@ func (h *PolicyGRPCHandler) ListPolicyServices(ctx context.Context, req *authv1.
 		return nil, err
 	}
 	dto := PolicyServicesFilterDTO{
-		Name:                 iamOptionalString(req.GetName()),
-		DisplayName:          iamOptionalString(req.GetDisplayName()),
-		Description:          iamOptionalString(req.GetDescription()),
-		PaginationRequestDTO: iamPaginationDTO(req.GetPagination()),
+		Name:                 grpcutil.OptionalString(req.GetName()),
+		DisplayName:          grpcutil.OptionalString(req.GetDisplayName()),
+		Description:          grpcutil.OptionalString(req.GetDescription()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -109,7 +110,7 @@ func (h *PolicyGRPCHandler) ListPolicyServices(ctx context.Context, req *authv1.
 	for i := range result.Data {
 		rows[i] = policyServiceProto(&result.Data[i])
 	}
-	return &authv1.ListPolicyServicesResponse{Services: rows, Page: iamPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListPolicyServicesResponse{Services: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *PolicyGRPCHandler) CreatePolicy(ctx context.Context, req *authv1.CreatePolicyRequest) (*authv1.CreatePolicyResponse, error) {
@@ -123,7 +124,7 @@ func (h *PolicyGRPCHandler) CreatePolicy(ctx context.Context, req *authv1.Create
 	if err != nil {
 		return nil, err
 	}
-	dto := PolicyCreateRequestDTO{Name: req.GetName(), Description: iamOptionalString(req.GetDescription()), Document: document, Version: req.GetVersion(), Status: req.GetStatus()}
+	dto := PolicyCreateRequestDTO{Name: req.GetName(), Description: grpcutil.OptionalString(req.GetDescription()), Document: document, Version: req.GetVersion(), Status: req.GetStatus()}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
@@ -143,7 +144,7 @@ func (h *PolicyGRPCHandler) UpdatePolicy(ctx context.Context, req *authv1.Update
 	if err != nil {
 		return nil, err
 	}
-	dto := PolicyUpdateRequestDTO{Name: req.GetName(), Description: iamOptionalString(req.GetDescription()), Document: document, Version: req.GetVersion(), Status: req.GetStatus()}
+	dto := PolicyUpdateRequestDTO{Name: req.GetName(), Description: grpcutil.OptionalString(req.GetDescription()), Document: document, Version: req.GetVersion(), Status: req.GetStatus()}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}

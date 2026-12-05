@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"google.golang.org/grpc/codes"
@@ -36,15 +37,15 @@ func (h *ClientGRPCHandler) ListClients(ctx context.Context, req *authv1.ListCli
 		return nil, err
 	}
 	dto := ClientFilterDTO{
-		Name:                 optionalStr(req.GetName()),
-		DisplayName:          optionalStr(req.GetDisplayName()),
+		Name:                 grpcutil.OptionalString(req.GetName()),
+		DisplayName:          grpcutil.OptionalString(req.GetDisplayName()),
 		ClientType:           req.GetClientType(),
-		IdentityProviderUUID: optionalStr(req.GetIdentityProviderId()),
+		IdentityProviderUUID: grpcutil.OptionalString(req.GetIdentityProviderId()),
 		Status:               req.GetStatus(),
 		IsDefault:            req.IsDefault,
 		IsSystem:             req.IsSystem,
-		RegisteredVia:        optionalStr(req.GetRegisteredVia()),
-		PaginationRequestDTO: grpcPagination(req.GetPagination()),
+		RegisteredVia:        grpcutil.OptionalString(req.GetRegisteredVia()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -71,7 +72,7 @@ func (h *ClientGRPCHandler) ListClients(ctx context.Context, req *authv1.ListCli
 	for i := range result.Data {
 		rows[i] = toClientProto(&result.Data[i])
 	}
-	return &authv1.ListClientsResponse{Clients: rows, Page: grpcPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListClientsResponse{Clients: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *ClientGRPCHandler) GetClient(ctx context.Context, req *authv1.GetClientRequest) (*authv1.GetClientResponse, error) {
@@ -79,7 +80,7 @@ func (h *ClientGRPCHandler) GetClient(ctx context.Context, req *authv1.GetClient
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +108,7 @@ func (h *ClientGRPCHandler) RotateClientSecret(ctx context.Context, req *authv1.
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +128,7 @@ func (h *ClientGRPCHandler) GetClientConfig(ctx context.Context, req *authv1.Get
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +212,7 @@ func (h *ClientGRPCHandler) UpdateClient(ctx context.Context, req *authv1.Update
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +262,7 @@ func (h *ClientGRPCHandler) SetClientStatus(ctx context.Context, req *authv1.Set
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +286,7 @@ func (h *ClientGRPCHandler) DeleteClient(ctx context.Context, req *authv1.Delete
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +306,7 @@ func (h *ClientGRPCHandler) ListClientURIs(ctx context.Context, req *authv1.List
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -331,7 +332,7 @@ func (h *ClientGRPCHandler) CreateClientURI(ctx context.Context, req *authv1.Cre
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -354,11 +355,11 @@ func (h *ClientGRPCHandler) UpdateClientURI(ctx context.Context, req *authv1.Upd
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
-	uriUUID, err := parseUUID(req.GetClientUriId(), "Client URI UUID")
+	uriUUID, err := grpcutil.ParseUUID(req.GetClientUriId(), "Client URI UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -385,11 +386,11 @@ func (h *ClientGRPCHandler) DeleteClientURI(ctx context.Context, req *authv1.Del
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
-	uriUUID, err := parseUUID(req.GetClientUriId(), "Client URI UUID")
+	uriUUID, err := grpcutil.ParseUUID(req.GetClientUriId(), "Client URI UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -409,7 +410,7 @@ func (h *ClientGRPCHandler) ListClientAPIs(ctx context.Context, req *authv1.List
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -447,13 +448,13 @@ func (h *ClientGRPCHandler) AddClientAPIs(ctx context.Context, req *authv1.AddCl
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
 	apiUUIDs := make([]uuid.UUID, len(req.GetApiIds()))
 	for i, a := range req.GetApiIds() {
-		parsed, err := parseUUID(a, "API UUID")
+		parsed, err := grpcutil.ParseUUID(a, "API UUID")
 		if err != nil {
 			return nil, err
 		}
@@ -474,11 +475,11 @@ func (h *ClientGRPCHandler) RemoveClientAPI(ctx context.Context, req *authv1.Rem
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
-	apiUUID, err := parseUUID(req.GetApiId(), "API UUID")
+	apiUUID, err := grpcutil.ParseUUID(req.GetApiId(), "API UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -497,11 +498,11 @@ func (h *ClientGRPCHandler) ListClientAPIPermissions(ctx context.Context, req *a
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
-	apiUUID, err := parseUUID(req.GetApiId(), "API UUID")
+	apiUUID, err := grpcutil.ParseUUID(req.GetApiId(), "API UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -521,17 +522,17 @@ func (h *ClientGRPCHandler) AddClientAPIPermissions(ctx context.Context, req *au
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
-	apiUUID, err := parseUUID(req.GetApiId(), "API UUID")
+	apiUUID, err := grpcutil.ParseUUID(req.GetApiId(), "API UUID")
 	if err != nil {
 		return nil, err
 	}
 	permUUIDs := make([]uuid.UUID, len(req.GetPermissionIds()))
 	for i, p := range req.GetPermissionIds() {
-		parsed, err := parseUUID(p, "Permission UUID")
+		parsed, err := grpcutil.ParseUUID(p, "Permission UUID")
 		if err != nil {
 			return nil, err
 		}
@@ -552,15 +553,15 @@ func (h *ClientGRPCHandler) RemoveClientAPIPermission(ctx context.Context, req *
 	if err != nil {
 		return nil, err
 	}
-	clientUUID, err := parseUUID(req.GetClientId(), "Client UUID")
+	clientUUID, err := grpcutil.ParseUUID(req.GetClientId(), "Client UUID")
 	if err != nil {
 		return nil, err
 	}
-	apiUUID, err := parseUUID(req.GetApiId(), "API UUID")
+	apiUUID, err := grpcutil.ParseUUID(req.GetApiId(), "API UUID")
 	if err != nil {
 		return nil, err
 	}
-	permUUID, err := parseUUID(req.GetPermissionId(), "Permission UUID")
+	permUUID, err := grpcutil.ParseUUID(req.GetPermissionId(), "Permission UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -584,7 +585,7 @@ func (h *ClientGRPCHandler) RemoveClientAPIPermission(ctx context.Context, req *
 // mutate, delete, or rotate the secret of that tenant's OAuth clients. Mirrors
 // iam/grpc_helpers.go resolveIAMTenant.
 func (h *ClientGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {
-	parsed, err := parseUUID(tenantUUID, "Tenant UUID")
+	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -669,43 +670,6 @@ func (h *ClientGRPCHandler) clientMutationActor(ctx context.Context, targetTenan
 			"a service principal may only manage clients in its own tenant")
 	}
 	return ServiceActor(principal.ServiceName), nil
-}
-
-func parseUUID(value string, label string) (uuid.UUID, error) {
-	if value == "" {
-		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation(label + " is required"))
-	}
-	parsed, err := uuid.Parse(value)
-	if err != nil {
-		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation("Invalid " + label))
-	}
-	return parsed, nil
-}
-
-func optionalStr(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
-func grpcPagination(req *authv1.Pagination) PaginationRequestDTO {
-	if req == nil {
-		return PaginationRequestDTO{Page: 1, Limit: 10}
-	}
-	page := int(req.GetPage())
-	limit := int(req.GetLimit())
-	if page == 0 {
-		page = 1
-	}
-	if limit == 0 {
-		limit = 10
-	}
-	return PaginationRequestDTO{Page: page, Limit: limit, SortBy: req.GetSortBy(), SortOrder: req.GetSortOrder()}
-}
-
-func grpcPageProto(total int64, page int, limit int, totalPages int) *authv1.PageMetadata {
-	return &authv1.PageMetadata{Total: total, Page: int32(page), Limit: int32(limit), TotalPages: int32(totalPages)}
 }
 
 func structProtoToMap(s *structpb.Struct) map[string]any {

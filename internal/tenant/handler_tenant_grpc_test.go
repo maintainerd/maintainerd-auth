@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -583,16 +584,16 @@ func TestTenantGRPCHandler_MemberRPCErrors(t *testing.T) {
 
 func TestTenantGRPCHandlerHelpers(t *testing.T) {
 	id := uuid.New()
-	parsed, err := parseGRPCUUID(id.String(), "Thing UUID")
+	parsed, err := grpcutil.ParseUUID(id.String(), "Thing UUID")
 	require.NoError(t, err)
 	assert.Equal(t, id, parsed)
-	_, err = parseGRPCUUID("", "Thing UUID")
+	_, err = grpcutil.ParseUUID("", "Thing UUID")
 	assert.Equal(t, codes.InvalidArgument, status.Code(err))
-	_, err = parseGRPCUUID("bad", "Thing UUID")
+	_, err = grpcutil.ParseUUID("bad", "Thing UUID")
 	assert.Equal(t, codes.InvalidArgument, status.Code(err))
 
-	assert.Equal(t, 1, paginationDTO(nil).Page)
-	assert.Equal(t, paginationDTO(&authv1.Pagination{}).Limit, paginationDTO(nil).Limit)
+	assert.Equal(t, 1, grpcutil.Pagination(nil).Page)
+	assert.Equal(t, grpcutil.Pagination(&authv1.Pagination{}).Limit, grpcutil.Pagination(nil).Limit)
 	assert.Nil(t, tenantProto(nil))
 	assert.Nil(t, tenantMemberProto(nil))
 	assert.Nil(t, tenantMemberUserProto(nil))
@@ -603,6 +604,6 @@ func TestTenantGRPCHandlerHelpers(t *testing.T) {
 	value := true
 	assert.Same(t, &value, optionalBool(&value))
 	assert.Nil(t, optionalBool(nil))
-	assert.Nil(t, optionalString(""))
-	require.NotNil(t, optionalString("x"))
+	assert.Nil(t, grpcutil.OptionalString(""))
+	require.NotNil(t, grpcutil.OptionalString("x"))
 }

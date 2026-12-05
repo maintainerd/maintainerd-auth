@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"google.golang.org/grpc/codes"
@@ -557,7 +558,7 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 	})
 
 	t.Run("grpcPagination nil", func(t *testing.T) {
-		dto := grpcPagination(nil)
+		dto := grpcutil.Pagination(nil)
 		if dto.Page != 1 || dto.Limit != pagination.DefaultPageSize {
 			t.Errorf("expected defaults, got %+v", dto)
 		}
@@ -608,21 +609,21 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 	})
 
 	t.Run("optionalStr non-empty", func(t *testing.T) {
-		v := optionalStr("hello")
+		v := grpcutil.OptionalString("hello")
 		if v == nil || *v != "hello" {
 			t.Error("expected non-nil")
 		}
 	})
 
 	t.Run("optionalEmail non-empty", func(t *testing.T) {
-		v := optionalEmail("test@example.com")
+		v := grpcutil.OptionalString("test@example.com")
 		if v == nil || *v != "test@example.com" {
 			t.Error("expected non-nil")
 		}
 	})
 
 	t.Run("optionalPhone non-empty", func(t *testing.T) {
-		v := optionalPhone("+123")
+		v := grpcutil.OptionalString("+123")
 		if v == nil || *v != "+123" {
 			t.Error("expected non-nil")
 		}
@@ -839,14 +840,14 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 	})
 
 	t.Run("grpcPagination zero", func(t *testing.T) {
-		dto := grpcPagination(&authv1.Pagination{Page: 0, Limit: 0})
+		dto := grpcutil.Pagination(&authv1.Pagination{Page: 0, Limit: 0})
 		if dto.Page != 1 || dto.Limit != pagination.DefaultPageSize {
 			t.Errorf("expected defaults, got %+v", dto)
 		}
 	})
 
 	t.Run("grpcUUID empty", func(t *testing.T) {
-		_, err := grpcUUID("", "test")
+		_, err := grpcutil.ParseUUID("", "test")
 		if code := status.Code(err); code != codes.InvalidArgument {
 			t.Errorf("expected InvalidArgument, got %v", code)
 		}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 )
 
 type PermissionGRPCHandler struct {
@@ -23,14 +24,14 @@ func (h *PermissionGRPCHandler) ListPermissions(ctx context.Context, req *authv1
 		return nil, err
 	}
 	dto := PermissionFilterDTO{
-		Name:                 iamOptionalString(req.GetName()),
-		Description:          iamOptionalString(req.GetDescription()),
-		APIUUID:              iamOptionalString(req.GetApiId()),
-		RoleUUID:             iamOptionalString(req.GetRoleId()),
-		ClientUUID:           iamOptionalString(req.GetClientId()),
-		Status:               iamOptionalString(req.GetStatus()),
+		Name:                 grpcutil.OptionalString(req.GetName()),
+		Description:          grpcutil.OptionalString(req.GetDescription()),
+		APIUUID:              grpcutil.OptionalString(req.GetApiId()),
+		RoleUUID:             grpcutil.OptionalString(req.GetRoleId()),
+		ClientUUID:           grpcutil.OptionalString(req.GetClientId()),
+		Status:               grpcutil.OptionalString(req.GetStatus()),
 		IsSystem:             req.IsSystem,
-		PaginationRequestDTO: iamPaginationDTO(req.GetPagination()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -56,7 +57,7 @@ func (h *PermissionGRPCHandler) ListPermissions(ctx context.Context, req *authv1
 	for i := range result.Data {
 		rows[i] = permissionProto(&result.Data[i])
 	}
-	return &authv1.ListPermissionsResponse{Permissions: rows, Page: iamPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListPermissionsResponse{Permissions: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *PermissionGRPCHandler) GetPermission(ctx context.Context, req *authv1.GetPermissionRequest) (*authv1.GetPermissionResponse, error) {

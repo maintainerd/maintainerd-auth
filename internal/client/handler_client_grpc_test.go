@@ -12,7 +12,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -204,6 +206,25 @@ func TestClientGRPCHandler_RPCS(t *testing.T) {
 	}
 	clientWithURI := clientResult
 	clientWithURI.ClientURIs = &[]ClientURIServiceDataResult{uriResult}
+
+	// ARC-006: an omitted page size defaults like REST and every other gRPC
+	// list (pagination.DefaultPageSize); this service alone used to use 10.
+	t.Run("list without pagination uses the REST default page size", func(t *testing.T) {
+		var got ClientServiceGetFilter
+		svc := &testClientService{
+			getFn: func(ctx context.Context, filter ClientServiceGetFilter) (*ClientServiceGetResult, error) {
+				got = filter
+				return &ClientServiceGetResult{}, nil
+			},
+		}
+		_, err := NewClientGRPCHandler(resolver, svc).ListClients(ctx, &authv1.ListClientsRequest{TenantId: tenantUUID.String()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Page != 1 || got.Limit != pagination.DefaultPageSize {
+			t.Fatalf("expected page 1 limit %d, got page %d limit %d", pagination.DefaultPageSize, got.Page, got.Limit)
+		}
+	})
 
 	t.Run("list success", func(t *testing.T) {
 		svc := &testClientService{
@@ -1077,31 +1098,14 @@ func TestClientHelpersFull(t *testing.T) {
 	id := uuid.New()
 
 	t.Run("parseUUID empty string", func(t *testing.T) {
-		_, err := parseUUID("", "Test")
+		_, err := grpcutil.ParseUUID("", "Test")
 		assertGRPCErrCode(t, err, codes.InvalidArgument)
 	})
 
 	t.Run("optionalStr non-empty", func(t *testing.T) {
-		result := optionalStr("hello")
+		result := grpcutil.OptionalString("hello")
 		if result == nil || *result != "hello" {
 			t.Error("expected pointer to 'hello'")
-		}
-	})
-
-	t.Run("grpcPagination zero page and limit", func(t *testing.T) {
-		dto := grpcPagination(&authv1.Pagination{Page: 0, Limit: 0})
-		if dto.Page != 1 {
-			t.Errorf("expected page 1, got %d", dto.Page)
-		}
-		if dto.Limit != 10 {
-			t.Errorf("expected limit 10, got %d", dto.Limit)
-		}
-	})
-
-	t.Run("grpcPagination nil request", func(t *testing.T) {
-		dto := grpcPagination(nil)
-		if dto.Page != 1 || dto.Limit != 10 {
-			t.Error("expected defaults")
 		}
 	})
 

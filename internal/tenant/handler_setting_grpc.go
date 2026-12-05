@@ -5,6 +5,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -32,7 +33,7 @@ func NewTenantSettingGRPCHandler(tenantService TenantService, tenantMemberServic
 // resolveAndAuthorize parses the target tenant UUID, enforces the tenant-
 // management boundary, and returns the tenant's internal ID.
 func (h *TenantSettingGRPCHandler) resolveAndAuthorize(ctx context.Context, tenantUUIDStr string) (int64, error) {
-	tenantUUID, err := parseGRPCUUID(tenantUUIDStr, "Tenant UUID")
+	tenantUUID, err := grpcutil.ParseUUID(tenantUUIDStr, "Tenant UUID")
 	if err != nil {
 		return 0, err
 	}

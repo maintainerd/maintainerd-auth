@@ -28,6 +28,12 @@ func TestToGRPCError(t *testing.T) {
 		{"too many requests", NewTooManyRequests("slow down"), codes.ResourceExhausted, "slow down"},
 		{"internal", NewInternal("database failed", errors.New("boom")), codes.Internal, "internal server error"},
 		{"unknown", errors.New("boom"), codes.Internal, "internal server error"},
+		// ARC-006: an OAuth protocol error keeps its HTTP class over gRPC; a
+		// server_error's description never leaves.
+		{"oauth invalid_client", NewOAuthInvalidClient("client authentication failed"), codes.Unauthenticated, "invalid_client: client authentication failed"},
+		{"oauth invalid_request", NewOAuthInvalidRequest("token is required"), codes.InvalidArgument, "invalid_request: token is required"},
+		{"oauth access_denied", NewOAuthAccessDenied("no"), codes.PermissionDenied, "access_denied: no"},
+		{"oauth server_error", NewOAuthServerError("db down"), codes.Internal, "internal server error"},
 	}
 
 	for _, tc := range cases {

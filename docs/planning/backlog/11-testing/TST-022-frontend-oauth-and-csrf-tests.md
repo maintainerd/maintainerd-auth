@@ -66,7 +66,7 @@ Not started: frontend tests need `npm` (vitest, msw, WebCrypto), which this envi
 Not advanced: every case is in `maintainerd-auth-console` / `maintainerd-auth-identity` and needs `npm` (vitest, msw, WebCrypto) and, for case 13, Playwright — none available here. The server-side contracts those tests rely on are pinned in this repo: CSRF double-submit (`TestHostedLogin_CookiesCSRFAndLogout`), cookie attributes and the cross-site stance (`TestCrossSiteSPA_CookieStance`), redirect handling (`TestCrossSiteSPA_RedirectURIVariantsNeverRedirect`).
 
 ## Fix 2026-12-05
-- The four identity tests from `wip/tst-022-identity-tests` are merged and run (that branch is deleted):
+- The four identity tests from `wip/tst-022-identity-tests` are merged and run (delete that branch once this lands):
   - `utils/oauthFlow.security.test.ts` (cases 1–3): the flow is returned once for its state, a wrong state returns null and clears it, missing or malformed storage is null and cleared, and `pkceChallenge` with Node's real WebCrypto matches the RFC 7636 Appendix B vector. The WIP verifier had a typo and could never have passed; it is the RFC's now.
   - `pages/oauth/callback/OAuthCallbackPage.test.tsx` (cases 4, 5): `error=access_denied|login_required` never calls `/token` and never renders the provider's `error_description`; a forged state and a replayed callback URL never reach `/token`.
   - `pages/oauth/consent/OAuthConsentPage.decision.test.tsx` (case 8): only the challenge's scopes, Deny sends a deny, a double click on Allow sends one request.

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
@@ -149,6 +150,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
+	s.record(ctx, tenantID, "add_apis", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_ids": apiUUIDs}})
 	return nil
 }
 
@@ -192,6 +194,7 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
+	s.record(ctx, tenantID, "remove_api", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String()}})
 	return nil
 }
 
@@ -350,6 +353,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
+	s.record(ctx, tenantID, "add_api_permissions", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String(), "permission_ids": permissionUUIDs}})
 	return nil
 }
 
@@ -420,5 +424,6 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
+	s.record(ctx, tenantID, "remove_api_permission", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String(), "permission_id": permissionUUID.String()}})
 	return nil
 }

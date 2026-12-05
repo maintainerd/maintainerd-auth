@@ -161,7 +161,6 @@ func initHandlers(application *Application) *handlers {
 	// …and the federated login options enabled on that client, so the hosted
 	// login page can render its provider buttons straight from initialization.
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
-	h.client.SetAuditLogger(al)
 	h.user.SetAuditLogger(al)
 	h.user.SetLockoutClearer(application.UserLockoutClearer)
 	h.profile.SetAuditLogger(al)

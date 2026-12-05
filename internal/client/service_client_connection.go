@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -151,6 +152,9 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Identity provider connected to client: %s", providerName)),
 	})
+	s.record(ctx, tenantID, "add_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{
+		"identity_provider_id": identityProviderUUID.String(), "is_default": isDefault, "enabled": enabled, "display_order": displayOrder,
+	}})
 	return ToClientServiceDataResult(updatedClient), nil
 }
 
@@ -270,6 +274,11 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Identity provider connection updated for client: %s", updatedClient.Name)),
 	})
+	// nil means "unchanged", so it is kept as null like the request had it.
+	s.record(ctx, tenantID, "update_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{
+		"connection_id": connectionUUID.String(), "is_default": isDefault, "enabled": enabled,
+		"display_order": displayOrder, "allow_token_exchange": allowTokenExchange,
+	}})
 	return ToClientServiceDataResult(updatedClient), nil
 }
 
@@ -357,5 +366,6 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Identity provider connection removed from client: %s", updatedClient.Name)),
 	})
+	s.record(ctx, tenantID, "remove_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{"connection_id": connectionUUID.String()}})
 	return ToClientServiceDataResult(updatedClient), nil
 }

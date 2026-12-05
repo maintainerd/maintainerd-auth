@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
@@ -42,7 +43,12 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		return nil, err
 	}
 
-	return s.clientRoleRepo.AssignRole(ctx, client.ClientID, role.RoleID, &actorID)
+	assigned, err := s.clientRoleRepo.AssignRole(ctx, client.ClientID, role.RoleID, &actorID)
+	if err != nil {
+		return nil, err
+	}
+	s.record(ctx, tenantID, "assign_role", "client", ClientUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})
+	return assigned, nil
 }
 
 func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
@@ -62,7 +68,11 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 		return apperror.NewNotFound("role")
 	}
 
-	return s.clientRoleRepo.RemoveRole(ctx, client.ClientID, role.RoleID)
+	if err := s.clientRoleRepo.RemoveRole(ctx, client.ClientID, role.RoleID); err != nil {
+		return err
+	}
+	s.record(ctx, tenantID, "remove_role", "client", ClientUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})
+	return nil
 }
 
 func (s *clientService) ListClientRoles(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientRole, error) {

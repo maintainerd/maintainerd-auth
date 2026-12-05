@@ -5,8 +5,19 @@
 
 import * as yup from 'yup'
 
+// The instance's SETUP_BOOTSTRAP_TOKEN; required when the form's context says
+// the server asks for one (`useForm({ context: { tokenRequired } })`).
+const setupToken = yup
+  .string()
+  .default('')
+  .when('$tokenRequired', {
+    is: true,
+    then: (s) => s.trim().required('Setup token is required'),
+  })
+
 // Setup Tenant Form Schema
 export const setupTenantSchema = yup.object({
+  setup_token: setupToken,
   name: yup
     .string()
     .required('Tenant name is required')
@@ -25,6 +36,7 @@ export const setupTenantSchema = yup.object({
 
 // Setup Admin Form Schema
 export const setupAdminSchema = yup.object({
+  setup_token: setupToken,
   email: yup
     .string()
     .required('Email is required')

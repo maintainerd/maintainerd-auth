@@ -68,6 +68,8 @@ export interface SetupStatusData {
   is_setup_complete: boolean
   // The control plane owns tenant lifecycle; the console shows it read-only.
   controlled?: boolean
+  // The instance has SETUP_BOOTSTRAP_TOKEN set: every setup call must send it.
+  setup_token_required?: boolean
 }
 
 export type SetupStatusResponse = ApiResponse<SetupStatusData>

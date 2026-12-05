@@ -149,7 +149,7 @@ All resolved in `internal/platform/config` at startup.
 | `GRPC_TLS_CERT_FILE` / `GRPC_TLS_KEY_FILE` | unset | Server TLS keypair. **Required** when the control plane is on or in production. |
 | `GRPC_CLIENT_CA_FILE` | unset | CA that must have issued the client cert. **Required** whenever mTLS is required. An empty/unparsable pool is fatal (would reject every peer). |
 | `GRPC_REQUIRE_MTLS` | `false` | Requires+verifies client certs on a **non-control-plane** listener. The control plane derives mTLS from `CONTROL_PLANE_ENABLED` regardless of this flag (`grpc.go:313`). |
-| `SETUP_BOOTSTRAP_TOKEN` | unset | Pre-shared credential for gRPC `SetupService`. Empty → gRPC setup disabled (standalone instances bootstrap via the REST wizard). |
+| `SETUP_BOOTSTRAP_TOKEN` | unset | Pre-shared credential for gRPC `SetupService`. Empty → gRPC setup disabled (standalone instances bootstrap via the REST wizard, which then needs the token in `X-Setup-Token`, or a loopback peer in production). |
 
 TLS resolution (`loadGRPCTLSConfig`, `grpc.go:301-361`): control plane never runs in the clear; production requires TLS; a non-production, non-control-plane listener without a keypair logs a warning and runs plaintext. `MinVersion` is TLS 1.2. The control-plane guard is re-asserted at server construction (`grpc.go:287-294`) even though `loadGRPCTLSConfig` already enforces it — the cost of a mistake is a control plane serving an unverified peer.
 

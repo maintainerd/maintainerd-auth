@@ -149,11 +149,12 @@ func (s *setupService) GetSetupStatus(ctx context.Context) (*SetupStatusResponse
 
 	span.SetStatus(codes.Ok, "")
 	return &SetupStatusResponseDTO{
-		IsTenantSetup:   isTenantSetup,
-		IsAdminSetup:    isAdminSetup,
-		IsProfileSetup:  isProfileSetup,
-		IsSetupComplete: isSetupComplete,
-		Controlled:      config.ControlPlaneEnabled,
+		IsTenantSetup:      isTenantSetup,
+		IsAdminSetup:       isAdminSetup,
+		IsProfileSetup:     isProfileSetup,
+		IsSetupComplete:    isSetupComplete,
+		Controlled:         config.ControlPlaneEnabled,
+		SetupTokenRequired: bootstrapCredentialConfigured(),
 	}, nil
 }
 
@@ -725,7 +726,7 @@ func (s *setupService) ensureSetupWindowOpen() error {
 	// silently locked itself, recoverable only by restarting the container — a
 	// self-inflicted outage in the one flow every self-hosted install runs. The
 	// wizard's own protection is different and unchanged: it closes the moment the
-	// system tenant is active, and refuseWhenOrchestrated shuts it entirely on an
+	// system tenant is active, and guardSetupMutation shuts it entirely on an
 	// instance an orchestrator owns.
 	if !bootstrapControlPlaneEnabled() {
 		return nil

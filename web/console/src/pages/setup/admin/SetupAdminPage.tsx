@@ -35,7 +35,7 @@ const SetupAdminPage = () => {
 
   return (
     <LoginLayout>
-      <SetupAdminForm />
+      <SetupAdminForm tokenRequired={status.setup_token_required === true} />
     </LoginLayout>
   )
 }

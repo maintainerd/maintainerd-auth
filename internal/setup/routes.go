@@ -1,13 +1,17 @@
 package setup
 
 import (
+	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
-func SetupRoute(r chi.Router, setupHandler *SetupHandler) {
+// SetupRoute mounts the first-run wizard. mutationLimit throttles the mutating
+// calls per client, so the setup token cannot be guessed at line rate (the gRPC
+// bootstrap path has the same per-peer limit).
+func SetupRoute(r chi.Router, setupHandler *SetupHandler, mutationLimit func(http.Handler) http.Handler) {
 	// Apply stricter limits for setup endpoints (inherits global security middleware)
 	r.Group(func(r chi.Router) {
 		// Stricter request size limit for setup endpoints (1MB vs 10MB global)
@@ -19,16 +23,20 @@ func SetupRoute(r chi.Router, setupHandler *SetupHandler) {
 		// Setup status endpoint (always available)
 		r.Get("/setup/status", setupHandler.GetSetupStatus)
 
-		// Explicitly locks setup once bootstrap records are provisioned.
-		r.Post("/setup/complete", setupHandler.CompleteSetup)
+		r.Group(func(r chi.Router) {
+			r.Use(mutationLimit)
 
-		// Optional controller registration before setup is locked.
-		r.Post("/setup/register-control-service", setupHandler.RegisterControlService)
+			// Explicitly locks setup once bootstrap records are provisioned.
+			r.Post("/setup/complete", setupHandler.CompleteSetup)
 
-		// Tenant setup (one-time only)
-		r.Post("/setup/create_tenant", setupHandler.CreateTenant)
+			// Optional controller registration before setup is locked.
+			r.Post("/setup/register-control-service", setupHandler.RegisterControlService)
 
-		// Admin setup (one-time only, requires tenant to exist)
-		r.Post("/setup/create_admin", setupHandler.CreateAdmin)
+			// Tenant setup (one-time only)
+			r.Post("/setup/create_tenant", setupHandler.CreateTenant)
+
+			// Admin setup (one-time only, requires tenant to exist)
+			r.Post("/setup/create_admin", setupHandler.CreateAdmin)
+		})
 	})
 }

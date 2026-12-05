@@ -41,6 +41,9 @@ type SetupStatusResponseDTO struct {
 	// Controlled is true when the control plane owns tenant lifecycle
 	// (CONTROL_PLANE_ENABLED); the console then shows it read-only (TEN-017).
 	Controlled bool `json:"controlled"`
+	// SetupTokenRequired tells the wizard to ask for SETUP_BOOTSTRAP_TOKEN and
+	// send it in X-Setup-Token. Never the token itself.
+	SetupTokenRequired bool `json:"setup_token_required"`
 }
 
 type CompleteSetupResponseDTO struct {

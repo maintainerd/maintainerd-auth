@@ -13,7 +13,6 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	promexporter "go.opentelemetry.io/otel/exporters/prometheus"
-	logglobal "go.opentelemetry.io/otel/log/global"
 	lognoop "go.opentelemetry.io/otel/log/noop"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
@@ -120,7 +119,7 @@ func InitLogs(ctx context.Context) (shutdown func(context.Context) error, err er
 	appVersion := config.AppVersion
 
 	if !Enabled() {
-		logglobal.SetLoggerProvider(lognoop.NewLoggerProvider())
+		otel.SetLoggerProvider(lognoop.NewLoggerProvider())
 		slog.Info("OpenTelemetry logging disabled (OTEL_ENABLED != true)")
 		return noopShutdown, nil
 	}
@@ -139,7 +138,7 @@ func InitLogs(ctx context.Context) (shutdown func(context.Context) error, err er
 		sdklog.WithResource(res),
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
 	)
-	logglobal.SetLoggerProvider(lp)
+	otel.SetLoggerProvider(lp)
 
 	slog.Info("OpenTelemetry logging enabled (OTLP exporter)",
 		"service", serviceName,

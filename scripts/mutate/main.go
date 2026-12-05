@@ -20,6 +20,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -107,7 +108,7 @@ func expand(args []string) []string {
 	if len(args) == 0 {
 		return nil
 	}
-	out, err := exec.Command("go", append([]string{"list", "-f", "{{.Dir}}"}, args...)...).Output()
+	out, err := exec.CommandContext(context.Background(), "go", append([]string{"list", "-f", "{{.Dir}}"}, args...)...).Output()
 	must(err)
 	wd, _ := os.Getwd()
 	var pkgs []string
@@ -150,7 +151,7 @@ func runPackage(pkg, diffRev string) ([]result, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 	var res []result
 	for i, m := range ms {
 		r := result{mutant: m}
@@ -206,22 +207,22 @@ func coverage(pkg string) (map[string]map[int]bool, time.Duration, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	prof.Close()
-	defer os.Remove(prof.Name())
+	_ = prof.Close()
+	defer func() { _ = os.Remove(prof.Name()) }()
 	start := time.Now()
-	out, err := exec.Command("go", "test", "-count=1", "-p", "1", "-coverprofile", prof.Name(), pkg).CombinedOutput()
+	out, err := exec.CommandContext(context.Background(), "go", "test", "-count=1", "-p", "1", "-coverprofile", prof.Name(), pkg).CombinedOutput()
 	if err != nil {
 		return nil, 0, fmt.Errorf("the unmutated tests fail:\n%s", out)
 	}
 	timeout := max(3*time.Since(start), 60*time.Second)
-	mod, _ := exec.Command("go", "list", "-m").Output()
+	mod, _ := exec.CommandContext(context.Background(), "go", "list", "-m").Output()
 	module := strings.TrimSpace(string(mod)) + "/"
 	covered := map[string]map[int]bool{}
 	f, err := os.Open(prof.Name())
 	if err != nil {
 		return nil, 0, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	block := regexp.MustCompile(`^(.+):(\d+)\.\d+,(\d+)\.\d+ \d+ (\d+)$`)
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
@@ -259,7 +260,7 @@ func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration) s
 	b, _ := json.Marshal(map[string]map[string]string{"Replace": {abs: path}})
 	must(os.WriteFile(overlay, b, 0o644))
 	// -vet=off: a vet complaint about the mutant is not a test kill.
-	cmd := exec.Command("go", "test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", pkg)
+	cmd := exec.CommandContext(context.Background(), "go", "test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", pkg)
 	done := make(chan struct{})
 	var out []byte
 	go func() { out, err = cmd.CombinedOutput(); close(done) }()
@@ -286,7 +287,7 @@ func changedLines(file, rev string) map[int]bool {
 	if rev == "" {
 		return nil
 	}
-	out, _ := exec.Command("git", "diff", "-U0", rev, "--", file).Output()
+	out, _ := exec.CommandContext(context.Background(), "git", "diff", "-U0", rev, "--", file).Output()
 	lines := map[int]bool{}
 	hunk := regexp.MustCompile(`^@@ -\S+ \+(\d+)(?:,(\d+))? @@`)
 	for _, l := range strings.Split(string(out), "\n") {

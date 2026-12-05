@@ -69,7 +69,9 @@ func TestAccountHandler_PasswordVerifyingEndpointsAreThrottled(t *testing.T) {
 			svc := &mockAccountService{
 				initiateEmailChangeFn: func(int64, string, string) error { return errors.New("invalid current password") },
 				changeUsernameFn:      func(int64, string, string) error { return errors.New("invalid current password") },
-				deleteAccountFn:       func(int64, string) (*AccountDeletionResult, error) { return nil, errors.New("invalid current password") },
+				deleteAccountFn: func(int64, string) (*AccountDeletionResult, error) {
+					return nil, errors.New("invalid current password")
+				},
 			}
 			h := NewAccountHandler(svc, &mockSessionService{}, nil)
 
@@ -96,7 +98,9 @@ func TestAccountHandler_PasswordThrottleBudgetIsShared(t *testing.T) {
 	svc := &mockAccountService{
 		initiateEmailChangeFn: func(int64, string, string) error { return errors.New("invalid current password") },
 		changeUsernameFn:      func(int64, string, string) error { return errors.New("invalid current password") },
-		deleteAccountFn:       func(int64, string) (*AccountDeletionResult, error) { return nil, errors.New("invalid current password") },
+		deleteAccountFn: func(int64, string) (*AccountDeletionResult, error) {
+			return nil, errors.New("invalid current password")
+		},
 		changePasswordFn: func(int64, string, string, *uuid.UUID) (*ChangePasswordResponseDTO, error) {
 			return nil, errors.New("invalid current password")
 		},

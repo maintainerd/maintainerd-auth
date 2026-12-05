@@ -61,7 +61,7 @@ func TestTenantEvents_ReachTheRootTenant(t *testing.T) {
 	t.Run("status change goes to the tenant and the root", func(t *testing.T) {
 		var log []string
 		ev := &recordingEvents{log: &log}
-		svc := NewTenantService(TenantServiceDeps{
+		svc := newTestTenantService(t, TenantServiceDeps{
 			TenantRepo: repo,
 			UOW:        &recordingUoW{repo: repo, log: &log},
 			Events:     ev,
@@ -74,7 +74,7 @@ func TestTenantEvents_ReachTheRootTenant(t *testing.T) {
 
 	t.Run("delete emits before the cascade", func(t *testing.T) {
 		var log []string
-		svc := NewTenantService(TenantServiceDeps{
+		svc := newTestTenantService(t, TenantServiceDeps{
 			TenantRepo: repo,
 			UOW:        &recordingUoW{repo: repo, log: &log},
 			Events:     &recordingEvents{log: &log},
@@ -90,7 +90,7 @@ func TestTenantEvents_ReachTheRootTenant(t *testing.T) {
 			return &Tenant{TenantID: 999, IsSystem: true, Name: "platform", Status: "active"}, nil
 		}
 		root := &mockTenantRepo{findByUUIDFn: rootRow, findByIDFn: rootRow}
-		svc := NewTenantService(TenantServiceDeps{
+		svc := newTestTenantService(t, TenantServiceDeps{
 			TenantRepo: root,
 			UOW:        &recordingUoW{repo: root, log: &log},
 			Events:     &recordingEvents{log: &log},

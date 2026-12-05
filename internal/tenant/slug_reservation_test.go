@@ -22,7 +22,7 @@ func TestTenantService_SlugReservation(t *testing.T) {
 		return slug == "acme" && tenantID != 1, nil
 	}
 	direct := func(repo *mockTenantRepo) TenantService {
-		return NewTenantService(TenantServiceDeps{
+		return newTestTenantService(t, TenantServiceDeps{
 			TenantRepo: repo,
 		})
 	}
@@ -96,17 +96,17 @@ func TestTenantService_RootDisplayNameEditable(t *testing.T) {
 	require.NoError(t, TenantUpdateRequestDTO{Name: "system", DisplayName: "Platform IT", Description: "the root tenant", Status: shared.StatusActive}.Validate(),
 		"the DTO accepts the root's own reserved name")
 
-	res, err := NewTenantService(TenantServiceDeps{
+	res, err := newTestTenantService(t, TenantServiceDeps{
 		TenantRepo: root(),
 	}).Update(context.Background(), uuid.New(), "system", "Platform IT", "the root tenant", shared.StatusActive)
 	require.NoError(t, err)
 	assert.Equal(t, "Platform IT", res.DisplayName)
 
-	_, err = NewTenantService(TenantServiceDeps{
+	_, err = newTestTenantService(t, TenantServiceDeps{
 		TenantRepo: root(),
 	}).Update(context.Background(), uuid.New(), "platform", "Platform IT", "the root tenant", shared.StatusActive)
 	require.Error(t, err, "the root's slug")
-	_, err = NewTenantService(TenantServiceDeps{
+	_, err = newTestTenantService(t, TenantServiceDeps{
 		TenantRepo: root(),
 	}).Update(context.Background(), uuid.New(), "system", "Platform IT", "the root tenant", shared.StatusSuspended)
 	require.Error(t, err, "the root's status")
@@ -114,7 +114,7 @@ func TestTenantService_RootDisplayNameEditable(t *testing.T) {
 	regular := &mockTenantRepo{findByUUIDFn: func(any, ...string) (*Tenant, error) {
 		return &Tenant{TenantID: 5, Name: "acme", Status: shared.StatusActive}, nil
 	}}
-	_, err = NewTenantService(TenantServiceDeps{
+	_, err = newTestTenantService(t, TenantServiceDeps{
 		TenantRepo: regular,
 	}).Update(context.Background(), uuid.New(), "console", "Acme", "desc", shared.StatusActive)
 	require.Error(t, err)

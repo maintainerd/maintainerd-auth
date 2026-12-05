@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -98,30 +99,33 @@ func (a *auditRows) Create(_ context.Context, r *auditlog.ManagementAuditLog) er
 
 // MTN-013: root IT's REST action on another tenant is logged in that tenant,
 // naming the root as the actor's tenant, and twinned in the root's own log.
+// The row is written by the tenant service (ARC-002) on the scope the
+// handler's management gate put on the request.
 func TestRootITAction_AuditedInBothTenants(t *testing.T) {
 	const root, acme = int64(1), int64(44)
-	target := &TenantServiceDataResult{TenantID: acme, Name: "acme", Status: shared.StatusActive}
-	ts := &mockTenantService{
-		getByUUIDFn: func(uuid.UUID) (*TenantServiceDataResult, error) { return target, nil },
-		getSystemFn: func() (*TenantServiceDataResult, error) { return &TenantServiceDataResult{TenantID: root}, nil },
-		setStatusByUUIDFn: func(uuid.UUID, string) (*TenantServiceDataResult, error) {
-			return target, nil
-		},
+	target := newTenant(acme, "acme")
+	target.TenantUUID = testResourceUUID
+	repo := &mockTenantRepo{
+		findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return target, nil },
+		findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: root, IsSystem: true}, nil },
 	}
-	repo := &auditRows{}
-	h := newTenantHandler(ts, &mockTenantMemberService{})
-	h.SetAuditLogger(auditlog.NewManagementAuditLogger(repo))
+	rows := &auditRows{}
+	rec, err := auditlog.NewRecorder(auditlog.NewManagementAuditLogger(rows))
+	require.NoError(t, err)
+	ts := newTestTenantService(t, TenantServiceDeps{TenantRepo: repo, Audit: rec})
+	handlerTenants = ts
+	h := NewTenantHandler(ts, &mockTenantMemberService{}, nil, nil)
 
 	r := withTenantAndUser(withChiParam(jsonReq(t, http.MethodPatch, "/", map[string]any{"status": shared.StatusSuspended}), "tenant_uuid", testResourceUUID.String()))
 	w := httptest.NewRecorder()
 	h.SetStatus(w, r)
 
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	if assert.Len(t, repo.rows, 2) {
-		assert.Equal(t, acme, *repo.rows[0].TenantID)
-		assert.Equal(t, root, *repo.rows[0].ActorTenantID)
-		assert.Equal(t, root, *repo.rows[1].TenantID)
-		assert.Equal(t, "tenant.set_status", repo.rows[1].Action)
+	if assert.Len(t, rows.rows, 2) {
+		assert.Equal(t, acme, *rows.rows[0].TenantID)
+		assert.Equal(t, root, *rows.rows[0].ActorTenantID)
+		assert.Equal(t, root, *rows.rows[1].TenantID)
+		assert.Equal(t, "tenant.set_status", rows.rows[1].Action)
 	}
 }
 

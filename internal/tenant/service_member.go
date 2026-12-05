@@ -3,10 +3,12 @@ package tenant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -84,6 +86,7 @@ type tenantMemberService struct {
 	notify SecurityNotifier
 	// inviter emails tenant-membership invites (MTN-006).
 	inviter MemberInviter
+	audit   *auditlog.Recorder
 }
 
 // NoticeOwnershipReassigned tells a tenant's previous owner that root IT
@@ -106,6 +109,7 @@ func (s *tenantMemberService) invalidateAccess(ctx context.Context, userIDs ...i
 // writes without a transaction; Provisioner, Inviter, Notify and
 // AccessInvalidator may be nil (no first-login provisioning, no member
 // invites (MTN-006), no ownership notice (MTN-007), no cache drop (DAT-009)).
+// Audit is required.
 type TenantMemberServiceDeps struct {
 	MemberRepo        TenantMemberRepository
 	Users             UserReader
@@ -116,9 +120,13 @@ type TenantMemberServiceDeps struct {
 	Inviter           MemberInviter
 	Notify            SecurityNotifier
 	AccessInvalidator UserAccessInvalidator
+	Audit             *auditlog.Recorder
 }
 
-func NewTenantMemberService(d TenantMemberServiceDeps) TenantMemberService {
+func NewTenantMemberService(d TenantMemberServiceDeps) (TenantMemberService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("tenant: member service needs an audit recorder")
+	}
 	uow := d.UOW
 	if uow == nil {
 		uow = newDirectUnitOfWork(d.TenantRepo, d.MemberRepo)
@@ -133,7 +141,23 @@ func NewTenantMemberService(d TenantMemberServiceDeps) TenantMemberService {
 		inviter:           d.Inviter,
 		notify:            d.Notify,
 		accessInvalidator: d.AccessInvalidator,
-	}
+		audit:             d.Audit,
+	}, nil
+}
+
+// recordMember writes the audit row of a successful membership change.
+func (s *tenantMemberService) recordMember(ctx context.Context, tenantID int64, action, resourceType string, id uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: resourceType,
+		ResourceID: id.String(), ResourceUUID: &id, Change: change,
+	})
+}
+
+// memberRoleChange is the after-state of a role change plus the stated
+// reason, which an owner reassignment requires (MTN-007).
+type memberRoleChange struct {
+	TenantMemberResponseDTO
+	Reason string `json:"reason,omitempty"`
 }
 
 func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID int64, role string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
@@ -244,6 +268,16 @@ func (s *tenantMemberService) JoinByInvite(ctx context.Context, tx *gorm.DB, ten
 // tenant. Root IT invites a pending tenant's first owner this way; the owner
 // and admins invite members and admins.
 func (s *tenantMemberService) InviteMember(ctx context.Context, tenantID int64, email, role string, actorUserID int64) (uuid.UUID, error) {
+	inviteUUID, err := s.inviteMember(ctx, tenantID, email, role, actorUserID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	s.recordMember(ctx, tenantID, "tenant_member.invite", "invite", inviteUUID,
+		auditlog.Change{After: map[string]any{"invite_id": inviteUUID, "email": email, "role": role}})
+	return inviteUUID, nil
+}
+
+func (s *tenantMemberService) inviteMember(ctx context.Context, tenantID int64, email, role string, actorUserID int64) (uuid.UUID, error) {
 	if err := validateMemberRole(role); err != nil {
 		return uuid.Nil, err
 	}
@@ -349,6 +383,8 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 	// Populate user information in the result
 	result.User = user
 
+	s.recordMember(ctx, tenantID, "tenant_member.create", "tenant_member", result.TenantMemberUUID,
+		auditlog.Change{After: toTenantMemberResponseDTO(*result)})
 	span.SetStatus(codes.Ok, "")
 	return result, nil
 }
@@ -442,6 +478,16 @@ func (s *tenantMemberService) ListByUser(ctx context.Context, userID int64) ([]T
 }
 
 func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role, reason string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
+	m, err := s.updateRole(ctx, tenantID, tenantMemberUUID, role, reason, actorUserID)
+	if err != nil {
+		return nil, err
+	}
+	s.recordMember(ctx, tenantID, "tenant_member.update_role", "tenant_member", m.TenantMemberUUID,
+		auditlog.Change{After: memberRoleChange{TenantMemberResponseDTO: toTenantMemberResponseDTO(*m), Reason: reason}})
+	return m, nil
+}
+
+func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role, reason string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenantMember.updateRole")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
@@ -594,6 +640,15 @@ func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, te
 }
 
 func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, actorUserID int64) error {
+	if err := s.deleteByUUID(ctx, tenantID, tenantMemberUUID, actorUserID); err != nil {
+		return err
+	}
+	s.recordMember(ctx, tenantID, "tenant_member.delete", "tenant_member", tenantMemberUUID,
+		auditlog.Change{Before: map[string]any{"id": tenantMemberUUID.String()}})
+	return nil
+}
+
+func (s *tenantMemberService) deleteByUUID(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, actorUserID int64) error {
 	ctx, span := tracer.Start(ctx, "tenantMember.delete")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))

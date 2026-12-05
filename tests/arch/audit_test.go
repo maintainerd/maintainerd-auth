@@ -30,8 +30,6 @@ func TestHandlersDoNotWriteAudit(t *testing.T) {
 		"internal/iam/handler_role.go",
 		"internal/iam/handler_service.go",
 		"internal/mfa/handler_mfa.go",
-		"internal/tenant/handler_setting.go",
-		"internal/tenant/handler_tenant.go",
 		"internal/user/handler_account.go",
 		"internal/user/handler_data_erasure.go",
 		"internal/user/handler_profile.go",

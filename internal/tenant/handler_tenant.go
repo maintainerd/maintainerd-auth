@@ -9,7 +9,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
@@ -30,7 +29,6 @@ type TenantHandler struct {
 	clientReader           SurfaceClientReader
 	clientBrandingReader   PublicClientBrandingReader
 	connectionsReader      SurfaceConnectionsReader
-	auditLogger            auditlog.ManagementAuditLogger
 }
 
 func NewTenantHandler(
@@ -46,8 +44,6 @@ func NewTenantHandler(
 		securitySettingService: securitySettingService,
 	}
 }
-
-func (h *TenantHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) { h.auditLogger = l }
 
 // SetSurfaceClientReader injects the resolver used by the domain-bootstrap
 // endpoint to advertise a tenant's seeded system client per surface. It is
@@ -67,10 +63,6 @@ func (h *TenantHandler) SetClientBrandingReader(r PublicClientBrandingReader) {
 // failing, so a misconfigured wiring degrades to password-only login.
 func (h *TenantHandler) SetSurfaceConnectionsReader(r SurfaceConnectionsReader) {
 	h.connectionsReader = r
-}
-
-func (h *TenantHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 // Get all tenants with pagination
@@ -443,7 +435,6 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// tenant is resolved from their authenticated identity, so a regular-tenant
 	// user is forbidden here even if their own tenant's super-admin role carries
 	// the tenant:create permission.
-	auth := middleware.AuthFromRequest(r)
 	scope := tenancy.FromContext(r.Context())
 	if scope == nil {
 		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
@@ -475,14 +466,6 @@ func (h *TenantHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dtoRes := toTenantResponseDTO(*tenant)
-
-	var actorUserID *int64
-	if auth.User != nil {
-		actorUserID = &auth.User.UserID
-	}
-	changesJSON, _ := json.Marshal(map[string]any{"after": dtoRes})
-	// Logged in the new tenant; the logger writes the root's twin (MTN-013).
-	h.logAudit(r, tenant.TenantID, actorUserID, "tenant.create", "tenant", tenant.TenantUUID.String(), &tenant.TenantUUID, string(changesJSON), "success")
 
 	resp.Created(w, dtoRes, "Tenant created successfully")
 }
@@ -529,13 +512,6 @@ func (h *TenantHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	dtoRes := toTenantResponseDTO(*tenant)
 
-	var actorUserID *int64
-	if user != nil {
-		actorUserID = &user.UserID
-	}
-	changesJSON, _ := json.Marshal(map[string]any{"update": req, "after": dtoRes})
-	h.logAudit(r, tenant.TenantID, actorUserID, "tenant.update", "tenant", tenant.TenantUUID.String(), &tenant.TenantUUID, string(changesJSON), "success")
-
 	resp.Success(w, dtoRes, "Tenant updated successfully")
 }
 
@@ -579,13 +555,6 @@ func (h *TenantHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dtoRes := toTenantResponseDTO(*tenant)
-
-	var actorUserID *int64
-	if user != nil {
-		actorUserID = &user.UserID
-	}
-	changesJSON, _ := json.Marshal(map[string]any{"update": req, "after": dtoRes})
-	h.logAudit(r, tenant.TenantID, actorUserID, "tenant.set_status", "tenant", tenant.TenantUUID.String(), &tenant.TenantUUID, string(changesJSON), "success")
 
 	resp.Success(w, dtoRes, "Tenant status updated successfully")
 }
@@ -642,13 +611,6 @@ func (h *TenantHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dtoRes := toTenantResponseDTO(*deletedTenant)
-
-	var actorUserID *int64
-	if auth.User != nil {
-		actorUserID = &auth.User.UserID
-	}
-	changesJSON, _ := json.Marshal(map[string]any{"before": map[string]any{"id": deletedTenant.TenantUUID.String()}})
-	h.logAudit(r, deletedTenant.TenantID, actorUserID, "tenant.delete", "tenant", deletedTenant.TenantUUID.String(), &deletedTenant.TenantUUID, string(changesJSON), "success")
 
 	resp.Success(w, dtoRes, "Tenant deleted successfully")
 }

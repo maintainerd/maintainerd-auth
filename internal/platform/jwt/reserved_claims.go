@@ -48,8 +48,9 @@ func IsReservedClaim(name string) bool {
 	return ok
 }
 
-// SanitizeClientClaimMappers strips reserved names from a CLIENT-CONFIGURED claim
-// mapper set (clients.claim_mappers).
+// SanitizeClientClaimMappers strips reserved names, and OIDC standard names
+// whose value has the wrong type, from a CLIENT-CONFIGURED claim mapper set
+// (clients.claim_mappers).
 //
 // Apply it where the mappers are read, not where claims are merged: the merge path
 // is also how this server stamps its own claims (tenant_id, permissions), so
@@ -66,7 +67,7 @@ func SanitizeClientClaimMappers(mappers map[string]any) map[string]any {
 	}
 	safe := make(map[string]any, len(mappers))
 	for k, v := range mappers {
-		if IsReservedClaim(k) {
+		if IsReservedClaim(k) || !HasStandardClaimType(k, v) {
 			continue
 		}
 		safe[k] = v

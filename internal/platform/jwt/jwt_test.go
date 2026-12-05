@@ -99,7 +99,7 @@ func TestGenerateIDToken_ValidInputs(t *testing.T) {
 
 func TestGenerateIDToken_WithProfile(t *testing.T) {
 	initTestJWTKeys(t)
-	profile := &UserProfile{Email: "user@example.com", EmailVerified: true, FirstName: "Test"}
+	profile := &UserProfile{Email: "user@example.com", EmailVerified: true, GivenName: "Test"}
 	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", profile, "", nil)
 	require.NoError(t, err)
 	assert.NotEmpty(t, tok)
@@ -326,18 +326,109 @@ func TestGenerateIDToken_EmptyProviderID(t *testing.T) {
 	assert.Contains(t, err.Error(), "providerID")
 }
 
-func TestGenerateIDToken_FullProfile(t *testing.T) {
-	initTestJWTKeys(t)
-	profile := &UserProfile{
+// fullProfile fills every profile field, so a token built from it carries
+// every profile claim this server can emit.
+func fullProfile() *UserProfile {
+	return &UserProfile{
 		Email: "user@example.com", EmailVerified: true,
-		Phone: "+1234567890", PhoneVerified: true,
-		FirstName: "Jane", MiddleName: "A", LastName: "Doe",
-		Suffix: "Jr", Birthdate: "1990-01-01", Gender: "F",
-		Address: "123 Main St", Picture: "https://example.com/pic.jpg",
+		PhoneNumber: "+1234567890", PhoneNumberVerified: true,
+		Name: "Jane A Doe", GivenName: "Jane", MiddleName: "A", FamilyName: "Doe",
+		PreferredUsername: "jane", Picture: "https://example.com/pic.jpg",
+		Birthdate: "1990-01-01", Gender: "female", Zoneinfo: "Europe/Paris", Locale: "fr-FR",
+		UpdatedAt: 1700000000,
+		Address:   map[string]any{"formatted": "1 Rue X, Paris", "locality": "Paris", "country": "FR"},
 	}
-	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", profile, "nonce-abc", nil)
+}
+
+// D8 (ECO-028): each scope releases exactly its OIDC Core §5.4 claims, under
+// the §5.1 names.
+func TestGenerateIDToken_ScopeClaimSets(t *testing.T) {
+	initTestJWTKeys(t)
+	protocol := map[string]bool{
+		"sub": true, "aud": true, "iss": true, "iat": true, "exp": true, "nbf": true,
+		"jti": true, "auth_time": true, "token_type": true, "client_id": true, "provider_id": true,
+	}
+	cases := map[string][]string{
+		"openid": nil,
+		"profile": {"name", "given_name", "family_name", "middle_name", "preferred_username",
+			"picture", "birthdate", "gender", "zoneinfo", "locale", "updated_at"},
+		"email":   {"email", "email_verified"},
+		"phone":   {"phone_number", "phone_number_verified"},
+		"address": {"address"},
+	}
+	for scope, want := range cases {
+		t.Run(scope, func(t *testing.T) {
+			tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1",
+				fullProfile(), "", &IDTokenParams{RequestedScopes: []string{"openid", scope}})
+			require.NoError(t, err)
+			claims, err := ValidateToken(tok)
+			require.NoError(t, err)
+			var got []string
+			for k := range claims {
+				if !protocol[k] {
+					got = append(got, k)
+				}
+			}
+			assert.ElementsMatch(t, want, got)
+		})
+	}
+}
+
+func TestGenerateIDToken_StandardClaimTypes(t *testing.T) {
+	initTestJWTKeys(t)
+	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", fullProfile(), "", nil)
 	require.NoError(t, err)
-	assert.NotEmpty(t, tok)
+	claims, err := ValidateToken(tok)
+	require.NoError(t, err)
+
+	// updated_at is a JSON number (seconds since the epoch), not a string.
+	assert.Equal(t, float64(1700000000), claims["updated_at"])
+	assert.Equal(t, true, claims["email_verified"])
+	assert.Equal(t, true, claims["phone_number_verified"])
+	assert.Equal(t, map[string]any{"formatted": "1 Rue X, Paris", "locality": "Paris", "country": "FR"}, claims["address"])
+	for name, v := range claims {
+		assert.True(t, HasStandardClaimType(name, v), name)
+	}
+	for _, legacy := range []string{"first_name", "last_name", "suffix", "phone", "phone_verified"} {
+		assert.NotContains(t, claims, legacy)
+	}
+}
+
+// claims_supported must list exactly what an ID token can carry: build one with
+// every option on and compare the key sets.
+func TestClaimsSupported_MatchesEmittedClaims(t *testing.T) {
+	initTestJWTKeys(t)
+	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", fullProfile(), "n-1",
+		&IDTokenParams{
+			AccessToken: "at", SessionID: "sid-1", AMR: []string{AMRPassword}, ACR: ACRLevel1,
+			ExtraClaims: map[string]any{"tenant_id": "t-1", "roles": []string{"admin"}},
+		})
+	require.NoError(t, err)
+	claims, err := ValidateToken(tok)
+	require.NoError(t, err)
+	emitted := make([]string, 0, len(claims))
+	for k := range claims {
+		emitted = append(emitted, k)
+	}
+	assert.ElementsMatch(t, ClaimsSupported, emitted)
+}
+
+func TestHasStandardClaimType(t *testing.T) {
+	assert.True(t, HasStandardClaimType("custom", 1))
+	assert.True(t, HasStandardClaimType("given_name", "Jane"))
+	assert.False(t, HasStandardClaimType("given_name", 1))
+	assert.True(t, HasStandardClaimType("updated_at", float64(1)))
+	assert.False(t, HasStandardClaimType("updated_at", "2024-01-01"))
+	assert.False(t, HasStandardClaimType("email_verified", "true"))
+	assert.True(t, HasStandardClaimType("address", map[string]any{"formatted": "x"}))
+	assert.False(t, HasStandardClaimType("address", "1 Main St"))
+}
+
+func TestSanitizeClientClaimMappers_DropsMistypedStandardClaims(t *testing.T) {
+	got := SanitizeClientClaimMappers(map[string]any{
+		"updated_at": "yesterday", "email_verified": "yes", "given_name": "Jane", "org": 7,
+	})
+	assert.Equal(t, map[string]any{"given_name": "Jane", "org": 7}, got)
 }
 
 // ---------------------------------------------------------------------------
@@ -811,8 +902,8 @@ func TestGenerateIDToken_ScopeFiltering(t *testing.T) {
 	initTestJWTKeys(t)
 	profile := &UserProfile{
 		Email: "user@example.com", EmailVerified: true,
-		Phone: "+1234567890", PhoneVerified: true,
-		FirstName: "Jane", MiddleName: "A", LastName: "Doe",
+		PhoneNumber: "+1234567890", PhoneNumberVerified: true,
+		GivenName: "Jane", MiddleName: "A", FamilyName: "Doe",
 		Name: "Jane Doe",
 	}
 
@@ -826,23 +917,23 @@ func TestGenerateIDToken_ScopeFiltering(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "user@example.com", claims["email"])
 	assert.True(t, claims["email_verified"].(bool))
-	assert.Nil(t, claims["first_name"])
+	assert.Nil(t, claims["given_name"])
 }
 
 func TestGenerateIDToken_CustomScopeClaimMappings(t *testing.T) {
 	initTestJWTKeys(t)
-	profile := &UserProfile{FirstName: "Jane", Email: "user@example.com"}
+	profile := &UserProfile{GivenName: "Jane", Email: "user@example.com"}
 
 	params := &IDTokenParams{
 		RequestedScopes:    []string{"custom"},
-		ScopeClaimMappings: map[string][]string{"custom": {"first_name"}},
+		ScopeClaimMappings: map[string][]string{"custom": {"given_name"}},
 	}
 	tok, err := GenerateIDToken("user-uuid", "https://auth.example.com", "client-1", "provider-1", profile, "", params)
 	require.NoError(t, err)
 
 	claims, err := ValidateToken(tok)
 	require.NoError(t, err)
-	assert.Equal(t, "Jane", claims["first_name"])
+	assert.Equal(t, "Jane", claims["given_name"])
 	assert.Nil(t, claims["email"])
 }
 

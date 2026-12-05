@@ -1419,39 +1419,33 @@ func (s *oauthTokenService) clientAccessTokenOpts(ctx context.Context, client *C
 	return oauthAccessTokenOptions(ctx, s.securitySettingRepo, client, userRoles)
 }
 
+// buildUserProfile is the user's OIDC profile, shared by the ID token and
+// userinfo so both release the same claims.
 func buildUserProfile(user *User) *jwt.UserProfile {
 	p := &jwt.UserProfile{
-		Email:         user.Email,
-		EmailVerified: user.IsEmailVerified,
-		Phone:         user.Phone,
-		PhoneVerified: user.IsPhoneVerified,
+		Email:               user.Email,
+		EmailVerified:       user.IsEmailVerified,
+		PhoneNumber:         user.Phone,
+		PhoneNumberVerified: user.IsPhoneVerified,
+		Name:                composeUserDisplayName(user),
+		PreferredUsername:   user.Username,
 	}
-
-	if user.Profile != nil {
-		p.FirstName = user.Profile.FirstName
-		if user.Profile.LastName != nil {
-			p.LastName = *user.Profile.LastName
-		}
-		if user.Profile.ProfileURL != nil {
-			p.Picture = *user.Profile.ProfileURL
-		}
-
-		parts := []string{}
-		if p.FirstName != "" {
-			parts = append(parts, p.FirstName)
-		}
-		if p.LastName != "" {
-			parts = append(parts, p.LastName)
-		}
-		if len(parts) > 0 {
-			p.Name = strings.Join(parts, " ")
+	if !user.UpdatedAt.IsZero() {
+		p.UpdatedAt = user.UpdatedAt.Unix()
+	}
+	if pr := user.Profile; pr != nil {
+		p.GivenName = pr.FirstName
+		p.FamilyName = derefString(pr.LastName)
+		p.MiddleName = derefString(pr.MiddleName)
+		p.Picture = derefString(pr.ProfileURL)
+		p.Gender = derefString(pr.Gender)
+		p.Zoneinfo = derefString(pr.Zoneinfo)
+		p.Locale = derefString(pr.Locale)
+		p.Address = pr.Address
+		if pr.Birthdate != nil {
+			p.Birthdate = pr.Birthdate.Format("2006-01-02")
 		}
 	}
-
-	if p.Name == "" {
-		p.Name = user.Fullname
-	}
-
 	return p
 }
 

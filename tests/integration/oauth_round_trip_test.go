@@ -94,6 +94,25 @@ func TestExternalClientRoundTrip(t *testing.T) {
 	sub := userinfoSub(t, tokens.AccessToken)
 	assert.Equal(t, claims["sub"], sub)
 
+	// D8 (ECO-028): the ID token and userinfo release the same OIDC Core §5.1
+	// profile claims for the same scopes, and none of the legacy names.
+	idClaims, err := jwt.ValidateToken(tokens.IDToken)
+	require.NoError(t, err)
+	status, body, err = harness.Do(http.MethodGet, env.Public.URL+"/api/v1/oauth/userinfo", tokens.AccessToken, nil)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, status, string(body))
+	var userinfo map[string]any
+	require.NoError(t, json.Unmarshal(body, &userinfo))
+	assert.Contains(t, userinfo, "email_verified")
+	assert.IsType(t, float64(0), userinfo["updated_at"], "updated_at is a number of seconds")
+	for _, legacy := range []string{"first_name", "last_name", "suffix", "phone", "phone_verified"} {
+		assert.NotContains(t, idClaims, legacy)
+		assert.NotContains(t, userinfo, legacy)
+	}
+	for name := range userinfo {
+		assert.Contains(t, idClaims, name, "userinfo claim missing from the ID token")
+	}
+
 	require.NotEmpty(t, tokens.RefreshToken, "offline_access was granted")
 	refreshed := tokenRequest(t, url.Values{
 		"grant_type":    {"refresh_token"},

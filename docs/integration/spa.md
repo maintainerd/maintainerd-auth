@@ -59,7 +59,7 @@ Without `metadataSeed`, a non-system tenant's login still works: auth's system l
 
 - The access token's `aud` is the `audience` you sent and its `permissions` array holds the user's permissions for that API. Without an `audience`, `aud` is your `client_id` and the token only works at userinfo.
 - Refresh tokens rotate and are single-use. Renew from one place: two tabs refreshing the same token at once get `invalid_grant`, and a later reuse signs the user out.
-- The ID token's profile claims are `first_name`, `last_name`, `phone`; `/userinfo` uses the OIDC names (`given_name`, `family_name`, `phone_number`).
+- The ID token and `/userinfo` use the OIDC standard claim names (`given_name`, `family_name`, `preferred_username`, `phone_number`, `email_verified`, structured `address`, numeric `updated_at`) and release the same claims for the same scopes.
 
 ## Troubleshooting
 

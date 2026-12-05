@@ -661,30 +661,87 @@ func GenerateAccessTokenWithOptionsContext(
 	return tok, nil
 }
 
-// UserProfile represents user profile data for ID tokens
+// UserProfile is the end-user data an ID token or userinfo response can carry.
+// Claims renders it under the OIDC Core §5.1 standard claim names.
 type UserProfile struct {
-	Email         string `json:"email,omitempty"`
-	EmailVerified bool   `json:"email_verified"`
-	Phone         string `json:"phone,omitempty"`
-	PhoneVerified bool   `json:"phone_verified"`
-	Name          string `json:"name,omitempty"`
-	FirstName     string `json:"first_name,omitempty"`
-	MiddleName    string `json:"middle_name,omitempty"`
-	LastName      string `json:"last_name,omitempty"`
-	Suffix        string `json:"suffix,omitempty"`
-	Birthdate     string `json:"birthdate,omitempty"`
-	Gender        string `json:"gender,omitempty"`
-	Address       string `json:"address,omitempty"`
-	Picture       string `json:"picture,omitempty"`
+	Email               string
+	EmailVerified       bool
+	PhoneNumber         string
+	PhoneNumberVerified bool
+	Name                string
+	GivenName           string
+	FamilyName          string
+	MiddleName          string
+	PreferredUsername   string
+	Picture             string
+	Birthdate           string // YYYY-MM-DD
+	Gender              string
+	Zoneinfo            string
+	Locale              string
+	UpdatedAt           int64 // seconds since the epoch
+	// Address is the structured address claim (Core §5.1.1).
+	Address map[string]any
 }
 
-// defaultScopeClaimMap is the standard OIDC scope → profile claim mapping
+// Claims returns the profile under the OIDC Core §5.1 names, leaving out what
+// is empty. It is the one mapping both the ID token and userinfo use, so the
+// two always agree.
+func (p *UserProfile) Claims() map[string]any {
+	c := map[string]any{}
+	if p == nil {
+		return c
+	}
+	for name, v := range map[string]string{
+		"name": p.Name, "given_name": p.GivenName, "family_name": p.FamilyName,
+		"middle_name": p.MiddleName, "preferred_username": p.PreferredUsername,
+		"picture": p.Picture, "birthdate": p.Birthdate, "gender": p.Gender,
+		"zoneinfo": p.Zoneinfo, "locale": p.Locale,
+	} {
+		if v != "" {
+			c[name] = v
+		}
+	}
+	if p.Email != "" {
+		c["email"] = p.Email
+		c["email_verified"] = p.EmailVerified
+	}
+	if p.PhoneNumber != "" {
+		c["phone_number"] = p.PhoneNumber
+		c["phone_number_verified"] = p.PhoneNumberVerified
+	}
+	if p.UpdatedAt > 0 {
+		c["updated_at"] = p.UpdatedAt
+	}
+	if len(p.Address) > 0 {
+		c["address"] = p.Address
+	}
+	return c
+}
+
+// defaultScopeClaimMap is the standard OIDC scope → claim mapping
 // (OpenID Connect Core 1.0 §5.4). Clients may override this via ScopeClaimMappings.
 var defaultScopeClaimMap = map[string][]string{
-	"profile": {"name", "first_name", "middle_name", "last_name", "suffix", "birthdate", "gender", "picture"},
+	"profile": {
+		"name", "family_name", "given_name", "middle_name", "nickname",
+		"preferred_username", "profile", "picture", "website", "gender",
+		"birthdate", "zoneinfo", "locale", "updated_at",
+	},
 	"email":   {"email", "email_verified"},
-	"phone":   {"phone", "phone_verified"},
+	"phone":   {"phone_number", "phone_number_verified"},
 	"address": {"address"},
+}
+
+// ScopedClaims keeps the claims the scopes release under the default
+// §5.4 mapping; userinfo uses it so it releases what the ID token does.
+func ScopedClaims(claims map[string]any, scopes []string) map[string]any {
+	allowed := buildAllowedClaimsSet(&IDTokenParams{RequestedScopes: scopes})
+	out := make(map[string]any, len(claims))
+	for k, v := range claims {
+		if _, ok := allowed[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // IDTokenParams carries optional scope-filtering and custom claim data for
@@ -869,42 +926,8 @@ func generateIDTokenWithContext(ctx context.Context, userUUID, issuer, clientID,
 	}
 
 	// Add profile claims filtered by the requested scopes.
-	if profile != nil {
-		if profile.Name != "" {
-			addClaim("name", profile.Name)
-		}
-		if profile.Email != "" {
-			addClaim("email", profile.Email)
-			addClaim("email_verified", profile.EmailVerified)
-		}
-		if profile.Phone != "" {
-			addClaim("phone", profile.Phone)
-			addClaim("phone_verified", profile.PhoneVerified)
-		}
-		if profile.FirstName != "" {
-			addClaim("first_name", profile.FirstName)
-		}
-		if profile.MiddleName != "" {
-			addClaim("middle_name", profile.MiddleName)
-		}
-		if profile.LastName != "" {
-			addClaim("last_name", profile.LastName)
-		}
-		if profile.Suffix != "" {
-			addClaim("suffix", profile.Suffix)
-		}
-		if profile.Birthdate != "" {
-			addClaim("birthdate", profile.Birthdate)
-		}
-		if profile.Gender != "" {
-			addClaim("gender", profile.Gender)
-		}
-		if profile.Address != "" {
-			addClaim("address", profile.Address)
-		}
-		if profile.Picture != "" {
-			addClaim("picture", profile.Picture)
-		}
+	for name, value := range profile.Claims() {
+		addClaim(name, value)
 	}
 
 	// Merge extra claims last (they may override profile claims). Client-configured

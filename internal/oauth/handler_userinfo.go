@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
@@ -54,41 +55,13 @@ func (h *OAuthUserInfoHandler) UserInfo(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	resp := OAuthUserInfoResponseDTO{
-		Sub: sub,
+	// The same profile and §5.4 scope mapping as the ID token (OIDC Core §5.3.2).
+	scopes := make([]string, 0, len(tokenScopes))
+	for scope := range tokenScopes {
+		scopes = append(scopes, scope)
 	}
-
-	if _, ok := tokenScopes["email"]; ok {
-		resp.Email = user.Email
-		resp.EmailVerified = user.IsEmailVerified
-	}
-	if _, ok := tokenScopes["phone"]; ok {
-		resp.Phone = user.Phone
-		resp.PhoneVerified = user.IsPhoneVerified
-	}
-	if _, ok := tokenScopes["profile"]; ok {
-		resp.Name = composeUserDisplayName(user)
-		resp.UpdatedAt = user.UpdatedAt.Unix()
-		if user.Profile != nil {
-			resp.GivenName = user.Profile.FirstName
-			if user.Profile.LastName != nil {
-				resp.FamilyName = *user.Profile.LastName
-			}
-			if user.Profile.ProfileURL != nil {
-				resp.Picture = *user.Profile.ProfileURL
-			}
-			resp.MiddleName = derefString(user.Profile.MiddleName)
-			resp.Gender = derefString(user.Profile.Gender)
-			resp.Zoneinfo = derefString(user.Profile.Zoneinfo)
-			resp.Locale = derefString(user.Profile.Locale)
-			if user.Profile.Birthdate != nil {
-				resp.Birthdate = user.Profile.Birthdate.Format("2006-01-02")
-			}
-		}
-	}
-	if _, ok := tokenScopes["address"]; ok && user.Profile != nil {
-		resp.Address = user.Profile.Address
-	}
+	resp := jwt.ScopedClaims(buildUserProfile(user).Claims(), scopes)
+	resp["sub"] = sub
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

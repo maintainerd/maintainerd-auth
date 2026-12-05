@@ -80,17 +80,18 @@ func TestOAuthUserInfoHandler_UserInfo_Success(t *testing.T) {
 	assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 
-	var resp OAuthUserInfoResponseDTO
+	var resp map[string]any
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
 
-	assert.Equal(t, "identity-sub-123", resp.Sub)
-	assert.Equal(t, "user@example.com", resp.Email)
-	assert.True(t, resp.EmailVerified)
-	assert.Equal(t, "+1234567890", resp.Phone)
-	assert.False(t, resp.PhoneVerified)
-	assert.Equal(t, "Jane Doe", resp.Name)
-	assert.Equal(t, now.Unix(), resp.UpdatedAt)
-	assert.Empty(t, resp.Picture)
+	assert.Equal(t, "identity-sub-123", resp["sub"])
+	assert.Equal(t, "user@example.com", resp["email"])
+	assert.Equal(t, true, resp["email_verified"])
+	assert.Equal(t, "+1234567890", resp["phone_number"])
+	assert.Equal(t, false, resp["phone_number_verified"])
+	assert.Equal(t, "Jane Doe", resp["name"])
+	// updated_at is a JSON number of seconds (OIDC Core §5.1).
+	assert.Equal(t, float64(now.Unix()), resp["updated_at"])
+	assert.NotContains(t, resp, "picture")
 }
 
 func TestOAuthUserInfoHandler_UserInfo_OpenIDOnly(t *testing.T) {
@@ -118,13 +119,9 @@ func TestOAuthUserInfoHandler_UserInfo_OpenIDOnly(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var resp OAuthUserInfoResponseDTO
+	var resp map[string]any
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
-	assert.Equal(t, "identity-sub-123", resp.Sub)
-	assert.Empty(t, resp.Email)
-	assert.Empty(t, resp.Phone)
-	assert.Empty(t, resp.Name)
-	assert.Zero(t, resp.UpdatedAt)
+	assert.Equal(t, map[string]any{"sub": "identity-sub-123"}, resp)
 }
 
 func TestOAuthUserInfoHandler_UserInfo_NilProfileURL(t *testing.T) {
@@ -147,9 +144,9 @@ func TestOAuthUserInfoHandler_UserInfo_NilProfileURL(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var resp OAuthUserInfoResponseDTO
+	var resp map[string]any
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
-	assert.Empty(t, resp.Picture)
+	assert.NotContains(t, resp, "picture")
 }
 
 func TestOAuthUserInfoHandler_UserInfo_NoProfile(t *testing.T) {
@@ -170,9 +167,9 @@ func TestOAuthUserInfoHandler_UserInfo_NoProfile(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var resp OAuthUserInfoResponseDTO
+	var resp map[string]any
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
-	assert.Empty(t, resp.Picture)
+	assert.NotContains(t, resp, "picture")
 }
 
 func TestOAuthUserInfoHandler_UserInfo_EmptySubFallsBackToUUID(t *testing.T) {
@@ -196,9 +193,9 @@ func TestOAuthUserInfoHandler_UserInfo_EmptySubFallsBackToUUID(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var resp OAuthUserInfoResponseDTO
+	var resp map[string]any
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
-	assert.Equal(t, userUUID.String(), resp.Sub)
+	assert.Equal(t, userUUID.String(), resp["sub"])
 }
 
 func TestOAuthUserInfoHandler_UserInfo_WithProfileURL(t *testing.T) {
@@ -222,9 +219,9 @@ func TestOAuthUserInfoHandler_UserInfo_WithProfileURL(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var resp OAuthUserInfoResponseDTO
+	var resp map[string]any
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
-	assert.Equal(t, picURL, resp.Picture)
+	assert.Equal(t, picURL, resp["picture"])
 }
 
 func TestComposeUserDisplayName(t *testing.T) {
@@ -317,4 +314,38 @@ func TestOAuthUserInfoHandler_UserInfo_ProfileAndAddressClaims(t *testing.T) {
 	resp = call("openid")
 	assert.NotContains(t, resp, "address")
 	assert.NotContains(t, resp, "birthdate")
+}
+
+// D8 (ECO-028): userinfo releases the same OIDC Core §5.1 claims as the ID
+// token for the same scopes (Core §5.3.2), and never the legacy names.
+func TestOAuthUserInfoHandler_UserInfo_MatchesIDTokenClaims(t *testing.T) {
+	last, pic := "Doe", "https://example.com/p.png"
+	user := &User{
+		UserUUID: uuid.New(), Username: "jane", Email: "jane@example.com", IsEmailVerified: true,
+		Phone: "+15550100", UpdatedAt: time.Unix(1700000000, 0),
+		Profile: &Profile{FirstName: "Jane", LastName: &last, ProfileURL: &pic,
+			Address: map[string]any{"formatted": "1 Main St"}},
+	}
+	scopes := "openid profile email phone address"
+	r := httptest.NewRequest(http.MethodGet, "/oauth/userinfo", nil)
+	r = middleware.WithJWTClaims(r, &middleware.JWTClaims{Sub: "s", Scope: scopes})
+	r = middleware.WithAuthContext(r, &authctx.AuthContext{User: user})
+	w := httptest.NewRecorder()
+	NewOAuthUserInfoHandler().UserInfo(w, r)
+	var resp map[string]any
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
+
+	idClaims := buildUserProfile(user).Claims()
+	want := []string{"sub"}
+	for k := range idClaims {
+		want = append(want, k)
+	}
+	got := make([]string, 0, len(resp))
+	for k := range resp {
+		got = append(got, k)
+	}
+	assert.ElementsMatch(t, want, got)
+	assert.ElementsMatch(t, []string{"sub", "name", "given_name", "family_name", "preferred_username",
+		"picture", "updated_at", "email", "email_verified", "phone_number", "phone_number_verified", "address"}, got)
+	assert.Equal(t, float64(1700000000), resp["updated_at"])
 }

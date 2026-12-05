@@ -723,14 +723,15 @@ func workloadTokenClaims(
 // degrade to a correct token rather than deny service; the create/update
 // validator refuses them up front so an operator learns at configuration time.
 // Note the direction is inverted relative to clients.claim_mappers: here the
-// reserved check applies to the map's VALUE, not its key.
+// reserved check applies to the map's VALUE, not its key. A standard OIDC name
+// (Core §5.1) is kept only when the upstream value has its standard type.
 func buildExtraClaims(claims map[string]interface{}, mapping map[string]string, subjectClaim string) map[string]any {
 	extra := map[string]any{}
 	for externalKey, internalKey := range mapping {
 		if internalKey == "" || jwt.IsReservedClaim(internalKey) {
 			continue
 		}
-		if v := lookupClaim(claims, externalKey); v != nil {
+		if v := lookupClaim(claims, externalKey); v != nil && jwt.HasStandardClaimType(internalKey, v) {
 			extra[internalKey] = v
 		}
 	}

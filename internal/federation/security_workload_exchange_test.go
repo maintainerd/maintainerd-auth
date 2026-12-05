@@ -102,6 +102,18 @@ func TestBuildExtraClaims_ReservedCheckIsCaseInsensitive(t *testing.T) {
 	assert.NotContains(t, extra, "sub")
 }
 
+// D8: a mapping onto an OIDC Core §5.1 name keeps the value only when it has
+// the standard type.
+func TestBuildExtraClaims_StandardClaimNeedsStandardType(t *testing.T) {
+	extra := buildExtraClaims(
+		map[string]interface{}{"sub": "workload", "when": "yesterday", "who": "Jane"},
+		map[string]string{"when": "updated_at", "who": "given_name"},
+		"sub",
+	)
+	assert.NotContains(t, extra, "updated_at")
+	assert.Equal(t, "Jane", extra["given_name"])
+}
+
 // matchSubjectPattern stays deliberately permissive — it is a glob matcher, not a
 // gate. Breadth is decided by SubjectPatternTooBroad, which runs BOTH at write time
 // (validation) and at match time (matchFederation). This documents the split so

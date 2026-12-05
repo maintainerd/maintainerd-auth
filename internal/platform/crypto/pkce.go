@@ -55,6 +55,7 @@ func ComputeS256Challenge(codeVerifier string) string {
 // HashAuthorizationCode produces a SHA-256 hash of the raw authorization code
 // for storage. The raw code is never persisted.
 func HashAuthorizationCode(code string) string {
+	// Not a password hash: every input is a 256-bit server-generated random token, so a fast hash is the right lookup key.
 	sum := sha256.Sum256([]byte(code))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }

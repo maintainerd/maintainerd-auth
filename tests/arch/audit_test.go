@@ -27,7 +27,6 @@ func TestHandlersDoNotWriteAudit(t *testing.T) {
 		"internal/user/handler_account.go",
 		"internal/user/handler_data_erasure.go",
 		"internal/user/handler_profile.go",
-		"internal/user/handler_setting.go",
 		"internal/user/handler_user.go",
 		"internal/user/handler_user_consent.go",
 		"internal/user/handler_user_trusted_device.go",

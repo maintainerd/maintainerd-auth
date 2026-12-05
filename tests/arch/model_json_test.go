@@ -11,8 +11,7 @@ import (
 // D11 (DAT-020 item 6): database models are never serialised. Responses, audit
 // snapshots, cache entries and event payloads go through DTOs, so a GORM model
 // (model_*.go) carries no `json` tag, and secrets stay out by construction
-// rather than through json:"-". Files still tagged are listed; the list may
-// only shrink.
+// rather than through json:"-". No model file is allowed a json tag.
 func TestModelsCarryNoJSONTags(t *testing.T) {
 	got := map[string]bool{}
 	for _, f := range parseInternal(t) {
@@ -30,22 +29,5 @@ func TestModelsCarryNoJSONTags(t *testing.T) {
 			return true
 		})
 	}
-	ratchet(t, "D11 model has json tags", got, []string{
-		"internal/branding/model_branding.go",
-		"internal/event/model_event_route.go",
-		"internal/event/model_event_type.go",
-		"internal/event/model_outbox.go",
-		"internal/event/model_tenant_event_type.go",
-		"internal/federation/model_workload_identity_federation.go",
-		"internal/invite/model_invite.go",
-		"internal/notifier/model_email_config.go",
-		"internal/notifier/model_sms_config.go",
-		"internal/secpolicy/model_ip_restriction_rule.go",
-		"internal/secpolicy/model_setting.go",
-		"internal/secpolicy/model_settings_audit.go",
-		"internal/user/model_user.go",
-		"internal/webhook/model_delivery_history.go",
-		"internal/webhook/model_endpoint.go",
-		"internal/webhook/model_endpoint_event.go",
-	})
+	ratchet(t, "D11 model has json tags", got, nil)
 }

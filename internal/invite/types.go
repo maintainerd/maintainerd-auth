@@ -1,6 +1,10 @@
 package invite
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // SendInviteRequestDTO represents the payload to invite a user.
 type SendInviteRequestDTO struct {
@@ -59,4 +63,41 @@ func toInviteContextResponseDTO(i Invite, rawToken string) InviteContextResponse
 		ExpiresAt:   i.ExpiresAt,
 		Status:      i.Status,
 	}
+}
+
+// inviteAuditSnapshot is the invite.send audit "after" snapshot (D11). Its keys
+// are the ones the audit log has always recorded for an invite; the token digest
+// has no field, so it cannot reach the log.
+type inviteAuditSnapshot struct {
+	InviteID           int64      `json:"InviteID"`
+	InviteUUID         uuid.UUID  `json:"InviteUUID"`
+	TenantID           int64      `json:"TenantID"`
+	ClientID           int64      `json:"ClientID"`
+	RegistrationFlowID *int64     `json:"RegistrationFlowID"`
+	InvitedByUserID    *int64     `json:"InvitedByUserID"`
+	InvitedEmail       string     `json:"InvitedEmail"`
+	MemberRole         *string    `json:"MemberRole"`
+	CallbackURL        *string    `json:"CallbackURL"`
+	Status             string     `json:"Status"`
+	ExpiresAt          *time.Time `json:"ExpiresAt"`
+	UsedAt             *time.Time `json:"UsedAt"`
+	CreatedBy          *int64     `json:"CreatedBy"`
+	UpdatedBy          *int64     `json:"UpdatedBy"`
+	CreatedAt          time.Time  `json:"CreatedAt"`
+	UpdatedAt          time.Time  `json:"UpdatedAt"`
+	DeletedAt          *time.Time `json:"DeletedAt"`
+}
+
+func newInviteAuditSnapshot(i *Invite) inviteAuditSnapshot {
+	snap := inviteAuditSnapshot{
+		InviteID: i.InviteID, InviteUUID: i.InviteUUID, TenantID: i.TenantID, ClientID: i.ClientID,
+		RegistrationFlowID: i.RegistrationFlowID, InvitedByUserID: i.InvitedByUserID,
+		InvitedEmail: i.InvitedEmail, MemberRole: i.MemberRole, CallbackURL: i.CallbackURL,
+		Status: i.Status, ExpiresAt: i.ExpiresAt, UsedAt: i.UsedAt,
+		CreatedBy: i.CreatedBy, UpdatedBy: i.UpdatedBy, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt,
+	}
+	if i.DeletedAt.Valid {
+		snap.DeletedAt = &i.DeletedAt.Time
+	}
+	return snap
 }

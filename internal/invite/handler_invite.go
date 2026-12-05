@@ -75,7 +75,7 @@ func (h *InviteHandler) Send(w http.ResponseWriter, r *http.Request) {
 	}
 
 	actorUserID := &user.UserID
-	changesJSON, _ := json.Marshal(map[string]any{"after": result})
+	changesJSON, _ := json.Marshal(map[string]any{"after": newInviteAuditSnapshot(result)})
 	h.logAudit(r, tenant.TenantID, actorUserID, "invite.send", "invite", result.InviteUUID.String(), &result.InviteUUID, string(changesJSON), "success")
 
 	resp.Success(w, nil, "Invite sent successfully")

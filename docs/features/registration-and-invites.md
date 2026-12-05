@@ -150,7 +150,7 @@ Per-flow settings (owned by `internal/idp`): `required_fields`, `verification_re
 ## Security considerations
 
 - **Public-surface contract**: every public route requires `client_id` and rejects `tenant_id`; the tenant is always derived from the resolved client, never from the request (`authenticationContextQuery`).
-- **Invite tokens are digest-at-rest bearer credentials**: 32 bytes of CSPRNG, stored only as a SHA-256 digest (`base64url`), delivered only inside a **signed URL** (`expires`+`sig`). A DB read (backup, replica, SQLi) yields no redeemable token. `json:"-"` keeps the digest out of audit snapshots. Empty tokens fail closed in the repository.
+- **Invite tokens are digest-at-rest bearer credentials**: 32 bytes of CSPRNG, stored only as a SHA-256 digest (`base64url`), delivered only inside a **signed URL** (`expires`+`sig`). A DB read (backup, replica, SQLi) yields no redeemable token. The audit snapshot is a DTO with no field for the digest, so it cannot reach the log. Empty tokens fail closed in the repository.
 - **Step-up + permission on issuance**: sending/resending an invite (which can grant roles) needs `user:invite` **and** an `acr=2` session.
 - **Grant-what-you-hold / grant cap**: an inviter cannot bind a flow granting roles they lack; and the redeem-time cap strips cross-tenant, system, soft-deleted, and management-permission roles regardless of what the flow lists.
 - **System flows are invite-only**: a self-service link can never redeem an `is_system` flow (e.g. owner onboarding / super-admin) — reported as not-found so existence isn't confirmed.

@@ -20,7 +20,7 @@ type User struct {
 	Fullname                   string         `gorm:"-"`
 	Email                      string         `gorm:"column:email;serializer:nullempty"`
 	Phone                      string         `gorm:"column:phone;serializer:nullempty"`
-	Password                   *string        `gorm:"column:password" json:"-"`
+	Password                   *string        `gorm:"column:password"`
 	IsEmailVerified            bool           `gorm:"column:is_email_verified;not null;default:false"`
 	IsPhoneVerified            bool           `gorm:"column:is_phone_verified;not null;default:false"`
 	Status                     string         `gorm:"column:status;not null;default:'active'"`

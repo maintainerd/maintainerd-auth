@@ -118,7 +118,7 @@ Notes:
 
 ### Data model
 
-**`webhook_endpoints`** (`model_endpoint.go`): `webhook_endpoint_id`, `webhook_endpoint_uuid`, `tenant_id`, `url`, `secret_encrypted` (`json:"-"`), `subscribe_all`, `max_retries` (default 3), `timeout_seconds` (default 30), `description`, `metadata` (jsonb), `status` (default `active`), `consecutive_failures` (default 0), `last_triggered_at`, `created_by`/`updated_by`, timestamps, `deleted_at` (soft delete). Status values in use: `active`, `inactive`, `quarantined`.
+**`webhook_endpoints`** (`model_endpoint.go`): `webhook_endpoint_id`, `webhook_endpoint_uuid`, `tenant_id`, `url`, `secret_encrypted`, `subscribe_all`, `max_retries` (default 3), `timeout_seconds` (default 30), `description`, `metadata` (jsonb), `status` (default `active`), `consecutive_failures` (default 0), `last_triggered_at`, `created_by`/`updated_by`, timestamps, `deleted_at` (soft delete). Status values in use: `active`, `inactive`, `quarantined`.
 
 **`webhook_endpoint_events`** (`model_endpoint_event.go`): M:N join of endpoint → `event_type_id`. Subscription matching resolves the event by canonical `event_types.key` via `ExistsByEndpointAndEventKey` (`repository_endpoint_event.go:44`).
 
@@ -144,7 +144,7 @@ Per-tenant cap: **50** endpoints, enforced by `RateLimitAndCapMiddleware` on cre
 ## Security considerations
 
 - **SSRF hardening (defense in depth).** URLs must be HTTPS. At registration, literal-IP hosts are checked against a blocklist and hostnames get a best-effort DNS check (`validation_endpoint.go:12`). The authoritative guard is at **delivery time**: `SafeDeliveryClient` resolves the host **once inside `DialContext`**, rejects if *any* resolved address is loopback/private/link-local/unspecified/multicast or in the extra blocked ranges (RFC 6598 CGNAT, RFC 6890, RFC 2544, NAT64 prefixes), then dials the **pinned IP literal** — closing the DNS-rebinding/TOCTOU window. The deny-list is the deployment's one outbound policy (D4): an operator opens an internal receiver with `OUTBOUND_ALLOWED_HOSTS` / `OUTBOUND_ALLOWED_CIDRS`, development opens loopback, and cloud metadata addresses can never be opened (`deliver_client.go:44`, `security_url.go:105`). Redirects reuse the pinned transport and re-enforce HTTPS on every hop (`deliver_client.go:34`). TLS still verifies against the original hostname.
-- **Signing secret.** 48-char CSPRNG value (`crypto.GenerateRandomString`), stored **encrypted at rest** (`crypto.EncryptAtRest`), returned **once** on create and on `rotate_secret` — never again (`service_endpoint.go:145`). Excluded from all reads via `json:"-"` and omitted from the response DTO on non-create paths.
+- **Signing secret.** 48-char CSPRNG value (`crypto.GenerateRandomString`), stored **encrypted at rest** (`crypto.EncryptAtRest`), returned **once** on create and on `rotate_secret` — never again (`service_endpoint.go:145`). Responses go through DTOs (the model is never serialised), which leave it out on non-create paths.
 - **Tenant isolation.** Every lookup is scoped by `FindByUUIDAndTenantID`; subscriptions and replays reject event types / outbox events belonging to another tenant (`handler_subscription.go:128`, `deliver.go`).
 - **Thin payloads.** Only IDs and changed-field names cross the wire; consumers must re-fetch. Keeps user data off third-party endpoints.
 - **At-least-once delivery.** Duplicates are possible (retries, replays, per-arm re-claim); consumers must dedup on `event_id`.

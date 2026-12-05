@@ -49,6 +49,7 @@ const ClientAddOrUpdateForm = lazy(() => import('./pages/clients/form'))
 const EventsAndWebhooksPage = lazy(() => import('./pages/events/EventsAndWebhooksPage'))
 const WebhookDetailsPage = lazy(() => import('./pages/webhooks/details'))
 const WebhookAddOrUpdateForm = lazy(() => import('./pages/webhooks/form'))
+const EventRouteForm = lazy(() => import('./pages/event-routes/form/EventRouteForm'))
 const WorkloadIdentityDetailsPage = lazy(() => import('./pages/workload-identity/details'))
 const WorkloadIdentityAddOrUpdateForm = lazy(() => import('./pages/workload-identity/form'))
 const PolicyDetailsPage = lazy(() => import('./pages/policies/details'))
@@ -163,6 +164,8 @@ function App() {
           <Route path="webhooks/:webhookId" element={<WebhookDetailsPage />} />
           <Route path="webhooks/:webhookId/edit" element={<WebhookAddOrUpdateForm />} />
           <Route path="events" element={<EventsAndWebhooksPage />} />
+          <Route path="event-routes/create" element={<EventRouteForm />} />
+          <Route path="event-routes/:routeId/edit" element={<EventRouteForm />} />
           <Route path="audit-log/:uuid" element={<AuditLogDetailsPage />} />
           <Route path="workload-identity" element={<ApplicationsPage defaultTab="workload-identity" />} />
           <Route path="workload-identity/create" element={<WorkloadIdentityAddOrUpdateForm />} />

@@ -103,10 +103,8 @@ The console is a single-page React application with a layered architecture and s
               │                       │                    │
               │                       ▼                    │
               │                     Hooks                  │
-              │      ┌───────────────┴───────────────┐     │
-              │      ▼                               ▼     │
-              │  Redux Toolkit              TanStack Query │
-              │  (auth, tenant)             (server state) │
+              │                 TanStack Query             │
+              │   (server state, incl. tenant + session)   │
               │                       │                    │
               │                       ▼                    │
               │              Service Layer (Axios)         │
@@ -125,9 +123,9 @@ The console is a single-page React application with a layered architecture and s
 |---|---|
 | Pages (`src/pages/`) | Route-bound views; consume hooks, render UI |
 | Components (`src/components/`) | Reusable primitives (ui, layout, sidebar, data-table, …) |
-| Hooks (`src/hooks/`) | Bridge between Redux/Query and the service layer |
+| Hooks (`src/hooks/`) | TanStack Query bindings over the service layer; `useAuth`/`useTenant` read the boot queries |
 | Services (`src/services/api/`) | Typed HTTP calls; the only layer that knows about Axios |
-| Store (`src/store/`) | Redux Toolkit slices for session-scoped state |
+| Boot and routes (`src/app/`) | The boot queries (tenant, then session), the route table with `handle.access` and error elements |
 
 See [`docs/architecture.md`](docs/architecture.md) for the full breakdown.
 

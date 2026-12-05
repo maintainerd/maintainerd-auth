@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 21/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 41/50 | 1 |
-| **Total** | **16** | **76** | **171** | **92** | **355** | **319/355** | **29** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 43/50 | 1 |
+| **Total** | **16** | **76** | **171** | **92** | **355** | **321/355** | **29** |
 
 ### All tickets (most severe first)
 
@@ -447,7 +447,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-008](14-frontend/UIX-008-tenant-owner-member-and-root-rules-not-mirrored.md) | 14-frontend | 🟡 Medium | Parity | Tenant pages ignore the owner/member rules and root-tenant immutability: actions the backend refuses are offered, and the root display name cannot be saved | Confirmed |
 | ✅ Done | [UIX-009](14-frontend/UIX-009-navigation-and-actions-ignore-the-callers-permissions.md) | 14-frontend | 🟡 Medium | UX | Navigation, buttons and routes ignore the caller's permissions; the Tenants area shows in every tenant's console | Confirmed |
 | ✅ Done | [UIX-010](14-frontend/UIX-010-management-forms-lag-the-backend-rules.md) | 14-frontend | 🟡 Medium | Parity | Management forms lag the backend: IPv4-only IP rules, no API identifier, no SAML request signing, no statement `sid`, "log" SMS provider in production | Confirmed |
-| 🟨 Partial | [UIX-011](14-frontend/UIX-011-console-bootstrap-one-boot-state-and-one-composition-root.md) | 14-frontend | 🟡 Medium | Architecture | Console start-up is spread over five state holders and seven navigation points; make it one boot state machine and one composition root | Confirmed |
+| ✅ Done | [UIX-011](14-frontend/UIX-011-console-bootstrap-one-boot-state-and-one-composition-root.md) | 14-frontend | 🟡 Medium | Architecture | Console start-up is spread over five state holders and seven navigation points; make it one boot state machine and one composition root | Confirmed |
 | ✅ Done | [UIX-012](14-frontend/UIX-012-every-failed-request-shows-two-toasts.md) | 14-frontend | 🟡 Medium | Bug | Every failed save shows two error toasts (global mutation handler plus the call site) | Confirmed |
 | ✅ Done | [UIX-013](14-frontend/UIX-013-console-loading-error-and-404-states-differ-from-the-shell.md) | 14-frontend | 🟡 Medium | Consistency | Console loading, error and 404 states change layout family: the 404 renders a login card inside the shell, the crash screen is hand-styled, and nine settings pages copy their own skeleton | Confirmed |
 | 🟨 Partial | [UIX-017](14-frontend/UIX-017-console-accessibility-gaps.md) | 14-frontend | 🟡 Medium | Accessibility | Console accessibility gaps: no live regions for loading and errors, unassociated labels, toast-only errors, no WCAG 2.2 AA pass | Likely |
@@ -459,7 +459,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-107](14-frontend/UIX-107-rate-limit-and-lockout-navigation-discards-the-current-step.md) | 14-frontend | 🟡 Medium | UX / Bug | A 429 or 423 anywhere in sign-in navigates to a full-screen page and discards the step in progress | Confirmed |
 | ✅ Done | [UIX-108](14-frontend/UIX-108-device-and-ciba-approval-show-no-verified-request-details.md) | 14-frontend | 🟡 Medium | Security | Device and CIBA approval show no server-verified request details, and the CIBA binding message is read from the URL | Confirmed |
 | ✅ Done | [UIX-109](14-frontend/UIX-109-consent-screen-below-hosted-ui-standard.md) | 14-frontend | 🟡 Medium | UX / Security | Consent screen is below hosted-UI standard: raw scope strings, no client identity, no account switch, errors in toasts | Confirmed |
-| 🟨 Partial | [UIX-110](14-frontend/UIX-110-bootstrap-two-sources-of-server-state-and-boundary-inside-the-gate.md) | 14-frontend | 🟡 Medium | Architecture | Bootstrap keeps server state in two places, puts the error boundary inside the gate, and does not group routes by shell | Confirmed |
+| ✅ Done | [UIX-110](14-frontend/UIX-110-bootstrap-two-sources-of-server-state-and-boundary-inside-the-gate.md) | 14-frontend | 🟡 Medium | Architecture | Bootstrap keeps server state in two places, puts the error boundary inside the gate, and does not group routes by shell | Confirmed |
 | 🟨 Partial | [UIX-111](14-frontend/UIX-111-seven-loading-styles-five-error-page-variants-toasts-for-flow-errors.md) | 14-frontend | 🟡 Medium | UX / Consistency | Seven loading styles, five error-page variants, and toasts for in-flow errors | Confirmed |
 | ✅ Done | [UIX-112](14-frontend/UIX-112-keyboard-and-screen-reader-gaps-in-sign-in-flows.md) | 14-frontend | 🟡 Medium | Accessibility | Keyboard and screen-reader gaps in the sign-in flows | Confirmed |
 | ✅ Done | [UIX-113](14-frontend/UIX-113-password-field-rules-do-not-match-the-enforced-policy.md) | 14-frontend | 🟡 Medium | UX / Parity | Password field rules do not match the enforced policy (strength score, identity words, fallback), and reset forms are not password-manager friendly | Confirmed |

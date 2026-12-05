@@ -18,7 +18,7 @@ This document describes the internal architecture of **Maintainerd Auth Console*
   - [Hooks](#hooks)
   - [Service Layer](#service-layer)
   - [HTTP Client](#http-client)
-  - [Global State (Redux)](#global-state-redux)
+  - [Boot State](#boot-state)
   - [Server State (TanStack Query)](#server-state-tanstack-query)
 - [Multi-Tenancy](#multi-tenancy)
 - [Authentication Flow](#authentication-flow)
@@ -35,7 +35,7 @@ The console is a **single-page React application** that follows a layered archit
 ```
 Pages / Components
        ↓
-   Hooks  (Redux + Query bindings)
+   Hooks  (TanStack Query bindings)
        ↓
   Service Layer  (typed API calls)
        ↓
@@ -77,13 +77,10 @@ Practical consequences for this codebase:
 │                       │                                         │
 │                       ▼                                         │
 │                     Hooks                                       │
-│           ┌───────────┴───────────┐                             │
-│           ▼                       ▼                             │
-│   Redux Toolkit slice      TanStack Query                       │
-│   (auth, tenant)           (everything else: server state)      │
-│           │                       │                             │
-│           └───────────┬───────────┘                             │
 │                       ▼                                         │
+│                 TanStack Query                                  │
+│     (boot: tenant + session; every page's server state)         │
+│                       │                                         │
 │                Service Layer                                    │
 │       (src/services/api/<resource>/index.ts)                    │
 │                       │                                         │
@@ -121,22 +118,28 @@ Mutations (create/update/delete) follow the same pipeline but additionally call 
 
 ## Entry Point & Bootstrap
 
-`src/main.tsx` mounts the tree with the providers required by every page:
+`src/main.tsx` renders `App`, the composition root (UIX-011):
 
 ```
-<Provider store={store}>
-  <BrowserRouter>
-    <App />
-  </BrowserRouter>
-</Provider>
+<QueryClientProvider client={queryClient}>
+  <ConsoleBrandingProvider>
+    <RouterProvider router={createBrowserRouter(routes)} />
+  </ConsoleBrandingProvider>
+  <ToastContainer />
+</QueryClientProvider>
 ```
 
-`App.tsx` then runs two bootstrap effects:
+`src/app/routes.tsx` holds the route objects. The root layout route renders
+`AppBootstrap`, the boot gate: it runs the tenant query (setup detection on a
+fresh install) and then the session query (`src/app/boot.ts`), shows the one
+boot splash meanwhile, and hands over to `RouteGuard`. Each route declares who
+may open it with `handle.access` (`open`, `guest`, `public`, or `protected` by
+default); the gate and the guard read it with `useMatches()`.
 
-1. **Auth init** — calls `initializeAuth()` once on mount. This dispatches `initializeAuthAsync`, which hits `/profile` to validate the session cookie and hydrate the Redux `auth` slice.
-2. **Tenant init** — runs whenever `location.pathname` or `location.search` changes. `determineTenantIdentifier` extracts the tenant from the URL, then `initializeFromLocation` resolves the tenant via the API (with `lastTenantIdentifierRef` guarding redundant calls).
-
-The `QueryClientProvider` wraps `<Routes>` so every page inside has access to the shared `QueryClient` instance from `src/lib/queryClient.ts`.
+Error elements: the root route's is the branded full-page error (a crash while
+booting is never a white screen); the signed-in shell's renders inside
+`PrivateLayout`, so a page crash or a missing chunk after a deploy keeps the
+sidebar and top bar. Both clear on navigation.
 
 ---
 
@@ -197,13 +200,13 @@ Pages are declarative — they consume hooks and render UI. They do **not** impo
 
 ### Hooks
 
-`src/hooks/use<Resource>.ts` is where Redux and Query are bridged:
+`src/hooks/use<Resource>.ts` binds the service layer to TanStack Query:
 
 - For **server state** (users, roles, services, etc.), each hook file exports:
   - A `<resource>Keys` factory for query keys.
   - One `useQuery` hook per read endpoint.
   - One `useMutation` hook per write endpoint, each invalidating the right keys on success.
-- For **session state** (`useAuth`, `useTenant`), hooks wrap `useAppDispatch` / `useAppSelector` and expose imperative methods backed by Redux thunks.
+- For **boot state** (`useAuth`, `useTenant`), hooks read the boot queries without fetching; only the boot gate runs them, in order.
 
 ### Service Layer
 
@@ -227,14 +230,15 @@ export async function fetchUsers(
 
 Endpoint paths are centralized in `API_ENDPOINTS` in `src/services/api/config.ts`. No service file should hard-code a path.
 
-### Global State (Redux)
+### Boot State
 
-Redux Toolkit is reserved for **session-scoped concerns** that the entire app reacts to:
-
-- `src/store/auth/` — current profile, `isAuthenticated`, `isInitialized`, login/logout/forgot/reset thunks.
-- `src/store/tenant/` — currently active tenant and its metadata.
-
-`src/store/hooks.ts` exports the typed `useAppDispatch` and `useAppSelector` aliases.
+The host's tenant and the session are server state too: two queries in
+`src/app/boot.ts` (`bootKeys.tenant`, `bootKeys.session`), never stale, and
+nothing else stores them. `authStatusOf` turns the session query into the
+four-state verdict (`unknown`, `authenticated`, `anonymous`, `error`);
+`resolveBootState` turns both into what the gate renders. A tenant that turns
+unavailable mid-session (any response with `tenant_unavailable` or
+`maintenance_mode`) is written onto the tenant query.
 
 ### Server State (TanStack Query)
 
@@ -246,24 +250,26 @@ Query keys follow the hierarchical factory convention (see `userKeys` in `src/ho
 
 ## Multi-Tenancy
 
-The app is multi-tenant by URL: every authenticated page is mounted under `/:tenantId/...`. `determineTenantIdentifier` (`src/utils/tenant.ts`) extracts the identifier from the path or query string and `useTenant` resolves it via the API.
-
-Switching tenants is just a navigation — when `location.pathname` changes, `App.tsx`'s tenant effect re-runs `initializeFromLocation` and the Redux `tenant` slice is updated. Query caches are not tenant-partitioned today; see [`checklist.md`](./checklist.md) for the planned cache-key change.
+The tenant is the host's: the backend resolves it from the full host
+(`GET /tenant?domain=`), once per page load, into the tenant query. Routes are
+flat (`/dashboard`, `/users`, …) and mean "this tenant's page" on every tenant
+host. `RouteGuard` sends a session whose tenant is not the host's to
+`/no-access`.
 
 ---
 
 ## Authentication Flow
 
-1. The user submits credentials on `/login`.
-2. `useAuth().login()` dispatches `loginAsync` → `authService.login()` → `POST /login`.
-3. The backend sets an HTTP-only cookie containing the access token.
-4. `loginAsync` immediately follows up with `fetchProfile()` so the Redux `auth.profile` is populated.
-5. On every subsequent request, Axios sends the cookie automatically (`withCredentials: true`).
-6. On app reload, `initializeAuthAsync` calls `validateAuthentication()` to rehydrate the session.
+1. A visitor on a protected route is sent to the hosted identity app
+   (authorization code + PKCE); the landing page offers a Sign in button.
+2. `/auth/callback` exchanges the code; the backend sets the HTTP-only session
+   cookie, and `useAuth().refreshAccount()` writes the account into the session
+   query.
+3. Every request sends the cookie (`withCredentials: true`). On reload the boot
+   gate's session query reads `/account` again.
 
-Logout calls `POST /logout`, clears `auth` and `tenant` slices, and the user is redirected to `/login`.
-
----
+Logout is an RP-initiated logout at the identity app, which returns to
+`/logout` and then the login page.
 
 ## Error Handling
 
@@ -313,8 +319,7 @@ Relative imports (`../../services/...`) are reserved for sibling files inside th
 | ---------------- | ---------------------------------------------------- |
 | Framework        | React 19, TypeScript 5.9                             |
 | Build tool       | Vite 7                                               |
-| Routing          | React Router 7                                       |
-| Global state     | Redux Toolkit 2 + react-redux 9                      |
+| Routing          | React Router 7 (data router)                         |
 | Server state     | TanStack Query 5                                     |
 | HTTP             | axios 1                                              |
 | Forms            | react-hook-form 7 + yup 1 (`@hookform/resolvers`)    |

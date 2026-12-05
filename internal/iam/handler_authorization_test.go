@@ -264,3 +264,44 @@ func TestAuthorizationPrincipal_NoSubFallback(t *testing.T) {
 		t.Fatalf("authorizationPrincipal() = %q, want no principal", got)
 	}
 }
+
+// requireSelfAudience admits only a token minted for the caller itself
+// (aud == client_id); a token minted for another API is that API's credential.
+func TestRequireSelfAudience(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		claims *middleware.JWTClaims
+	}{
+		{"no claims", nil},
+		{"empty audience", &middleware.JWTClaims{ClientID: "client-a"}},
+		{"audience of another API", &middleware.JWTClaims{ClientID: "client-a", Audience: "https://storage.example"}},
+	} {
+		t.Run(tc.name+" returns 401 and never reaches the handler", func(t *testing.T) {
+			reached := false
+			next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })
+			r := httptest.NewRequest(http.MethodPost, "/authorize", nil)
+			if tc.claims != nil {
+				r = middleware.WithJWTClaims(r, tc.claims)
+			}
+			w := httptest.NewRecorder()
+			requireSelfAudience(next).ServeHTTP(w, r)
+			assert.Equal(t, http.StatusUnauthorized, w.Code)
+			assert.Contains(t, w.Body.String(), "This token was issued for another audience")
+			assert.False(t, reached)
+		})
+	}
+
+	t.Run("self audience reaches the handler with the same request", func(t *testing.T) {
+		var got *http.Request
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = r
+			w.WriteHeader(http.StatusNoContent)
+		})
+		r := middleware.WithJWTClaims(httptest.NewRequest(http.MethodPost, "/authorize", nil),
+			&middleware.JWTClaims{ClientID: "client-a", Audience: "client-a"})
+		w := httptest.NewRecorder()
+		requireSelfAudience(next).ServeHTTP(w, r)
+		assert.Equal(t, http.StatusNoContent, w.Code)
+		assert.Same(t, r, got)
+	})
+}

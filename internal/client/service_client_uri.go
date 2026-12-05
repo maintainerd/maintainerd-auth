@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -25,6 +26,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 	)
 
 	var createdClient *Client
+	var createdURI *ClientURI
 	var capturedActorID int64
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -68,7 +70,7 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 			Type:     uriType,
 		}
 
-		_, err = txURIRepo.CreateOrUpdate(ctx, newURI)
+		createdURI, err = txURIRepo.CreateOrUpdate(ctx, newURI)
 		if err != nil {
 			return err
 		}
@@ -102,6 +104,10 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("URI added to client: %s (%s)", uri, uriType)),
 	})
+	s.record(ctx, tenantID, "create", "client_uri", createdURI.ClientURIUUID, auditlog.Change{After: ClientURIResponseDTO{
+		ClientURIUUID: createdURI.ClientURIUUID, URI: createdURI.URI, Type: createdURI.Type,
+		CreatedAt: createdURI.CreatedAt, UpdatedAt: createdURI.UpdatedAt,
+	}})
 	return ToClientServiceDataResult(createdClient), nil
 }
 
@@ -233,7 +239,17 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client URI updated: %s (%s)", uri, uriType)),
 	})
-	return ToClientServiceDataResult(updatedClient), nil
+	result := ToClientServiceDataResult(updatedClient)
+	change := auditlog.Change{}
+	if result.ClientURIs != nil {
+		for _, u := range *result.ClientURIs {
+			if u.ClientURIUUID == ClientURIUUID {
+				change.After = ClientURIResponseDTO(u)
+			}
+		}
+	}
+	s.record(ctx, tenantID, "update", "client_uri", ClientURIUUID, change)
+	return result, nil
 }
 
 func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, ClientURIUUID uuid.UUID, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
@@ -319,6 +335,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client URI deleted from client: %s", deletedClient.Name)),
 	})
+	s.record(ctx, tenantID, "delete", "client_uri", ClientURIUUID, auditlog.Change{Before: map[string]any{"id": ClientURIUUID.String()}})
 	return ToClientServiceDataResult(deletedClient), nil
 }
 
@@ -438,5 +455,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client URIs replaced: %s", updatedClient.Name)),
 	})
-	return ToClientServiceDataResult(updatedClient), nil
+	result := ToClientServiceDataResult(updatedClient)
+	s.record(ctx, tenantID, "update", "client_uri", ClientUUID, auditlog.Change{After: clientURIDTOs(result.ClientURIs)})
+	return result, nil
 }

@@ -525,6 +525,21 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	clientSvc, err := client.NewClientService(client.ClientServiceDeps{
+		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, IdpRepo: clientIDPRepo,
+		PermissionRepo: clientPermissionRepo, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
+		ClientRoleRepo: r.clientRoleRepo, RoleRepo: clientRoleRepoAdapter, APIRepo: clientAPIRepo, UserRepo: clientUserRepo,
+		TenantRepo: clientTenantRepo, AuthEvents: authEventSvc, EventService: eventSvc,
+		// Connection changes are authorization changes: reachability is
+		// resolved through client_identity_providers, so a disabled or removed
+		// connection must drop cached user contexts immediately rather than
+		// staying live for the cache TTL.
+		CacheInvalidator: appCache,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	s := &svcs{
 		// Let CORS honour the `cors_origin_uri` entries operators register against
 		// their OAuth clients. Without this a third-party SPA on its own domain
@@ -542,14 +557,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		tenantService:       tenantSvc,
 		tenantMemberService: tenantMemberSvc,
 		idpService:          idpService,
-		clientService: client.NewClientService(db, r.clientRepo, r.clientURIRepo, clientIDPRepo, clientPermissionRepo, r.clientPermissionRepo, r.clientAPIRepo, r.clientRoleRepo, clientRoleRepoAdapter, clientAPIRepo, clientUserRepo, clientTenantRepo, authEventSvc, eventSvc,
-			// Connection changes are authorization changes: reachability is
-			// resolved through client_identity_providers, so a disabled or
-			// removed connection must drop cached user contexts immediately
-			// rather than staying live for the cache TTL.
-			appCache),
-		roleService: roleSvc,
-		userService: userSvc,
+		clientService:       clientSvc,
+		roleService:         roleSvc,
+		userService:         userSvc,
 		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo), tokenMinter,
 			authn.WithEmailVerificationService(emailVerificationSvc),
 			authn.WithConsentRecorder(user.NewUserConsentService(r.userConsentRepo)),

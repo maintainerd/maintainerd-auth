@@ -226,7 +226,7 @@ func TestClientService_Create_ServiceActor(t *testing.T) {
 		// The user repo would fabricate an actor if consulted; returning nil
 		// proves the service-actor path never looks a user up.
 		userRepo := &mockUserRepo{findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil }}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		return svc, mock
@@ -307,7 +307,7 @@ func TestClientService_Update_ServiceActor(t *testing.T) {
 	newSvc := func(t *testing.T, clientRepo *mockClientRepo) (ClientService, sqlmock.Sqlmock) {
 		gormDB, mock := newMockGormDB(t)
 		userRepo := &mockUserRepo{findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil }}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		return svc, mock
@@ -381,7 +381,7 @@ func TestClientService_Update_HumanUnbindsWithEmptyString(t *testing.T) {
 	gormDB, mock := newMockGormDB(t)
 	mock.ExpectBegin()
 	mock.ExpectCommit()
-	svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
+	svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 		&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
 
@@ -402,7 +402,7 @@ func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
 
 	newSvc := func(t *testing.T, held []string, docs [][]byte) (ClientService, sqlmock.Sqlmock) {
 		gormDB, mock := newMockGormDB(t)
-		svc := NewClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
+		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
 		return withGrantAuthority(svc, &mockGrantAuthorityRepo{

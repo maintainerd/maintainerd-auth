@@ -23,7 +23,6 @@ func TestHandlersDoNotWriteAudit(t *testing.T) {
 		}
 	}
 	ratchet(t, "R17 handler writes audit", got, []string{
-		"internal/client/handler_client.go",
 		"internal/mfa/handler_mfa.go",
 		"internal/user/handler_account.go",
 		"internal/user/handler_data_erasure.go",

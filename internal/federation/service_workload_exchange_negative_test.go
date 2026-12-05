@@ -26,7 +26,7 @@ import (
 // Every refusal must happen before anything is minted.
 func TestExchangeWorkloadToken_Refusals(t *testing.T) {
 	issuer, sign := workloadIssuer(t)
-	withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New()})
+	ctx := withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New()})
 	const aud = "https://auth.example.com"
 	fed := WorkloadIdentityFederation{
 		WorkloadIdentityFederationID: 1, WorkloadIdentityFederationUUID: uuid.New(),
@@ -67,7 +67,7 @@ func TestExchangeWorkloadToken_Refusals(t *testing.T) {
 			return "minted", nil
 		}}
 		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, allowAudience{}, nil, minter)
-		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{SubjectToken: token, Scope: scope})
+		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: token, Scope: scope})
 		require.NotNil(t, oerr, "expected a refusal")
 		assert.Nil(t, res)
 		assert.Zero(t, minted, "nothing is minted on a refusal")

@@ -223,6 +223,8 @@ func grpcAuthStreamInterceptor(application *Application, limiter *grpcLimiter) g
 }
 
 func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application, limiter *grpcLimiter, method string) (context.Context, error) {
+	// Claim parsing and every handler resolve tenant uuids through this (ARC-003).
+	ctx = shared.WithTenantRefs(ctx, application.TenantRefs)
 	// The instance's declared ROLE is checked before anything else: it is a
 	// property of the deployment that no credential can change, so a method this
 	// instance does not serve at all should not cost a signature verification —

@@ -20,7 +20,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -267,8 +266,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 	t.Run("authz outage is Unavailable", func(t *testing.T) {
 		initServerTestJWTKeys(t)
 		tenantUUID := uuid.New()
-		shared.SetTenantRefResolver(staticServerTenantRef{id: 1, id2uuid: tenantUUID})
-		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+		refs := staticServerTenantRef{id: 1, id2uuid: tenantUUID}
 		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
@@ -279,7 +277,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		grpcServicePermissions["/test.Service/NeedsPermission"] = "tenant:read"
 		t.Cleanup(func() { delete(grpcServicePermissions, "/test.Service/NeedsPermission") })
 
-		_, err = authenticateAndAuthorizeGRPC(ctx, &Application{AuthorizationService: mockGRPCAuthz{unavailable: true}}, newGRPCLimiter(2, time.Minute), "/test.Service/NeedsPermission")
+		_, err = authenticateAndAuthorizeGRPC(ctx, &Application{AuthorizationService: mockGRPCAuthz{unavailable: true}, TenantRefs: refs}, newGRPCLimiter(2, time.Minute), "/test.Service/NeedsPermission")
 		assert.Equal(t, codes.Unavailable, status.Code(err))
 	})
 
@@ -288,8 +286,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		// The tenant_id claim VALUE is the tenant's opaque UUID; the parse layer
 		// resolves it back to the internal id (1 here) via the injected resolver.
 		tenantUUID := uuid.New()
-		shared.SetTenantRefResolver(staticServerTenantRef{id: 1, id2uuid: tenantUUID})
-		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+		refs := staticServerTenantRef{id: 1, id2uuid: tenantUUID}
 		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
@@ -302,7 +299,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		grpcServicePermissions["/test.Service/NeedsPermission"] = "tenant:read"
 		t.Cleanup(func() { delete(grpcServicePermissions, "/test.Service/NeedsPermission") })
 
-		authCtx, err := authenticateAndAuthorizeGRPC(ctx, &Application{AuthorizationService: mockGRPCAuthz{allowed: true}}, newGRPCLimiter(2, time.Minute), "/test.Service/NeedsPermission")
+		authCtx, err := authenticateAndAuthorizeGRPC(ctx, &Application{AuthorizationService: mockGRPCAuthz{allowed: true}, TenantRefs: refs}, newGRPCLimiter(2, time.Minute), "/test.Service/NeedsPermission")
 		require.NoError(t, err)
 		assert.NotNil(t, middleware.JWTClaimsFromContext(authCtx))
 	})
@@ -312,8 +309,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 	t.Run("service token of a non-active tenant is refused", func(t *testing.T) {
 		initServerTestJWTKeys(t)
 		tenantUUID := uuid.New()
-		shared.SetTenantRefResolver(staticServerTenantRef{id: 1, id2uuid: tenantUUID})
-		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+		refs := staticServerTenantRef{id: 1, id2uuid: tenantUUID}
 		token, err := jwt.GenerateAccessTokenWithOptions("svc-auth", "read", "https://auth.example.com", "client-1", "client-1", "provider-1", &jwt.AccessTokenOptions{
 			Service:     "auth",
 			SubjectType: "service",
@@ -325,7 +321,7 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 		t.Cleanup(func() { delete(grpcServicePermissions, "/test.Service/NeedsPermission") })
 
 		for status_, want := range map[string]codes.Code{"suspended": codes.PermissionDenied, "inactive": codes.PermissionDenied, "active": codes.OK} {
-			app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}, TenantStatusReader: grpcStatusReader(status_)}
+			app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}, TenantStatusReader: grpcStatusReader(status_), TenantRefs: refs}
 			_, err = authenticateAndAuthorizeGRPC(ctx, app, newGRPCLimiter(5, time.Minute), "/test.Service/NeedsPermission")
 			assert.Equal(t, want, status.Code(err), status_)
 		}

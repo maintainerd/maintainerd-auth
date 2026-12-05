@@ -180,10 +180,7 @@ func corsStack(t *testing.T, uris ...string) (http.Handler, sqlmock.Sqlmock) {
 	gormDB, mock := newMockGormDBRegex(t)
 	mock.ExpectQuery(`client_uris`).WillReturnRows(corsOriginRows(uris...))
 
-	middleware.SetCORSOriginResolver(NewCORSOriginResolver(gormDB))
-	t.Cleanup(func() { middleware.SetCORSOriginResolver(nil) })
-
-	return middleware.CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	return middleware.CORSMiddleware(NewCORSOriginResolver(gormDB))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})), mock
 }

@@ -214,6 +214,17 @@ func buildJWTClaims(ctx context.Context, rawClaims map[string]any) *JWTClaims {
 	}
 }
 
+// TenantRefsMiddleware installs the tenant id<->uuid resolver on every request,
+// so claim parsing (TenantID above) and token minting resolve tenants without
+// process-wide state (ARC-003). The routers mount it at their root.
+func TenantRefsMiddleware(refs shared.TenantRefResolver) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(shared.WithTenantRefs(r.Context(), refs)))
+		})
+	}
+}
+
 // StringSliceClaim reads a JSON string-array claim (e.g. amr), dropping
 // empty and non-string entries. REST and gRPC parse claims with it (ARC-005).
 func StringSliceClaim(raw any) []string {

@@ -90,5 +90,7 @@ func (a *App) ServerApplication() *server.Application {
 		TenantGateResolver:                a.TenantGateResolver,
 		TenantStatusReader:                a.TenantStatusReader,
 		CrossTenantPolicy:                 a.CrossTenantPolicy,
+		CORSOrigins:                       a.CORSOrigins,
+		TenantRefs:                        a.TenantRefs,
 	}
 }

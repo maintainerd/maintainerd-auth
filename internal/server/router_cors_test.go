@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	securityMiddleware "github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
 type allowAllCORSResolver struct{}
@@ -17,10 +15,7 @@ func (allowAllCORSResolver) IsAllowedCORSOrigin(context.Context, string) bool { 
 // control plane and the management port must not reflect them.
 func TestPrivatePlanesDoNotReflectRegisteredOrigins(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGINS", "")
-	securityMiddleware.SetCORSOriginResolver(allowAllCORSResolver{})
-	t.Cleanup(func() { securityMiddleware.SetCORSOriginResolver(nil) })
-
-	application := &Application{}
+	application := &Application{CORSOrigins: allowAllCORSResolver{}}
 	for name, router := range map[string]http.Handler{
 		"internal":   buildInternalRouter(initHandlers(application), application),
 		"management": buildManagementRouter(application),

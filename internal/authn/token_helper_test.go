@@ -75,8 +75,7 @@ func TestTokenHelper_GenerateTokenSetWithAuthContext_StampsTenantClaim(t *testin
 	// The tenant_id claim VALUE is the tenant's opaque UUID (resolved from the PK
 	// via the injected resolver), NOT the internal PK.
 	tenantUUID := uuid.New()
-	shared.SetTenantRefResolver(staticTenantRef{id: 42, id2uuid: tenantUUID})
-	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+	ctx := shared.WithTenantRefs(context.Background(), staticTenantRef{id: 42, id2uuid: tenantUUID})
 
 	// Stamped on every token, whether or not the tenant's policy lists the claim
 	// (ARC-022): every flow carries tenant_id by one rule.
@@ -85,7 +84,7 @@ func TestTokenHelper_GenerateTokenSetWithAuthContext_StampsTenantClaim(t *testin
 		"policy omits it":        nil,
 	} {
 		t.Run(name, func(t *testing.T) {
-			accessToken, _, _, err := generateTokenSetWithAuthContext(context.Background(), jwt.Minter{}, "sub-1", user, client, tokenAuthContext{
+			accessToken, _, _, err := generateTokenSetWithAuthContext(ctx, jwt.Minter{}, "sub-1", user, client, tokenAuthContext{
 				ExtraAccessClaims: extra,
 			})
 			require.NoError(t, err)

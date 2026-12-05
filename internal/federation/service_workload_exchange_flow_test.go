@@ -70,7 +70,7 @@ func workloadIssuer(t *testing.T) (issuer string, sign func(claims jwtlib.MapCla
 func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 	issuer, sign := workloadIssuer(t)
 	tenantUUID := uuid.New()
-	withTenantRefResolver(t, map[int64]uuid.UUID{1: tenantUUID})
+	ctx := withTenantRefResolver(t, map[int64]uuid.UUID{1: tenantUUID})
 
 	minted := 0
 	stubMint := func(context.Context, jwt.AccessTokenRequest) (string, error) {
@@ -102,7 +102,7 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 				AddRow(11, uuid.New(), clientTenant, "ci", "ci-client", "active"))
 
 		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, nil, audiences, nil, minter)
-		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{SubjectToken: subjectToken})
+		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: subjectToken})
 		if oerr != nil {
 			return res, oerr.Code + ": " + oerr.Description
 		}
@@ -170,7 +170,7 @@ func (allowAudience) VerifyClientAudience(int64, int64, string) error { return n
 // considers only that client's federations, so tenant 2's rule is ignored.
 func TestExchangeWorkloadToken_ClientIDSelectsTheTenant(t *testing.T) {
 	issuer, sign := workloadIssuer(t)
-	withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New(), 2: uuid.New()})
+	ctx := withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New(), 2: uuid.New()})
 
 	minter := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
 		return "minted-token", nil
@@ -199,7 +199,7 @@ func TestExchangeWorkloadToken_ClientIDSelectsTheTenant(t *testing.T) {
 					AddRow(11, uuid.New(), 1, "ci", "victim-ci", "active"))
 		}
 		svc := NewWorkloadIdentityFederationService(db, fakeWIFRepo{feds: feds}, nil, allowAudience{}, nil, minter)
-		res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{ClientID: clientID, SubjectToken: subjectToken})
+		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{ClientID: clientID, SubjectToken: subjectToken})
 		if oerr != nil {
 			return res, oerr.Description
 		}

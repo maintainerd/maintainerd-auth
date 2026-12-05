@@ -16,18 +16,6 @@ type CORSOriginResolver interface {
 	IsAllowedCORSOrigin(ctx context.Context, origin string) bool
 }
 
-// registeredCORSOrigins is set once at startup. Nil is valid and simply means
-// only the env var and tenant-surface hosts are consulted.
-var registeredCORSOrigins CORSOriginResolver
-
-// SetCORSOriginResolver wires the client registry into CORS decisions. Without
-// it, a third-party SPA cannot call the token endpoint from its own domain no
-// matter what the operator registers in the admin console — see
-// client.CORSOriginResolver for why that mattered.
-func SetCORSOriginResolver(resolver CORSOriginResolver) {
-	registeredCORSOrigins = resolver
-}
-
 // CORSMiddleware enforces an origin allow-list drawn from two sources: the
 // CORS_ALLOWED_ORIGINS env var (an operator override) and the client registry —
 // each active client's `cors_origin_uri` rows plus the origins of its redirect
@@ -47,8 +35,14 @@ func SetCORSOriginResolver(resolver CORSOriginResolver) {
 // safe on the shared token host (a credentialed flat allow-list would be a
 // cross-tenant read primitive). This is the Google/Auth0 model: per-app
 // authorized origins, honored on the shared token host, bearer-only.
-func CORSMiddleware(next http.Handler) http.Handler {
-	return corsMiddleware(next, true)
+//
+// registry is the client registry (client.CORSOriginResolver). Without it a
+// third-party SPA cannot call the token endpoint from its own domain whatever
+// the operator registers; nil means only the env var is consulted.
+func CORSMiddleware(registry CORSOriginResolver) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return corsMiddleware(next, registry)
+	}
 }
 
 // InternalCORSMiddleware is CORSMiddleware without the client registry, for the
@@ -57,10 +51,10 @@ func CORSMiddleware(next http.Handler) http.Handler {
 // origin ever needs it; reflecting every tenant's origins there was pure exposure
 // (TOK-017). CORS_ALLOWED_ORIGINS still applies.
 func InternalCORSMiddleware(next http.Handler) http.Handler {
-	return corsMiddleware(next, false)
+	return corsMiddleware(next, nil)
 }
 
-func corsMiddleware(next http.Handler, consultRegistry bool) http.Handler {
+func corsMiddleware(next http.Handler, registry CORSOriginResolver) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		if origin == "" {
@@ -73,7 +67,7 @@ func corsMiddleware(next http.Handler, consultRegistry bool) http.Handler {
 		switch {
 		case len(allowed) == 1 && allowed[0] == "*":
 			w.Header().Set("Access-Control-Allow-Origin", "*")
-		case originInList(allowed, origin) || (consultRegistry && originIsRegisteredClient(r, origin)):
+		case originInList(allowed, origin) || (registry != nil && registry.IsAllowedCORSOrigin(r.Context(), origin)):
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 		}
@@ -131,15 +125,6 @@ func NormalizeOrigin(raw string) string {
 		host = host[:len(host)-len(":"+u.Port())]
 	}
 	return scheme + "://" + host
-}
-
-// originIsRegisteredClient consults the client registry. Fails closed when no
-// resolver is wired.
-func originIsRegisteredClient(r *http.Request, origin string) bool {
-	if registeredCORSOrigins == nil {
-		return false
-	}
-	return registeredCORSOrigins.IsAllowedCORSOrigin(r.Context(), origin)
 }
 
 func allowedOrigins() []string {

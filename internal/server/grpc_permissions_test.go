@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -218,8 +217,6 @@ func TestGRPCStepUp_DelegatedTenantWrites(t *testing.T) {
 	initServerTestJWTKeys(t)
 	withSystemControlPlane(t)
 	tenantUUID := uuid.New()
-	shared.SetTenantRefResolver(staticServerTenantRef{id: 1, id2uuid: tenantUUID})
-	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
 	token := func(delegatingUser string, acr string, authTime time.Time) context.Context {
 		extra := map[string]any{"tenant_id": tenantUUID.String()}
 		sub := "svc-core"
@@ -233,7 +230,7 @@ func TestGRPCStepUp_DelegatedTenantWrites(t *testing.T) {
 		require.NoError(t, err)
 		return metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+tok))
 	}
-	app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}}
+	app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}, TenantRefs: staticServerTenantRef{id: 1, id2uuid: tenantUUID}}
 	stepUpDenied := func(err error) bool {
 		return status.Code(err) == codes.PermissionDenied && strings.Contains(status.Convert(err).Message(), "step-up")
 	}

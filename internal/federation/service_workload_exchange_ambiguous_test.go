@@ -23,7 +23,7 @@ import (
 // refused as ambiguous; no client is read and nothing is minted.
 func TestExchangeWorkloadToken_AmbiguousAcrossTenants(t *testing.T) {
 	issuer, sign := workloadIssuer(t)
-	withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New(), 2: uuid.New()})
+	ctx := withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New(), 2: uuid.New()})
 	const aud = "https://auth.example.com"
 	fed := func(id, tenant, client int64, pattern string) WorkloadIdentityFederation {
 		return WorkloadIdentityFederation{
@@ -48,7 +48,7 @@ func TestExchangeWorkloadToken_AmbiguousAcrossTenants(t *testing.T) {
 		"iss": issuer, "aud": aud, "sub": "repo:my-org/my-repo:ref:refs/heads/main",
 		"iat": time.Now().Unix(), "exp": time.Now().Add(5 * time.Minute).Unix(),
 	})
-	res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{SubjectToken: token})
+	res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: token})
 	require.NotNil(t, oerr)
 	assert.Nil(t, res)
 	assert.Equal(t, "invalid_grant", oerr.Code)

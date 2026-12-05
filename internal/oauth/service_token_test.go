@@ -1648,8 +1648,7 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 	t.Run("success with linked service principal", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		serviceTenantUUID := uuid.New()
-		shared.SetTenantRefResolver(staticTenantRef{id: 1, id2uuid: serviceTenantUUID})
-		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+		ctx := shared.WithTenantRefs(ctx, staticTenantRef{id: 1, id2uuid: serviceTenantUUID})
 		db, mock := newMockDB(t)
 		rows := sqlmock.NewRows([]string{
 			"client_id", "client_uuid", "tenant_id", "service_id", "identity_provider_id", "name", "display_name",

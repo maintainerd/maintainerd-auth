@@ -289,10 +289,11 @@ func (s stubTenantRefResolver) TenantIDByUUID(_ context.Context, u uuid.UUID) (i
 	return 0, false
 }
 
-func withTenantRefResolver(t *testing.T, byID map[int64]uuid.UUID) {
+// withTenantRefResolver returns a ctx carrying the mapping, as the server
+// installs it on every request (ARC-003).
+func withTenantRefResolver(t *testing.T, byID map[int64]uuid.UUID) context.Context {
 	t.Helper()
-	shared.SetTenantRefResolver(stubTenantRefResolver{byID: byID})
-	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+	return shared.WithTenantRefs(context.Background(), stubTenantRefResolver{byID: byID})
 }
 
 // The issued token carried NO tenant_id claim: "tenant:N" was being passed as the
@@ -301,11 +302,11 @@ func withTenantRefResolver(t *testing.T, byID map[int64]uuid.UUID) {
 // TenantID = 0 — no tenant scoping at all on a keyless credential path.
 func TestWorkloadTokenClaims_StampsTheFederationsTenant(t *testing.T) {
 	tenantUUID := uuid.MustParse("aaaaaaaa-0000-0000-0000-000000000012")
-	withTenantRefResolver(t, map[int64]uuid.UUID{12: tenantUUID})
+	ctx := withTenantRefResolver(t, map[int64]uuid.UUID{12: tenantUUID})
 
 	fed := &WorkloadIdentityFederation{TenantID: 12, SubjectClaim: "sub"}
 	extra, oerr := workloadTokenClaims(
-		context.Background(),
+		ctx,
 		map[string]interface{}{"sub": "repo:my-org/my-repo:ref:refs/heads/main"},
 		fed,
 	)
@@ -322,7 +323,7 @@ func TestWorkloadTokenClaims_StampsTheFederationsTenant(t *testing.T) {
 // is an unauthenticated cross-tenant escalation.
 func TestWorkloadTokenClaims_TenantIsNotForgeableByMapping(t *testing.T) {
 	realTenant := uuid.MustParse("aaaaaaaa-0000-0000-0000-000000000012")
-	withTenantRefResolver(t, map[int64]uuid.UUID{12: realTenant})
+	ctx := withTenantRefResolver(t, map[int64]uuid.UUID{12: realTenant})
 
 	fed := &WorkloadIdentityFederation{
 		TenantID:         12,
@@ -330,7 +331,7 @@ func TestWorkloadTokenClaims_TenantIsNotForgeableByMapping(t *testing.T) {
 		AttributeMapping: datatypes.JSON([]byte(`{"evil":"tenant_id"}`)),
 	}
 	extra, oerr := workloadTokenClaims(
-		context.Background(),
+		ctx,
 		map[string]interface{}{
 			"sub":  "repo:my-org/my-repo:ref:refs/heads/main",
 			"evil": "bbbbbbbb-0000-0000-0000-000000000099",
@@ -344,10 +345,10 @@ func TestWorkloadTokenClaims_TenantIsNotForgeableByMapping(t *testing.T) {
 // Fail closed: this endpoint takes no client credentials, so a token whose tenant
 // reads as 0 downstream is worse than a denial.
 func TestWorkloadTokenClaims_RefusesWhenTenantCannotBeResolved(t *testing.T) {
-	withTenantRefResolver(t, map[int64]uuid.UUID{})
+	ctx := withTenantRefResolver(t, map[int64]uuid.UUID{})
 
 	_, oerr := workloadTokenClaims(
-		context.Background(),
+		ctx,
 		map[string]interface{}{"sub": "repo:my-org/my-repo:ref:refs/heads/main"},
 		&WorkloadIdentityFederation{TenantID: 12, SubjectClaim: "sub"},
 	)

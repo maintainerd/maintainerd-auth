@@ -17,13 +17,12 @@ import (
 func TestGenerateTokens_AlwaysStampsTenant(t *testing.T) {
 	initTestJWTKeysService(t)
 	tenantUUID := uuid.New()
-	shared.SetTenantRefResolver(staticTenantRef{id: 7, id2uuid: tenantUUID})
-	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+	ctx := shared.WithTenantRefs(context.Background(), staticTenantRef{id: 7, id2uuid: tenantUUID})
 
 	client := &Client{ClientID: 10, TenantID: 7, Identifier: ptr.Ptr("my-client")}
 	user := &User{UserID: 1, UserUUID: uuid.New(), Email: "a@b.com"}
 
-	res, oerr := issueSessionlessUserTokens(context.Background(), nil, nil, nil, jwt.Minter{}, "sub-1", user, client, "profile",
+	res, oerr := issueSessionlessUserTokens(ctx, nil, nil, nil, jwt.Minter{}, "sub-1", user, client, "profile",
 		&sessionlessGrant{SubjectType: subjectTypeDevice}, "")
 	require.Nil(t, oerr)
 	claims, err := jwt.ValidateToken(res.AccessToken)

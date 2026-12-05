@@ -23,6 +23,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"github.com/maintainerd/maintainerd-auth/internal/webhook"
@@ -120,6 +121,11 @@ type App struct {
 	// CrossTenantPolicy backs the one cross-tenant (root IT) authorizer,
 	// middleware.AuthorizeCrossTenant, on REST and gRPC (MTN-004).
 	CrossTenantPolicy middleware.CrossTenantPolicy
+	// CORSOrigins is the client registry the public CORS middleware consults.
+	CORSOrigins middleware.CORSOriginResolver
+	// TenantRefs maps tenant ids to their token uuids; the server installs it on
+	// every request (ARC-003).
+	TenantRefs shared.TenantRefResolver
 
 	// ExpiredRowPurges are other domains' purges for the oauth cleanup runner,
 	// each through the table owner's repository (ARC-004).
@@ -270,6 +276,8 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		TenantGateResolver:                newTenantGateResolver(db),
 		TenantStatusReader:                newTenantGateResolver(db),
 		CrossTenantPolicy:                 newCrossTenantPolicy(s.tenantService, s.authorizationService),
+		CORSOrigins:                       s.corsOrigins,
+		TenantRefs:                        s.tenantRefs,
 		relay:                             s.relay,
 		retrier:                           s.retrier,
 		retentionRunner:                   s.retentionRunner,

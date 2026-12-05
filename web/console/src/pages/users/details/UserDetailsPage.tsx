@@ -15,6 +15,7 @@ import {
   UserMFA,
   UserConsents,
   UserTrustedDevices,
+  UserDeletionNotice,
 } from "./components"
 
 const TABS = [
@@ -50,6 +51,7 @@ export default function UserDetailsPage() {
       notFoundDescription="The user you're looking for doesn't exist or may have been removed."
     >
       <UserHeader user={user!} userId={userId!} />
+      <UserDeletionNotice user={user!} userId={userId!} />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>

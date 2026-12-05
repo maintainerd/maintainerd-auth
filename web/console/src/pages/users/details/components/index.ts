@@ -8,6 +8,7 @@ export { UserSessions } from './UserSessions'
 export { UserMFA } from './UserMFA'
 export { UserConsents } from './UserConsents'
 export { UserTrustedDevices } from './UserTrustedDevices'
+export { UserDeletionNotice } from './UserDeletionNotice'
 
 
 

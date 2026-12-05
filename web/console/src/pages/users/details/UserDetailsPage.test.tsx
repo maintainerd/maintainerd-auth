@@ -31,6 +31,7 @@ vi.mock("./components", () => ({
   UserConsents: () => <div data-testid="tab-consents">consents</div>,
   UserTrustedDevices: () => <div data-testid="tab-devices">devices</div>,
   UserMetadata: () => <div data-testid="tab-metadata">metadata</div>,
+  UserDeletionNotice: () => null,
 }))
 
 function makeUser(): User {

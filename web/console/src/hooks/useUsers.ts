@@ -40,6 +40,7 @@ import {
   revokeUserDevice,
   withdrawUserConsent,
   unlockUser,
+  cancelUserDeletion,
 } from '@/services/api/users'
 import type {
   UserQueryParams,
@@ -539,6 +540,19 @@ export function useWithdrawUserConsent() {
 /**
  * Hook to unlock a user's failed-login lockout (admin remediation)
  */
+/**
+ * Hook to cancel a user's pending self-service deletion (D1).
+ */
+export function useCancelUserDeletion() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) => cancelUserDeletion(userId),
+    onSuccess: (_data, userId) => {
+      queryClient.invalidateQueries({ queryKey: userKeys.detail(userId) })
+    },
+  })
+}
+
 export function useUnlockUser() {
   const queryClient = useQueryClient()
   return useMutation({

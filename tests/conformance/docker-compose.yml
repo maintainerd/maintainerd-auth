@@ -1,0 +1,131 @@
+# OpenID Foundation conformance suite against maintainerd-auth (TST-016).
+# Run it with `make conformance` (run.sh); docs/operations/conformance.md.
+#
+# Everything lives on one private network. nginx terminates TLS for the three
+# hostnames with a leaf from the per-run job CA (gen-secrets.sh); the suite's
+# JVM imports that CA, so its browser verifies the OP like a real RP would.
+name: maintainerd-conformance
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "2m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: maintainerd
+      POSTGRES_PASSWORD: conformance
+      POSTGRES_DB: maintainerd
+    # Production refuses a plaintext DB link, so Postgres serves the job leaf.
+    volumes:
+      - ./.run/tls.crt:/tls/tls.crt:ro
+      - ./.run/tls.key:/tls/tls.key:ro
+    command:
+      - sh
+      - -c
+      - >-
+        install -o postgres -m 600 /tls/tls.key /var/lib/postgresql/tls.key &&
+        install -o postgres -m 644 /tls/tls.crt /var/lib/postgresql/tls.crt &&
+        exec docker-entrypoint.sh postgres -c ssl=on
+        -c ssl_cert_file=/var/lib/postgresql/tls.crt -c ssl_key_file=/var/lib/postgresql/tls.key
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maintainerd"]
+      interval: 2s
+      retries: 30
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    logging: *logging
+
+  # The release image (Dockerfile): backend plus the hosted login app, which
+  # is the discovery authorization_endpoint and end_session_endpoint.
+  auth:
+    image: ${AUTH_IMAGE:-maintainerd-auth:conformance}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    env_file: .run/auth.env # secrets + SETUP_BOOTSTRAP_TOKEN, from gen-secrets.sh
+    environment:
+      APP_ENV: production # setup then needs X-Setup-Token, as in a real deployment
+      APP_PUBLIC_HOSTNAME: https://op.conformance.test
+      APP_FRONTEND_IDENTITY_HOSTNAME: https://login.conformance.test
+      APP_FRONTEND_CONSOLE_HOSTNAME: https://console.conformance.test
+      APP_PRIVATE_HOSTNAME: http://auth:8080
+      COOKIE_SECURE: "true"
+      COOKIE_SAMESITE: lax
+      TRUSTED_PROXY_CIDRS: 10.231.0.0/24
+      WEBAUTHN_RP_ID: conformance.test
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: maintainerd
+      DB_PASSWORD: conformance
+      DB_NAME: maintainerd
+      DB_SSLMODE: require
+      REDIS_ADDR: redis:6379
+      LOG_LEVEL: info
+    logging: *logging
+
+  mongodb:
+    image: mongo:6.0.13
+    logging: *logging
+
+  # The suite in dev mode: its REST API needs no token. Before starting, it
+  # adds the job CA to the JVM trust store its browser (HtmlUnit) uses.
+  server:
+    image: ${SUITE_IMAGE:-registry.gitlab.com/openid/conformance-suite:release-v5.3.5}
+    depends_on: [mongodb]
+    volumes:
+      - ./.run/ca.crt:/job-ca.crt:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        keytool -importcert -noprompt -cacerts -storepass changeit -alias job-ca -file /job-ca.crt >/dev/null &&
+        exec java
+        -Dfintechlabs.base_url=https://suite.conformance.test
+        -Dfintechlabs.base_mtls_url=https://suite.conformance.test
+        -Dspring.mongodb.uri=mongodb://mongodb:27017/test_suite
+        -Dfintechlabs.devmode=true
+        -jar /server/fapi-test-suite.jar
+        -Djdk.tls.maxHandshakeMessageSize=65536
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    logging: *logging
+
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on: [auth, server]
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.run/tls.crt:/etc/nginx/tls/tls.crt:ro
+      - ./.run/tls.key:/etc/nginx/tls/tls.key:ro
+    networks:
+      default:
+        aliases: [op.conformance.test, login.conformance.test, suite.conformance.test]
+    logging: *logging
+
+  # Seeds the OP through its real API, then drives the suite's REST API and,
+  # as the end user, a real Chromium (the suite's HtmlUnit cannot run the SPA).
+  runner:
+    image: maintainerd-conformance-runner
+    build:
+      context: .
+      dockerfile: runner.Dockerfile
+    profiles: [run]
+    depends_on: [nginx]
+    working_dir: /conformance
+    volumes:
+      - ./:/conformance
+    environment:
+      SSL_CERT_FILE: /conformance/.run/ca.crt
+    entrypoint: ["python3", "-I", "-u", "/conformance/conformance.py"] # -I: ignore PYTHON* env and the cwd on sys.path
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.231.0.0/24

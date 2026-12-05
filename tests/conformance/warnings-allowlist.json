@@ -1,0 +1,27 @@
+[
+  {
+    "module": "*",
+    "condition": "EnsureIdTokenDoesNotContainNonRequestedClaims",
+    "justification": "The id_token carries client_id, token_type and provider_id, plus the tenant's configured additional_id_token_claims (roles, tenant_id by default). OIDC Core 2 allows other claims and requires RPs to ignore ones they do not understand; operators trim the extra claims per tenant in security settings."
+  },
+  {
+    "module": "*",
+    "condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+    "justification": "With scope=email the OP also puts email/email_verified in the id_token, as Keycloak does by default. OIDC Core 5.4 does not forbid it; the suite flags it only as a possible privacy surprise. The value is the signed-in user's own address, sent to the client the user authorized."
+  },
+  {
+    "module": "*",
+    "condition": "VerifyScopesReturnedInUserInfoClaims",
+    "justification": "The OP returns only the scope claims it holds a value for; the test user has no picture, website, nickname, address or phone. OIDC Core 5.3.2: a claim with no value is omitted, not returned empty."
+  },
+  {
+    "module": "oidcc-userinfo-post-body",
+    "condition": "UserInfoEndpointWithAccessTokenInBodyNotSupported",
+    "justification": "RFC 6750 2.2 (access token in a form body) is optional, and the suite rates its absence a WARNING. UserInfo takes the token in the Authorization header, GET or POST, which keeps bearer tokens out of request bodies and their logs."
+  },
+  {
+    "module": "oidcc-claims-essential",
+    "condition": "EnsureUserInfoContainsName",
+    "justification": "The claims request parameter is not supported and discovery does not advertise claims_parameter_supported (default false, OIDC Discovery 3), so a claims request with scope=openid alone returns no profile claims. The profile scope returns name (oidcc-scope-profile)."
+  }
+]

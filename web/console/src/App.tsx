@@ -84,6 +84,112 @@ const MessagingPage = lazy(() => import('./pages/messaging/MessagingPage'))
 const NotFoundPage = lazy(() => import('./pages/not-found/NotFoundPage'))
 
 /**
+ * Every route of the console, behind the boot gate. Exported so the app-level
+ * tests render the real route table (src/test/utils.tsx renderApp).
+ */
+export function AppRoutes() {
+  return (
+    <Suspense fallback={<AppLoadingScreen />}>
+    <Routes>
+      <Route path="/" element={<LoginPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/logout" element={<LogoutPage />} />
+      <Route path="/no-access" element={<NoAccessPage />} />
+      <Route path="/service-unavailable" element={<ServiceUnavailablePage />} />
+      <Route path="/auth/callback" element={<OAuthCallbackPage />} />
+      <Route path="/setup/tenant" element={<SetupTenantPage />} />
+      <Route path="/setup/admin" element={<SetupAdminPage />} />
+      <Route element={<PrivateLayout fullWidth />}>
+        <Route path="monitoring" element={<MonitoringPage />} />
+        <Route path="logs/:eventId" element={<AuthEventDetailsPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="security" element={<SecurityPage />} />
+        <Route path="security/mfa/configure" element={<MfaConfigPage />} />
+        <Route path="security/password/configure" element={<PasswordPoliciesFormPage />} />
+        <Route path="security/session/configure" element={<SessionManagementFormPage />} />
+        <Route path="security/token/configure" element={<TokenConfigPage />} />
+        <Route path="security/lockout/configure" element={<LockoutConfigPage />} />
+        <Route path="security/registration/configure" element={<RegistrationConfigPage />} />
+        <Route path="security/threat/configure" element={<ThreatDetectionFormPage />} />
+        <Route path="settings" element={<TenantSettingsPage />} />
+        <Route path="tenants" element={<TenantsPage />} />
+        <Route path="tenants/create" element={<TenantAddOrUpdateForm />} />
+        <Route path="tenants/:id" element={<TenantDetailsPage />} />
+        <Route path="tenants/:id/edit" element={<TenantAddOrUpdateForm />} />
+        <Route path="user-management" element={<UserManagementPage />} />
+        <Route path="users" element={<UserManagementPage defaultTab="users" />} />
+        <Route path="users/create" element={<UserAddOrUpdateForm />} />
+        <Route path="users/:userId" element={<UserDetailsPage />} />
+        <Route path="users/:userId/edit" element={<UserAddOrUpdateForm />} />
+        <Route path="invites" element={<UserManagementPage defaultTab="invitations" />} />
+        <Route path="invites/create" element={<InviteForm />} />
+        <Route path="invites/:inviteId" element={<InviteDetailsPage />} />
+        <Route path="roles" element={<UserManagementPage defaultTab="roles" />} />
+        <Route path="roles/create" element={<RoleAddOrUpdateForm />} />
+        <Route path="roles/:roleId" element={<RoleDetailsPage />} />
+        <Route path="roles/:roleId/edit" element={<RoleAddOrUpdateForm />} />
+
+        <Route path="authentication" element={<AuthenticationPage />} />
+        <Route path="applications" element={<ApplicationsPage />} />
+        <Route path="apis-resources" element={<ApisResourcesPage />} />
+        <Route path="services" element={<ApisResourcesPage defaultTab="services" />} />
+        <Route path="services/create" element={<ServiceAddOrUpdateForm />} />
+        <Route path="services/:serviceId" element={<ServiceDetailsPage />} />
+        <Route path="services/:serviceId/edit" element={<ServiceAddOrUpdateForm />} />
+        <Route path="apis" element={<ApisResourcesPage defaultTab="apis" />} />
+        <Route path="apis/create" element={<ApiAddOrUpdateForm />} />
+        <Route path="apis/:apiId" element={<ApiDetailsPage />} />
+        <Route path="apis/:apiId/edit" element={<ApiAddOrUpdateForm />} />
+        <Route path="permissions" element={<PermissionsPage />} />
+        <Route path="providers/identity" element={<AuthenticationPage defaultTab="identity-providers" />} />
+        <Route path="providers/identity/create" element={<IdentityProviderAddOrUpdateForm />} />
+        <Route path="providers/identity/:providerId" element={<IdentityProviderDetailsPage />} />
+        <Route path="providers/identity/:providerId/edit" element={<IdentityProviderAddOrUpdateForm />} />
+        <Route path="clients" element={<ApplicationsPage defaultTab="clients" />} />
+        <Route path="clients/create" element={<ClientAddOrUpdateForm />} />
+        <Route path="clients/:clientId" element={<ClientDetailsPage />} />
+        <Route path="clients/:clientId/edit" element={<ClientAddOrUpdateForm />} />
+        <Route path="webhooks/create" element={<WebhookAddOrUpdateForm />} />
+        <Route path="webhooks/:webhookId" element={<WebhookDetailsPage />} />
+        <Route path="webhooks/:webhookId/edit" element={<WebhookAddOrUpdateForm />} />
+        <Route path="events" element={<EventsAndWebhooksPage />} />
+        <Route path="event-routes/create" element={<EventRouteForm />} />
+        <Route path="event-routes/:routeId/edit" element={<EventRouteForm />} />
+        <Route path="audit-log/:uuid" element={<AuditLogDetailsPage />} />
+        <Route path="workload-identity" element={<ApplicationsPage defaultTab="workload-identity" />} />
+        <Route path="workload-identity/create" element={<WorkloadIdentityAddOrUpdateForm />} />
+        <Route path="workload-identity/:federationId" element={<WorkloadIdentityDetailsPage />} />
+        <Route path="workload-identity/:federationId/edit" element={<WorkloadIdentityAddOrUpdateForm />} />
+        <Route path="policies" element={<ApisResourcesPage defaultTab="policies" />} />
+        <Route path="policies/create" element={<PolicyAddOrUpdateForm />} />
+        <Route path="policies/:policyId" element={<PolicyDetailsPage />} />
+        <Route path="policies/:policyId/edit" element={<PolicyAddOrUpdateForm />} />
+        <Route path="registration-flows" element={<AuthenticationPage defaultTab="registration-flows" />} />
+        <Route path="registration-flows/create" element={<RegistrationFlowAddOrUpdateForm />} />
+        <Route path="registration-flows/:registrationFlowId" element={<RegistrationFlowDetailsPage />} />
+        <Route path="registration-flows/:registrationFlowId/edit" element={<RegistrationFlowAddOrUpdateForm />} />
+        <Route path="branding" element={<BrandingPage />} />
+        <Route path="branding/templates/create" element={<BrandingForm />} />
+        <Route path="branding/templates/:brandingId" element={<BrandingDetailsPage />} />
+        <Route path="branding/templates/:brandingId/edit" element={<BrandingForm />} />
+        <Route path="branding/email-templates/:templateId" element={<EmailTemplateDetailsPage />} />
+        <Route path="branding/email-templates/:templateId/edit" element={<EmailTemplateForm />} />
+        <Route path="branding/sms-templates/:templateId" element={<SmsTemplateDetailsPage />} />
+        <Route path="branding/sms-templates/:templateId/edit" element={<SmsTemplateForm />} />
+        <Route path="messaging" element={<MessagingPage />} />
+        <Route path="messaging/email/configure" element={<EmailConfigPage />} />
+        <Route path="messaging/sms/configure" element={<SMSConfigPage />} />
+        {/* Self-service (profile, settings, MFA, sessions) lives in the
+            identity app. Keeping a second copy here meant every change had to
+            be made twice, and the two drifted. See lib/identityAccountUrl. */}
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+    </Suspense>
+  )
+}
+
+/**
  * The composition root (UIX-011): every provider, in one place and one order.
  * The error boundary sits outside the boot gate, so a crash while booting shows
  * the error page rather than a white screen. Boot (tenant, then session) and
@@ -100,103 +206,7 @@ function App() {
       <ConsoleBrandingProvider>
       <ErrorBoundary>
       <AppBootstrap>
-      <Suspense fallback={<AppLoadingScreen />}>
-      <Routes>
-        <Route path="/" element={<LoginPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/logout" element={<LogoutPage />} />
-        <Route path="/no-access" element={<NoAccessPage />} />
-        <Route path="/service-unavailable" element={<ServiceUnavailablePage />} />
-        <Route path="/auth/callback" element={<OAuthCallbackPage />} />
-        <Route path="/setup/tenant" element={<SetupTenantPage />} />
-        <Route path="/setup/admin" element={<SetupAdminPage />} />
-        <Route element={<PrivateLayout fullWidth />}>
-          <Route path="monitoring" element={<MonitoringPage />} />
-          <Route path="logs/:eventId" element={<AuthEventDetailsPage />} />
-          <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="security" element={<SecurityPage />} />
-          <Route path="security/mfa/configure" element={<MfaConfigPage />} />
-          <Route path="security/password/configure" element={<PasswordPoliciesFormPage />} />
-          <Route path="security/session/configure" element={<SessionManagementFormPage />} />
-          <Route path="security/token/configure" element={<TokenConfigPage />} />
-          <Route path="security/lockout/configure" element={<LockoutConfigPage />} />
-          <Route path="security/registration/configure" element={<RegistrationConfigPage />} />
-          <Route path="security/threat/configure" element={<ThreatDetectionFormPage />} />
-          <Route path="settings" element={<TenantSettingsPage />} />
-          <Route path="tenants" element={<TenantsPage />} />
-          <Route path="tenants/create" element={<TenantAddOrUpdateForm />} />
-          <Route path="tenants/:id" element={<TenantDetailsPage />} />
-          <Route path="tenants/:id/edit" element={<TenantAddOrUpdateForm />} />
-          <Route path="user-management" element={<UserManagementPage />} />
-          <Route path="users" element={<UserManagementPage defaultTab="users" />} />
-          <Route path="users/create" element={<UserAddOrUpdateForm />} />
-          <Route path="users/:userId" element={<UserDetailsPage />} />
-          <Route path="users/:userId/edit" element={<UserAddOrUpdateForm />} />
-          <Route path="invites" element={<UserManagementPage defaultTab="invitations" />} />
-          <Route path="invites/create" element={<InviteForm />} />
-          <Route path="invites/:inviteId" element={<InviteDetailsPage />} />
-          <Route path="roles" element={<UserManagementPage defaultTab="roles" />} />
-          <Route path="roles/create" element={<RoleAddOrUpdateForm />} />
-          <Route path="roles/:roleId" element={<RoleDetailsPage />} />
-          <Route path="roles/:roleId/edit" element={<RoleAddOrUpdateForm />} />
-
-          <Route path="authentication" element={<AuthenticationPage />} />
-          <Route path="applications" element={<ApplicationsPage />} />
-          <Route path="apis-resources" element={<ApisResourcesPage />} />
-          <Route path="services" element={<ApisResourcesPage defaultTab="services" />} />
-          <Route path="services/create" element={<ServiceAddOrUpdateForm />} />
-          <Route path="services/:serviceId" element={<ServiceDetailsPage />} />
-          <Route path="services/:serviceId/edit" element={<ServiceAddOrUpdateForm />} />
-          <Route path="apis" element={<ApisResourcesPage defaultTab="apis" />} />
-          <Route path="apis/create" element={<ApiAddOrUpdateForm />} />
-          <Route path="apis/:apiId" element={<ApiDetailsPage />} />
-          <Route path="apis/:apiId/edit" element={<ApiAddOrUpdateForm />} />
-          <Route path="permissions" element={<PermissionsPage />} />
-          <Route path="providers/identity" element={<AuthenticationPage defaultTab="identity-providers" />} />
-          <Route path="providers/identity/create" element={<IdentityProviderAddOrUpdateForm />} />
-          <Route path="providers/identity/:providerId" element={<IdentityProviderDetailsPage />} />
-          <Route path="providers/identity/:providerId/edit" element={<IdentityProviderAddOrUpdateForm />} />
-          <Route path="clients" element={<ApplicationsPage defaultTab="clients" />} />
-          <Route path="clients/create" element={<ClientAddOrUpdateForm />} />
-          <Route path="clients/:clientId" element={<ClientDetailsPage />} />
-          <Route path="clients/:clientId/edit" element={<ClientAddOrUpdateForm />} />
-          <Route path="webhooks/create" element={<WebhookAddOrUpdateForm />} />
-          <Route path="webhooks/:webhookId" element={<WebhookDetailsPage />} />
-          <Route path="webhooks/:webhookId/edit" element={<WebhookAddOrUpdateForm />} />
-          <Route path="events" element={<EventsAndWebhooksPage />} />
-          <Route path="event-routes/create" element={<EventRouteForm />} />
-          <Route path="event-routes/:routeId/edit" element={<EventRouteForm />} />
-          <Route path="audit-log/:uuid" element={<AuditLogDetailsPage />} />
-          <Route path="workload-identity" element={<ApplicationsPage defaultTab="workload-identity" />} />
-          <Route path="workload-identity/create" element={<WorkloadIdentityAddOrUpdateForm />} />
-          <Route path="workload-identity/:federationId" element={<WorkloadIdentityDetailsPage />} />
-          <Route path="workload-identity/:federationId/edit" element={<WorkloadIdentityAddOrUpdateForm />} />
-          <Route path="policies" element={<ApisResourcesPage defaultTab="policies" />} />
-          <Route path="policies/create" element={<PolicyAddOrUpdateForm />} />
-          <Route path="policies/:policyId" element={<PolicyDetailsPage />} />
-          <Route path="policies/:policyId/edit" element={<PolicyAddOrUpdateForm />} />
-          <Route path="registration-flows" element={<AuthenticationPage defaultTab="registration-flows" />} />
-          <Route path="registration-flows/create" element={<RegistrationFlowAddOrUpdateForm />} />
-          <Route path="registration-flows/:registrationFlowId" element={<RegistrationFlowDetailsPage />} />
-          <Route path="registration-flows/:registrationFlowId/edit" element={<RegistrationFlowAddOrUpdateForm />} />
-          <Route path="branding" element={<BrandingPage />} />
-          <Route path="branding/templates/create" element={<BrandingForm />} />
-          <Route path="branding/templates/:brandingId" element={<BrandingDetailsPage />} />
-          <Route path="branding/templates/:brandingId/edit" element={<BrandingForm />} />
-          <Route path="branding/email-templates/:templateId" element={<EmailTemplateDetailsPage />} />
-          <Route path="branding/email-templates/:templateId/edit" element={<EmailTemplateForm />} />
-          <Route path="branding/sms-templates/:templateId" element={<SmsTemplateDetailsPage />} />
-          <Route path="branding/sms-templates/:templateId/edit" element={<SmsTemplateForm />} />
-          <Route path="messaging" element={<MessagingPage />} />
-          <Route path="messaging/email/configure" element={<EmailConfigPage />} />
-          <Route path="messaging/sms/configure" element={<SMSConfigPage />} />
-          {/* Self-service (profile, settings, MFA, sessions) lives in the
-              identity app. Keeping a second copy here meant every change had to
-              be made twice, and the two drifted. See lib/identityAccountUrl. */}
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
-      </Suspense>
+      <AppRoutes />
       </AppBootstrap>
       </ErrorBoundary>
       </ConsoleBrandingProvider>

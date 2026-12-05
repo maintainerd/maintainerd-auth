@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (HTTP-level DPoP-nonce replay: needs a dpop_required client with proof signing) |
+| Status | ✅ Done |
 | Type | Test gap |
 | Severity | High |
 | Tier | Integration |
@@ -99,5 +99,18 @@ Left: HTTP-level CIBA poll race (TST-014 CIBA bug) and HTTP-level DPoP-nonce rep
 Case 5 at HTTP level: `tests/e2e/ciba_test.go` `TestCIBA_SingleIssuance/approved:_concurrent_polls_are_redeemed_once`: one approved `auth_req_id`, ten token-endpoint polls released by the `raceN` barrier (the e2e package's own helper in `concurrency_test.go`) through the real router and database: exactly one 200, exactly one response carries tokens, every loser is a 4xx. Left: case 7 HTTP replay of one DPoP nonce (repository level is covered by `TestDPoPNonce_ConsumeOnce`).
 
 **Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags e2e -run 'TestCIBA_SingleIssuance' ./tests/e2e/`
+
+**DB:** none
+
+## Fix 2026-12-05
+Case 7 at HTTP level: `tests/integration/dpop_nonce_replay_test.go` `TestDPoPNonce_ReplayAtTheTokenEndpoint`. The test creates its own `dpop_required` m2m client through `POST /clients`, signs ES256 proofs (fresh `jti` each, so the proof-jti guard is not what refuses a replay) and drives `POST /oauth/token` on the real public router: a proof without a nonce → 400 `use_dpop_nonce` + `DPoP-Nonce`; that nonce → 200 with `token_type` DPoP; the same nonce again → re-challenged with a different nonce, which then works once; an unknown nonce → challenged; ten concurrent requests on one nonce (barrier-released) → exactly one 200, nine `use_dpop_nonce` with new nonces.
+
+**Bugs found and fixed** (commit `fix(dpop): enforce the server nonce for dpop_required clients and bind client_credentials tokens`):
+- `internal/app/adapters_oauth_dpop.go:28`: the requirement resolver scanned `dpop_required` into an untagged `DPoPRequired` field, which GORM names `d_po_p_required`, so every client resolved as not required and the RFC 9449 §8 nonce gate never fired for anyone. Tagged `gorm:"column:dpop_required"`. Regression `internal/app` `TestOAuthDPoPRequirementResolver_ReadsDPoPRequired` (fails before); the integration test got 200 for a nonce-less proof before.
+- `internal/oauth/service_token.go` `exchangeClientCredentials`: a validated DPoP proof was ignored and the token was a plain Bearer with no `cnf.jkt`, so a `dpop_required` machine client held an unbound credential. Now bound like every other grant (`token_type` DPoP, `cnf.jkt`). Regression `TestClientCredentials_DPoPProofBindsTheToken` (fails before).
+
+Finding (not fixed): `ConsumeNonce` looks a nonce up by value only, so a nonce issued to client A can satisfy client B's challenge. Single use still holds; binding nonces to the client would need the store interface to take the client id.
+
+**Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags integration -run 'TestDPoPNonce_ReplayAtTheTokenEndpoint' ./tests/integration/`; unit `./internal/oauth ./internal/app`.
 
 **DB:** none

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (cases 1–2, 5, 8–9) |
+| Status | 🟨 Partial (cases 1–2: ZAP baseline/API scans need a deployed stack and the nightly ZAP job, owner/CI work tracked with TST-023; case 8: gosec-in-golangci, errorlint, forcetypeassert and contextcheck not enabled yet) |
 | Type | CI gate |
 | Severity | Medium |
 | Tier | DAST/SAST |
@@ -55,3 +55,14 @@ Left open: cases 1–2 (ZAP baseline/API scan need a deployed stack, not the in-
 
 ## Fix 2026-12-03
 Not advanced: ZAP baseline/API scans need a deployed stack and the ZAP image; more golangci linters (8–9) cannot be verified here (no linters may run). Case 5 (GORM tenant-scope heuristic) is largely superseded on main by the `TenantScope` arch rules in `tests/arch`; check them against the ticket before writing a Semgrep rule.
+
+## Fix 2026-12-05
+- Case 9: `ci.yml` gosec no longer passes `-exclude=G101,G115`. Every one of the 45 sites gosec v2.22.8 reports for those rules (39 G101 on protocol identifiers, URNs, header/cookie/context-key names, AAD purpose labels and an email template; 6 G115 on bounded conversions: gRPC page metadata, argon2 parameters of our own stored hash, the capped webhook backoff shift, the TOTP period) carries `#nosec <rule> -- <reason>`. Verified locally with the CI's exact command and gosec v2.22.8: zero findings.
+- Case 8: `.golangci.yml` enables `bodyclose`, `noctx`, `nilerr`, `exhaustive` (`default-signifies-exhaustive`), `sqlclosecheck`, `rowserrcheck` (`errcheck` is already in the v2 default set). Non-test code is clean under golangci-lint v2.11.4 (the CI version): `idp.TestConnection` and `cmd/server` healthcheck now pass a context, the gRPC listener uses `net.ListenConfig`, and 11 deliberate nil-on-error returns plus the context-less client-JWKS fetch carry `//nolint:<linter> // <reason>`. Tests are exempt from `bodyclose`/`noctx` (httptest servers). Not enabled, with their non-test counts today: `gosec` inside golangci (163; gosec already runs as its own step), `contextcheck` (121), `forcetypeassert` (29), `errorlint` (28).
+- Case 5: superseded by `tests/arch` `TestTenantOwnedRepositoriesUseTenantScope` and `TestTenantOwnedRepositoriesPromoteNoUnscopedByUUID` (MTN-005, R3): every exported method of a repository over a model with a `TenantID` must apply `database.TenantScope`/`TenantScopeOn` or be in a reasoned, shrink-only allow-list. That is an AST rule over the whole repository layer, blocking, and stricter than a Semgrep same-chain heuristic.
+
+Findings for the owner (annotated, behaviour unchanged): three of the nil-on-error returns are security fail-opens: `authn/service_login_lockout.go` (a lockout-store error skips the lockout check), `mfa/service_mfa.go` `GetMFAPolicy` (an unreadable or malformed policy falls back to the default policy), `platform/security/threat.go` (registration rate limit off when the limiter store errors). Also pre-existing and untouched: the default golangci linters already report 18 issues on main (`staticcheck` QF1001/SA1019 ×10, `unused` ×4, `errcheck` ×3 in tests, `ineffassign` ×1), so the lint job fails before and after this change.
+
+**Tests:** `golangci-lint run ./...` (v2.11.4), `gosec -exclude-dir=internal/platform/gen ./...` (v2.22.8); unit `./internal/idp ./cmd/server ./internal/server ./internal/platform/grpcutil ./internal/platform/security ./internal/webhook ./tests/arch`.
+
+**DB:** none

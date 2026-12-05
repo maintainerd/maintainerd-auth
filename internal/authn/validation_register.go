@@ -24,7 +24,7 @@ func (r *RegisterRequestDTO) Validate() error {
 		validation.Field(&r.Username,
 			validation.Required.Error("Username is required"),
 			validation.Length(1, 255).Error("Username must not exceed 255 characters"),
-			validation.By(validateUsernameCharset),
+			validation.By(valid.UsernameCharset),
 		),
 		validation.Field(&r.Fullname,
 			validation.Length(0, 255).Error("Fullname must not exceed 255 characters"),
@@ -77,36 +77,6 @@ func (r *RegisterRequestDTO) ValidateForRegistration() error {
 	// layer loads and applies the tenant's real policy — that is the single
 	// authoritative check, and every other password path already relies on it alone.
 
-	return nil
-}
-
-// validateUsernameCharset rejects a username that could be mistaken for an email
-// address at login time.
-//
-// findLoginUser resolves the USERNAME column first and only falls back to email,
-// and the two columns have separate uniqueness indexes. Without this rule Mallory
-// could register (or rename to) the username "alice@corp.com": nothing collides,
-// but Alice's own email login then resolves to Mallory's row and Alice is locked
-// out of her account permanently. The allowlist — letters, digits, dot,
-// underscore, hyphen — excludes '@' by construction rather than banning one
-// character an encoding trick could smuggle past.
-//
-// The user package keeps its own copy for ChangeUsernameDTO; internal/authn and
-// internal/user are siblings, so neither imports the other. Both must agree —
-// a rule enforced only at registration is trivially bypassed by a rename.
-func validateUsernameCharset(value any) error {
-	s, _ := value.(string)
-	if s == "" {
-		return nil // Required handles emptiness; no double error.
-	}
-	for _, r := range s {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
-		case r == '.' || r == '_' || r == '-':
-		default:
-			return errors.New("username may only contain letters, digits, and . _ -")
-		}
-	}
 	return nil
 }
 

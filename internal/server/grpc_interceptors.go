@@ -626,28 +626,28 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 	// client_credentials grant mints when no other API is requested, which is what
 	// core's control path uses, and the same rule the REST management surface
 	// applies (RequireManagementClient).
-	if aud, clientID := stringClaim(rawClaims, "aud"), stringClaim(rawClaims, "client_id"); aud == "" || aud != clientID {
+	if aud, clientID := middleware.StringClaim(rawClaims, "aud"), middleware.StringClaim(rawClaims, "client_id"); aud == "" || aud != clientID {
 		return nil, status.Error(codes.Unauthenticated, "this access token was issued for another audience")
 	}
 
 	sub, _ := rawClaims["sub"].(string)
 	userUUID, _ := uuid.Parse(sub)
 	authTime, _ := rawClaims["auth_time"].(float64)
-	tenantUUIDStr := stringClaim(rawClaims, "tenant_id")
+	tenantUUIDStr := middleware.StringClaim(rawClaims, "tenant_id")
 	tenantUUID, _ := uuid.Parse(tenantUUIDStr)
 	claims := &middleware.JWTClaims{
 		Sub:         sub,
 		UserUUID:    userUUID,
-		Service:     stringClaim(rawClaims, "svc"),
-		SubjectType: stringClaim(rawClaims, "sub_type"),
-		Scope:       stringClaim(rawClaims, "scope"),
-		Audience:    stringClaim(rawClaims, "aud"),
-		Issuer:      stringClaim(rawClaims, "iss"),
-		JTI:         stringClaim(rawClaims, "jti"),
-		ClientID:    stringClaim(rawClaims, "client_id"),
-		ProviderID:  stringClaim(rawClaims, "provider_id"),
-		SessionID:   stringClaim(rawClaims, "sid"),
-		ACR:         stringClaim(rawClaims, "acr"),
+		Service:     middleware.StringClaim(rawClaims, "svc"),
+		SubjectType: middleware.StringClaim(rawClaims, "sub_type"),
+		Scope:       middleware.StringClaim(rawClaims, "scope"),
+		Audience:    middleware.StringClaim(rawClaims, "aud"),
+		Issuer:      middleware.StringClaim(rawClaims, "iss"),
+		JTI:         middleware.StringClaim(rawClaims, "jti"),
+		ClientID:    middleware.StringClaim(rawClaims, "client_id"),
+		ProviderID:  middleware.StringClaim(rawClaims, "provider_id"),
+		SessionID:   middleware.StringClaim(rawClaims, "sid"),
+		ACR:         middleware.StringClaim(rawClaims, "acr"),
 		AuthTime:    int64(authTime),
 		AMR:         middleware.StringSliceClaim(rawClaims["amr"]),
 		// This path builds JWTClaims by hand rather than through
@@ -672,11 +672,6 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 		caller.delegatedUser = strings.TrimSpace(sub)
 	}
 	return caller, nil
-}
-
-func stringClaim(claims map[string]any, key string) string {
-	value, _ := claims[key].(string)
-	return value
 }
 
 func grpcPrincipalKey(claims *middleware.JWTClaims) string {

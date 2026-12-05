@@ -894,15 +894,6 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 	return export, nil
 }
 
-// isRedeemableBackupCodeHash reports whether a stored hash is in the one format
-// the verifiers understand. The mfa package keeps its own copy for the same
-// table — internal/user and internal/mfa are siblings, so neither imports the
-// other.
-func isRedeemableBackupCodeHash(hash string) bool {
-	_, err := bcrypt.Cost([]byte(hash))
-	return err == nil
-}
-
 // Backup-code GENERATION is owned exclusively by mfaService.RegenerateBackupCodes.
 //
 // This service used to carry its own copy behind POST /account/backup-codes,
@@ -1007,7 +998,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		}
 		var backupCode *UserMFABackupCode
 		for i := range bCodes {
-			if !isRedeemableBackupCodeHash(bCodes[i].CodeHash) {
+			if !security.IsBcryptHash(bCodes[i].CodeHash) {
 				continue
 			}
 			if bcrypt.CompareHashAndPassword([]byte(bCodes[i].CodeHash), []byte(req.Code)) == nil {

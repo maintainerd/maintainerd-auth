@@ -185,6 +185,10 @@ func BadRequestBody(w http.ResponseWriter) {
 	Error(w, http.StatusBadRequest, "Invalid request body")
 }
 
+// JSON writes payload as-is (no success envelope) with the API's no-store
+// headers, for responses with their own shape such as health probes.
+func JSON(w http.ResponseWriter, status int, payload any) { writeJSON(w, status, payload) }
+
 // writeJSON writes a JSON response with the specified status code
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
 	w.Header().Set("Content-Type", "application/json")

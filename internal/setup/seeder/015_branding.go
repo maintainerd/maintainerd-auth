@@ -20,14 +20,6 @@ type systemBrandingTheme struct {
 	active   bool
 }
 
-// SystemBrandingThemeDefault exposes the canonical seeded system branding
-// payloads for restore operations.
-type SystemBrandingThemeDefault struct {
-	Name     string
-	Metadata string
-	Active   bool
-}
-
 type legacySystemBrandingTheme struct {
 	name            string
 	replacementName string
@@ -45,19 +37,6 @@ func systemBrandingThemes() []systemBrandingTheme {
 		})
 	}
 	return themes
-}
-
-func SystemBrandingThemeDefaults() []SystemBrandingThemeDefault {
-	themes := systemBrandingThemes()
-	defaults := make([]SystemBrandingThemeDefault, 0, len(themes))
-	for _, theme := range themes {
-		defaults = append(defaults, SystemBrandingThemeDefault{
-			Name:     theme.name,
-			Metadata: theme.metadata,
-			Active:   theme.active,
-		})
-	}
-	return defaults
 }
 
 func legacySystemBrandingThemes() []legacySystemBrandingTheme {

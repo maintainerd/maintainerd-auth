@@ -5,6 +5,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -26,20 +27,11 @@ func (s *mfaService) GetBackupCodesCount(ctx context.Context, userID int64) (int
 	}
 	count := 0
 	for _, c := range codes {
-		if isRedeemableBackupCodeHash(c.CodeHash) {
+		if security.IsBcryptHash(c.CodeHash) {
 			count++
 		}
 	}
 	return count, nil
-}
-
-// isRedeemableBackupCodeHash reports whether a stored backup-code hash is in the
-// one format the verifiers understand (bcrypt). The user package keeps its own
-// copy of this check for the same table — internal/user and internal/mfa are
-// siblings joined by adapters, so neither imports the other.
-func isRedeemableBackupCodeHash(hash string) bool {
-	_, err := bcrypt.Cost([]byte(hash))
-	return err == nil
 }
 
 // RegenerateBackupCodes issues a fresh set of backup codes, replacing all existing ones.

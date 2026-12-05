@@ -77,8 +77,8 @@ func RequireFirstPartyClient(resolver FirstPartyClientResolver) func(http.Handle
 				return
 			}
 
-			clientID := strings.TrimSpace(stringClaimValue(rawClaims, "client_id"))
-			audience := strings.TrimSpace(stringClaimValue(rawClaims, "aud"))
+			clientID := strings.TrimSpace(StringClaim(rawClaims, "client_id"))
+			audience := strings.TrimSpace(StringClaim(rawClaims, "aud"))
 			if clientID == "" || audience == "" || audience != clientID ||
 				!resolver.IsFirstPartyClient(r.Context(), clientID) {
 				resp.ErrorWithCode(w, http.StatusForbidden, "insufficient_scope",
@@ -89,9 +89,4 @@ func RequireFirstPartyClient(resolver FirstPartyClientResolver) func(http.Handle
 			next.ServeHTTP(w, r)
 		})
 	}
-}
-
-func stringClaimValue(claims map[string]any, key string) string {
-	v, _ := claims[key].(string)
-	return v
 }

@@ -294,5 +294,4 @@ var longCommentAllowList = []string{
 	"internal/user/service_account.go",
 	"internal/user/service_user.go",
 	"internal/user/service_user_credential.go",
-	"internal/user/validation_account.go",
 }

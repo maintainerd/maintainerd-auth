@@ -225,6 +225,13 @@ func TenantRefsMiddleware(refs shared.TenantRefResolver) func(http.Handler) http
 	}
 }
 
+// StringClaim reads a string claim of one of our tokens; anything else is "".
+// REST, gRPC and refresh read claims with it (ARC-005).
+func StringClaim(claims map[string]any, key string) string {
+	v, _ := claims[key].(string)
+	return v
+}
+
 // StringSliceClaim reads a JSON string-array claim (e.g. amr), dropping
 // empty and non-string entries. REST and gRPC parse claims with it (ARC-005).
 func StringSliceClaim(raw any) []string {

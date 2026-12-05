@@ -34,22 +34,22 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
     },
   }
 
-  it('allows broker authorize requests with a hint to reach the backend before login', () => {
-    expect(resolveGuardRedirect({
-      ...unauthenticated,
-      pathname: '/authorize',
-      search: '?client_id=external&response_type=code&idp_hint=google',
-    })).toBeNull()
+  it('lets every authorize request reach the backend before login (OIDC Core 3.1.2.6)', () => {
+    // The server decides: login_required with a request_id, or an error for the
+    // client (prompt=none, unregistered redirect_uri), never a login form first.
+    for (const search of [
+      '?client_id=external&response_type=code&idp_hint=google',
+      '?client_id=external&response_type=code',
+      '?client_id=external&response_type=code&prompt=none',
+    ]) {
+      expect(resolveGuardRedirect({ ...unauthenticated, pathname: '/authorize', search })).toBeNull()
+      expect(resolveGuardRedirect({ ...unauthenticated, pathname: '/oauth/authorize', search })).toBeNull()
+    }
   })
 
-  it('routes regular authorize requests through the built-in login flow', () => {
-    const redirect = resolveGuardRedirect({
-      ...unauthenticated,
-      pathname: '/authorize',
-      search: '?client_id=external&response_type=code',
-    })
-
-    expect(redirect).toBe('/login?client_id=external&response_type=code&return_to=%2Fauthorize%3Fclient_id%3Dexternal%26response_type%3Dcode')
+  it('still sends other OAuth interaction routes to the login flow', () => {
+    expect(resolveGuardRedirect({ ...unauthenticated, pathname: '/oauth/consent/challenge-1', search: '' }))
+      .toMatch(/^\/login\?/)
   })
 
   it('allows authenticated users to resume authorize instead of no-access', () => {

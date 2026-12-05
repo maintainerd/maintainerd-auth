@@ -4,7 +4,6 @@ import {
   consumeInviteCallback,
   consumeOAuthReturnTo,
   hasPendingInviteCallback,
-  isBrokerAuthorizeRoute,
   isOAuthInteractionRoute,
   normalizeOAuthAuthorizeSearch,
   oauthLoginRoute,
@@ -30,9 +29,6 @@ describe('oauthRedirect', () => {
   })
 
   it('recognizes and normalizes broker authorize hints', () => {
-    expect(isBrokerAuthorizeRoute('/authorize', '?client_id=external&idp_hint=google')).toBe(true)
-    expect(isBrokerAuthorizeRoute('/oauth/authorize', '?client_id=external&provider_hint=google')).toBe(true)
-    expect(isBrokerAuthorizeRoute('/oauth/consent/challenge-1', '?idp_hint=google')).toBe(false)
     expect(brokerHintFromParams(new URLSearchParams('identity_provider=okta'))).toBe('okta')
 
     const normalized = new URLSearchParams(normalizeOAuthAuthorizeSearch('client_id=external&provider_hint=google'))

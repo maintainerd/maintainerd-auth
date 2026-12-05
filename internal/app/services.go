@@ -301,15 +301,62 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// (home-realm discovery + create/update domain membership).
 	idpEmailDomainRepo := idp.NewIdentityProviderEmailDomainRepository(db)
 
-	federationSvc := idp.NewFederationService(db, idpUserRepo, idpUserIdentityRepo, r.idpRepo, idpEmailDomainRepo, idpClientRepo, idpUserRoleRepo, idpRoleRepo, authEventSvc, eventSvc, r.securitySettingRepo, appCache, tokenMinter, sessionSvc)
+	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
+	auditRecorder, err := auditlog.NewRecorder(auditLogger)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	federationSvc, err := idp.NewFederationService(idp.FederationServiceDeps{
+		DB:                  db,
+		UserRepo:            idpUserRepo,
+		UserIdentityRepo:    idpUserIdentityRepo,
+		IdpRepo:             r.idpRepo,
+		EmailDomainRepo:     idpEmailDomainRepo,
+		ClientRepo:          idpClientRepo,
+		UserRoleRepo:        idpUserRoleRepo,
+		RoleRepo:            idpRoleRepo,
+		AuthEventService:    authEventSvc,
+		EventService:        eventSvc,
+		SecuritySettingRepo: r.securitySettingRepo,
+		SAMLStore:           appCache,
+		Minter:              tokenMinter,
+		SessionService:      sessionSvc,
+		Audit:               auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	// Account linking parks its in-flight state in the OAuth broker-session
 	// table, discriminated by purpose. idp cannot import oauth, so the adapter
 	// is supplied here.
 	federationSvc.SetIdentityLinkStore(identityLinkStoreAdapter{sessions: oauth.NewOAuthBrokerSessionRepository(db)})
 	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{db: db})
 
-	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
-	auditRecorder, err := auditlog.NewRecorder(auditLogger)
+	idpService, err := idp.NewIdentityProviderService(idp.IdentityProviderServiceDeps{
+		DB:                  db,
+		IdpRepo:             r.idpRepo,
+		EmailDomainRepo:     idpEmailDomainRepo,
+		AllowedAudienceRepo: r.idpAllowedAudienceRepo,
+		TenantRepo:          idpTenantRepo,
+		UserRepo:            idpUserRepo,
+		CacheInvalidator:    appCache,
+		Audit:               auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	registrationFlowService, err := idp.NewRegistrationFlowService(idp.RegistrationFlowServiceDeps{
+		DB:                       db,
+		RegistrationFlowRepo:     r.registrationFlowRepo,
+		RegistrationFlowRoleRepo: r.registrationFlowRoleRepo,
+		RoleRepo:                 idpRoleRepo,
+		ClientRepo:               idpClientRepo,
+		UserRepo:                 idpUserRepo,
+		UserRoleRepo:             idpUserRoleRepo,
+		InviteCounter:            newIDPRegistrationFlowInviteCounter(db),
+		RolePermissionReader:     newIDPRolePermissionNameReader(db),
+		Audit:                    auditRecorder,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
@@ -394,7 +441,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		permissionService:   iam.NewPermissionService(db, r.permissionRepo, r.apiRepo, r.roleRepo, iamClientRepo, appCache, eventSvc, authzInvalidator),
 		tenantService:       tenantSvc,
 		tenantMemberService: tenantMemberSvc,
-		idpService:          idp.NewIdentityProviderService(db, r.idpRepo, idpEmailDomainRepo, r.idpAllowedAudienceRepo, idpTenantRepo, idpUserRepo, appCache),
+		idpService:          idpService,
 		clientService: client.NewClientService(db, r.clientRepo, r.clientURIRepo, clientIDPRepo, clientPermissionRepo, r.clientPermissionRepo, r.clientAPIRepo, r.clientRoleRepo, clientRoleRepoAdapter, clientAPIRepo, clientUserRepo, clientTenantRepo, authEventSvc, eventSvc,
 			// Connection changes are authorization changes: reachability is
 			// resolved through client_identity_providers, so a disabled or
@@ -455,7 +502,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo),
 			r.securitySettingRepo,
 		),
-		registrationFlowService:  idp.NewRegistrationFlowService(db, r.registrationFlowRepo, r.registrationFlowRoleRepo, idpRoleRepo, idpClientRepo, idpUserRepo, idpUserRoleRepo, newIDPRegistrationFlowInviteCounter(db), newIDPRolePermissionNameReader(db)),
+		registrationFlowService:  registrationFlowService,
 		policyService:            iam.NewPolicyService(db, r.policyRepo, r.serviceRepo, r.apiRepo, eventSvc, authzInvalidator, authEventSvc),
 		securitySettingService:   secpolicy.NewSecuritySettingService(db, r.securitySettingRepo, r.securitySettingsAuditRepo),
 		ipRestrictionRuleService: secpolicy.NewIPRestrictionRuleService(db, r.ipRestrictionRuleRepo),

@@ -168,9 +168,6 @@ func initHandlers(application *Application) *handlers {
 	// login page can render its provider buttons straight from initialization.
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
 	h.tenantSetting.SetAuditLogger(al)
-	h.identityProvider.SetAuditLogger(al)
-	h.registrationFlow.SetAuditLogger(al)
-	h.federation.SetAuditLogger(al)
 	h.client.SetAuditLogger(al)
 	h.user.SetAuditLogger(al)
 	h.user.SetLockoutClearer(application.UserLockoutClearer)

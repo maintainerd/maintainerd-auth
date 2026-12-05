@@ -509,33 +509,6 @@ func TestRegistrationFlowHandler_Create(t *testing.T) {
 		assert.Equal(t, http.StatusCreated, w.Code)
 		assert.Equal(t, "partner-signup", got.Name)
 	})
-
-	t.Run("audit entry records the actor and the created flow", func(t *testing.T) {
-		flowUUID := uuid.New()
-		svc := &mockRegistrationFlowService{
-			createFn: func(RegistrationFlowCreateInput) (*RegistrationFlowServiceDataResult, error) {
-				return fullFlowResult(flowUUID), nil
-			},
-		}
-		logger := &captureAuditLogger{}
-		h := NewRegistrationFlowHandler(svc)
-		h.SetAuditLogger(logger)
-
-		r := withTenantAndUser(jsonReq(t, http.MethodPost, "/registration_flows", validBody))
-		w := httptest.NewRecorder()
-		h.Create(w, r)
-
-		assert.Equal(t, http.StatusCreated, w.Code)
-		require.Len(t, logger.entries, 1)
-		entry := logger.entries[0]
-		assert.Equal(t, "registration_flow.create", entry.Action)
-		assert.Equal(t, "registration_flow", entry.ResourceType)
-		assert.Equal(t, flowUUID.String(), entry.ResourceID)
-		require.NotNil(t, entry.ActorUserID)
-		assert.Equal(t, testActorUserID, *entry.ActorUserID)
-		assert.Equal(t, tenantID, entry.TenantID)
-		assert.Equal(t, "success", entry.Outcome)
-	})
 }
 
 // ---------------------------------------------------------------------------

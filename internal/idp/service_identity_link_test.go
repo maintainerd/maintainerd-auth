@@ -55,7 +55,7 @@ func TestCompleteIdentityLink_Rejections(t *testing.T) {
 	const attacker int64 = 2
 
 	newSvc := func(store IdentityLinkRequestStore) *federationService {
-		return &federationService{linkStore: store}
+		return &federationService{audit: noopAudit(t), linkStore: store}
 	}
 
 	valid := func(store *fakeLinkStore, userID int64, state string, expiry time.Time) {
@@ -132,7 +132,7 @@ func TestCompleteIdentityLink_Rejections(t *testing.T) {
 	})
 
 	t.Run("linking is disabled when no store is configured", func(t *testing.T) {
-		_, err := (&federationService{}).CompleteIdentityLink(context.Background(), victim, "st", "code", "https://app/cb")
+		_, err := (&federationService{audit: noopAudit(t)}).CompleteIdentityLink(context.Background(), victim, "st", "code", "https://app/cb")
 		require.Error(t, err)
 	})
 }

@@ -13,6 +13,7 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
@@ -50,6 +51,42 @@ var (
 	testTenantUUID = uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	testUserUUID   = uuid.MustParse("00000000-0000-0000-0000-000000000002")
 )
+
+// captureAuditLogger keeps every audit row a service writes.
+type captureAuditLogger struct {
+	entries []auditlog.LogEntry
+}
+
+func (c *captureAuditLogger) Log(_ context.Context, entry auditlog.LogEntry) error {
+	c.entries = append(c.entries, entry)
+	return nil
+}
+
+// testAudit is a service's required recorder, capturing into the logger.
+func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
+	t.Helper()
+	l := &captureAuditLogger{}
+	rec, err := auditlog.NewRecorder(l)
+	require.NoError(t, err)
+	return rec, l
+}
+
+func noopAudit(t *testing.T) *auditlog.Recorder {
+	t.Helper()
+	rec, _ := testAudit(t)
+	return rec
+}
+
+// newTestIDPService builds the provider service through its constructor.
+func newTestIDPService(t *testing.T, d IdentityProviderServiceDeps) IdentityProviderService {
+	t.Helper()
+	if d.Audit == nil {
+		d.Audit = noopAudit(t)
+	}
+	svc, err := NewIdentityProviderService(d)
+	require.NoError(t, err)
+	return svc
+}
 
 func newMockGormDB(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
 	t.Helper()
